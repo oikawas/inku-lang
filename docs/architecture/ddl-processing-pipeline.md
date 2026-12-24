@@ -145,7 +145,7 @@ Web and CLI use the same server pipeline service through existing HTTP routes: `
 |---|---|---|
 | DDL edit | Authoring origin, CAS, original history | Same settings: CAS save of author DDL then compiler; changed settings: parent-linked direct-DDL variation |
 | Patch approval / decline | Base revision and proposal digest | Approval re-validates base and CAS-saves; decline keeps saved DDL |
-| Another composition (layout / place a thing) | Saved visible DDL, original meaning, render attributes | Works with titled chunks move one thing via `chunk_moves` (`place`) as a direct-DDL fork; others recompose numeric ranges via `pipeline_recompose` (By principle / By chance) |
+| Change the placement (layout / place a thing) | Saved visible DDL, original meaning, render attributes | Works with titled chunks move one thing via `chunk_moves` (`place`) as a direct-DDL fork; others recompose numeric ranges via `pipeline_recompose` (By principle / By chance) |
 | Change composition and laws (form / main law / thesis) | Description, reading, things named by description | Re-enters "In words" with `composition_form`, `composition_main_law`, or `composition_thesis` (AI thesis proposals via `POST /api/composition/theses`) as `composition_form_change` |
 | Model comparison, sketch toggle, catalog / canvas change | Original variation untouched | New parent-linked variation with only the targeted option changed |
 | Touch / ground / color-arrangement variants | Saved Score, DDL, seeds, description lock | Shared core `saved_variants` swaps only the targeted Score slice and saves a child without starting an execution |

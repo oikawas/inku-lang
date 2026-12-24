@@ -127,7 +127,7 @@ Works you already have are skipped, and their stars and comments are kept. **Exp
 
 These are not available on Android. Use a Mac, an iPad, or the Web, and see [Creating Images](./image-creation.md).
 
-- Editing instructions, **Another composition**, and refining the ground or the sketch from life
+- Editing instructions, **Change the placement**, and refining the ground or the sketch from life
 - Searching works, filters other than the star, and the lineage map
 - Provenance, comments, work titles, headnotes, and 3D
 - Exporting SVG, PNG, or animations

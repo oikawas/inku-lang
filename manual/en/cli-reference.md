@@ -54,7 +54,7 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | config | Show and update the server's system settings |
 | api | Call any public API with an explicit HTTP method |
 | ddl-export / export-card | Export a saved work's DDL, or write a shareable card (PNG) |
-| watermark-inspect | Read and verify an electronic watermark in an SVG or PNG file (up to 64 MiB) using the local core |
+| watermark-inspect | Read and verify a digital watermark in an SVG or PNG file (up to 64 MiB) using the local core |
 | onpu | Export a saved work's Onpu JSON from the Server |
 | version | Show CLI and server version and build information |
 
@@ -275,7 +275,7 @@ The JSON on standard output records the engine versions at saving and now (`reco
 
 `WORK_ID` is the work's UUID, or its first characters. The `#` copy buttons on the web canvas and in the library copy it, and the history preview shows its first eight characters. Its first few characters are enough; when they fit more than one work, the command stops and lists the candidates. Unlike the hash, no two works share a UUID and it never changes after the work is saved.
 
-`--for-revision` narrows to works carrying the revision mark. That mark is independent of the star.
+`--for-revision` narrows to works carrying the To refine mark. That mark is independent of the star.
 `--for-share` narrows to the works their owner has opened to an organisation group. That mark is independent too, and the three can be combined.
 
     uv run inku-cli history share WORK_ID --to-user USER_ID --permission read
@@ -298,7 +298,7 @@ somebody else's.
 | `export-card HASH --out` / `-o` | The destination PNG path. A path ending in `/`, or an existing directory, receives the file as `inku-card-<the work's short hash>.png`. Any other path is written as the PNG file itself. Required. The sheet is 1080 wide and as tall as the drawing's shape and the headnote need |
 | `export-card --no-seal` | Leave off the small `inku` mark printed on the sheet. By default it is printed |
 | `export-card --include-title` / `--include-date` / `--include-model` | Add the work's title (above the headnote), its date, or the model name (in the footer). Each is left out by default |
-| Watermark flags of `export-card` and `history png` | `--no-watermark` (omit the electronic watermark metadata), `--watermark-visible` (also draw a subtle signature in a corner of the picture), `--watermark-author NAME` (an author name for the watermark), `--watermark-include-work-id`, `--watermark-include-created-at`, `--watermark-include-export-kind` (put the work ID, the saved time, or the export kind in the watermark; each is left out by default) |
+| Watermark flags of `export-card` and `history png` | `--no-watermark` (omit the digital watermark metadata), `--watermark-visible` (also draw a subtle signature in a corner of the picture), `--watermark-author NAME` (an author name for the watermark), `--watermark-include-work-id`, `--watermark-include-created-at`, `--watermark-include-export-kind` (put the work ID, the saved time, or the export kind in the watermark; each is left out by default) |
 | `workpack export WORK_ID [WORK_ID ...] -o PATH` | Export works selected by ID or unique ID prefix to a file or directory |
 | `workpack plan FILE` | Preview import counts and titles without saving works |
 | `workpack import FILE` | Import works from a pack without an interactive confirmation |

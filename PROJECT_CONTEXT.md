@@ -248,7 +248,7 @@ When a request names a work (`work_id`), the server draws from that row and neve
 definition of the catalog. **A renamed catalog and a retired one both draw**, and an older work with
 no record falls back to the current definition. The catalog name is shown under its current name,
 with a note when it is retired or when the work holds no record of its colors
-- Per-user history, stars, revision marks, share marks, comments, trash, search, lineage groups, and
+- Per-user history, stars, To refine marks, share marks, comments, trash, search, lineage groups, and
 explicit lineage nodes and edges.
 The three marks are independent: filtering on them together shows only the works that carry them all.
 A listing shows **images baked from the stored SVGs**, kept in a derived `thumbs.db` beside the

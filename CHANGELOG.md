@@ -8,6 +8,15 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The English wording of the Web has been revised:
+  - The mark on works you mean to come back to is now **To refine** (formerly Revision). You set it with **Mark to refine**.
+  - In the Refine menu, Another composition is now **Change the placement**, and Another catalog is **Change the color catalog**.
+  - Buttons that draw now say **Paint**, and the origin of a lineage, headnotes, sketch from life and recipients of a share are each called by one name throughout. Counts agree with their nouns ("1 work").
+- Long tooltips on the Web are shorter. The details are in [Creating Images](manual/en/image-creation.md).
+- Fixed on the Web:
+  - A failed image upload no longer starts its message with "Error: ".
+  - A model could keep showing as `chatgpt:…` instead of `SIWC / …` when its name did not arrive. The name is now asked for again.
+
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.

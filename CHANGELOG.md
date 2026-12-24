@@ -1170,7 +1170,7 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
-## v2.15.654 (2026-12-24 / Build 1746)
+## v2.15.655 (2026-12-24 / Build 1747)
 
 - The Library and the refinement windows on the Web are easier to use.
   - The Library's controls fit two rows, and no word is squeezed or broken on a narrow screen. Where words do not fit, icons remain; point at one to see its name.
@@ -1182,6 +1182,8 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
   - Reloading the page or closing the tab with unsaved writing now brings the browser's confirmation. Signing out asks too.
   - Hiding tooltips now also covers the settings, the Library, the refinements and the other windows. Buttons that show only an icon have names for screen readers.
   - The English conditions strip uses shorter words.
+
+## v2.15.654 (2026-12-24 / Build 1746)
 
 - The Web screens now look after unsaved writing and choices better.
   - If you changed a description, instructions or an image's source note, you are asked before opening another work, pressing **New**, or closing the instruction editor or Change the description. The instruction editor can also save a draft and close.

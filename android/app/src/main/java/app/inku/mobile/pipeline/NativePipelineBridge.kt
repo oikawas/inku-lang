@@ -3,6 +3,9 @@ package app.inku.mobile.pipeline
 /** SVG is detached so JSON escaping cannot consume the protocol's byte allowance. */
 data class NativeSvgOutput(val jsonBytes: ByteArray, val svg: String?)
 
+/** A saved work's picture split at the held instructions; a part that draws nothing is null, and so is every part of a refusal. */
+data class NativeSavedLayers(val jsonBytes: ByteArray, val below: String?, val held: String?, val above: String?)
+
 /** Synchronous owned-byte transport; the host owns scheduling and all effects. */
 object NativePipelineBridge : SharedPipelineBinding {
     init {
@@ -23,6 +26,7 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun resolvePalette(inputBytes: ByteArray): ByteArray
     external override fun resolveMacroCatalog(inputBytes: ByteArray): ByteArray
     external override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput
+    external override fun renderSavedLayers(inputBytes: ByteArray, maxSvgBytes: Long): NativeSavedLayers
     external override fun explainPluginDiagnostics(inputBytes: ByteArray): ByteArray
     external override fun recompose(inputBytes: ByteArray): ByteArray
     external fun chunkMoves(inputBytes: ByteArray): ByteArray

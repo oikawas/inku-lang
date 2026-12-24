@@ -20,6 +20,7 @@ import app.inku.mobile.data.model.cameraInputProvenance
 import app.inku.mobile.data.model.workDrawnCatalogId
 import app.inku.mobile.data.refinement.SeedFactory
 import app.inku.mobile.data.refinement.GroundVariants
+import app.inku.mobile.data.refinement.SharedSavedVariants.rawObjectValue
 import app.inku.mobile.llm.ModelProvider
 import app.inku.mobile.render.AndroidRenderHost
 import app.inku.mobile.render.SvgRenderer
@@ -574,6 +575,7 @@ class AndroidWorkPipeline(
         scoreJson: String,
         requested: PaintRequest,
         replaySource: ManagedHistoryRead?,
+        prepared: SavedRenderRequest? = null,
     ): PaintResult {
         val request = requested.copy(renderWild = replayWild(requested.renderWild, replaySource?.history))
         if (request.canvasAspect == PIXEL9_HOST_ONLY_FORMAT) {
@@ -598,7 +600,7 @@ class AndroidWorkPipeline(
             return replayResult(scoreJson, request, rendered.svg, metadata, replaySource)
         }
 
-        val saved = renderSaved(scoreJson, request, svgProfile = "display")
+        val saved = renderSaved(scoreJson, request, svgProfile = "display", prepared = prepared)
         val catalogId = saved.catalogId
         val colors = saved.colors
         val canvas = saved.canvas
@@ -686,8 +688,32 @@ class AndroidWorkPipeline(
         val limits: JSONObject,
     )
 
-    /** A saved Score through `renderSaved`, with the policy the work was compiled under. */
-    private suspend fun renderSaved(scoreJson: String, request: PaintRequest, svgProfile: String, generatedWork: Boolean = true): SavedRender {
+    /** What the core draws a saved Score from ([inputJson]), and the facts its work records. */
+    internal class SavedRenderRequest(
+        val inputJson: String,
+        val catalogId: String,
+        val colors: Map<String, String>,
+        val canvas: CanvasInfo,
+        val renderSeed: Long,
+        val limits: JSONObject,
+    ) {
+        /** The same request for another Score, whose numbers stay as they are written. */
+        fun drawing(scoreJson: String): SavedRenderRequest {
+            val request = replacingRawValue(rawObjectValue(inputJson, "request"), "score", scoreJson)
+            return SavedRenderRequest(replacingRawValue(inputJson, "request", request), catalogId, colors, canvas, renderSeed, limits)
+        }
+    }
+
+    /**
+     * The request for a saved Score, with the policy the work was compiled under.
+     * [exactNumbers] keeps the core's own number text for a work with a saved context.
+     */
+    private suspend fun savedRenderRequest(
+        scoreJson: String,
+        request: PaintRequest,
+        svgProfile: String,
+        exactNumbers: Boolean = false,
+    ): SavedRenderRequest {
         // A saved color snapshot is the render authority even if its catalog ID
         // has since been retired. Older work without one uses today's default.
         val useDefaultPolicy = request.workColorSnapshot != null ||
@@ -725,7 +751,7 @@ class AndroidWorkPipeline(
             .put("wild", request.renderWild == true)
             .put("error_policy", compiler.requiredString("error_policy"))
         val source = request.parentHistoryId?.let { readHistory(it) }
-        val input = if (source?.forkContextJson != null) {
+        val inputJson = if (source?.forkContextJson != null) {
             val history = savedDrawingFacts(source.history).put("score", score)
             val overrides = JSONObject().put("svg_profile", svgProfile)
                 .put("render_seed", java.lang.Long.toUnsignedString(renderSeed))
@@ -733,16 +759,28 @@ class AndroidWorkPipeline(
                 .put("catalog_id", catalogId).put("color_map", JSONObject(colors))
                 .put("canvas_aspect_id", request.canvasAspect).put("canvas_height", canvas.height)
             request.compositionSeed?.let { overrides.put("composition_seed", java.lang.Long.toUnsignedString(it)) }
-            app.inku.mobile.pipeline.SavedWorkCore.call(JSONObject().put("action", "render_request")
+            val (raw, answer) = SavedWorkCore.answer(JSONObject().put("action", "render_request")
                 .put("bytes", source.forkContextJson).put("history", history).put("overrides", overrides))
-                .getJSONObject("request")
+            if (exactNumbers) rawObjectValue(raw, "request") else answer.getJSONObject("request").toString()
         } else {
             JSONObject().put("request", JSONObject().put("score", score).put("options", options))
                 .put("hard_policy", hardPolicy).put("operational_budget", operationalBudget)
-                .put("clip", ShippingDefaults.values.getJSONObject("clip"))
+                .put("clip", ShippingDefaults.values.getJSONObject("clip")).toString()
         }
+        return SavedRenderRequest(inputJson, catalogId, colors, canvas, renderSeed, renderLimits(operationalBudget))
+    }
+
+    /** A saved Score through the core's saved render; [prepared] is its request when the caller has one. */
+    private suspend fun renderSaved(
+        scoreJson: String,
+        request: PaintRequest,
+        svgProfile: String,
+        generatedWork: Boolean = true,
+        prepared: SavedRenderRequest? = null,
+    ): SavedRender {
+        val input = prepared ?: savedRenderRequest(scoreJson, request, svgProfile)
         val maxSvgBytes = if (generatedWork) readSvgLimitBytes() else SvgOutputLimit.CONSUMER_BYTES
-        val native = binding.renderSavedSvgLimited(input.toString().encodeToByteArray(), maxSvgBytes)
+        val native = binding.renderSavedSvgLimited(input.inputJson.encodeToByteArray(), maxSvgBytes)
         val output = JSONObject(native.jsonBytes.toString(Charsets.UTF_8))
         if (output.has("error")) {
             // A code per reason, worded where it is shown; the core's own
@@ -757,12 +795,12 @@ class AndroidWorkPipeline(
         loggedRenderWarnings(output.requiredObject("metadata"), "saved replay ($svgProfile)")
         return SavedRender(
             output,
-            catalogId,
-            colors,
-            canvas,
-            renderSeed,
+            input.catalogId,
+            input.colors,
+            input.canvas,
+            input.renderSeed,
             colorSource = if (request.workColorSnapshot != null) "snapshot" else "catalog",
-            limits = renderLimits(operationalBudget),
+            limits = input.limits,
         )
     }
 
@@ -1499,7 +1537,7 @@ class AndroidWorkPipeline(
         val imageDdlJson: String?,
     )
 
-    private data class CanvasInfo(val width: Double, val height: Double, val ratio: Double)
+    internal data class CanvasInfo(val width: Double, val height: Double, val ratio: Double)
 
     /**
      * The configuration a saved work's chunks are measured in: the one it was
@@ -1571,6 +1609,53 @@ class AndroidWorkPipeline(
             ?: throw PipelineHostException("place_empty_ddl")
         val place = response.optJSONObject("place") ?: throw PipelineHostException("place_missing")
         return WorkPlaceMove(movedDdl, place)
+    }
+
+    /**
+     * The saved work [request] is a refinement of, before anything is moved.
+     * A work without its saved conditions, and one on a canvas only the legacy
+     * renderer draws, are refused here; the core refuses the rest.
+     */
+    internal suspend fun grabDraft(request: PaintRequest, record: WorkCompositionRecord): GrabDraft {
+        val source = request.parentHistoryId?.let { readHistory(it) } ?: throw GrabRefused("saved_work_changed_or_unavailable")
+        val context = source.forkContextJson?.let(::JSONObject)
+        val ddl = source.history.normalizedDdl
+        if (context == null || ddl.isNullOrBlank() || request.renderSeed == null || request.canvasAspect == PIXEL9_HOST_ONLY_FORMAT) {
+            throw GrabRefused("saved_refinement_options_unavailable")
+        }
+        val scene = GrabScene(
+            facts = GrabFacts(context.getJSONObject("config").toString(), record.own?.toString(),
+                record.inheritedRecord?.toString(), record.derivationKind),
+            ddl = ddl,
+            scoreJson = source.history.scoreJson,
+        )
+        return GrabDraft(source.history.id, scene.scoreJson, request,
+            savedRenderRequest(scene.scoreJson, request, svgProfile = "display", exactNumbers = true), scene)
+    }
+
+    internal suspend fun grabLayers(draft: GrabDraft, instructions: List<Int>): GrabLayers {
+        val maxSvgBytes = readSvgLimitBytes()
+        val input = """{"render":${draft.renderInput()},"held":$instructions}"""
+        val output = binding.renderSavedLayers(input.encodeToByteArray(), maxSvgBytes)
+        val answer = JSONObject(output.jsonBytes.toString(Charsets.UTF_8))
+        if (answer.has("error")) {
+            val code = answer.getString("error")
+            if (code == "svg_output_too_large") throw SvgOutputLimit.renderRefusal(code, maxSvgBytes, generatedWork = true)
+            throw GrabRefused(code)
+        }
+        return GrabLayers(output.below, output.held ?: throw GrabRefused("grab_unavailable"), output.above)
+    }
+
+    /** Draws the moved Score under its parent's own conditions. Nothing is compiled and no model is called. */
+    internal suspend fun renderGrab(draft: GrabDraft): PaintResult {
+        val parent = replaySource(draft.workId, draft.parentScoreJson)
+        val result = renderScoreWithSource(draft.scene.scoreJson, draft.request, parent, draft.render.drawing(draft.scene.scoreJson))
+        val replay = result.managedHistoryReplay ?: throw GrabRefused("saved_refinement_options_unavailable")
+        return result.copy(
+            normalizedDdl = draft.scene.ddl,
+            managedHistoryReplay = null,
+            managedMove = app.inku.mobile.data.db.ManagedMoveInput(replay, draft.scene.facts, draft.scene.moves),
+        )
     }
 
     companion object {

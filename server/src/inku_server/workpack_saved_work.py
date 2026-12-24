@@ -41,9 +41,12 @@ def export_refinement(work, link, bodies=()):
     return answer.get("record") if answer.get("outcome") == "ok" else None
 
 
-def import_ack_values(owner_id, history_id, variation_id, revision, ddl_digest, authority_digest, at):
-    """An import acknowledgment's IDs occupy a separate namespace from commits."""
-    identity = _canonical_json({"kind": "workpack_import", "owner_id": owner_id,
+def import_ack_values(owner_id, history_id, variation_id, revision, ddl_digest, authority_digest, at, *,
+                      kind="workpack_import"):
+    """The acknowledgment of a revision saved without a commit; `kind` names what saved it.
+
+    Its IDs occupy a separate namespace from commits."""
+    identity = _canonical_json({"kind": kind, "owner_id": owner_id,
                                 "history_id": history_id, "variation_id": variation_id,
                                 "revision": revision, "ddl_digest": ddl_digest}, sort_keys=True)
     def fingerprint(label):

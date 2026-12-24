@@ -137,7 +137,9 @@ PUBLIC = {  # every entry needs a reason
 #   +1 for GET /api/history/{item_id}/onpu, the Onpu of a saved work (music-core S4, 2026-12-11).
 #   +2 for POST /api/pipeline/placement-states and /placement-rewrite,
 #   the core placement editor operations (M2, 2026-12-14).
-EXPECTED_ROUTE_COUNT = 168  # authenticated placement child; completion-range-states removed
+#   +2 for POST /api/history/{item_id}/grab and /grab/save, moving the things of
+#   a work's picture by hand and saving it as a child (2026-12-25).
+EXPECTED_ROUTE_COUNT = 170  # authenticated placement child; completion-range-states removed
 
 
 def _guard_names(dependant, seen=None) -> set[str]:

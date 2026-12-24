@@ -1127,10 +1127,15 @@ class VariationAuthorityStore:
         )
 
     def build_history_context(self, *, snapshot, context, pipeline_diagnostics, render=None,
-                              parent_context=None, row_input=None):
+                              parent_context=None, row_input=None, changes=None):
+        """Build one work's saved context, or derive it from its parent's.
+
+        `changes` are what a child derived from `parent_context` changes beside
+        its render, its diagnostics and the host records it does not inherit.
+        """
         from ..saved_work import saved_work
         if parent_context is not None:
-            changes = {"diagnostics": dict(pipeline_diagnostics)}
+            changes = {**(changes or {}), "diagnostics": dict(pipeline_diagnostics)}
             if render is not None:
                 changes["render"] = dict(render)
             parent_host = json.loads(parent_context)["host"]

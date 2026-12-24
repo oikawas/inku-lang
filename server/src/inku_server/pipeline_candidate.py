@@ -274,6 +274,8 @@ class PipelineBinding:
             self.image_review_svg = getattr(module, "pipeline_image_review_svg", None)
             # The Onpu (音譜) of a saved work; older wheels have none.
             self.onpu_from_work = getattr(module, "onpu_from_work", None)
+            # A saved work's picture in three parts; older wheels have none.
+            self.render_saved_layers = getattr(module, "pipeline_render_saved_layers", None)
         except (AttributeError, ImportError) as error:
             raise CandidateHostError("binding_unavailable") from error
         self.versions = json.loads(version_report())

@@ -370,6 +370,8 @@ class PipelineService:
         project_result: Callable[[str, dict, dict, dict], dict] | None = None,
         replay_for: Callable[[str, dict, dict | None], dict] | None = None,
         onpu_for: Callable[[str, dict, Callable[[], bytes | None]], bytes] | None = None,
+        saved_render_input_for: Callable | None = None,
+        saved_layers_for: Callable[[str, dict, list[int]], dict[str, str | None]] | None = None,
         provider_observations: Callable[[str, str], list[dict]] | None = None,
         reading_config_for: Callable[[str, str, dict | None], dict] | None = None,
         image_provider_with_context: Callable[[str, dict, list[str]], Callable[[dict], dict]] | None = None,
@@ -389,6 +391,9 @@ class PipelineService:
         self.replay_for = replay_for
         # The Onpu (音譜) of a saved work (music-core S4); None without it.
         self.onpu_for = onpu_for
+        # What a redraw of a saved work takes, and its picture in three parts (/grab).
+        self.saved_render_input_for = saved_render_input_for
+        self.saved_layers_for = saved_layers_for
         # The host manifest the effects were built from. Routes that render a
         # saved work read its render section here; they used to reach through
         # `config_for.__self__` (11-28 review F, S3-27).

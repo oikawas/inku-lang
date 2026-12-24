@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import re
+import time
 from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Path, Query, Request, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,6 +30,7 @@ from ...limits import limits_as_dict
 from ...sketch import SketchDetail, normalize_sketch_grain, sketch_state_of
 from ...description_whitespace import trim_description_whitespace
 from ...persistence.work_title import WorkTitleError, normalize_title
+from ...error_detail import coded_detail
 from ... import db as _db
 from ... import thumbs_db as _thumbs_db
 from ..common import DESCRIPTION_LOCKED_DETAIL, _unexpected_http_error, _APP_VERSION, _build_number
@@ -1023,12 +1025,9 @@ def api_history_composition_boxes(
     """
     from ...composition_record import CompositionBoxesRefused, composition_boxes
 
-    item, config, composition, inherited_record = _chunk_input(actor, item_id)
-    description = item.get("description_ddl")
-    own_record = description.get("composition") if isinstance(description, dict) else None
-    own_record = own_record if isinstance(own_record, dict) else None
+    item, config, _, inherited_record = _chunk_input(actor, item_id)
     try:
-        units, free_lines = composition_boxes(config, item.get("ddl") or "", own_record, inherited_record,
+        units, free_lines = composition_boxes(config, item.get("ddl") or "", _own_composition_record(item), inherited_record,
                                               item.get("derivation_kind"), item.get("score"))
     except CompositionBoxesRefused as error:
         raise HTTPException(status_code=422, detail=error.detail) from error
@@ -1037,7 +1036,6 @@ def api_history_composition_boxes(
 
 def _chunk_input(actor: dict, item_id: str) -> tuple[dict, dict, dict | None, dict | None]:
     """A work, the config its instructions are read with, and the composition record that titles them."""
-    from ...composition_record import composition_of
     from ...pipeline_runtime import get_service
 
     items = _db.get_items(actor["id"], [item_id])
@@ -1047,6 +1045,13 @@ def _chunk_input(actor: dict, item_id: str) -> tuple[dict, dict, dict | None, di
     config = get_service().retouch_config(actor["id"], item["id"], item.get("ddl") or "")
     if config is None:
         raise HTTPException(status_code=422, detail="composition boxes cannot be read: binding_unavailable")
+    return item, config, *_composition_records(actor, item)
+
+
+def _composition_records(actor: dict, item: dict) -> tuple[dict | None, dict | None]:
+    """The composition that titles a work's instructions, and the ancestor's record when it is an ancestor's."""
+    from ...composition_record import composition_of
+
     composition = composition_of(item)
     inherited = item.get("composition_inherited")
     inherited_record = None
@@ -1060,7 +1065,13 @@ def _chunk_input(actor: dict, item_id: str) -> tuple[dict, dict, dict | None, di
         description = ancestors[0].get("description_ddl") if ancestors else None
         record = description.get("composition") if isinstance(description, dict) else None
         inherited_record = record if isinstance(record, dict) else None
-    return item, config, composition, inherited_record
+    return composition, inherited_record
+
+
+def _own_composition_record(item: dict) -> dict | None:
+    description = item.get("description_ddl")
+    record = description.get("composition") if isinstance(description, dict) else None
+    return record if isinstance(record, dict) else None
 
 
 @router.post(
@@ -1090,6 +1101,330 @@ def api_history_chunk_place(
     except CompositionBoxesRefused as error:
         raise HTTPException(status_code=422, detail=error.reason) from error
     return ChunkPlaceResponse(ddl=ddl, place=ChunkPlaced.model_validate(place))
+
+
+GRAB_MOVES_MAX = 64
+_GrabLines = Annotated[list[Annotated[int, Field(ge=0, le=100_000)]], Field(min_length=1, max_length=1000)]
+# A canvas fraction; the core stops a thing at the canvas edge.
+_GrabAmount = Annotated[float, Field(ge=-4, le=4, allow_inf_nan=False)]
+_GRAB_LINES = ("The numbers of the instruction lines that move, as units[].alone or units[].together gave them when the "
+               "thing was held: from 0, not counting title and blank lines, so they stay the same through the moves.")
+
+
+class GrabMove(BaseModel):
+    """One thing moved by an amount."""
+
+    model_config = ConfigDict(extra="forbid")
+    lines: _GrabLines = Field(description=_GRAB_LINES)
+    dx: _GrabAmount = Field(description="How far to the right, as a fraction of the canvas width; from -4 to 4.")
+    dy: _GrabAmount = Field(description="How far down, as a fraction of the canvas height; from -4 to 4.")
+
+
+class GrabPlaceMove(BaseModel):
+    """One thing moved to one of the nine places."""
+
+    model_config = ConfigDict(extra="forbid")
+    lines: _GrabLines = Field(description=_GRAB_LINES)
+    at: Literal["golden_ul", "golden_ur", "golden_ll", "golden_lr", "third_left", "third_right", "third_top",
+                "third_bottom", "center"] = Field(description="The place to move the thing to.")
+    about: _GrabLines = Field(description="The lines whose center goes to the place: the thing's own (units[].alone.lines), "
+                                          "also when others move with it.")
+
+
+class GrabLayersRequest(BaseModel):
+    """Ask for the picture in three parts, split at the held thing."""
+
+    model_config = ConfigDict(extra="forbid")
+    layers: list[Annotated[int, Field(ge=0, le=100_000)]] = Field(
+        min_length=1, max_length=10_000,
+        description="The held thing's instruction numbers (units[].alone.instructions or units[].together.instructions).",
+    )
+
+
+class GrabBody(BaseModel):
+    """The moves made so far, and what to answer beside the things."""
+
+    model_config = ConfigDict(extra="forbid")
+    moves: list[GrabMove | GrabPlaceMove] = Field(
+        default_factory=list, max_length=GRAB_MOVES_MAX,
+        description="The moves in the order they were made, made again from the saved work; up to 64. Only the last may "
+                    "name a place instead of an amount. Empty by default: the saved picture.",
+    )
+    point: tuple[Annotated[float, Field(ge=-1, le=2, allow_inf_nan=False)],
+                 Annotated[float, Field(ge=-1, le=2, allow_inf_nan=False)]] | None = Field(
+        default=None, description="A point of the picture after the moves, as canvas fractions [x, y]: picked names the thing there.")
+    reach: float | None = Field(
+        default=None, ge=0, le=1, allow_inf_nan=False,
+        description="How far from the point a thing is still picked, as a fraction of the canvas's shorter side. The core's own when omitted.")
+    draw: Literal["whole"] | GrabLayersRequest | None = Field(
+        default=None, description='The picture to draw after the moves: "whole" for one SVG, {"layers": [...]} for three. None by default.')
+
+
+class GrabSaveBody(BaseModel):
+    """The moves to save."""
+
+    model_config = ConfigDict(extra="forbid")
+    moves: list[GrabMove] = Field(min_length=1, max_length=GRAB_MOVES_MAX,
+                                  description="The moves in the order they were made, as /grab answered them; 1 to 64.")
+
+
+class GrabPiece(BaseModel):
+    """What moves with one hold, and how far it can go."""
+
+    lines: list[int] = Field(description="The line numbers to send as a move's lines.")
+    instructions: list[int] = Field(description="The numbers of the drawn instructions to send as draw.layers.")
+    box: list[float] = Field(description="Its box as canvas fractions [x0, y0, x1, y1].")
+    dx: list[float] = Field(description="How far it can go to the left and to the right, [least, most].")
+    dy: list[float] = Field(description="How far it can go up and down, [least, most].")
+
+
+class GrabUnit(BaseModel):
+    """One thing of the picture."""
+
+    id: int = Field(description="Its number; picked names it. It stays the same through the moves.")
+    title: str | None = Field(description="Its name, or null when the instructions give none.")
+    thing: int | None = Field(description="The number of the composition record's thing it is, or null.")
+    text: str = Field(description="Its first sentence.")
+    alone: GrabPiece | None = Field(description="The thing by itself, or null when it cannot be held.")
+    together: GrabPiece | None = Field(description="The thing with those that touch it; the same as alone when none does.")
+    reason: str | None = Field(description="Why it cannot be held (background, not_drawn, scene_word, ...), or null.")
+
+
+class GrabLayers(BaseModel):
+    """The picture in three parts, in the order they are painted. A part that draws nothing is null."""
+
+    below: str | None = Field(description="The SVG of what is painted below the held thing, the background included.")
+    held: str | None = Field(description="The SVG of the held thing, without a background.")
+    above: str | None = Field(description="The SVG of what is painted above it, without a background.")
+
+
+class GrabResponse(BaseModel):
+    """The picture after the moves; nothing is saved."""
+
+    moves: list[GrabMove] = Field(description="The moves as they were made: each stopped at the canvas edge, and a place turned "
+                                              "into its amount. Send these the next time.")
+    units: list[GrabUnit] = Field(description="The things after the moves, in the order of the instructions.")
+    picked: int | None = Field(description="The id of the thing at the point, or null.")
+    layers: GrabLayers | None = Field(description="The three parts, when draw asked for them.")
+    svg: str | None = Field(description="The whole picture, when draw asked for it. A save of the same moves keeps this SVG.")
+
+
+_GRAB_REFUSALS: dict[int | str, dict] = {
+    404: {"description": "The work is not found among the caller's own."},
+    422: {"description": "The work or a move is refused (detail.code grab_refused; detail.reason names why and detail.move "
+                         "which move), the picture exceeds the SVG limit (generated_svg_too_large), or the body is invalid."},
+    503: {"description": "Render capacity is full (render_capacity_full, with Retry-After), or this server cannot draw it."},
+}
+
+
+def _grab_work(actor: dict, item_id: str) -> tuple[dict, Any, Any]:
+    """The caller's own work with what the core reads beside it: `(work, facts, linked)`.
+
+    A reader of someone else's work -- an administrator, a leader, a guest --
+    cannot move its things: the child would be theirs, made of a saved context
+    that is not.
+    """
+    from ...persistence.schema import HistoryRow
+    from ...persistence.variation_authority import VariationAuthorityAdapterError
+    from ...pipeline_runtime import get_service
+    from ...work_grab import GrabFacts, GrabRefused
+
+    with _db.SessionLocal() as session:
+        row = session.query(HistoryRow.user_id, HistoryRow.trashed).filter(HistoryRow.id == item_id).first()
+    if row is None or row.user_id != actor["id"]:
+        raise HTTPException(status_code=404, detail="history item not found")
+    if row.trashed:
+        raise GrabRefused("trashed", "the work is in the trash")
+    items = _db.get_items(actor["id"], [item_id])
+    if not items:
+        raise HTTPException(status_code=404, detail="history item not found")
+    item = items[0]
+    if not (item.get("ddl") or "").strip():
+        raise GrabRefused("no_ddl", "the work has no instructions")
+    if (item.get("score") or {}).get("version") not in _COMPACT_SCORE_VERSIONS:
+        raise GrabRefused("old_score", "the work's Score is older than 0.10")
+    if item.get("render_seed") is None:
+        raise GrabRefused("no_seed", "the work has no recorded render seed")
+    service = get_service()
+    try:
+        linked = service.store.read_linked_history(actor["id"], item_id)
+    except VariationAuthorityAdapterError as error:
+        raise GrabRefused("linked_history_context_unavailable") from error
+    config = linked.saved_config if linked is not None else service.retouch_config(actor["id"], item_id, item["ddl"])
+    if config is None:
+        raise GrabRefused("binding_unavailable")
+    _, inherited_record = _composition_records(actor, item)
+    return item, GrabFacts(config, _own_composition_record(item), inherited_record, item.get("derivation_kind")), linked
+
+
+@router.post(
+    "/api/history/{item_id}/grab",
+    response_model=GrabResponse,
+    summary="Move things of a work's picture by hand",
+    responses=_GRAB_REFUSALS,
+)
+def api_history_grab(
+    item_id: Annotated[str, Path(description="Id of the work.")], body: GrabBody, actor: dict = Depends(_current_user)
+) -> GrabResponse:
+    """Return the things of one work's picture after the moves, and the picture when asked. Nothing is saved and no model is asked.
+
+    The server keeps no draft: the caller sends every move each time, and they are made again from the saved
+    work. The work must be the caller's own, also for an administrator (404). It is refused with 422
+    `grab_refused` when it is in the trash (trashed), has no instructions (no_ddl) or no seed (no_seed), its
+    Score is older than 0.10 (old_score), it was fitted onto another paper (fitted), or its saved conditions
+    cannot be read; a move when the core refuses it (unchanged, no_numeric_place, undrawable, invalid_request for
+    lines the instructions do not have, ...), with the move's zero-based number in `move`.
+    """
+    from ...pipeline_candidate import CandidateHostError
+    from ...pipeline_runtime import get_service
+    from ...work_grab import GrabRefused, grab_map, moved_scene, render_request
+
+    if any(isinstance(move, GrabPlaceMove) for move in body.moves[:-1]):
+        raise HTTPException(status_code=422, detail="only the last move may name a place")
+    service = get_service()
+    try:
+        item, facts, linked = _grab_work(actor, item_id)
+        scene = moved_scene(facts, item["ddl"], item["score"], [move.model_dump() for move in body.moves])
+        request = render_request(item, scene.score)
+        try:
+            render = service.saved_render_input_for(
+                actor["id"], request, item, item["render_seed"], lambda: linked.usable_context_bytes).payload
+        except CandidateHostError as error:
+            raise GrabRefused(str(error)) from error
+        found = grab_map(scene, render, body.point, body.reach)
+        layers = svg = None
+        if isinstance(body.draw, GrabLayersRequest):
+            held = sorted(set(body.draw.layers))
+            if held[-1] >= len(scene.score["instructions"]):
+                raise GrabRefused("invalid_layers", "the Score has no such instruction")
+            layers = service.saved_layers_for(actor["id"], render, held)
+        elif body.draw == "whole":
+            svg = service.replay_for(actor["id"], request, item)["svg"]
+    except GrabRefused as error:
+        raise HTTPException(status_code=422, detail=error.detail) from error
+    return GrabResponse(moves=scene.moves, units=found["units"], picked=found["picked"], layers=layers, svg=svg)
+
+
+def _grab_saved_before(actor: dict, idempotency_key: str, item: dict, scene) -> HistoryItem | None:
+    """The work an earlier save with this key made, or None. Another save's key is refused."""
+    from ...persistence.schema import HistoryRow
+
+    with _db.SessionLocal() as session:
+        saved_id = session.query(HistoryRow.id).filter(
+            HistoryRow.user_id == actor["id"], HistoryRow.idempotency_key == idempotency_key,
+        ).scalar()
+    if saved_id is None:
+        return None
+    saved = next(iter(_db.get_items(actor["id"], [saved_id])), {})
+    if (saved.get("lineage_parent_node_id") != item.get("lineage_node_id") or saved.get("derivation_kind") != "layout_change"
+            or (saved.get("derivation_metadata") or {}).get("moves") != scene.records or saved.get("ddl") != scene.ddl):
+        raise HTTPException(status_code=409, detail=coded_detail(
+            "idempotency_conflict", "The idempotency key belongs to a different drawing."))
+    return HistoryItem(**saved)
+
+
+@router.post(
+    "/api/history/{item_id}/grab/save",
+    response_model=HistoryItem,
+    response_model_exclude_none=True,
+    summary="Save a work whose things were moved by hand",
+    responses={**_GRAB_REFUSALS, 409: {"description": "The Idempotency-Key belongs to a different save (idempotency_conflict)."}},
+)
+def api_history_grab_save(
+    item_id: Annotated[str, Path(description="Id of the work the moves start from.")],
+    body: GrabSaveBody,
+    idempotency_key: str = Header(
+        alias="Idempotency-Key", min_length=1, max_length=200,
+        description="Key that makes a repeated save return the work saved earlier instead of saving it again.",
+    ),
+    actor: dict = Depends(_current_user),
+) -> HistoryItem:
+    """Save the picture /grab draws after the same moves as a new work, a child of the work, and return it.
+
+    The picture is drawn on the server from the saved work and the moves; the original does not change. The
+    child is a `layout_change` whose derivation_metadata keeps the moves, and its instructions hold it
+    (description_locked). No model is asked and the drawing is not counted. The row, its lineage and its saved
+    conditions are written in one transaction. Refused as /grab is, and with 422 `grab_refused` (unchanged)
+    when the moves come back to the saved picture.
+    """
+    from ...persistence.variation_authority import VariationAuthorityAdapterError, VariationAuthorityStore
+    from ...pipeline_api import laws_records_of
+    from ...pipeline_runtime import get_service
+    from ...work_grab import GrabRefused, child_authoring, moved_scene, render_request, write_child_authoring
+
+    started = time.monotonic()
+    try:
+        item, facts, linked = _grab_work(actor, item_id)
+        scene = moved_scene(facts, item["ddl"], item["score"], [move.model_dump() for move in body.moves])
+        if scene.score == item["score"]:
+            raise GrabRefused("unchanged", "nothing moved")
+    except GrabRefused as error:
+        raise HTTPException(status_code=422, detail=error.detail) from error
+    saved = _grab_saved_before(actor, idempotency_key, item, scene)
+    if saved is not None:
+        return saved
+    replayed = get_service().replay_for(actor["id"], render_request(item, scene.score), item)
+    store = VariationAuthorityStore(_db.engine)
+    metadata: dict[str, object] = {"moves": scene.records}
+    authoring = None
+    if linked is not None:
+        try:
+            authoring = child_authoring(
+                store, linked, scene.ddl, canvas_ratio=replayed["render_canvas_aspect_ratio"],
+                render=_replayed_render(replayed), diagnostics=_replayed_diagnostics(linked, replayed))
+        except VariationAuthorityAdapterError as error:
+            raise HTTPException(status_code=422, detail=GrabRefused(
+                "linked_history_context_unavailable").detail) from error
+    else:
+        # A work drawn from its parent without a run has no saved context: its
+        # child keeps the laws records on its edge, as any layout change does.
+        metadata.update(laws_records_of(store, actor["id"], item_id))
+    with _db.SessionLocal() as session:
+        # The listing answers these only inside draw_options.
+        from ...persistence.schema import HistoryRow
+        columns = ("draw_route", "sketch_requested", "composition_requested", "kotei_requested")
+        drawn_with = dict(zip(columns, session.query(
+            *(getattr(HistoryRow, name) for name in columns)).filter(HistoryRow.id == item_id).one()))
+
+    def persist(row: dict) -> dict:
+        with _db.SessionLocal.begin() as session:
+            added = _db.add_item(row, session=session, actor=actor)
+            if authoring is not None and not added.get("_idempotent_replay"):
+                write_child_authoring(session, store, actor["id"], added["id"], linked.variation_id,
+                                      item.get("source_text") or item.get("input") or "", authoring, row["at"])
+            return added
+
+    catalog_id = replayed["catalog_id"]
+    added = _add_history_item(
+        actor=actor,
+        input_text=item.get("input") or "",
+        ddl=scene.ddl,
+        score=scene.score,
+        svg=replayed["svg"],
+        at=_db._now_ms(),
+        elapsed_ms=round((time.monotonic() - started) * 1000),
+        catalog_id=None if catalog_id == "default" else catalog_id,
+        lineage_parent_node_id=item.get("lineage_node_id"),
+        derivation_kind="layout_change",
+        derivation_metadata=metadata,
+        idempotency_key=idempotency_key,
+        persist_item=persist,
+        **{key: item.get(key) for key in (
+            "ddl_source_origin", "source_text", "interpret_fallback", "compose_fallback", "catalog_mode",
+            "stage1_model", "stage2_model", "tokens_in", "tokens_out", "sketch_text", "sketch_grain", "sketch_state",
+            "display_label", "batch_line_number", "batch_run_id",
+        )},
+        render_metadata={
+            **{key: value for key, value in replayed.items() if key not in {"score", "svg", "catalog_id"}},
+            **{key: item.get(key) for key in (
+                "instruction_lang_requested", "instruction_lang_resolved", "ui_lang", "interpretation_seed")},
+            **drawn_with,
+        },
+    )
+    if added.get("_idempotent_replay"):
+        # Two saves with one key at once: the first one's work is the answer.
+        return _grab_saved_before(actor, idempotency_key, item, scene)
+    return HistoryItem(**_db.get_items(actor["id"], [added["id"]])[0])
 
 
 class CompositionThesesBody(BaseModel):
@@ -1293,6 +1628,30 @@ def _parent_laws_records(owner_id: str, parent_node_id: str) -> dict:
     return laws_records_of(VariationAuthorityStore(_db.engine), owner_id, parent_id) if parent_id else {}
 
 
+def _replayed_diagnostics(linked, replayed: dict) -> dict:
+    """The saved context's diagnostics of a linked work drawn again without a run."""
+    diagnostics = dict(linked.pipeline_diagnostics or {
+        "upstream_diagnostics": [], "downstream_diagnostics": [],
+        "resource_omissions": [], "relation_omissions": [],
+    })
+    diagnostics.update(render_diagnostics=replayed.get("render_diagnostics"),
+                       resource_execution=replayed.get("resource_execution"))
+    diagnostics.pop("render_warnings", None)
+    if replayed.get("render_warnings"):
+        diagnostics["render_warnings"] = replayed["render_warnings"]
+    return diagnostics
+
+
+def _replayed_render(replayed: dict) -> dict:
+    """The saved context's canvas and clip of a work drawn again without a run."""
+    from ...pipeline_runtime import get_service
+
+    manifest = get_service().manifest["render"]
+    height = manifest["options"]["canvas"]["height"]
+    return {"canvas": {"width": round(height * replayed["render_canvas_aspect_ratio"]), "height": height},
+            "clip": manifest["clip"]}
+
+
 @router.post("/api/history", response_model=HistoryItem, response_model_exclude_none=True, summary="Save a work to history", responses={500: {"description": "Unexpected server failure"}})
 def api_history_post(
     body: HistoryPostBody,
@@ -1411,15 +1770,7 @@ def api_history_post(
             "provisional_render_seed": provisional_seed, **replay_record,
         }})
         if replay_link is not None:
-            diagnostics = dict(linked.pipeline_diagnostics or {
-                "upstream_diagnostics": [], "downstream_diagnostics": [],
-                "resource_omissions": [], "relation_omissions": [],
-            })
-            diagnostics.update(render_diagnostics=replayed.get("render_diagnostics"),
-                               resource_execution=replayed.get("resource_execution"))
-            diagnostics.pop("render_warnings", None)
-            if replayed.get("render_warnings"):
-                diagnostics["render_warnings"] = replayed["render_warnings"]
+            diagnostics = _replayed_diagnostics(linked, replayed)
     elif body.derivation_kind in ("color_arrangement_change", "ground_change", "tool_change", "canvas_fit"):
         from .render import (
             _render_canvas_fit_for_work, _render_color_arrangement_for_work, _render_ground_variant_for_work,
@@ -1547,11 +1898,6 @@ def api_history_post(
             raise _unexpected_http_error("history score render", 500) from e
     def persist_managed(item):
         store, linked = replay_link
-        from ...pipeline_runtime import get_service
-        manifest = get_service().manifest["render"]
-        height = manifest["options"]["canvas"]["height"]
-        replay_render = {"canvas": {"width": round(height * replayed["render_canvas_aspect_ratio"]),
-                                    "height": height}, "clip": manifest["clip"]}
         with _db.SessionLocal.begin() as session:
             saved = _db.add_item(item, session=session, actor=actor)
             store.link_history(actor["id"], saved["id"], linked.variation_id, linked.revision,
@@ -1562,7 +1908,7 @@ def api_history_post(
                     "config": linked.saved_config, "completion_ranges": linked.completion_ranges,
                     "laws_layers": linked.laws_layers, "laws_basis": linked.laws_basis,
                 }, context={"host_options": linked.host_options, "macro_catalog": linked.macro_catalog},
-                pipeline_diagnostics=diagnostics, parent_context=linked.usable_context_bytes, render=replay_render,
+                pipeline_diagnostics=diagnostics, parent_context=linked.usable_context_bytes, render=_replayed_render(replayed),
                 connection=session.connection())
             if body.count_generation and not saved.get("_idempotent_replay"):
                 if _db.increment_user_generation_count(actor["id"], session=session) is None:

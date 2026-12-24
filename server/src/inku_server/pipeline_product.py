@@ -1012,6 +1012,33 @@ class ProductPipelineEffects:
             payload["language"] = work["instruction_lang_resolved"]
         return onpu_from_work(_bytes(payload))
 
+    def saved_layers(self, owner: str, payload: dict, held: list[int]) -> dict[str, str | None]:
+        """A saved work's picture in three parts split at the held instructions: what is
+        painted below them, they themselves, and above them; a part that draws nothing is None.
+
+        `payload` is `saved_render_input`'s. The parts take the account's render
+        turn and the SVG allowance as one picture does.
+        """
+        from .api_core.rendering import (
+            _generated_svg_limit_bytes, _generated_svg_refusal, _svg_limit_binding_unavailable,
+        )
+        from .api_core.state import _render_capacity
+
+        render_layers = self.binding.render_saved_layers
+        if render_layers is None:
+            raise _svg_limit_binding_unavailable()
+        with _render_capacity(owner):
+            answer_bytes, below, held_svg, above = render_layers(
+                _bytes({"render": payload, "held": held}), _generated_svg_limit_bytes())
+        answer = json.loads(answer_bytes)
+        if "error" in answer:
+            refusal = _generated_svg_refusal(answer)
+            if refusal is not None:
+                raise refusal
+            _logger.warning("saved layers refused: %s: %s", answer["error"], answer.get("message"))
+            raise CandidateHostError(answer["error"])
+        return {"below": below, "held": held_svg, "above": above}
+
     def replay(self, owner: str, request: dict, work: dict | None) -> dict:
         """Perform raw compact Score; the route has already authorized work access."""
         from . import db

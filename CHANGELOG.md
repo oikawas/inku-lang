@@ -8,13 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Fixed the confirmation windows, tooltips and saijiki preview on the Web.
-  - Closing a confirmation with Escape could leave drawing blocked. Escape now means **Cancel**, and the settings or Library behind it stay open.
-  - A confirmation raised from the Instruction editor or **Change the description** could be hidden behind that window. It now always appears in front, and refusing it keeps the text you typed.
-  - Confirmations have headings. Those that delete say whether it can be undone and what goes with it. The buttons read **Move to trash** and **Permanently delete**, and restoring from the trash no longer asks.
-  - Tooltips are no longer cut off by the window or a panel, and no longer stay after a press. In the history strip, names and values no longer overlap.
-  - The word list no longer moves when you point at a word in the saijiki.
-
 - Added shared core rules for choosing color and touch options on phones and linking words in a description to sections of the instructions.
 
 - On Mac, iPhone and iPad, Change the layout now keeps the work’s own color catalog and any color arrangement changed on it. It used to draw with the catalog chosen for the next drawing.
@@ -1159,6 +1152,15 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.653 (2026-12-24 / Build 1745)
+
+- Fixed the confirmation windows, tooltips and saijiki preview on the Web.
+  - Closing a confirmation with Escape could leave drawing blocked. Escape now means **Cancel**, and the settings or Library behind it stay open.
+  - A confirmation raised from the Instruction editor or **Change the description** could be hidden behind that window. It now always appears in front, and refusing it keeps the text you typed.
+  - Confirmations have headings. Those that delete say whether it can be undone and what goes with it. The buttons read **Move to trash** and **Permanently delete**, and restoring from the trash no longer asks.
+  - Tooltips are no longer cut off by the window or a panel, and no longer stay after a press. In the history strip, names and values no longer overlap.
+  - The word list no longer moves when you point at a word in the saijiki.
 
 ## v2.15.652 (2026-12-24 / Build 1744)
 

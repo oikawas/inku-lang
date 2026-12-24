@@ -133,7 +133,8 @@ struct PhoneWorkPage: View {
                 }
                 let text = PhoneWorkWords.text(work)
                 if !text.isEmpty {
-                    PhoneWorkWords(text: text, ddl: work.ddl ?? "", onSection: onInstructions)
+                    // Leaving the page would drop the moves without a word; the band is the way out, and the words still scroll.
+                    PhoneWorkWords(text: text, ddl: work.ddl ?? "", onSection: { if !grab.isOpen { onInstructions($0) } })
                 } else if let stand = PhoneWorkWords.stand(work, fromPhoto: model.imageWorkProvenance[work.id] != nil, display: display) {
                     Text(stand).inkuFont(InkuTypography.phoneReadingBody).foregroundStyle(.secondary)
                 }

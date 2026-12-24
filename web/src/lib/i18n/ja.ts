@@ -611,6 +611,7 @@ export const ja: LangPack = {
 	compositionSectionTitle: '構図と法則',
 	compositionThesisLabel: '命題',
 	workTitleLabel: '作品名',
+	workTitlePreviousLabel: '前の作品の作品名',
 	workTitleAdd: '作品名を付ける',
 	workTitleEdit: '作品名を直す',
 	workTitlePlaceholder: '作品名（100字まで）',

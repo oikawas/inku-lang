@@ -611,6 +611,7 @@ export const en: LangPack = {
 	compositionSectionTitle: 'Composition and laws',
 	compositionThesisLabel: 'Thesis',
 	workTitleLabel: 'Title',
+	workTitlePreviousLabel: 'Title of the previous work',
 	workTitleAdd: 'Add a title',
 	workTitleEdit: 'Edit the title',
 	workTitlePlaceholder: 'Title (up to 100 characters)',

@@ -451,6 +451,7 @@ export interface LangPack {
 	compositionThesisLabel: string;
 	/** The work's title (2026-11-28). */
 	workTitleLabel: string;
+	workTitlePreviousLabel: string;
 	workTitleAdd: string;
 	workTitleEdit: string;
 	workTitlePlaceholder: string;

@@ -10,6 +10,7 @@
 	import StatusLineIcon from '$lib/components/StatusLineIcon.svelte';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import WorkTitleLine from '$lib/features/work-title/WorkTitleLine.svelte';
+	import type { WorkTitleEdit } from '$lib/features/work-title/edit.svelte';
 	import { compositionOf, compositionSummary } from '$lib/features/composition-record/record';
 	import type { ExportTemplate } from '$lib/exportTemplates';
 	import type { AnimationExportSettings } from '$lib/animationExport';
@@ -139,6 +140,7 @@
 		onCopyStatusHash: () => void | Promise<void>;
 		onCopyWorkId: (workId: string) => void | Promise<void>;
 		onSaveNote: HistoryMutations['saveNote'];
+		titleEdit: WorkTitleEdit;
 		onSaveTitle: HistoryMutations['saveTitle'];
 		onToggleStar: (item: HistoryItem | null | undefined, event?: Event) => void | Promise<void>;
 		/** The revision mark of the work on screen, the same flag the history
@@ -281,6 +283,7 @@
 		onCopyStatusHash,
 		onCopyWorkId,
 		onSaveNote,
+		titleEdit,
 		onSaveTitle,
 		onToggleStar,
 		onToggleForRevision,
@@ -830,8 +833,10 @@
 	{#if outputTab === 'canvas' && !panelFoldSettings.workHeaderCollapsed}
 		<!-- The title (2026-11-28), written and edited here, over the thesis. -->
 		<WorkTitleLine
+			edit={titleEdit}
 			workId={currentHistoryId}
 			title={statusWork?.title}
+			description={statusHistoryItem?.source_text ?? statusHistoryItem?.input}
 			canEdit={!!currentHistoryId && !statusHistoryItem?.shared}
 			locked={interactionLocked || generationLocked}
 			onSave={onSaveTitle}

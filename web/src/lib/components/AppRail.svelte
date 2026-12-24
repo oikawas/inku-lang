@@ -235,7 +235,8 @@
 		overflow: visible;
 	}
 	.app-rail.expanded {
-		width: 164px;
+		/* Holds the longest label (ツールチップを非表示) at every text size. */
+		width: calc(60px + 114px * var(--ui-text-scale));
 	}
 	.rail-brand {
 		min-height: 78px;

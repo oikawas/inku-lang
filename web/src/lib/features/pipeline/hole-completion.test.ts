@@ -46,5 +46,5 @@ test('completion issues show only uncompleted holes at a stop or approval and re
 	assert.match(component, /\{issue\.reason\}/);
 	assert.doesNotMatch(component, /\{@html/);
 	const page = readFileSync(new URL('../../../routes/+page.svelte', import.meta.url), 'utf8');
-	assert.match(page, /completionIssues=\{holeCompletionIssues\(work\.pipelineView, t\(\)\)\}/);
+	assert.match(page, /completionIssues=\{holeCompletionIssues\(work\.endedRunView, t\(\)\)\}/);
 });

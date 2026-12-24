@@ -33,6 +33,7 @@ const { CanvasWork } = await import('../history/canvas-work.svelte.ts');
 const { DemoState } = await import('../demo/state.svelte.ts');
 const { createWorkState } = await import('./state.svelte.ts');
 const { projectHistoryCurrentWork } = await import('../history/current-work.ts');
+const { ja } = await import('../../i18n/ja.ts');
 
 type Item = NonNullable<ReturnType<WorkStateDeps['workOnCanvas']>>;
 const opened = { id: 'opened', input: '円', source_text: '円', ddl: '円を置く。', thinking: '円の考え', at: 1, svg: '<svg/>', score: { instructions: [] },
@@ -41,7 +42,7 @@ const opened = { id: 'opened', input: '円', source_text: '円', ddl: '円を置
 /** The page's wiring of the drawing, the picture and the work it belongs to. */
 async function page(apiFetch: WorkStateDeps['apiFetch'], run: (page: {
 	work: ReturnType<typeof createWorkState>; canvas: { shown: Item | null; replace: (item: Item | null) => void }; demo: InstanceType<typeof DemoState>;
-}) => Promise<void>, batch: unknown = { resuming: false }): Promise<void> {
+}) => Promise<void>, batch: unknown = { resuming: false }, overrides: Record<string, unknown> = {}): Promise<void> {
 	let done: Promise<void> | undefined;
 	const stop = effect_root(() => {
 		const listed: Item[] = [];
@@ -55,6 +56,7 @@ async function page(apiFetch: WorkStateDeps['apiFetch'], run: (page: {
 			workOnCanvas: () => canvas.shown,
 			models: { stage1Provider: () => 'openai', stage1Model: () => 'm', stage2Provider: () => 'openai', stage2Model: () => 'm',
 				visionProvider: () => 'openai', visionModel: () => 'm', available: () => [] },
+			...overrides,
 		} as unknown as WorkStateDeps);
 		const canvas = new CanvasWork<Item>({ displayed: () => work.displayedHistoryItem, setDisplayed: (item) => { work.displayedHistoryItem = item; },
 			result: () => work.result, listed: () => listed });
@@ -313,4 +315,224 @@ test('a picture drawn in this sitting offers its instructions from before the re
 		await work.pipelineCompatibilityError(failed({ svg: '<svg/>', score: { instructions: [] }, elapsed_total_ms: 0 }));
 		assert.equal(work.imageBeforeReviewDdl, '円を置く。');
 	});
+});
+
+/** A server whose run ends without a picture. */
+function ending(phase: Record<string, unknown>, document: unknown = null) {
+	const sent: { path: string; body: Record<string, unknown> }[] = [];
+	const apiFetch: WorkStateDeps['apiFetch'] = async (path, init) => {
+		if (path === '/api/ddl/declared-canvas-ratio') return Response.json({ declared: null });
+		if (path.endsWith('/discard')) return Response.json({ outcome: 'discarded' });
+		sent.push({ path, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+		return Response.json({ execution_id: 'run', variation_id: 'run-variation', authority: { revision: '1', origin: 'description', authority: 'description_authoritative' },
+			description: '四角', document, phase, view: { reason: phase.reason ?? null }, busy: false, result: null });
+	};
+	return { apiFetch, sent };
+}
+
+test('a drawing from the description that could not be read gives the opened work back and keeps the reason', async () => {
+	const server = ending({ tag: 'failed', reason: 'stage1_failed' });
+	await page(server.apiFetch, async ({ work }) => {
+		await open(work, { ...opened, description_locked: false } as Item);
+		work.input = '四角';
+		await work.submit();
+		flush();
+		assert.equal(work.displayedHistoryItem?.id, 'opened');
+		assert.equal(work.ddl, '円を置く。');
+		assert.equal(work.thinking, '円の考え');
+		assert.equal(work.input, '四角');
+		assert.deepEqual(work.unfinishedWriting, ['description']);
+		assert.equal(work.endedRunView?.view?.reason, 'stage1_failed');
+		await work.replay({ ddlEdit: true });
+		assert.equal(server.sent.at(-1)?.path, '/api/pipeline/history/opened/fork', 'the next drawing forks the work, not the failed run');
+	});
+});
+
+test('the reason goes away with the next work or drawing', async () => {
+	await page(ending({ tag: 'failed', reason: 'stage1_failed' }).apiFetch, async ({ work }) => {
+		await open(work, opened);
+		await work.submit();
+		assert.ok(work.endedRunView);
+		await open(work, { ...opened, id: 'other' } as Item);
+		assert.equal(work.endedRunView, null);
+	});
+});
+
+test('instructions that need mending stay in the box', async () => {
+	const server = ending({ tag: 'needs_user_edit', reason: 'compiler_diagnostics' }, { source: '四角を置く。', language: 'ja' });
+	await page(server.apiFetch, async ({ work, canvas }) => {
+		await open(work, opened);
+		work.input = '四角';
+		await work.submit();
+		flush();
+		assert.equal(work.ddl, '四角を置く。');
+		assert.equal(work.displayedHistoryItem, null);
+		assert.equal(work.endedRunView?.view?.reason, 'compiler_diagnostics');
+		assert.equal(canvas.shown?.id, 'opened');
+	});
+});
+
+test('a drawing that never began does not answer with the run before it', async () => {
+	const server = ending({ tag: 'needs_user_edit', reason: 'compiler_diagnostics' }, { source: '四角を置く。', language: 'ja' });
+	let down = false;
+	for (const draw of ['submit', 'replay'] as const) await page(async (path, init) => { if (down && path !== '/api/ddl/declared-canvas-ratio') throw new Error('offline'); return server.apiFetch(path, init); }, async ({ work }) => {
+		await open(work, opened);
+		work.input = '四角';
+		await work.submit();
+		down = true;
+		await work[draw]();
+		down = false;
+		flush();
+		assert.equal(work.error ?? work.reloadError, 'offline');
+		assert.equal(work.displayedHistoryItem?.id, 'opened');
+		assert.equal(work.ddl, draw === 'submit' ? '円を置く。' : '四角を置く。');
+		assert.equal(work.endedRunView, null);
+	});
+});
+
+test('an error in a drawing from the description gives the opened work back', async () => {
+	const server = drawing();
+	await page(server.apiFetch, async ({ work, canvas }) => {
+		await open(work, opened);
+		work.input = '四角';
+		const run = work.submit();
+		await server.begun;
+		server.answer(Response.json({ detail: { code: 'no' } }, { status: 500 }));
+		await run;
+		flush();
+		assert.ok(work.error);
+		assert.equal(canvas.shown?.id, 'opened');
+		assert.equal(work.displayedHistoryItem?.id, 'opened');
+		assert.equal(work.ddl, '円を置く。');
+	});
+});
+
+test('a detached work that could not be drawn from stays detached', async () => {
+	const server = ending({ tag: 'failed', reason: 'stage1_failed' });
+	await page(server.apiFetch, async ({ work, canvas }) => {
+		await open(work, opened);
+		flush();
+		work.detachLineage();
+		work.input = '四角';
+		for (const _ of [1, 2]) {
+			await work.submit();
+			flush();
+			assert.equal(server.sent.at(-1)?.path, '/api/pipeline/variations', 'a new root is no fork of the work on the canvas');
+			assert.equal('lineage_parent_node_id' in (server.sent.at(-1)?.body.options as object), false);
+			assert.equal(work.nextDrawParentNodeId, null);
+			assert.equal(canvas.shown?.id, 'opened');
+			assert.equal(work.ddl, '円を置く。');
+		}
+	});
+});
+
+test('after a batch shows its last work, the next drawing forks that work and not the one opened before', async () => {
+	const server = ending({ tag: 'failed', reason: 'stage1_failed' });
+	const last = { ...opened, id: 'last', input: '#2 月', source_text: '月', ddl: '月を置く。', lineage_node_id: 'last-node', pipeline_variation_id: 'last-variation' } as Item;
+	const painted = { ...projectHistoryCurrentWork(last).result, history_id: 'last', thinking: '月の考え' };
+	let work!: ReturnType<typeof createWorkState>;
+	let duringRun: () => Promise<void> = async () => {};
+	const batch = { resuming: false, nonEmpty: 1, autoFollowLatest: true, latestResult: painted, unsavedInput: null, stop() {},
+		run: async (options: { refreshAfterServerSave: () => Promise<void>; onLatestResult: (result: unknown) => void }) => {
+			await duringRun();
+			await options.refreshAfterServerSave();
+			options.onLatestResult(painted);
+		} };
+	await page(server.apiFetch, async (made) => {
+		work = made.work;
+		work.lineageDetached = true;
+		work.inputMode = 'batch';
+		duringRun = async () => { work.displayedHistoryItem = opened; await work.selectHistoryAuthority('opened', 'variation'); };
+		await work.submit();
+		flush();
+		assert.equal(work.error, null);
+		assert.equal(work.displayedHistoryItem?.id, 'last');
+		work.inputMode = 'single';
+		work.input = '四角';
+		assert.equal(work.nextDrawParentNodeId, 'last-node');
+		await work.submit();
+		assert.equal(server.sent.at(-1)?.path, '/api/pipeline/history/last/fork');
+	}, batch, { loadBatchSavedWork: async () => last, displayLatestBatchRender: () => { work.result = painted as never; work.ddl = work.ddlGeneratedBaseline = last.ddl; } });
+});
+
+test('a batch that could not start gives the opened work back', async () => {
+	await page(async () => { throw new Error('no request expected'); }, async ({ work }) => {
+		await open(work, opened);
+		work.inputMode = 'batch';
+		await work.submit();
+		assert.equal(work.error, 'no lease');
+		assert.equal(work.displayedHistoryItem?.id, 'opened');
+		assert.equal(work.ddl, '円を置く。');
+	}, { resuming: false, nonEmpty: 1, unsavedInput: null, run: async () => { throw new Error('no lease'); } });
+});
+
+test('a batch line drawn while the author looks at another work leaves its thinking alone', async () => {
+	const batch = { resuming: false, nonEmpty: 1, autoFollowLatest: false, unsavedInput: null, stop() {},
+		run: async (options: { onLatestResult: (result: unknown) => void }) => {
+			await duringRun();
+			options.onLatestResult({ thinking: '行の考え' });
+		} };
+	let duringRun: () => Promise<void> = async () => {};
+	await page(async () => { throw new Error('no request expected'); }, async ({ work }) => {
+		work.inputMode = 'batch';
+		duringRun = () => open(work, opened);
+		await work.submit();
+		assert.equal(work.thinking, '円の考え');
+	}, batch);
+});
+
+test('a saved work fitted into another paper is the work shown, and the parent of the next drawing', async () => {
+	const child = { ...opened, id: 'child', lineage_node_id: 'child-node', pipeline_variation_id: null } as unknown as Item;
+	await page(async (path) => {
+		if (path === '/api/ddl/declared-canvas-ratio') return Response.json({ declared: { width_units: 16, height_units: 9 } });
+		if (path === '/api/render-canvas-fit') return Response.json({ svg: '<svg><g/></svg>', score: { instructions: [] } });
+		return Response.json({}, { status: 404 });
+	}, async ({ work, canvas }) => {
+		await open(work, opened);
+		await work.replay();
+		flush();
+		assert.equal(work.reloadError, null);
+		assert.equal(work.result?.history_id, 'child');
+		assert.equal(canvas.shown?.id, 'child');
+		assert.equal(work.nextDrawParentNodeId, 'child-node');
+	}, { resuming: false }, { pushHistory: async () => child });
+});
+
+type Asked = { message: string; run: () => void; secondaryRun?: () => void };
+
+test('one press asks once: the overwrite question also says that the work lost its words', async () => {
+	for (const start of ['requestSubmit', 'forkPipelineDescription'] as const) {
+		const asked: Asked[] = [];
+		const server = ending({ tag: 'failed', reason: 'stage1_failed' });
+		await page(server.apiFetch, async ({ work }) => {
+			await open(work, { ...opened, interpret_fallback: 'provider_failed', description_locked: start === 'forkPipelineDescription' } as unknown as Item);
+			work.ddl = '円を二つ置く。';
+			await work[start]();
+			assert.equal(asked.length, 1);
+			assert.ok(asked[0].message.includes(ja.confirmRefineFromFallbackMessage), start);
+			asked[0].run();
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			assert.equal(asked.length, 1, start);
+			assert.equal(server.sent.length, 1, start);
+		}, { resuming: false }, { requestConfirmation: (question: Asked) => asked.push(question) });
+	}
+});
+
+test('the first picture after a sign-in is asked about once, with the edited instructions it replaces', async () => {
+	const asked: Asked[] = [];
+	let acknowledged = 0;
+	await page(async () => { throw new Error('no request expected'); }, async ({ work }) => {
+		await open(work, opened);
+		work.inputMode = 'image';
+		work.ddl = '円を二つ置く。';
+		work.requestSubmitImage();
+		assert.equal(asked.length, 1);
+		assert.equal(asked[0].message, [ja.imageUploadNoticeMessage, ja.confirmDdlOverwriteMessage].join('\n'));
+		assert.ok(asked[0].secondaryRun, 'drawing from the instructions is still offered');
+		assert.equal(acknowledged, 0);
+		asked[0].run();
+		assert.equal(acknowledged, 1);
+		assert.equal(asked.length, 1);
+	}, { resuming: false }, { requestConfirmation: (question: Asked) => asked.push(question),
+		imageUploadNotice: { due: () => acknowledged === 0, acknowledge: () => { acknowledged += 1; } } });
 });

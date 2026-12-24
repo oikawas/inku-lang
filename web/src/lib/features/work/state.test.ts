@@ -169,7 +169,6 @@ for (const unchanged of [false, true]) {
 		}, { ensureVisibleLineageParentId: async () => 'image-node' });
 		work.inputMode = 'image'; work.input = '';
 		work.drawOptions.wild = unchanged ? 'on' : 'off';
-		work.lineageDetached = true;
 		work.result = imageResult(original.ddl);
 		work.displayedHistoryItem = original;
 		work.ddl = original.ddl; work.ddlGeneratedBaseline = original.ddl;

@@ -96,6 +96,17 @@ export class ImageFolderBatch<TFile extends FolderFile = File> {
 		this.success = 0;
 	}
 
+	/** The account signed out: its run ends, and its pictures leave the page. */
+	forget(): void {
+		this.stop();
+		this.pictures = [];
+		this.folderName = '';
+		this.interrupted = false;
+		this.stopReason = null;
+		this.resumeBlocked = false;
+		this.success = 0;
+	}
+
 	/** The files of the folder the author picked, as the browser handed them over. */
 	pick(files: readonly TFile[]): void {
 		if (this.running) return;

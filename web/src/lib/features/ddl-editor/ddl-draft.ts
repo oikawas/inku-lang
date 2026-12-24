@@ -14,6 +14,16 @@ export type DdlDraftTarget = {
 	historyId?: string | null;
 };
 
+/** An edit in the open window, held in the page over a sign-in by its author. */
+export type DdlEditorEdit = {
+	value: string;
+	/** The text the window opened with. */
+	opened: string;
+	plugins: import('./ddl-import.ts').ImportedPlugin[];
+	names: string[];
+	edits: number | null;
+};
+
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 function browserStorage(): DraftStorage | null {

@@ -8,7 +8,6 @@
  import {Placements} from '$lib/features/ddl-editor/placements.svelte';
 	import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
 	import { NoticeReader, EMPTY_NOTICE_STATE, type NoticeState } from '$lib/third-party-notices';
-	import { copyText } from '$lib/clipboardText';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import ThirdPartyNoticesDialog from '$lib/components/ThirdPartyNoticesDialog.svelte';
 	import { pipelineDescription } from '$lib/description-labels';
@@ -28,6 +27,11 @@
 	import { instructionLangOf, resolveInstructionLang, type ResolvedInstructionLang } from '$lib/instructionLang';
 	import AppRail from '$lib/components/AppRail.svelte';
 	import AuthPanel from '$lib/components/AuthPanel.svelte';
+	import { SettingSaveNotice, type SavedSetting } from '$lib/features/session/setting-save-notice';
+	import { CopyOutcome } from '$lib/copy-outcome.svelte';
+	import { KeptOverExpiry } from '$lib/features/session/kept-over-expiry.svelte';
+	import type { KeptWriting } from '$lib/features/work/state.svelte';
+	import type { DdlEditorEdit } from '$lib/features/ddl-editor/ddl-draft';
 	import CanvasPanel from '$lib/components/CanvasPanel.svelte';
 	import { CanvasViewportState } from '$lib/features/canvas/viewport-state.svelte';
 	import { createRefinementCoordinator } from '$lib/features/canvas/refinement-coordinator.svelte';
@@ -175,8 +179,7 @@
 		preview_url_2x?: string;
 	};
 	type CopyKind = 'sketch' | 'stage1' | 'composition' | 'laws' | 'colors' | 'reading' | 'stage2' | 'score';
-	let copiedPrompt = $state<CopyKind | null>(null);
-	let statusHashCopied = $state(false);
+	const copies = new CopyOutcome();
 	let previousInputMode = $state<'single' | 'image' | 'batch'>('single');
 	type TextDiffPart = { kind: "same" | "removed" | "added"; text: string };
 	const refinementSession = new RefinementSessionState(undefined, (id, revision) =>
@@ -194,10 +197,11 @@
 	let ddlDialogMode = $state<'new' | 'edit'>('new');
 	let ddlDialogNode = $state<LineageNode | null>(null);
 	let ddlDialogInitial = $state('');
+	let ddlDialogRestored = $state.raw<DdlEditorEdit | null>(null);
 	let ddlDialogReturnFocus = $state<HTMLElement | null>(null);
 	let ddlDialogDrawing = $state(false);
 	let ddlDialogError = $state<string | null>(null);
-	let ddlDialogComponent = $state<{ redraw: () => Promise<void> } | null>(null);
+	let ddlDialogComponent = $state<{ redraw: () => Promise<void>; editToKeep: () => DdlEditorEdit | null } | null>(null);
 	// A DDL editor draw the Server refused its model for (model_not_offered):
 	// the model picker is open over the dialog, and a new choice draws again.
 	let ddlModelSelection = $state(false);
@@ -417,11 +421,18 @@
 		applyModelSettings: applyUserModelSettings,
 		afterAuthenticated: completeAuthentication,
 		afterSignedOut: resetAfterSignedOut,
+		beforeExpired: keepWritingOverExpiry,
+		settingWentBack: (setting, cause) => settingSaveNotice.wentBack(setting, cause),
 		refreshUserAdministration: () => settings.userAdministration.load(),
 		onVisibilityChanged: (visibility) => {
 			if (!visibility.input_modes) work.inputMode = 'single';
 			if (!visibility.work_tools) outputTab = 'canvas';
 		}
+	});
+	const settingSaveNotice = new SettingSaveNotice({
+		labels: () => t(),
+		signedIn: () => session.currentUser !== null,
+		show: (heading, message) => requestConfirmation({ heading, message, hideCancel: true, run: () => {} }),
 	});
 	setContext('ddl-tools-visible', () => session.uiVisibility.ddl_tools);
 	const batch = new BatchState<BatchPaintResult, Iteration>({
@@ -443,6 +454,7 @@
 	const lineageBrowsingState = new LineageBrowsingState();
 	const lineageState = new LineageQueryState(apiFetch, lineageBrowsingState);
 	const titleEdit = new WorkTitleEdit();
+	const keptWriting = new KeptOverExpiry<KeptPageWriting>();
 	const work = createWorkState({
 		apiFetch,
 		describeApiError,
@@ -624,7 +636,11 @@
 			const r = await apiFetch('/api/auth/me/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_settings: { instruction_caption_visible: visible } }) });
 			if (!r.ok) throw new Error(`HTTP ${r.status}`);
 			session.acceptSettingsUpdate(token, await r.json() as UserItem);
-		} catch (e) { console.warn('failed to save instruction caption setting', e); }
+			settingSaveNotice.saved('caption');
+		} catch (e) {
+			console.warn('failed to save instruction caption setting', e);
+			settingSaveNotice.stays('caption', e);
+		}
 	}
 
 	async function persistOkugakiModel(provider: Provider, model: string): Promise<void> {
@@ -980,18 +996,23 @@
 	bindDescribePanelPersist((fields) => { void persistDescribePanelFolds(fields); });
 	// A view preference of the account like the folds: a failed save leaves
 	// the choice as the user just made it.
-	async function persistGenerationInfoSettings(fields: Record<string, boolean>) {
+	async function persistGenerationInfoSettings(fields: Record<string, boolean>, told?: SavedSetting) {
 		if (!session.currentUser) return;
 		const token = session.beginSettingsUpdate();
 		try {
 			const r = await apiFetch('/api/auth/me/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_settings: fields }) });
 			if (!r.ok) throw new Error(`HTTP ${r.status}`);
 			session.acceptSettingsUpdate(token, await r.json() as UserItem);
-		} catch (e) { console.warn('failed to save generation info settings', e); }
+			if (told) settingSaveNotice.saved(told);
+		} catch (e) {
+			console.warn('failed to save generation info settings', e);
+			if (told) settingSaveNotice.stays(told, e);
+		}
 	}
 	bindGenerationInfoSettingsPersist((fields) => { void persistGenerationInfoSettings(fields); });
 	// The automatic title is an account setting saved the same way (2026-11-28).
-	bindAutoTitleSettingsPersist((fields) => { void persistGenerationInfoSettings(fields); });
+	// It changes what is drawn, so a failed save is told.
+	bindAutoTitleSettingsPersist((fields) => { void persistGenerationInfoSettings(fields, 'auto-title'); });
 
 	// Serialize quick direction changes so the last choice is also the saved one.
 	let captionSettingsWrite = Promise.resolve();
@@ -1010,7 +1031,11 @@
 				if (!response.ok) throw new Error(`HTTP ${response.status}`);
 				const actor = await response.json() as UserItem;
 				session.acceptSettingsUpdate(token, actor);
-			} catch (cause) { console.warn('failed to save headnote direction', cause); }
+				settingSaveNotice.saved('caption');
+			} catch (cause) {
+				console.warn('failed to save headnote direction', cause);
+				settingSaveNotice.stays('caption', cause);
+			}
 		});
 	});
 	bindTextSizePersist(async (step) => {
@@ -1296,6 +1321,10 @@
 
 	async function completeAuthentication(source: 'resume' | 'login'): Promise<void> {
 		if (source === 'login') history.clear();
+		// At once: another account's sign-in drops what was kept.
+		const kept = keptWriting.of(session.currentUser?.id);
+		// The failure that ended the session is no news to the one signing in.
+		work.error = work.reloadError = null;
 		// A sign-in warns again before the first picture is painted.
 		if (source === 'login' && session.currentUser) forgetUploadNotice(String(session.currentUser.id));
 		// The strip's first page needs neither the paper sizes nor the model
@@ -1328,7 +1357,8 @@
 		]);
 		loads.catch(() => {});
 		await historyLoaded;
-		if (historyItems.length > 0) loadIteration(0);
+		if (kept) await putPageWritingBack(kept);
+		else if (historyItems.length > 0) loadIteration(0);
 		await loads;
 		demo.reconcilePromptModel(demoPromptModelCatalog, availableModelsLoaded);
 	}
@@ -1338,11 +1368,15 @@
 		pendingModelSettings = null;
 		if (settings.opened && settings.mode === 'model') settings.close();
 		work.resetDrawDefaultsOwner();
-		work.clearImage();
+		cancelConfirmation();
+		settingSaveNotice.forget();
+		work.clearForSignedOut();
+		ddlDialogOpen = false;
+		ddlDialogNode = null;
+		ddlDialogInitial = '';
 		titleEdit.close();
 		ddlRangePreview = null;
 		userMenuOpen = false;
-		batch.clearPromptHistory();
 		demo.resetForSignedOut();
 		demoPromptModelCatalog = [];
 		exportTemplates = [];
@@ -1357,6 +1391,50 @@
 		libraryMounted = false;
 		lineageState.reset();
 		lineageBrowsingState.reset();
+	}
+
+	type KeptPageWriting = {
+		writing: KeptWriting;
+		title: ReturnType<WorkTitleEdit['toKeep']>;
+		editor: { edit: DdlEditorEdit; mode: 'new' | 'edit'; node: LineageNode | null; initial: string; placements: Placements } | null;
+	};
+
+	/** The session ended by itself: the author's writing waits in this page's memory for them. */
+	function keepWritingOverExpiry(userId: string): void {
+		const writing = work.writingToKeep();
+		const edit = ddlDialogOpen ? ddlDialogComponent?.editToKeep() ?? null : null;
+		keptWriting.keep(userId, writing.fields.length === 0 && !edit ? null : {
+			writing, title: titleEdit.toKeep(),
+			editor: edit && { edit, mode: ddlDialogMode, node: ddlDialogNode, initial: ddlDialogInitial, placements: dialogPlacements },
+		});
+	}
+
+	/** Its author signed in again: the writing goes back in place, over the work it
+	 *  belonged to. A work that no longer opens leaves the words, without a parent. */
+	async function putPageWritingBack(kept: KeptPageWriting): Promise<void> {
+		const epoch = accountEpoch;
+		const open = (id: string | null | undefined) => !id ? null : loadBatchSavedWork(apiFetch, id).then((item) => item.trashed ? null : item, () => null);
+		const editorWorkId = kept.editor?.node?.history?.id;
+		const [item, editorItem] = await Promise.all([open(kept.writing.workId), open(editorWorkId)]);
+		if (epoch !== accountEpoch) return;
+		if (item) {
+			loadIterationItem(item);
+			// The canvas takes the work's name before the writing may let go of it.
+			await tick();
+		}
+		work.putWritingBack(kept.writing, item !== null);
+		if (kept.title) titleEdit.putBack(kept.title);
+		if (kept.editor) {
+			ddlDialogReturnFocus = null;
+			ddlDialogMode = editorItem ? kept.editor.mode : 'new';
+			ddlDialogNode = editorItem ? kept.editor.node : null;
+			ddlDialogInitial = kept.editor.initial;
+			ddlDialogRestored = kept.editor.edit;
+			dialogPlacements = kept.editor.placements;
+			ddlDialogError = null;
+			ddlDialogOpen = true;
+		}
+		keptWriting.drop();
 	}
 
 	// ── Models ──────────────────────────────────────────────
@@ -1416,7 +1494,9 @@
 			if (writingLostByShowing(item).length > 0) work.dropDisplayedWork();
 			else loadIterationItem(item);
 		},
-		clearCurrentWork: () => { if (!work.runHoldsPicture) work.dropDisplayedWork(); }
+		clearCurrentWork: () => { if (!work.runHoldsPicture) work.dropDisplayedWork(); },
+		// The sharing dialog says so itself, beside its switch.
+		markFailed: (mark, cause) => { if (mark !== 'share' || !shareTarget) noticeHistoryMutationFailed(cause); }
 	});
 	const toggleHistoryStar = historyMutations.toggleStar;
 	const toggleHistoryForRevision = historyMutations.toggleForRevision;
@@ -1553,12 +1633,14 @@
 	function postHistoryIds(path: HistoryBulkMutationPath, ids: string[]): void {
 		historyMutations.postIds(path, ids).then(() => {
 			if (path !== '/api/history/restore') libraryRemovedIds = ids;
-		}).catch((cause: unknown) => {
-			const reason = cause instanceof HistoryMutationError
-				? describeApiError(cause.detail, cause.status)
-				: cause instanceof Error ? cause.message : String(cause);
-			requestConfirmation({ heading: t().historyMutationFailed, message: reason, hideCancel: true, run: () => {} });
-		});
+		}).catch(noticeHistoryMutationFailed);
+	}
+
+	function noticeHistoryMutationFailed(cause: unknown): void {
+		const reason = cause instanceof HistoryMutationError
+			? describeApiError(cause.detail, cause.status)
+			: cause instanceof Error ? cause.message : String(cause);
+		requestConfirmation({ heading: t().historyMutationFailed, message: reason, hideCancel: true, run: () => {} });
 	}
 
 	function askTrash(ids: string[]) {
@@ -1925,6 +2007,7 @@ async function drawNewDdl(rawDdl: string, signal?: AbortSignal, importedPlugins?
 function openNewDdlDialog(): void {
 	ddlDialogReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 	ddlDialogMode = 'new';
+	ddlDialogRestored = null;
 	ddlDialogNode = null;
 	ddlDialogInitial = '';
 	dialogPlacements=new Placements();
@@ -1956,6 +2039,7 @@ async function openCurrentDdlEditor(): Promise<void> {
 function openLineageDdlEditor(node: LineageNode, opener = document.activeElement instanceof HTMLElement ? document.activeElement : null): void {
 	ddlDialogReturnFocus = opener;
 	ddlDialogMode = 'edit';
+	ddlDialogRestored = null;
 	ddlDialogNode = node;
 	ddlDialogInitial = node.history?.ddl ?? '';
 	dialogPlacements=new Placements();
@@ -2276,15 +2360,17 @@ $effect(() => {
 		});
 	}
 
-	/** Reloading or closing the tab loses all of it. The demo and the sign-in screen show none. */
+	/** Reloading or closing the tab loses all of it, also what waits for its author
+	 *  to sign in again. The demo shows none. */
 	function writingLostByUnload(): boolean {
-		return !!session.currentUser && !demoRunning && work.unfinishedWriting.length > 0;
+		return keptWriting.waiting || !!session.currentUser && !demoRunning && work.unfinishedWriting.length > 0;
 	}
 
 	/** The next sign-in opens the newest work over the boxes. */
 	async function signOut(): Promise<void> {
 		if (writingLostByUnload() && !(await askToLeave(work.unfinishedWriting, t().leaveWritingSignOutHeading, t().leaveWritingSignOutRun))) return;
 		await session.logout();
+		keptWriting.drop();
 	}
 
 	/** A past batch picked from the list replaces the text in the box. */
@@ -2586,32 +2672,10 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		await writePngToClipboard(png);
 	}
 
-	const copyTextToClipboard = copyText;
-
-	async function copyPromptText(kind: CopyKind, text: string | null | undefined): Promise<void> {
-		try {
-			await copyTextToClipboard(text ?? '');
-			copiedPrompt = kind;
-			window.setTimeout(() => {
-				if (copiedPrompt === kind) copiedPrompt = null;
-			}, 1200);
-		} catch {
-			copiedPrompt = null;
-		}
-	}
+	const copyPromptText = (kind: CopyKind, text: string | null | undefined): Promise<void> => copies.copy(kind, text ?? '');
 
 	async function copyStatusHash(): Promise<void> {
-		const value = statusHashFull;
-		if (!value) return;
-		try {
-			await copyTextToClipboard(value);
-			statusHashCopied = true;
-			window.setTimeout(() => {
-				statusHashCopied = false;
-			}, 1200);
-		} catch {
-			statusHashCopied = false;
-		}
+		if (statusHashFull) await copies.copy('hash', statusHashFull);
 	}
 
 	function displayLatestBatchRender(): void {
@@ -3025,6 +3089,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		loginStatus={session.loginStatus}
 		loggingIn={session.loggingIn}
 		connectionLost={session.connectionLost}
+		writingWaits={keptWriting.waiting}
 		onLogin={() => session.login()}
 		appVersion={APP_VERSION}
 		buildNumber={__BUILD_NUMBER__}
@@ -3213,11 +3278,12 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						diagnostics={work.pipelineDiagnostics}
 						diagnosticsUnavailable={work.pipelineDiagnosticsUnavailable}
 						busy={work.pipelineBusy}
+						actionError={work.pipelineActionError}
 						reason={work.endedRunView?.view?.reason ?? null}
 						messageKey={work.endedRunView?.view?.message_key ?? null}
 						providerFailure={work.endedRunView?.view?.display_provider_failure ?? null}
 						interruptedSend={work.pipelineView?.next?.kind === 'cancel_interrupted_send'}
-						onCancelInterrupted={work.cancelPipelineRun}
+						onCancelInterrupted={work.cancelInterruptedSend}
 						usageUrl={chatgptUsageUrl}
 						completionIssues={holeCompletionIssues(work.endedRunView, t())}
 						onApprove={work.approvePipelinePatch}
@@ -3336,11 +3402,11 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						<section class="panel-section">
 							<details class="image-before-review">
 								<summary>{t().imageBeforeReviewTitle}</summary>
-								<p>{t().imageBeforeReviewHint}</p>
+								<p>{work.lineageDetached ? t().imageBeforeReviewHintNew : t().imageBeforeReviewHint}</p>
 								<pre>{work.imageBeforeReviewDdl}</pre>
 								<button class="ghost-btn" type="button"
 									disabled={!canEditCurrentDdl || rangeEditingLocked || work.singleRunning || work.loading || work.pipelineBusy}
-									onclick={() => { void work.replayImageBeforeReview(); }}>{t().imageBeforeReviewPaint}</button>
+									onclick={() => { void work.replayImageBeforeReview(); }}>{work.lineageDetached ? t().imageBeforeReviewPaintNew : t().imageBeforeReviewPaint}</button>
 							</details>
 						</section>
 					{/if}
@@ -3471,7 +3537,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				stage1PromptText={work.stage1UserPrompt || (work.showingDemo ? demo.generatedPrompt : work.inputMode === 'single' ? work.input : batch.input)}
 				instructionText={work.currentInstructionText}
 				ddl={work.ddl}
-				{copiedPrompt}
+				{copies}
 				{scoreJsonText}
 				{scoreJsonLines}
 				{scoreJsonSeparatorLine}
@@ -3492,14 +3558,12 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				{statusHistoryItem}
 				{markHistoryItem}
 				{statusHashLabel}
-				{statusHashCopied}
 				onGotoNext={gotoNext}
 				onGotoPrev={gotoPrev}
 				onGotoLatest={gotoLatest}
 				onGotoOldest={gotoOldest}
 				onCopyPromptText={copyPromptText}
 				onCopyStatusHash={copyStatusHash}
-				onCopyWorkId={copyTextToClipboard}
 				onToggleStar={toggleHistoryStar}
 				onToggleForRevision={toggleHistoryForRevision}
 				onToggleForShare={async (item, event) => { await toggleHistoryForShare(item, event); }}
@@ -3641,6 +3705,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			open={ddlDialogOpen}
 			isJapanese={getLang() === 'ja'}
 			mode={ddlDialogMode}
+			restored={ddlDialogRestored}
 			initialDdl={ddlDialogInitial}
 			savedDdl={ddlDialogNode?.history?.ddl ?? null}
 			discardDisabled={rangeEditingLocked}

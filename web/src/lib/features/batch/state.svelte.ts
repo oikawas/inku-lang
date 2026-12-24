@@ -126,6 +126,9 @@ export type ResumeInterruptedOptions = {
 
 const defaultRunId = randomId;
 
+/** The box and the past batches keep the same text with other line ends and margins. */
+const comparable = (text: string): string => trimBatchWhitespace(text).replace(/\r\n/g, '\n');
+
 /**
  * Route-instance owner for one batch prompt and its asynchronous lifecycle.
  *
@@ -200,10 +203,15 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	/** The box's text when it exists nowhere else: neither among the past batches
 	 *  nor as the text of a run that can go on. */
 	get unsavedInput(): string | null {
-		const kept = (text: string) => trimBatchWhitespace(text).replace(/\r\n/g, '\n');
-		const text = kept(this.input);
+		const text = comparable(this.input);
 		const elsewhere = [...this.promptHistory, this.lastSnapshot?.prompt, this.resume?.prompt];
-		return text && !elsewhere.some((other) => other !== undefined && kept(other) === text) ? text : null;
+		return text && !elsewhere.some((other) => other !== undefined && comparable(other) === text) ? text : null;
+	}
+
+	/** The box's text that the account could not get back after signing in again. */
+	get inputToKeep(): string | null {
+		const text = comparable(this.input);
+		return text && !this.promptHistory.some((other) => comparable(other) === text) ? text : null;
 	}
 
 	get lineNumbersText(): string {
@@ -258,6 +266,19 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		this.interruptedSnapshot = null;
 		this.lastSnapshot = null;
 		this.failures = [];
+	}
+
+	/** The account signed out: its run ends, and its texts leave the page. */
+	forget(): void {
+		this.stop();
+		this.clearPromptHistory();
+		this.interrupted = false;
+		this.input = '';
+		this.sketchText = null;
+		this.latestResult = null;
+		this.latestDdl = null;
+		this.latestThinking = null;
+		this.latestPrompt = '';
 	}
 
 	clearInput(): void {

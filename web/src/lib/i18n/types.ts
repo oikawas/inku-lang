@@ -67,6 +67,8 @@ export interface LangPack {
 	imageBeforeReviewTitle: string;
 	imageBeforeReviewHint: string;
 	imageBeforeReviewPaint: string;
+	imageBeforeReviewHintNew: string;
+	imageBeforeReviewPaintNew: string;
 	imageRevisingDdl: string;
 	imageReviewingDdl: string;
 	imageSelectingCatalog: string;
@@ -847,6 +849,7 @@ export interface LangPack {
 	promptSystemUnavailable: string;
 	promptCopy: string;
 	promptCopied: string;
+	promptCopyFailed: string;
 
 	// Download
 	exportLabel: string;
@@ -1081,6 +1084,12 @@ export interface LangPack {
 	uiModeResetSimple: string;
 	uiModeSaving: string;
 	uiModeSaveFailed: string;
+	settingSaveFailed: string;
+	settingSaveWentBack: (name: string) => string;
+	settingSaveStays: (name: string) => string;
+	settingNameTheme: string;
+	settingNameTooltips: string;
+	settingNameCaption: string;
 	historyStripFieldsLabel: string;
 	historyStripFieldsDescription: string;
 	historyStripFieldGeneration: string;
@@ -1434,6 +1443,7 @@ export interface LangPack {
 	profileGenerationCountLabel: string;
 	loginRequiredMessage: string;
 	sessionExpiredMessage: string;
+	sessionExpiredWritingKept: string;
 	settingsAdminOnlyMessage: string;
 	userInfoLoadFailed: string;
 	userValidationCreate: string;
@@ -1589,7 +1599,6 @@ export interface LangPack {
 	historySelectLineageTitle: string;
 	historyHashCopyTitle: string;
 	historyIdCopyTitle: string;
-	historyHashCopied: string;
 	historyGenerationTitle: string;
 	historyBatchLineNumberTitle: string;
 	historyReplay: string;

@@ -13,6 +13,8 @@
 		developerMode: boolean;
 		/** Start-up could not reach the server: say so, instead of asking to sign in. */
 		connectionLost?: boolean;
+		/** Unfinished writing waits for its author. Whose and what is not said. */
+		writingWaits?: boolean;
 	};
 
 	let {
@@ -25,7 +27,8 @@
 		appVersion,
 		buildNumber,
 		developerMode,
-		connectionLost = false
+		connectionLost = false,
+		writingWaits = false
 	}: Props = $props();
 </script>
 
@@ -60,6 +63,9 @@
 		<div class="login-panel-body">
 			{#if loginStatus}
 				<div class="inline-message">{loginStatus}</div>
+			{/if}
+			{#if writingWaits}
+				<div class="inline-message" role="status">{t().sessionExpiredWritingKept}</div>
 			{/if}
 			<div class="login-grid">
 				<input bind:value={loginUserName} placeholder={t().loginUsernamePlaceholder} autocomplete="username" />

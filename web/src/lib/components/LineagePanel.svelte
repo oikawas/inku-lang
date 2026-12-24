@@ -5,7 +5,7 @@
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { hashDigest, hashSchemeLabel } from '$lib/hashIdentity';
 	import { buildWithPlatform } from '$lib/renderBuild';
-	import { copyText } from '$lib/clipboardText';
+	import { CopyOutcome } from '$lib/copy-outcome.svelte';
 	import { randomId } from '$lib/randomId';
 	import { onMount, tick, untrack } from 'svelte';
 	import { pageApiFetch } from '$lib/transport/page-api-fetch';
@@ -260,8 +260,7 @@
 
 
 	// The details show only a suffix; each button copies its complete digest.
-	let copiedHashKey = $state<string | null>(null);
-	let copiedHashTimer: ReturnType<typeof setTimeout> | null = null;
+	const hashCopies = new CopyOutcome();
 
 	function hashSuffix(value: string | null | undefined): string {
 		const digest = hashDigest(value);
@@ -292,10 +291,7 @@
 		const value = kind === 'description' ? node.description_hash : node.render_hash;
 		if (!value) return;
 		const hash = hashDigest(value);
-		void copyText(hash);
-		copiedHashKey = `${node.id}:${kind}`;
-		if (copiedHashTimer) clearTimeout(copiedHashTimer);
-		copiedHashTimer = setTimeout(() => (copiedHashKey = null), 1400);
+		void hashCopies.copy(`${node.id}:${kind}`, hash);
 	}
 
 	// Same shape the canvas provenance uses: the engine id and its version share a
@@ -685,7 +681,7 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 		window.addEventListener('click', handleGlobalClick);
 		scheduleArrowUpdate();
 		return () => {
-			if (copiedHashTimer !== null) clearTimeout(copiedHashTimer);
+			hashCopies.clear();
 			resizeObserver?.disconnect();
 			resizeObserver = null;
 			window.removeEventListener('resize', scheduleArrowUpdate);
@@ -967,7 +963,7 @@ $effect(() => {
 					<span>{hashSuffix(detailsNode.description_hash)}</span>
 					{#if detailsNode.description_hash}
 						<button type="button" class="hash-copy" title={t().historyHashCopyTitle} aria-label={`${hashSchemeLabel(detailsNode.description_hash, 'dh')}: ${t().historyHashCopyTitle}`} onclick={(event) => copyNodeHash(detailsNode, 'description', event)}>
-							{copiedHashKey === `${detailsNode.id}:description` ? t().promptCopied : t().promptCopy}
+							{hashCopies.label(`${detailsNode.id}:description`, t().promptCopy)}
 						</button>
 					{/if}
 				</dd>
@@ -976,7 +972,7 @@ $effect(() => {
 					<span>{hashSuffix(detailsNode.render_hash)}</span>
 					{#if detailsNode.render_hash}
 						<button type="button" class="hash-copy" title={t().historyHashCopyTitle} aria-label={`${hashSchemeLabel(detailsNode.render_hash, 'rh')}: ${t().historyHashCopyTitle}`} onclick={(event) => copyNodeHash(detailsNode, 'render', event)}>
-							{copiedHashKey === `${detailsNode.id}:render` ? t().promptCopied : t().promptCopy}
+							{hashCopies.label(`${detailsNode.id}:render`, t().promptCopy)}
 						</button>
 					{/if}
 				</dd>

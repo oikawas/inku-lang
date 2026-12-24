@@ -3,6 +3,7 @@
     import type {Placements} from '$lib/features/ddl-editor/placements.svelte';
     import PlacementOverlay from './PlacementOverlay.svelte';
 	import type { Snippet } from 'svelte';
+	import type { CopyOutcome } from '$lib/copy-outcome.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { placeholderMotifTransform } from '$lib/canvas-placeholder';
 	import { shareTargetOf } from '$lib/shareTarget';
@@ -71,8 +72,8 @@
 		onToggleForRevision: (item: CanvasStatusHistoryItem | null | undefined, event?: Event) => void | Promise<void>;
 		onToggleForShare?: ((item: CanvasStatusHistoryItem | null | undefined, event?: Event) => void | Promise<void>) | null;
 		singleUserMode?: boolean;
-		/** Copies the saved work's id (its UUID), the value a work is named by. */
-		onCopyWorkId: (workId: string) => void | Promise<void>;
+		/** Copies the saved work's id (its UUID), the value a work is named by, and says how it went. */
+		copies: CopyOutcome;
 		onReplayCurrent: () => void | Promise<void>;
 		onToggleGenerationInfo: () => void;
 		onToggleSaijiki: () => void;
@@ -127,7 +128,7 @@
 		onToggleForRevision,
 		onToggleForShare = null,
 		singleUserMode = false,
-		onCopyWorkId,
+		copies,
 		onReplayCurrent,
 		onToggleGenerationInfo,
 		onToggleSaijiki,
@@ -155,19 +156,8 @@
 	// can share one rh3, and a stored rh3 is rewritten when its scheme changes.
 	// An unsaved refinement preview has no id to copy.
 	const copyableWorkId = $derived(unsavedRefinementPreview ? null : currentHistoryId);
-	let copiedWorkId = $state<string | null>(null);
 	async function copyWorkId(): Promise<void> {
-		const value = copyableWorkId;
-		if (!value) return;
-		try {
-			await onCopyWorkId(value);
-			copiedWorkId = value;
-			window.setTimeout(() => {
-				if (copiedWorkId === value) copiedWorkId = null;
-			}, 1200);
-		} catch {
-			copiedWorkId = null;
-		}
+		if (copyableWorkId) await copies.copy(copyableWorkId, copyableWorkId);
 	}
 </script>
 
@@ -355,11 +345,11 @@
 					{@render listenControl?.()}
 					{@render leadingCornerControls?.()}
 					{#if copyableWorkId}
-						<Tooltip placement="top-left" text={copiedWorkId === copyableWorkId ? t().historyHashCopied : t().historyIdCopyTitle}>
+						<Tooltip placement="top-left" text={copies.label(copyableWorkId, t().historyIdCopyTitle)}>
 							<button
 								type="button"
 								class="canvas-icon-btn canvas-hash-btn"
-								class:marked={copiedWorkId === copyableWorkId}
+								class:marked={copies.done === copyableWorkId}
 								aria-label={t().historyIdCopyTitle}
 								onclick={copyWorkId}
 							>#</button>

@@ -13,6 +13,8 @@
 		pluginEntries?: PluginNameEntry[];
 		diagnosticsUnavailable: boolean;
 		busy: boolean;
+		/** Why the last press of a button here did not go through. */
+		actionError?: string | null;
 		reason: string | null;
 		messageKey?: string | null;
 		providerFailure?: PipelineProviderFailure | null;
@@ -32,6 +34,7 @@
 		pluginEntries = [],
 		diagnosticsUnavailable,
 		busy,
+		actionError = null,
 		reason,
 		messageKey = null,
 		providerFailure = null,
@@ -49,6 +52,10 @@
 		<p>{t().pipelineInterruptedSend}</p>
 		<button type="button" onclick={onCancelInterrupted}>{t().pipelineCancelInterruptedSend}</button>
 	</section>
+{/if}
+
+{#if actionError && (interruptedSend || !patch)}
+	<p class="pipeline-attention pipeline-action-error" role="alert">{actionError}</p>
 {/if}
 
 {#if patch}
@@ -70,6 +77,7 @@
 			<button type="button" disabled={busy} onclick={onApprove}>{t().pipelineApprove}</button>
 			<button type="button" disabled={busy} onclick={onDecline}>{t().pipelineDecline}</button>
 		</div>
+		{#if actionError && !interruptedSend}<p class="pipeline-attention pipeline-action-error" role="alert">{actionError}</p>{/if}
 	</section>
 {/if}
 
@@ -137,5 +145,6 @@
 	.pipeline-actions { display: flex; gap: .5rem; margin-top: .6rem; }
 	.pipeline-actions button { padding: .45rem .7rem; }
 	.pipeline-attention { margin: .65rem 0 0; color: var(--danger, #a12d27); }
+	.pipeline-action-error { white-space: pre-line; }
 	@media (max-width: 40rem) { .pipeline-comparison { grid-template-columns: 1fr; } }
 </style>

@@ -60,8 +60,8 @@ test('every way the author opens another work asks first, and only the automatic
 	}).map(([, name]) => name).sort();
 	assert.deepEqual(asked, ['gotoHistoryLatestPage', 'gotoHistoryNewerPage', 'gotoHistoryOldestPage', 'gotoHistoryOlderPage', 'gotoLatest', 'gotoNext', 'gotoOldest', 'gotoPrev', 'jumpToHistoryPage', 'openLibraryWork', 'openLineageNode', 'openLineageNodeInCanvas', 'openStripWork'].sort());
 	const unasked = opening.map(([, name]) => name).filter((name) => !asked.includes(name)).sort();
-	// Sign-in, the child a run saved, and the child a refinement saved.
-	assert.deepEqual(unasked, ['focusLatestRefinementChild', 'loadIteration', 'showNewLineageChild']);
+	// Sign-in, the child a run saved, the child a refinement saved, and a sign-in after an expiry.
+	assert.deepEqual(unasked, ['focusLatestRefinementChild', 'loadIteration', 'putPageWritingBack', 'showNewLineageChild']);
 	// No component is handed the bare opener.
 	assert.doesNotMatch(PAGE, /=\{(?:\([^)]*\) => (?:void )?)?loadIteration(?:Item)?\b/);
 	assert.match(PAGE, /destination !== 'refine' && !\(await leaveWriting\(item\)\)/, 'refining keeps the boxes');

@@ -5,6 +5,7 @@
 	import Museum from '$lib/features/experimental-3d/Museum.svelte';
 	const sound = $state<{ player?: OnpuPlayer }>({});
 	setContext('canvas-sound', sound);
+	import type { CopyOutcome } from '$lib/copy-outcome.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import WorkThesisLine from '$lib/features/composition-record/WorkThesisLine.svelte';
 	import StatusLineIcon from '$lib/components/StatusLineIcon.svelte';
@@ -95,7 +96,8 @@
 		stage1PromptText: string;
 		instructionText: string;
 		ddl: string | null;
-		copiedPrompt: 'sketch' | 'stage1' | 'composition' | 'laws' | 'colors' | 'reading' | 'stage2' | 'score' | null;
+		/** What the last press of a copy button came to. */
+		copies: CopyOutcome;
 		scoreJsonText: string;
 		scoreJsonLines: string[];
 		scoreJsonSeparatorLine: number | null;
@@ -118,7 +120,6 @@
 		 *  just-saved result not yet in the history strip. */
 		markHistoryItem: HistoryItem | null;
 		statusHashLabel: string;
-		statusHashCopied: boolean;
 		// True when the work tools are hidden. The export button stays on the
 		// canvas in that state, but it stops being a door onto three ways out and
 		// becomes the one way out a simple UI keeps: the share card. SVG and PNG
@@ -138,7 +139,6 @@
 		onGotoOldest: () => void | Promise<void>;
 		onCopyPromptText: (kind: 'sketch' | 'stage1' | 'composition' | 'laws' | 'colors' | 'reading' | 'stage2' | 'score', text: string | null | undefined) => void | Promise<void>;
 		onCopyStatusHash: () => void | Promise<void>;
-		onCopyWorkId: (workId: string) => void | Promise<void>;
 		onSaveNote: HistoryMutations['saveNote'];
 		titleEdit: WorkTitleEdit;
 		onSaveTitle: HistoryMutations['saveTitle'];
@@ -246,7 +246,7 @@
 		stage1PromptText,
 		instructionText,
 		ddl,
-		copiedPrompt,
+		copies,
 		scoreJsonText,
 		scoreJsonLines,
 		scoreJsonSeparatorLine,
@@ -267,7 +267,6 @@
 		statusHistoryItem,
 		markHistoryItem,
 		statusHashLabel,
-		statusHashCopied,
 		exportCardOnly = false,
 		pngTemplates,
 		animationExportSettings,
@@ -281,7 +280,6 @@
 		onGotoOldest,
 		onCopyPromptText,
 		onCopyStatusHash,
-		onCopyWorkId,
 		onSaveNote,
 		titleEdit,
 		onSaveTitle,
@@ -941,7 +939,7 @@
 				{onToggleForRevision}
 				{onToggleForShare}
 				{singleUserMode}
-				{onCopyWorkId}
+				{copies}
 				{onReplayCurrent}
 				onToggleGenerationInfo={toggleGenerationInfo}
 				{onToggleSaijiki}
@@ -1074,16 +1072,14 @@
 		detailSvgWeight={detailSvgWeight}
 		detailSvgBytes={detailSvgBytes}
 		{statusHashLabel}
-		{statusHashCopied}
 		{stage1PromptText}
 		{ddl}
-		{copiedPrompt}
+		{copies}
 		{scoreJsonText}
 		{scoreJsonLines}
 		{scoreJsonSeparatorLine}
 		onClose={closeGenerationInfo}
 		{onSaveNote}
-		{onCopyWorkId}
 		{onCopyStatusHash}
 		{onCopyPromptText}
 	/>

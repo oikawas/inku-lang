@@ -28,6 +28,7 @@ function harness(responder: (path: string, init?: RequestInit) => Promise<Respon
 	const projections: string[] = [];
 	const refreshes: string[] = [];
 	const warnings: string[] = [];
+	const failures: Array<[string, unknown]> = [];
 	let current: HistoryItem | null = work();
 	let focusedLineageNodeId: string | null = 'node-1';
 
@@ -89,6 +90,7 @@ function harness(responder: (path: string, init?: RequestInit) => Promise<Respon
 		reloadLineage: async (id) => { refreshes.push(`lineage:${id}`); },
 		displayCurrentItem: (item) => { current = item; projections.push(`display:${item.id}`); },
 		clearCurrentWork: () => { current = null; projections.push('display:clear'); },
+		markFailed: (mark, cause) => failures.push([mark, cause]),
 		warn: (message) => warnings.push(message)
 	});
 
@@ -98,6 +100,7 @@ function harness(responder: (path: string, init?: RequestInit) => Promise<Respon
 		projections,
 		refreshes,
 		warnings,
+		failures,
 		browsing,
 		manager,
 		current: () => current,
@@ -151,6 +154,22 @@ test('T-285/T-287: failures roll back, and optimistic share never invents a dest
 	assert.equal(h.projections[0], 'browse:share:true:group-old');
 	assert.ok(h.projections.includes('browse:share:false:group-old'));
 	assert.deepEqual(h.warnings, ['failed to update the share mark']);
+});
+
+test('a mark that could not be saved is put back and the page is told why', async () => {
+	for (const [mark, press] of [
+		['star', (owner: HistoryMutations) => owner.toggleStar(work())],
+		['revision', (owner: HistoryMutations) => owner.toggleForRevision(work())],
+		['share', (owner: HistoryMutations) => owner.toggleForShare(work())],
+	] as const) {
+		const h = harness(async () => jsonResponse({ detail: { code: 'db_write_locked' } }, 503));
+		await press(h.mutations);
+		assert.equal(h.failures.length, 1, mark);
+		assert.equal(h.failures[0][0], mark);
+		const cause = h.failures[0][1];
+		assert.ok(cause instanceof HistoryMutationError);
+		assert.deepEqual([cause.status, cause.detail], [503, { code: 'db_write_locked' }]);
+	}
 });
 
 test('T-286: leaving an active mark filter clears it and refreshes only the affected listings', async () => {
@@ -263,4 +282,5 @@ test('a quick second press is not undone by the first press answering or failing
 	await first;
 	const stars = owner.projections.filter((line) => line.startsWith('browse:star:'));
 	assert.deepEqual(stars, ['browse:star:true:undefined', 'browse:star:false:undefined', 'browse:star:false:undefined']);
+	assert.deepEqual(owner.failures, []);
 });

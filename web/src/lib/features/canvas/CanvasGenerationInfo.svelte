@@ -10,6 +10,7 @@
 	import type { DrawerTab } from '$lib/drawerScroll';
 	import { formatByteSize, groupDigits } from '$lib/formatNumber';
 	import { hashDigest, hashRowLabel } from '$lib/hashIdentity';
+	import type { CopyOutcome } from '$lib/copy-outcome.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { normalizeSketchGrain, normalizeSketchState, sketchGrainLabel, sketchStateNote } from '$lib/sketch';
 	// Laws by name, their codes after them (2026-11-13: the codes stay only here, in the details).
@@ -107,16 +108,14 @@
 		detailSvgWeight: SvgWeight | null;
 		detailSvgBytes: number | null;
 		statusHashLabel: string;
-		statusHashCopied: boolean;
 		stage1PromptText: string;
 		ddl: string | null;
-		copiedPrompt: 'sketch' | 'stage1' | 'composition' | 'laws' | 'colors' | 'reading' | 'stage2' | 'score' | null;
+		copies: CopyOutcome;
 		scoreJsonText: string;
 		scoreJsonLines: string[];
 		scoreJsonSeparatorLine: number | null;
 		onClose: () => void;
 		onSaveNote: HistoryMutations['saveNote'];
-		onCopyWorkId: (workId: string) => void | Promise<void>;
 		onCopyStatusHash: () => void | Promise<void>;
 		onCopyPromptText: (kind: 'sketch' | 'stage1' | 'composition' | 'laws' | 'colors' | 'reading' | 'stage2' | 'score', text: string | null | undefined) => void | Promise<void>;
 	};
@@ -147,33 +146,20 @@
 		detailSvgWeight,
 		detailSvgBytes,
 		statusHashLabel,
-		statusHashCopied,
 		stage1PromptText,
 		ddl,
-		copiedPrompt,
+		copies,
 		scoreJsonText,
 		scoreJsonLines,
 		scoreJsonSeparatorLine,
 		onClose,
 		onSaveNote,
-		onCopyWorkId,
 		onCopyStatusHash,
 		onCopyPromptText
 	}: Props = $props();
 
-	let copiedWorkId = $state<string | null>(null);
 	async function copyWorkId(): Promise<void> {
-		const value = workId;
-		if (!value) return;
-		try {
-			await onCopyWorkId(value);
-			copiedWorkId = value;
-			window.setTimeout(() => {
-				if (copiedWorkId === value) copiedWorkId = null;
-			}, 1200);
-		} catch {
-			copiedWorkId = null;
-		}
+		if (workId) await copies.copy(workId, workId);
 	}
 
 	// The system prompts are the ones this work sent, read from its execution
@@ -611,8 +597,8 @@
 				<section class="detail-group">
 					<h4>{t().provenanceSectionIdentity}</h4>
 					<dl>
-						{@render term(t().provenanceLabelWorkId, t().provenanceHintWorkId)}<dd class="detail-copy-row"><code>{workId ?? (hasSketchDetails ? t().provenanceWorkNotSaved : '-')}</code><button type="button" disabled={!workId} onclick={copyWorkId} aria-label={`${t().provenanceLabelWorkId}: ${t().promptCopy}`}>{workId && copiedWorkId === workId ? t().promptCopied : t().promptCopy}</button></dd>
-						{@render term(detailRenderHashLabel, t().provenanceHintRenderHash)}<dd class="detail-copy-row"><code>{detailRenderHash || '-'}</code><button type="button" disabled={!statusHashLabel} onclick={onCopyStatusHash}>{statusHashCopied ? t().promptCopied : t().promptCopy}</button></dd>
+						{@render term(t().provenanceLabelWorkId, t().provenanceHintWorkId)}<dd class="detail-copy-row"><code>{workId ?? (hasSketchDetails ? t().provenanceWorkNotSaved : '-')}</code><button type="button" disabled={!workId} onclick={copyWorkId} aria-label={`${t().provenanceLabelWorkId}: ${t().promptCopy}`}>{workId ? copies.label(workId, t().promptCopy) : t().promptCopy}</button></dd>
+						{@render term(detailRenderHashLabel, t().provenanceHintRenderHash)}<dd class="detail-copy-row"><code>{detailRenderHash || '-'}</code><button type="button" disabled={!statusHashLabel} onclick={onCopyStatusHash}>{copies.label('hash', t().promptCopy)}</button></dd>
 						{@render term(detailDescriptionHashLabel, t().provenanceHintDescriptionHash)}<dd><code>{detailDescriptionHash || '-'}</code></dd>
 						{@render term(t().provenanceLabelDdlSpec, t().provenanceHintDdlSpec)}<dd>{detailDdlVersion || t().historyVersionNotRecorded}</dd>
 						{@render term(t().provenanceLabelTransformLayer, t().provenanceHintTransformLayer)}<dd>{detailDdlEngineVersion || t().historyVersionNotRecorded}</dd>
@@ -663,7 +649,7 @@
 				imageWork={!!detailImageRecord}
 				catalogChosen={!detailImageRecord && (statusHistoryItem?.catalog_mode ?? result?.catalog_mode) === 'auto'}
 				{ddl}
-				{copiedPrompt}
+				{copies}
 				{scoreJsonText}
 				{scoreJsonLines}
 				{scoreJsonSeparatorLine}

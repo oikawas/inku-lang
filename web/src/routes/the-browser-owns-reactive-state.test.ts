@@ -27,6 +27,7 @@ test('the browser owns every module-scoped reactive setting', () => {
 	assert.match(layout, /^export const ssr = false;$/m);
 
 	const instanceScoped = [
+		'copy-outcome.svelte.ts',
 		'elapsed.svelte.ts',
 		'features/batch/image-folder.svelte.ts',
 		'features/batch/state.svelte.ts',
@@ -38,6 +39,7 @@ test('the browser owns every module-scoped reactive setting', () => {
 		'features/history/browsing-state.svelte.ts',
 		'features/history/canvas-work.svelte.ts',
 		'features/history/lineage-state.svelte.ts',
+		'features/session/kept-over-expiry.svelte.ts',
 		'features/session/state.svelte.ts',
 		'features/settings/chatgpt.svelte.ts',
 		'features/settings/model-administration.svelte.ts',

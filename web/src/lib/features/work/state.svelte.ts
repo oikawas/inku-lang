@@ -85,6 +85,21 @@ export type WorkStateDeps = {
 	imageUploadNotice?: { due: () => boolean; acknowledge: () => void };
 };
 
+/** Unfinished writing held over a sign-in by its author; see `writingToKeep`. */
+export type KeptWriting = {
+	fields: WritingField[];
+	workId: string | null;
+	/** The next drawing was to be a new work, by the author's choice or because the instructions are a picture's. */
+	newRoot: 'author' | 'picture' | null;
+	inputMode: 'single' | 'image' | 'batch';
+	description: { text: string; settled: string };
+	instructions: { text: string | null; settled: string | null; unsaved: string | null } | null;
+	sourceNote: { text: string; settled: string; typed: boolean } | null;
+	picture: { file: File; drawn: boolean } | null;
+	folder: File[] | null;
+	batch: string | null;
+};
+
 export function createWorkState(deps: WorkStateDeps) {
 	const { apiFetch, batch, demo, refinementSession, canvasViewport } = deps;
 	const { describeApiError, session } = deps;
@@ -255,16 +270,19 @@ export function createWorkState(deps: WorkStateDeps) {
 		afterLeavingWriting(writingLostByRun(currentUnfinishedWriting(), kind), run);
 	}
 
-	function currentUnfinishedWriting(): WritingField[] {
-		return unfinishedWriting({
+	/** `sent` also counts what a run is being drawn from: the run ends with the session. */
+	function currentUnfinishedWriting(sent = false): WritingField[] {
+		const boxes: Partial<Record<WritingField, WritingBox>> = {
 			description: { text: input, settled: settledInput, drawing: loading && activeRunMode === 'single' && !imageRunActive && (runBoxes === null || input === runBoxes.input) },
 			instructions: { text: ddl === imageBeforeReviewDdl() ? null : ddl, settled: ddlGeneratedBaseline, drawing: reloading, unsaved: unsavedDdl !== null && ddl === unsavedDdl },
 			sourceNote: { text: imageProvenance, settled: settledProvenance, drawing: imageRunActive && (runBoxes === null || imageProvenance === runBoxes.provenance) },
-			batch: { text: deps.batch.unsavedInput ?? null, settled: null, drawing: deps.batch.running },
+			batch: { text: (sent ? deps.batch.inputToKeep : deps.batch.unsavedInput) ?? null, settled: null, drawing: deps.batch.running },
 			picture: { text: imageFile && !imageDrawn ? imageFile.name : null, settled: null, drawing: imageRunActive },
 			folder: { text: imageFolder.pending.length > 0 ? imageFolder.folderName || '/' : null, settled: null, drawing: imageFolder.running },
 			title: deps.titleWriting?.(),
-		});
+		};
+		if (sent) for (const box of Object.values(boxes)) if (box) box.drawing = false;
+		return unfinishedWriting(boxes);
 	}
 
 	const instructionLang: InstructionLang = 'auto';
@@ -457,6 +475,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	function adoptPipelineView(view: PipelineView | null): void {
 		pipelineView = view;
 		endedRun = null;
+		pipelineActionError = null;
 		activeRunAttempt = view?.provider_attempt ?? null;
 		activeRunProgress = view?.progress ? { event: 'progress', ...view.progress } : null;
 		if (!view) return;
@@ -545,13 +564,15 @@ export function createWorkState(deps: WorkStateDeps) {
 		imageRunActive = true;
 		activeRunMode = 'single';
 		error = null;
-		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null; result = null;
+		pipelineController.clear();
+		dropUnsavedPicture();
+		const settlePicture = keepPicturedWork();
+		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null;
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		resetTargetScopedState();
 		pendingCanvasAspectDerivation = null;
-		pipelineController.clear();
-		adoptSketch(null, null, null, 'off');
+		if (!result) adoptSketch(null, null, null, 'off');
 		stageLabel = t().imageWritingDdl;
 		startTimer();
 		try {
@@ -582,8 +603,12 @@ export function createWorkState(deps: WorkStateDeps) {
 			}
 		} finally {
 			if (submitAbortController === abortController) submitAbortController = null;
+			const stopped = submitStopRequested || abortController.signal.aborted;
 			submitStopRequested = false;
 			stopTimer(); loading = false; imageRunActive = false; activeRunMode = null; stageLabel = '';
+			const wrote = !stopped && !!pipelineView?.document && !pipelineView.result;
+			settlePicture(stopped ? 'stopped' : wrote ? 'left' : 'failed');
+			if (wrote && result && !displayedHistoryItem && !lineageDetached) lineageDetached = detachedByPicture = true;
 		}
 	}
 
@@ -739,13 +764,15 @@ export function createWorkState(deps: WorkStateDeps) {
 		loading = true;
 		activeRunMode = 'image-batch';
 		error = null;
-		result = null;
+		pipelineController.clear();
+		dropUnsavedPicture();
+		// The pictures leave unsaved instructions in the box (adoptKeepingWriting).
+		const settlePicture = keepPicturedWork(currentUnfinishedWriting().includes('instructions'));
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		resetTargetScopedState();
 		pendingCanvasAspectDerivation = null;
-		pipelineController.clear();
-		adoptSketch(null, null, null, 'off');
+		if (!result) adoptSketch(null, null, null, 'off');
 		startTimer();
 		let lease: Awaited<ReturnType<typeof startBatchLease>> = null;
 		const runId = randomId();
@@ -775,6 +802,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		} finally {
 			if (lease) await lease.finish(imageFolder.interrupted ? (imageFolder.stopReason ? 'interrupted' : 'stopped') : imageFolder.success === imageFolder.total ? 'completed' : 'interrupted').catch(() => undefined);
 			stopTimer(); loading = false; activeRunMode = null; stageLabel = ''; activeRunProgress = null;
+			// The pictures are works of their own, so the canvas goes back however it ended.
+			settlePicture('stopped');
 		}
 	}
 
@@ -800,6 +829,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			} else if (view.result?.history_id) {
 				await deps.history().fetchOffset(0, { anchorId: view.result.history_id });
 				displayedHistoryItem = deps.history().items.find((item) => item.id === view.result?.history_id) ?? null;
+				lineageDetached = false;
 			}
 			return view;
 		} catch (cause) {
@@ -853,6 +883,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		resetTargetScopedState();
 		pendingCanvasAspectDerivation = null;
 		lineageDetached = true;
+		detachedByPicture = false;
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		pipelineController.clear();
@@ -878,14 +909,33 @@ export function createWorkState(deps: WorkStateDeps) {
 		afterLeavingWriting(lost, () => { fallback?.accept(); void submit({ fork: true }); }, fallback?.text);
 	}
 
+	// Why the last answer to the shown run (a proposal, an interrupted send) did
+	// not go through. It goes with the run it was given to.
+	let pipelineActionError = $state<string | null>(null);
+
+	async function answerPipeline(send: () => Promise<unknown>): Promise<void> {
+		pipelineActionError = null;
+		try { await send(); }
+		catch (cause) {
+			// finishPipeline has put the server's own reason into words already.
+			const reason = cause instanceof PipelineApiError ? describeApiError(cause.detail, cause.status)
+				: cause instanceof Error ? cause.message : String(cause);
+			pipelineActionError = [...new Set([t().pipelineRequestFailed, reason])].join('\n');
+		}
+	}
+
 	async function approvePipelinePatch(): Promise<void> {
 		if (pipelineBusy) return;
-		await finishPipeline(() => pipelineController.approvePatch());
+		await answerPipeline(() => finishPipeline(() => pipelineController.approvePatch()));
 	}
 
 	async function declinePipelinePatch(): Promise<void> {
 		if (pipelineBusy) return;
-		await finishPipeline(() => pipelineController.declinePatch());
+		await answerPipeline(() => finishPipeline(() => pipelineController.declinePatch()));
+	}
+
+	function cancelInterruptedSend(): Promise<void> {
+		return answerPipeline(() => pipelineController.cancel());
 	}
 
 	// Which works this screen has already asked about. Kept here and not on the
@@ -933,6 +983,10 @@ export function createWorkState(deps: WorkStateDeps) {
 
 	// The picture a run began over, until the run ends.
 	let runPicture: PaintResult | null = null;
+	// The box holds instructions written from a picture that drew nothing. They
+	// belong to no work, though another one is on the canvas: `lineageDetached`
+	// is set for them, and not by the author.
+	let detachedByPicture = false;
 
 	/** A run lets go of the opened work while its picture stays. Called before
 	 *  that; the answer is called when the run ends, with how it ended. If no
@@ -946,20 +1000,21 @@ export function createWorkState(deps: WorkStateDeps) {
 	 *    author's answer, or are to be mended or drawn again, so the work is not
 	 *    opened over them.
 	 *  After the first two the next drawing forks the work, or is the new root
-	 *  the author asked for before the run. */
+	 *  the author asked for before the run. Instructions written from a picture
+	 *  are no edit of the work, so drawing them never opens it. */
 	function keepPicturedWork(sent = false): (end: 'stopped' | 'failed' | 'left') => void {
 		const before = deps.workOnCanvas(), picture = runPicture = result;
-		const written = ddl;
+		const written = ddl, words = { input, settled: settledInput }, paper = pendingCanvasAspectDerivation;
 		return (end) => {
 			runPicture = null;
 			if (displayedHistoryItem || !before || !result) return;
 			const now = deps.workOnCanvas();
 			if (now ? now.id !== before.id : result !== picture) return;
 			if (!now || now.trashed) { dropDisplayedWork(); return; }
-			if (end === 'left') return;
+			if (end === 'left' || (sent && lineageDetached && detachedByPicture)) return;
 			const ended = end === 'failed' ? pipelineView : null;
 			// First the pipeline: it clears the run's view.
-			if (lineageDetached) pipelineController.clear();
+			if (lineageDetached && !detachedByPicture) pipelineController.clear();
 			else {
 				displayedHistoryItem = now;
 				forkFromShownWork();
@@ -972,10 +1027,14 @@ export function createWorkState(deps: WorkStateDeps) {
 			thinking = saved.thinking;
 			stage1UserPrompt = saved.sourceText;
 			showSavedWorkNumbers(saved.result);
+			pendingCanvasAspectDerivation ??= paper;
+			// A picture's run empties the description box, unless it holds unsaved writing.
+			if (!input && !settledInput) { input = words.input; settledInput = words.settled; }
 		};
 	}
 
-	/** After an error: a picture that belongs to no saved work leaves the canvas. */
+	/** A picture that belongs to no saved work leaves the canvas: after an error,
+	 *  and before a run that is no drawing of what is in the boxes. */
 	function dropUnsavedPicture(): void {
 		if (!displayedHistoryItem && !deps.workOnCanvas()) result = null;
 	}
@@ -1099,12 +1158,21 @@ export function createWorkState(deps: WorkStateDeps) {
 		);
 	}
 
+	// Ends the demo's hold on the picture it began over, once.
+	let settleDemo: (() => void) | null = null;
+
 	async function startDemo() {
 		if (loading || reloading || batch.resuming || refinementSession.gridBusy) return;
-		resetWorkOutput();
+		dropUnsavedPicture();
+		const settlePicture = keepPicturedWork();
+		settleDemo = () => {
+			settleDemo = null;
+			settlePicture('stopped');
+			// The demo shows its reason in the settings, which are closed by now.
+			if (!demo.latestResult) error = demo.error;
+		};
+		resetWorkOutput(true);
 		demo.clearInput();
-		error = null;
-		displayedHistoryItem = null;
 		activeRunMode = 'demo';
 		loading = true;
 		startTimer();
@@ -1140,6 +1208,7 @@ export function createWorkState(deps: WorkStateDeps) {
 				loading = false;
 				activeRunMode = null;
 				stageLabel = '';
+				settleDemo?.();
 			},
 			refreshAfterServerSave: () => deps.history().refreshAfterServerSave(),
 			refreshAfterRun: () => deps.history().refreshAfterRun(),
@@ -1152,6 +1221,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		activeRunMode = null;
 		stageLabel = '';
 		stopTimer();
+		settleDemo?.();
 	}
 
 	// ── Submit ──────────────────────────────────────────────
@@ -1391,6 +1461,8 @@ export function createWorkState(deps: WorkStateDeps) {
 	let replayStarting = false;
 	function imageBeforeReviewDdl(): string | null {
 		if (inputMode !== 'image' || result === null) return null;
+		// Instructions written from another picture than the one on the canvas.
+		if (!displayedHistoryItem && pipelineView && pipelineView.result !== result) return null;
 		const record = displayedHistoryItem ? displayedHistoryItem.image_ddl
 			: result.image_ddl ?? (pipelineView?.result === result ? pipelineView.image_ddl : null);
 		const source = record?.before_review;
@@ -1407,7 +1479,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			await replay({ ddlEdit: true });
 		};
 		if (ddl !== null && ddlGeneratedBaseline !== null && ddl !== ddlGeneratedBaseline) {
-			deps.requestConfirmation({ heading: t().confirmDdlOverwriteHeading, message: t().confirmDdlOverwriteMessage, runLabel: t().imageBeforeReviewPaint,
+			deps.requestConfirmation({ heading: t().confirmDdlOverwriteHeading, message: t().confirmDdlOverwriteMessage, runLabel: lineageDetached ? t().imageBeforeReviewPaintNew : t().imageBeforeReviewPaint,
 				run: () => { void draw(); } });
 			return;
 		}
@@ -1432,9 +1504,9 @@ export function createWorkState(deps: WorkStateDeps) {
 			return;
 		}
 		const canvasAspectDerivation = pendingCanvasAspectDerivation;
-		const replayParentNodeId = options.ddlEdit
-			? (displayedHistoryItem?.lineage_node_id ?? result?.lineage_node_id ?? null)
-			: canvasAspectDerivation?.parentNodeId ?? (lineageDetached ? null : (displayedHistoryItem?.lineage_node_id ?? result?.lineage_node_id ?? null));
+		// A new root asked for by the author has no parent, however it is drawn.
+		const shownNodeId = lineageDetached ? null : displayedHistoryItem?.lineage_node_id ?? result?.lineage_node_id ?? null;
+		const replayParentNodeId = options.ddlEdit ? shownNodeId : canvasAspectDerivation?.parentNodeId ?? shownNodeId;
 		// A DDL written for another ratio than this paper: its own declaration,
 		// or, for an unedited saved work without one, the paper it was drawn on.
 		// A work that records neither is drawn to the paper as before (DDL 26).
@@ -1616,6 +1688,77 @@ export function createWorkState(deps: WorkStateDeps) {
 		deps.history().clearSelection();
 	}
 
+	/** What the author has unfinished when the session ends by itself, with the
+	 *  work it belongs to. Read it before the sign-out clears the page. */
+	function writingToKeep(): KeptWriting {
+		const kept = currentUnfinishedWriting(true), has = (field: WritingField) => kept.includes(field);
+		return {
+			fields: kept,
+			workId: deps.workOnCanvas()?.id ?? result?.history_id ?? null,
+			newRoot: !lineageDetached ? null : detachedByPicture ? 'picture' : 'author',
+			inputMode,
+			description: { text: input, settled: settledInput },
+			instructions: has('instructions') ? { text: ddl, settled: ddlGeneratedBaseline, unsaved: unsavedDdl } : null,
+			sourceNote: has('sourceNote') || has('picture') ? { text: imageProvenance, settled: settledProvenance, typed: imageProvenanceTyped } : null,
+			picture: imageFile && (has('sourceNote') || has('picture')) ? { file: imageFile, drawn: imageDrawn } : null,
+			folder: has('folder') ? [...imageFolder.pictures] : null,
+			batch: has('batch') ? deps.batch.input : null,
+		};
+	}
+
+	/** Puts that writing back once its author signed in again. `opened`: its work
+	 *  is on the canvas again; otherwise the writing belongs to no work. */
+	function putWritingBack(kept: KeptWriting, opened: boolean): void {
+		if (!opened) dropDisplayedWork();
+		else if (kept.newRoot === 'author' || (kept.newRoot && kept.instructions)) {
+			detachLineage();
+			detachedByPicture = kept.newRoot === 'picture';
+		}
+		inputMode = kept.inputMode;
+		input = kept.description.text;
+		settledInput = kept.description.settled;
+		if (kept.instructions) {
+			ddl = kept.instructions.text;
+			// As an edit of the opened work, they are compared with the work's own.
+			if (!opened) {
+				ddlGeneratedBaseline = kept.instructions.settled;
+				unsavedDdl = kept.instructions.unsaved;
+			}
+		}
+		if (kept.sourceNote) {
+			imageProvenance = kept.sourceNote.text;
+			settledProvenance = kept.sourceNote.settled;
+			imageProvenanceTyped = kept.sourceNote.typed;
+		}
+		if (kept.picture) {
+			// The upload ended with the session, so the file is sent to the Server again.
+			void selectImage(kept.picture.file);
+			imageDrawn = kept.picture.drawn;
+		}
+		if (kept.folder) {
+			imageFolder.pick(kept.folder);
+			void refreshImageBatchResume();
+		}
+		if (kept.batch !== null) deps.batch.input = kept.batch;
+	}
+
+	/** Nobody is signed in: nothing written or shown here is left for the next account. */
+	function clearForSignedOut(): void {
+		if (demo.running) stopDemo();
+		// The ends of the runs find nothing to put back and say nothing.
+		submitStopRequested = loading;
+		submitAbortController?.abort();
+		replayStopRequested = reloading;
+		replayAbortController?.abort();
+		clearImage();
+		imageFolder.forget();
+		deps.batch.forget();
+		runBoxes = null;
+		input = settledInput = DEFAULT_INPUT;
+		adoptSketch(null, null);
+		resetWorkOutput();
+	}
+
 	function clearInputNow() {
 		runBoxes = null;
 		drawChoices[activeDrawTab()] = copyDrawOptions(drawDefaults[activeDrawTab()]);
@@ -1631,7 +1774,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		resetWorkOutput();
 	}
 
-	function resetWorkOutput() {
+	function resetWorkOutput(keepPicture = false) {
 		resetTargetScopedState();
 		pipelineController.clear();
 		pendingCanvasAspectDerivation = null;
@@ -1639,7 +1782,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		ddlGeneratedBaseline = null;
 		unsavedDdl = null;
 		thinking = null;
-		result = null;
+		if (!keepPicture) result = null;
 		stage1UserPrompt = '';
 		error = null;
 		reloadError = null;
@@ -1665,6 +1808,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		/** The run whose end is explained to the author, also after its work was opened again. */
 		get endedRunView() { return endedRun ?? pipelineView; },
 		get pipelineBusy() { return pipelineBusy; },
+		get pipelineActionError() { return pipelineActionError; },
 		get descriptionLocked() { return descriptionLocked; },
 		get pipelinePatch() { return pipelinePatch(pipelineView); },
 		get pipelineDiagnostics() { return pipelineDiagnostics(pipelineView, displayedHistoryItem?.pipeline_diagnostics); },
@@ -1677,9 +1821,10 @@ export function createWorkState(deps: WorkStateDeps) {
 		get runHoldsPicture() { return runPicture !== null && result === runPicture; },
 		get nextDrawParentNodeId() { return nextDrawParentNodeId(); },
 		get currentInstructionText() {
-			if (displayedHistoryItem?.image_ddl || result?.image_ddl || pipelineView?.image_ddl) return '';
+			// The caption belongs to the picture, also while a run draws over it.
+			if (result?.image_ddl || (picturedWork ?? pipelineView)?.image_ddl) return '';
 			if (displayedHistoryItem?.input) return displayedHistoryItem.input;
-			if (showingDemo) return demo.generatedPrompt;
+			if (showingDemo && (!result || result === demo.latestResult)) return demo.generatedPrompt;
 			if (picturedWork?.input) return picturedWork.input;
 			if (inputMode === 'batch' || activeRunMode === 'batch') return batch.latestPrompt;
 			return input;
@@ -1768,7 +1913,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		get sketchState() { return sketchState; },
 		set sketchState(value) { sketchState = value; },
 		get lineageDetached() { return lineageDetached; },
-		set lineageDetached(value) { lineageDetached = value; },
+		set lineageDetached(value) { lineageDetached = value; detachedByPicture = false; },
 		get pendingCanvasAspectDerivation() { return pendingCanvasAspectDerivation; },
 		set pendingCanvasAspectDerivation(value) { pendingCanvasAspectDerivation = value; },
 		get elapsedStage1Ms() { return elapsedStage1Ms; },
@@ -1816,6 +1961,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		forkPipelineDescription,
 		approvePipelinePatch,
 		declinePipelinePatch,
+		cancelInterruptedSend,
 		startDemo,
 		stopDemo,
 		requestSubmit,
@@ -1828,6 +1974,9 @@ export function createWorkState(deps: WorkStateDeps) {
 		keepWriting,
 		startRun,
 		dropDisplayedWork,
+		writingToKeep,
+		putWritingBack,
+		clearForSignedOut,
 		replay,
 		clearInput,
 	};

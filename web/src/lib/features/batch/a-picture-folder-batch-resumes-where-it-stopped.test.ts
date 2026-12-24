@@ -27,7 +27,7 @@ function memoryStore(history: ImageFolderRecord[] = []) {
 		saved,
 		store: {
 			loadHistory: () => saved.history,
-			saveHistory: (next: readonly ImageFolderRecord[]) => { saved.history = [...next]; saved.writes += 1; },
+			saveHistory: (_owner: string, next: readonly ImageFolderRecord[]) => { saved.history = [...next]; saved.writes += 1; },
 			loadSource: () => saved.source,
 			saveSource: (source: BatchSource) => { saved.source = source; },
 		},
@@ -41,6 +41,7 @@ test('picture batch times each saved work separately and excludes failures and s
 	context.mock.method(Date, 'now', () => clock);
 	const { store } = memoryStore();
 	const folder = new ImageFolderBatch<FolderFile>(store);
+	folder.setOwner('author');
 	folder.pick([file('f/1.jpg'), file('f/2.jpg'), file('f/3.jpg')]);
 	await folder.run({ ...neverLost, fromStart: true, paintPicture: async (picture) => {
 		if (picture.name === '1.jpg') { assert.equal(folder.averageWorkMs, null); assert.equal(folder.workStartedAt, 100_000); clock += 10_000; }
@@ -61,6 +62,7 @@ test('saved server lines reconcile a disconnected picture batch before retry', (
 	const { store } = memoryStore([{ name: 'trip', total: 3, done: [], failures: [], updatedAt: 1,
 		batchRunId: 'run-1', batchKeys: pictures.map(pictureKey) }]);
 	const folder = new ImageFolderBatch<FolderFile>(store);
+	folder.setOwner('author');
 	folder.pick(pictures);
 	assert.equal(folder.resumeBlocked, true);
 	folder.markServerCompleted([1, 2]);
@@ -70,6 +72,7 @@ test('saved server lines reconcile a disconnected picture batch before retry', (
 test('new work hides the selected folder and interruption without deleting history', () => {
 	const { store } = memoryStore([{ name: 'trip', total: 1, done: [], failures: [], updatedAt: 1 }]);
 	const folder = new ImageFolderBatch<FolderFile>(store);
+	folder.setOwner('author');
 	folder.pick([file('trip/1.jpg')]);
 	folder.interrupted = true;
 	folder.clearInput();
@@ -106,15 +109,16 @@ test('the history keeps one entry per folder, newest first, at most ten', () => 
 });
 
 test('a stored history that is broken or missing reads as empty, and a full store does not throw', () => {
-	assert.deepEqual(loadFolderHistory({ getItem: () => '{not json', setItem: () => {} }), []);
-	assert.deepEqual(loadFolderHistory({ getItem: () => JSON.stringify([{ name: 1 }]), setItem: () => {} }), []);
-	assert.deepEqual(loadFolderHistory(null), []);
-	saveFolderHistory([], { getItem: () => null, setItem: () => { throw new Error('quota'); } });
+	assert.deepEqual(loadFolderHistory('author', { getItem: () => '{not json', setItem: () => {} }), []);
+	assert.deepEqual(loadFolderHistory('author', { getItem: () => JSON.stringify([{ name: 1 }]), setItem: () => {} }), []);
+	assert.deepEqual(loadFolderHistory('author', null), []);
+	saveFolderHistory('author', [], { getItem: () => null, setItem: () => { throw new Error('quota'); } });
 });
 
 test('a stopped run resumes from the next picture after the folder is picked again', async () => {
 	const { saved, store } = memoryStore();
 	const folder = new ImageFolderBatch<FolderFile>(store);
+	folder.setOwner('author');
 	const files = [file('trip/1.jpg'), file('trip/2.jpg'), file('trip/3.jpg')];
 	folder.pick(files);
 	const painted: string[] = [];
@@ -132,6 +136,7 @@ test('a stopped run resumes from the next picture after the folder is picked aga
 
 	// A reload: a new owner reads the history, and the author picks the folder again.
 	const again = new ImageFolderBatch<FolderFile>(store);
+	again.setOwner('author');
 	again.pick(files);
 	assert.equal(again.doneCount, 2);
 	assert.deepEqual(again.pending.map((item) => item.webkitRelativePath), ['trip/3.jpg']);
@@ -150,6 +155,7 @@ test('a stopped run resumes from the next picture after the folder is picked aga
 test('a picture that fails is reported, the run goes on, and resume paints it again', async () => {
 	const { store } = memoryStore();
 	const folder = new ImageFolderBatch<FolderFile>(store);
+	folder.setOwner('author');
 	folder.pick([file('f/1.jpg'), file('f/2.jpg'), file('f/3.jpg')]);
 	await folder.run({
 		...neverLost, fromStart: true,
@@ -167,6 +173,7 @@ test('a picture that fails is reported, the run goes on, and resume paints it ag
 test('a lost Server stops the run at that picture instead of failing it', async () => {
 	const { store } = memoryStore();
 	const folder = new ImageFolderBatch<FolderFile>(store);
+	folder.setOwner('author');
 	folder.pick([file('f/1.jpg'), file('f/2.jpg'), file('f/3.jpg')]);
 	const tried: string[] = [];
 	await folder.run({
@@ -189,6 +196,7 @@ test('painting from the start forgets the done pictures of that folder only', as
 	const other: ImageFolderRecord = { name: 'other', total: 1, done: ['x'], failures: [], updatedAt: 1 };
 	const { saved, store } = memoryStore([other]);
 	const folder = new ImageFolderBatch<FolderFile>(store);
+	folder.setOwner('author');
 	const files = [file('f/1.jpg'), file('f/2.jpg')];
 	folder.pick(files);
 	await folder.run({ ...neverLost, fromStart: true, paintPicture: async () => {} });
@@ -201,6 +209,7 @@ test('painting from the start forgets the done pictures of that folder only', as
 test('the switch is remembered and does not move during a run', async () => {
 	const { saved, store } = memoryStore();
 	const folder = new ImageFolderBatch<FolderFile>(store);
+	folder.setOwner('author');
 	folder.setSource('image');
 	assert.equal(saved.source, 'image');
 	folder.pick([file('f/1.jpg')]);
@@ -219,6 +228,7 @@ test('new work keeps the folder record, so picking the same folder again continu
 		batchRunId: 'kept-image-run', batchKeys: files.map(pictureKey) };
 	const { saved, store } = memoryStore([old]);
 	const folder = new ImageFolderBatch<FolderFile>(store);
+	folder.setOwner('author');
 	folder.pick(files);
 	assert.equal(folder.doneCount, 1);
 	folder.clearInput();

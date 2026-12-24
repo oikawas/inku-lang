@@ -1,10 +1,13 @@
 // The failure report of the last batch run, kept across reloads so the user can
-// still read it after closing the tab.  Key, caps, compaction, parser and state
+// still read it after closing the tab.  It holds the whole description, so each
+// account has its own and only that account reads it.  Key, caps, compaction, parser and state
 // stay together -- see features/color-catalog/settings.svelte.ts for why.
 import { registerPersistedSetting } from '$lib/features/persisted-settings';
 import type { BatchRunConditions } from './resume.ts';
 
-const BATCH_FAILURE_REPORT_KEY = 'inku-batch-failure-report';
+/** Up to v2.15.659 every account on the browser shared this one key. */
+const UNOWNED_KEY = 'inku-batch-failure-report';
+const keyOf = (owner: string) => `${UNOWNED_KEY}:${encodeURIComponent(owner)}`;
 const BATCH_FAILURE_REPORT_MAX_ITEMS = 100;
 const BATCH_FAILURE_REPORT_MAX_TEXT = 300;
 
@@ -43,29 +46,42 @@ function compact(report: BatchFailureReport): BatchFailureReport {
 
 class BatchFailureReportStore {
 	report = $state<BatchFailureReport | null>(null);
+	private owner: string | null = null;
+
+	/** Whose report this is. Signed out, there is none on the page and none is written. */
+	setOwner = (owner: string | null) => {
+		if (this.owner === owner) return;
+		this.owner = owner;
+		this.set(this.read());
+	};
 
 	set = (report: BatchFailureReport | null) => {
 		const compactReport = report ? compact(report) : null;
-		this.report = compactReport;
+		this.report = this.owner === null ? null : compactReport;
+		if (this.owner === null) return;
+		const key = keyOf(this.owner);
 		try {
-			if (compactReport) localStorage.setItem(BATCH_FAILURE_REPORT_KEY, JSON.stringify(compactReport));
-			else localStorage.removeItem(BATCH_FAILURE_REPORT_KEY);
+			if (compactReport) localStorage.setItem(key, JSON.stringify(compactReport));
+			else localStorage.removeItem(key);
 		} catch {
-			try { localStorage.removeItem(BATCH_FAILURE_REPORT_KEY); } catch {
+			try { localStorage.removeItem(key); } catch {
 				/* nothing left to do: the stored report may be stale */
 			}
 		}
 	};
 
-	// Unlike the other settings this one catches on its own: it always did, and
-	// a truncated report must not abort the surrounding load block.
+	// The shared report says nothing of whose it is, so nobody is shown it. The
+	// works and the run's record are in the database; this was only a copy.
 	load = () => {
-		this.set(this.read());
+		try { localStorage.removeItem(UNOWNED_KEY); } catch {
+			/* private mode: nothing was stored either */
+		}
 	};
 
 	private read = (): BatchFailureReport | null => {
+		if (this.owner === null) return null;
 		try {
-			const raw = localStorage.getItem(BATCH_FAILURE_REPORT_KEY);
+			const raw = localStorage.getItem(keyOf(this.owner));
 			if (!raw) return null;
 			const report = JSON.parse(raw) as Partial<BatchFailureReport>;
 			if (
@@ -102,5 +118,5 @@ class BatchFailureReportStore {
 
 export const batchFailureReportStore = new BatchFailureReportStore();
 
-// Restored at start-up with every other persisted setting.
+// Its report is read when the owner is known; start-up drops the shared one.
 registerPersistedSetting({ id: 'batch-failure-report', load: batchFailureReportStore.load });

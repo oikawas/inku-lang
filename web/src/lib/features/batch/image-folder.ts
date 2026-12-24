@@ -12,14 +12,17 @@
  * 5173 is served over plain http (author's choice, 2026-10-25).
  *
  * The history lives in this browser's localStorage: the folder is on this
- * computer, so another computer could not resume it anyway.
+ * computer, so another computer could not resume it anyway. It names folders and
+ * files, so each account has its own.
  */
 
 /** The formats the picture tab takes (its file input's accept list). */
 const PICTURE_FILE = /\.(jpe?g|png|gif|tiff?)$/i;
 
 export const IMAGE_FOLDER_HISTORY_LIMIT = 10;
-const HISTORY_STORAGE_KEY = 'inku.batch.imageFolders.v1';
+/** Up to v2.15.659 every account on the browser shared this one key. */
+const UNOWNED_HISTORY_KEY = 'inku.batch.imageFolders.v1';
+const historyKeyOf = (owner: string) => `${UNOWNED_HISTORY_KEY}:${encodeURIComponent(owner)}`;
 const SOURCE_STORAGE_KEY = 'inku.batch.source.v1';
 
 export type BatchSource = 'text' | 'image';
@@ -101,7 +104,7 @@ function isRecord(value: unknown): value is ImageFolderRecord {
 		&& Array.isArray(item.failures);
 }
 
-type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
+type StorageLike = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
 
 function storage(): StorageLike | null {
 	try {
@@ -111,20 +114,56 @@ function storage(): StorageLike | null {
 	}
 }
 
-export function loadFolderHistory(store: StorageLike | null = storage()): ImageFolderRecord[] {
+function readHistory(key: string, store: StorageLike | null): ImageFolderRecord[] {
 	try {
-		const parsed: unknown = JSON.parse(store?.getItem(HISTORY_STORAGE_KEY) ?? '[]');
+		const parsed: unknown = JSON.parse(store?.getItem(key) ?? '[]');
 		return Array.isArray(parsed) ? parsed.filter(isRecord).slice(0, IMAGE_FOLDER_HISTORY_LIMIT) : [];
 	} catch {
 		return [];
 	}
 }
 
-export function saveFolderHistory(history: readonly ImageFolderRecord[], store: StorageLike | null = storage()): void {
+export function loadFolderHistory(owner: string, store: StorageLike | null = storage()): ImageFolderRecord[] {
+	return readHistory(historyKeyOf(owner), store);
+}
+
+/** Whether folders of the shared history still wait for the account they belong to. */
+export function hasUnownedFolders(store: StorageLike | null = storage()): boolean {
+	return readHistory(UNOWNED_HISTORY_KEY, store).some((record) => record.batchRunId);
+}
+
+/**
+ * The folders of the shared history whose runs the Server lists as this
+ * account's, moved to the account. Which pictures of a folder are done is kept
+ * nowhere else, so a folder that nobody can be shown to own stays where it is,
+ * unread, rather than being thrown away.
+ */
+export function takeUnownedFolders(owner: string, runIds: ReadonlySet<string>, store: StorageLike | null = storage()): ImageFolderRecord[] {
+	const unowned = readHistory(UNOWNED_HISTORY_KEY, store);
+	const own = unowned.filter((record) => record.batchRunId && runIds.has(record.batchRunId));
+	const history = loadFolderHistory(owner, store);
+	if (own.length === 0) return history;
+	const known = new Set(history.map((record) => record.name));
+	const next = [...history, ...own.filter((record) => !known.has(record.name))]
+		.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, IMAGE_FOLDER_HISTORY_LIMIT);
+	if (!saveFolderHistory(owner, next, store)) return next;
+	const rest = unowned.filter((record) => !own.includes(record));
 	try {
-		store?.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
+		if (rest.length > 0) store?.setItem(UNOWNED_HISTORY_KEY, JSON.stringify(rest));
+		else store?.removeItem?.(UNOWNED_HISTORY_KEY);
+	} catch {
+		// It is taken again at the next sign-in, to the same result.
+	}
+	return next;
+}
+
+export function saveFolderHistory(owner: string, history: readonly ImageFolderRecord[], store: StorageLike | null = storage()): boolean {
+	try {
+		store?.setItem(historyKeyOf(owner), JSON.stringify(history));
+		return true;
 	} catch {
 		// Private mode or a full store: the run goes on, only its resume is lost.
+		return false;
 	}
 }
 

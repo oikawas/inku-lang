@@ -3051,7 +3051,21 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	// persist() reads every field it writes, so this effect tracks them all
 	// without the page having to name them one by one.
 	$effect(() => exportSettings.persist());
-	$effect(() => exportSettings.setAnimationOwner(session.currentUser?.id ?? null));
+	// What this browser keeps of an author's own words and folders is read for
+	// the account signed in, and leaves the page with it.
+	$effect(() => {
+		const owner = session.currentUser?.id ?? null;
+		untrack(() => {
+			exportSettings.setOwner(owner);
+			batchFailureReportStore.setOwner(owner);
+			work.imageFolder.setOwner(owner);
+			void work.imageFolder.takeUnowned(async () => {
+				const response = await apiFetch('/api/pipeline/batches', { cache: 'no-store' });
+				const data = await response.json() as { batches?: { run_id: string }[] };
+				return new Set((response.ok && data.batches || []).map((item) => item.run_id));
+			}).catch((cause) => console.warn('failed to look up older picture folders', cause));
+		});
+	});
 	$effect(() => imageProvenanceSettings.persist());
 	$effect(() => {
 		if (typeof document === 'undefined') return;

@@ -185,6 +185,8 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	private runIdentity = 0;
 	private resumeDiscovery = 0;
 	private promptHistoryEpoch = 0;
+	/** Counts sign-outs: a run that outlives one must not touch the next account's report. */
+	private accountEpoch = 0;
 	private promptHistoryWrites: Promise<void> = Promise.resolve();
 	private stopRequested = false;
 	private abortController: AbortController | null = null;
@@ -270,6 +272,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 
 	/** The account signed out: its run ends, and its texts leave the page. */
 	forget(): void {
+		this.accountEpoch += 1;
 		this.stop();
 		this.clearPromptHistory();
 		this.interrupted = false;
@@ -517,6 +520,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 			this.resume = null;
 		}
 		const identity = ++this.runIdentity;
+		const account = this.accountEpoch;
 		const abortController = new AbortController();
 		this.abortController = abortController;
 		this.stopRequested = false;
@@ -660,6 +664,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		};
 
 		const publishFailureReport = () => {
+			if (account !== this.accountEpoch) return;
 			// Progress is repointed at each retry round; reports retain the run total.
 			this.deps.setFailureReport(
 				this.failures.length > 0
@@ -756,6 +761,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 				this.abortController = null;
 				this.stopRequested = false;
 				this.running = false;
+				if (account !== this.accountEpoch) this.interrupted = false;
 				this.current = 0;
 				this.retryRound = 0;
 				this.activeLine = null;

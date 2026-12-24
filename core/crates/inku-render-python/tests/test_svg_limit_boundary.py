@@ -197,6 +197,27 @@ def test_svg_limit_saved_native_separates_the_svg_from_the_metadata():
     assert json.loads(error_bytes)["error"] == "invalid_saved_performance" and svg is None
 
 
+def test_saved_layers_native_splits_the_picture_at_the_held_instruction():
+    snapshot = _ready_snapshot()
+    compiler = snapshot["config"]["compiler"]
+    render = {
+        "request": {"score": snapshot["delivery"]["score"], "options": _options()},
+        "hard_policy": compiler["hard_resource_policy"], "operational_budget": compiler["operational_resource_budget"],
+        "clip": _clip(),
+    }
+    count = len(render["request"]["score"]["instructions"])
+    answer, below, held, above = native.pipeline_render_saved_layers(
+        _bytes({"render": render, "held": [count - 1]}), 32 << 20)
+    assert json.loads(answer) == {"schema": "inku.saved-layers.v1", "outcome": "ok"}
+    # Nothing is painted after the last instruction.
+    assert below.startswith("<svg") and held.startswith("<svg") and above is None
+    for held_index, limit, code in (
+        (count, 32 << 20, "invalid_saved_performance"), (0, 1, "svg_output_too_large"), (0, 0, "invalid_svg_limit"),
+    ):
+        answer, *layers = native.pipeline_render_saved_layers(_bytes({"render": render, "held": [held_index]}), limit)
+        assert json.loads(answer)["error"] == code and layers == [None, None, None]
+
+
 def test_svg_limit_native_entries_refuse_an_allowance_outside_the_range():
     payload = _bytes({"score": {"version": "0.9.0", "instructions": []}, "options": _options()}).decode()
     maximum = 64 << 20

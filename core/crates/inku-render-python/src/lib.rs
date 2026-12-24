@@ -270,6 +270,36 @@ fn pipeline_render_saved_with_svg_limit<'py>(
     })
 }
 
+/// A saved work's picture in three parts split at the held instructions
+/// (`inku.saved-layers.v1`): the answer, and what is painted below them, they
+/// themselves, and above them. A part that draws nothing is `None`.
+#[pyfunction]
+#[allow(clippy::type_complexity)]
+fn pipeline_render_saved_layers<'py>(
+    py: Python<'py>,
+    input_bytes: &Bound<'py, PyBytes>,
+    max_svg_bytes: usize,
+) -> PyResult<(
+    Bound<'py, PyBytes>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+)> {
+    catch_python_panic(|| {
+        Ok({
+            let input = input_bytes.as_bytes().to_vec();
+            let output =
+                py.detach(|| inku_app_logic::render_saved_layers(input, max_svg_bytes as u64));
+            (
+                PyBytes::new(py, &output.json_bytes),
+                output.below,
+                output.held,
+                output.above,
+            )
+        })
+    })
+}
+
 /// The Onpu (音譜) of a saved work: the `render_saved` input with the work's
 /// `ddl` and `language` → the Onpu JSON, or `{"error": code, "message": …}`.
 #[pyfunction]
@@ -968,6 +998,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         pipeline_render_saved_with_svg_limit,
         module
     )?)?;
+    module.add_function(wrap_pyfunction!(pipeline_render_saved_layers, module)?)?;
     module.add_function(wrap_pyfunction!(onpu_from_work, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v1, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v2, module)?)?;

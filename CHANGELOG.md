@@ -1172,6 +1172,19 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.655 (2026-12-24 / Build 1747)
+
+- The Library and the refinement windows on the Web are easier to use.
+  - The Library's controls fit two rows, and no word is squeezed or broken on a narrow screen. Where words do not fit, icons remain; point at one to see its name.
+  - **Clear filters** in the Library and in the history strip removes the filters and the search together. Only conditions in effect are filled dark, and a collapsed strip says **Filtered**.
+  - The Library preview starts with **Refine** and **Export**, and has an **Open work** button. Share settings are gone from the thumbnail cards; open them from the list or the preview.
+  - In the refinement windows, the buttons that make options and the stop button stay in view even on a low screen.
+  - In **Change the color arrangement**, a page that failed or was stopped is drawn again by the next press. It used to be skipped.
+  - The question about unsaved writing now also covers drawing from **New instructions**, the demo, batches and a chosen picture. Moving the displayed work to the trash, or opening another work while one is being drawn, no longer loses unsaved writing.
+  - Reloading the page or closing the tab with unsaved writing now brings the browser's confirmation. Signing out asks too.
+  - Hiding tooltips now also covers the settings, the Library, the refinements and the other windows. Buttons that show only an icon have names for screen readers.
+  - The English conditions strip uses shorter words.
+
 ## v2.15.654 (2026-12-24 / Build 1746)
 
 - The Web screens now look after unsaved writing and choices better.

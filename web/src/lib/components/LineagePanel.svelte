@@ -743,7 +743,7 @@ $effect(() => {
 					<button type="button" class:active={browsingState.orientation === 'horizontal'} aria-pressed={browsingState.orientation === 'horizontal'} class="has-icon" onclick={() => setLineageOrientation('horizontal')}><InkuIcon name="btn-lineage-horizontal" />{isJapanese ? '横' : 'Horizontal'}</button>
 				</div>
 				{#if browsingState.overviewOpen}
-					<div class="overview-zoom"><button type="button" onclick={() => (browsingState.overviewScale = Math.max(.4, browsingState.overviewScale - .1))}>−</button><span>{Math.round(browsingState.overviewScale * 100)}%</span><button type="button" onclick={() => (browsingState.overviewScale = Math.min(1.4, browsingState.overviewScale + .1))}>＋</button></div>
+					<div class="overview-zoom"><button type="button" aria-label={t().tooltipCanvasZoomOut} onclick={() => (browsingState.overviewScale = Math.max(.4, browsingState.overviewScale - .1))}>−</button><span>{Math.round(browsingState.overviewScale * 100)}%</span><button type="button" aria-label={t().tooltipCanvasZoomIn} onclick={() => (browsingState.overviewScale = Math.min(1.4, browsingState.overviewScale + .1))}>＋</button></div>
 				{:else}
 					<button type="button" class="has-icon" onclick={openOverview}><InkuIcon name="btn-lineage-map" />{isJapanese ? '全体図' : 'Map'}</button>
 				{/if}
@@ -1028,7 +1028,7 @@ $effect(() => {
 				{#if okugakiLoading}<div class="lineage-message">{t().okugakiLoading}</div>
 				{:else if okugakiItems.length === 0}<div class="lineage-message">{t().okugakiEmpty}</div>
 				{:else}{#each okugakiItems as item (item.id ?? item.at)}
-					<article class="okugaki-record"><div class="okugaki-record-head"><time>{new Date(item.at).toLocaleString(isJapanese ? 'ja-JP' : 'en-US')}</time>{#if item.id}<button type="button" title={t().okugakiDelete} onclick={() => askDeleteOkugaki(item)}>×</button>{/if}</div><div class="okugaki-body">{item.body}</div>{#if item.warnings.length}<div class="okugaki-warning">{t().okugakiWarning}: {item.warnings.join(', ')}</div>{/if}</article>
+					<article class="okugaki-record"><div class="okugaki-record-head"><time>{new Date(item.at).toLocaleString(isJapanese ? 'ja-JP' : 'en-US')}</time>{#if item.id}<button type="button" title={t().okugakiDelete} aria-label={t().okugakiDelete} onclick={() => askDeleteOkugaki(item)}>×</button>{/if}</div><div class="okugaki-body">{item.body}</div>{#if item.warnings.length}<div class="okugaki-warning">{t().okugakiWarning}: {item.warnings.join(', ')}</div>{/if}</article>
 				{/each}{/if}
 			</div>
 		</div>

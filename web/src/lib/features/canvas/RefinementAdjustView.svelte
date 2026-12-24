@@ -47,14 +47,14 @@
 	const costLabel = t().refineCostLayout;
 </script>
 
-		<div class="refine-panel">
+		<div class="refine-panel columns">
 	<div class="refine-stage">
 		<div class="refine-target-column">
-			<div class="refine-target-card">
-				<div class="comparison-label">{t().refineTargetTitle}</div>
-				<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight};">{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}</div>
-			</div>
-			<div class="refine-target-controls">
+			<div class="refine-target-scroll">
+				<div class="refine-target-card">
+					<div class="comparison-label">{t().refineTargetTitle}</div>
+					<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight};">{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}</div>
+				</div>
 				<section class="refine-action-section">
 					<div class="refine-section-head">
 						<Tooltip placement="bottom" text={t().tooltipCanvasVaryComposition}>
@@ -69,62 +69,61 @@
 						<label><input type="radio" name="recompose-mode" value="chance" checked={refinementSession.recomposeMode === 'chance'} onchange={() => refinementSession.setRecomposeMode('chance')} disabled={refinementSession.busy || refinementSession.gridBusy} />{t().recomposeByChance}</label>
 					</div>
 				</section>
-				<section class="refine-action-section">
-					<div class="refine-actions refine-paint-actions">
-						<div class="refine-option-counts">
-						<Tooltip text={t().tooltipRefineSingle}>
-							<div class="refine-action-wrap">
-								<PaintButton outline
-								onclick={() => onGenerateVariationCandidates(activeKind, 1)}
-								disabled={!resultAvailable || refinementSession.busy || refinementSession.gridBusy}
-								>
-									{t().refineSingleButton}
-								</PaintButton>
-							</div>
-						</Tooltip>
-						<Tooltip text={t().tooltipVariationGridDefault}>
-							<div class="refine-action-wrap">
-								<PaintButton
-								onclick={() => onGenerateVariationCandidates(activeKind, 4)}
-								disabled={!resultAvailable || refinementSession.busy || refinementSession.gridBusy}
-								>
-									{t().variationGridDefault}
-								</PaintButton>
-							</div>
-						</Tooltip>
-						</div>
-						{#if costLabel}
-							<div class="refine-cost-indicator" aria-live="polite">
-								<svg viewBox="0 0 24 24" aria-hidden="true">
-									<circle cx="12" cy="12" r="8.5" />
-									<path d="M12 7.5v5l3 2" />
-								</svg>
-								<span>{costLabel}</span>
-							</div>
-						{/if}
-						<!-- The candidates are drawn with the input panel's model and stroke
-						     limit for its tab; this dialog offers neither (2026-11-06, the author). -->
-
-					{#if refinementSession.busy || refinementSession.gridBusy}
-						<RunStatus
-							label={t().refineGeneratingTask(refinementSession.gridTaskLabel)}
-							progressDone={refinementSession.gridDone}
-							progressTotal={refinementSession.gridTotal}
-							stage1Model={statusStage1Model}
-							stage2Model={statusStage2Model}
-							elapsedMs={refinementSession.elapsedMs}
-							tokensIn={refinementSession.tokensIn}
-							tokensOut={refinementSession.tokensOut}
-							onStop={refinementSession.gridBusy && refinementSession.gridCanAbort ? () => refinementSession.abort() : null}
-						/>
-						<!-- The candidates are drawn side by side, so the waiting
-						     is shown side by side too. -->
-						{#if refinementSession.gridBusy}
-							<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} />
-						{/if}
-					{/if}
+			</div>
+			<!-- Outside the part that scrolls: always in view, however short the window. -->
+			<div class="refine-actions refine-paint-actions">
+				<div class="refine-option-counts">
+				<Tooltip text={t().tooltipRefineSingle}>
+					<div class="refine-action-wrap">
+						<PaintButton outline
+						onclick={() => onGenerateVariationCandidates(activeKind, 1)}
+						disabled={!resultAvailable || refinementSession.busy || refinementSession.gridBusy}
+						>
+							{t().refineSingleButton}
+						</PaintButton>
 					</div>
-				</section>
+				</Tooltip>
+				<Tooltip text={t().tooltipVariationGridDefault}>
+					<div class="refine-action-wrap">
+						<PaintButton
+						onclick={() => onGenerateVariationCandidates(activeKind, 4)}
+						disabled={!resultAvailable || refinementSession.busy || refinementSession.gridBusy}
+						>
+							{t().variationGridDefault}
+						</PaintButton>
+					</div>
+				</Tooltip>
+				</div>
+				{#if costLabel}
+					<div class="refine-cost-indicator" aria-live="polite">
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<circle cx="12" cy="12" r="8.5" />
+							<path d="M12 7.5v5l3 2" />
+						</svg>
+						<span>{costLabel}</span>
+					</div>
+				{/if}
+				<!-- The candidates are drawn with the input panel's model and stroke
+				     limit for its tab; this dialog offers neither (2026-11-06, the author). -->
+
+				{#if refinementSession.busy || refinementSession.gridBusy}
+				<RunStatus
+					label={t().refineGeneratingTask(refinementSession.gridTaskLabel)}
+					progressDone={refinementSession.gridDone}
+					progressTotal={refinementSession.gridTotal}
+					stage1Model={statusStage1Model}
+					stage2Model={statusStage2Model}
+					elapsedMs={refinementSession.elapsedMs}
+					tokensIn={refinementSession.tokensIn}
+					tokensOut={refinementSession.tokensOut}
+					onStop={refinementSession.gridBusy && refinementSession.gridCanAbort ? () => refinementSession.abort() : null}
+				/>
+				<!-- The candidates are drawn side by side, so the waiting
+				     is shown side by side too. -->
+				{#if refinementSession.gridBusy}
+					<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} />
+				{/if}
+				{/if}
 			</div>
 		</div>
 		<RefinementCandidateGrid {isJapanese} {refinementSession} {onSaveAndClose} {onDiscardAndClose}

@@ -377,13 +377,16 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 			if (!response.ok) throw await apiError(response);
 			const plan = await response.json() as { entries: Array<{ index: number }>; next_cursor: number | null; total: number };
 			if (contextVersion !== targetIdentityVersion || !refinementSession.isActive(controller)) return;
-			// Reserve the whole page before rendering: stopped and failed options
-			// are not silently redrawn when the author asks for the next page.
-			colorArrangementCursors.set(workId, plan.next_cursor);
-			refinementSession.colorArrangementExhausted = plan.next_cursor === null;
+			// The page is passed once every option of it is on screen. A stopped or
+			// failed page keeps its place, and the next press draws it again.
+			const passPage = () => {
+				colorArrangementCursors.set(workId, plan.next_cursor);
+				refinementSession.colorArrangementExhausted = plan.next_cursor === null;
+			};
 			refinementSession.gridTotal = plan.entries.length;
 			refinementSession.setPlans(controller, plan.entries.map((entry) => t().colorArrangementCandidate(entry.index + 1)));
 			if (plan.entries.length === 0) {
+				passPage();
 				refinementSession.setStatus(t().colorArrangementExhausted);
 				return;
 			}
@@ -410,7 +413,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 				onStart: (index) => refinementSession.seatSlot(controller, index, 'running'),
 				onDone: (index) => { refinementSession.finishSlot(controller, index); }
 			});
-			refinementSession.commitCandidates(controller, candidates);
+			if (refinementSession.commitCandidates(controller, candidates)) passPage();
 		} catch (error) {
 			if (!controller.signal.aborted) refinementSession.failGrid(controller, error instanceof Error ? error.message : String(error));
 		} finally {

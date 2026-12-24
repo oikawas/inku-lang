@@ -99,6 +99,12 @@ export function catalogFallbackRecord(options: RecordedDrawOptions | null | unde
 	return note ? `${id ? catalogName(id) : labels.drawOptionsUnavailable} — ${note}` : null;
 }
 
+/** The strip's own, shorter word for how the catalog was chosen; a failed
+ *  choice keeps the whole sentence, and the hover text has it in full. */
+export function stripCatalogMode(catalog: NonNullable<RecordedDrawOptions['catalog']>, labels: import('../i18n/types.ts').LangPack): string {
+	return catalog.mode === 'auto' && !catalog.fallback ? labels.stripCatalogAuto : catalogModeText(catalog, labels);
+}
+
 /** A value the strip above the canvas can say by itself: "Off" beside an icon
  *  names nothing. Null where the row's own text already reads alone, "N/A"
  *  included. The sketch has its own words (`sketchStateShort`). */
@@ -108,7 +114,7 @@ export function stripOptionText(key: typeof DRAW_OPTIONS[number], options: Recor
 	if (key === 'composition') return value === 'on' ? labels.stripCompositionOn : value === 'off' ? labels.stripCompositionOff : null;
 	// The option lifts the limit: on means there is none.
 	if (key === 'wild') return value === 'on' ? labels.stripStrokeUnlimited : value === 'off' ? labels.stripStrokeLimited : null;
-	if (key === 'placement') return value === 'words' ? labels.stripPlacement(labels.placementWords) : value === 'numbers' ? labels.stripPlacement(labels.placementNumbers) : null;
+	if (key === 'placement') return value === 'words' ? labels.stripPlacementWords : value === 'numbers' ? labels.stripPlacementNumbers : null;
 	return null;
 }
 

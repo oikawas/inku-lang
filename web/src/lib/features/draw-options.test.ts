@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ja } from '../i18n/ja.ts';
 import { en } from '../i18n/en.ts';
-import { DRAW_OPTIONS, TEXT_ONLY_OPTIONS, catalogFallbackNote, catalogFallbackRecord, copyDrawOptions, drawOptionRows, type DrawOptions, type RecordedDrawOptions } from './draw-options.ts';
+import { DRAW_OPTIONS, TEXT_ONLY_OPTIONS, catalogFallbackNote, catalogFallbackRecord, copyDrawOptions, drawOptionRows, stripCatalogMode, type DrawOptions, type RecordedDrawOptions } from './draw-options.ts';
 
 // The one list of options lives in the core's release file; the Web wiring is
 // checked against it, so a key added there and not wired here fails.
@@ -76,7 +76,10 @@ test('an automatic choice that fell back says so on the strip and, by its source
 	assert.equal(catalogFallbackRecord(record, false, ja, name), null);
 	const panel = readFileSync(new URL('../components/CanvasPanel.svelte', import.meta.url), 'utf8');
 	const info = readFileSync(new URL('./canvas/CanvasGenerationInfo.svelte', import.meta.url), 'utf8');
-	assert.match(panel, /\(\{catalogModeText\(catalog, t\(\)\)\}\)/);
+	// The strip's mode is short; the full words are in its title.
+	assert.match(panel, /title=\{`\$\{name\} \(\$\{catalogModeText\(catalog, t\(\)\)\}\)`\}>\{name\} \(\{stripCatalogMode\(catalog, t\(\)\)\}\)/);
+	assert.equal(stripCatalogMode({ id: 'default', mode: 'auto' }, en), 'auto');
+	assert.equal(stripCatalogMode(fell.catalog, en), 'auto failed, default');
 	assert.match(info, /catalogFallbackRecord\(statusHistoryItem\?\.draw_options \?\? result\?\.draw_options, !!detailImageRecord, t\(\),\s*\(\) => statusCatalogName\)/);
 	assert.match(info, /<dd>\{catalogFallback \?\? optionText\('catalog'\)\}<\/dd>/);
 });

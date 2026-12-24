@@ -206,8 +206,8 @@ test('T-237 every refinement passes through the gate before it draws', () => {
 	for (const opening of ['async function drawLineageDescriptionEdit(', 'async function drawLineageDdlEdit(']) {
 		const start = PAGE.indexOf(opening);
 		const action = PAGE.slice(start, start + 1800);
-		const authority = action.indexOf('await work.selectHistoryAuthority(node.history.id, node.history.pipeline_variation_id, signal)');
-		const draw = action.indexOf(opening.includes('Description') ? 'await work.authorDescription(' : 'await work.authorDdl(');
+		const authority = action.indexOf('await work.selectHistoryAuthority(parentId, parent.pipeline_variation_id, signal)');
+		const draw = action.indexOf(opening.includes('Description') ? 'await work.keepWriting(() => work.authorDescription(' : 'await work.keepWriting(() => work.authorDdl(');
 		const reopen = action.indexOf('await showNewLineageChild(');
 		assert.ok(authority > -1 && authority < draw, `${opening} must resolve the saved history owner before drawing`);
 		assert.ok(draw < reopen, `${opening} must reopen the saved child after drawing`);

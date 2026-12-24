@@ -27,7 +27,7 @@
 	import type { LineageGraph, LineageNode } from '$lib/features/history/types';
 	import type { HistoryMutations } from '$lib/features/history/mutations';
 	import { normalizeSketchState, sketchModeOf, sketchStateNote, sketchStateShort, type SketchMode } from '$lib/sketch';
-	import { catalogModeText, drawOptionRows, stripOptionText, INPUT_PANEL_ORDER } from '$lib/features/draw-options';
+	import { catalogModeText, drawOptionRows, stripCatalogMode, stripOptionText, INPUT_PANEL_ORDER } from '$lib/features/draw-options';
 	import type { LineageBrowsingState } from '$lib/features/history/lineage-state.svelte';
 	import type LineagePanelComponent from './LineagePanel.svelte';
 	import type { Confirmation } from '$lib/confirmation';
@@ -51,6 +51,7 @@
 	import { lineageTabText } from '$lib/features/canvas/lineage-tab-label';
 	import { panelFoldSettings } from '$lib/features/canvas/panel-folds-settings.svelte';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
+	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { requestRefinementClose } from '$lib/features/canvas/refinement-session.svelte';
 	import type {
 		RefinementSession,
@@ -724,7 +725,7 @@
 <svelte:window
 	onbeforeunload={(event) => {
 		// Reloading or closing the tab would lose them just the same.
-		if (refinementSession.closeBlocked) event.preventDefault();
+		askBeforeUnload(event, refinementSession.closeBlocked);
 	}}
 	onkeydown={(event) => {
 		if (event.key !== 'Escape') return;
@@ -785,7 +786,8 @@
 								</strong>
 							{:else if option.key === 'catalog' && stripOptions?.catalog}
 								{@const catalog = stripOptions.catalog}
-								<strong title={statusCatalogName}>{catalog.id ? statusCatalogName : t().drawOptionsUnavailable} ({catalogModeText(catalog, t())})</strong>
+								{@const name = catalog.id ? statusCatalogName : t().drawOptionsUnavailable}
+								<strong title={`${name} (${catalogModeText(catalog, t())})`}>{name} ({stripCatalogMode(catalog, t())})</strong>
 							{:else if option.key === 'canvas_aspect' && stripOptions?.canvas_aspect}
 								<strong title={statusCanvasName}>{statusCanvasName}</strong>
 							{:else if option.key === 'sketch' && stripOptions?.sketch}
@@ -1204,7 +1206,7 @@
 	.render-meta-fields {
 		display: flex;
 		flex-wrap: wrap;
-		column-gap: 14px;
+		column-gap: 12px;
 		row-gap: 1px;
 		flex: 1 1 0;
 		min-width: 0;

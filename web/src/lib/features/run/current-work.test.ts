@@ -320,5 +320,5 @@ test('a redrawing under a parent sends the parent\'s process words', async () =>
 		[['on', 'parent-1'], ['off', 'parent-1'], ['off', 'parent-1']]);
 	const page = readFileSync(new URL('../../../routes/+page.svelte', import.meta.url), 'utf8');
 	const sketchGrain = page.slice(page.indexOf('async function drawLineageSketchGrain'));
-	assert.match(sketchGrain.slice(0, sketchGrain.indexOf('\n}\n')), /lineageParentNodeId: node\.id,[^]*kotei: recordedKotei\(node\.history\.draw_options\)/);
+	assert.match(sketchGrain.slice(0, sketchGrain.indexOf('\n}\n')), /lineageParentNodeId: node\.id,[^]*kotei: recordedKotei\(parent\.draw_options\)/);
 });

@@ -36,14 +36,14 @@
 	const busy = $derived(refinementSession.busy || refinementSession.gridBusy);
 </script>
 
-<div class="refine-panel">
+<div class="refine-panel columns">
 	<div class="refine-stage">
 		<div class="refine-target-column">
-			<div class="refine-target-card">
-				<div class="comparison-label">{t().refineTargetTitle}</div>
-				<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight};">{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}</div>
-			</div>
-			<div class="refine-target-controls">
+			<div class="refine-target-scroll">
+				<div class="refine-target-card">
+					<div class="comparison-label">{t().refineTargetTitle}</div>
+					<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight};">{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}</div>
+				</div>
 				<section class="refine-action-section">
 					<div class="refine-section-head">
 						<div class="refine-selection-hint">{t().toolChangeHint}</div>
@@ -53,36 +53,35 @@
 						<label><input type="radio" name="tool-mode" value="per_sentence" checked={refinementSession.toolMode === 'per_sentence'} onchange={() => refinementSession.setToolMode('per_sentence')} disabled={busy} />{t().toolChangePerSentence}</label>
 					</div>
 				</section>
-				<section class="refine-action-section">
-					<div class="refine-actions refine-paint-actions">
-						<!-- Nothing is drawn until this is pressed; each press replaces the
-						     options shown with four new ones in the chosen way. -->
-						<div class="refine-action-wrap">
-							<PaintButton onclick={onGenerateCandidates} disabled={!resultAvailable || busy}>{t().variationGridDefault}</PaintButton>
-						</div>
-						<div class="refine-cost-indicator" aria-live="polite">
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<circle cx="12" cy="12" r="8.5" />
-								<path d="M12 7.5v5l3 2" />
-							</svg>
-							<span>{t().refineCostColor}</span>
-						</div>
-						{#if busy}
-							<RunStatus
-								label={t().refineGeneratingTask(refinementSession.gridTaskLabel)}
-								progressDone={refinementSession.gridDone}
-								progressTotal={refinementSession.gridTotal}
-								elapsedMs={refinementSession.elapsedMs}
-								tokensIn={refinementSession.tokensIn}
-								tokensOut={refinementSession.tokensOut}
-								onStop={refinementSession.gridBusy && refinementSession.gridCanAbort ? () => refinementSession.abort() : null}
-							/>
-							{#if refinementSession.gridBusy}
-								<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} />
-							{/if}
-						{/if}
-					</div>
-				</section>
+			</div>
+			<!-- Outside the part that scrolls: always in view, however short the window. -->
+			<div class="refine-actions refine-paint-actions">
+				<!-- Nothing is drawn until this is pressed; each press replaces the
+				     options shown with four new ones in the chosen way. -->
+				<div class="refine-action-wrap">
+					<PaintButton onclick={onGenerateCandidates} disabled={!resultAvailable || busy}>{t().variationGridDefault}</PaintButton>
+				</div>
+				<div class="refine-cost-indicator" aria-live="polite">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<circle cx="12" cy="12" r="8.5" />
+						<path d="M12 7.5v5l3 2" />
+					</svg>
+					<span>{t().refineCostColor}</span>
+				</div>
+				{#if busy}
+					<RunStatus
+						label={t().refineGeneratingTask(refinementSession.gridTaskLabel)}
+						progressDone={refinementSession.gridDone}
+						progressTotal={refinementSession.gridTotal}
+						elapsedMs={refinementSession.elapsedMs}
+						tokensIn={refinementSession.tokensIn}
+						tokensOut={refinementSession.tokensOut}
+						onStop={refinementSession.gridBusy && refinementSession.gridCanAbort ? () => refinementSession.abort() : null}
+					/>
+					{#if refinementSession.gridBusy}
+						<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} />
+					{/if}
+				{/if}
 			</div>
 		</div>
 		<RefinementCandidateGrid {isJapanese} {refinementSession} {onSaveAndClose} {onDiscardAndClose} maxColumns={4} placeholder={t().toolChangePlaceholder}

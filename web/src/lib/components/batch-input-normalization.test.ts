@@ -15,10 +15,11 @@ function actualFunction(name: string): string {
 	return fn.getText(ast);
 }
 
-async function setup() {
+async function setup(replaces = true) {
 	const source = `export function make(normalizeBatchLineBreaks) {
 		let batchInput = '', selectedHistoryPrompt = '', historyMenuOpen = true;
 		let batchRunning = false, batchResuming = false;
+		const onReplaceBatchText = async (text) => { if (${replaces}) batchInput = text; return ${replaces}; };
 		${actualFunction('handleBatchInput')}
 		${actualFunction('restoreHistoryPrompt')}
 		return { handleBatchInput, restoreHistoryPrompt, input: () => batchInput,
@@ -53,8 +54,13 @@ test('typing or pasting converts separators and keeps the selection', async () =
 
 test('restoring history normalizes breaks without changing the selected entry', async () => {
 	const state = await setup();
-	state.restoreHistoryPrompt('雪\u0085海\u2028山\u2029空\r\n雲');
+	await state.restoreHistoryPrompt('雪\u0085海\u2028山\u2029空\r\n雲');
 	assert.equal(state.input(), '雪\n海\n山\n空\n雲');
 	assert.equal(state.selection(), '雪\u0085海\u2028山\u2029空\r\n雲');
 	assert.equal(state.menuOpen(), false);
+	// Declined, to keep what is being written: neither the box nor the choice moves.
+	const kept = await setup(false);
+	await kept.restoreHistoryPrompt('雪');
+	assert.equal(kept.input(), '');
+	assert.equal(kept.selection(), '');
 });

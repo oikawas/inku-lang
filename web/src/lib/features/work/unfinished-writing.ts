@@ -7,7 +7,10 @@
 
 import type { LangPack } from '../../i18n/types.ts';
 
-export type WritingField = 'description' | 'instructions' | 'sourceNote';
+/** `batch` is the batch tab's text; `picture` and `folder` are a chosen picture
+ *  and a picked folder that have not been drawn yet. */
+export type WritingField = 'description' | 'instructions' | 'sourceNote' | 'batch' | 'picture' | 'folder';
+const WRITING_FIELDS = ['description', 'instructions', 'sourceNote', 'batch', 'picture', 'folder'] as const;
 
 /** One box: its text, and the text the page put there (or saved) last. */
 export type WritingBox = {
@@ -21,8 +24,15 @@ export type WritingBox = {
 
 /** The question's text: which boxes hold the writing that would go. */
 export function leaveWritingMessage(lost: readonly WritingField[], labels: LangPack): string {
-	const names: Record<WritingField, string> = { description: labels.inputSectionLabel, instructions: labels.leaveWritingInstructions, sourceNote: labels.imageProvenanceLabel };
-	return labels.leaveWritingMessage(lost.map((field) => names[field]));
+	const texts: Partial<Record<WritingField, string>> = { description: labels.inputSectionLabel, instructions: labels.leaveWritingInstructions,
+		sourceNote: labels.imageProvenanceLabel, batch: labels.leaveWritingBatch };
+	const chosen: Partial<Record<WritingField, string>> = { picture: labels.leaveWritingPicture, folder: labels.leaveWritingFolder };
+	const named = (from: Partial<Record<WritingField, string>>) => lost.flatMap((field) => from[field] ?? []);
+	const written = named(texts), undrawn = named(chosen);
+	return [
+		...(written.length ? [labels.leaveWritingMessage(written)] : []),
+		...(undrawn.length ? [labels.leaveWritingUndrawn(undrawn)] : []),
+	].join('\n');
 }
 
 const trimmed = (text: string | null): string => (text ?? '').trim();
@@ -34,20 +44,37 @@ export function holdsUnsavedWriting(box: WritingBox): boolean {
 	return box.unsaved === true || text !== trimmed(box.settled);
 }
 
-export function unfinishedWriting(boxes: Record<WritingField, WritingBox>): WritingField[] {
-	return (['description', 'instructions', 'sourceNote'] as const).filter((field) => holdsUnsavedWriting(boxes[field]));
+export function unfinishedWriting(boxes: Partial<Record<WritingField, WritingBox>>): WritingField[] {
+	return WRITING_FIELDS.filter((field) => {
+		const box = boxes[field];
+		return box !== undefined && holdsUnsavedWriting(box);
+	});
 }
 
 /** Opening a work replaces the description and the instructions. The picture
- *  tab's source note goes only when a picture's work takes that tab; where the
+ *  tab's picture and source note go only when a picture's work takes that tab; where the
  *  work is not known yet (another page of the listing), it may. */
 export function writingLostByOpening(writing: readonly WritingField[], opening: { imageWork: boolean | null; batch: boolean }): WritingField[] {
-	return writing.filter((field) => field !== 'sourceNote' || (!opening.batch && opening.imageWork !== false));
+	const pictureTab = !opening.batch && opening.imageWork !== false;
+	return writing.filter((field) => field === 'description' || field === 'instructions'
+		|| (pictureTab && (field === 'sourceNote' || field === 'picture')));
 }
 
 /** "New" empties the tab it is pressed in, and the instructions of the work shown. */
-export function writingLostByNew(writing: readonly WritingField[], tab: 'single' | 'batch' | 'image'): WritingField[] {
-	return writing.filter((field) => field === 'instructions' || field === (tab === 'single' ? 'description' : tab === 'image' ? 'sourceNote' : null));
+export function writingLostByNew(writing: readonly WritingField[], tab: 'single' | 'batch' | 'folder' | 'image'): WritingField[] {
+	const emptied: Record<typeof tab, readonly WritingField[]> = {
+		single: ['description'], batch: ['batch'], folder: ['folder'], image: ['sourceNote', 'picture'],
+	};
+	return writing.filter((field) => field === 'instructions' || emptied[tab].includes(field));
+}
+
+/** What a run the author starts replaces when its results are shown. The boxes a
+ *  run is drawn from are not lost: they become the work. */
+export type StartedRun = 'demo' | 'batch' | 'batch-again' | 'folder' | 'fork' | 'new-instructions';
+export function writingLostByRun(writing: readonly WritingField[], run: StartedRun): WritingField[] {
+	return writing.filter((field) => field === 'instructions'
+		|| (run === 'batch-again' && field === 'batch')
+		|| (run === 'new-instructions' && field === 'description'));
 }
 
 /** What closing the instruction editor asks: nothing, or with the draft offered where one can be kept. */

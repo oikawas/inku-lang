@@ -108,9 +108,9 @@ const PLACES: [string, RegExp][] = [
 	['./components/HistoryStrip.svelte', /<InkuIcon name=\{historyStarredOnly \? 'btn-star-filled' : 'btn-star'\} \/>\{t\(\)\.historyStarredOnly\}/],
 	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-refine" \/>\{t\(\)\.historyForRevisionOnly\}/],
 	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-share" \/>\{t\(\)\.historyForShareOnly\}/],
-	['./components/HistoryManager.svelte', /<InkuIcon name=\{historyManagerStarredOnly \? 'btn-star-filled' : 'btn-star'\} \/>\{t\(\)\.historyStarredOnly\}/],
-	['./components/HistoryManager.svelte', /<InkuIcon name="btn-refine" \/>\{t\(\)\.historyForRevisionOnly\}/],
-	['./components/HistoryManager.svelte', /<InkuIcon name="btn-share" \/>\{t\(\)\.historyForShareOnly\}/],
+	['./components/HistoryManager.svelte', /<InkuIcon name=\{historyManagerStarredOnly \? 'btn-star-filled' : 'btn-star'\} \/><span class="bar-word">\{t\(\)\.historyStarredOnly\}<\/span>/],
+	['./components/HistoryManager.svelte', /<InkuIcon name="btn-refine" \/><span class="bar-word">\{t\(\)\.historyForRevisionOnly\}<\/span>/],
+	['./components/HistoryManager.svelte', /<InkuIcon name="btn-share" \/><span class="bar-word">\{t\(\)\.historyForShareOnly\}<\/span>/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-vertical" \/>\{isJapanese \? '縦' : 'Vertical'\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-horizontal" \/>\{isJapanese \? '横' : 'Horizontal'\}/],
 	// 'Close map' left the header for the map's corner × (2026-12-07):
@@ -169,7 +169,8 @@ test('the library filters look like the history strip filters, without a check m
 		return ['.history-filter-btn {', '.history-filter-btn.ghost-active {', '.history-filter-btn.ghost-active:hover:not(:disabled) {', '.history-filter-btn:focus-visible {'].map((head) => {
 			const start = style.indexOf(`\t${head}`);
 			assert.ok(start >= 0, `${head} is missing`);
-			return style.slice(start, style.indexOf('}', start) + 1);
+			// The Library's are narrower, for its two rows at 1280 (2026-12-24).
+			return style.slice(start, style.indexOf('}', start) + 1).replace(/\t\t(?:min-width|padding):[^\n]*\n/g, '');
 		});
 	};
 	assert.deepEqual(rules(manager), rules(strip));
@@ -265,7 +266,7 @@ test('the library toolbar\'s six buttons carry their icon before the word, with 
 	];
 	for (const [value, icon, word] of tabs) {
 		assert.ok(icon in INKU_ICON_SHAPES, `${icon} is in the table`);
-		assert.match(manager, new RegExp(`class:selected=\\{history(?:ManagerTab|DisplayMode) === '${value}'\\} aria-pressed=\\{history(?:ManagerTab|DisplayMode) === '${value}'\\} onclick=\\{[^}]*\\}><InkuIcon name="${icon}" />\\{t\\(\\)\\.${word}\\}</button>`), `${value} -> ${icon}`);
+		assert.match(manager, new RegExp(`class:selected=\\{history(?:ManagerTab|DisplayMode) === '${value}'\\} aria-pressed=\\{history(?:ManagerTab|DisplayMode) === '${value}'\\} onclick=\\{[^}]*\\} aria-label=\\{t\\(\\)\\.${word}\\}><InkuIcon name="${icon}" /><span class="bar-(?:mode|word)">\\{t\\(\\)\\.${word}\\}</span></button>`), `${value} -> ${icon}`);
 	}
 	for (const tip of ['tooltipHistoryThumbsTab', 'tooltipHistoryListTab', 'tooltipHistoryChronological', 'tooltipHistoryLineageGrouped', 'tooltipHistoryDescriptionGrouped']) {
 		assert.match(manager, new RegExp(`<Tooltip placement="bottom-right" text=\\{t\\(\\)\\.${tip}\\}>`), tip);
@@ -280,7 +281,8 @@ test('the library toolbar\'s six buttons carry their icon before the word, with 
 
 	const pack = read('./components/WorkPackImport.svelte');
 	assert.ok('lib-import-pack' in INKU_ICON_SHAPES);
-	assert.match(pack, /<button class="ghost-btn has-icon" type="button" disabled=\{disabled \|\| busy\} onclick=\{\(\) => input\.click\(\)\}><InkuIcon name="lib-import-pack" \/>\{t\(\)\.historyWorkPackImport\}<\/button>/);
+	// The icon alone, named for a screen reader and by its tooltip (2026-12-24).
+	assert.match(pack, /<Tooltip [^\n]*text=\{t\(\)\.historyWorkPackImport\}>\s*<button [^\n]*aria-label=\{t\(\)\.historyWorkPackImport\}[^\n]*><InkuIcon name="lib-import-pack" \/><\/button>/);
 	// its close button takes btn-close (2026-12-07-extra-v4)
 	assert.match(pack, /<button type="button" class="ghost-btn has-icon" disabled=\{busy\} onclick=\{[^\n]*\}><InkuIcon name="btn-close" \/>\{t\(\)\.historyWorkPackClose\}<\/button>/);
 });
@@ -297,7 +299,7 @@ test('the picture, replay, library and canvas buttons carry their extra-v4 icon 
 	const places: [string, RegExp][] = [
 		['./components/InputPanel.svelte', /class="ghost-btn has-icon image-pick-button"[^\n]*><InkuIcon name="btn-choose-image" \/>\{t\(\)\.imageChooseButton\}<\/button>/],
 		['./components/ReplayComparisonModal.svelte', /class="save-child-btn has-icon"[^\n]*>\s*<InkuIcon name="btn-save-child" \/>\{saving \? t\(\)\.replayComparisonSaving : t\(\)\.replayComparisonSaveChild\}/],
-		['./components/HistoryManager.svelte', /<button class="ghost-btn has-icon" onclick=\{selectAllVisible\}><InkuIcon name="btn-select-all" \/>\{t\(\)\.historySelectAll\}<\/button>/],
+		['./components/HistoryManager.svelte', /<button class="ghost-btn has-icon" aria-label=\{t\(\)\.historySelectAll\} onclick=\{selectAllVisible\}><InkuIcon name="btn-select-all" \/><span class="bar-word">\{t\(\)\.historySelectAll\}<\/span><\/button>/],
 		['./components/CanvasPanel.svelte', /<button class="rtab" role="tab"[^\n]*><InkuIcon name="tab-work" \/>\{t\(\)\.tabCanvas\}<\/button>/],
 		['./components/CanvasPanel.svelte', /<button class="rtab lineage-tab" role="tab"[^\n]*><InkuIcon name="btn-lineage-vertical" \/>\{lineageTab\.label\}<\/button>/]
 	];
@@ -381,7 +383,7 @@ test('every permanent delete button shows btn-delete-all before its word, and th
 	const manager = read('./components/HistoryManager.svelte');
 	const buttons = manager.match(/<button class="danger-btn[^"]*"[^\n]*?<\/button>/g) ?? [];
 	assert.equal(buttons.length, 3);
-	for (const button of buttons) assert.match(button, /^<button class="danger-btn has-icon"[^\n]*><InkuIcon name="btn-delete-all" \/>\{t\(\)\.historyPermanentDelete\}<\/button>$/, button);
+	for (const button of buttons) assert.match(button, /^<button class="danger-btn has-icon"[^\n]*><InkuIcon name="btn-delete-all" \/>(?:<span class="bar-word">)?\{t\(\)\.historyPermanentDelete\}(?:<\/span>)?<\/button>$/, button);
 	assert.match(manager, /\.danger-btn\.has-icon \{ display: inline-flex; align-items: center; justify-content: center; gap: 5px; \}/);
 	assert.doesNotMatch(read('./components/LineagePanel.svelte'), /historyPermanentDelete/);
 	assert.match(manager, /class="ghost-btn bulk-trash"/);
@@ -396,8 +398,9 @@ test('the presentation arrows draw the chevron icons and keep their names', () =
 
 test('the library page buttons take the history strip\'s arrows, and their words lose the arrow characters', () => {
 	const manager = read('./components/HistoryManager.svelte');
-	assert.equal((manager.match(/<button class="ghost-btn has-icon history-nav-btn"[^\n]*><InkuIcon name="nav-arrow-left" \/>\{t\(\)\.historyNewer\}<\/button>/g) ?? []).length, 2);
-	assert.equal((manager.match(/<button class="ghost-btn has-icon history-nav-btn"[^\n]*>\{t\(\)\.historyOlder\}<InkuIcon name="nav-arrow-right" \/><\/button>/g) ?? []).length, 2);
+	for (const word of ['historyNewer', 'historyOlder']) assert.equal((manager.match(new RegExp(`history-nav-btn" aria-label=\\{t\\(\\)\\.${word}\\}`, 'g')) ?? []).length, 2, 'named when the word is hidden');
+	assert.equal((manager.match(/<button class="ghost-btn has-icon history-nav-btn"[^\n]*><InkuIcon name="nav-arrow-left" \/><span class="bar-word">\{t\(\)\.historyNewer\}<\/span><\/button>/g) ?? []).length, 2);
+	assert.equal((manager.match(/<button class="ghost-btn has-icon history-nav-btn"[^\n]*><span class="bar-word">\{t\(\)\.historyOlder\}<\/span><InkuIcon name="nav-arrow-right" \/><\/button>/g) ?? []).length, 2);
 	assert.doesNotMatch(manager, /class="ghost-btn history-nav-btn"/);
 	for (const pack of [ja, en]) for (const word of [pack.historyNewer, pack.historyOlder]) assert.doesNotMatch(word, /[←→]/);
 });

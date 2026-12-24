@@ -83,10 +83,10 @@
 		max-width: 15rem;
 		min-width: 0;
 		padding: 2px 6px;
-		border: 1px solid color-mix(in srgb, var(--border2) 70%, var(--fg2));
-		border-radius: 4px;
-		background: color-mix(in srgb, var(--panel) 88%, var(--fg2));
-		color: var(--fg);
+		border: 1px solid var(--border2);
+		border-radius: var(--btn-sm-radius);
+		background: var(--panel);
+		color: var(--fg2);
 		font: inherit;
 		font-size: var(--ui-font-size-12);
 		text-overflow: ellipsis;

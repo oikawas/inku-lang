@@ -26,6 +26,7 @@ const runeHost = globalThis as unknown as Record<string, unknown>;
 runeHost.$state = stateShim;
 runeHost.$derived = derivedShim;
 
+const { ja } = await import('../../i18n/ja.ts');
 const { BatchState } = await import('../batch/state.svelte.ts');
 const { batchSettings } = await import('../batch/settings.svelte.ts');
 const { createWorkState } = await import('./state.svelte.ts');
@@ -751,4 +752,94 @@ test('New asks once about unsaved writing, and staying keeps everything', () => 
 	asked[1].run();
 	assert.equal(asked.length, 2);
 	assert.equal(both.ddl, null);
+});
+
+test('a trashed work leaves unfinished writing in its box, and the next drawing from it is a new work', async () => {
+	const requests: { path: string; body: Record<string, unknown> }[] = [];
+	const work = imageWork(async (path, init) => {
+		requests.push({ path: String(path), body: JSON.parse(String(init?.body ?? '{}')) });
+		return failureResponse('月と舟');
+	}, { ensureVisibleLineageParentId: async () => work.nextDrawParentNodeId } as unknown as Partial<WorkStateDeps>);
+	work.displayedHistoryItem = { id: 'trashed', input: '月', at: 1, svg: '<svg/>', score: { instructions: [] }, ddl: '白い円', lineage_node_id: 'trashed-node' };
+	work.input = '月'; work.ddl = '白い円'; work.ddlGeneratedBaseline = '白い円'; work.settleWriting();
+	await work.selectHistoryAuthority('trashed', 'its-variation');
+	work.input = '月と舟';
+	work.dropDisplayedWork();
+	assert.equal(work.input, '月と舟');
+	assert.equal(work.ddl, null, 'the trashed work\'s own instructions go with it');
+	assert.equal(work.nextDrawParentNodeId, null);
+	await work.submit();
+	const start = requests.find(({ path }) => path.startsWith('/api/pipeline'))!;
+	assert.doesNotMatch(start.path, /history|fork/, 'not forked from the trashed work');
+	assert.ok(!(start.body.options as Record<string, unknown>).lineage_parent_node_id);
+	// Rewritten instructions stay as well.
+	work.ddl = '赤い円'; work.ddlGeneratedBaseline = '白い円';
+	work.dropDisplayedWork();
+	assert.equal(work.ddl, '赤い円');
+});
+
+test('a view shown for a run that was not drawn from the boxes keeps what is unfinished in them', async () => {
+	const saved = { ...failedView('別の作品の記述'), phase: { tag: 'ready' }, document: { source: '青い円' }, result: { history_id: 'child' } } as unknown as PipelineView;
+	const work = imageWork(async () => Response.json(saved), { history: () => ({ clearSelection: () => {}, fetchOffset: async () => 'found', items: [] }) } as unknown as Partial<WorkStateDeps>);
+	const write = () => { work.input = '月'; work.ddl = '白い円'; work.ddlGeneratedBaseline = '白い円'; work.settleWriting(); work.input = '月と舟'; work.ddl = '赤い円'; };
+	write();
+	await work.keepWriting(() => work.authorDescription('別の作品の記述'));
+	assert.deepEqual([work.input, work.ddl], ['月と舟', '赤い円']);
+	assert.deepEqual(work.unfinishedWriting, ['description', 'instructions'], 'still asked about');
+	// Instructions the window took over are the drawn ones.
+	write();
+	await work.keepWriting(() => work.authorDdl('青い円'), ['instructions']);
+	assert.deepEqual([work.input, work.ddl], ['月と舟', '青い円']);
+	// A run from the boxes themselves shows its own text.
+	write();
+	await work.authorDescription('別の作品の記述');
+	assert.deepEqual([work.input, work.ddl], ['別の作品の記述', '青い円']);
+});
+
+test('what is typed while a drawing runs is not put back by its views', async () => {
+	const saved = { ...failedView('月'), phase: { tag: 'ready' }, document: { source: '青い円' }, result: { history_id: 'saved' } } as unknown as PipelineView;
+	const work = imageWork(async () => { work.input = '月と舟'; return Response.json(saved); }, { ensureVisibleLineageParentId: async () => null,
+		history: () => ({ clearSelection: () => {}, fetchOffset: async () => 'found', items: [] }) } as unknown as Partial<WorkStateDeps>);
+	work.input = '月';
+	await work.submit();
+	assert.equal(work.input, '月と舟');
+	assert.equal(work.ddl, '青い円');
+	assert.deepEqual(work.unfinishedWriting, ['description']);
+});
+
+test('a run that fails after another work was opened leaves that work and its boxes alone', async () => {
+	const work = imageWork(async (path) => {
+		if (!String(path).includes('/api/pipeline/variations')) return Response.json({});
+		work.input = '開いた作品'; work.ddl = '黄の円'; work.ddlGeneratedBaseline = '黄の円'; work.settleWriting();
+		await work.selectHistoryAuthority('opened', 'its-variation');
+		work.input = '開いた作品に書き足す';
+		return Response.json({ detail: { code: 'provider_failed', current_view: failedView('月') } }, { status: 409 });
+	}, { ensureVisibleLineageParentId: async () => null } as unknown as Partial<WorkStateDeps>);
+	work.input = '月';
+	await work.submit();
+	assert.ok(work.error);
+	assert.deepEqual([work.input, work.ddl], ['開いた作品に書き足す', '黄の円']);
+});
+
+test('one press asks once: the picture upload warning names the writing a folder run replaces', () => {
+	const asked: { heading: string; message: string }[] = [];
+	const work = imageWork(async () => { throw new Error('no request expected'); }, {
+		imageUploadNotice: { due: () => true, acknowledge: () => {} },
+		requestConfirmation: (confirmation) => { asked.push(confirmation); },
+	});
+	work.inputMode = 'batch';
+	work.ddl = '赤い円'; work.ddlGeneratedBaseline = '白い円';
+	work.runImageFolder(true);
+	assert.equal(asked.length, 1);
+	assert.ok(asked[0].message.startsWith(ja.imageUploadNoticeMessage));
+	assert.ok(asked[0].message.includes('指示書'));
+});
+
+test('a chosen picture counts as unfinished until a work is saved from it', async () => {
+	const work = imageWork(async () => Response.json(uploaded('p')));
+	work.inputMode = 'image';
+	await work.selectImage(new File([new Uint8Array(4)], 'a.jpg'));
+	assert.deepEqual(work.unfinishedWriting, ['picture']);
+	work.clearImage();
+	assert.deepEqual(work.unfinishedWriting, []);
 });

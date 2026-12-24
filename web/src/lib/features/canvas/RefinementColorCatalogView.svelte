@@ -41,55 +41,56 @@
 	const busy = $derived(refinementSession.busy || refinementSession.gridBusy);
 </script>
 
-<div class="refine-panel">
+<div class="refine-panel columns">
 	<div class="refine-stage">
 		<div class="refine-target-column">
-			<div class="refine-target-card">
-				<div class="comparison-label">{t().refineTargetTitle}</div>
-				<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight};">{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}</div>
-			</div>
-			<div class="refine-target-controls">
+			<div class="refine-target-scroll">
+				<div class="refine-target-card">
+					<div class="comparison-label">{t().refineTargetTitle}</div>
+					<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight};">{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}</div>
+				</div>
 				<section class="refine-action-section">
 					<div class="refine-section-head">
 						<div class="refine-section-title">{t().colorCatalogChangeCurrent}: {catalogName}</div>
 						<div class="refine-selection-hint">{mode === 'arrangement' ? t().colorArrangementHint : t().tooltipCanvasVaryColor}</div>
 					</div>
-					<div class="refine-actions refine-paint-actions">
-						<!-- The options are drawn when the dialog opens; this redraws
-						     them after a stop or a failure. -->
-						{#if !busy && (mode === 'arrangement' || refinementSession.candidates.length === 0)}
-							<div class="refine-action-wrap">
-								<PaintButton onclick={onGenerateCandidates} disabled={!resultAvailable || (mode === 'arrangement' && refinementSession.colorArrangementExhausted)}>
-									{mode === 'arrangement' ? (refinementSession.candidates.length > 0 ? t().colorArrangementNext : t().colorArrangementDraw) : t().colorCatalogChangeDraw}
-								</PaintButton>
-							</div>
-						{/if}
-						{#if mode === 'arrangement' && refinementSession.colorArrangementExhausted}<p class="refine-selection-hint">{t().colorArrangementExhausted}</p>{/if}
-						<div class="refine-cost-indicator" aria-live="polite">
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<circle cx="12" cy="12" r="8.5" />
-								<path d="M12 7.5v5l3 2" />
-							</svg>
-							<span>{t().refineCostColor}</span>
-						</div>
-						{#if busy}
-							<RunStatus
-								label={t().refineGeneratingTask(refinementSession.gridTaskLabel)}
-								progressDone={refinementSession.gridDone}
-								progressTotal={refinementSession.gridTotal}
-								stage1Model={statusStage1Model}
-								stage2Model={statusStage2Model}
-								elapsedMs={refinementSession.elapsedMs}
-								tokensIn={refinementSession.tokensIn}
-								tokensOut={refinementSession.tokensOut}
-								onStop={refinementSession.gridBusy && refinementSession.gridCanAbort ? () => refinementSession.abort() : null}
-							/>
-							{#if refinementSession.gridBusy}
-								<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} />
-							{/if}
-						{/if}
-					</div>
 				</section>
+			</div>
+			<!-- Outside the part that scrolls: always in view, however short the window. -->
+			<div class="refine-actions refine-paint-actions">
+				<!-- The options are drawn when the dialog opens; this redraws
+				     them after a stop or a failure. -->
+				{#if !busy && (mode === 'arrangement' || refinementSession.candidates.length === 0)}
+					<div class="refine-action-wrap">
+						<PaintButton onclick={onGenerateCandidates} disabled={!resultAvailable || (mode === 'arrangement' && refinementSession.colorArrangementExhausted)}>
+							{mode === 'arrangement' ? (refinementSession.candidates.length > 0 ? t().colorArrangementNext : t().colorArrangementDraw) : t().colorCatalogChangeDraw}
+						</PaintButton>
+					</div>
+				{/if}
+				{#if mode === 'arrangement' && refinementSession.colorArrangementExhausted}<p class="refine-selection-hint">{t().colorArrangementExhausted}</p>{/if}
+				<div class="refine-cost-indicator" aria-live="polite">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<circle cx="12" cy="12" r="8.5" />
+						<path d="M12 7.5v5l3 2" />
+					</svg>
+					<span>{t().refineCostColor}</span>
+				</div>
+				{#if busy}
+					<RunStatus
+						label={t().refineGeneratingTask(refinementSession.gridTaskLabel)}
+						progressDone={refinementSession.gridDone}
+						progressTotal={refinementSession.gridTotal}
+						stage1Model={statusStage1Model}
+						stage2Model={statusStage2Model}
+						elapsedMs={refinementSession.elapsedMs}
+						tokensIn={refinementSession.tokensIn}
+						tokensOut={refinementSession.tokensOut}
+						onStop={refinementSession.gridBusy && refinementSession.gridCanAbort ? () => refinementSession.abort() : null}
+					/>
+					{#if refinementSession.gridBusy}
+						<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} />
+					{/if}
+				{/if}
 			</div>
 		</div>
 		<RefinementCandidateGrid {isJapanese} {refinementSession} {onSaveAndClose} {onDiscardAndClose} maxColumns={4} placeholder={mode === 'arrangement' ? t().colorArrangementPlaceholder : t().colorCatalogChangePlaceholder}

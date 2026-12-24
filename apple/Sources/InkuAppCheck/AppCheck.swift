@@ -3,11 +3,21 @@ import InkuCore
 import InkuPersistence
 import InkuUI
 import InkuHost
+import InkuExport
 
 func captureParityPrompt(_ action: ExactJSON) {
     guard ProcessInfo.processInfo.environment["INKU_PARITY_CAPTURE"] == "1" else { return }
     let value: ExactJSON = .object(["tag": action["tag"], "prompt": action["payload"]["prompt"]])
     print("INKU_PARITY_PROMPT " + value.data.base64EncodedString())
+}
+
+private actor AppCheckOfflineProvider: ProviderTransport {
+    private(set) var calls = 0
+    func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
+                 onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
+        calls += 1
+        throw HostError("unexpected_appcheck_provider_action")
+    }
 }
 
 @main
@@ -329,30 +339,38 @@ struct AppCheck {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-app-check-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let databaseURL = directory.appendingPathComponent("inku.sqlite")
-        let model = AppModel(databaseURL: databaseURL)
+        let provider = AppCheckOfflineProvider()
+        let model = AppModel(databaseURL: databaseURL, transport: provider)
         await model.initialize()
         model.inputMode = "ddl"
-        model.ddlText = "place one green square at center."
+        model.ddlText = "place one green square at horizontal 0.5, vertical 0.5."
         model.seedText = "42"
         guard model.canvases.count == 11, !model.catalogs.isEmpty, model.canGenerate else {
             throw CheckFailure.message("Bundled Server defaults or Rust registry failed: \(model.errorText ?? model.status)")
         }
         await model.generate()
-        guard model.errorText == nil, model.works.count == 1, let work = model.selectedWork,
+        guard await provider.calls == 0, model.errorText == nil, model.works.count == 1, let work = model.selectedWork,
               !work.svg.isEmpty, !work.score.isEmpty, work.renderSeed == "42" else {
             throw CheckFailure.message("App DDL pipeline did not save: \(model.errorText ?? model.status)")
         }
         let frame = try await model.renderer.image(svg: work.svg, targetWidth: 128)
         guard frame.width > 0, frame.height > 0 else { throw CheckFailure.message("Native frame missing") }
-        let recreated = AppModel(databaseURL: databaseURL)
+        let recreated = AppModel(databaseURL: databaseURL, transport: provider)
         await recreated.initialize()
         guard recreated.works == model.works else { throw CheckFailure.message("Restart changed canonical saved values") }
         let exportURL = directory.appendingPathComponent("work.svg")
+        var options = ExportOptions()
+        options.format = .svg
+        options.svgProfile = "display"
+        model.display.preferences.exportConfiguration = ExportConfiguration(options: options)
         await model.exportSVG(to: exportURL)
-        guard try String(contentsOf: exportURL, encoding: .utf8) == work.svg else {
-            throw CheckFailure.message("Export changed canonical SVG")
+        let expected = try await ExportService.prepare(sources: [ExportSource(work: work)], options: options)
+        let stored = try await InkuDatabase(url: databaseURL).work(id: work.id)
+        guard let expected = expected.first, try Data(contentsOf: exportURL) == expected.data,
+              stored?.svg == work.svg else {
+            throw CheckFailure.message("Display SVG differs from export settings or changed the saved SVG")
         }
-        print("App pipeline passed: DDL → Score/SVG → SQLite → restart; native \(frame.width)×\(frame.height); canonical SVG export.")
+        print("App pipeline passed: DDL → Score/SVG → SQLite → restart; native \(frame.width)×\(frame.height); display SVG export and unchanged saved SVG.")
         print("Artifacts: \(directory.path)")
     }
 

@@ -181,6 +181,7 @@ func runTooltipAndLeftoverChecks() async throws {
     }
 
     // Failure (7): the fork of a DDL-edited work starts an unrelated work, or a reworded description slips past the lock.
+    // Explicit coordinates keep this fixture about forking, without invoking the unrelated hole-completion provider.
     let forkURL = folder.appendingPathComponent("fork.sqlite")
     let provider = LeftoverDrawingProvider()
     let app = AppModel(databaseURL: forkURL, transport: provider)
@@ -191,7 +192,7 @@ func runTooltipAndLeftoverChecks() async throws {
     app.seedText = "42"; app.sketchMode = "off"; app.catalogMode = "fixed"; app.catalogID = "default"
     await app.generate()
     guard app.errorText == nil, let parent = app.selectedWork,
-          await app.drawEditedDDL(work: parent, source: "place one blue circle at center."),
+          await app.drawEditedDDL(work: parent, source: "place one blue circle at horizontal 0.5, vertical 0.5."),
           let held = app.selectedWork, held.id != parent.id else {
         throw CheckFailure.message("Fork fixture did not draw: \(app.errorText ?? app.status)")
     }
@@ -268,10 +269,11 @@ private actor LeftoverDrawingProvider: ProviderTransport {
         calls += 1
         let input = try ExactJSON(data: action)
         let result: String, response: String
-        switch try input.requiredString("tag") {
+        let tag = try input.requiredString("tag")
+        switch tag {
         case "generate_normalized_ddl":
             result = "normalized_ddl_generated"
-            response = #"{"normalized_ddl":"place one red circle at center."}"#
+            response = #"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#
         case "read_description":
             result = "description_read"
             response = #"{"viewpoint":{"speaker":"我","speaker_quote":"我","eye":"妹の姿を見る。","addressee_quote":"妹","speaker_seen_quote":""},"core":["紫の姿"],"items":[{"kind":"scene","quote":"紫の にほへる妹","image":"紫の円"}],"reading":"紫の姿を読んだ。"}"#
@@ -280,14 +282,14 @@ private actor LeftoverDrawingProvider: ProviderTransport {
             response = #"{"thesis":"紫の妹を左上に置く。","form":"one_corner","things":[{"thing":1,"what":"妹","role":"focal","kind":"cluster","quote":"妹"},{"thing":2,"what":"紫の影","role":"accent","kind":"cluster","quote":"紫"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"point_ul"}]}},"reason":"妹を画の中心にする。"}"#
         case "write_description_ddl":
             result = "description_ddl_written"
-            response = #"{"ddl":"place one red circle at center.","figures":[]}"#
+            response = #"{"ddl":"place one red circle at horizontal 0.5, vertical 0.5.","figures":[]}"#
         case "review_description_ddl":
             result = "description_ddl_reviewed"
-            response = #"{"ddl":"place one red circle at center.","figures":[]}"#
+            response = #"{"ddl":"place one red circle at horizontal 0.5, vertical 0.5.","figures":[]}"#
         case "choose_colors":
             result = "colors_chosen"
             response = #"{"main_law":"C9","laws":{"C9":{"color":"red","layer":1,"area":"15-30","others":"keep"}},"reason":"影を赤くする。"}"#
-        default: throw HostError("unexpected_fixture_action")
+        default: throw HostError("unexpected_fixture_action:\(tag)")
         }
         return ExactJSON.object(["tag": .string(result), "identity": input["identity"],
             "response": .string(response), "elapsed_ms": .string("1")]).data

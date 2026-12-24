@@ -89,15 +89,21 @@ func runFanoutDemoParityChecks() async throws {
     let url = folder.appendingPathComponent("works.sqlite")
     let app = AppModel(databaseURL: url, transport: transport)
     await app.initialize()
-    app.language = "ja"; app.seedText = "42"
-    guard await app.drawNewDDL("背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな円を1個置く。"), let parent = app.selectedWork else {
+    app.language = "en"; app.seedText = "42"
+    let source = """
+    Paper.
+    Fill the background with white.
+    Fill one gray pen dense flat square side length 0.4 at the left half (horizontal 0 to 1/2, vertical 0 to 1).
+    Place one red pen dense flat circle diameter 0.12 at the upper left quarter (horizontal 0 to 1/2, vertical 0 to 1/2).
+    """
+    guard await app.drawNewDDL(source), let parent = app.selectedWork else {
         throw CheckFailure.message("Next-four parent failed: \(app.errorText ?? app.status)")
     }
     let database = try InkuDatabase(url: url)
     let layout = RefinementModel(work: parent)
     await layout.initialize(app: app)
     await layout.generate(app: app, count: 4)
-    guard layout.candidates.count == 4 else { throw CheckFailure.message("Layout fixture did not prepare four") }
+    guard layout.candidates.count == 4 else { throw CheckFailure.message("Layout fixture did not prepare four: \(layout.errorText ?? layout.status)") }
     let originalLayoutIDs = layout.candidates.map(\.id)
     for id in originalLayoutIDs.prefix(2) { layout.selectCandidate(id, selected: true) }
     let badLayout = layout.candidates[1].prepared.executionID

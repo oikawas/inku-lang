@@ -13,7 +13,7 @@
 // the requests the refinement coordinator and the history replay build are asserted. The control
 // matters as much as the wiring: `renderColorCatalogCandidate` deliberately asks for
 // a DIFFERENT catalog, and sending a work reference there would pin it to the old
-// colors and make the whole `Another catalog` operation a no-op.
+// colors and make the whole `Change the color catalog` operation a no-op.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -66,7 +66,7 @@ test('a redraw keeps sending the catalog id as the nameplate', () => {
 });
 
 test('asking for another catalog does not name a work', () => {
-	// The control. `Another catalog` exists to draw the same Score in colors the
+	// The control. `Change the color catalog` exists to draw the same Score in colors the
 	// work was NOT drawn in, so a work reference here would pin it to the old ones
 	// and every candidate would come back identical.
 	assert.doesNotMatch(

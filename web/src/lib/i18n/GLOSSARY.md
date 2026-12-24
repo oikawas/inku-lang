@@ -65,7 +65,7 @@ npm run check              # 型と鍵の欠落（LangPack）
 
 ## 3. 四つの推敲操作と古い変奏の強度（**固定値。lint が一致を強制する**）
 
-**四操作の語の対応表は `docs/i18n/glossary.md` §3 にある**（Another + 名詞）。古い作品の強度 Subtle / Moderate / Sweeping は、生成情報にだけ残す固定ラベルである。
+**四操作の語の対応表は `docs/i18n/glossary.md` §3 にある**（Change the + 名詞）。古い作品の強度 Subtle / Moderate / Sweeping は、生成情報にだけ残す固定ラベルである。
 変奏の推敲操作は廃止した。古い系譜の辺と生成情報は「変奏（旧）」／`Variation (retired)` と表示し、強度は値を持つ古い作品にだけ表示する。作品の版を意味する画面の語は「作品」／`work` とする。
 lint が一字一句を強制する事実と、次の 2 つの規則は本書が持つ。
 
@@ -83,7 +83,7 @@ tooltip の型: 一文目に「何が起きるか」、二文目に「何が保�
 
 ## 4. 文体規則
 
-1. **Sentence case。** ラベル・ボタン・見出しはすべて先頭のみ大文字（"Another composition"。"Another Composition" としない）。
+1. **Sentence case。** ラベル・ボタン・見出しはすべて先頭のみ大文字（"Change the placement"。"Change the Placement" としない）。
    固有名詞の例外は **Saijiki / inku / JSON Score / DDL** と製品名・技術トークン（API, DB, SVG, PNG, Stage 1 …）のみ。
    **`inku` は文頭でも小文字。**
 2. **三点リーダは `…`（U+2026）一文字。** `...` を書かない。進行形 + `…` は進行中表示だけに使う。
@@ -101,7 +101,9 @@ tooltip の型: 一文目に「何が起きるか」、二文目に「何が保�
 
 ### 5-1. どこにも書いてはいけない語
 
-`palette` / `artwork` / `fluctuation` / `jitter` / `AI-powered` / `magic` / `okugaki`(ローマ字)
+`palette` / `artwork` / `fluctuation` / `jitter` / `AI-powered` / `magic` / `okugaki`(ローマ字) / `caption`（詞書は `headnote`） / `colour`（米国綴り `color`）
+
+`colour` の例外は 1 つ。歳時記の説明「Paints the tool's colour under a texture …」は共通 core の資産が持つ文で、Web は写して見せるだけなので、lint はこの文だけを通す。
 
 ### 5-2. 決められた場所にだけ許される語（lint の `RESTRICTED`）
 
@@ -110,10 +112,12 @@ tooltip の型: 一文目に「何が起きるか」、二文目に「何が保�
 | `generat*` | **世代**の意味、または PNG/SVG のファイル生成という技術文脈 | `settingsDbBackupMaxGenerations` / `okugakiDescription` / `okugakiBranchConfirm` / `okugakiProgress` / `svgExportDisplayUse` / `svgExportEditableFeature` / `svgExportCompatFeature` / `provenanceLabelGeneration` / `provenanceHintGeneration`（生成情報ドロワーの**世代**の行） / `historyGenerationTitle`（履歴管理の作品パネルの**世代番号**） / `settingsDbBackupListGeneration` / `settingsDbBackupEstimatedDiskHint`（DB バックアップの**保存世代**） / `historyStripFieldGeneration`（履歴帯に添える**世代**の札） |
 | `prompt` | **LLM プロンプトそのもの**の表示 | `tabPrompts` / `promptStage1System` / `promptStage2System` / `promptSketchSystem` / `promptCompositionSystem` / `promptLawsSystem` / `promptColorsSystem` / `promptReadingSystem` / `promptDescriptionCompositionSystem` / `promptDescriptionDdlSystem` / `promptDescriptionReviewSystem` / `promptCatalogReadingSystem` / `promptCatalogSystem` / `promptImageCatalogSystem` / `promptImageDdlSystem` / `promptImageReviewSystem`（作品が実際に送ったシステムプロンプト） / `CanvasPanel` の provenance 説明文 / `promptDigestLabel`・`promptDigestHint`（プロンプト digest の行。digest はプロンプトそのものの指紋なので description では言い換えられない） |
 | `creat*` | **完了・日時・肩書き** | `appInfoCreatorTitle` / `settingsDbBackupRunDone` / `bootstrapAdminNote` / `historyCreatedAtHeader` / `Created`（列見出し） |
-| `image` | **Vision が実際に画像を見る**文脈、またはInfoの作者指定文で心にある像を指す用法 | `appInfoConceptBody` / `modelSelectionVisionHint` / 画像タブの `imageTab`・`imageTabHint`・`imageUploading`・`imageThumbnailAlt`・`imageVisionRequired`・`imageCanvasAspect`・`imageCatalogAuto`・`imageCatalogAutoHint`・`colorCatalogAutoFailedImage`（画像からの自動選択が既定に落ちた作品の生成情報、I-730）・`imageWritingDdl`・`imageReviewingDdl`・`imageSelectingCatalog`・`imageMissing`・`imageInvalid`・`imageTooLarge`・`imageDdlFailed` |
-| `render*` | **サーバー側の技術設定・DB フィールド名・置換トークン** | `settingsRenderConcurrency*`(5 件) / `replayComparisonTitle`(Renderer) |
+| `image` | **Vision が実際に画像を見る**文脈、またはInfoの作者指定文で心にある像を指す用法 | `appInfoConceptBody` / `modelSelectionVisionHint` / 画像タブの `imageTab`・`imageTabHint`・`imageUploading`・`imageThumbnailAlt`・`imageVisionRequired`・`imageCanvasAspect`・`imageCatalogAuto`・`imageCatalogAutoHint`・`colorCatalogAutoFailedImage`（画像からの自動選択が既定に落ちた作品の生成情報、I-730）・`imageWritingDdl`・`imageReviewingDdl`・`imageSelectingCatalog`・`imageMissing`・`imageInvalid`・`imageTooLarge`・`imageDdlFailed`、「画像」タブの名として使う `drawDefaultsImage`・`drawDefaultsHintImage`・`uiModeInputModes` |
+| `render*` | **サーバー側の技術設定・DB フィールド名・置換トークン** | `settingsRenderConcurrency*`(5 件) / `replayComparisonTitle`(Renderer) / `provenanceLabelRenderEngine`（描画エンジンの版） / `Render seed`（生成情報の行） |
 | `kotobagaki` | **例外なし**（v2.9.15 で語彙ダイアログの詞書の行が消え、英語表示に残る用例は 0 件） | — |
 | `Moderate` | **古い作品の変奏の強度・中、歳時記 v4 の程よい** | `retiredVariationMedium`、歳時記のさばきの見本と該当する診断文 |
+
+**数の後の名詞は `en.ts` の `noun(数, 単数, 複数)` で分ける**（中は `Intl.PluralRules`）。"1 items" や "item(s)" と書かない。
 
 **新しく例外を足すときは、`i18n-lint.mjs` の該当リストとこの表を同じ commit で更新する。**
 例外に足す前に、まず訳語を変えられないかを考えること。

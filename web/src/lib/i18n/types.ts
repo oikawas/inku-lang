@@ -58,6 +58,7 @@ export interface LangPack {
 	imageFolderHistoryLabel: string;
 	imageFolderHistoryHint: string;
 	imageFolderHistoryEntry: (done: number, total: number, date: string) => string;
+	imageFolderPreviousRunning: string;
 	imageThumbnailAlt: string;
 	imageVisionRequired: string;
 	imageCanvasAspect: string;
@@ -1144,6 +1145,9 @@ export interface LangPack {
 	settingsUnreadWordsFirstSeen: string;
 	settingsUnreadWordsContexts: string;
 	settingsCurrentDb: string;
+	settingsDbBackendLabel: string;
+	settingsDbDriverLabel: string;
+	settingsDbNameLabel: string;
 	settingsDbFileSize: string;
 	settingsDbDefaultLabel: string;
 	settingsDbConnectionNote: string;
@@ -1636,6 +1640,10 @@ export interface LangPack {
 	provenanceLabelCanvasRatio: string;
 	provenanceLabelDdlSpec: string;
 	provenanceLabelTransformLayer: string;
+	provenanceLabelScoreVersion: string;
+	provenanceLabelRenderEngine: string;
+	provenanceLabelOnpuEngine: string;
+	provenanceLabelBindingProtocol: string;
 	provenanceLabelGeneration: string;
 	provenanceLabelDerivation: string;
 	provenanceLabelBatchRun: string;

@@ -8,7 +8,7 @@ export function offerName(item: PluginOfferItem, ja: boolean): string {
 export function offerStage(stage: string, ja: boolean): string {
 	const labels: Record<string, [string, string]> = {
 		generate_normalized_ddl: ['下絵', 'Underdrawing'], write_description_ddl: ['書く', 'Writing'],
-		review_description_ddl: ['見直す', 'Review'], chunk_rewrite: ['まとまりの書き直し', 'Chunk rewrite'],
+		review_description_ddl: ['見比べ', 'Review'], chunk_rewrite: ['まとまりの書き直し', 'Chunk rewrite'],
 	};
 	return labels[stage]?.[ja ? 0 : 1] ?? stage;
 }

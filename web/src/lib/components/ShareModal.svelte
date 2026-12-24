@@ -83,7 +83,7 @@
 			entries = (await response.json()) as AclEntry[];
 			onChanged?.(entries.length > 0);
 		} catch {
-			error = isJapanese ? '共有の設定を読み込めませんでした。' : 'Could not load the guest list.';
+			error = isJapanese ? '共有の設定を読み込めませんでした。' : 'Could not load the sharing settings.';
 		} finally {
 			loading = false;
 		}
@@ -108,7 +108,7 @@
 			entries = (await response.json()) as AclEntry[];
 			onChanged?.(entries.length > 0);
 		} catch {
-			error = isJapanese ? '共有の設定を保存できませんでした。' : 'Could not save the guest list.';
+			error = isJapanese ? '共有の設定を保存できませんでした。' : 'Could not save the sharing settings.';
 		} finally {
 			saving = false;
 		}
@@ -198,7 +198,7 @@
 							<li class="share-row">
 								<span class="share-kind">
 									{entry.subject_type === 'user'
-										? isJapanese ? '利用者' : 'Member'
+										? isJapanese ? '利用者' : 'User'
 										: isJapanese ? 'グループ' : 'Group'}
 								</span>
 								<span class="share-name">{nameOf(entry)}</span>
@@ -219,12 +219,12 @@
 				{/if}
 
 				<div class="share-add">
-					<select bind:value={subjectType} aria-label={isJapanese ? '宛先の種類' : 'Kind of guest'}>
-						<option value="user">{isJapanese ? '利用者' : 'Member'}</option>
+					<select bind:value={subjectType} aria-label={isJapanese ? '宛先の種類' : 'Kind of recipient'}>
+						<option value="user">{isJapanese ? '利用者' : 'User'}</option>
 						<option value="org_group">{isJapanese ? 'グループ' : 'Group'}</option>
 					</select>
 					{#if candidates.length > 0}
-						<select bind:value={subjectId} aria-label={isJapanese ? '宛先' : 'Guest'}>
+						<select bind:value={subjectId} aria-label={isJapanese ? '宛先' : 'Recipient'}>
 							<option value="">{isJapanese ? '選んでください' : 'Choose…'}</option>
 							{#each candidates as candidate (candidate.id)}
 								<option value={candidate.id}>{candidate.name}</option>
@@ -238,8 +238,8 @@
 						<input
 							bind:value={subjectId}
 							type="text"
-							aria-label={isJapanese ? '宛先の ID' : 'Guest ID'}
-							placeholder={isJapanese ? '相手の ID' : 'their ID'}
+							aria-label={isJapanese ? '宛先の ID' : 'Recipient ID'}
+							placeholder={isJapanese ? '相手の ID' : 'Their ID'}
 						/>
 					{/if}
 					<select bind:value={permission} aria-label={isJapanese ? '権限' : 'Permission'}>

@@ -73,7 +73,7 @@
 		if (model) return model;
 		if (stage1Model && stage2Model) {
 			if (stage1Model === stage2Model) return stage1Model;
-			return `${t().runStatusStage1} ${stage1Model} ／ ${t().runStatusStage2} ${stage2Model}`;
+			return `${t().runStatusStage1} ${stage1Model}${t().code === 'ja' ? ' ／ ' : ' / '}${t().runStatusStage2} ${stage2Model}`;
 		}
 		return stage1Model || stage2Model || '';
 	});

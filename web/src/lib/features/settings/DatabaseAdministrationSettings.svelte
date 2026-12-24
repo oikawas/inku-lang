@@ -152,10 +152,10 @@
 			<div class="inline-message">{t().settingsLoading}</div>
 		{:else if status}
 			<div class="settings-readonly-grid">
-				<span>Backend</span><strong>{status.database.backend}</strong>
-				<span>Driver</span><strong>{status.database.driver}</strong>
+				<span>{t().settingsDbBackendLabel}</span><strong>{status.database.backend}</strong>
+				<span>{t().settingsDbDriverLabel}</span><strong>{status.database.driver}</strong>
 				<span>URL</span><code>{status.database.url}</code>
-				<span>Database</span><strong>{status.database.database ?? '-'}</strong>
+				<span>{t().settingsDbNameLabel}</span><strong>{status.database.database ?? '-'}</strong>
 				<span>{t().settingsDbDefaultLabel}</span><strong>{status.database.is_default ? t().settingsYes : t().settingsNo}</strong>
 				<span>{t().settingsDbFileSize}</span><strong>{formatBytes(status.database.file_size_bytes)}</strong>
 			</div>

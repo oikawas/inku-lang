@@ -79,7 +79,7 @@
 						<strong>{t().replayComparisonOriginal}</strong>
 						<span class="svg-size">SVG {formatByteSize(originalSvgBytes)}</span>
 					</div>
-					<span>engine {recordedVersion ?? t().historyVersionNotRecorded}</span>
+					<span>{t().historyPreviewRenderVersion} {recordedVersion ?? t().historyVersionNotRecorded}</span>
 				</header>
 				<div class="artwork-frame"><img use:svgImage={originalSvg} alt="" /></div>
 			</article>
@@ -89,7 +89,7 @@
 						<strong>{t().replayComparisonCurrent}</strong>
 						<span class="svg-size">SVG {formatByteSize(replayedSvgBytes)}</span>
 					</div>
-					<span>engine {currentVersion ?? t().historyVersionUnknown}</span>
+					<span>{t().historyPreviewRenderVersion} {currentVersion ?? t().historyVersionUnknown}</span>
 				</header>
 				<div class="artwork-frame"><img use:svgImage={replayedSvg} alt="" /></div>
 			</article>

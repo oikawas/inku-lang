@@ -39,7 +39,7 @@
 		if (!row) return placeName(at, isJapanese);
 		const outcome = row.places[at];
 		const name = placeName(at, isJapanese);
-		if (row.now === at) return `${name}（${t().compositionTargetNow}）`;
+		if (row.now === at) return isJapanese ? `${name}（${t().compositionTargetNow}）` : `${name} (${t().compositionTargetNow})`;
 		if (!movable(outcome)) return `${name}: ${t().placeRefused(outcome ?? 'no_chunk')}`;
 		return outcome === 'clamped' ? `${name}${t().placeClamped}` : name;
 	};

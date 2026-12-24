@@ -3870,17 +3870,17 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				<!-- Runtime version labels, in the requested display order. -->
 				<div class="app-info-row">
 					<!-- First on its line: a centred bubble would pass the panel's left edge. -->
-					<dt><Tooltip placement="bottom-right" text={t().appInfoHintDdlSpec}><span>DDL Spec. ver.</span></Tooltip></dt>
+					<dt><Tooltip placement="bottom-right" text={t().appInfoHintDdlSpec}><span>{t().provenanceLabelDdlSpec}</span></Tooltip></dt>
 					<dd>{currentDdlVersion ?? t().historyVersionNotRecorded}</dd>
-					<dt><Tooltip placement="bottom" text={t().appInfoHintDdlEngine}><span>DDL engine ver.</span></Tooltip></dt>
+					<dt><Tooltip placement="bottom" text={t().appInfoHintDdlEngine}><span>{t().provenanceLabelTransformLayer}</span></Tooltip></dt>
 					<dd>{currentDdlEngineVersion ?? t().historyVersionNotRecorded}</dd>
-					<dt><Tooltip placement="bottom" text={t().appInfoHintScoreVersion}><span>Score ver.</span></Tooltip></dt>
+					<dt><Tooltip placement="bottom" text={t().appInfoHintScoreVersion}><span>{t().provenanceLabelScoreVersion}</span></Tooltip></dt>
 					<dd>{currentScoreVersion ?? t().historyVersionNotRecorded}</dd>
-					<dt><Tooltip placement="bottom" text={t().appInfoHintRenderEngine}><span>Render engine ver.</span></Tooltip></dt>
+					<dt><Tooltip placement="bottom" text={t().appInfoHintRenderEngine}><span>{t().provenanceLabelRenderEngine}</span></Tooltip></dt>
 					<dd>{currentRenderEngineVersion ?? t().historyVersionNotRecorded}</dd>
-					<dt><Tooltip placement="bottom" text={t().appInfoHintOnpuEngine}><span>Onpu engine ver.</span></Tooltip></dt>
+					<dt><Tooltip placement="bottom" text={t().appInfoHintOnpuEngine}><span>{t().provenanceLabelOnpuEngine}</span></Tooltip></dt>
 					<dd>{currentOnpuEngineVersion ?? t().historyVersionNotRecorded}</dd>
-					<dt><Tooltip placement="bottom" text={t().appInfoHintBindingProtocol}><span>Binding protocol ver.</span></Tooltip></dt>
+					<dt><Tooltip placement="bottom" text={t().appInfoHintBindingProtocol}><span>{t().provenanceLabelBindingProtocol}</span></Tooltip></dt>
 					<dd>{bindingProtocolVersion ?? '—'}</dd>
 				</div>
 				<div>

@@ -78,7 +78,7 @@ test('L-4: Listen and saved-work WAV export are available in release builds', ()
 
 test('the info panel shows the runtime Onpu version with a missing-value fallback', () => {
 	assert.match(PAGE, /typeof data\.onpu_engine_version === 'string' \? data\.onpu_engine_version : null/);
-	assert.match(PAGE, /Render engine ver\.[\s\S]*?Onpu engine ver\.[\s\S]*?currentOnpuEngineVersion \?\? t\(\)\.historyVersionNotRecorded/);
+	assert.match(PAGE, /provenanceLabelRenderEngine[\s\S]*?provenanceLabelOnpuEngine[\s\S]*?currentOnpuEngineVersion \?\? t\(\)\.historyVersionNotRecorded/);
 });
 
 test('L-5: the keyboard presses it and the screen reader hears it', () => {

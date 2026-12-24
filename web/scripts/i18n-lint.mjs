@@ -29,10 +29,10 @@ const listMode = process.argv.includes('--list');
 // Fixed English for the refinement operations and the historical variation amplitudes.
 // These are the labels the author ruled on; drift here is a real regression.
 const FIXED = {
-	canvasVaryComposition: 'Another composition',
+	canvasVaryComposition: 'Change the placement',
 	recomposeByPrinciple: 'By principle',
 	recomposeByChance: 'By chance',
-	canvasVaryColor: 'Another catalog',
+	canvasVaryColor: 'Change the color catalog',
 	retiredVariationSmall: 'Subtle',
 	retiredVariationMedium: 'Moderate',
 	retiredVariationLarge: 'Sweeping',
@@ -42,7 +42,7 @@ const FIXED = {
 };
 
 // Words that must never appear in an English display string, whatever the context.
-// Each carries the word to use instead.
+// Each carries the word to use instead, and the exact texts it is let through in, if any.
 const NEVER = [
 	[/\bpalettes?\b/i, 'palette', 'use "color catalog" — palette is a different concept in inku'],
 	[/\bartworks?\b/i, 'artwork', 'use "work" (the art register)'],
@@ -51,6 +51,10 @@ const NEVER = [
 	[/ai-powered/i, 'AI-powered', 'drop it — the whole tool contains AI'],
 	[/\bmagic/i, 'magic', 'drop it — no advertising register'],
 	[/\bokugaki\b/i, 'okugaki', 'use "colophon" — romaji is only for Saijiki and inku'],
+	[/\bcaptions?\b/i, 'caption', 'use "headnote"'],
+	[/\bcolour/i, 'colour', 'use "color" — the UI spells American English',
+		// The shared core writes this description; Web only shows it.
+		["Paints the tool's colour under a texture"]],
 ];
 
 // Words allowed only in the listed places. Anywhere else they are the AI-industry
@@ -90,7 +94,9 @@ const RESTRICTED = [
 		keys: ['appInfoConceptBody', 'modelSelectionVisionHint', 'imageTab', 'imageTabHint',
 			'imageUploading', 'imageFolderHint', 'imageThumbnailAlt', 'imageVisionRequired',
 			'imageCanvasAspect', 'imageCatalogAuto', 'imageCatalogAutoHint', 'colorCatalogAutoFailedImage', 'imageWritingDdl',
-			'imageReviewingDdl', 'imageSelectingCatalog', 'imageMissing', 'imageInvalid', 'imageTooLarge', 'imageDdlFailed'],
+			'imageReviewingDdl', 'imageSelectingCatalog', 'imageMissing', 'imageInvalid', 'imageTooLarge', 'imageDdlFailed',
+			// The name of the Image tab, and what that tab reads.
+			'drawDefaultsImage', 'drawDefaultsHintImage', 'uiModeInputModes'],
 		texts: [],
 	},
 	{
@@ -98,9 +104,9 @@ const RESTRICTED = [
 		keys: [
 			'canvasSeedSummary', 'settingsRenderConcurrencyTitle', 'settingsRenderConcurrencyServer',
 			'settingsRenderConcurrencyServerHelp', 'settingsRenderConcurrencyClientHelp',
-			'settingsRenderConcurrencySaved', 'replayComparisonTitle',
+			'settingsRenderConcurrencySaved', 'replayComparisonTitle', 'provenanceLabelRenderEngine',
 		],
-		texts: [],
+		texts: ['Render seed'],
 	},
 	{
 		// No English string glosses the romaji any more: the vocabulary dialog dropped
@@ -124,7 +130,7 @@ const PROPER = new Set([
 	'Saijiki', 'DDL', 'JSON', 'Score', 'SVG', 'PNG', 'API', 'DB', 'LLM', 'AI', 'Vision', 'URL', 'ID', 'IDs',
 	'Stage', 'Gen', 'OK', 'NG', 'GitHub', 'Illustrator', 'Affinity', 'Qwen3', 'Base', 'Y-axis', 'Editable',
 	'Display', 'Compatibility', 'Standard', 'Square', 'Web', 'Vary', 'Another', 'Requires', 'Copy',
-	'Japanese', 'English', 'Exif', 'Onpu',
+	'Japanese', 'English', 'Exif', 'Onpu', 'Administrators', 'Leaders', 'Image',
 ]);
 
 // ── read the five channels ───────────────────────────────────────────────
@@ -249,8 +255,10 @@ for (const [key, want] of Object.entries(FIXED)) {
 
 // 3–4. Banned words, and restricted words outside their allowed places.
 for (const s of strings) {
-	for (const [re, word, instead] of NEVER) {
-		if (re.test(s.text)) errors.push(`${s.where}: "${word}" — ${instead}\n      ${s.text.trim().slice(0, 120)}`);
+	for (const [re, word, instead, texts = []] of NEVER) {
+		if (!re.test(s.text)) continue;
+		if (texts.some((t) => s.text.includes(t))) allowed.push(`${s.where}: "${word}" (allowed)`);
+		else errors.push(`${s.where}: "${word}" — ${instead}\n      ${s.text.trim().slice(0, 120)}`);
 	}
 	for (const r of RESTRICTED) {
 		if (!r.re.test(s.text)) continue;

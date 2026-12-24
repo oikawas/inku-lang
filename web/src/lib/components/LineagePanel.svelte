@@ -16,6 +16,7 @@
 	import type { SketchMode } from '$lib/sketch';
 	import { derivationDetail, derivationKindLabel } from '$lib/derivation';
 	import { t } from '$lib/i18n/index.svelte';
+	import { noun } from '$lib/i18n/en';
 	import { groupDigits } from '$lib/formatNumber';
 	import { modelDisplayName, modelShortName, qualifiedModelRef, type Provider, type ProviderGroup } from '$lib/models';
 	import ModelCardPicker from './ModelCardPicker.svelte';
@@ -739,7 +740,7 @@ $effect(() => {
 					<button type="button" class:active={browsingState.orientation === 'horizontal'} aria-pressed={browsingState.orientation === 'horizontal'} class="has-icon" onclick={() => setLineageOrientation('horizontal')}><InkuIcon name="btn-lineage-horizontal" />{isJapanese ? '横' : 'Horizontal'}</button>
 				</div>
 				{#if browsingState.overviewOpen}
-					<div class="overview-zoom"><button type="button" aria-label={t().tooltipCanvasZoomOut} onclick={() => (browsingState.overviewScale = Math.max(.4, browsingState.overviewScale - .1))}>−</button><span>{Math.round(browsingState.overviewScale * 100)}%</span><button type="button" aria-label={t().tooltipCanvasZoomIn} onclick={() => (browsingState.overviewScale = Math.min(1.4, browsingState.overviewScale + .1))}>＋</button></div>
+					<div class="overview-zoom"><button type="button" aria-label={t().tooltipCanvasZoomOut} onclick={() => (browsingState.overviewScale = Math.max(.4, browsingState.overviewScale - .1))}>−</button><span>{Math.round(browsingState.overviewScale * 100)}%</span><button type="button" aria-label={t().tooltipCanvasZoomIn} onclick={() => (browsingState.overviewScale = Math.min(1.4, browsingState.overviewScale + .1))}>+</button></div>
 				{:else}
 					<button type="button" class="has-icon" onclick={openOverview}><InkuIcon name="btn-lineage-map" />{isJapanese ? '全体図' : 'Map'}</button>
 				{/if}
@@ -806,7 +807,7 @@ $effect(() => {
 
 			<div class="toolbar-group lineage-history-tools">
 				<button type="button" class="has-icon" disabled={!graph?.focus_node_id} title={t().okugakiTooltip} onclick={() => { selectedOkugakiModel = okugakiModel || visionModel; okugakiOpen = true; }}><InkuIcon name="btn-okugaki" />{t().okugakiRead}</button>
-				<button type="button" class="detach-btn has-icon" onclick={onDetach}><InkuIcon name="btn-new-root" />{isJapanese ? '新しい起点にする' : 'Start a new root'}</button>
+				<button type="button" class="detach-btn has-icon" onclick={onDetach}><InkuIcon name="btn-new-root" />{isJapanese ? '新しい起点にする' : 'Start a new origin'}</button>
 			</div>
 		</div>
 	</header>
@@ -889,7 +890,7 @@ $effect(() => {
 	<span class="identity-marks">
 		{#if node.id === graph.focus_node_id}<span class="active-mark">{isJapanese ? '表示中' : 'Displayed'}</span>{/if}
 		{#if node.history?.description_locked}<span class="identity-mark held-mark" title={t().descriptionLockedReason}><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>{t().descriptionLockedShort}</span>{/if}
-		{#if node.id !== graph.focus_node_id && node.description_hash && node.description_hash === focusNode?.description_hash}<span class="identity-mark">{isJapanese ? '同じ記述' : 'Same text'}</span>{/if}
+		{#if node.id !== graph.focus_node_id && node.description_hash && node.description_hash === focusNode?.description_hash}<span class="identity-mark">{isJapanese ? '同じ記述' : 'Same description'}</span>{/if}
 		{#if node.id !== graph.focus_node_id && node.render_hash && node.render_hash === focusNode?.render_hash}<span class="identity-mark">{isJapanese ? '同じ版' : 'Same edition'}</span>{/if}
 	</span>
 {#if node.history?.id && !node.history.trashed}
@@ -924,7 +925,7 @@ $effect(() => {
 									<div class="meta" title={node.history ? workText(node) : (node.description_hash ?? '')}>{workText(node)}</div>
 								</button>
 								{#if childCount > 0 && !browsingState.overviewOpen}
-									<button class="branch-toggle" type="button" aria-expanded={browsingState.expandedNodeIds.includes(node.id)} onclick={() => toggleBranch(node)}>{browsingState.expandedNodeIds.includes(node.id) ? '▾' : '▸'} {isJapanese ? `子作品 ${groupDigits(childCount)}件` : `${groupDigits(childCount)} children`}</button>
+									<button class="branch-toggle" type="button" aria-expanded={browsingState.expandedNodeIds.includes(node.id)} onclick={() => toggleBranch(node)}>{browsingState.expandedNodeIds.includes(node.id) ? '▾' : '▸'} {isJapanese ? `子作品 ${groupDigits(childCount)}件` : `${groupDigits(childCount)} ${noun(childCount, 'child', 'children')}`}</button>
 								{/if}
 								{#if node.history && !browsingState.overviewOpen}
 									<button class="node-details-trigger has-icon" type="button" onclick={(event) => openNodeDetails(node, event)}><InkuIcon name="btn-card-detail" />{isJapanese ? '詳細' : 'Details'}</button>
@@ -957,7 +958,7 @@ $effect(() => {
 		</header>
 		<div class="lineage-details-body">
 			<dl class="lineage-details-grid">
-				<dt class="full-source-label">{isJapanese ? '記述' : 'Text'}</dt><dd class="full-source">{detailsNode.history.source_text ?? detailsNode.history.input}</dd>
+				<dt class="full-source-label">{isJapanese ? '記述' : 'Description'}</dt><dd class="full-source">{detailsNode.history.source_text ?? detailsNode.history.input}</dd>
 				<dt>{hashSchemeLabel(detailsNode.description_hash, 'dh')}</dt>
 				<dd class="hash-cell">
 					<span>{hashSuffix(detailsNode.description_hash)}</span>
@@ -979,12 +980,12 @@ $effect(() => {
 				{#each drawOptionRows(detailsNode.history.draw_options, t(), { order: ['placement'] }) as option (option.key)}
 					<dt>{option.label}</dt><dd data-draw-option={option.key}>{option.text}</dd>
 				{/each}
-				<dt>Render engine version</dt><dd>{detailsNode.history.render_engine_version || '—'}</dd>
+				<dt>{t().provenanceLabelRenderEngine}</dt><dd>{detailsNode.history.render_engine_version || '—'}</dd>
 				<dt>{t().provenanceLabelTransformLayer}</dt><dd>{detailsNode.history.ddl_engine_version || '—'}</dd>
-				<dt>Build</dt><dd>{buildWithPlatform(detailsNode.history.render_platform, detailsNode.history.render_build_number) || '—'}</dd>
+				<dt>{t().appInfoBuildLabel}</dt><dd>{buildWithPlatform(detailsNode.history.render_platform, detailsNode.history.render_build_number) || '—'}</dd>
 				<dt>{t().historyModelInterpretation}</dt><dd>{detailsNode.history.stage1_model ? modelDisplayName(detailsNode.history.stage1_model) : '—'}</dd>
 				<dt>{t().historyModelCompletion}</dt><dd>{detailsNode.history.stage2_model ? modelDisplayName(detailsNode.history.stage2_model) : '—'}</dd>
-				<dt>seed</dt><dd>{detailsNode.history.render_seed ?? '—'} / {detailsNode.history.composition_seed ?? '—'} / {detailsNode.history.interpretation_seed ?? '—'}</dd>
+				<dt>{isJapanese ? 'seed' : 'Seeds'}</dt><dd>{detailsNode.history.render_seed ?? '—'} / {detailsNode.history.composition_seed ?? '—'} / {detailsNode.history.interpretation_seed ?? '—'}</dd>
 				<dt>{isJapanese ? '派生' : 'Derived by'}</dt><dd>{operationDetailLabel(detailEdge)}</dd>
 				{#if detailMove}
 					<dt>{isJapanese ? 'AIの手' : 'AI move'}</dt><dd>{aiMoveText(detailMove)}</dd>

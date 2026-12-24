@@ -12,6 +12,7 @@
 	import { hashDigest, hashRowLabel } from '$lib/hashIdentity';
 	import type { CopyOutcome } from '$lib/copy-outcome.svelte';
 	import { t } from '$lib/i18n/index.svelte';
+	import { noun } from '$lib/i18n/en';
 	import { normalizeSketchGrain, normalizeSketchState, sketchGrainLabel, sketchStateNote } from '$lib/sketch';
 	// Laws by name, their codes after them (2026-11-13: the codes stay only here, in the details).
 	import { colorLawNameWithCode, lawNameWithCode } from '$lib/features/composition-record/composition-names';
@@ -215,21 +216,22 @@
 	const catalogReading = $derived(catalogReadingForWork(statusHistoryItem, result));
 	const catalogReadingInfo = $derived(catalogReading ? catalogReadingDetails(catalogReading, isJapanese) : null);
 	const detailPluginOffers = $derived(statusHistoryItem?.plugin_offers ?? result?.plugin_offers ?? null);
-	const detailReadDropped = $derived(droppedReadingLines(detailReadRecord));
+	const detailReadDropped = $derived(droppedReadingLines(detailReadRecord, isJapanese));
 	const detailReadReviewed = $derived(!!detailReadRecord?.rounds?.some((round) => round.stage === 'review_description_ddl'));
 	// The composition and laws (2026-10-26): what was decided, how the last
 	// measure came out, and which thing each sentence draws.
 	const detailComposition = $derived(detailReadRecord?.composition ?? null);
-	const detailCompositionMeasure = $derived(compositionMeasureSummary(detailComposition));
+	const detailCompositionMeasure = $derived(compositionMeasureSummary(detailComposition, isJapanese));
 	// The colors chosen after the review (2026-10-26), on a run that reached them.
 	const detailCompositionColors = $derived(detailComposition?.colors ?? null);
 	const detailCompositionColorsChanges = $derived(compositionColorsChanges(detailCompositionColors));
 	const detailCompositionSentences = $derived(
 		(Array.isArray(detailComposition?.known) ? detailComposition.known : []) as { thing?: number; text?: string }[]
 	);
+	const inParens = (text: string) => isJapanese ? `（${text}）` : ` (${text})`;
 	const detailCompositionThing = (thing: unknown) => {
 		const found = detailComposition?.answer?.things?.find((item) => item.thing === thing);
-		return found ? `${thing}（${found.what ?? ''}）` : String(thing ?? '');
+		return found ? `${thing}${inParens(found.what ?? '')}` : String(thing ?? '');
 	};
 	const readRoundLabel = (stage: unknown) => stage === 'review_description_ddl'
 		? (isJapanese ? '見比べ' : 'Review')
@@ -380,7 +382,7 @@
 					<section class="detail-group">
 						<h4>{isJapanese ? '提示したプラグイン' : 'Offered plugins'}</h4>
 						{#each detailPluginOffers as record, index (index)}
-							<p class="detail-note">{offerStage(record.stage, isJapanese)}: {record.offered.length ? record.offered.map(item => `${offerName(item, isJapanese)}（${offerReason(item.reason, isJapanese)}）`).join(isJapanese ? '、' : ', ') : (isJapanese ? '提示なし' : 'None offered')}</p>
+							<p class="detail-note">{offerStage(record.stage, isJapanese)}: {record.offered.length ? record.offered.map(item => `${offerName(item, isJapanese)}${inParens(offerReason(item.reason, isJapanese))}`).join(isJapanese ? '、' : ', ') : (isJapanese ? '提示なし' : 'None offered')}</p>
 							{#if record.omitted.length}<p class="detail-note">{isJapanese ? '上限で落とした語' : 'Omitted by the limit'}: {record.omitted.map(item => offerName(item, isJapanese)).join(isJapanese ? '、' : ', ')}</p>{/if}
 						{/each}
 					</section>
@@ -425,7 +427,7 @@
 								{#each detailReadRecord.rounds as round, index (index)}
 									<li>
 										{readRoundLabel(round.stage)}{round.asked_again ? (isJapanese ? '（聞き直し）' : ' (asked again)') : ''}
-										· {isJapanese ? `指示 ${round.instructions ?? 0}・直す行 ${round.problems ?? 0}` : `${round.instructions ?? 0} instructions, ${round.problems ?? 0} lines to fix`}
+										· {isJapanese ? `指示 ${round.instructions ?? 0}・直す行 ${round.problems ?? 0}` : `${round.instructions ?? 0} ${noun(round.instructions ?? 0, 'instruction')}, ${round.problems ?? 0} ${noun(round.problems ?? 0, 'line')} to fix`}
 										{#if round.figures?.length}
 											· {round.figures.map((figure) => `${figureWhoLabel(figure.who, isJapanese)}: ${figure.what ?? ''}`).join(isJapanese ? '、' : ', ')}
 										{/if}
@@ -485,7 +487,7 @@
 							<p class="detail-note">{isJapanese ? 'カード' : 'Cards'}</p>
 							<ul class="detail-read-list">
 								{#each detailComposition.cards as card, index (index)}
-									<li>{card.law ? lawNameWithCode(card.law, isJapanese) : ''} · {card.built ? (isJapanese ? '作った' : 'built') : `${isJapanese ? '作らなかった' : 'not built'}${card.reason ? `（${card.reason}）` : ''}`}{card.motif ? ` · ${card.motif}` : ''}</li>
+									<li>{card.law ? lawNameWithCode(card.law, isJapanese) : ''} · {card.built ? (isJapanese ? '作った' : 'built') : `${isJapanese ? '作らなかった' : 'not built'}${card.reason ? inParens(card.reason) : ''}`}{card.motif ? ` · ${card.motif}` : ''}</li>
 								{/each}
 							</ul>
 						{/if}
@@ -564,7 +566,7 @@
 							{@render term(t().provenanceLabelVariationSeed, t().provenanceHintVariationSeed)}<dd>{detailVariationSeed}</dd>
 						{/if}
 						{@render term(isJapanese ? '配置 seed' : 'Composition seed', t().provenanceHintCompositionSeed)}<dd>{detailVarySeed ?? t().seedBaseLabel}</dd>
-						{@render term('render seed', t().provenanceHintRenderSeed)}<dd>{detailRenderSeed ?? '-'}</dd>
+						{@render term(isJapanese ? '描画 seed' : 'Render seed', t().provenanceHintRenderSeed)}<dd>{detailRenderSeed ?? '-'}</dd>
 						{@render term(t().provenanceLabelSeedText, t().provenanceHintSeedText)}<dd>{detailSeedText || '-'}</dd>
 						{@render term(t().provenanceLabelWild, t().provenanceHintWild)}<dd>{detailWild == null ? t().historyVersionNotRecorded : detailWild ? t().provenanceWildOn : t().provenanceWildOff}</dd>
 						<!-- Works drawn before the staffage axis was retired retain their level.
@@ -602,9 +604,9 @@
 						{@render term(detailDescriptionHashLabel, t().provenanceHintDescriptionHash)}<dd><code>{detailDescriptionHash || '-'}</code></dd>
 						{@render term(t().provenanceLabelDdlSpec, t().provenanceHintDdlSpec)}<dd>{detailDdlVersion || t().historyVersionNotRecorded}</dd>
 						{@render term(t().provenanceLabelTransformLayer, t().provenanceHintTransformLayer)}<dd>{detailDdlEngineVersion || t().historyVersionNotRecorded}</dd>
-						{@render term('Score version', t().provenanceHintScoreVersion)}<dd>{detailScoreVersion}</dd>
-						{@render term('Render engine version', t().provenanceHintRenderEngine)}<dd>{detailEngineVersion || '-'}</dd>
-						{@render term('Build', t().provenanceHintBuild)}<dd>{detailBuild || '-'}</dd>
+						{@render term(t().provenanceLabelScoreVersion, t().provenanceHintScoreVersion)}<dd>{detailScoreVersion}</dd>
+						{@render term(t().provenanceLabelRenderEngine, t().provenanceHintRenderEngine)}<dd>{detailEngineVersion || '-'}</dd>
+						{@render term(t().appInfoBuildLabel, t().provenanceHintBuild)}<dd>{detailBuild || '-'}</dd>
 					</dl>
 				</section>
 				{#if hasOriginDetails}
@@ -629,9 +631,9 @@
 					<dl>
 						{@render term(isJapanese ? '作成日' : 'Created', t().provenanceHintCreated)}<dd>{currentRenderedAt ?? '-'}</dd>
 						{@render term(isJapanese ? '処理時間' : 'Elapsed', t().provenanceHintElapsed)}<dd>{detailElapsedMs == null ? '-' : detailElapsedMs <= 0 ? t().provenanceElapsedNotRecorded : (detailElapsedMs / 1000).toFixed(1) + 's'}</dd>
-						{@render term('tokens in / out', t().provenanceHintTokens)}<dd>{detailTokensIn == null ? '-' : groupDigits(detailTokensIn)} / {detailTokensOut == null ? '-' : groupDigits(detailTokensOut)}</dd>
+						{@render term(isJapanese ? 'トークン 入力 / 出力' : 'Tokens in / out', t().provenanceHintTokens)}<dd>{detailTokensIn == null ? '-' : groupDigits(detailTokensIn)} / {detailTokensOut == null ? '-' : groupDigits(detailTokensOut)}</dd>
 						{#each detailTokenStages as row (row.stage)}
-							<dt class="token-stage">{tokenStageLabel(row.stage, t())}</dt><dd>{tokenCount(row.usage.input_tokens)} / {tokenCount(row.usage.output_tokens)}<span class="token-sends">（{t().provenanceTokenSends(row.usage.sends, row.usage.unreported_sends)}）</span>{#if row.usage.thinking_sent?.length}<span class="token-sends"> · {t().provenanceThinkingSent}: </span><span class="token-thinking">{row.usage.thinking_sent.join(', ')}</span>{/if}</dd>
+							<dt class="token-stage">{tokenStageLabel(row.stage, t())}</dt><dd>{tokenCount(row.usage.input_tokens)} / {tokenCount(row.usage.output_tokens)}<span class="token-sends">{inParens(t().provenanceTokenSends(row.usage.sends, row.usage.unreported_sends))}</span>{#if row.usage.thinking_sent?.length}<span class="token-sends"> · {t().provenanceThinkingSent}: </span><span class="token-thinking">{row.usage.thinking_sent.join(', ')}</span>{/if}</dd>
 						{/each}
 						{#if detailOutputLimits.length > 0}
 							{@render term(t().provenanceLabelOutputLimit, t().provenanceHintOutputLimit)}<dd>{detailOutputLimits.map((row) => t().provenanceOutputLimit(tokenStageLabel(row.stage, t()), row.cuts, row.reduced)).join(isJapanese ? '。' : '; ')}</dd>

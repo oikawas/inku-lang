@@ -210,9 +210,9 @@
 
 	<div class="rail-spacer"></div>
 	{#if developerMode && showAuxiliary}
-		<Tooltip placement="right" text={`Build ${buildNumber}`}>
+		<Tooltip placement="right" text={`${t().appInfoBuildLabel} ${buildNumber}`}>
 			<div class="rail-build">
-				{#if expanded}<span>Build </span>{/if}{buildNumber}
+				{#if expanded}<span>{`${t().appInfoBuildLabel} `}</span>{/if}{buildNumber}
 			</div>
 		</Tooltip>
 	{/if}

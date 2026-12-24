@@ -479,7 +479,7 @@
 				</Tooltip>
 				<span class="zoom-pct">{Math.round(activeZoom.zoom * 100)}%</span>
 				<Tooltip text={t().tooltipCanvasZoomIn}>
-					<button aria-label={t().tooltipCanvasZoomIn} onclick={() => activeZoom.setZoom(activeZoom.zoom + 0.25)}>＋</button>
+					<button aria-label={t().tooltipCanvasZoomIn} onclick={() => activeZoom.setZoom(activeZoom.zoom + 0.25)}>+</button>
 				</Tooltip>
 				<Tooltip text={t().tooltipCanvasZoomReset}>
 					<button class="zoom-reset" aria-label={t().tooltipCanvasZoomReset} onclick={() => activeZoom.fit()}>⊙</button>

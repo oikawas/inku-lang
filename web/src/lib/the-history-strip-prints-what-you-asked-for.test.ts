@@ -124,7 +124,7 @@ test('the engine version printed under a thumbnail uses the Ver. prefix', () => 
 });
 
 test('the history work tooltip labels the render version compactly', () => {
-	assert.match(STRIP, /<span>Render<\/span><strong>\{it\.render_engine_version/);
+	assert.match(STRIP, /<span>\{t\(\)\.historyPreviewRenderVersion\}<\/span><strong>\{it\.render_engine_version/);
 	assert.doesNotMatch(STRIP, />Render engine version</);
 });
 

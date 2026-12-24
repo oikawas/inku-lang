@@ -106,7 +106,7 @@ test('the last measure is counted and the pairs that did not fit are named', () 
 			{ after: [{ law: 'B1', thing: 1, state: 'fitted' }, { law: 'B9', thing: 2, state: 'ok' }, { law: 'C1', thing: 3, state: 'off' },
 				{ law: 'B21', thing: 1, state: 'not_measured' }] },
 		],
-	});
+	}, false);
 	assert.deepEqual(summary.counts, [['fitted', 1], ['ok', 1], ['off', 1], ['not_measured', 1]]);
 	// The hand the writer draws is not measured, so it is not a pair that missed.
 	assert.deepEqual(summary.misses, [{ law: 'C1', thing: '3', state: 'off' }]);
@@ -224,8 +224,9 @@ test('the reading says what it did and what its anchor check dropped', () => {
 		droppedReadingLines({
 			dropped_items: [{ kind: 'texture', quote: 'つややかな衣', image: '光る布の面。' }],
 			dropped_quotes: { speaker_seen_quote: '水に映る我' },
-		}),
+		}, true),
 		['texture 「つややかな衣」 光る布の面。', 'speaker_seen_quote 「水に映る我」'],
 	);
-	assert.deepEqual(droppedReadingLines(null), []);
+	assert.deepEqual(droppedReadingLines({ dropped_items: [{ kind: 'texture', quote: 'a glossy robe' }] }, false), ['texture “a glossy robe”']);
+	assert.deepEqual(droppedReadingLines(null, true), []);
 });

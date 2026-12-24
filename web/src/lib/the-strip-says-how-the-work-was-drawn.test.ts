@@ -107,7 +107,7 @@ test('while a drawing runs, the strip keeps naming the work whose picture is on 
 	assert.match(PAGE, /workOnCanvas: \(\) => canvasWork\.shown/);
 	assert.match(PAGE, /currentItem: \(\) => canvasWork\.shown,\s*setCurrentItem: \(item\) => canvasWork\.replace\(item\)/);
 	assert.match(PAGE, /<CanvasPanel[\s\S]*?currentHistoryId=\{canvasHistoryId\}[\s\S]*?\/>/);
-	// After "Start a new root" a refinement still has its parent, and the saved work is not saved again.
+	// After "Start a new origin" a refinement still has its parent, and the saved work is not saved again.
 	assert.match(PAGE, /lineageParentId: \(\) => currentLineageNodeId/);
 	assert.match(PAGE, /if \(existing \|\| !work\.result \|\| work\.result\.lineage_node_id \|\|/);
 	// The title is not opened for editing while the picture may be replaced under it.
@@ -122,7 +122,7 @@ test('while a drawing runs, the strip keeps naming the work whose picture is on 
 test('the lineage tab names the maximum and current generations, and the strip starts with conditions', () => {
 	assert.deepEqual(lineageTabText(ja, true, false, 3, 2), {
 		label: '系譜 3-2',
-		tooltip: '作品の派生関係を表示します。3-2 は、この系譜のいちばん深い世代が 3、表示中の作品が 2 世代目であることを表します（起点が 1）。'
+		tooltip: '作品の派生関係を表示します。3-2 は、いちばん深い世代が 3、表示中の作品が 2 世代目という意味です（起点が 1）。'
 	});
 	assert.deepEqual(lineageTabText(en, true, false, 3, 2), {
 		label: 'Lineage 3-2',
@@ -130,7 +130,7 @@ test('the lineage tab names the maximum and current generations, and the strip s
 	});
 	assert.deepEqual(lineageTabText(ja, true, false, null, null), {
 		label: '系譜 1-1',
-		tooltip: '作品の派生関係を表示します。1-1 は、この系譜のいちばん深い世代が 1、表示中の作品が 1 世代目であることを表します（起点が 1）。'
+		tooltip: '作品の派生関係を表示します。1-1 は、いちばん深い世代が 1、表示中の作品が 1 世代目という意味です（起点が 1）。'
 	});
 	assert.deepEqual(lineageTabText(en, true, false, null, null), {
 		label: 'Lineage 1-1',

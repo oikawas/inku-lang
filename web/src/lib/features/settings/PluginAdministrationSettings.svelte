@@ -134,7 +134,7 @@
 								{/if}
 								{#if plugin.entries?.length}
 									<details class="plugin-words">
-										<summary>{t().settingsPluginWords}（{plugin.entries.length}）</summary>
+										<summary>{t().settingsPluginWords}{isJapanese ? `（${plugin.entries.length}）` : ` (${plugin.entries.length})`}</summary>
 										<ul class="plugin-word-list">
 											{#each plugin.entries as entry (entry.qualified_name)}
 												{@const otherNames = [...(entry.surface_ja ?? []).slice(1), ...(entry.surface_en ?? []).slice(1)]}

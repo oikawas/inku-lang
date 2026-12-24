@@ -74,6 +74,7 @@
 | ★ 描画（技術操作） | **render** | 動詞・名詞。API・関数・engine の技術文脈のみ（`render-score`・Render Engine・`renderer.py`） | UI の芸術文脈では使わない |
 | ★ ラスタ化（SVG→PNG） | **rasterize** | 動詞。PNG は SVG の派生物 | ~~convert~~ |
 | 描画エンジン | **Render engine** | 名詞句。版数は **engine version** | ~~Drawing engine~~ |
+| 〜の版（生成情報とバージョン情報の行） | **〜 version** | DDL仕様の版 = DDL version、DDLエンジンの版 = DDL engine version、Scoreの版 = Score version、描画エンジンの版 = Render engine version、音譜エンジンの版 = Onpu engine version、描画coreとの取り決めの版 = Binding protocol version | ~~ver.~~（行の名として） |
 | 鏡（検査のみの記録） | **mirror** | 名詞。生成を分岐させない観測（`carriage_warnings` など） | ~~gate~~（門は合否を持つ別概念） |
 | 点呼（送り手の検査） | **roll call** | 名詞。全 sender が値を送っていることの検査 | — |
 | 実況（stream の途中経過） | **commentary** | 名詞。`sketch` / `stage1` / `score` event の総称 | ~~progress~~ 単独 |
@@ -94,10 +95,11 @@
 | 法則が合わせた | fitted by a law | 札 | — |
 | LLM を呼びます | Uses an LLM | 描く前の知らせ | 件数は対象の句の数 |
 | 推敲 | **refinement** / **refine** | 名詞／動詞 | ~~revision~~（事務的）、~~iteration~~（工学的） |
-| 配置を変える | **Another composition** | **lint 固定**。推敲の操作は Another + 名詞で統一（言葉でタッチを変える〈Another performance〉と読み取りを変える〈Another reading〉は 2026-10-14 に削除） | — |
+| 推敲（作品の印と、その絞り込み） | **To refine** | 印と絞り込みの札。付ける操作は **Mark to refine**、外す操作は **Remove the To refine mark**（2026-12-24 作者裁定）。「推敲する」は **Refine** のまま。識別子 `for_revision` は変えない | ~~Revision~~（2026-12-24 まで） |
+| 配置を変える | **Change the placement** | **lint 固定**。推敲のメニューの項目は **Change the + 名詞** で統一（2026-12-24 作者裁定）。例外は、メニューの中の道具の名（Instruction editor）と、有無を選ぶ Redraw with or without sketch from life。言葉でタッチを変える〈Another performance〉と読み取りを変える〈Another reading〉は 2026-10-14 に削除した | ~~Another composition~~（2026-12-24 まで。「構図と法則を変える」Change the composition and laws と区別が付かない） |
 | 原理に沿う | **By principle** | 配置を変えるときの選び。作者裁定（2026-10-05）、**lint 固定** | 指示書から分かることだけで解き直す |
 | 偶然に委ねる | **By chance** | 配置を変えるときの選び。作者裁定（2026-10-05）、**lint 固定** | 層の種類が許す範囲からseedで選ぶ |
-| 色カタログを変える | **Another catalog** | **lint 固定** | — |
+| 色カタログを変える | **Change the color catalog** | **lint 固定**（2026-12-24 作者裁定） | ~~Another catalog~~（2026-12-24 まで） |
 | 配色を変える | **Change the color arrangement** | 同じ色カタログの中で色の割当を変える独立した作品編集メニュー（2026-10-14 作者）。系譜の短札は **Color arrangement** | — |
 | 支持体を変える | **Change the ground** | 作品の支持体（歳時記のじ、英語のカテゴリ名 grounds）だけを、使っていない支持体に差し替える独立した作品編集メニュー（2026-10-14 作者）。系譜の短札は **Ground** | ~~support~~（じの英語は ground に揃える） |
 | てざわりを変える | **Change the touches** | 作品の文のてざわり（歳時記のてざわり、英語のカテゴリ名 touches）だけを別の筆記具に替える独立した作品編集メニュー（2026-10-14 作者）。選び方は「すべての文を同じ筆記具にする」**Same tool for every sentence**（既定）と「文ごとに違う筆記具にする」**A different tool for each sentence**（2026-10-14 作者の指摘で「全文を揃える」「文ごとに引く」から言い換えた）。系譜の短札は **Touches**。2026-10-14 に削除した「タッチ」（Touch、`touch_change`）とは別の操作 | ~~tool~~（内部名 `tool_change` は Score の `weight` に合わせた名で、画面には出さない） |
@@ -134,8 +136,10 @@ composition / color catalog と食い違って見える（→ §8）。
 | 履歴 | **history** | 名詞 | — |
 | スター（作品の印） | **Starred** | スター付き作品の絞り込みの札 | — |
 | ごみ箱 | **trash** | 名詞 | — |
+| 宛先（個別共有の相手） | **Recipient** | 名詞。利用者は **User**、グループは **Group** | ~~Guest~~、~~Member~~ |
+| 電子透かし | **Digital watermark** | 書き出した作品に付ける情報（目に見える署名も足せる） | ~~Electronic watermark~~（直訳） |
 | 生成情報 | **provenance** | 名詞。モデル・seed・版数のドロワー | ~~Generation Info~~ |
-| 画像（Vision入力タブ） | **Image** | Visionが実際に読む画像ファイル。画像からDDLを書く入力タブ | ~~Picture~~（描いた作品と混同する） |
+| 画像（Vision入力タブ） | **Image** | Visionが実際に読む画像ファイル。画像からDDLを書く入力タブ。設定がこのタブを指すときも同じ語 | ~~Picture~~（描いた作品と混同する） |
 | 来歴（画像入力のコメント） | **Source note** | 出典や覚え書き。描画には使わない | ~~Provenance~~（生成情報のドロワーに予約） |
 | 画像から自動選択 | **Choose from image automatically** | 画像を見るVisionが色カタログを選ぶ | ~~Choose from description~~（記述は渡さない） |
 | 画像の縦横比を使う | **Use image aspect ratio** | 画像の比に最も近い登録の紙を選ぶ | ~~Exact image size~~（画素数のコピーではない） |
@@ -202,7 +206,8 @@ composition / color catalog と食い違って見える（→ §8）。
 
 ## 6. 禁止語と制限語
 
-どこにも書いてはいけない語: `palette` / `artwork` / `fluctuation` / `jitter` / `AI-powered` / `magic` / `okugaki`（ローマ字）。
+どこにも書いてはいけない語: `palette` / `artwork` / `fluctuation` / `jitter` / `AI-powered` / `magic` / `okugaki`（ローマ字） /
+`caption`（詞書は headnote） / `colour`（米国綴り color を使う）。
 決められた場所にだけ許される語（`generat*` / `prompt` / `creat*` / `image` / `render*` ほか）の許容キー一覧と
 機械検査の中身は、`web/src/lib/i18n/GLOSSARY.md` §5・§8 が正本である。
 バックティックで囲んだ識別子は禁止の対象外（識別子は識別子のまま残す。「grep 残存ゼロ」を目標にしない）。
@@ -220,7 +225,7 @@ composition / color catalog と食い違って見える（→ §8）。
 2. 表に無い概念は、方針（美術の慣用・一語一義・工房の語・ローマ字を増やさない・静かな文体）で決め、
    **決めた語と退けた候補を本表へ追記する**（辞書に無い語を黙って使わない）。
 3. 文体（Sentence case・`…`・感嘆符なし）と禁止語・制限語は `web/src/lib/i18n/GLOSSARY.md` §4–§5 を当てる。
-4. **語そのものの新設・変更（五操作の名前・強度の名前・コア用語の差し替え）は作者裁定が要る。**
+4. **語そのものの新設・変更（推敲の操作の名前・強度の名前・コア用語の差し替え）は作者裁定が要る。**
    ★印の行は 2026-08-17 の方針適用で確定させたもので、裁定はいつでも上書きできる。
 5. 統合前の 2 枚の私家版ノート（2026-08-09 Android・2026-08-10 アーキテクチャ）は役目を終え、記録として残る。
 

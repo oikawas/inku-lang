@@ -252,7 +252,7 @@
 	const pictureConditions = $derived(inputMode === 'image' || (inputMode === 'batch' && imageFolder.source === 'image'));
 	const conditionModelName = $derived(pictureConditions ? visionModelName
 		: nextStage1Model === nextStage2Model ? nextStage1Model
-		: `${isJapanese ? '解釈' : 'Interpretation'} ${nextStage1Model} ／ ${isJapanese ? '描画' : 'Performance'} ${nextStage2Model}`);
+		: `${t().drawOptionsStage1Short} ${nextStage1Model}${isJapanese ? ' ／ ' : ' / '}${t().drawOptionsStage2Short} ${nextStage2Model}`);
 
 	const TAB_ICON = { single: 'tab-describe', image: 'tab-image', batch: 'tab-batch' } as const;
 	const tabItems = $derived([

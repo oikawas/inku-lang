@@ -217,7 +217,7 @@ export function compositionStateNote(record: CompositionRecord | null | undefine
 /** The last measure's states, counted, and the pairs that did not fit. A pair
  * the tool does not measure (the hand of B21, drawn by the writer) is counted
  * but did not miss. */
-export function compositionMeasureSummary(record: CompositionRecord | null | undefined): {
+export function compositionMeasureSummary(record: CompositionRecord | null | undefined, isJapanese: boolean): {
 	counts: [string, number][];
 	misses: { law: string; thing: string; state: string }[];
 } {
@@ -228,7 +228,7 @@ export function compositionMeasureSummary(record: CompositionRecord | null | und
 		const state = measure.state ?? '';
 		counts.set(state, (counts.get(state) ?? 0) + 1);
 		if (state !== 'ok' && state !== 'fitted' && state !== 'clamped' && state !== 'not_measured') {
-			const thing = Array.isArray(measure.thing) ? measure.thing.join('・') : measure.thing == null ? '' : String(measure.thing);
+			const thing = Array.isArray(measure.thing) ? measure.thing.join(isJapanese ? '・' : ', ') : measure.thing == null ? '' : String(measure.thing);
 			misses.push({ law: measure.law ?? '', thing, state });
 		}
 	}
@@ -277,10 +277,11 @@ export function readingStateNote(state: unknown, isJapanese: boolean): string {
 }
 
 /** The lines the anchor check dropped: each item, then each viewpoint quote. */
-export function droppedReadingLines(record: DescriptionDdlRecord | null | undefined): string[] {
+export function droppedReadingLines(record: DescriptionDdlRecord | null | undefined, isJapanese: boolean): string[] {
+	const quoted = (text: string) => isJapanese ? `「${text}」` : `“${text}”`;
 	const items = (record?.dropped_items ?? []).map((item) =>
-		[item.kind, item.quote ? `「${item.quote}」` : null, item.image].filter(Boolean).join(' '));
-	const quotes = Object.entries(record?.dropped_quotes ?? {}).map(([name, quote]) => `${name} 「${quote}」`);
+		[item.kind, item.quote ? quoted(item.quote) : null, item.image].filter(Boolean).join(' '));
+	const quotes = Object.entries(record?.dropped_quotes ?? {}).map(([name, quote]) => `${name} ${quoted(quote)}`);
 	return [...items, ...quotes];
 }
 

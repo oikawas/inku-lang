@@ -118,7 +118,7 @@ test('catalog reading describes model, seed, fallback and dropped counts in both
 	assert.equal(catalogReadingDetails({ method: 'seed' }, true).method, '読めるものが無く、実行の種で選んだ');
 	assert.equal(catalogReadingDetails({}, false).method, 'The choice failed; the default catalog');
 	assert.equal(catalogReadingDetails({ dropped_axes: 0, dropped_colors: 0 }, true).dropped, null);
-	assert.equal(catalogReadingDetails({ dropped_axes: 1, dropped_colors: 2 }, false).dropped, 'Dropped as not in the description: 1 axes, 2 colors');
+	assert.equal(catalogReadingDetails({ dropped_axes: 1, dropped_colors: 2 }, false).dropped, 'Dropped as not in the description: 1 axis, 2 colors');
 });
 
 test('a read-and-draw work shows its reading, its writing and its review, in the order it called them', async () => {

@@ -7,7 +7,7 @@ import { en } from '../../i18n/en.ts';
 test('completion reasons use the specified plain words in both languages and keep unknown codes', () => {
 	assert.equal(typeof ja.pipelineCompletionReason, 'function');
 	const reasons = [
-		['established_fact_changed', '元の文で読めた語（位置・個数・色・形・動作など）が案で消えた', 'The proposal lost a word read in the original sentence (a place, count, colour, shape, action, …).'],
+		['established_fact_changed', '元の文で読めた語（位置・個数・色・形・動作など）が案で消えた', 'The proposal lost a word read in the original sentence (a place, count, color, shape, action, …).'],
 		['owner_association_changed', '語と形の結びつきが案で変わった', 'The proposal changed which shape a word belongs to.'],
 		['target_unresolved', '案にも読めない語が残り、描ける文にならなかった', 'The proposal still had words that could not be read, so it could not be drawn.'],
 		['new_diagnostic', '案に新しい読めない語句が入った', 'The proposal added a phrase that could not be read.'],

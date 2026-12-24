@@ -758,7 +758,7 @@ test('finished failures offer failed lines while interruptions keep their existi
 	assert.deepEqual(state.resumeInfo, { nextLine: null, pending: null, total: 3, reason: 'failed', failureCount: 1 });
 	assert.equal(ja.batchFailedResumeTitle, '描けなかった行を描き直す');
 	assert.equal(ja.batchFailedResumeDescription(3, 1), '元のバッチ（3 件）で描けなかった 1 件を描きます。');
-	assert.equal(en.batchFailedResumeTitle, 'Draw the lines that failed');
+	assert.equal(en.batchFailedResumeTitle, 'Paint the failed lines again');
 	assert.equal(en.batchFailedResumeDescription(3, 1), 'Draws the 1 line of the original batch (3) that was not drawn.');
 	assert.equal(en.batchFailedResumeDescription(50, 2), 'Draws the 2 lines of the original batch (50) that were not drawn.');
 	let sent: number[] = [];

@@ -159,7 +159,7 @@
 				<WildToggle value={wildOverride} onSelect={(next) => (wildOverride = next)} />
 			<RefinementModelSelection bind:model={selectedModel} label={refinementModelLabel} onChoose={onChooseRefinementModel} />
 			{#if mode !== 'description'}
-				<span class="sketch-current">{t().workEditParentGrain}: {node.history?.sketch_text ? (isJapanese ? 'あり' : 'With sketch') : (sketchStateNote(normalizeSketchState(node.history?.sketch_state), isJapanese) || (isJapanese ? 'なし' : 'None'))}</span>
+				<span class="sketch-current">{t().workEditParentGrain}: {node.history?.sketch_text ? (isJapanese ? 'あり' : 'Present') : (sketchStateNote(normalizeSketchState(node.history?.sketch_state), isJapanese) || (isJapanese ? 'なし' : 'None'))}</span>
 			{/if}
 			<button type="button" onclick={requestClose}>{t().pipelineCancel}</button>
 			<button type="button" class="work-edit-draw" disabled={mode === 'description' && !trimBatchWhitespace(draft)} onclick={draw}>{t().submitBtn}</button>

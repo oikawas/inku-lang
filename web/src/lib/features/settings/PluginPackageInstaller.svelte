@@ -69,7 +69,7 @@
 		<span class="plugin-use-hint">{t().settingsUserPluginsAddDescription}</span>
 	</div>
 	{#if busy && !report}
-		<div class="inline-message">{t().settingsPluginPackageChecking}（{fileName}）</div>
+		<div class="inline-message">{t().settingsPluginPackageChecking}{isJapanese ? `（${fileName}）` : ` (${fileName})`}</div>
 	{/if}
 	{#if installed}
 		<div class="inline-message">{t().settingsPluginPackageInstalled.replace('{id}', installed)}</div>

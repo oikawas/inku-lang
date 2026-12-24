@@ -121,7 +121,7 @@ const PLACES: [string, RegExp][] = [
 	// the-lineage-map-closes-from-its-corner.test.ts reads it there.
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-map" \/>\{isJapanese \? '全体図' : 'Map'\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-okugaki" \/>\{t\(\)\.okugakiRead\}/],
-	['./components/LineagePanel.svelte', /<InkuIcon name="btn-new-root" \/>\{isJapanese \? '新しい起点にする' : 'Start a new root'\}/],
+	['./components/LineagePanel.svelte', /<InkuIcon name="btn-new-root" \/>\{isJapanese \? '新しい起点にする' : 'Start a new origin'\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-card-detail" \/>\{isJapanese \? '詳細' : 'Details'\}/]
 ];
 
@@ -146,7 +146,7 @@ test('the replay button no longer begins with the arrow that the icon replaces',
 	assert.doesNotMatch(ja.replayFromDdlButton, /↺/);
 	assert.doesNotMatch(en.replayFromDdlButton, /↺/);
 	assert.equal(ja.replayFromDdlButton, '指示書から描画');
-	assert.equal(en.replayFromDdlButton, 'draw from instructions');
+	assert.equal(en.replayFromDdlButton, 'Paint from instructions');
 });
 
 test('the history filters show their state by shape and background, not by a check mark', () => {
@@ -339,8 +339,8 @@ test('the history strip page buttons draw their arrows as icons, and the words n
 	assert.match(strip, /<button class="ghost-btn has-icon history-nav-btn" onclick=\{onOlderPage\}[^\n]*>\{t\(\)\.historyOlderPage\(historyNavSpan\)\}<InkuIcon name="nav-arrow-right" \/><\/button>/);
 	assert.equal(ja.historyNewerPage(21), '新しい21件');
 	assert.equal(ja.historyOlderPage(21), '古い21件');
-	assert.equal(en.historyNewerPage(21), 'newer 21');
-	assert.equal(en.historyOlderPage(21), 'older 21');
+	assert.equal(en.historyNewerPage(21), 'Newer 21');
+	assert.equal(en.historyOlderPage(21), 'Older 21');
 });
 
 // Every close button of the Web draws btn-close: the worded ones in front of the word, the

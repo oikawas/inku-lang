@@ -437,7 +437,7 @@
 			return [{ label: null, compact: compactName(interpretation), full: historyModelFull(interpretation) }];
 		}
 		return [
-			{ label: t().historyModelInterpretation, compact: interpretation ? compactName(interpretation) : t().historyModelUnrecorded, full: interpretation ? historyModelFull(interpretation) : t().historyModelUnrecorded },
+			{ label: t().drawOptionsStage1Short, compact: interpretation ? compactName(interpretation) : t().historyModelUnrecorded, full: interpretation ? historyModelFull(interpretation) : t().historyModelUnrecorded },
 			{ label: t().historyModelDrawing, compact: drawing ? compactName(drawing) : t().historyModelUnrecorded, full: drawing ? historyModelFull(drawing) : t().historyModelUnrecorded }
 		];
 	}
@@ -970,8 +970,8 @@
 {#snippet shareStatus(item: HistoryItem)}
 	{#if !singleUserMode && (item.shared || hasAclShares(item) || isGroupShared(item))}
 		<span class="share-statuses">
-			{#if item.shared}<span class="share-status" title={isJapanese ? '他の利用者が所有する作品' : 'Owned by another member'}>{isJapanese ? '他の人の作品' : 'Another member’s work'}</span>{/if}
-			{#if hasAclShares(item)}<span class="share-status" title={isJapanese ? '利用者またはグループに個別の権限を設定済み' : 'Individual access grants are set'}>{isJapanese ? '個別共有中' : 'Shared with guests'}</span>{/if}
+			{#if item.shared}<span class="share-status" title={isJapanese ? '他の利用者が所有する作品' : 'Owned by another user'}>{isJapanese ? '他の人の作品' : 'Another user’s work'}</span>{/if}
+			{#if hasAclShares(item)}<span class="share-status" title={isJapanese ? '利用者またはグループに個別の権限を設定済み' : 'Individual access grants are set'}>{isJapanese ? '個別共有中' : 'Shared individually'}</span>{/if}
 			{#if isGroupShared(item)}<span class="share-status" title={isJapanese ? '共有先グループへの閲覧を許可中' : 'Group reading is enabled'}>{isJapanese ? 'グループ共有中' : 'Shared with group'}</span>{/if}
 		</span>
 	{/if}

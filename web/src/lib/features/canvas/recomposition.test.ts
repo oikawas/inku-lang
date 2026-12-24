@@ -139,7 +139,7 @@ test('recomposition carries the requested mode and saves the DDL drawn with its 
 	assert.deepEqual(recompositionLines(legacy.recomposition, en), []);
 	const layout = layoutCandidateResult(data, 'original', 42, 'chance');
 	const candidate: VariationCandidate = {
-		id: 'comp-42', kind: 'layout', label: 'Another composition', selected: true,
+		id: 'comp-42', kind: 'layout', label: 'Change the placement', selected: true,
 		result: { ...layout, thinking: null, lineage_parent_node_id: 'parent', derivation_kind: 'layout_change',
 			elapsed_stage1_ms: 0, elapsed_stage2_ms: 0, elapsed_total_ms: 0,
 			tokens_in_stage1: null, tokens_out_stage1: null, tokens_in_stage2: null, tokens_out_stage2: null }

@@ -352,7 +352,7 @@
 							<div class="tooltip-row"><span>{isJapanese ? '状態' : 'State'}</span><strong>{lineageStateLabel(it)}</strong></div>
 							{#if it.description_locked}<div class="tooltip-row"><span>{t().inputSectionLabel}</span><strong>{t().descriptionLockedMark}</strong></div>{/if}
 							<div class="tooltip-row"><span>{t().historyTooltipColorCatalog}</span><strong>{catalogName(it.catalog_id)}</strong></div>
-							<div class="tooltip-row"><span>Render</span><strong>{it.render_engine_version || t().historyVersionNotRecorded}</strong></div>
+							<div class="tooltip-row"><span>{t().historyPreviewRenderVersion}</span><strong>{it.render_engine_version || t().historyVersionNotRecorded}</strong></div>
 						</div>
 						<!-- The badge sits on the picture, so a taller meta row under it
 						     cannot cover the badge or be covered by it. -->

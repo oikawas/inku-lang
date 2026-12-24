@@ -17,10 +17,10 @@ test('Score version distinguishes the current core from the actual saved work', 
 	assert.equal(scoreVersionDisplay(null, 'not recorded'), '-');
 	const view = read('./CanvasGenerationInfo.svelte');
 	assert.match(view, /statusHistoryItem \? statusHistoryItem\.score : result\?\.score/);
-	assert.match(view, /provenanceLabelDdlSpec[\s\S]*provenanceLabelTransformLayer[\s\S]*'Score version'[\s\S]*'Render engine version'/);
+	assert.match(view, /provenanceLabelDdlSpec[\s\S]*provenanceLabelTransformLayer[\s\S]*provenanceLabelScoreVersion[\s\S]*provenanceLabelRenderEngine/);
 	const page = read('../../../routes/+page.svelte');
 	assert.match(page, /data\.score_version/);
-	assert.match(page, /DDL Spec\. ver\.[\s\S]*DDL engine ver\.[\s\S]*Score ver\.[\s\S]*Render engine ver\.[\s\S]*Binding protocol ver\./);
+	assert.match(page, /provenanceLabelDdlSpec[\s\S]*provenanceLabelTransformLayer[\s\S]*provenanceLabelScoreVersion[\s\S]*provenanceLabelRenderEngine[\s\S]*provenanceLabelBindingProtocol/);
 	assert.match(page, /currentScoreVersion \?\? t\(\)\.historyVersionNotRecorded/);
 });
 

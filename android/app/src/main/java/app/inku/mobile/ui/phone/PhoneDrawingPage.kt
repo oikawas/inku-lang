@@ -152,7 +152,13 @@ internal fun PhoneDrawingPage(session: PhoneSession, state: InkuUiState, viewMod
                     drawing.progress?.finished.orEmpty().any { it.action in CATALOG_STAGES }
                 }?.let(ColorCatalogs::find)
                 AnimatedVisibility(chosen != null) {
-                    Box(Modifier.padding(horizontal = PhoneDrawingTokens.inset, vertical = PhoneDrawingTokens.gap)) { SwatchStrip(chosen?.swatches.orEmpty()) }
+                    Column(
+                        Modifier.padding(horizontal = PhoneDrawingTokens.inset, vertical = PhoneDrawingTokens.gap),
+                        verticalArrangement = Arrangement.spacedBy(PhoneDrawingTokens.gap),
+                    ) {
+                        Text(chosen?.name.orEmpty(), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        SwatchStrip(chosen?.swatches.orEmpty())
+                    }
                 }
                 Account(session, state, drawing, frame, moving, review != null, Modifier.weight(1f))
             }

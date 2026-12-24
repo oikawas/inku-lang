@@ -12,7 +12,7 @@ The reference implementation currently includes:
 
 - FastAPI backend (SQLite migration registry v10)
 - SvelteKit frontend (fullscreen Library, CodeMirror 6 DDL editor, experimental 3D viewer)
-- native Android app (Kotlin + Jetpack Compose, Room schema v18)
+- native Android app (Kotlin + Jetpack Compose, Room schema v20)
 - native Apple apps (macOS / iPadOS / iOS, SwiftUI, GRDB schema v13)
 - authenticated users, single-user mode, permission groups (`admins`, `leaders`, `users`), admin/leader account management, and signed-in profile editing
 - DB file size display and WAL-safe SQLite backup settings
@@ -27,11 +27,11 @@ The reference implementation currently includes:
 - two progress mascots (`Incu` / `Yuragi`) chosen in settings and shared by single drawing, DDL replay, batch, and demo
 - shared Rust core (11 crates: `inku-app-logic`, `inku-pipeline`, `inku-ddl`, `inku-score`, `inku-render`, `inku-svg-raster`, `inku-display`, and host bindings) owning typed DDL compilation (Saijiki v4), generic Macro expansion, compact Scores (0.10–0.24), Render Engine 104, and Skia screen display (including `inku-display-gpu` for zoomed windows on Apple silicon macOS)
 
-The Android app is a Kotlin + Jetpack Compose native package with Room/SQLite (schema v18) as its local data layer. It is a single-user application package rather than a multi-user server client. The shared Rust core is the source of truth for DDL interpretation, Score resolution, SVG rendering, render hashes, shipping defaults, and saved-work rules; Server, Web, Android, and Apple all call the same core.
+The Android app is a Kotlin + Jetpack Compose native package with Room/SQLite (schema v20) as its local data layer. It is a single-user application package rather than a multi-user server client. The shared Rust core is the source of truth for DDL interpretation, Score resolution, SVG rendering, render hashes, shipping defaults, and saved-work rules; Server, Web, Android, and Apple all call the same core.
 
 Android local LLM support uses LiteRT-LM with Gemma 4 E2B as the on-device model (Gemma 4 E4B ran short of memory on Pixel 9 and was withdrawn on 2026-09-26). On-device Gemma models support **"With a plan" only** and skip composition reading. Model license acceptance, download state, re-download, checksum validation, and file paths live in Room. The LiteRT-LM GPU backend is required; CPU fallback is not part of Android behavior.
 
-Android simplifies model selection to one drawing model while keeping server-compatible `stage1_model` and `stage2_model` fields in settings, JSON, and history records. It offers mobile drawing controls (pinch zoom, pan, left/right swipe, double-tap presentation mode), a three-column thumbnail and list history view (trash, restore, permanent delete, bulk selection), launching the image tab from the standard camera, the experimental 3D viewer, work backups, and bundled `Nature.leaves` (including temporary plugin resolution when loading DDL files). SVG export covers all four profiles (display, editable, compat, live), and PNG export uses `1080px` and `2160px` defaults (Android caps height at 2160px with no `4320px`) through the platform share sheet. As a single-user device app it does not include Server user management, DB administration, permanent plugin administration, or server logs.
+Android simplifies model selection to one drawing model while keeping server-compatible `stage1_model` and `stage2_model` fields in settings, JSON, and history records. Its screens are a two-column library that stacks the works of one series, Create (from words or a photo), the drawing in progress, the work, instructions and saijiki pages, refinement that branches from any picture of a series, an exhibit with music, the trash, and settings. Sharing a work opens the platform share sheet, and all works can be exported and imported as a work pack. Editing instructions, SVG export, the 3D viewer, and batches are not shown on the phone screens. As a single-user device app it does not include Server user management, DB administration, permanent plugin administration, or server logs.
 
 Android versioning is independent of the web build number: `android/VERSION` is the canonical source for `versionName` and `android/BUILD_NUMBER` for `versionCode` (starting historically at `1.48.0-android.1` and `148001` in the v1.48 generation; current values follow `android/VERSION`). See [ANDROID_SPEC](../../android/ANDROID_SPEC.md) for details.
 

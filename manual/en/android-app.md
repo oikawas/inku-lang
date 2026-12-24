@@ -25,7 +25,7 @@ What you typed stays when you close the window, and also after a stop or a failu
 
 ## Watch it being drawn
 
-The page moves through **Words → Phrases → Instructions → Picture**. When you draw from a photo, the photo takes the place of the words. Below are the current step, the elapsed time, and what each step decided. When the color catalog is chosen automatically from the words or the photo, its color bar appears as soon as it is chosen.
+The page moves through **Words → Phrases → Instructions → Picture**. When you draw from a photo, the photo takes the place of the words. Below are the current step, the elapsed time, and what each step decided. When the color catalog is chosen automatically from the words or the photo, its name and color bar appear as soon as it is chosen.
 
 - Tap **Stop** to stop drawing.
 - Drawing continues if you go back. Tap the band at the bottom of the screen to return to this page.

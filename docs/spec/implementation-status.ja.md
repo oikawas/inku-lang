@@ -8,7 +8,7 @@
 
 - FastAPI のバックエンド（SQLite マイグレーションレジストリ v10）
 - SvelteKit のフロントエンド（全画面ライブラリ、CodeMirror 6 ベースの DDL エディタ、実験的 3D ビューア）
-- ネイティブ Android アプリ（Kotlin + Jetpack Compose、Room スキーマ v18）
+- ネイティブ Android アプリ（Kotlin + Jetpack Compose、Room スキーマ v20）
 - ネイティブ Apple アプリ（macOS / iPadOS / iOS、SwiftUI、GRDB スキーマ v13）
 - 認証済みユーザー、シングルユーザーモード、権限グループ（`admins`・`leaders`・`users`）、管理者・リーダーによるユーザー管理、本人プロフィール編集
 - DB ファイルサイズの表示と SQLite の WAL 安全バックアップ設定
@@ -23,11 +23,11 @@
 - 設定で選ぶ 2 体（`Incu` / `Yuragi`）の進捗マスコット（単一描画・DDL 再演・バッチ・デモで共有）
 - 共有 Rust コア（11 クレート、`inku-app-logic` / `inku-pipeline` / `inku-ddl` / `inku-score` / `inku-render` / `inku-svg-raster` / `inku-display` 等）による型付き DDL コンパイル（歳時記 v4）、汎用 Macro 展開、compact Score（0.10〜0.24）、Render Engine 104、Skia 画面表示（macOS Apple silicon 拡大窓の `inku-display-gpu` を含む）
 
-Android アプリは Kotlin + Jetpack Compose のネイティブパッケージで、ローカルのデータ層に Room/SQLite（スキーマ v18）を使う。**多利用者のサーバークライアントではなく、単一利用者のアプリケーションパッケージである。** DDL の解釈・Score の解決・SVG の描画・render hash・既定値と保存作品規則は**共有 Rust core が正本**であり、サーバー・Web・Android・Apple は同じコアを呼ぶ。
+Android アプリは Kotlin + Jetpack Compose のネイティブパッケージで、ローカルのデータ層に Room/SQLite（スキーマ v20）を使う。**多利用者のサーバークライアントではなく、単一利用者のアプリケーションパッケージである。** DDL の解釈・Score の解決・SVG の描画・render hash・既定値と保存作品規則は**共有 Rust core が正本**であり、サーバー・Web・Android・Apple は同じコアを呼ぶ。
 
 Android のローカル LLM 対応は LiteRT-LM を使い、端末内のモデルを Gemma 4 E2B とする（Gemma 4 E4B は Pixel 9 でメモリが足りず 2026-09-26 に外した）。端末内の Gemma モデルは**「型で描く」専用**であり、構図の読みは省略する。モデルのライセンス同意・ダウンロード状態・再ダウンロード・チェックサム検証・モデルファイルのパスは Room に保存する。**LiteRT-LM の GPU バックエンドが必須で、CPU フォールバックは Android の挙動に含まれない。**
 
-Android はモデル選択を共通の描画モデル 1 つへ単純化しつつ、設定・JSON・履歴レコードではサーバー互換の `stage1_model` / `stage2_model` フィールドを保つ。画面操作（ピンチズーム・パン・左右スワイプ・ダブルタップの鑑賞モード）、3 列サムネイルとリスト表示の履歴（ごみ箱・復元・完全削除・一括選択）、標準カメラからの画像タブ起動、実験的 3D ビューア、作品バックアップ、同梱 `Nature.leaves`（DDL ファイル読込時の一時プラグイン定義解決を含む）を備える。SVG 書き出しは 4 プロファイル（display・editable・compat・live）、PNG 書き出しは `1080px`・`2160px`（Android は高さ 2160px まで、`4320px` は持たない）で、プラットフォームの共有シートを開く。単一利用者の端末アプリであり、サーバーのユーザー管理・DB 管理・常駐プラグイン管理・サーバーログの操作は持たない。
+Android はモデル選択を共通の描画モデル 1 つへ単純化しつつ、設定・JSON・履歴レコードではサーバー互換の `stage1_model` / `stage2_model` フィールドを保つ。画面は、同じ系列の作品を 1 枚に重ねる 2 列の一覧、言葉か写真から描く「作る」、描かれる様子、作品・指示書・歳時記の頁、系列の絵から枝分かれさせる推敲、曲を流す展示、ごみ箱と設定で成る。作品の共有はプラットフォームの共有シートを開き、全作品は作品パックで書き出し・取り込みができる。指示書の編集・SVG の書き出し・3D ビューア・バッチは、携帯の画面に出さない。単一利用者の端末アプリであり、サーバーのユーザー管理・DB 管理・常駐プラグイン管理・サーバーログの操作は持たない。
 
 **Android の版数は Web の Build 番号から独立している。** `android/VERSION` が `versionName`、`android/BUILD_NUMBER` が `versionCode` の正本である（歴史的起点となった v1.48 世代では `1.48.0-android.1` と `148001` から始まり、現行は `android/VERSION` に従う）。詳細は [ANDROID_SPEC](../../android/ANDROID_SPEC.ja.md) を参照。
 

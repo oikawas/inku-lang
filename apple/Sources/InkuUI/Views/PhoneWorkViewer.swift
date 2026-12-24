@@ -45,7 +45,6 @@ struct PhoneWorkViewer: View {
     /// The creation tabs' "系譜 最大-今", read for the work on view.
     @State private var lineageDepth: (nodeID: String, depth: LineageDepth)?
     @State private var instructionsShown = false
-    @Environment(\.inkuTextScale) private var textScale
     @Environment(WorkspaceUIState.self) private var workspace: WorkspaceUIState?
     private var display: DisplaySettings { model.display }
     private var starred: Bool { starOverride ?? model.library.works.first(where: { $0.id == work.id })?.starred ?? work.starred }
@@ -110,8 +109,8 @@ struct PhoneWorkViewer: View {
         .onPreferenceChange(PhoneViewerBottomHeight.self) { if $0 > 0 { bottomHeight = $0 } }
         .onChange(of: work.id) { _, _ in viewport = CanvasViewport(); threeDimensional = false; starOverride = nil }
         .onAppear { overlayVisible = initialControls }
-        .sheet(isPresented: $instructionsShown) {
-            PhoneWorkInstructions(model: model, work: work).environment(model.display).inkuPhoneFrontText(true, textScale: textScale)
+        .inkuPhoneCover(isPresented: $instructionsShown) {
+            PhoneInstructionsView(model: model, work: work, onClose: { instructionsShown = false })
         }
         .task(id: work.id) { await model.loadWorkActionState(work) }
         .task(id: LineageDepthKey(nodeID: work.lineageNodeID, revision: model.library.mutationRevision(for: work.id))) {
@@ -238,9 +237,9 @@ struct PhoneWorkViewer: View {
     }
 }
 
-/// The viewer's instructions (2026-12-09 A2): the work's saved DDL in full, monospaced and coloured as in the DDL
-/// editor, selectable, with a bar above it whose button copies all of it. Read-only: editing stays in Create. The
-/// library's long-press menu opens the same sheet.
+/// The library's instructions sheet (2026-12-09 A2): the work's saved DDL in full, monospaced and coloured as in the DDL
+/// editor, selectable, with a bar above it whose button copies all of it. Read-only: editing stays in Create. Only the
+/// library's long-press menu opens it; the viewer opens `PhoneInstructionsView`.
 @MainActor
 struct PhoneWorkInstructions: View {
     let model: AppModel

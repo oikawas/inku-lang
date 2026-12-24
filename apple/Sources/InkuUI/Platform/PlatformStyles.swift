@@ -183,6 +183,26 @@ extension View {
         #endif
     }
 
+    /// An iPhone sheet that explains one thing: half the screen, and the whole of it for a long text.
+    @ViewBuilder
+    func inkuPhoneWordSheet() -> some View {
+        #if os(iOS)
+        presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        #else
+        self
+        #endif
+    }
+
+    /// A page over the whole iPhone screen. The Mac, which has no such page, compiles it as a sheet.
+    @ViewBuilder
+    func inkuPhoneCover<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
+        #if os(iOS)
+        fullScreenCover(isPresented: isPresented, content: content)
+        #else
+        sheet(isPresented: isPresented, content: content)
+        #endif
+    }
+
     /// A popover's contents. On an iPhone the popover becomes a sheet that stops at half and at the whole height
     /// (ios-app step 7c); elsewhere it stays a popover.
     func inkuPopoverContent() -> some View { modifier(InkuPopoverContent()) }

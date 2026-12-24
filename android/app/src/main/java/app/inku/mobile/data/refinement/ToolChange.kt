@@ -3,6 +3,7 @@ package app.inku.mobile.data.refinement
 import app.inku.mobile.pipeline.NativePipelineBridge
 import app.inku.mobile.pipeline.SharedPipelineBinding
 import java.security.SecureRandom
+import org.json.JSONArray
 import org.json.JSONObject
 
 enum class ToolChangeMode(val id: String) {
@@ -50,6 +51,18 @@ object ToolChangePlanner {
             "\"config\":${source.configJson},\"source\":${SharedSavedVariants.q(source.source)}," +
                 "\"score\":${source.scoreJson},\"mode\":${SharedSavedVariants.q(mode.id)}," +
                 "\"seed\":${java.lang.Long.toUnsignedString(seed)}", source.binding).value
+        return optionsOf(answer, source, mode)
+    }
+
+    /** Up to [count] options that give the whole work one tool, none of [excluded]; the core chooses them the same way every time. */
+    fun uniformChoice(source: ToolChangeSource, excluded: Set<String>, count: Int): List<ToolChangeOption> {
+        val answer = SharedSavedVariants.call("uniform_tool_choice",
+            "\"config\":${source.configJson},\"source\":${SharedSavedVariants.q(source.source)}," +
+                "\"score\":${source.scoreJson},\"excluded_tools\":${JSONArray(excluded.sorted())},\"count\":$count", source.binding).value
+        return optionsOf(answer, source, ToolChangeMode.Uniform)
+    }
+
+    private fun optionsOf(answer: JSONObject, source: ToolChangeSource, mode: ToolChangeMode): List<ToolChangeOption> {
         val tools = answer.getJSONArray("tool_labels").let { labels ->
             (0 until labels.length()).map { index ->
                 val label = labels.getJSONObject(index)

@@ -6,6 +6,9 @@ import java.math.BigInteger
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** The core will not make this variant of this work; any other failure is a broken call. */
+internal class SavedVariantRefused(detail: String) : IllegalArgumentException(detail)
+
 /** One byte transport for the shared saved-work variants. Scores travel as raw JSON values. */
 internal object SharedSavedVariants {
     const val SCHEMA = "inku.saved-variants.v1"
@@ -19,7 +22,7 @@ internal object SharedSavedVariants {
         if (objectValue.has("error")) throw IllegalArgumentException(objectValue.getString("error"))
         require(objectValue.optString("schema") == SCHEMA) { "saved variant schema mismatch" }
         if (objectValue.optString("outcome") == "refused") {
-            throw IllegalArgumentException(objectValue.getString("detail"))
+            throw SavedVariantRefused(objectValue.getString("detail"))
         }
         require(objectValue.optString("outcome") == "ok") { "saved variant outcome missing" }
         return Answer(raw, objectValue)

@@ -66,15 +66,15 @@ import org.junit.Test
 class PhoneRunTest {
     init { CanvasAspects.installRegistry(NativePipelineBridge.canvasRegistry()) }
 
-    private enum class Model { Draws, Proposes, Unresolved, Fails, Waits }
+    internal enum class Model { Draws, Proposes, Unresolved, Fails, Waits }
 
     /** What outlives the app: a second [Phone] over it is the app started again. */
-    private class Disk {
+    internal class Disk {
         val executions = linkedMapOf<String, ByteArray>()
         val works = linkedMapOf<String, PaintResult>()
     }
 
-    private class Phone(val disk: Disk, val scope: CoroutineScope, var model: Model = Model.Draws) : PhoneRunner, PhoneHost {
+    internal class Phone(val disk: Disk, val scope: CoroutineScope, var model: Model = Model.Draws, refiner: PhoneRefiner? = null) : PhoneRunner, PhoneHost {
         val ui = MutableStateFlow(readyState())
         val asked = mutableListOf<String>()
         val drawn = mutableListOf<PaintRequest>()
@@ -195,7 +195,8 @@ class PhoneRunTest {
         override fun toggleExhibitSound() = Unit
         override fun leaveExhibit() = Unit
 
-        val session = PhoneSession(scope, repository(), Application(), ui, MutableStateFlow(emptyList()), MutableStateFlow(emptyList()), this, this)
+        val session = PhoneSession(scope, repository(), Application(), ui, MutableStateFlow(emptyList()), MutableStateFlow(emptyList()), this, this,
+            refiner ?: RepositoryPhoneRefiner(repository()))
 
         /** What the start of the app finds waiting, by the rule of `restoreActivePipeline`. */
         suspend fun start() {

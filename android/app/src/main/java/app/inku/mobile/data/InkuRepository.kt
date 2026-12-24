@@ -43,14 +43,25 @@ import app.inku.mobile.data.model.CameraInputProvenance
 import app.inku.mobile.data.model.mergeInputProvenance
 import app.inku.mobile.data.refinement.PaintSeeds
 import app.inku.mobile.data.refinement.RefinementParent
+import app.inku.mobile.data.refinement.RefinementElement
 import app.inku.mobile.data.refinement.RefinementPlan
+import app.inku.mobile.data.refinement.RefinementPlanner
 import app.inku.mobile.data.refinement.RefinementRoute
 import app.inku.mobile.data.refinement.ColorArrangementPage
 import app.inku.mobile.data.refinement.GroundVariantPlan
 import app.inku.mobile.data.refinement.GroundVariants
 import app.inku.mobile.data.refinement.ReplayComparison
 import app.inku.mobile.data.refinement.SavedColorArrangements
+import app.inku.mobile.data.refinement.SavedVariantRefused
 import app.inku.mobile.data.refinement.SentPrompts
+import app.inku.mobile.data.refinement.SeriesColorOption
+import app.inku.mobile.data.refinement.SeriesColors
+import app.inku.mobile.data.refinement.SeriesEdge
+import app.inku.mobile.data.refinement.SeriesHistory
+import app.inku.mobile.data.refinement.SeriesLook
+import app.inku.mobile.data.refinement.SeriesOptions
+import app.inku.mobile.data.refinement.ToolChangeOption
+import app.inku.mobile.data.refinement.ToolChangePlanner
 import app.inku.mobile.data.refinement.sentPromptsFromHistoryRecord
 import app.inku.mobile.llm.DefaultModelDownloads
 import app.inku.mobile.llm.CameraDescriptionRequest
@@ -1751,6 +1762,80 @@ class InkuRepository(
             },
             historyVisibility = historyVisibility,
         )
+    }
+
+    // --- The phone's series -------------------------------------------------
+
+    /** The colors one press on [workId] draws: up to [count] not seen in its series, chosen by the core. */
+    internal suspend fun seriesColorOptions(workId: String, seriesKey: String, count: Int): SeriesOptions<SeriesColorOption> {
+        val item = savedVariantParent(workId)
+        val history = seriesHistory(item, seriesKey)
+        val colors = savedColorSnapshot(item)
+        val renderSeed = PaintSeeds.of(item).renderSeed
+        val catalogs = ColorCatalogs.all.filter { it.id !in history.catalogs }.map { SeriesColorOption.Catalog(it.id, it.renderMap) }
+        val saved = SavedColorArrangements.fromSaved(item.displaySvg, colors.colorMap, item.id)
+        val arrangements = try {
+            // Rendering an arrangement needs the seed of the saved work (`renderColorArrangementCandidate`).
+            if (renderSeed == null) emptyList() else SeriesColors.unusedArrangements(history.arrangements, saved::page)
+                .map { SeriesColorOption.Arrangement(it, colors.catalogId, saved.render(it, colors.catalogId).colorMap) }
+        } catch (_: SavedVariantRefused) {
+            emptyList()
+        }
+        val chosen = SeriesColors.choose(item.scoreJson, item.displaySvg, colors, renderSeed?.let { java.lang.Long.toUnsignedString(it) },
+            catalogs + arrangements, history.looks, count)
+        return SeriesOptions(item, chosen, tried = history.arrangements.isNotEmpty() || history.catalogs.size > 1)
+    }
+
+    internal suspend fun renderSeriesColor(item: HistoryItemEntity, option: SeriesColorOption): Pair<RefinementPlan, PaintResult> {
+        val parent = RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput))
+        return when (option) {
+            is SeriesColorOption.Catalog -> RefinementPlanner.plan(RefinementElement.Color, parent, option.catalogId)
+                .let { it to renderRefinementCandidate(parent, it) }
+            is SeriesColorOption.Arrangement -> renderColorArrangementCandidate(parent, option.index)
+        }
+    }
+
+    /** The tools one press on [workId] draws the whole work with: up to [count] that no child of it has. */
+    internal suspend fun seriesToolOptions(workId: String, seriesKey: String, count: Int): SeriesOptions<ToolChangeOption> {
+        val item = savedVariantParent(workId)
+        val used = seriesHistory(item, seriesKey).tools
+        val parent = RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput))
+        val source = pipeline.toolChangeSource(parent.ddl, parent.scoreJson, refinementRequest(parent, toolChangePlan(parent)))
+        return SeriesOptions(item, ToolChangePlanner.uniformChoice(source, used, count), tried = used.isNotEmpty())
+    }
+
+    /** Null when the core cannot verify the change. */
+    internal suspend fun renderSeriesTool(item: HistoryItemEntity, option: ToolChangeOption): Pair<RefinementPlan, PaintResult>? =
+        renderToolChangeCandidate(RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput)), option)
+
+    /** Saves [result] as it was drawn, as the next work of [parentId]'s series. A redrawn Score keeps its parent's models. */
+    internal suspend fun saveSeriesCandidate(
+        parentId: String,
+        plan: RefinementPlan,
+        result: PaintResult,
+        elapsedMs: Long,
+        stage1ModelId: String?,
+        stage2ModelId: String?,
+    ): HistoryItemEntity {
+        val parent = savedVariantParent(parentId)
+        val (stage1, stage2) = if (plan.route == RefinementRoute.RenderFromScore) retainedModels(parent) else stage1ModelId to stage2ModelId
+        return saveRefinementCandidate(result, plan, seriesNode(parent), elapsedMs, null, stage1, stage2,
+            trimDescription(parent.sourceText ?: parent.originalInput))
+    }
+
+    private fun seriesNode(item: HistoryItemEntity): String = requireNotNull(item.lineageNodeId) { "saved_work_has_no_lineage_node" }
+
+    private suspend fun seriesHistory(item: HistoryItemEntity, seriesKey: String): SeriesHistory {
+        val node = seriesNode(item)
+        // This projection carries a work's colors without its picture.
+        val looks = database.phoneLibraryDao().listedSeriesWorkIds(seriesKey).chunked(500)
+            .flatMap { database.historyDao().lockDdlOfHistories(it) }
+            .map { row ->
+                val look = SeriesLook.of(row.metadata)
+                if (look.catalogId != null) look else look.copy(catalogId = getHistoryById(row.historyId)?.renderingCatalogId)
+            }
+        val edges = database.lineageDao().getEdgesByRootId(seriesKey).map { SeriesEdge(it.derivationKind, it.parentNodeId, it.metadataJson) }
+        return SeriesHistory(looks, edges, node)
     }
 
     /**

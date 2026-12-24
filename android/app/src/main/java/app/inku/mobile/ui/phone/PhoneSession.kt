@@ -49,6 +49,7 @@ class PhoneSession internal constructor(
     trashed: StateFlow<List<HistoryListItem>>,
     private val host: PhoneHost,
     internal val runner: PhoneRunner = RepositoryPhoneRunner(repository),
+    internal val refiner: PhoneRefiner = RepositoryPhoneRefiner(repository),
 ) {
     val library = PhoneLibrary(this, works, trashed)
     val navigation = PhoneNavigation(listed = { library.listed() }, act = ::actOn)

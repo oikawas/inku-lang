@@ -8,17 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The Web settings now have fourteen pages in four groups: Viewing, Making, Connections and administration, and Extensions and details. Your settings keep their values.
-  - **Batch retry** moved to **Drawing defaults** under **Batch: descriptions**, and the source-note choices of the old image page to the same page under **Picture**. **File saving** is now **Export**, with **Clipboard** as its sixth tab. If the page you last had open has moved, its new place opens.
-  - Each page is titled with its name in the list. Settings kept only in this browser say so beside them.
-  - Choices and checkboxes are saved when you choose them. The output folder under **Other (server)** is no longer saved by leaving the field; it is saved once, when you press **Save**.
-  - On/off settings are checkboxes and numbers have − and + buttons. The "i" notes open from the keyboard, even with tooltips hidden.
-  - Opening **Unread words** no longer sends a save that the server refuses.
-- Web: Drawing from a picture, a picture folder and the demo now keep the work you had open on the canvas until their first picture comes. If they stop or fail without one, that work and its instructions come back, and the reason stays.
-- Web: Failed actions are now shown. When an answer to a proposed DDL completion, or cancelling an interrupted operation, does not go through, the reason appears beside the button and you can press it again. You are also told when a star, a revision mark or group sharing could not be saved.
-- Web: Unsaved writing is no longer lost when your session ends. Sign in again as the same user and the description, instructions, title, chosen picture and the rest come back with the work they belonged to. Nothing is kept when another user signs in or when you sign out yourself, and reloading the page discards it.
-- Web: After "Start a new root", drawing from "Instructions before review" now makes a new work instead of a child of the original.
-- Web: You are now told when dark or light mode, tooltips, the download folder, the caption display or automatic titles could not be saved. Copy buttons also say when nothing was copied.
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.
@@ -1183,6 +1172,20 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.659 (2026-12-24 / Build 1751)
+
+- The Web settings now have fourteen pages in four groups: Viewing, Making, Connections and administration, and Extensions and details. Your settings keep their values.
+  - **Batch retry** moved to **Drawing defaults** under **Batch: descriptions**, and the source-note choices of the old image page to the same page under **Picture**. **File saving** is now **Export**, with **Clipboard** as its sixth tab. If the page you last had open has moved, its new place opens.
+  - Each page is titled with its name in the list. Settings kept only in this browser say so beside them.
+  - Choices and checkboxes are saved when you choose them. The output folder under **Other (server)** is no longer saved by leaving the field; it is saved once, when you press **Save**.
+  - On/off settings are checkboxes and numbers have − and + buttons. The "i" notes open from the keyboard, even with tooltips hidden.
+  - Opening **Unread words** no longer sends a save that the server refuses.
+- Web: Drawing from a picture, a picture folder and the demo now keep the work you had open on the canvas until their first picture comes. If they stop or fail without one, that work and its instructions come back, and the reason stays.
+- Web: Failed actions are now shown. When an answer to a proposed DDL completion, or cancelling an interrupted operation, does not go through, the reason appears beside the button and you can press it again. You are also told when a star, a revision mark or group sharing could not be saved.
+- Web: Unsaved writing is no longer lost when your session ends. Sign in again as the same user and the description, instructions, title, chosen picture and the rest come back with the work they belonged to. Nothing is kept when another user signs in or when you sign out yourself, and reloading the page discards it.
+- Web: After "Start a new root", drawing from "Instructions before review" now makes a new work instead of a child of the original.
+- Web: You are now told when dark or light mode, tooltips, the download folder, the caption display or automatic titles could not be saved. Copy buttons also say when nothing was copied.
 
 ## v2.15.658 (2026-12-24 / Build 1750)
 

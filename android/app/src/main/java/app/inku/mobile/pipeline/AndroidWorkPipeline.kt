@@ -72,6 +72,8 @@ class AndroidWorkPipeline(
     private val readSvgLimitBytes: suspend () -> Long = { SvgOutputLimit.DEFAULT_BYTES },
     /** The review drawing's PNG at exactly that size, or null (`draw_image_review`). */
     private val imageReviewPng: (svg: String, width: Int, height: Int) -> ByteArray? = ::reviewDrawingPng,
+    /** Told what a run has read and written after each of its steps ([DrawingMaterial]). */
+    private val onDrawingMaterial: ((DrawingMaterial) -> Unit)? = null,
 ) {
     private val configBuilder = SharedPipelineConfigBuilder(binding)
     /** Why the last attempt of each action failed, until the host records it. */
@@ -116,6 +118,15 @@ class AndroidWorkPipeline(
                 // A refinement candidate is not a work until the author keeps it.
                 if (resultOptions?.optBoolean("save_history", true) == false || resultOptions?.has("placement_indices") == true) return
                 saveSafePerformance(project(view, safePerformance = true))
+            }
+        },
+        onSnapshot = onDrawingMaterial?.let { told ->
+            { snapshot, sketch, hostContextJson, drawn ->
+                // A refinement candidate has no drawing page.
+                if (JSONObject(hostContextJson).optJSONObject("result_options")?.optBoolean("save_history", true) != false) {
+                    val request = if (drawn) null else runCatching { assemblyRequest(snapshot, hostContextJson) }.getOrNull()
+                    told(drawingMaterialOf(snapshot, sketch, request))
+                }
             }
         },
     )
@@ -218,6 +229,46 @@ class AndroidWorkPipeline(
                 runCatching { images.release(JSONObject(host.snapshotJson(OWNER_ID, id)).optJSONObject("image_ddl")) }
             }
         }
+    }
+
+    /** The delivered Score as it will be put together, or null when one line draws it all. */
+    private fun assemblyRequest(snapshot: JSONObject, hostContextJson: String): String? {
+        if (snapshot.optJSONObject("phase")?.optString("tag") != "score_ready" || (scoreInstructions(snapshot) ?: 0) < 2) return null
+        val context = JSONObject(hostContextJson)
+        val host = context.requiredObject("host_options")
+        val delivery = snapshot.requiredObject("delivery")
+        val render = configBuilder.renderCommand(context.requiredObject("color_maps").stringMaps(),
+            delivery.requiredObject("compiler_options"), host.optionalUnsignedLong("render_seed"), host.optBoolean("wild", false))
+        return lineAnimationRequest(snapshot.requiredObject("document"), snapshot.requiredObject("config"),
+            JSONObject(render.optionsJson), JSONObject(render.clipJson), delivery.requiredObject("score"), savedSvg = "")
+    }
+
+    /** What the core reads of a work's row to draw it again. */
+    private fun savedDrawingFacts(item: HistoryItemEntity): JSONObject {
+        val metadata = JSONObject(item.renderMetadataJson)
+        return JSONObject().put("render_seed", item.renderSeed)
+            .put("composition_seed", item.compositionSeed).put("render_wild", item.renderWild)
+            .put("catalog_id", item.colorCatalogId).put("render_canvas_aspect", item.canvasAspect)
+            .put("render_color_catalog_id", metadata.opt("render_color_catalog_id"))
+            .put("render_canvas_aspect_id", metadata.opt("render_canvas_aspect_id"))
+            .put("render_color_map", metadata.optJSONObject("render_color_map"))
+    }
+
+    /**
+     * The same request for a saved work, from its own records (▶). Null for a
+     * work whose context cannot say how it was drawn.
+     */
+    internal fun savedAssemblyRequest(work: HistoryItemEntity, forkContextJson: String): String? {
+        val score = JSONObject(work.scoreJson)
+        if ((score.optJSONArray("instructions")?.length() ?: 0) < 2) return null
+        val inherit = savedWork(JSONObject().put("action", "read").put("bytes", forkContextJson).put("derivation_kind", "ddl_edit")
+            .put("history", savedDrawingFacts(work))).optJSONObject("inherit") ?: return null
+        val config = inherit.optJSONObject("config") ?: return null
+        val options = inherit.optJSONObject("render_options") ?: return null
+        val context = JSONObject(forkContextJson)
+        val document = context.optJSONObject("document") ?: return null
+        val clip = context.optJSONObject("render")?.optJSONObject("clip") ?: return null
+        return lineAnimationRequest(document, config, options, clip, score, work.displaySvg)
     }
 
     /**
@@ -662,14 +713,7 @@ class AndroidWorkPipeline(
             .put("error_policy", compiler.requiredString("error_policy"))
         val source = request.parentHistoryId?.let { readHistory(it) }
         val input = if (source?.forkContextJson != null) {
-            val item = source.history
-            val metadata = JSONObject(item.renderMetadataJson)
-            val history = JSONObject().put("score", score).put("render_seed", item.renderSeed)
-                .put("composition_seed", item.compositionSeed).put("render_wild", item.renderWild)
-                .put("catalog_id", item.colorCatalogId).put("render_canvas_aspect", item.canvasAspect)
-                .put("render_color_catalog_id", metadata.opt("render_color_catalog_id"))
-                .put("render_canvas_aspect_id", metadata.opt("render_canvas_aspect_id"))
-                .put("render_color_map", metadata.optJSONObject("render_color_map"))
+            val history = savedDrawingFacts(source.history).put("score", score)
             val overrides = JSONObject().put("svg_profile", svgProfile)
                 .put("render_seed", java.lang.Long.toUnsignedString(renderSeed))
                 .put("wild", request.renderWild == true)

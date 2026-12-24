@@ -48,6 +48,7 @@ class PhoneSession internal constructor(
     works: StateFlow<List<HistoryListItem>>,
     trashed: StateFlow<List<HistoryListItem>>,
     private val host: PhoneHost,
+    internal val runner: PhoneRunner = RepositoryPhoneRunner(repository),
 ) {
     val library = PhoneLibrary(this, works, trashed)
     val navigation = PhoneNavigation(listed = { library.listed() }, act = ::actOn)
@@ -97,8 +98,9 @@ class PhoneSession internal constructor(
     /** The band, a notification and the review name a work by its id. */
     fun openWork(workId: String) {
         scope.launch {
-            val entry = library.entryOf(workId) ?: return@launch
+            // Gone or in the trash: the band has nothing to offer either.
             drawing.opened(workId)
+            val entry = library.entryOf(workId) ?: return@launch
             navigation.showWork(entry)
         }
     }
@@ -106,7 +108,7 @@ class PhoneSession internal constructor(
     private fun actOn(band: PhoneRunBand) {
         when (band) {
             is PhoneRunBand.Completed -> openWork(band.workId)
-            is PhoneRunBand.Failed -> if (band.photo) drawing.retry()
+            is PhoneRunBand.Failed -> if (band.photo) drawing.drawUndrawnPhoto() else drawing.retry()
             else -> Unit
         }
     }

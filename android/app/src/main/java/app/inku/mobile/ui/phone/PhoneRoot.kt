@@ -44,6 +44,7 @@ internal fun PhoneRoot(state: InkuUiState, viewModel: InkuViewModel) {
     LaunchedEffect(haptics) { if (haptics > 0) feedback.performHapticFeedback(HapticFeedbackType.LongPress) }
     PendingWork(session)
     PhoneWorkPackIntake(session, state, viewModel)
+    PhoneNotificationQuestion(session, route)
 
     // A page of the settings is inside the settings: back goes to their list first.
     val insideSettings = route is PhoneRoute.Settings && state.settingsPane != SettingsPane.Home

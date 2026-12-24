@@ -163,6 +163,10 @@ class InkuRepository(
      */
     val providerAttempt: StateFlow<ProviderAttempt?> = providerAttemptState.asStateFlow()
 
+    private val drawingMaterialState = MutableStateFlow<app.inku.mobile.pipeline.DrawingMaterial?>(null)
+    /** What the latest run has read and written; it stays after the run ends. */
+    val drawingMaterial: StateFlow<app.inku.mobile.pipeline.DrawingMaterial?> = drawingMaterialState.asStateFlow()
+
     private val pipeline by lazy {
         AndroidWorkPipeline(
             binding = NativePipelineBridge,
@@ -196,6 +200,7 @@ class InkuRepository(
                     currentCoroutineContext()[PerformanceSaveObserver]?.onSaved?.invoke()
                 }
             },
+            onDrawingMaterial = { told -> drawingMaterialState.update { told.after(it) } },
         )
     }
     private val modelDownloader = LocalModelDownloader(context.applicationContext, database.modelAssetDao())
@@ -442,11 +447,14 @@ class InkuRepository(
         if (view.phaseTag == "completed") {
             java.util.UUID.nameUUIDFromBytes("pipeline:${view.executionId}:${view.sequence}".encodeToByteArray()).toString()
         } else {
-            // A drawing saved before its holes were completed, or when its run
-            // stopped: one work per revision, as the server keys it, so the
-            // same drawing saved again (a failure after it, a restore) is found.
-            java.util.UUID.nameUUIDFromBytes("pipeline-safe:${view.executionId}:${view.revision}".encodeToByteArray()).toString()
+            safePerformanceId(view)
         }
+
+    // A drawing saved before its holes were completed, or when its run
+    // stopped: one work per revision, as the server keys it, so the
+    // same drawing saved again (a failure after it, a restore) is found.
+    private fun safePerformanceId(view: PipelineView): String =
+        java.util.UUID.nameUUIDFromBytes("pipeline-safe:${view.executionId}:${view.revision}".encodeToByteArray()).toString()
 
     private val safePerformances = java.util.concurrent.ConcurrentHashMap<String, HistoryItemEntity>()
 
@@ -457,6 +465,33 @@ class InkuRepository(
         pipeline.declinePatch(executionId, proposalDigest)
 
     suspend fun cancelPipeline(executionId: String): PipelineView = pipeline.cancel(executionId)
+
+    suspend fun pipelineView(executionId: String): PipelineView = pipeline.view(executionId)
+
+    /** The work [view]'s run has saved, also after the app was started again; null for one in the trash. */
+    suspend fun savedPerformanceOf(view: PipelineView): HistoryItemEntity? =
+        (database.historyDao().getById(pipelineHistoryId(view))
+            ?: safePerformance(view.executionId)?.let { database.historyDao().getById(it.id) }
+            ?: database.historyDao().getById(safePerformanceId(view)))?.takeUnless { it.trashed }
+
+    /**
+     * Ends a run for good, so that [restoreActivePipeline] does not bring it
+     * back. A cancel does nothing to a run that has drawn; when its work was
+     * not saved, the draft goes instead.
+     */
+    suspend fun endPipeline(executionId: String): PipelineView {
+        val view = pipeline.cancel(executionId)
+        if ((view.phaseTag == "completed" && savedPerformanceOf(view) == null) || view.phaseReason == "svg_output_too_large") discardUnlinkedDraft(view)
+        return view
+    }
+
+    /** What a saved work recorded of its drawing; null for one without records. */
+    suspend fun savedDrawingContext(historyId: String): JSONObject? = savedContextOf(historyId)
+
+    /** The [app.inku.mobile.pipeline.lineAnimationRequest] of a saved work; null when it cannot be put together. */
+    internal suspend fun savedAssemblyRequest(work: HistoryItemEntity): String? = withContext(Dispatchers.Default) {
+        runCatching { readManagedHistory(AndroidWorkPipeline.OWNER_ID, work.id)?.forkContextJson?.let { pipeline.savedAssemblyRequest(work, it) } }.getOrNull()
+    }
 
     suspend fun approvePipelinePatch(
         executionId: String,

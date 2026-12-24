@@ -96,7 +96,8 @@ internal object DrawingNotificationHelper {
     private const val CHANNEL_ID = "inku_drawing_complete"
     private const val NOTIFICATION_ID = 4101
 
-    fun notifyDrawingCompleted(context: Context, title: String, body: String) {
+    /** With [workId], a press opens that work and each work keeps its own notification. */
+    fun notifyDrawingCompleted(context: Context, title: String, body: String, workId: String? = null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
@@ -114,10 +115,12 @@ internal object DrawingNotificationHelper {
             }
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                workId?.let { putExtra(MainActivity.EXTRA_WORK_ID, it) }
             }
             val pendingIntent = PendingIntent.getActivity(
                 context,
-                0,
+                // An intent's extras do not tell two pending intents apart.
+                workId?.hashCode() ?: 0,
                 launchIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -128,7 +131,7 @@ internal object DrawingNotificationHelper {
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            NotificationManagerCompat.from(context).notify(workId, NOTIFICATION_ID, notification)
         }
     }
 }

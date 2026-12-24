@@ -39,6 +39,8 @@ class SharedPipelineHost(
     private val images: PipelineImageStore? = null,
     /** Draws a written DDL beside its image (`draw_image_review`); null answers undrawn. */
     private val imageReview: ImageReviewPort? = null,
+    /** Told what the run has made after each step, with the core's sketch; null for a host that shows none of it. */
+    private val onSnapshot: ((snapshot: JSONObject, sketch: String?, hostContextJson: String, drawn: Boolean) -> Unit)? = null,
 ) {
     private val sessions = mutableMapOf<String, Session>()
     private val progressTrackers = java.util.concurrent.ConcurrentHashMap<String, ProgressTracker>()
@@ -735,6 +737,12 @@ class SharedPipelineHost(
         }
             .onFailure { tracker.unavailable() }
         runCatching { onRunProgress(id, tracker.value()) }
+        if (refresh) onSnapshot?.let { told ->
+            runCatching {
+                val sketch = PipelineSketchResult.from(projection(session).first.getJSONObject("view").optJSONObject("sketch"))
+                told(session.snapshot(), sketch.text, session.hostContextJson, session.renderedJson != null)
+            }
+        }
     }
 
     private suspend fun advanceLocked(session: Session, payload: JSONObject) {

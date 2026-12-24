@@ -224,7 +224,7 @@ class SharedPipelineConfigBuilder(
         return config.copy(configJson = json.toString())
     }
 
-    private fun renderCommand(
+    internal fun renderCommand(
         renderColorMaps: Map<String, Map<String, String>>,
         compiler: JSONObject,
         renderSeed: Long?,

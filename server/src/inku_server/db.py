@@ -2102,6 +2102,13 @@ def can_read_history_item(user_id: str, item_id: str, *, actor: dict | None = No
     ).can_read_item(user_id, item_id, **({"actor": actor} if actor is not None else {}))
 
 
+def can_read_history_listing_picture(user_id: str, item_id: str, *, actor: dict | None = None) -> bool:
+    """Decide access to a live or trash listing picture without loading the work."""
+    return _history.HistoryItemReader(
+        SessionLocal, _actor_of, _rows_to_dicts_with_lineage,
+    ).can_read_listing_picture(user_id, item_id, **({"actor": actor} if actor is not None else {}))
+
+
 def trash_items(user_id: str, ids: list[str]) -> int:
     return _history.HistoryTrashStateWriter(SessionLocal, _actor_of).trash_items(user_id, ids)
 

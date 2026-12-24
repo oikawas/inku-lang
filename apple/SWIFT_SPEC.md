@@ -446,7 +446,7 @@ The 3D viewer on macOS, iPhone, and iPad opens in Solids on first use. It saves 
 
 ## 2026-11-17 Saijiki v4 and DB v10
 
-On iPhone and iPad, Saijiki explains how to tap a word to see its example. If an instruction draft is open, the same tap inserts a word that can be inserted. In the iPhone instruction editor, insertion does not take focus and the illustration and explanation stay above the list. The preview grows from its original minimum height to show the example, scrolling its content only when it exceeds twice that height. The illustration size and the height before selection stay the same.
+On iPhone and iPad, Saijiki explains how to tap a word to see its example. If an instruction draft is open, the same tap inserts a word that can be inserted. In the iPhone instruction editor, insertion does not take focus and the illustration and explanation stay above the list. The preview grows from its original minimum height to show the example, scrolling its content only when it exceeds 2.5 times that height. The illustration size and the height before selection stay the same.
 
 The Saijiki window and description editor read bundle order, labels and category order from the shared asset and show categories under their bundles. The asset's `relations_bundle` places relations (currently `where`); an unknown bundle is refused. Aspect ratio is last in the `ground` category. A word's asset `description` takes precedence over the Web preview effect, which remains the fallback. Plugin words come last.
 

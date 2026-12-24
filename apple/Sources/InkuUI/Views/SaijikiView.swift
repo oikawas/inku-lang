@@ -14,6 +14,7 @@ public struct SaijikiView: View {
     enum PhoneInlinePart { case header, words }
     private let phonePart: PhoneInlinePart?
     @ScaledMetric(relativeTo: .body) private var phonePreviewHeight: CGFloat = 108
+    static let phonePreviewHeightLimit: CGFloat = 2.5
 
     public init(model: AppModel, onInsertWord: ((String) -> Void)? = nil, wordLanguage: String? = nil, inline: Bool = false,
                 onClose: (() -> Void)? = nil) {
@@ -84,7 +85,7 @@ public struct SaijikiView: View {
                 Text(previewPlaceholder).inkuFont(13).foregroundStyle(.secondary)
             }
         }
-        .padding(12).frame(maxWidth: .infinity, minHeight: height, maxHeight: selection == nil ? height : height * 2, alignment: .topLeading)
+        .padding(12).frame(maxWidth: .infinity, minHeight: height, maxHeight: selection == nil ? height : height * Self.phonePreviewHeightLimit, alignment: .topLeading)
         .background(.quaternary.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
     }

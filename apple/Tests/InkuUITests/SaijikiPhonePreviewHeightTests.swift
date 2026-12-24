@@ -11,9 +11,9 @@ import SwiftUI
         let content = SaijikiPhonePreviewTextContainer {
             Text(String(repeating: "A very long reference note. ", count: 100))
                 .fixedSize(horizontal: false, vertical: true)
-        }.frame(width: 200, height: 192)
+        }.frame(width: 200, height: 246)
         let host = NSHostingView(rootView: content)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 192),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 246),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
         host.layoutSubtreeIfNeeded()
@@ -60,18 +60,26 @@ import SwiftUI
                 let placeholder = try renderedHeight(view, width: 353)
                 let headerChrome = placeholder - minimum
                 var over: [String] = []
+                var highest: (String, CGFloat) = ("", 0)
                 for word in words {
                     let selected = SaijikiView.Selection.builtin(word.id)
                     pick.selection = selected
                     let actual = try renderedHeight(view, width: 353) - headerChrome
                     let natural = max(minimum, try renderedHeight(view.phonePreviewText(for: selected), width: textWidth) + 24)
+                    if natural > highest.1 { highest = (word.id, natural) }
+                    if language == "en" && natural > minimum * 2 {
+                        print("PHONE_PREVIEW_MEASURE \(factor) \(word.id) \(natural) \(natural / 108) \(natural / minimum)")
+                    }
                     XCTAssertGreaterThanOrEqual(actual + 2, minimum, word.id)
-                    XCTAssertLessThanOrEqual(actual, minimum * 2 + 2, word.id)
-                    XCTAssertEqual(actual, min(natural, minimum * 2), accuracy: 3, "\(language) \(factor) \(word.id)")
-                    if natural > minimum * 2 + 2 { over.append(word.id) }
+                    let maximum = minimum * SaijikiView.phonePreviewHeightLimit
+                    XCTAssertLessThanOrEqual(actual, maximum + 2, word.id)
+                    XCTAssertLessThanOrEqual(natural, maximum, "\(language) \(factor) \(word.id)")
+                    XCTAssertEqual(actual, min(natural, maximum), accuracy: 3, "\(language) \(factor) \(word.id)")
+                    if natural > maximum { over.append(word.id) }
                     else { XCTAssertGreaterThanOrEqual(actual + 2, natural, "\(language) \(factor) \(word.id)") }
                 }
                 print("PHONE_PREVIEW_OVER_LIMIT \(language) \(factor): \(over.joined(separator: ", "))")
+                print("PHONE_PREVIEW_MAX \(language) \(factor): \(highest.0) \(highest.1) \(highest.1 / 108) \(highest.1 / minimum)")
                 if language == "en" {
                     for name in ["circle", "hatch"] {
                         let word = try XCTUnwrap(words.first { $0.english == name })

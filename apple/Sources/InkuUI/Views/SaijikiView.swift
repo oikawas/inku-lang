@@ -11,8 +11,11 @@ public struct SaijikiView: View {
     private let onClose: (() -> Void)?
     @State private(set) var pick: SaijikiPick
     @FocusState private var focusedSelection: Selection?
-    enum PhoneInlinePart { case header, words }
+    /// `header` and `words`: the vocabulary inside the iPhone's editor. `page`: the whole screen, to read.
+    /// `word`: the sheet that explains one word.
+    enum PhoneInlinePart { case header, words, page, word }
     private let phonePart: PhoneInlinePart?
+    @State private var phoneWord: PhoneSaijikiWord?
     @ScaledMetric(relativeTo: .body) private var phonePreviewHeight: CGFloat = 108
     static let phonePreviewHeightLimit: CGFloat = 2.5
 
@@ -38,18 +41,104 @@ public struct SaijikiView: View {
         _pick = State(initialValue: pick)
     }
 
+    /// The whole iPhone screen: every word large, by category; a tap explains it.
+    init(model: AppModel, onPhoneClose: @escaping () -> Void) {
+        self.init(model: model, phonePart: .page, wordLanguage: nil, onClose: onPhoneClose)
+    }
+
+    /// The sheet that explains one word, over this page or the instructions.
+    init(model: AppModel, phoneWord: PhoneSaijikiWord) {
+        self.init(model: model, phonePart: .word, wordLanguage: phoneWord.language, onClose: nil)
+        _phoneWord = State(initialValue: phoneWord)
+    }
+
+    private init(model: AppModel, phonePart: PhoneInlinePart, wordLanguage: String?, onClose: (() -> Void)?) {
+        self.model = model
+        self.onInsertWord = nil
+        self.wordLanguage = wordLanguage
+        self.inline = false
+        self.onClose = onClose
+        self.phonePart = phonePart
+        _pick = State(initialValue: SaijikiPick())
+    }
+
     public var body: some View {
         Group {
             if let phonePart {
                 switch phonePart {
                 case .header: phoneInlineHeader
                 case .words: phoneInlineWords
+                case .page: phonePage
+                case .word: phoneWordSheet
                 }
             } else if inline { inlineBody } else { fullBody }
         }
         .onChange(of: focusedSelection) { _, value in
             if let value { pick.selection = value }
         }
+    }
+
+    private var phonePage: some View {
+        VStack(spacing: 0) {
+            PhoneReadingBar(title: model.display.localized("歳時記"), display: model.display, onClose: { onClose?() }) { EmptyView() }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 26) {
+                    ForEach(bundles.flatMap { $0.categories(in: model.saijiki) }.filter { !$0.words.isEmpty }) { category in
+                        phoneCategory(categoryName(category), token: DdlTokenClass(categoryKey: category.id),
+                                      words: category.words.map { (name($0), .builtin($0.id)) })
+                    }
+                    if !model.pluginWords.isEmpty {
+                        phoneCategory("Plugin", token: .plugin,
+                                      words: model.pluginWords.map { ($0.displayName(language: offeredLanguage), .plugin($0.id)) })
+                    }
+                }.padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 80)
+            }
+        }
+        .phoneReadingPage(model.display)
+        .sheet(item: $phoneWord) { SaijikiView(model: model, phoneWord: $0) }
+    }
+
+    private func phoneCategory(_ title: String, token: DdlTokenClass, words: [(name: String, selection: Selection)]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).inkuFont(InkuTypography.phoneReadingCaption, weight: .medium).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+            SaijikiFlowLayout(spacing: 20, lineSpacing: 2) {
+                ForEach(words, id: \.selection) { word in
+                    Button { phoneWord = PhoneSaijikiWord(selection: word.selection, language: offeredLanguage) } label: {
+                        Text(word.name).inkuFont(20).multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain).foregroundStyle(InkuEditorMark.Style.token(token).textColor)
+                }
+            }
+        }
+    }
+
+    private var phoneWordSheet: some View {
+        ScrollView {
+            if let selection = phoneWord?.selection, let preview = preview(for: selection) {
+                let category = category(of: selection)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(category.map(categoryName) ?? "Plugin").inkuFont(InkuTypography.phoneReadingCaption).foregroundStyle(.secondary)
+                    Text(preview.title).inkuFont(27)
+                        .foregroundStyle(InkuEditorMark.Style.token(category.map { DdlTokenClass(categoryKey: $0.id) } ?? .plugin).textColor)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    SaijikiPreviewView(svg: preview.svg, imageURL: preview.imageURL, imageData: preview.imageData, renderer: model.renderer)
+                        .frame(maxWidth: .infinity).frame(height: 140)
+                    phonePreviewText(for: selection, readOnly: true)
+                }.padding(.horizontal, 22).padding(.top, 28).padding(.bottom, 40)
+            }
+        }
+        .phoneReadingPage(model.display)
+        .inkuPhoneWordSheet()
+    }
+
+    private func category(of selection: Selection) -> SaijikiCategory? {
+        guard case .builtin(let id) = selection else { return nil }
+        return model.saijiki.first { $0.words.contains { $0.id == id } }
+    }
+
+    private func categoryName(_ category: SaijikiCategory) -> String {
+        uiLanguage == "ja" ? category.name : category.englishName ?? category.name
     }
 
     private var phoneInlineHeader: some View {
@@ -90,16 +179,20 @@ public struct SaijikiView: View {
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
     }
 
-    func phonePreviewText(for selection: Selection?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    /// `readOnly`: under the word sheet's own heading, larger, and without the note on inserting the word.
+    func phonePreviewText(for selection: Selection?, readOnly: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: readOnly ? 12 : 6) {
             if let preview = preview(for: selection) {
-                Text(preview.title).inkuFont(14, weight: .semibold)
-                if !preview.effect.isEmpty { Text(preview.effect).inkuFont(13).foregroundStyle(.secondary) }
+                if !readOnly { Text(preview.title).inkuFont(14, weight: .semibold) }
+                if !preview.effect.isEmpty {
+                    Text(preview.effect).inkuFont(readOnly ? InkuTypography.phoneReadingBody : 13).lineSpacing(readOnly ? 6 : 0)
+                        .foregroundStyle(readOnly ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                }
                 if !preview.example.isEmpty {
                     Text((copy?.text("saijikiPreviewExampleLabel") ?? (uiLanguage == "ja" ? "例文：" : "Example: ")) + preview.example)
-                        .inkuFont(12, design: .monospaced).foregroundStyle(.secondary)
+                        .inkuFont(readOnly ? InkuTypography.phoneReadingBody : 12, design: .monospaced).foregroundStyle(.secondary)
                 }
-                if !preview.insertable { Text(referenceOnlyHint(selection)).inkuFont(12).foregroundStyle(.secondary) }
+                if !preview.insertable, !readOnly { Text(referenceOnlyHint(selection)).inkuFont(12).foregroundStyle(.secondary) }
             }
         }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -416,7 +509,8 @@ struct SaijikiPhonePreviewTextContainer<Content: View>: View {
 
 /// Measures every chip within the available width so long qualified names wrap.
 private struct SaijikiFlowLayout: Layout {
-    private let spacing: CGFloat = 6
+    var spacing: CGFloat = 6
+    var lineSpacing: CGFloat = 6
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let naturalWidth = subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width + spacing }
@@ -438,7 +532,7 @@ private struct SaijikiFlowLayout: Layout {
         for subview in subviews {
             let ideal = subview.sizeThatFits(.unspecified)
             let size = subview.sizeThatFits(ProposedViewSize(width: min(width, ideal.width), height: nil))
-            if x > 0, x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            if x > 0, x + size.width > width { x = 0; y += rowHeight + lineSpacing; rowHeight = 0 }
             sizes.append(size); positions.append(CGPoint(x: x, y: y))
             x += size.width + spacing; rowHeight = max(rowHeight, size.height)
         }

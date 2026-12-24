@@ -13,6 +13,10 @@ private struct InkuMinimumFontSizeKey: EnvironmentKey {
 enum InkuTypography {
     /// The iPhone's 17-point body text matches the Web's 14-point base used by settings and front screens.
     static let phoneTextScale = 17.0 / 14.0
+    /// The iPhone's pages to read: 17 and 13 points as Japanese shows them. The system font draws kana and kanji at
+    /// 0.923 of its size, so both are asked for larger.
+    static let phoneReadingBody = 15.2
+    static let phoneReadingCaption = 11.6
     static func size(_ value: Double, scale: Double, minimum: Double) -> Double {
         max(value * scale, minimum)
     }

@@ -100,7 +100,7 @@ public struct SaijikiView: View {
 
     private func phoneCategory(_ title: String, token: DdlTokenClass, words: [(name: String, selection: Selection)]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).inkuFont(11, weight: .medium).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+            Text(title).inkuFont(InkuTypography.phoneReadingCaption, weight: .medium).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
             SaijikiFlowLayout(spacing: 20, lineSpacing: 2) {
                 ForEach(words, id: \.selection) { word in
                     Button { phoneWord = PhoneSaijikiWord(selection: word.selection, language: offeredLanguage) } label: {
@@ -118,7 +118,7 @@ public struct SaijikiView: View {
             if let selection = phoneWord?.selection, let preview = preview(for: selection) {
                 let category = category(of: selection)
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(category.map(categoryName) ?? "Plugin").inkuFont(11).foregroundStyle(.secondary)
+                    Text(category.map(categoryName) ?? "Plugin").inkuFont(InkuTypography.phoneReadingCaption).foregroundStyle(.secondary)
                     Text(preview.title).inkuFont(27)
                         .foregroundStyle(InkuEditorMark.Style.token(category.map { DdlTokenClass(categoryKey: $0.id) } ?? .plugin).textColor)
                         .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
@@ -185,12 +185,12 @@ public struct SaijikiView: View {
             if let preview = preview(for: selection) {
                 if !readOnly { Text(preview.title).inkuFont(14, weight: .semibold) }
                 if !preview.effect.isEmpty {
-                    Text(preview.effect).inkuFont(readOnly ? 14 : 13).lineSpacing(readOnly ? 6 : 0)
+                    Text(preview.effect).inkuFont(readOnly ? InkuTypography.phoneReadingBody : 13).lineSpacing(readOnly ? 6 : 0)
                         .foregroundStyle(readOnly ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 }
                 if !preview.example.isEmpty {
                     Text((copy?.text("saijikiPreviewExampleLabel") ?? (uiLanguage == "ja" ? "例文：" : "Example: ")) + preview.example)
-                        .inkuFont(12, design: .monospaced).foregroundStyle(.secondary)
+                        .inkuFont(readOnly ? InkuTypography.phoneReadingBody : 12, design: .monospaced).foregroundStyle(.secondary)
                 }
                 if !preview.insertable, !readOnly { Text(referenceOnlyHint(selection)).inkuFont(12).foregroundStyle(.secondary) }
             }

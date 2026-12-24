@@ -36,7 +36,7 @@ struct PhoneInstructionsView: View {
                             PhoneInstructionRow(row: row).equatable()
                                 .background(row.section == markedSection ? Color.primary.opacity(0.1) : .clear)
                         }
-                    }.padding(.bottom, 80)
+                    }.padding(.top, 14).padding(.bottom, 80)
                 }
                 .environment(\.openURL, OpenURLAction { url in
                     word = content.word(for: url)
@@ -82,20 +82,30 @@ struct PhoneInstructionsView: View {
 /// One line. It wraps to as many lines as the text size needs; nothing here has a fixed height.
 private struct PhoneInstructionRow: View, Equatable {
     let row: PhoneInstructionText.Row
+    @Environment(\.inkuTextScale) private var textScale
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var underlinesWords
     nonisolated static func == (a: Self, b: Self) -> Bool { a.row.id == b.row.id && a.row.text == b.row.text }
 
     var body: some View {
         Group {
             if row.title != nil {
-                Text(row.text).inkuFont(18, weight: .semibold, design: .serif).lineSpacing(6)
-                    .padding(.bottom, 14).accessibilityAddTraits(.isHeader)
+                Text(row.text).inkuFont(18, weight: .semibold, design: .serif).lineSpacing(5 * textScale)
+                    .padding(.bottom, 18).accessibilityAddTraits(.isHeader)
             } else {
-                Text(row.text).inkuFont(14).lineSpacing(9).padding(.bottom, 20)
+                Text(sentence).inkuFont(InkuTypography.phoneReadingBody).lineSpacing(9 * textScale).padding(.bottom, 23)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, row.startsSection ? 30 : 0).padding(.horizontal, 24)
+        .padding(.top, row.startsSection ? 20 : 0).padding(.horizontal, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Colour alone marks a word that opens; the system's "Differentiate Without Color" adds a line under it.
+    private var sentence: AttributedString {
+        guard underlinesWords else { return row.text }
+        var text = row.text
+        for run in row.text.runs where run.link != nil { text[run.range].underlineStyle = .single }
+        return text
     }
 }
 

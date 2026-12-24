@@ -172,7 +172,6 @@ struct PhoneInstructionText {
                 let index = words.firstIndex(of: word) ?? words.count
                 if index == words.count { words.append(word) }
                 run.link = URL(string: "\(Self.scheme)://\(index)")
-                run.underlineStyle = .single
             }
             text += run
             position = NSMaxRange(shown)

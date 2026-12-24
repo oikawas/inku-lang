@@ -4,10 +4,10 @@ import { test } from 'node:test';
 
 import { copyText } from './clipboardText';
 
-type Fake = { written: string[]; commanded: string[]; attached: number };
+type Fake = { written: string[]; commanded: string[]; attached: number; allowed: boolean };
 
 function install(clipboard: { writeText: (text: string) => Promise<void> } | undefined): Fake {
-	const fake: Fake = { written: [], commanded: [], attached: 0 };
+	const fake: Fake = { written: [], commanded: [], attached: 0, allowed: true };
 	let selected = '';
 	Object.defineProperty(globalThis, 'navigator', { value: { clipboard }, configurable: true });
 	Object.defineProperty(globalThis, 'document', {
@@ -18,7 +18,7 @@ function install(clipboard: { writeText: (text: string) => Promise<void> } | und
 				select() { selected = this.value; }
 			}),
 			body: { appendChild: () => { fake.attached += 1; }, removeChild: () => { fake.attached -= 1; } },
-			execCommand: (command: string) => { fake.commanded.push(`${command}:${selected}`); return true; }
+			execCommand: (command: string) => { fake.commanded.push(`${command}:${selected}`); return fake.allowed; }
 		}
 	});
 	return fake;
@@ -40,10 +40,17 @@ test('the Clipboard API is used when it answers, and the textarea way when it is
 	assert.deepEqual(refused.commanded, ['copy:work-3']);
 });
 
+test('a browser that refuses both ways is a failure, not a copy', async () => {
+	const refused = install(undefined);
+	refused.allowed = false;
+	await assert.rejects(copyText('work-4'));
+	assert.equal(refused.attached, 0);
+});
+
 test('the page, the library and the lineage panel share the one copy', () => {
 	for (const path of ['./components/HistoryManager.svelte', './components/LineagePanel.svelte', '../routes/+page.svelte']) {
 		const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-		assert.match(source, /import \{ copyText \} from '\$lib\/clipboardText';/, path);
+		assert.match(source, /import \{ CopyOutcome \} from '\$lib\/copy-outcome\.svelte';/, path);
 		assert.doesNotMatch(source, /execCommand\('copy'\)/, path);
 	}
 });

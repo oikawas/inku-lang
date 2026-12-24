@@ -3,7 +3,7 @@
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import { scheduleGroupSearch } from '$lib/features/library/group-search-delay';
 	import type { HistoryMarks } from '$lib/features/history/mutations';
-	import { copyText } from '$lib/clipboardText';
+	import { CopyOutcome } from '$lib/copy-outcome.svelte';
 	import WorkPackImport from './WorkPackImport.svelte';
 	import { selectionOrder } from '$lib/features/history/selection-order';
 	import Tooltip from './Tooltip.svelte';
@@ -262,7 +262,7 @@
 	let lineageRequestId = 0;
 	let lineageGroupController: AbortController | null = null;
 	const lineageMemberControllers = new Map<string, AbortController>();
-	let copiedHistoryId = $state<string | null>(null);
+	const idCopies = new CopyOutcome();
 	let previewItem = $state<HistoryItem | null>(null);
 	// The comment being typed in the preview, per work, until it is saved.
 	let noteDraft = $state<{ id: string; text: string } | null>(null);
@@ -363,7 +363,6 @@
 		}
 		if (!sameExportItems(selectedExportItems, next)) selectedExportItems = next;
 	});
-	let copiedHistoryIdTimer: number | null = null;
 	const lineageGroupPageSize = 8;
 	const lineageGroupTotalPages = $derived(Math.max(1, Math.ceil((lineageGroupTotal - lineageStartOffset) / lineageGroupPageSize)));
 	// The pagers print pages counted from the newest; `page` and the start offset still count from the start.
@@ -392,7 +391,7 @@
 			previewController?.abort();
 			lineageGroupController?.abort();
 			for (const controller of lineageMemberControllers.values()) controller.abort();
-			if (copiedHistoryIdTimer !== null) window.clearTimeout(copiedHistoryIdTimer);
+			idCopies.clear();
 		};
 	});
 
@@ -812,17 +811,7 @@
 		event.preventDefault();
 		const id = item.id;
 		if (!id) return;
-		try {
-			await copyText(id);
-			copiedHistoryId = id;
-			if (copiedHistoryIdTimer !== null) window.clearTimeout(copiedHistoryIdTimer);
-			copiedHistoryIdTimer = window.setTimeout(() => {
-				if (copiedHistoryId === id) copiedHistoryId = null;
-				copiedHistoryIdTimer = null;
-			}, 1200);
-		} catch {
-			copiedHistoryId = null;
-		}
+		await idCopies.copy(id, id);
 	}
 
 	function thumbnailPromptText(text: string): string {
@@ -1289,11 +1278,11 @@
 								<dt>{t().historyIdHeader}</dt>
 								<dd class="history-preview-hash">
 									<span title={previewItem.id}>{previewItem.id.slice(0, 8)}</span>
-									<Tooltip placement="top" text={copiedHistoryId === previewItem.id ? t().historyHashCopied : t().historyIdCopyTitle}>
+									<Tooltip placement="top" text={idCopies.label(previewItem.id, t().historyIdCopyTitle)}>
 										<button
 											type="button"
 											class="hash-chip hash-icon"
-											class:marked={copiedHistoryId === previewItem.id}
+											class:marked={idCopies.done === previewItem.id}
 											aria-label={t().historyIdCopyTitle}
 											onclick={(event) => previewItem && copyWorkId(previewItem, event)}
 										>#</button>
@@ -1511,8 +1500,8 @@
 									><InkuIcon name={it.for_revision ? 'btn-flag-filled' : 'btn-flag'} /></button>
 								</Tooltip>
 								{#if it.id}
-									<Tooltip placement="top" text={copiedHistoryId === it.id ? t().historyHashCopied : t().historyIdCopyTitle}>
-										<button type="button" class="hash-chip hash-icon" class:marked={copiedHistoryId === it.id} onclick={(event) => copyWorkId(it, event)} aria-label={t().historyIdCopyTitle}>#</button>
+									<Tooltip placement="top" text={idCopies.label(it.id, t().historyIdCopyTitle)}>
+										<button type="button" class="hash-chip hash-icon" class:marked={idCopies.done === it.id} onclick={(event) => copyWorkId(it, event)} aria-label={t().historyIdCopyTitle}>#</button>
 									</Tooltip>
 									{#if (it.lineage_generation ?? 0) >= 2}<span class="hash-generation" title={t().historyGenerationTitle} aria-label={t().historyGenerationTitle}>G{it.lineage_generation}</span>{/if}
 								{/if}
@@ -1582,8 +1571,8 @@
 							<td class="table-svg-size">{formatByteSize(it.svg_bytes)}</td>
 							<td>
 								{#if it.id}
-									<Tooltip placement="top" text={copiedHistoryId === it.id ? t().historyHashCopied : t().historyIdCopyTitle}>
-										<button type="button" class="hash-chip hash-icon table-hash" class:marked={copiedHistoryId === it.id} onclick={(event) => copyWorkId(it, event)} aria-label={t().historyIdCopyTitle}>#</button>
+									<Tooltip placement="top" text={idCopies.label(it.id, t().historyIdCopyTitle)}>
+										<button type="button" class="hash-chip hash-icon table-hash" class:marked={idCopies.done === it.id} onclick={(event) => copyWorkId(it, event)} aria-label={t().historyIdCopyTitle}>#</button>
 									</Tooltip>
 									{#if (it.lineage_generation ?? 0) >= 2}<span class="hash-generation table-hash-generation" title={t().historyGenerationTitle} aria-label={t().historyGenerationTitle}>G{it.lineage_generation}</span>{/if}
 								{/if}

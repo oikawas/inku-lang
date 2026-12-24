@@ -57,19 +57,18 @@ test('list, thumbnail and preview `#` buttons copy the work UUID with the canvas
 	assert.doesNotMatch(MANAGER, /function copyHash/);
 	assert.doesNotMatch(MANAGER, /render_hash \|\|/);
 	assert.equal(MANAGER.match(/aria-label=\{t\(\)\.historyIdCopyTitle\}>#<\/button>/g)?.length, 2);
-	assert.match(MANAGER, /copiedHistoryId === it\.id \? t\(\)\.historyHashCopied : t\(\)\.historyIdCopyTitle/g);
+	assert.match(MANAGER, /idCopies\.label\(it\.id, t\(\)\.historyIdCopyTitle\)/g);
 	// The preview names the work by the UUID's first eight characters, the
 	// value the copy button puts on the clipboard, not by the rh3 suffix.
 	assert.match(MANAGER, /<dt>\{t\(\)\.historyIdHeader\}<\/dt>/);
 	assert.match(MANAGER, /\{previewItem\.id\.slice\(0, 8\)\}/);
 	assert.doesNotMatch(MANAGER, /previewItem\.render_hash\.slice\(-4\)/);
-	assert.match(MANAGER, /\}, 1200\);/);
 	// The preview's copy button gives the same feedback as `#`: the tooltip
 	// switches to "Copied" and the button takes the marked colours. No native
 	// title, which would show beside the tooltip.
 	const previewHash = MANAGER.slice(MANAGER.indexOf('<dd class="history-preview-hash">'), MANAGER.indexOf('</dd>', MANAGER.indexOf('<dd class="history-preview-hash">')));
-	assert.match(previewHash, /<Tooltip placement="top" text=\{copiedHistoryId === previewItem\.id \? t\(\)\.historyHashCopied : t\(\)\.historyIdCopyTitle\}>/);
-	assert.match(previewHash, /class:marked=\{copiedHistoryId === previewItem\.id\}/);
+	assert.match(previewHash, /<Tooltip placement="top" text=\{idCopies\.label\(previewItem\.id, t\(\)\.historyIdCopyTitle\)\}>/);
+	assert.match(previewHash, /class:marked=\{idCopies\.done === previewItem\.id\}/);
 	assert.match(previewHash, /aria-label=\{t\(\)\.historyIdCopyTitle\}/);
 	assert.doesNotMatch(previewHash, /<button[^>]*\stitle=/);
 	assert.match(previewHash, /class="hash-chip hash-icon"/);
@@ -78,11 +77,11 @@ test('list, thumbnail and preview `#` buttons copy the work UUID with the canvas
 	assert.match(MANAGER, /\.manager-thumb-wrap \{[^}]*contain: layout;/);
 	assert.doesNotMatch(MANAGER, /contain: layout paint/);
 	for (const pack of [JA, EN]) {
-		assert.match(pack, /historyHashCopied:/);
+		assert.match(pack, /promptCopied:/);
 		assert.match(pack, /historyIdCopyTitle: .*UUID/);
 		assert.match(pack, /historyIdHeader: '(作品ID（UUID）|Work ID \(UUID\))'/);
 	}
-	assert.match(TYPES, /historyHashCopied: string;/);
+	assert.match(TYPES, /promptCopied: string;/);
 	assert.match(TYPES, /historyIdCopyTitle: string;/);
 });
 
@@ -90,7 +89,7 @@ test('the canvas `#` button copies the saved work UUID, and hides for an unsaved
 	const WORKSPACE = read('../features/canvas/CanvasArtworkWorkspace.svelte');
 	assert.match(WORKSPACE, /const copyableWorkId = \$derived\(unsavedRefinementPreview \? null : currentHistoryId\);/);
 	assert.match(WORKSPACE, /\{#if copyableWorkId\}/);
-	assert.match(WORKSPACE, /await onCopyWorkId\(value\);/);
+	assert.match(WORKSPACE, /await copies\.copy\(copyableWorkId, copyableWorkId\);/);
 	assert.doesNotMatch(WORKSPACE, /onCopyStatusHash|full hash/);
 });
 

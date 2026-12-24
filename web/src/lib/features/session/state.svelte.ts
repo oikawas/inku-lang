@@ -66,6 +66,10 @@ type SessionStateDeps = {
 	applyModelSettings: (actor: UserItem | null) => void;
 	afterAuthenticated: (source: 'resume' | 'login') => Promise<void>;
 	afterSignedOut: () => void;
+	/** The session ended by itself, not by the author: called while the page still holds what they wrote. */
+	/** The author's choice was not saved and is back to what it was. */
+	settingWentBack?: (setting: 'theme' | 'tooltips' | 'download-folder', cause: unknown) => void;
+	beforeExpired?: (userId: string) => void;
 	refreshUserAdministration: () => Promise<void>;
 	/** The server answers again after start-up could not reach it. The page reloads by default. */
 	onServerBack?: () => void;
@@ -95,6 +99,7 @@ export class SessionState {
 	loggingIn = $state(false);
 	/** Start-up could not reach the server; the page waits for it instead of asking to sign in. */
 	connectionLost = $state(false);
+	private loggingOut = false;
 	private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	profileOpen = $state(false);
 	profileEmail = $state('');
@@ -304,15 +309,19 @@ export class SessionState {
 	 * "invalid session". Nothing to do when already signed out.
 	 */
 	expireAfterUnauthorized(): void {
-		if (!this.currentUser) return;
+		// A sign-out whose session had already ended is still the author's own.
+		if (!this.currentUser || this.loggingOut) return;
 		this.profileOpen = false;
+		this.deps.beforeExpired?.(this.currentUser.id);
 		this.clearActor();
 		this.loginStatus = t().sessionExpiredMessage;
 	}
 
 	async logout(): Promise<void> {
 		if (this.currentUser || this.authToken) {
+			this.loggingOut = true;
 			try { await this.deps.apiFetch('/api/auth/logout', { method: 'POST' }); } catch {}
+			finally { this.loggingOut = false; }
 		}
 		this.profileOpen = false;
 		this.clearActor();
@@ -380,8 +389,8 @@ export class SessionState {
 		}
 	}
 
-	async updateDownloadFolder(update: { enabled?: boolean; name?: string | null }): Promise<void> {
-		if (!this.currentUser) return;
+	async updateDownloadFolder(update: { enabled?: boolean; name?: string | null }): Promise<boolean> {
+		if (!this.currentUser) return false;
 		const previous = this.currentUser;
 		const token = this.beginSettingsUpdate();
 		const body: Record<string, unknown> = {};
@@ -396,23 +405,28 @@ export class SessionState {
 		try {
 			const actor = await this.patchMySettings(body);
 			if (this.acceptSettingsUpdate(token, actor)) downloadFolderSettings.applyUser(actor);
+			return true;
 		} catch (cause) {
 			if (this.currentUser?.id === previous.id) {
 				this.currentUser = { ...this.currentUser, ...(update.enabled !== undefined ? { download_folder_enabled: previous.download_folder_enabled } : {}), ...(update.name !== undefined ? { download_folder_name: previous.download_folder_name } : {}) };
 				downloadFolderSettings.applyUser(this.currentUser);
+				this.deps.settingWentBack?.('download-folder', cause);
 			}
 			console.warn('failed to update the download folder setting', cause);
+			return false;
 		}
 	}
 
 	async chooseDownloadFolder(): Promise<void> {
+		const before = await downloadFolderSettings.currentHandle();
 		const name = await downloadFolderSettings.choose();
-		if (name !== null) await this.updateDownloadFolder({ enabled: true, name });
+		if (name !== null && !await this.updateDownloadFolder({ enabled: true, name })) await downloadFolderSettings.putHandleBack(before);
 	}
 
 	async clearDownloadFolder(): Promise<void> {
+		const before = await downloadFolderSettings.currentHandle();
 		await downloadFolderSettings.clear();
-		await this.updateDownloadFolder({ enabled: false, name: null });
+		if (!await this.updateDownloadFolder({ enabled: false, name: null })) await downloadFolderSettings.putHandleBack(before);
 	}
 
 	async updateUiTheme(nextDarkMode: boolean): Promise<void> {
@@ -433,6 +447,7 @@ export class SessionState {
 			if (this.currentUser?.id === previous.id) {
 				this.currentUser = { ...this.currentUser, ui_theme: previous.ui_theme };
 				this.darkMode = previousDarkMode;
+				this.deps.settingWentBack?.('theme', cause);
 			}
 			console.warn('failed to update UI theme', cause);
 		} finally {
@@ -503,7 +518,10 @@ export class SessionState {
 			if (actor.tooltips_enabled !== enabled) throw new Error('Tooltip settings were not persisted by the server');
 			this.acceptSettingsUpdate(token, actor);
 		} catch (cause) {
-			if (this.currentUser?.id === previous.id) this.currentUser = { ...this.currentUser, tooltips_enabled: previous.tooltips_enabled };
+			if (this.currentUser?.id === previous.id) {
+				this.currentUser = { ...this.currentUser, tooltips_enabled: previous.tooltips_enabled };
+				this.deps.settingWentBack?.('tooltips', cause);
+			}
 			console.warn('failed to update tooltip settings', cause);
 		} finally {
 			this.tooltipsSaving = false;

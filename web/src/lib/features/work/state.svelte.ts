@@ -85,6 +85,21 @@ export type WorkStateDeps = {
 	imageUploadNotice?: { due: () => boolean; acknowledge: () => void };
 };
 
+/** Unfinished writing held over a sign-in by its author; see `writingToKeep`. */
+export type KeptWriting = {
+	fields: WritingField[];
+	workId: string | null;
+	/** The next drawing was to be a new work, by the author's choice or because the instructions are a picture's. */
+	newRoot: 'author' | 'picture' | null;
+	inputMode: 'single' | 'image' | 'batch';
+	description: { text: string; settled: string };
+	instructions: { text: string | null; settled: string | null; unsaved: string | null } | null;
+	sourceNote: { text: string; settled: string; typed: boolean } | null;
+	picture: { file: File; drawn: boolean } | null;
+	folder: File[] | null;
+	batch: string | null;
+};
+
 export function createWorkState(deps: WorkStateDeps) {
 	const { apiFetch, batch, demo, refinementSession, canvasViewport } = deps;
 	const { describeApiError, session } = deps;
@@ -255,16 +270,19 @@ export function createWorkState(deps: WorkStateDeps) {
 		afterLeavingWriting(writingLostByRun(currentUnfinishedWriting(), kind), run);
 	}
 
-	function currentUnfinishedWriting(): WritingField[] {
-		return unfinishedWriting({
+	/** `sent` also counts what a run is being drawn from: the run ends with the session. */
+	function currentUnfinishedWriting(sent = false): WritingField[] {
+		const boxes: Partial<Record<WritingField, WritingBox>> = {
 			description: { text: input, settled: settledInput, drawing: loading && activeRunMode === 'single' && !imageRunActive && (runBoxes === null || input === runBoxes.input) },
 			instructions: { text: ddl === imageBeforeReviewDdl() ? null : ddl, settled: ddlGeneratedBaseline, drawing: reloading, unsaved: unsavedDdl !== null && ddl === unsavedDdl },
 			sourceNote: { text: imageProvenance, settled: settledProvenance, drawing: imageRunActive && (runBoxes === null || imageProvenance === runBoxes.provenance) },
-			batch: { text: deps.batch.unsavedInput ?? null, settled: null, drawing: deps.batch.running },
+			batch: { text: (sent ? deps.batch.inputToKeep : deps.batch.unsavedInput) ?? null, settled: null, drawing: deps.batch.running },
 			picture: { text: imageFile && !imageDrawn ? imageFile.name : null, settled: null, drawing: imageRunActive },
 			folder: { text: imageFolder.pending.length > 0 ? imageFolder.folderName || '/' : null, settled: null, drawing: imageFolder.running },
 			title: deps.titleWriting?.(),
-		});
+		};
+		if (sent) for (const box of Object.values(boxes)) if (box) box.drawing = false;
+		return unfinishedWriting(boxes);
 	}
 
 	const instructionLang: InstructionLang = 'auto';
@@ -1461,7 +1479,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			await replay({ ddlEdit: true });
 		};
 		if (ddl !== null && ddlGeneratedBaseline !== null && ddl !== ddlGeneratedBaseline) {
-			deps.requestConfirmation({ heading: t().confirmDdlOverwriteHeading, message: t().confirmDdlOverwriteMessage, runLabel: t().imageBeforeReviewPaint,
+			deps.requestConfirmation({ heading: t().confirmDdlOverwriteHeading, message: t().confirmDdlOverwriteMessage, runLabel: lineageDetached ? t().imageBeforeReviewPaintNew : t().imageBeforeReviewPaint,
 				run: () => { void draw(); } });
 			return;
 		}
@@ -1486,9 +1504,9 @@ export function createWorkState(deps: WorkStateDeps) {
 			return;
 		}
 		const canvasAspectDerivation = pendingCanvasAspectDerivation;
-		const replayParentNodeId = options.ddlEdit
-			? (displayedHistoryItem?.lineage_node_id ?? result?.lineage_node_id ?? null)
-			: canvasAspectDerivation?.parentNodeId ?? (lineageDetached ? null : (displayedHistoryItem?.lineage_node_id ?? result?.lineage_node_id ?? null));
+		// A new root asked for by the author has no parent, however it is drawn.
+		const shownNodeId = lineageDetached ? null : displayedHistoryItem?.lineage_node_id ?? result?.lineage_node_id ?? null;
+		const replayParentNodeId = options.ddlEdit ? shownNodeId : canvasAspectDerivation?.parentNodeId ?? shownNodeId;
 		// A DDL written for another ratio than this paper: its own declaration,
 		// or, for an unedited saved work without one, the paper it was drawn on.
 		// A work that records neither is drawn to the paper as before (DDL 26).
@@ -1668,6 +1686,77 @@ export function createWorkState(deps: WorkStateDeps) {
 		result = null;
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
+	}
+
+	/** What the author has unfinished when the session ends by itself, with the
+	 *  work it belongs to. Read it before the sign-out clears the page. */
+	function writingToKeep(): KeptWriting {
+		const kept = currentUnfinishedWriting(true), has = (field: WritingField) => kept.includes(field);
+		return {
+			fields: kept,
+			workId: deps.workOnCanvas()?.id ?? result?.history_id ?? null,
+			newRoot: !lineageDetached ? null : detachedByPicture ? 'picture' : 'author',
+			inputMode,
+			description: { text: input, settled: settledInput },
+			instructions: has('instructions') ? { text: ddl, settled: ddlGeneratedBaseline, unsaved: unsavedDdl } : null,
+			sourceNote: has('sourceNote') || has('picture') ? { text: imageProvenance, settled: settledProvenance, typed: imageProvenanceTyped } : null,
+			picture: imageFile && (has('sourceNote') || has('picture')) ? { file: imageFile, drawn: imageDrawn } : null,
+			folder: has('folder') ? [...imageFolder.pictures] : null,
+			batch: has('batch') ? deps.batch.input : null,
+		};
+	}
+
+	/** Puts that writing back once its author signed in again. `opened`: its work
+	 *  is on the canvas again; otherwise the writing belongs to no work. */
+	function putWritingBack(kept: KeptWriting, opened: boolean): void {
+		if (!opened) dropDisplayedWork();
+		else if (kept.newRoot === 'author' || (kept.newRoot && kept.instructions)) {
+			detachLineage();
+			detachedByPicture = kept.newRoot === 'picture';
+		}
+		inputMode = kept.inputMode;
+		input = kept.description.text;
+		settledInput = kept.description.settled;
+		if (kept.instructions) {
+			ddl = kept.instructions.text;
+			// As an edit of the opened work, they are compared with the work's own.
+			if (!opened) {
+				ddlGeneratedBaseline = kept.instructions.settled;
+				unsavedDdl = kept.instructions.unsaved;
+			}
+		}
+		if (kept.sourceNote) {
+			imageProvenance = kept.sourceNote.text;
+			settledProvenance = kept.sourceNote.settled;
+			imageProvenanceTyped = kept.sourceNote.typed;
+		}
+		if (kept.picture) {
+			// The upload ended with the session, so the file is sent to the Server again.
+			void selectImage(kept.picture.file);
+			imageDrawn = kept.picture.drawn;
+		}
+		if (kept.folder) {
+			imageFolder.pick(kept.folder);
+			void refreshImageBatchResume();
+		}
+		if (kept.batch !== null) deps.batch.input = kept.batch;
+	}
+
+	/** Nobody is signed in: nothing written or shown here is left for the next account. */
+	function clearForSignedOut(): void {
+		if (demo.running) stopDemo();
+		// The ends of the runs find nothing to put back and say nothing.
+		submitStopRequested = loading;
+		submitAbortController?.abort();
+		replayStopRequested = reloading;
+		replayAbortController?.abort();
+		clearImage();
+		imageFolder.forget();
+		deps.batch.forget();
+		runBoxes = null;
+		input = settledInput = DEFAULT_INPUT;
+		adoptSketch(null, null);
+		resetWorkOutput();
 	}
 
 	function clearInputNow() {
@@ -1885,6 +1974,9 @@ export function createWorkState(deps: WorkStateDeps) {
 		keepWriting,
 		startRun,
 		dropDisplayedWork,
+		writingToKeep,
+		putWritingBack,
+		clearForSignedOut,
 		replay,
 		clearInput,
 	};

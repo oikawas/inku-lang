@@ -1,5 +1,5 @@
 import { HistoryMutationError } from '../history/mutations.ts';
-import type { WritingBox } from '../work/unfinished-writing.ts';
+import { holdsUnsavedWriting, type WritingBox } from '../work/unfinished-writing.ts';
 import { titleError } from './title.ts';
 
 export type TitleRefusal = NonNullable<ReturnType<typeof titleError>> | 'failed';
@@ -33,6 +33,7 @@ export class WorkTitleEdit {
 
 	close(): void {
 		this.workId = null;
+		this.of = '';
 		this.draft = this.opened = '';
 		this.error = null;
 	}
@@ -44,6 +45,20 @@ export class WorkTitleEdit {
 
 	get writing(): WritingBox {
 		return { text: this.workId ? this.draft : null, settled: this.opened, drawing: this.saving };
+	}
+
+	/** The title being typed, to put it back after its author signs in again. */
+	toKeep(): { workId: string; of: string; draft: string; opened: string } | null {
+		if (!this.workId || !holdsUnsavedWriting({ ...this.writing, drawing: false })) return null;
+		return { workId: this.workId, of: this.of, draft: this.draft, opened: this.opened };
+	}
+
+	putBack(kept: { workId: string; of: string; draft: string; opened: string }): void {
+		this.workId = kept.workId;
+		this.of = kept.of;
+		this.draft = kept.draft;
+		this.opened = kept.opened;
+		this.error = null;
 	}
 
 	async save(send: (workId: string, title: string) => Promise<string | null>): Promise<void> {

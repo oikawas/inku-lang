@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { CopyOutcome } from '$lib/copy-outcome.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { PromptStage, SentSystemPrompt, SystemPromptsState } from '$lib/features/canvas/system-prompts';
 	import { highlightJsonLine, shownScoreJsonLineCount } from '$lib/features/canvas/score-json';
@@ -18,7 +19,7 @@
 		/** A work whose description chose its color catalog: the choice is shown even when unrecorded. */
 		catalogChosen?: boolean;
 		ddl: string | null;
-		copiedPrompt: CopyKind | null;
+		copies: CopyOutcome;
 		scoreJsonText: string;
 		scoreJsonLines: string[];
 		scoreJsonSeparatorLine: number | null;
@@ -33,7 +34,7 @@
 		imageWork = false,
 		catalogChosen = false,
 		ddl,
-		copiedPrompt,
+		copies,
 		scoreJsonText,
 		scoreJsonLines,
 		scoreJsonSeparatorLine,
@@ -124,12 +125,13 @@
 	{#if sent?.message}
 		<div class="prompt-head">
 			<p class="prompt-label">{inputLabel}</p>
+			{#if copies.failed === kind}<span class="prompt-copy-failed" role="status">{t().promptCopyFailed}</span>{/if}
 			<button
 				class="prompt-copy-btn"
-				class:copied={copiedPrompt === kind}
+				class:copied={copies.done === kind}
 				type="button"
-				title={copiedPrompt === kind ? t().promptCopied : t().promptCopy}
-				aria-label={copiedPrompt === kind ? t().promptCopied : t().promptCopy}
+				title={copies.label(kind, t().promptCopy)}
+				aria-label={copies.label(kind, t().promptCopy)}
 				onclick={() => onCopyPromptText(kind as CopyKind, sent.message)}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -185,12 +187,13 @@
 		{/if}
 		<div class="prompt-head">
 			<p class="prompt-label">{t().promptStage1Input}</p>
+			{#if copies.failed === 'stage1'}<span class="prompt-copy-failed" role="status">{t().promptCopyFailed}</span>{/if}
 			<button
 				class="prompt-copy-btn"
-				class:copied={copiedPrompt === 'stage1'}
+				class:copied={copies.done === 'stage1'}
 				type="button"
-				title={copiedPrompt === 'stage1' ? t().promptCopied : t().promptCopy}
-				aria-label={copiedPrompt === 'stage1' ? t().promptCopied : t().promptCopy}
+				title={copies.label('stage1', t().promptCopy)}
+				aria-label={copies.label('stage1', t().promptCopy)}
 				onclick={() => onCopyPromptText('stage1', stage1PromptText)}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -221,12 +224,13 @@
 		{#if ddl}
 			<div class="prompt-head">
 				<p class="prompt-label">{t().promptStage2Input}</p>
+				{#if copies.failed === 'stage2'}<span class="prompt-copy-failed" role="status">{t().promptCopyFailed}</span>{/if}
 				<button
 					class="prompt-copy-btn"
-					class:copied={copiedPrompt === 'stage2'}
+					class:copied={copies.done === 'stage2'}
 					type="button"
-					title={copiedPrompt === 'stage2' ? t().promptCopied : t().promptCopy}
-					aria-label={copiedPrompt === 'stage2' ? t().promptCopied : t().promptCopy}
+					title={copies.label('stage2', t().promptCopy)}
+					aria-label={copies.label('stage2', t().promptCopy)}
 					onclick={() => onCopyPromptText('stage2', ddl)}
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -258,12 +262,13 @@
 {#if outputTab === 'score'}
 	<div class="score-shell">
 		<div class="score-toolbar">
+			{#if copies.failed === 'score'}<span class="prompt-copy-failed" role="status">{t().promptCopyFailed}</span>{/if}
 			<button
 				class="prompt-copy-btn score-copy-btn"
-				class:copied={copiedPrompt === 'score'}
+				class:copied={copies.done === 'score'}
 				type="button"
-				title={copiedPrompt === 'score' ? t().promptCopied : t().promptCopy}
-				aria-label={copiedPrompt === 'score' ? t().promptCopied : t().promptCopy}
+				title={copies.label('score', t().promptCopy)}
+				aria-label={copies.label('score', t().promptCopy)}
 				onclick={() => onCopyPromptText('score', scoreJsonText)}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -331,6 +336,7 @@
 		background: var(--bg2);
 		color: var(--fg);
 	}
+	.prompt-copy-failed { margin-left: auto; font-size: var(--ui-font-size-11); color: var(--danger, #9b3d32); }
 	.prompt-copy-btn.copied {
 		color: #2f6f45;
 		background: rgba(47, 111, 69, 0.08);

@@ -1174,6 +1174,9 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 - Web: Drawing from a picture, a picture folder and the demo now keep the work you had open on the canvas until their first picture comes. If they stop or fail without one, that work and its instructions come back, and the reason stays.
 - Web: Failed actions are now shown. When an answer to a proposed DDL completion, or cancelling an interrupted operation, does not go through, the reason appears beside the button and you can press it again. You are also told when a star, a revision mark or group sharing could not be saved.
+- Web: Unsaved writing is no longer lost when your session ends. Sign in again as the same user and the description, instructions, title, chosen picture and the rest come back with the work they belonged to. Nothing is kept when another user signs in or when you sign out yourself, and reloading the page discards it.
+- Web: After "Start a new root", drawing from "Instructions before review" now makes a new work instead of a child of the original.
+- Web: You are now told when dark or light mode, tooltips, the download folder, the caption display or automatic titles could not be saved. Copy buttons also say when nothing was copied.
 
 ## v2.15.658 (2026-12-24 / Build 1750)
 

@@ -12,6 +12,7 @@
 import {
 	forgetDirectoryHandle,
 	pickDirectory,
+	rememberDirectoryHandle,
 	storedDirectoryHandle,
 	supportsDirectoryPicker,
 } from './save-target';
@@ -44,6 +45,15 @@ class DownloadFolderSettings {
 			return;
 		}
 		this.hasHandle = (await storedDirectoryHandle()) !== null;
+	};
+
+	/** The folder files are written to now, to put back if the change is not saved. */
+	currentHandle = async (): Promise<FileSystemDirectoryHandle | null> => this.supported ? storedDirectoryHandle() : null;
+
+	putHandleBack = async (handle: FileSystemDirectoryHandle | null) => {
+		if (handle) await rememberDirectoryHandle(handle);
+		else await forgetDirectoryHandle();
+		this.hasHandle = handle !== null;
 	};
 
 	/** Returns the chosen folder's name, or null when the user dismissed the picker. */

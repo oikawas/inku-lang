@@ -28,7 +28,8 @@ function copyTextByCommand(text: string): void {
 	document.body.appendChild(textarea);
 	textarea.select();
 	try {
-		document.execCommand('copy');
+		// A refusal is an answer here, not an exception.
+		if (!document.execCommand('copy')) throw new Error('copy refused');
 	} finally {
 		document.body.removeChild(textarea);
 	}

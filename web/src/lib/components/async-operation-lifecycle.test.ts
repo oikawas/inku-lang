@@ -17,7 +17,7 @@ test('the dynamic lineage panel releases draw controllers and its copy timer', (
 	const cleanupEnd = source.indexOf('\n\t\t};', cleanupStart);
 	assert.ok(mount >= 0 && cleanupStart > mount && cleanupEnd > cleanupStart);
 	const cleanup = source.slice(cleanupStart, cleanupEnd);
-	assert.match(cleanup, /clearTimeout\(copiedHashTimer\)/);
+	assert.match(cleanup, /hashCopies\.clear\(\)/);
 	// The description and sketch draws moved into WorkEditDialog, which the
 	// panel renders, so they end with the dialog -- and with the panel.
 	assert.doesNotMatch(source, /new AbortController\(\)/);

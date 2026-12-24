@@ -7,6 +7,7 @@
 	import RunStatus from './RunStatus.svelte';
 	import { restoreWorkActionFocus } from './WorkActionMenu.svelte';
 	import type { PluginEntry, PreviewForPlugin, PreviewForWord } from '$lib/features/ddl-editor/types';
+	import type { DdlEditorEdit } from '$lib/features/ddl-editor/ddl-draft';
 	import { importDdl, type ImportedPlugin } from '$lib/features/ddl-editor/ddl-import';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 	import type { RangeEditorStatus } from '$lib/features/ddl-editor/codemirror-ranges';
@@ -20,6 +21,8 @@
 	type Props = {
 		open: boolean;
 		mode: 'new' | 'edit';
+		/** The edit a sign-in puts back into the window. */
+		restored?: DdlEditorEdit | null;
 		isJapanese: boolean;
 		initialDdl: string;
 		savedDdl?: string | null;
@@ -51,7 +54,7 @@
 	};
 
 	let {
-		open, mode, isJapanese, initialDdl, savedDdl = null, discardDisabled = false, onConfirmDiscard, returnFocusTo = null, drawing,
+		open, mode, restored = null, isJapanese, initialDdl, savedDdl = null, discardDisabled = false, onConfirmDiscard, returnFocusTo = null, drawing,
 		stage2ModelLabel,
 		runTokensIn, runTokensOut, runAttempt = null, runProgress = null, error, previewForWord, previewForPlugin,
 		pluginEntries = [], placements, completionWork = null, apiFetch, artworkUrl = null, draftKey = null, onDraw, onRequestConfirmation, onClose,
@@ -123,11 +126,12 @@
 			const opening = openingDdl(initialDdl, readDdlDraft(draftKey));
 			value = openedValue = opening.ddl;
 			openedFromDraft = opening.fromDraft;
+			if (restored) { value = restored.value; openedValue = restored.opened; openedFromDraft = false; }
 			savedDraft = null;
 			draftRefused = false;
-			importedPlugins = [];
-			importedNames = [];
-			importedEdits = null;
+			importedPlugins = restored?.plugins ?? [];
+			importedNames = restored?.names ?? [];
+			importedEdits = restored?.edits ?? null;
 			importError = null;
 			rangeStatus = { preview: null, invalid: false, composing: false };
 			void tick().then(() => editor?.focus());
@@ -144,6 +148,12 @@
 		const handle = setInterval(() => { elapsedMs = Date.now() - startedAt; }, 100);
 		return () => clearInterval(handle);
 	});
+
+	/** The edit in the window that exists nowhere else, also while it is being drawn. */
+	export function editToKeep(): DdlEditorEdit | null {
+		const question = editorCloseQuestion({ value, opened: openedValue, draft: readDdlDraft(draftKey), canKeepDraft: false });
+		return open && question !== 'none' ? { value, opened: openedValue, plugins: importedPlugins, names: importedNames, edits: importedEdits } : null;
+	}
 
 	/** What closing now would ask; a text being drawn becomes a work. */
 	function closeQuestion(): ReturnType<typeof editorCloseQuestion> {

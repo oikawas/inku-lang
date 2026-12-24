@@ -105,19 +105,35 @@ import XCTest
         XCTAssertEqual(board.shifts.map(\.lines), [[0, 1]])
     }
 
-    func testTheSameThingKeepsItsPicturesAndItsOneMove() async {
+    func testTheSameThingKeepsItsOneMoveAndIsDrawnWhereItStands() async throws {
         let session = session()
         await hold(session, 0.2, by: CGSize(width: 0.1, height: 0))
         await session.drawing?.value
         XCTAssertNotNil(session.picture?.glow)
-        XCTAssertEqual(board.drawn, [[0, 1]])
-        await hold(session, 0.2, by: CGSize(width: 0.1, height: 0.1))
-        XCTAssertEqual(board.drawn, [[0, 1]])
+        XCTAssertEqual(board.drawn.last, [0, 1])
+        XCTAssertEqual(board.drawnMoves.last, [.init(lines: [0, 1], dx: 0.1, dy: 0)], "drawn from the moved draft")
+        XCTAssertEqual(session.picture?.way(to: session.move), .zero)
+
+        // Taken again, it follows the finger from where it was drawn, and is not drawn before it is let go.
+        let drawn = board.drawn.count
+        session.press(at: CGPoint(x: 0.2, y: 0.5), reach: 0.04, workID: "work")
+        await session.work?.value
+        session.drag(CGSize(width: 0, height: 0.1))
+        XCTAssertEqual(session.picture?.way(to: session.move), CGSize(width: 0, height: 0.1))
+        XCTAssertEqual(board.drawn.count, drawn)
+        session.release()
+        await session.work?.value
+        // Until the new pictures are there the old ones stand where the finger left them.
+        XCTAssertEqual(session.picture?.way(to: session.move), CGSize(width: 0, height: 0.1))
+        await session.drawing?.value
+        XCTAssertEqual(board.drawn.count, drawn + 1)
+        XCTAssertEqual(session.picture?.way(to: session.move), .zero)
+        await hold(session, 0.2, by: CGSize(width: 0.1, height: 0))
         XCTAssertEqual(session.move, CGSize(width: 0.2, height: 0.1))
 
         await hold(session, 0.6, by: CGSize(width: 0, height: 0.1))
         await session.drawing?.value
-        XCTAssertEqual(board.drawn, [[0, 1], [2]])
+        XCTAssertEqual(board.drawn.last, [2])
         XCTAssertFalse(session.showsScope, "nothing comes along with it")
         session.keep { _ in }
         await session.work?.value
@@ -136,6 +152,8 @@ import XCTest
         XCTAssertEqual(session.move, CGSize(width: 0.1, height: 0))
         XCTAssertEqual(board.drawn.last, [0])
         XCTAssertNil(session.picture?.rest)
+        XCTAssertEqual(board.drawnMoves.last, [.init(lines: [0], dx: 0.1, dy: 0)])
+        XCTAssertEqual(session.picture?.way(to: session.move), .zero)
         session.keep { _ in }
         await session.work?.value
         XCTAssertEqual(board.saved, [[.init(lines: [0], dx: 0.1, dy: 0)]], "the first move is replaced, not added to")
@@ -217,6 +235,9 @@ import XCTest
         XCTAssertTrue(session.canKeep)
         XCTAssertEqual(session.move, CGSize(width: 0.3, height: 0))
         XCTAssertEqual(board.shifts.last?.about, [0])
+        await session.drawing?.value
+        XCTAssertEqual(board.drawnMoves.last?.last?.dx, 0.3)
+        XCTAssertEqual(session.picture?.way(to: session.move), .zero)
         board.shiftError = HostError("unchanged")
         let again = await session.place(try XCTUnwrap(units.first), at: "center")
         XCTAssertFalse(again)
@@ -236,6 +257,8 @@ import XCTest
     var opened = 0
     var shifts: [Shift] = []
     var drawn: [[Int]] = []
+    /// The moves of the draft each of `drawn` came from.
+    var drawnMoves: [[FakeDraft.Move]] = []
     var saved: [[FakeDraft.Move]] = []
     var shiftError: HostError?
     var saveError: HostError?
@@ -263,7 +286,7 @@ private struct FakeDraft: PhoneGrabDrafting {
     }
 
     func layers(instructions: [Int]) async throws -> GrabLayers {
-        await MainActor.run { board.drawn.append(instructions) }
+        await MainActor.run { board.drawn.append(instructions); board.drawnMoves.append(moves) }
         return GrabLayers(below: Self.svg("<rect width='10' height='10' fill='white'/>"), held: Self.svg("<circle cx='2' cy='5' r='1' fill='red'/>"),
                           above: Self.svg("<rect x='5' y='4' width='2' height='2' fill='gray'/>"))
     }

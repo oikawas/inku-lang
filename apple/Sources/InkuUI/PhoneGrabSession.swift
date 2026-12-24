@@ -93,8 +93,16 @@ final class PhoneGrabSession {
     struct Picture {
         let below: CGImage?, held: CGImage, above: CGImage?
         let glow: PhoneGrabGlow?
+        /// The move `held` was drawn with.
+        var drawnAt = CGSize.zero
         /// Where the held thing stays while the pictures of another hold are drawn; nil follows the finger.
         var rest: CGSize?
+
+        /// How far from where it was drawn the held thing stands when it is moved by `move`.
+        func way(to move: CGSize) -> CGSize {
+            let move = rest ?? move
+            return CGSize(width: move.width - drawnAt.width, height: move.height - drawnAt.height)
+        }
     }
 
     private struct Finger {
@@ -170,7 +178,7 @@ final class PhoneGrabSession {
             }
             refusal = nil
             message = nil
-            if held?.unit.id != unit.id { take(Held(unit: unit, base: draft)) }
+            if held?.unit.id != unit.id { take(Held(unit: unit, base: draft), draft: draft) }
             finger?.start = move
             follow()
             if finger?.lifted == true { await settle(epoch: epoch) }
@@ -224,6 +232,8 @@ final class PhoneGrabSession {
                 let (draft, move) = try await shift(held, by: move)
                 guard self.epoch == epoch else { return }
                 current = draft; self.move = move
+                // What the paper's edge cut off is whole again, or cut off now.
+                paint(draft, held.piece, at: move)
             } catch {
                 guard self.epoch == epoch else { return }
                 goBack(to: start)
@@ -247,7 +257,7 @@ final class PhoneGrabSession {
                 let (draft, move) = try await shift(next, by: move)
                 guard self.epoch == epoch else { return }
                 message = nil
-                take(next)
+                take(next, draft: draft, at: move)
                 current = draft; self.move = move
             } catch {
                 guard self.epoch == epoch else { return }
@@ -306,8 +316,9 @@ final class PhoneGrabSession {
             do {
                 let moved = try await next.base.shifted(lines: next.piece.lines, to: .place(place, about: next.unit.alone.lines))
                 guard self.epoch == epoch else { return }
-                if same == nil { take(next) }
-                current = moved.draft; move = CGSize(width: moved.dx, height: moved.dy)
+                let to = CGSize(width: moved.dx, height: moved.dy)
+                if same == nil { take(next, draft: moved.draft, at: to) } else { paint(moved.draft, next.piece, at: to) }
+                current = moved.draft; move = to
                 phase = .placed
                 done = true
             } catch {
@@ -356,17 +367,22 @@ final class PhoneGrabSession {
 
     // MARK: The pictures
 
-    private func take(_ next: Held) {
+    /// `draft` already has `next` moved by `at`.
+    private func take(_ next: Held, draft: any PhoneGrabDrafting, at: CGSize = .zero) {
         if picture != nil, picture?.rest == nil { picture?.rest = move }
         if held?.unit.id != next.unit.id { move = .zero }
         held = next
+        paint(draft, next.piece, at: at)
+    }
+
+    private func paint(_ draft: any PhoneGrabDrafting, _ piece: GrabPiece, at: CGSize) {
         drawing?.cancel()
         guard let renderer else { return }
         drawing = Task { [pixels] in
             do {
-                let layers = try await next.base.layers(instructions: next.piece.instructions)
+                let layers = try await draft.layers(instructions: piece.instructions)
                 try Task.checkCancellation()
-                try await draw(layers, renderer: renderer, pixels: pixels)
+                try await draw(layers, at: at, renderer: renderer, pixels: pixels)
             } catch {
                 if !Task.isCancelled { message = text(error) }
             }
@@ -379,16 +395,17 @@ final class PhoneGrabSession {
     }
 
     @MainActor private final class Frames {
-        let count: Int
+        let count: Int, at: CGSize, fineOnly: Bool
         var images: [Int: CGImage] = [:]
         var glow: PhoneGrabGlow?
-        init(count: Int) { self.count = count }
+        init(count: Int, at: CGSize, fineOnly: Bool) { self.count = count; self.at = at; self.fineOnly = fineOnly }
     }
 
     /// The coarse three replace the picture together, then each its own finer one.
-    private func draw(_ layers: GrabLayers, renderer: DisplayRenderer, pixels: (width: UInt32, height: UInt32)) async throws {
+    private func draw(_ layers: GrabLayers, at: CGSize, renderer: DisplayRenderer, pixels: (width: UInt32, height: UInt32)) async throws {
         let parts = [layers.below, layers.held, layers.above].enumerated().compactMap { index, svg in svg.map { (index, $0) } }
-        let frames = Frames(count: parts.count)
+        // The same thing is already on the page: a coarse picture would only blur it.
+        let frames = Frames(count: parts.count, at: at, fineOnly: picture != nil && picture?.rest == nil)
         try await withThrowingTaskGroup(of: Void.self) { group in
             for (index, svg) in parts {
                 let stream = renderer.whole(svg: svg, width: pixels.width, height: pixels.height)
@@ -399,14 +416,19 @@ final class PhoneGrabSession {
     }
 
     private func collect(_ stream: AsyncThrowingStream<DisplayRenderer.Frame, any Error>, at index: Int, into frames: Frames) async throws {
+        var last: CGImage?
         for try await frame in stream {
-            let image = frame.image
-            if index == 1 { frames.glow = await Task.detached { [zoom] in PhoneGrabGlow(image, zoom: zoom) }.value }
-            try Task.checkCancellation()
-            frames.images[index] = image
-            if frames.images.count == frames.count, let held = frames.images[1] {
-                picture = Picture(below: frames.images[0], held: held, above: frames.images[2], glow: frames.glow)
-            }
+            if frames.fineOnly { last = frame.image } else { try await show(frame.image, at: index, of: frames) }
+        }
+        if let last { try await show(last, at: index, of: frames) }
+    }
+
+    private func show(_ image: CGImage, at index: Int, of frames: Frames) async throws {
+        if index == 1 { frames.glow = await Task.detached { [zoom] in PhoneGrabGlow(image, zoom: zoom) }.value }
+        try Task.checkCancellation()
+        frames.images[index] = image
+        if frames.images.count == frames.count, let held = frames.images[1] {
+            picture = Picture(below: frames.images[0], held: held, above: frames.images[2], glow: frames.glow, drawnAt: frames.at)
         }
     }
 }

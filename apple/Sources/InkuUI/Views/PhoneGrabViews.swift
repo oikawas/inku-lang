@@ -101,7 +101,7 @@ private struct PhoneGrabLayers: View {
                         }
                         part(picture.held)
                     }
-                    .offset(offset(picture.rest ?? session.move))
+                    .offset(offset(picture.way(to: session.move)))
                     if let above = picture.above { part(above) }
                 }
                 .transition(.opacity)

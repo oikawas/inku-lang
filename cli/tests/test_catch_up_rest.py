@@ -6,9 +6,7 @@ Observed at the HTTP boundary with a fake server; a run naming none of the new f
 
 from __future__ import annotations
 
-import io
 import json
-import urllib.error
 
 import pytest
 

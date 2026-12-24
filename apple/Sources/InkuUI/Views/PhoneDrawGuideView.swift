@@ -113,7 +113,7 @@ extension PhoneDrawGuide {
                 Button {
                     dismiss(); onReady()
                 } label: {
-                    Text(camera ? display.label("撮影する", "Take a photo") : display.label("描く欄に戻る", "Back to the drawing field"))
+                    Text(camera ? display.label("撮影する", "Take a photo") : display.label("言葉を書く", "Write the words"))
                         .frame(maxWidth: .infinity)
                 }.buttonStyle(.borderedProminent)
             } else {

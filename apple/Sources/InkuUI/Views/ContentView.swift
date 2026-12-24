@@ -114,7 +114,7 @@ public struct ContentView: View {
     @State private var appInitialized = false
     @State private var phoneWorkspaceInitialized = false
     @State private var phoneViewingEvents = PhoneViewingEvents()
-    /// Bumped by the iPhone tab bar's camera (`PhoneCameraFlow`).
+    /// Bumped by the camera of the iPhone's "作る" window (`PhoneCameraFlow`).
     @State private var cameraRequest = 0
     /// The window's file dialogs, which the menu's "open DDL" also asks.
     @State private var fileDialogs = InkuFileDialogs()

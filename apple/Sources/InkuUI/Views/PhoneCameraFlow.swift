@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The iPhone tab bar's camera (author 2026-11-13, "andorid版と同じく、画面下のアイコンからカメラ撮影→画像から描く"): the
+/// The camera of the iPhone's "作る" window (author 2026-11-13, "andorid版と同じく、画面下のアイコンからカメラ撮影→画像から描く"): the
 /// checks before the photo, the camera, and the drawing from the photo with the image defaults. The camera has no model
 /// choice of its own. Progress and the result show on the same page as a drawing from words.
 @MainActor
 struct PhoneCameraFlow: ViewModifier {
     @Bindable var model: AppModel
     let automation: AutomationModel
-    /// Bumped each time the tab bar's camera is pressed.
+    /// Bumped each time that camera is pressed.
     let request: Int
     /// Another screen holds the app (a dialog, a DDL import or the presentation).
     let blocked: Bool

@@ -188,7 +188,7 @@ struct PhoneHomeView: View {
             work: work, thumbnails: model.thumbnails,
             title: PhoneTileTitle(work, fromPhoto: model.imageWorkProvenance[work.id] != nil, display: display),
             count: count > 1 ? display.label("\(count) 枚", "\(count)") : nil,
-            menu: .init(star: display.localized(work.starred ? "スターを外す" : "スターを付ける"), refine: display.localized("推敲"),
+            menu: .init(star: display.localized(work.starred ? "スターを外す" : "スターを付ける"), refine: display.label("推敲", "Refine"),
                         share: display.localized("共有"), trash: display.localized("ごみ箱へ"),
                         canStar: !library.mutating, canRefine: !drawing && !model.isBrowsingLocked, canShare: !sharing,
                         canTrash: !drawing && !model.isBrowsingLocked && !library.mutating),

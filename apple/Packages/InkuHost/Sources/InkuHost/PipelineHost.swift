@@ -1939,7 +1939,7 @@ private actor ExecutionDriver {
             "reading": sketch["text"], "reading_state": sketch["state"],
             "dropped": description["dropped_items"],
             "answer": composition["answer"], "targets": composition["targets"],
-            "before_review": description["before_review"],
+            "before_review": description["before_review"].string == nil ? snapshot["image_ddl"]["before_review"] : description["before_review"],
             "layers": plan["layers"].array.map { .integer($0.count) } ?? .null,
             "support": plan["ground"],
             "catalog": snapshot["config"]["compiler"]["host"]["resolved_catalog_id"],

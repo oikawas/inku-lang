@@ -14,7 +14,14 @@ final class PhoneDrawingWait {
         let savedAt: ContinuousClock.Instant
     }
 
+    /// The camera's photo, kept here through a failure or a stop.
+    struct Photo {
+        let image: PreparedImageInput
+        let provenance: String
+    }
+
     let description: String
+    let photo: Photo?
     let aspect: Double
     let started = Date()
     var visible = true
@@ -41,7 +48,8 @@ final class PhoneDrawingWait {
     private var projectionJSON: Data?
     var showsStop: Bool { DrawingStopAvailability.visible(running: running, projection: projectionJSON) }
 
-    init(description: String, aspect: Double) { self.description = description; self.aspect = aspect }
+    init(description: String, aspect: Double) { self.description = description; photo = nil; self.aspect = aspect }
+    init(photo: Photo, aspect: Double) { description = ""; self.photo = photo; self.aspect = aspect }
 
     func receive(_ progress: PipelineProgress, at instant: ContinuousClock.Instant) {
         let seconds = max(0, Int(Date().timeIntervalSince(started)))
@@ -128,6 +136,24 @@ enum PhoneDrawingBanner {
         case .opened(let id): return current == id ? nil : current
         }
     }
+}
+
+/// Why the review window is open.
+enum PhoneReviewStage {
+    /// A completion proposal to take or leave.
+    case proposal
+    /// Parts the completion could not fill; the work is saved.
+    case issues
+    /// Instructions that draw nothing yet, or an answer that failed.
+    case undrawable
+    case settled
+}
+
+/// One line of the iPhone's band. A refinement of a series adds its own case.
+enum PhoneRunBand: Hashable {
+    case drawing, otherRun, review
+    case completed(workID: String)
+    case failed(reason: String, photo: Bool)
 }
 
 enum PhoneDrawingAssembly {

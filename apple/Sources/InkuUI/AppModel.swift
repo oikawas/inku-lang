@@ -17,7 +17,7 @@ public enum PromptAvailability: Sendable, Equatable {
 
 /// Why the iPhone's camera does not open (`AppModel.cameraDrawRefusal`). The model ones carry the default's reference.
 public enum CameraDrawRefusal: Sendable, Equatable {
-    case busy, previewOpen, noModel, modelUnavailable(String), keyMissing(String)
+    case busy, previewOpen, needsReview, noModel, modelUnavailable(String), keyMissing(String)
 }
 
 public struct OutputSnapshot: Sendable {
@@ -47,7 +47,16 @@ public final class AppModel {
     public var inputMode = "description"
     public var imageInput: PreparedImageInput?
     public var activeDrawTab = "describe"
-    public private(set) var drawDefaults = DrawOptionsCore.release
+    public private(set) var drawDefaults = DrawOptionsCore.release {
+        didSet {
+            if Set(oldValue.values.compactMap { $0.models.stage1 }) != Set(drawDefaults.values.compactMap { $0.models.stage1 }) {
+                refreshDrawingAvailability()
+            }
+        }
+    }
+    /// The iPhone shows no conditions of the next work: every request reads the draw defaults, never the choices an
+    /// opened work left in `drawSelections`. The iPad and the Mac leave this off.
+    var usesDrawDefaults = false
     public var phoneDrawText = ""
     public private(set) var phoneBackgroundStopped = false
     public private(set) var phoneDrawFailure: String?
@@ -56,6 +65,9 @@ public final class AppModel {
     private(set) var phoneCompletionID: String?
     var phoneWorkToView: String?
     private var phonePendingReview: PipelineView?
+    /// The iPhone's windows that any of its screens can ask for: the review, and the one that takes the words.
+    var phoneReviewShown = false
+    var phoneDrawSheetShown = false
     @ObservationIgnored private var formattedPatch: (bytes: Data, text: String, candidate: String)?
     @ObservationIgnored private var formattedDelivery: (bytes: Data, text: String)?
     private var phoneDefaultsInitialized = false
@@ -106,7 +118,7 @@ public final class AppModel {
         _ = try? prepareRecordedOptions(work, isImage: isImage, resolvedCatalogMode: DrawOptionsCore.resolvedCatalogMode(configuration: context.configuration))
     }
     private func refreshDrawingAvailability() {
-        let references = Set(drawSelections.values.compactMap { $0.models.stage1 })
+        let references = Set((Array(drawSelections.values) + Array(drawDefaults.values)).compactMap { $0.models.stage1 })
         drawingAvailability = Dictionary(uniqueKeysWithValues: references.map { reference in
             var visionSettings = settings
             visionSettings.models.stage1Model = reference
@@ -118,8 +130,15 @@ public final class AppModel {
         })
     }
     private var currentDrawOptions: DrawOptions {
-        get { drawSelections[activeDrawTab] ?? DrawOptionsCore.release[activeDrawTab] ?? .empty }
+        get {
+            // The iPhone's settings hold the defaults of the words and of the photo only.
+            if usesDrawDefaults { return drawDefaults[["image", "batch_image"].contains(activeDrawTab) ? "image" : "describe"] ?? .empty }
+            return drawSelections[activeDrawTab] ?? DrawOptionsCore.release[activeDrawTab] ?? .empty
+        }
         set { drawSelections[activeDrawTab] = newValue }
+    }
+    private var describePlacement: String {
+        (usesDrawDefaults ? drawDefaults : drawSelections)["describe"]?.placement ?? "words"
     }
     public private(set) var imageProvenance = ""
     public private(set) var imageProvenanceTyped = false
@@ -153,7 +172,7 @@ public final class AppModel {
         set { currentDrawOptions.sketch = newValue }
     }
     private var positionNotation: String {
-        drawSelections[activeDrawTab == "batch_text" ? "batch_text" : "describe"]?.placement ?? "words"
+        activeDrawTab == "batch_text" && !usesDrawDefaults ? drawSelections["batch_text"]?.placement ?? "words" : describePlacement
     }
 
     public var drawRoute: String {
@@ -1422,6 +1441,7 @@ public final class AppModel {
         guard initialized, database != nil, host != nil, !isBusy, !otherRunActive else { return .busy }
         // An unsaved candidate on screen stops the image tab's drawing too (`canGenerate`).
         guard !isPreview else { return .previewOpen }
+        guard !phoneNeedsReview else { return .needsReview }
         let vision = drawDefaults["image"]?.models.vision ?? ""
         guard !vision.isEmpty else { return .noModel }
         guard SettingsModel.isRegisteredModelAvailable(vision, purpose: "vision", settings: settings, facts: routingFacts) else {
@@ -1432,13 +1452,6 @@ public final class AppModel {
             return .keyMissing(vision)
         }
         return nil
-    }
-
-    /// The camera's photo in the image tab, with the tab's choices back at the image defaults: the tab then shows the
-    /// model, catalog and paper the camera draws with (`generate()` reads them).
-    public func prepareCameraDraw(_ image: PreparedImageInput, provenance: String) {
-        resetDrawOptions(tab: "image")
-        setImageInput(image, fileName: display.localized("写真"), automaticProvenance: provenance)
     }
 
     public func requestForImage(_ image: PreparedImageInput, provenance: String, canvasID: String? = nil, options: DrawOptions? = nil) throws -> GenerationRequest {
@@ -1805,7 +1818,7 @@ public final class AppModel {
             route: route, readsImages: review, parentCompositionSeed: work.compositionSeed,
             parentCatalogID: work.renderColorCatalogID ?? work.catalogID, parentColorMap: work.renderColorMap.map { Data($0.utf8) },
             parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy,
-            kotei: reading && Self.koteiRecorded(work), placement: drawSelections["describe"]?.placement ?? "words")
+            kotei: reading && Self.koteiRecorded(work), placement: describePlacement)
         if kind == "model_comparison" {
             request.recordsDrawOptions = true
             request.drawRoute = work.drawRoute ?? saved.drawRoute ?? "stages"
@@ -1910,7 +1923,7 @@ public final class AppModel {
             sketch: sketch, savedConfiguration: saved.configuration, route: chosen.route, readsImages: review,
             parentCompositionSeed: work.compositionSeed, parentCatalogID: work.renderColorCatalogID ?? work.catalogID,
             parentColorMap: work.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy,
-            kotei: Self.koteiRecorded(work), placement: drawSelections["describe"]?.placement ?? "words")
+            kotei: Self.koteiRecorded(work), placement: describePlacement)
         request.derivationMetadata = ExactJSON.object(mode == .description
             ? metadata.merging(["edited_from_history_id": .string(work.id)]) { _, edited in edited }
             : ["edited_from_history_id": .string(work.id), "from_sketch_state": work.sketchState.map(ExactJSON.string) ?? .null,
@@ -3123,7 +3136,7 @@ public final class AppModel {
             request.descriptionReview = SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings, facts: routingFacts)
         }
         request.recordsDrawOptions = true
-        request.autoTitle = display.preferences.autoTitle
+        request.autoTitle = !usesDrawDefaults && display.preferences.autoTitle
         request.captureProviderIO = developerModeEnabled && display.preferences.captureProviderIO == true
         return request
     }
@@ -3134,11 +3147,40 @@ public final class AppModel {
         let availability = await phoneDrawingAvailability()
         guard !hasActiveRun, phoneDrawingWait?.running != true, previewWork == nil, !phoneNeedsReview, availability.hasConnection, !availability.keyMissing,
               (!availability.chatGPT || availability.signedIn), availability.available else { return nil }
+        let description = phoneDrawText
+        return await runPhoneDrawing(PhoneDrawingWait(description: description, aspect: phoneCanvasAspect(drawDefaults["describe"]?.canvasAspect))) {
+            try self.requestForPhoneDescription(description)
+        }
+    }
+
+    /// Draws a photo with the image defaults. A photo that cannot be drawn now is kept with the reason, so that the
+    /// band can draw it again.
+    func drawPhonePhoto(_ photo: PhoneDrawingWait.Photo, otherRunActive: Bool = false) async -> CameraDrawRefusal? {
+        let paper = drawDefaults["image"]?.canvasAspect
+        let wait = PhoneDrawingWait(photo: photo, aspect: phoneCanvasAspect(paper == "image" ? photo.image.nearestFormatID : paper))
+        let refusal = await cameraDrawRefusal(otherRunActive: otherRunActive)
+        guard phoneDrawingWait?.running != true else { return .busy }
+        if let refusal {
+            wait.running = false; wait.visible = false; wait.cancelled = true
+            phoneDrawingWait = wait
+            return refusal
+        }
+        await runPhoneDrawing(wait) {
+            guard let options = self.drawDefaults["image"] else { throw HostError("installation_unavailable") }
+            return try self.requestForImage(photo.image, provenance: photo.provenance, options: options)
+        }
+        return nil
+    }
+
+    private func phoneCanvasAspect(_ id: String?) -> Double {
+        canvases.first { $0.id == id }.map { Double($0.widthRatio) / Double(max(1, $0.heightRatio)) } ?? 1
+    }
+
+    /// One drawing of the iPhone, from words or from a photo: its page, its failure and what is left when it ends.
+    @discardableResult func runPhoneDrawing(_ wait: PhoneDrawingWait,
+                                            request makeRequest: () throws -> GenerationRequest) async -> SavedWork? {
         phoneBackgroundStopped = false; phoneDrawFailure = nil; phonePendingReview = nil
         updatePhoneCompletion(.started)
-        let canvas = canvases.first { $0.id == drawDefaults["describe"]?.canvasAspect }
-        let aspect = canvas.map { Double($0.widthRatio) / Double(max(1, $0.heightRatio)) } ?? 1
-        let wait = PhoneDrawingWait(description: phoneDrawText, aspect: aspect)
         phoneDrawingWait = wait
         PhoneDrawingNotice.requestPermission()
         defer {
@@ -3150,10 +3192,10 @@ public final class AppModel {
             }
         }
         do {
-            let freshRequest = try requestForPhoneDescription(phoneDrawText)
-            let request = try await pinPersonalPlanRequests([freshRequest])[0]
+            let request = try await pinPersonalPlanRequests([makeRequest()])[0]
             guard !wait.cancelled else { return nil }
-            let work = await runAutomation(request: request, singleInputMode: "description", phoneHome: true)
+            let work = await runAutomation(request: request, image: wait.photo?.image,
+                                           singleInputMode: wait.photo == nil ? "description" : "image", phoneHome: true)
             if work == nil && wait.completion == nil && !phoneBackgroundStopped && phonePendingReview == nil {
                 phoneDrawFailure = (automationFailureMessage ?? errorText).map(phoneDrawingFailureText)
                 errorText = nil
@@ -3166,7 +3208,7 @@ public final class AppModel {
         let alreadySaved = wait.completion != nil
         wait.receive(progress, at: instant)
         guard !alreadySaved, let completion = wait.completion, !wait.cancelled else { return }
-        if phoneDrawText == wait.description { phoneDrawText = "" }
+        clearPhoneDraft(of: wait)
         let outside = PhoneDrawingNotice.isOutsideApp
         let watching = wait.visible && !outside
         updatePhoneCompletion(.saved(id: completion.id, watching: watching))
@@ -3174,6 +3216,10 @@ public final class AppModel {
             wait.visible = false
             PhoneDrawingNotice.announce(completion.id, display: display)
         }
+    }
+
+    private func clearPhoneDraft(of wait: PhoneDrawingWait) {
+        if wait.photo == nil && phoneDrawText == wait.description { phoneDrawText = "" }
     }
 
     func updatePhoneCompletion(_ event: PhoneDrawingBanner.Event) {
@@ -3202,6 +3248,92 @@ public final class AppModel {
     func openPhonePendingReview() {
         guard let view = phonePendingReview else { return }
         currentExecutionID = view.executionID; apply(view); phonePendingReview = nil
+    }
+    /// Why the review is open, from the execution it holds.
+    var phoneReviewStage: PhoneReviewStage {
+        if patchReview != nil { return .proposal }
+        if !completionIssues.isEmpty { return .issues }
+        return ["needs_user_edit", "failed"].contains(authoringPhase) ? .undrawable : .settled
+    }
+    /// The work already saved by the execution under review.
+    var phoneReviewSavedID: String? { currentView == nil ? selectedWorkID : currentView?.savedWorkID }
+    var phoneReviewReason: String? {
+        guard let view = currentView else { return nil }
+        if let failure = drawingFailureText(view) { return phoneDrawingFailureText(failure) }
+        let key = view.projectionJSON.flatMap { try? ExactJSON(data: $0) }?["message_key"].string ?? view.phaseReason
+        return key.map { display.webCopy("attentionReason." + $0, "") }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+    /// The author's answer to a completion proposal. A failure is returned for the window instead of the app's alert,
+    /// which cannot show over it.
+    func answerPhoneReview(approve: Bool) async -> String? {
+        errorText = nil
+        if approve { await approvePatch() } else { await declinePatch() }
+        defer { errorText = nil }
+        return errorText.map(phoneDrawingFailureText)
+    }
+    /// The one way out of a review. Afterwards nothing waits for the author, so the next picture can be drawn. Returns
+    /// the saved work to open; without one the words and the photo stay for another drawing.
+    @discardableResult func finishPhoneReview() async -> SavedWork? {
+        guard !isBusy else { return nil }
+        openPhonePendingReview()
+        let savedID = phoneReviewSavedID, description = currentView?.description ?? ""
+        authoringPhase = ""; patchProposalJSON = ""; patchCandidate = ""; completionIssues = []
+        if let savedID, let work = try? await database?.work(id: savedID) {
+            if let wait = phoneDrawingWait, !wait.running, wait.completion == nil {
+                clearPhoneDraft(of: wait)
+                phoneDrawingWait = nil
+            }
+            await selectWork(work)
+            return work
+        }
+        if phoneDrawText.isEmpty && phoneDrawingWait?.photo == nil { phoneDrawText = description }
+        newWork()
+        return nil
+    }
+
+    /// What the iPhone's band says under its screens, the running drawing first.
+    var phoneBands: [PhoneRunBand] {
+        var bands: [PhoneRunBand] = []
+        if let id = phoneCompletionID { bands.append(.completed(workID: id)) }
+        if phoneDrawingWait?.running == true { return bands + [.drawing] }
+        if hasActiveRun { return bands + [.otherRun] }
+        if phoneNeedsReview { return bands + [.review] }
+        let photo = phoneDrawingWait.flatMap { $0.completion == nil ? $0.photo : nil }
+        if phoneBackgroundStopped {
+            bands.append(.failed(reason: display.localized("アプリを離れている間に、描画が止まりました。"), photo: photo != nil))
+        } else if let phoneDrawFailure {
+            bands.append(.failed(reason: phoneDrawFailure, photo: photo != nil))
+        } else if photo != nil {
+            bands.append(.failed(reason: display.label("写真はまだ描かれていません。", "The photo has not been drawn."), photo: true))
+        }
+        return bands
+    }
+    /// Where a press on the band leads. Another run belongs to the screen that started it.
+    func openPhoneBand(_ band: PhoneRunBand, onOtherRun: () -> Void) {
+        switch band {
+        case .drawing: phoneDrawingWait?.visible = true
+        case .otherRun: onOtherRun()
+        case .completed(let id):
+            updatePhoneCompletion(.opened(id))
+            phoneWorkToView = id
+        case .review: phoneReviewShown = true
+        case .failed: retryPhoneDrawing()
+        }
+    }
+    /// The kept photo is drawn again; words come back to their window.
+    func retryPhoneDrawing() {
+        if let photo = phoneDrawingWait?.photo, phoneDrawingWait?.completion == nil {
+            Task {
+                if let refusal = await drawPhonePhoto(photo) { phoneBackgroundStopped = false; phoneDrawFailure = display.cameraRefusalText(refusal) }
+            }
+        } else {
+            clearPhoneDrawFailure()
+            phoneDrawSheetShown = true
+        }
+    }
+    func dismissPhoneFailure() {
+        clearPhoneDrawFailure()
+        if phoneDrawingWait?.running != true { phoneDrawingWait = nil }
     }
     func markPhoneBackgroundStop() { if hasActiveRun { phoneBackgroundStopped = true } }
     func clearPhoneDrawFailure() { phoneDrawFailure = nil; phoneBackgroundStopped = false; errorText = nil }

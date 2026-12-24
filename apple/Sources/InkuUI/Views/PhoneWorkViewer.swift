@@ -24,7 +24,7 @@ struct PhoneWorkViewer: View {
     let onMove: (Int) -> Void
     let onFirst: () -> Void
     let onLast: () -> Void
-    let onRun: () -> Void
+    let onBand: (PhoneRunBand) -> Void
     let onShare: (SavedWork) -> Void
     let onRefine: (SavedWork) -> Void
     let onAction: (SavedWork, String) -> Void
@@ -32,7 +32,6 @@ struct PhoneWorkViewer: View {
     let onCreate: (SavedWork) -> Void
     let onDelete: (SavedWork, Bool) -> Void
     var initialControls = true
-    var onCompletedDrawing: (() -> Void)? = nil
     var handoffPicture: CanvasPicture? = nil
     @State private var viewport = CanvasViewport()
     @State private var paperAspect: CGFloat = 1
@@ -94,8 +93,7 @@ struct PhoneWorkViewer: View {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
                             topBar
-                            if model.phoneProgressIsActive { PhoneRunStatusRow(model: model, status: runStatus, onOpen: onRun) }
-                            if let onCompletedDrawing { PhoneDrawingCompletionRow(display: display, onView: onCompletedDrawing) }
+                            PhoneRunBandView(model: model, status: runStatus, onOpen: onBand)
                         }.background { GeometryReader { Color.clear.preference(key: PhoneViewerTopHeight.self, value: $0.size.height) } }
                         Spacer()
                         bottomBar.background { GeometryReader { Color.clear.preference(key: PhoneViewerBottomHeight.self, value: $0.size.height) } }

@@ -2,9 +2,6 @@ import InkuCore
 import InkuHost
 import InkuPersistence
 import SwiftUI
-#if os(iOS)
-import UIKit
-#endif
 
 @MainActor
 struct PhoneDrawingWaitView: View {
@@ -29,16 +26,18 @@ struct PhoneDrawingWaitView: View {
     @State private var revealing = false
     @State private var showFullPicture = false
     @State private var instructionLines: [AttributedString] = []
+    @State private var photo: CGImage?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var display: DisplaySettings { model.display }
     private var catalog: ColorCatalogOption? {
         model.catalogs.first { $0.id == wait.material["catalog"].string }
     }
     private var showsPicture: Bool { frame != nil || finished != nil || revealing }
-    private var principleIndex: Int {
-        if wait.completion != nil { return 3 }
-        if wait.commandCount != nil { return 2 }
-        return wait.instructions == nil ? 0 : 1
+    private func scene(_ story: PhoneDrawingStory) -> PhoneDrawingStory.Scene {
+        if showsPicture { return .picture }
+        if wait.instructions != nil { return .instructions }
+        return story.phrases.isEmpty ? .source : .phrases
     }
 
     var body: some View {
@@ -46,14 +45,20 @@ struct PhoneDrawingWaitView: View {
             let landscape = geometry.size.width > geometry.size.height
             let side = min(geometry.size.width, landscape ? geometry.size.height - 44 : geometry.size.height * 0.55)
             let pixels = UInt32(max(1, min(CGFloat(PhoneDrawingAssembly.previewPixels), side * scale)))
+            let story = PhoneDrawingStory(wait: wait)
+            let scene = scene(story)
             VStack(spacing: 0) {
                 if controls || !showsPicture { header }
                 let layout = landscape ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 0))
                 layout {
-                    if showsPicture {
+                    PhoneStorySceneView(model: model, story: story, scene: scene, photo: photo, moving: showDrawingMotion && !reduceMotion) {
                         picture.frame(width: max(1, side * min(1, wait.aspect)), height: max(1, side / max(1, wait.aspect)))
+                    }.frame(width: landscape ? side : nil, height: side)
+                    VStack(spacing: 0) {
+                        PhoneStorySteps(story: story, scene: scene, display: display).contentShape(Rectangle())
+                            .onTapGesture { if !revealing { controls.toggle() } }
+                        scroll
                     }
-                    VStack(spacing: 0) { principle; scroll }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -74,11 +79,12 @@ struct PhoneDrawingWaitView: View {
         .toolbar(.hidden)
         .inkuPhoneTabBarHidden()
         .onChange(of: wait.instructions, initial: true) { _, text in
-            instructionLines = text.map(highlight) ?? []
+            instructionLines = text.map { PhoneStoryText.highlighted($0, model: model) } ?? []
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background && wait.completion != nil { wait.visible = false }
         }
+        .task { photo = wait.photo.flatMap { PlatformImage.load(data: $0.image.jpeg) } }
         .onDisappear { wait.setAssemblyTarget(nil) }
     }
 
@@ -115,21 +121,6 @@ struct PhoneDrawingWaitView: View {
         }.buttonStyle(.plain)
     }
 
-    private var principle: some View {
-        HStack(spacing: 8) {
-            let labels = [display.label("記述", "Description"), display.label("指示書", "Instructions"),
-                          display.label("楽譜", "Score"), display.label("画", "Picture")]
-            ForEach(labels.indices, id: \.self) { index in
-                if index != 0 { Text("→").foregroundStyle(.secondary).accessibilityHidden(true) }
-                VStack(spacing: 3) {
-                    Text(labels[index]).foregroundStyle(Color.white.opacity(index == principleIndex ? 1 : index < principleIndex ? 0.72 : 0.45))
-                    Capsule().fill(index == principleIndex ? .white : .clear).frame(width: 18, height: 2)
-                }
-            }
-        }.inkuFont(13).padding(.vertical, 8).contentShape(Rectangle())
-            .onTapGesture { if !revealing { controls.toggle() } }
-    }
-
     private struct Row: Identifiable {
         let id: String
         let text: String
@@ -139,7 +130,8 @@ struct PhoneDrawingWaitView: View {
     }
 
     private var rows: [Row] {
-        var rows = [Row(id: "description", text: display.localized("記述を受け取りました"), seconds: 0)]
+        var rows = [Row(id: "description", text: wait.photo == nil ? display.localized("記述を受け取りました")
+                            : display.label("写真を受け取りました", "Photo received"), seconds: 0)]
         let material = wait.material
         for (index, item) in (wait.report["finished"].array ?? []).enumerated() {
             guard let action = item["action"].string, let title = RunJournalView.stageName(action, display: display) else { continue }
@@ -156,7 +148,7 @@ struct PhoneDrawingWaitView: View {
             let language = display.preferences.language
             let details: [String?]
             switch action {
-            case "select_description_catalog": details = [catalog?.name]
+            case "select_description_catalog", "select_image_catalog": details = [catalog?.name]
             case "generate_sketch": details = [material["sketch"].string]
             case "place_words": details = [display.webCopy("runStagePlacement", "置き手")]
             case "generate_normalized_ddl":
@@ -189,7 +181,7 @@ struct PhoneDrawingWaitView: View {
             for (offset, detail) in details.compactMap({ $0 }).filter({ !$0.isEmpty }).prefix(3).enumerated() {
                 rows.append(Row(id: "\(key)-\(offset)", text: detail))
             }
-            if action == "write_description_ddl", let source = wait.beforeReview {
+            if ["write_description_ddl", "write_image_ddl"].contains(action), let source = wait.beforeReview {
                 for (offset, line) in source.components(separatedBy: "\n").prefix(3).enumerated() {
                     rows.append(Row(id: "\(key)-ddl-\(offset)", text: line, provisional: true))
                 }
@@ -227,7 +219,7 @@ struct PhoneDrawingWaitView: View {
                     if wait.running { currentStage(showMascot: visibleRowCount >= materialRows.count) }
                     if let failure = wait.failure {
                         Text(failure).inkuFont(14)
-                        Button(display.label("再試行", "Retry"), action: onRetry).frame(minHeight: 44)
+                        Button(wait.photo == nil ? display.localized("再試行") : display.label("同じ写真で描き直す", "Draw the photo again"), action: onRetry).frame(minHeight: 44)
                     }
                     if !wait.running && wait.completion == nil && model.phoneNeedsReview {
                         Text(display.localized("確かめることがあります。")).inkuFont(14)
@@ -268,7 +260,7 @@ struct PhoneDrawingWaitView: View {
             Text(instructionLines.indices.contains(line - 1) ? instructionLines[line - 1] : AttributedString(row.text))
                 .inkuFont(13).opacity(frame.map { $0.lines.contains { $0.contains(line) } ? 1 : 0.36 } ?? 1)
         } else if row.provisional {
-            Text(highlight(row.text).first ?? AttributedString(row.text)).inkuFont(13).opacity(0.7)
+            Text(PhoneStoryText.highlighted(row.text, model: model).first ?? AttributedString(row.text)).inkuFont(13).opacity(0.7)
                 .padding(.leading, 25)
         } else if let seconds = row.seconds {
             HStack(alignment: .firstTextBaseline) {
@@ -304,24 +296,6 @@ struct PhoneDrawingWaitView: View {
                 }
             }.foregroundStyle(.white)
         }
-    }
-
-    private func highlight(_ source: String) -> [AttributedString] {
-        #if os(iOS)
-        let dark = UITraitCollection(userInterfaceStyle: .dark)
-        return source.components(separatedBy: "\n").map { line in
-            var attributed = AttributedString(line)
-            for mark in model.ddlHighlighter.marks(line) {
-                guard let color = mark.style.attributes[.foregroundColor] as? UIColor,
-                      let sourceRange = Range(mark.range, in: line),
-                      let range = Range(sourceRange, in: attributed) else { continue }
-                attributed[range].foregroundColor = Color(uiColor: color.resolvedColor(with: dark))
-            }
-            return attributed
-        }
-        #else
-        return source.components(separatedBy: "\n").map { AttributedString($0) }
-        #endif
     }
 
     private func reveal(_ completion: PhoneDrawingWait.Completion, pixels: UInt32) async {

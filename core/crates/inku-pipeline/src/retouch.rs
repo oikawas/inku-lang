@@ -109,7 +109,7 @@ fn changeable(instruction: &SemanticInstruction) -> bool {
         && (instruction.entity.touch.is_some() || instruction.sequence.is_none())
 }
 
-fn technical_pen_incompatible(instruction: &SemanticInstruction) -> bool {
+pub(super) fn technical_pen_incompatible(instruction: &SemanticInstruction) -> bool {
     let surface = &instruction.entity.surface;
     instruction.entity.fluctuation.spread.is_some()
         || surface

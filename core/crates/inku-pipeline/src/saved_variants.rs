@@ -33,6 +33,9 @@ use crate::retouch::{
 pub const SAVED_VARIANTS_SCHEMA_ID: &str = "inku.saved-variants.v1";
 
 const OPTION_COUNT: usize = 4;
+// Eight checks per requested option leaves room for refusals while bounding
+// whole-document recompiles independently of the number of sentences.
+const MAX_TOOL_CHECKS: usize = OPTION_COUNT * 8;
 const PAGE_SIZE: u128 = 8;
 const GROUND_CATEGORY: &str = "ji";
 const TOUCH_CATEGORY: &str = "tezawari";
@@ -272,6 +275,72 @@ fn tool_options(
     chosen
 }
 
+/// Only used when the original seeded choices left a hole. Walk the remaining
+/// assignments lazily. The caller stops after MAX_TOOL_CHECKS verifications.
+fn replacements<'a>(
+    drawn: &'a BTreeMap<usize, String>,
+    mode: &str,
+    seed: u64,
+    pen_allowed: impl Fn(usize) -> bool,
+) -> impl Iterator<Item = BTreeMap<usize, String>> + 'a {
+    let known = tool_values();
+    let mut draw = Draw(seed);
+    let uniform = mode == "uniform";
+    let mut choices = Vec::new();
+    for (&index, current) in drawn {
+        let mut tools: Vec<_> = known
+            .iter()
+            .filter(|tool| {
+                if uniform {
+                    drawn.values().any(|old| old != *tool)
+                        && (*tool != "technical_pen" || drawn.keys().all(|&i| pen_allowed(i)))
+                } else {
+                    *tool != current && (*tool != "technical_pen" || pen_allowed(index))
+                }
+            })
+            .cloned()
+            .collect();
+        if tools.is_empty() {
+            choices.clear();
+            break;
+        }
+        let offset = draw.below(tools.len());
+        tools.rotate_left(offset);
+        choices.push((tools, 0));
+        if uniform {
+            break;
+        }
+    }
+    let mut done = choices.is_empty();
+    std::iter::from_fn(move || {
+        if done {
+            return None;
+        }
+        let option = drawn
+            .keys()
+            .enumerate()
+            .map(|(i, &index)| {
+                let (tools, pos) = &choices[if uniform { 0 } else { i }];
+                // Offset later digits by the first so adjacent reserves vary
+                // throughout the work. For a fixed first digit this is a rotation.
+                let shift = if uniform || i == 0 { 0 } else { choices[0].1 };
+                (index, tools[(*pos + shift) % tools.len()].clone())
+            })
+            .collect();
+        // Carry into the next sentence only after all its predecessor's tools.
+        done = true;
+        for (tools, pos) in &mut choices {
+            *pos += 1;
+            if *pos < tools.len() {
+                done = false;
+                break;
+            }
+            *pos = 0;
+        }
+        Some(option)
+    })
+}
+
 fn changes(drawn: &BTreeMap<usize, String>, asked: &BTreeMap<usize, String>) -> Value {
     Value::Array(
         asked
@@ -404,6 +473,44 @@ fn tool_labels() -> Value {
     )
 }
 
+fn tool_entries(
+    drawn: &BTreeMap<usize, String>,
+    mode: &str,
+    seed: u64,
+    pen_allowed: impl Fn(usize) -> bool,
+    mut verify: impl FnMut(&BTreeMap<usize, String>) -> Result<Retouch, Refusal>,
+) -> Result<Vec<Value>, Refusal> {
+    let mut entries = Vec::new();
+    let mut checks = 0;
+    let mut offer = |asked: &BTreeMap<usize, String>| -> Result<bool, Refusal> {
+        checks += 1;
+        if let Retouch::Retouched { source, .. } = verify(asked)? {
+            entries.push(json!({
+                "tools": keyed(asked),
+                "changes": changes(drawn, asked),
+                "ddl": source,
+            }));
+        }
+        // An unverified rewrite identifies no particular sentence or tool.
+        // Keep other combinations eligible until the shared budget is spent.
+        Ok(entries.len() == OPTION_COUNT || checks >= MAX_TOOL_CHECKS)
+    };
+    // Preserve all successes in their original order. Only build a reserve
+    // when needed, and never compile a rejected assignment a second time.
+    let initial = tool_options(drawn, mode, seed);
+    for option in &initial {
+        if offer(option)? {
+            return Ok(entries);
+        }
+    }
+    for option in replacements(drawn, mode, seed, pen_allowed) {
+        if !initial.contains(&option) && offer(&option)? {
+            break;
+        }
+    }
+    Ok(entries)
+}
+
 fn tool_plan(work: &TouchWork<'_>, mode: &str, seed: u64) -> Result<Value, Refusal> {
     check_mode(mode)?;
     if !work.score.is_object() {
@@ -412,16 +519,19 @@ fn tool_plan(work: &TouchWork<'_>, mode: &str, seed: u64) -> Result<Value, Refus
     // Every option retouches the same source: read it once.
     let before = work.before()?;
     let drawn = work.drawn_over(Some(&before))?;
-    let mut entries = Vec::new();
-    for asked in tool_options(&drawn, mode, seed) {
-        if let Retouch::Retouched { source, .. } = work.retouch_over(&before, &asked)? {
-            entries.push(json!({
-                "tools": keyed(&asked),
-                "changes": changes(&drawn, &asked),
-                "ddl": source,
-            }));
-        }
-    }
+    let entries = tool_entries(
+        &drawn,
+        mode,
+        seed,
+        |i| {
+            before
+                .as_ref()
+                .and_then(|b| b.semantic_document.as_ref())
+                .and_then(|doc| doc.ast.instructions.get(i))
+                .is_some_and(|instruction| !crate::retouch::technical_pen_incompatible(instruction))
+        },
+        |asked| work.retouch_over(&before, asked),
+    )?;
     Ok(json!({
         "mode": mode,
         "tool_labels": tool_labels(),
@@ -1379,6 +1489,137 @@ mod tests {
             tool_options(&drawn, "per_sentence", 2),
             "another press offers other options"
         );
+    }
+
+    #[test]
+    fn refused_pen_is_replaced_without_reordering_the_seeded_choices() {
+        let mut config = crate::focused_flow::config();
+        config.language = ResolvedInstructionLanguage::Ja;
+        let mut counts = Vec::new();
+        for (mode, expected) in [
+            (
+                "uniform",
+                ["technical_pen", "gouache", "silverpoint", "etching"],
+            ),
+            (
+                "per_sentence",
+                ["technical_pen", "oil_paint", "pencil", "oil_pastel"],
+            ),
+        ] {
+            let plan = |source: &str| {
+                let response = ask(json!({"action":"tool_plan","config":config,"source":source,
+                    "score":{},"mode":mode,"seed":4}));
+                assert_eq!(response["outcome"], "ok", "{response}");
+                response["entries"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|entry| entry["tools"]["0"].as_str().unwrap().to_owned())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(plan("赤のペンの円を1個置く。"), expected);
+            let dense = plan("赤のペンの濃い円を1個置く。");
+            counts.push((mode, dense.len()));
+            assert_eq!(dense[..3], expected[1..]);
+            assert_eq!(dense.iter().collect::<BTreeSet<_>>().len(), dense.len());
+            assert!(
+                dense
+                    .iter()
+                    .all(|tool| tool != "technical_pen" && tool != "pen")
+            );
+            assert_eq!(dense, plan("赤のペンの濃い円を1個置く。"));
+        }
+        assert_eq!(counts, [("uniform", 4), ("per_sentence", 4)]);
+    }
+
+    #[test]
+    fn unverified_long_work_stops_at_the_verification_budget() {
+        let drawn = (0..12).map(|i| (i, "pen".to_owned())).collect();
+        let mut attempts = 0;
+        let entries = tool_entries(
+            &drawn,
+            "per_sentence",
+            4,
+            |_| true,
+            |asked| {
+                attempts += 1;
+                // Fail immediately on regression rather than visiting 11^12 assignments.
+                assert!(attempts <= 32, "verification {attempts} exceeds the budget");
+                assert_eq!(asked.len(), 12);
+                Ok(Retouch::Unchanged {
+                    reason: "unverified",
+                })
+            },
+        )
+        .unwrap();
+        assert!(entries.is_empty());
+        assert!(attempts <= 32);
+    }
+
+    #[test]
+    fn only_verified_choices_are_returned_even_when_fewer_than_four_exist() {
+        let drawn = BTreeMap::from([(0, "pen".to_owned()), (3, "chalk".to_owned())]);
+        for mode in ["uniform", "per_sentence"] {
+            let mut tried = BTreeSet::new();
+            let last = if mode == "uniform" { 12 } else { 32 };
+            let result = tool_entries(
+                &drawn,
+                mode,
+                4,
+                |_| true,
+                |asked| {
+                    assert!(tried.insert(asked.clone()));
+                    if tried.len() == 1 || tried.len() == last {
+                        Ok(Retouch::Retouched {
+                            sentences: vec![],
+                            source: tried.len().to_string(),
+                        })
+                    } else {
+                        Ok(Retouch::Unchanged {
+                            reason: "unverified",
+                        })
+                    }
+                },
+            )
+            .unwrap();
+            assert_eq!(result.len(), 2);
+            assert_eq!(tried.len(), last);
+            assert_eq!(result[0]["ddl"], "1");
+            assert_eq!(result[1]["ddl"], last.to_string());
+            assert!(
+                tool_entries(&BTreeMap::new(), mode, 4, |_| true, |_| unreachable!())
+                    .unwrap()
+                    .is_empty()
+            );
+        }
+    }
+
+    #[test]
+    fn mixed_sentences_refill_only_with_compatible_assignments() {
+        let mut config = crate::focused_flow::config();
+        config.language = ResolvedInstructionLanguage::Ja;
+        let source = "赤のペンの濃い円を1個置く。\n青のペンの線を3個引く。";
+        for mode in ["uniform", "per_sentence"] {
+            let plan = ask(json!({"action":"tool_plan","config":config,"source":source,
+                "score":{},"mode":mode,"seed":4}));
+            let entries = plan["entries"].as_array().unwrap();
+            assert_eq!(entries.len(), 4);
+            for entry in entries {
+                let tools = &entry["tools"];
+                assert_ne!(tools["0"], "technical_pen");
+                assert_ne!(tools["0"], "pen");
+                assert_ne!(tools["1"], "pen");
+                if mode == "uniform" {
+                    assert_eq!(tools["0"], tools["1"]);
+                }
+                let rendered = ask(
+                    json!({"action":"tool_render","config":config,"source":source,
+                    "score":{},"mode":mode,"tools":tools}),
+                );
+                assert_eq!(rendered["outcome"], "ok", "{rendered}");
+                assert_eq!(rendered["ddl"], entry["ddl"]);
+            }
+        }
     }
 
     #[test]

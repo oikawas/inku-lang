@@ -29,6 +29,15 @@ struct PhoneGrabSurface: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay { if session.isOpen, let paper { PhoneGrabLayers(session: session, paper: paper) } }
+            .overlay(alignment: .bottom) {
+                if let refusal = session.refusal {
+                    Text(PhoneGrabCopy.text(refusal, display: display)).inkuFont(InkuTypography.phoneReadingCaption)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).foregroundStyle(.white)
+                        .padding(.horizontal, 16).padding(.vertical, 10).background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 18))
+                        .padding(14).transition(.opacity).allowsHitTesting(false)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: session.refusal)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
             .contentShape(Rectangle())
             .phoneGrabGesture(enabled: allowed || session.holding, onTouch: touch)
@@ -53,6 +62,7 @@ struct PhoneGrabSurface: ViewModifier {
 
     /// The pixels `ArtworkCanvas` draws the page's picture with.
     private func measure() {
+        session.zoom = viewport.scale
         guard let image = picture.image, image.height > 0 else { return }
         let aspect = work.renderCanvasAspectRatio.map { CGFloat($0) } ?? CGFloat(image.width) / CGFloat(image.height)
         session.pixels = ArtworkCanvas.wholePixels(box: CanvasInteraction.viewerPaper(in: area, aspect: aspect).size, displayScale: displayScale)
@@ -187,6 +197,14 @@ enum PhoneGrabCopy {
         case .cannotPlace: display.label("そこには置けません。", "It can’t go there.")
         case .alreadyThere: display.label("もうそこにあります。", "It is already there.")
         case .failed(let reason): reason
+        }
+    }
+
+    static func text(_ refusal: PhoneGrabSession.Refusal, display: DisplaySettings) -> String {
+        switch refusal {
+        case .nothingHere: display.label("ここに動かせる物はありません。", "Nothing here can be moved.")
+        case .fitted: display.label("別の紙にはめ込んだ作品では、物を動かせません。", "Things can’t be moved in a work fitted onto another paper.")
+        case .unrecorded: display.label("この作品では、物を動かせません。", "Things can’t be moved in this work.")
         }
     }
 }

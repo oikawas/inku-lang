@@ -53,6 +53,22 @@ import XCTest
         XCTAssertEqual(PhoneGrabGeometry.reach(on: zoomed), 14.0 / 600, accuracy: 1e-9)
     }
 
+    // MARK: The light around a thing
+
+    func testTheGlowLeavesThinPaintAsItIs() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 200, height: 200, bitsPerComponent: 8, bytesPerRow: 800,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0.5, green: 0.3, blue: 0.1, alpha: 0.06))
+        context.fill(CGRect(x: 60, y: 60, width: 80, height: 80))
+        let glow = try XCTUnwrap(PhoneGrabGlow(try XCTUnwrap(context.makeImage())))
+        for image in [glow.color, glow.rim] {
+            let data = try XCTUnwrap(image.dataProvider?.data as Data?)
+            func alpha(_ x: Int, _ y: Int) -> UInt8 { data[y * image.bytesPerRow + x * 4 + 3] }
+            XCTAssertLessThan(alpha(100, 100), 8, "inside the thing")
+            XCTAssertGreaterThan(alpha(100, 59), 100, "beside it")
+        }
+    }
+
     // MARK: The page's own gestures
 
     func testTheOtherGesturesWaitUntilTheFingerIsGone() async throws {
@@ -62,6 +78,7 @@ import XCTest
         XCTAssertTrue(session.holding)
         await session.work?.value
         XCTAssertFalse(session.isOpen, "nothing is there")
+        XCTAssertEqual(session.refusal, .nothingHere)
         session.release()
         XCTAssertFalse(session.leavesGestures, "the swipe of the same touch ends now")
         try await Task.sleep(for: .milliseconds(150))

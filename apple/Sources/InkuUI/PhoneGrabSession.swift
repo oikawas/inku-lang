@@ -79,6 +79,8 @@ final class PhoneGrabSession {
     /// `placed` once a finger has let go; `saved` until the new work's picture is on the page.
     enum Phase: Equatable { case idle, placed, saving, saved(String) }
     enum Message: Equatable { case cannotPlace, alreadyThere, failed(String) }
+    /// Why a long press took nothing.
+    enum Refusal: Equatable { case nothingHere, fitted, unrecorded }
 
     struct Held {
         let unit: GrabUnit
@@ -110,6 +112,8 @@ final class PhoneGrabSession {
     private(set) var move = CGSize.zero
     private(set) var picture: Picture?
     private(set) var message: Message?
+    /// Shown for a moment over the picture; nil again by itself.
+    private(set) var refusal: Refusal?
     /// Raised when a thing goes back by itself, so that only that movement is animated.
     private(set) var returns = 0
     /// From the long press until just after the finger lifts, whatever is under it: the page's other gestures end with
@@ -121,8 +125,11 @@ final class PhoneGrabSession {
     @ObservationIgnored private var renderer: DisplayRenderer?
     /// The pixels of the picture on the page.
     @ObservationIgnored var pixels: (width: UInt32, height: UInt32) = (1024, 1024)
+    /// How much larger the page shows them; the glow keeps its width on the screen.
+    @ObservationIgnored var zoom: CGFloat = 1
     @ObservationIgnored private var finger: Finger?
     @ObservationIgnored private var fingers = 0
+    @ObservationIgnored private var refusalEnd: Task<Void, Never>?
     /// A closed session drops every answer still on its way.
     @ObservationIgnored private var epoch = 0
     /// Holds, moves and saves, one after another.
@@ -150,19 +157,33 @@ final class PhoneGrabSession {
         let id = fingers
         finger = Finger(id: id)
         enqueue { [self] epoch in
-            // A work that cannot be moved, or a place with nothing to move, does nothing.
-            guard let draft = try? await opened(workID, epoch: epoch),
-                  let answer = try? await draft.units(at: point, reach: reach),
-                  self.epoch == epoch, finger?.id == id,
-                  let unit = answer.units.first(where: { $0.id == answer.picked }) else {
-                if self.epoch == epoch, finger?.id == id { finger = nil }
-                return
+            let draft: any PhoneGrabDrafting, unit: GrabUnit
+            do {
+                draft = try await opened(workID, epoch: epoch)
+                let answer = try await draft.units(at: point, reach: reach)
+                guard self.epoch == epoch, finger?.id == id else { return }
+                guard let picked = answer.units.first(where: { $0.id == answer.picked }) else { return refuse(.nothingHere) }
+                unit = picked
+            } catch {
+                guard self.epoch == epoch, finger?.id == id else { return }
+                return refuse((error as? HostError)?.code == "fitted" ? .fitted : .unrecorded)
             }
+            refusal = nil
             message = nil
             if held?.unit.id != unit.id { take(Held(unit: unit, base: draft)) }
             finger?.start = move
             follow()
             if finger?.lifted == true { await settle(epoch: epoch) }
+        }
+    }
+
+    private func refuse(_ reason: Refusal) {
+        finger = nil
+        refusal = reason
+        refusalEnd?.cancel()
+        refusalEnd = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { refusal = nil }
         }
     }
 
@@ -260,7 +281,7 @@ final class PhoneGrabSession {
     /// Puts the saved picture back. A save already under way still completes, but opens nothing.
     func close() {
         epoch += 1
-        finger = nil; current = nil; message = nil
+        finger = nil; current = nil; message = nil; refusal = nil
         work = nil
         phase = .idle
         drop()
@@ -380,7 +401,7 @@ final class PhoneGrabSession {
     private func collect(_ stream: AsyncThrowingStream<DisplayRenderer.Frame, any Error>, at index: Int, into frames: Frames) async throws {
         for try await frame in stream {
             let image = frame.image
-            if index == 1 { frames.glow = await Task.detached { PhoneGrabGlow(image) }.value }
+            if index == 1 { frames.glow = await Task.detached { [zoom] in PhoneGrabGlow(image, zoom: zoom) }.value }
             try Task.checkCancellation()
             frames.images[index] = image
             if frames.images.count == frames.count, let held = frames.images[1] {
@@ -390,29 +411,47 @@ final class PhoneGrabSession {
     }
 }
 
-/// The held thing's own shape, widened twice: a light rim outside a colored one shows on any ground.
+/// The held thing's own shape, widened twice: a light rim outside a colored one shows on any ground. The shape itself is
+/// cut out, so that thin paint keeps its color while it is held.
 struct PhoneGrabGlow: @unchecked Sendable {
     let rim: CGImage, color: CGImage
 
-    init?(_ image: CGImage) {
-        guard let small = Self.spread(image, radius: 0),
-              let color = Self.spread(small, radius: 0.006), let rim = Self.spread(small, radius: 0.011) else { return nil }
+    init?(_ image: CGImage, zoom: CGFloat = 1) {
+        let zoom = max(1, zoom), side = 640 * min(zoom, 2)
+        guard let small = Self.spread(image, side: side, radius: 0), let solid = Self.solid(small),
+              let color = Self.spread(solid, side: side, radius: 0.006 / zoom, cut: solid),
+              let rim = Self.spread(solid, side: side, radius: 0.011 / zoom, cut: solid) else { return nil }
         self.rim = rim; self.color = color
     }
 
-    private static func spread(_ image: CGImage, radius: CGFloat) -> CGImage? {
-        let scale = min(1, 640 / CGFloat(max(image.width, image.height)))
+    /// The shape with even its thinnest paint made opaque: each pass lays the picture over itself.
+    private static func solid(_ image: CGImage) -> CGImage? {
+        var image = image
+        for _ in 0..<7 {
+            guard let twice = spread(image, side: .infinity, radius: 0, twice: true) else { return nil }
+            image = twice
+        }
+        return image
+    }
+
+    private static func spread(_ image: CGImage, side: CGFloat, radius: CGFloat, twice: Bool = false, cut: CGImage? = nil) -> CGImage? {
+        let scale = min(1, side / CGFloat(max(image.width, image.height)))
         let size = CGSize(width: max(1, (CGFloat(image.width) * scale).rounded()), height: max(1, (CGFloat(image.height) * scale).rounded()))
         guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .high
         let frame = CGRect(origin: .zero, size: size), distance = max(size.width, size.height) * radius
         context.draw(image, in: frame)
+        if twice { context.draw(image, in: frame) }
         if distance > 0 {
             for step in 0..<16 {
                 let angle = CGFloat(step) * .pi / 8, reach = step.isMultiple(of: 2) ? distance : distance * 0.6
                 context.draw(image, in: frame.offsetBy(dx: cos(angle) * reach, dy: sin(angle) * reach))
             }
+        }
+        if let cut {
+            context.setBlendMode(.destinationOut)
+            context.draw(cut, in: frame)
         }
         return context.makeImage()
     }

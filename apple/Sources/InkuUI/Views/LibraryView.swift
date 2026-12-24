@@ -160,7 +160,7 @@ struct LibraryView: View {
                 .inkuPhoneFrontText(true, textScale: textScale)
         }
         .sheet(isPresented: Binding(get: { phoneLayout && model.phoneDrawSheetShown }, set: { model.phoneDrawSheetShown = $0 })) {
-            PhoneDrawSheet(model: model, onDetails: { model.phoneDrawSheetShown = false; onPhoneDrawDetails() }, onDraw: {
+            PhoneDrawSheet(model: model, onCamera: { model.phoneDrawSheetShown = false; onPhoneCamera() }, onDraw: {
                 model.phoneDrawSheetShown = false
                 Task { await model.drawPhoneDescription() }
             })

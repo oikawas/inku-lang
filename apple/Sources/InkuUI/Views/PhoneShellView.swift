@@ -4,48 +4,59 @@ enum PhoneShellTab {
     static let creation = 0, library = 1, settings = 2, camera = 3
 }
 
-/// Retain the tab's views and their editing state while presenting the library as the root.
+/// The library is always there; the settings and the workspace open over it.
 @MainActor
 struct PhoneShellView<Creation: View, Library: View, Settings: View>: View {
     @Bindable var model: AppModel
     @Binding var tab: Int
+    /// The window has read its settings and its library.
+    let ready: Bool
     let runStatus: String
     let onHome: () -> Void
     @ViewBuilder let creation: () -> Creation
     @ViewBuilder let library: () -> Library
     @ViewBuilder let settings: () -> Settings
     @State private var reviewOutcome: PhoneReviewSheet.Outcome?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var slide: AnyTransition {
+        (reduceMotion ? AnyTransition.opacity : .move(edge: .trailing)).animation(.easeInOut(duration: 0.25))
+    }
 
     var body: some View {
-        TabView(selection: $tab) {
-            NavigationStack {
-                creation()
-                    .inkuPhoneFrontText(true, textScale: model.display.preferences.textScale)
-                    .toolbar {
-                        ToolbarItem(placement: .navigation) {
-                            Button(action: onHome) { Image(systemName: "chevron.left") }
-                                .accessibilityLabel(model.display.webCopy("historyLibraryTitle", "ライブラリ"))
+        ZStack {
+            library().modifier(InkuCoveredView(covered: tab != PhoneShellTab.library))
+            if tab == PhoneShellTab.creation {
+                NavigationStack {
+                    creation()
+                        .inkuPhoneFrontText(true, textScale: model.display.preferences.textScale)
+                        .toolbar {
+                            ToolbarItem(placement: .navigation) {
+                                Button(action: onHome) { Image(systemName: "chevron.left") }
+                                    .accessibilityLabel(model.display.webCopy("historyLibraryTitle", "ライブラリ"))
+                            }
                         }
-                    }
-                    .inkuPhoneTabBarHidden()
-            }
-            .overlay(alignment: .leading) { PhoneBackEdge(action: onHome) }
-            .inkuPhoneTabBarHidden()
-            .tabItem { Label(model.display.localized("制作"), systemImage: "paintbrush") }.tag(PhoneShellTab.creation)
-            library()
-                .inkuPhoneTabBarHidden()
-                .tabItem { Label(model.display.webCopy("historyLibraryTitle", "ライブラリ"), systemImage: "square.grid.3x3") }.tag(PhoneShellTab.library)
-            settings()
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    PhoneRunBandView(model: model, status: runStatus) { band in
-                        // Words and a photo draw on the library's page; the review is a window over any tab.
-                        if band != .review && band != .otherRun { tab = PhoneShellTab.library }
-                        model.openPhoneBand(band) { tab = PhoneShellTab.creation }
-                    }
-                    .inkuPhoneFrontText(true, textScale: model.display.preferences.textScale)
                 }
-                .inkuPhoneTabBarHidden()
-                .tabItem { Label(model.display.webCopy("settingsTitle", "設定"), systemImage: "gearshape") }.tag(PhoneShellTab.settings)
+                .overlay(alignment: .leading) { PhoneBackEdge(action: onHome) }
+                .background(InkuColor.bg)
+                .transition(slide).zIndex(1)
+            }
+            if tab == PhoneShellTab.settings {
+                settings()
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        PhoneRunBandView(model: model, status: runStatus) { band in
+                            // Words and a photo draw on the library's page; the review is a window over any screen.
+                            if band != .review && band != .otherRun { tab = PhoneShellTab.library }
+                            model.openPhoneBand(band) { tab = PhoneShellTab.creation }
+                        }
+                        .inkuPhoneFrontText(true, textScale: model.display.preferences.textScale)
+                    }
+                    .background(InkuColor.bg)
+                    .transition(slide).zIndex(1)
+            }
+        }
+        .onChange(of: ready ? model.phoneWorkToView : nil) { _, id in
+            if id != nil && tab != PhoneShellTab.library { tab = PhoneShellTab.library }
         }
         .onChange(of: tab) { _, tab in
             if tab != PhoneShellTab.library, let wait = model.phoneDrawingWait, wait.visible {

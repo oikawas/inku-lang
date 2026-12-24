@@ -15,6 +15,10 @@
 		connectionLost?: boolean;
 		/** Unfinished writing waits for its author. Whose and what is not said. */
 		writingWaits?: boolean;
+		/** The last sign-out may not have reached the server, so its session is still open. */
+		logoutUnsent?: boolean;
+		loggingOut?: boolean;
+		onLogoutAgain?: () => void | Promise<void>;
 	};
 
 	let {
@@ -28,7 +32,10 @@
 		buildNumber,
 		developerMode,
 		connectionLost = false,
-		writingWaits = false
+		writingWaits = false,
+		logoutUnsent = false,
+		loggingOut = false,
+		onLogoutAgain
 	}: Props = $props();
 </script>
 
@@ -61,6 +68,10 @@
 		{:else}
 		<div class="login-title" id="login-title">{t().loginTitle}</div>
 		<div class="login-panel-body">
+			{#if logoutUnsent}
+				<div class="inline-message" role="alert">{t().logoutUnsentMessage}</div>
+				<button class="ghost-btn login-submit" onclick={onLogoutAgain} disabled={loggingOut || loggingIn}>{t().logoutAgainButton}</button>
+			{/if}
 			{#if loginStatus}
 				<div class="inline-message">{loginStatus}</div>
 			{/if}
@@ -100,7 +111,7 @@
 						{/if}
 					</button>
 				</div>
-				<button class="ghost-btn login-submit" onclick={onLogin} disabled={loggingIn}>{t().loginSubmit}</button>
+				<button class="ghost-btn login-submit" onclick={onLogin} disabled={loggingIn || loggingOut}>{t().loginSubmit}</button>
 			</div>
 		</div>
 		{/if}

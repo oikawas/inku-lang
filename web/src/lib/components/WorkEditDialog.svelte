@@ -53,7 +53,8 @@
 	let fallbackFocus: HTMLElement | null = null;
 
 	onMount(() => {
-		selectedModel = restored?.model || refinementInitialModel();
+		selectedModel = refinementInitialModel();
+		if (restored?.model) selectedModel = restored.model;
 		fallbackFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		dialogEl?.showModal();
 	});

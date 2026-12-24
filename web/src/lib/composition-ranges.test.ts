@@ -50,7 +50,7 @@ test('the actual viewer SSR uses the common editor and keeps its full-source dra
 	aliases['./Tooltip.svelte'] = component('./components/Tooltip.svelte');
 	aliases['./SaijikiInline.svelte'] = component('./components/SaijikiInline.svelte');
 	aliases['./RunStatus.svelte'] = dataModule('export default function RunStatus() {}');
-	for(const name of ['features/pipeline/api','features/pipeline/controller','apiError']) aliases['$lib/'+name]=new URL('./'+name+'.ts',import.meta.url).href;
+	for(const name of ['features/pipeline/api','features/pipeline/controller','features/pipeline/stop-notice','apiError']) aliases['$lib/'+name]=new URL('./'+name+'.ts',import.meta.url).href;
 	aliases['./DdlEditor.svelte'] = component('./components/DdlEditor.svelte');
 	const Viewer = (await import(component('./components/DdlViewer.svelte'))).default;
 	const ddl = '  紙。\r\n右下（横2/3〜1、縦2/3〜1）に、赤い円。  ';

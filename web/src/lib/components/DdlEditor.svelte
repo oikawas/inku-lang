@@ -3,9 +3,10 @@
     import RunStatus from './RunStatus.svelte';
 	import { PipelineApi, PipelineApiError, type PipelineView } from '$lib/features/pipeline/api';
 	import { PipelineController } from '$lib/features/pipeline/controller';
+	import { STOP_NOTICE, type StopNotice } from '$lib/features/pipeline/stop-notice';
 	import { describeDrawingApiErrorDetail } from '$lib/apiError';
 	import {type PlacementAction, placementWord, placementRequest, placementStateBody, placementCheck, placementHintCount} from '$lib/features/ddl-editor/placement-states';
-    import { onMount, tick } from 'svelte';
+    import { getContext, onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
 	import { resolveInstructionLang } from '$lib/instructionLang';
@@ -101,6 +102,7 @@
 	});
 	let actionButton = $state<HTMLButtonElement>();
 	let stopped = false;
+	const stops = getContext<StopNotice | undefined>(STOP_NOTICE);
 	let controller: PipelineController | undefined;
 	function offer(action:PlacementAction,index:number) {
 		if (disabled || placements.busy || placements.source!==value || (action==='again' && (!historyId || !onReposition))) return;
@@ -390,7 +392,7 @@
 			{#if sending}
 				<RunStatus variant="inline" label={t().placementAgain} model={modelLabel}
 					progress={run?.progress?{event:'progress',...run.progress}:null}
-					onStop={()=>{stopped=true;void controller?.cancel().catch(()=>{stopped=false;failure=t().placementFailed;});}} />
+					onStop={()=>{stopped=true;if(controller)stops?.watch(controller.cancel());}} />
 			{/if}
 			{#if failure}<p role="alert">{failure}</p>{/if}
 			</div>

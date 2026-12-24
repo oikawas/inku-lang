@@ -41,6 +41,7 @@
 	import { acknowledgeUploadNotice, applyImageUploadNotice, forgetUploadNotice, uploadNoticeDue } from '$lib/features/image-provenance/upload-notice';
 	import { RefinementSessionState } from '$lib/features/canvas/refinement-session.svelte';
 	import { PipelineApi, PipelineApiError } from '$lib/features/pipeline/api';
+	import { STOP_NOTICE, StopNotice } from '$lib/features/pipeline/stop-notice';
 	import { LineageQueryState, LineageBrowsingState } from '$lib/features/history/lineage-state.svelte';
 	import { makeSavedWorkExportActions } from '$lib/features/export/saved-work-actions';
 	import type { LineageNode } from '$lib/features/history/types';
@@ -436,6 +437,16 @@
 		signedIn: () => session.currentUser !== null,
 		show: (heading, message) => requestConfirmation({ heading, message, hideCancel: true, run: () => {} }),
 	});
+	const stopNotice = new StopNotice({
+		signedIn: () => session.currentUser !== null,
+		ask: (cause, again, leave) => requestConfirmation({
+			heading: t().stopNotDeliveredHeading,
+			message: [t().stopNotDeliveredMessage, cause instanceof PipelineApiError ? describeApiError(cause.detail, cause.status)
+				: cause instanceof Error ? cause.message : String(cause)].join('\n'),
+			runLabel: t().stopAgainButton, cancelLabel: t().closeLabel, run: again, cancelRun: leave,
+		}),
+	});
+	setContext(STOP_NOTICE, stopNotice);
 	setContext('ddl-tools-visible', () => session.uiVisibility.ddl_tools);
 	const batch = new BatchState<BatchPaintResult, Iteration>({
 		apiFetch,
@@ -445,6 +456,7 @@
 		getFailureReport: () => batchFailureReportStore.report,
 		retryUnavailableMessage: () => t().batchRetryUnavailable,
 		describeApiError,
+		stopNotDelivered: (cause, again) => stopNotice.failed(cause, again),
 	});
 	const demo = new DemoState({
 		apiFetch,
@@ -489,6 +501,7 @@
 		workOnCanvas: () => canvasWork.shown,
 		titleWriting: () => titleEdit.writing,
 		pushHistory,
+		watchStop: stopNotice.watch,
 		imageUploadNotice: {
 			due: () => !!session.currentUser && uploadNoticeDue(String(session.currentUser.id)),
 			acknowledge: () => { if (session.currentUser) acknowledgeUploadNotice(String(session.currentUser.id)); },
@@ -1383,6 +1396,7 @@
 		work.resetDrawDefaultsOwner();
 		cancelConfirmation();
 		settingSaveNotice.forget();
+		stopNotice.forget();
 		work.clearForSignedOut();
 		ddlDialogOpen = false;
 		ddlDialogNode = null;
@@ -1701,6 +1715,7 @@
 		apiError,
 		work,
 		session: refinementSession,
+		watchStop: stopNotice.watch,
 		history: {
 			syncToItem: (item) => history.syncToItem(item)
 		},
@@ -3126,6 +3141,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		loggingIn={session.loggingIn}
 		connectionLost={session.connectionLost}
 		writingWaits={keptWriting.waiting}
+		logoutUnsent={session.logoutUnsent}
+		loggingOut={session.loggingOut}
+		onLogoutAgain={() => session.logoutAgain()}
 		onLogin={() => session.login()}
 		appVersion={APP_VERSION}
 		buildNumber={__BUILD_NUMBER__}

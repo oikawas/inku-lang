@@ -242,6 +242,11 @@ export interface LangPack {
 	loginTitle: string;
 	connectionLostTitle: string;
 	connectionLostMessage: string;
+	stopNotDeliveredHeading: string;
+	stopNotDeliveredMessage: string;
+	stopAgainButton: string;
+	logoutUnsentMessage: string;
+	logoutAgainButton: string;
 	loginUsernamePlaceholder: string;
 	loginPasswordPlaceholder: string;
 	loginSubmit: string;

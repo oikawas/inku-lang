@@ -42,6 +42,7 @@ import { CanvasViewportState } from '$lib/features/canvas/viewport-state.svelte'
 import type { SaveHistoryOptions } from '$lib/features/history/save';
 import { PipelineApi, PipelineApiError, pipelineDiagnostics, pipelinePatch, pipelineViewFromErrorDetail, type PipelineOptions, type PipelineView, type UploadedPipelineImage } from '$lib/features/pipeline/api';
 import { PipelineController } from '$lib/features/pipeline/controller';
+import { StopNotDelivered } from '../pipeline/stop-notice.ts';
 import { readExifFacts } from '$lib/features/image-provenance/exif';
 import { imageProvenanceText } from '$lib/features/image-provenance/provenance';
 import { imageProvenanceSettings } from '$lib/features/image-provenance/settings.svelte';
@@ -81,6 +82,8 @@ export type WorkStateDeps = {
 	/** The work title being typed, which outlives a change of the picture. */
 	titleWriting?: () => WritingBox;
 	pushHistory: (item: Iteration, options?: SaveHistoryOptions) => Promise<Iteration | null>;
+	/** Follows a stop the author pressed, to say when it did not reach the Server. */
+	watchStop?: (stop: Promise<unknown>) => void;
 	/** The warning that a picture goes to the provider, due before the first picture after a sign-in. */
 	imageUploadNotice?: { due: () => boolean; acknowledge: () => void };
 };
@@ -112,6 +115,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	const ensureVisibleLineageParentId = deps.ensureVisibleLineageParentId;
 	const displayLatestBatchRender = deps.displayLatestBatchRender;
 	const pushHistory = deps.pushHistory;
+	const watchStop = deps.watchStop ?? ((stop: Promise<unknown>) => { stop.catch((cause) => console.warn('failed to stop a run', cause)); });
 
 	// ── Input ───────────────────────────────────────────────
 	const DEFAULT_INPUT = '山の向こうに月が昇る';
@@ -793,7 +797,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			const total = fromStart ? imageFolder.pictures.length : imageFolder.pending.length;
 			if (total === 0) return;
 			lease = await startBatchLease(apiFetch, runId, '', { draw_options: choices }, total, () => imageFolder.success,
-				() => { imageFolder.stop(); void imageBatchController.cancel(); }, 'image');
+				() => { imageFolder.stop(); imageBatchController.cancel().catch((cause) => console.warn('failed to stop a picture', cause)); }, 'image');
 			await imageFolder.run({
 				fromStart,
 				batchRunId: lease ? runId : undefined,
@@ -927,7 +931,8 @@ export function createWorkState(deps: WorkStateDeps) {
 	async function answerPipeline(send: () => Promise<unknown>): Promise<void> {
 		pipelineActionError = null;
 		try { await send(); }
-		catch (cause) {
+		catch (failure) {
+			const cause = failure instanceof StopNotDelivered ? failure.cause : failure;
 			// finishPipeline has put the server's own reason into words already.
 			const reason = cause instanceof PipelineApiError ? describeApiError(cause.detail, cause.status)
 				: cause instanceof Error ? cause.message : String(cause);
@@ -1428,7 +1433,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	function stopBatch() {
 		if (activeRunMode === 'image-batch') {
 			imageFolder.stop();
-			void imageBatchController.cancel();
+			watchStop(imageBatchController.cancel());
 			return;
 		}
 		if (activeRunMode === 'batch') {
@@ -1438,14 +1443,14 @@ export function createWorkState(deps: WorkStateDeps) {
 		if (activeRunMode !== 'single') return;
 		submitStopRequested = true;
 		submitAbortController?.abort();
-		void pipelineController.cancel();
+		watchStop(pipelineController.cancel());
 	}
 
 	function stopReplay() {
 		if (!reloading) return;
 		replayStopRequested = true;
 		replayAbortController?.abort();
-		void pipelineController.cancel();
+		watchStop(pipelineController.cancel());
 	}
 
 	function stopDdlRender() {
@@ -1463,9 +1468,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	 * dialog) needs this as well, as stopBatch and stopReplay already do.
 	 */
 	function cancelPipelineRun(): void {
-		pipelineController.cancel().catch((cause) => {
-			console.warn('failed to cancel the pipeline run', cause);
-		});
+		watchStop(pipelineController.cancel());
 	}
 
 	// ── Replay (Stage 2 only) ───────────────────────────────

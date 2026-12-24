@@ -1081,6 +1081,33 @@ test('signing out, also of a session that has ended, and an expiry with nothing 
 	});
 });
 
+test('a sign-out that did not reach the server says so until it does, or someone signs in', async () => {
+	let answer = (): Response => { throw new TypeError('Failed to fetch'); };
+	const session = new SessionState({ apiFetch: async () => answer(), describeApiError: String, applyModelSettings() {}, afterAuthenticated: async () => {}, afterSignedOut() {},
+		refreshUserAdministration: async () => {}, onVisibilityChanged() {} } as never);
+	const signIn = () => { session.currentUser = { id: 'u', username: 'u' } as never; };
+	signIn();
+	await session.logout();
+	assert.deepEqual([session.currentUser, session.logoutUnsent], [null, true]);
+	answer = () => Response.json({}, { status: 502 });
+	await session.logoutAgain();
+	assert.equal(session.logoutUnsent, true);
+	answer = () => Response.json({ ok: true });
+	await session.logoutAgain();
+	assert.equal(session.logoutUnsent, false);
+	signIn();
+	answer = () => Response.json({ detail: 'invalid session' }, { status: 401 });
+	await session.logout();
+	assert.deepEqual([session.logoutUnsent, session.loginStatus], [false, null], 'the session had already ended');
+	signIn();
+	answer = () => { throw new TypeError('Failed to fetch'); };
+	await session.logout();
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = (async () => Response.json({ user: { id: 'next', username: 'next' } })) as typeof fetch;
+	try { await session.login(); } finally { globalThis.fetch = realFetch; }
+	assert.equal(session.logoutUnsent, false);
+});
+
 // ── Choices that could not be saved ─────────────────────────
 const { SettingSaveNotice } = await import('../session/setting-save-notice.ts');
 const { CopyOutcome } = await import('../../copy-outcome.svelte.ts');

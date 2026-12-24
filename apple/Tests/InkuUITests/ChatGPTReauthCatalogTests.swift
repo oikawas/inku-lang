@@ -43,7 +43,7 @@ import XCTest
             let app = fixture.app
             await app.initialize()
             var settings = await app.hostSettings()
-            settings.providers.append(.personalPlan)
+            if !settings.providers.contains(where: { $0.id == ProviderSettings.personalPlan.id }) { settings.providers.append(.personalPlan) }
             try await app.updateHostSettings(settings)
             await app.synchronizePersonalPlanModels()
             var defaults = app.drawDefaults
@@ -112,7 +112,7 @@ import XCTest
         let app = fixture.app
         await app.initialize()
         var settings = await app.hostSettings()
-        settings.providers.append(.personalPlan)
+        if !settings.providers.contains(where: { $0.id == ProviderSettings.personalPlan.id }) { settings.providers.append(.personalPlan) }
         try await app.updateHostSettings(settings)
         await app.synchronizePersonalPlanModels()
         var defaults = app.drawDefaults
@@ -161,7 +161,7 @@ import XCTest
         defer { fixture.remove() }
         await fixture.app.initialize()
         var settings = await fixture.app.hostSettings()
-        settings.providers.append(.personalPlan)
+        if !settings.providers.contains(where: { $0.id == ProviderSettings.personalPlan.id }) { settings.providers.append(.personalPlan) }
         try await fixture.app.updateHostSettings(settings)
         await fixture.app.synchronizePersonalPlanModels()
         var defaults = fixture.app.drawDefaults
@@ -253,7 +253,7 @@ import XCTest
         defer { fixture.remove() }
         await fixture.app.initialize()
         var settings = await fixture.app.hostSettings()
-        settings.providers.append(.personalPlan)
+        if !settings.providers.contains(where: { $0.id == ProviderSettings.personalPlan.id }) { settings.providers.append(.personalPlan) }
         try await fixture.app.updateHostSettings(settings)
         await fixture.app.synchronizePersonalPlanModels()
         var defaults = fixture.app.drawDefaults
@@ -290,7 +290,7 @@ import XCTest
             try fixture.store.write(vault)
             await fixture.app.initialize()
             var settings = await fixture.app.hostSettings()
-            settings.providers.append(.personalPlan)
+            if !settings.providers.contains(where: { $0.id == ProviderSettings.personalPlan.id }) { settings.providers.append(.personalPlan) }
             try await fixture.app.updateHostSettings(settings)
             await fixture.app.synchronizePersonalPlanModels()
             var defaults = fixture.app.drawDefaults

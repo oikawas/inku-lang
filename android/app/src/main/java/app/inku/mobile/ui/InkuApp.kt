@@ -10019,7 +10019,7 @@ internal fun ArtworkPreview(
     val currentWhole = whole.takeIf { it.source === source }
     val currentDetail = detail.takeIf { it.source === source }
     val status = ArtworkPreviewStatus(currentWhole?.loading == true || currentDetail?.loading == true,
-        currentWhole?.failed == true, currentDetail?.failed == true)
+        currentWhole?.failed == true, currentDetail?.failed == true, shown = currentWhole?.frame?.coarse == false)
     LaunchedEffect(status, source) { onStatus?.invoke(status) }
     val wholeFrame = currentWhole?.frame
     val bitmap = remember(wholeFrame) { wholeFrame?.bitmap?.asImageBitmap() }
@@ -10062,7 +10062,9 @@ private data class ArtworkDisplayState(val source: Any? = null, val request: Any
     val frame: AndroidDisplayRenderer.Frame? = null, val loading: Boolean = false, val failed: Boolean = false)
 
 internal data class ArtworkPreviewStatus(val loading: Boolean = false, val wholeFailed: Boolean = false,
-    val detailFailed: Boolean = false)
+    val detailFailed: Boolean = false,
+    /** The whole picture is on the screen, not only its coarse one. */
+    val shown: Boolean = false)
 
 @Composable
 internal fun ArtworkDisplayStatus(status: ArtworkPreviewStatus, modifier: Modifier = Modifier) {

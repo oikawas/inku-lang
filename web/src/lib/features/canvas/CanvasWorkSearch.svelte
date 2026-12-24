@@ -12,6 +12,18 @@
 	let inputEl: HTMLInputElement;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let pending = $state(false);
+	// Words that do not fit the box would be cut off in the middle, so a narrow box says less.
+	let width = $state(0);
+	const placeholder = $derived.by(() => {
+		const full = t().canvasSearchPlaceholder;
+		if (!width || !inputEl) return full;
+		const style = getComputedStyle(inputEl);
+		const ruler = document.createElement('canvas').getContext('2d');
+		if (!ruler) return full;
+		ruler.font = `${style.fontSize} ${style.fontFamily}`;
+		const room = width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+		return ruler.measureText(full).width <= room ? full : t().canvasSearchPlaceholderShort;
+	});
 	function search(): void {
 		clearTimeout(timer);
 		pending = false;
@@ -32,8 +44,8 @@
 
 <form class="canvas-work-search" role="search" aria-label={t().canvasSearchLabel} onsubmit={(event) => { event.preventDefault(); search(); }}>
 	<div class="search-input-wrap">
-		<input type="search" bind:this={inputEl} bind:value maxlength="200"
-			aria-label={t().canvasSearchLabel} title={t().canvasSearchHint} placeholder={t().canvasSearchPlaceholder}
+		<input type="search" bind:this={inputEl} bind:value bind:clientWidth={width} maxlength="200"
+			aria-label={t().canvasSearchLabel} title={t().canvasSearchHint} {placeholder}
 			aria-busy={busy} oninput={schedule} oncompositionend={() => { clearTimeout(timer); timer = setTimeout(search, 250); }} />
 		<button type="button" aria-label={t().historySearchClear} title={t().historySearchClear} disabled={!value} onclick={clear}>×</button>
 	</div>

@@ -1811,6 +1811,7 @@ export const en: LangPack = {
 	historySearchActive: (query) => `Searching “${query}”`,
 	canvasSearchLabel: 'Search works',
 	canvasSearchPlaceholder: 'Description, hash or work ID',
+	canvasSearchPlaceholderShort: 'Search',
 	canvasSearchHint: 'Match a whole work ID, part of a description, or the beginning, end or whole of a hash. Results appear in this history strip.',
 	canvasSearchFailed: 'Search failed. Please try again.',
 	historyNewer: 'Newer',

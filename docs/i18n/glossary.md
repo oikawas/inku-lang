@@ -122,12 +122,11 @@
 | 詞書 | **headnote** | 名詞 | ~~caption~~、~~Kotobagaki~~（ラベルとして） |
 
 系譜の辺の札（web `derivation.ts` の写し。**正本は実装**）:
-タッチ = Touch ／ 配置 = Layout ／ 色 = Color ／ 配色 = Color arrangement ／ 支持体 = Ground ／ てざわり = Touches ／
+タッチ = Touch ／ 配置 = Placement ／ 色 = Color catalog ／ 配色 = Color arrangement ／ 支持体 = Ground ／ てざわり = Touches ／
 解釈 = Reading ／ モデル = Model ／ 言語 = Language ／ DDL編集 = DDL edit ／ 記述編集 = Description edit ／ 再描画 = Replay ／
 キャンバス変更 = Canvas change ／ 構図と法則 = Composition and laws ／ はめ込み = Fit ／ 変奏（旧） = Variation (retired) ／
 写生の有無 = Sketch from life ／ 法則 = Laws ／ まとまりの手 = Chunk move。
-**注**: 辺の札は 1 語の短札という別の register で、`Layout` / `Color` は §3 の
-composition / color catalog と食い違って見える（→ §8）。
+**注**: 配置と色の札は、推敲の操作の名（Change the placement / Change the color catalog）に揃えた（2026-12-25 作者裁定）。
 
 ## 4. 画面の語
 
@@ -231,9 +230,6 @@ composition / color catalog と食い違って見える（→ §8）。
 
 ## 8. 既知の食い違い
 
-- **系譜の辺の札** — web 実装は `layout_change` に "Layout"、`catalog_change` に "Color" を出す。
-  本表の 配置 = composition・色カタログ = color catalog とは別の 1 語短札の register で、
-  実装の写しとして §3 に記録した。**揃えるかどうかは裁定事項**。
 - **日本語 UI 側の揺れ** — 「キャンセル」と「取消」、「デモ」と「デモ表示」が併存し、英語はどちらも
   Cancel / Demo の 1 語に落ちている。日本語を揃えるかどうかは裁定事項（日本語を「ついでに」直さない規則のため据え置き）。
 - **日本語 UI の旧語彙**（生成・画像）と `manual/en/` の制限語の残りは、

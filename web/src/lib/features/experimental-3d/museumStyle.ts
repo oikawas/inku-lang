@@ -23,6 +23,9 @@ export function setStyle(value: string) {
 type Attack = { at: number; dur: number; velocity_milli: number };
 type Layer = {
 	role: string;
+	origin?: {rule: string};
+	window?: [number, number];
+	window_fade_samples?: number;
 	voice_id: string;
 	gain_cdb: number;
 	pan_milli: number;
@@ -91,11 +94,78 @@ function soloActivity(layers: Layer[], length: number) {
 	};
 }
 
-// Only edit levels, placement and space on a fresh exhibition copy. The
-// original score, note timings, voices, pitches and decimal seed stay intact.
+type Performance = {
+	layers: Layer[];
+	cycle?: {length_samples: number; beat_samples: number; beats_per_bar: number; bars: number};
+	form?: {bpm_x100: number};
+	swell?: {at_milli: number}[];
+	tonic_shifts?: {at: number; ramp_samples: number}[];
+	space?: {delay?: {time_samples: number}};
+};
+
+// Preserve existing performances with regional tunings and their original phrasing.
+// The painting arrangement would otherwise overwrite both with a Western circle.
+export function keepPerformance(text: string) {
+	const {tuning} = JSON.parse(text);
+	return Boolean(tuning?.tradition && tuning.tradition !== 'western');
+}
+
+// The second swell point of the painting arrangement marks the first full bar.
+// Ease the existing accompaniment in over one bar and let the final sustained
+// opening release run under the first attack. No notes are added or repitched.
+function easeEntry(score: Performance) {
+	const cycle = score.cycle;
+	const point = score.swell?.[1];
+	if (!cycle || !point || !score.layers.some(l => l.origin?.rule === 'exhibition.painting.v1')) return false;
+	const bar = cycle.beat_samples * cycle.beats_per_bar;
+	const entry = Math.round(point.at_milli * cycle.bars / 1000) * bar;
+	if (!(entry > 0 && entry < cycle.length_samples)) return false;
+	for (const layer of score.layers) {
+		const part = section(layer);
+		for (const e of layer.events) {
+			if (e.at + e.dur === entry && ['solo','strings','choir'].includes(part)) {
+				e.dur += Math.min(Math.round(cycle.beat_samples * .4), 14400);
+			}
+			if (!e.velocity_milli || e.at < entry || e.at >= entry + bar) continue;
+			const step = (e.at - entry) / bar;
+			const depth = part === 'bass' || part === 'drum' ? .38 : .27;
+			e.velocity_milli = Math.max(1, Math.round(e.velocity_milli * (1 - depth * (1-step)**2)));
+		}
+	}
+	return true;
+}
+
+// Retime from absolute endpoints so bar lines, loop seams, shifts and windows
+// round to the same sample. The synth's pitch and physical decay clocks stay fixed.
+function tempo(score: Performance, factor: number) {
+	const c = score.cycle;
+	if (!c?.beat_samples || c.length_samples !== c.beat_samples*c.beats_per_bar*c.bars) return;
+	const beat = Math.max(1, Math.round(c.beat_samples / factor));
+	const at = (sample:number) => Math.round(sample * beat / c.beat_samples);
+	const length = at(c.length_samples);
+	for (const layer of score.layers) {
+		if (layer.window) layer.window = [at(layer.window[0]), at(layer.window[1])];
+		if (layer.window_fade_samples) layer.window_fade_samples = at(layer.window_fade_samples);
+		for (const e of layer.events) {
+			const start = Math.min(length - 1, at(e.at));
+			e.dur = Math.max(1, at(e.at + e.dur) - start);
+			e.at = start;
+		}
+	}
+	for (const shift of score.tonic_shifts ?? []) {
+		shift.ramp_samples = at(shift.at + shift.ramp_samples) - at(shift.at);
+		shift.at = at(shift.at);
+	}
+	const delay = score.space?.delay;
+	if (delay) delay.time_samples = Math.max(2, at(delay.time_samples));
+	c.length_samples = length;
+	c.beat_samples = beat;
+	if (score.form) score.form.bpm_x100 = Math.floor(288000000 / beat);
+}
+
 export function exhibitionMix(text: string, mode: MuseumStyle): string {
-	if (mode === 'quiet') return text;
-	const score: {layers: Layer[]; cycle?: {length_samples: number}} = JSON.parse(text);
+	const score: Performance = JSON.parse(text);
+	if (mode === 'quiet') return easeEntry(score) ? JSON.stringify(score) : text;
 	const sections = score.layers.map(section);
 	const drums = sections.includes('drum') || sections.includes('wood');
 	const solo = soloActivity(score.layers, score.cycle?.length_samples ?? Infinity);
@@ -125,6 +195,9 @@ export function exhibitionMix(text: string, mode: MuseumStyle): string {
 			}
 		}
 	}
+	// The release overlap is not part of the sung line. Apply it after ducking.
+	easeEntry(score);
+	tempo(score, mode === 'beat' ? 1.18 : 1.09);
 	return JSON.stringify(score);
 }
 

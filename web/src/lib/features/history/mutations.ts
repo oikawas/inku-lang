@@ -76,8 +76,15 @@ export type HistoryMutationDependencies = {
 	reloadLineage: (nodeId: string) => Promise<void>;
 	displayCurrentItem: (item: HistoryItem) => void;
 	clearCurrentWork: () => void;
+	/** A mark the author pressed was put back, because it could not be saved. */
+	markFailed?: (mark: 'star' | 'revision' | 'share', cause: unknown) => void;
 	warn?: (message: string, error: unknown) => void;
 };
+
+async function refusal(response: Response): Promise<HistoryMutationError> {
+	const body = await response.json().catch(() => ({})) as { detail?: unknown };
+	return new HistoryMutationError(response.status, body.detail);
+}
 
 /**
  * Coordinate history mutations across the existing browsing and lineage owners.
@@ -117,7 +124,7 @@ export class HistoryMutations {
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ starred: nextStarred })
 			});
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			if (!response.ok) throw await refusal(response);
 			const updated = await response.json() as HistoryMarks;
 			if (!latest()) return;
 			this.applyStarState(updated);
@@ -131,7 +138,10 @@ export class HistoryMutations {
 			}
 			if (refreshes.length > 0) await Promise.all(refreshes);
 		} catch (error) {
-			if (latest()) this.applyStarState(item);
+			if (latest()) {
+				this.applyStarState(item);
+				this.deps.markFailed?.('star', error);
+			}
 			this.warn('failed to update history star', error);
 		}
 	};
@@ -166,10 +176,7 @@ export class HistoryMutations {
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ title })
 		});
-		if (!response.ok) {
-			const body = await response.json().catch(() => ({})) as { detail?: unknown };
-			throw new HistoryMutationError(response.status, body.detail);
-		}
+		if (!response.ok) throw await refusal(response);
 		const updated = await response.json() as HistoryTitleProjection;
 		const saved = updated.title ?? null;
 		this.deps.browsing.applyTitleState({ id: itemId, title: saved });
@@ -193,7 +200,7 @@ export class HistoryMutations {
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ for_revision: nextForRevision })
 			});
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			if (!response.ok) throw await refusal(response);
 			const updated = await response.json() as HistoryMarks;
 			if (!latest()) return;
 			this.projectForRevision(updated);
@@ -209,7 +216,10 @@ export class HistoryMutations {
 			}
 			if (refreshes.length > 0) await Promise.all(refreshes);
 		} catch (error) {
-			if (latest()) this.projectForRevision(item);
+			if (latest()) {
+				this.projectForRevision(item);
+				this.deps.markFailed?.('revision', error);
+			}
 			this.warn('failed to update the revision mark', error);
 		}
 	};
@@ -231,7 +241,7 @@ export class HistoryMutations {
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ for_share: nextForShare })
 			});
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			if (!response.ok) throw await refusal(response);
 			const updated = await response.json() as HistoryMarks;
 			if (!latest()) return updated;
 			this.projectForShare(updated);
@@ -246,7 +256,10 @@ export class HistoryMutations {
 			if (refreshes.length > 0) await Promise.all(refreshes);
 			return updated;
 		} catch (error) {
-			if (latest()) this.projectForShare(item);
+			if (latest()) {
+				this.projectForShare(item);
+				this.deps.markFailed?.('share', error);
+			}
 			this.warn('failed to update the share mark', error);
 			return null;
 		}
@@ -262,10 +275,7 @@ export class HistoryMutations {
 		// A refusal changed nothing on the server, so nothing changes here: the
 		// status used to go unread, and a failed permanent delete cleared the
 		// canvas and the selection as if the works were gone. The caller says so.
-		if (!response.ok) {
-			const body = await response.json().catch(() => ({})) as { detail?: unknown };
-			throw new HistoryMutationError(response.status, body.detail);
-		}
+		if (!response.ok) throw await refusal(response);
 
 		const current = this.deps.currentItem();
 		// Capture this before changing the flag: it decides whether the refreshed

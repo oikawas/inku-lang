@@ -1172,6 +1172,9 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+- Web: Drawing from a picture, a picture folder and the demo now keep the work you had open on the canvas until their first picture comes. If they stop or fail without one, that work and its instructions come back, and the reason stays.
+- Web: Failed actions are now shown. When an answer to a proposed DDL completion, or cancelling an interrupted operation, does not go through, the reason appears beside the button and you can press it again. You are also told when a star, a revision mark or group sharing could not be saved.
+
 ## v2.15.658 (2026-12-24 / Build 1750)
 
 - Web icons and buttons now follow one set of shapes.

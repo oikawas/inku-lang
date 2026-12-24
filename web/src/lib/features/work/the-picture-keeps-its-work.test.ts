@@ -46,11 +46,11 @@ async function page(apiFetch: WorkStateDeps['apiFetch'], run: (page: {
 	let done: Promise<void> | undefined;
 	const stop = effect_root(() => {
 		const listed: Item[] = [];
-		const demo = new DemoState({ apiFetch, describeApiError: String } as never);
+		const demo = new DemoState({ apiFetch, describeApiError: String, signedIn: () => true, instructionLang: () => 'auto', uiLang: () => 'ja' } as never);
 		const work = createWorkState({
 			apiFetch, batch, demo, refinementSession: { gridBusy: false }, session: {},
 			describeApiError: (detail: unknown) => JSON.stringify(detail),
-			history: () => ({ items: listed, clearSelection() {}, fetchOffset: async () => 'missing', refreshAfterServerSave: async () => {} }),
+			history: () => ({ items: listed, clearSelection() {}, fetchOffset: async () => 'missing', refreshAfterServerSave: async () => {}, refreshAfterRun: async () => {} }),
 			canvasViewport: { fit() {} }, canvasAspectId: () => 'square', resetTargetScopedState() {}, showCanvas() {},
 			ensureVisibleLineageParentId: async () => 'opened-node', requestConfirmation: (asked: { run: () => void }) => asked.run(),
 			workOnCanvas: () => canvas.shown,
@@ -60,7 +60,11 @@ async function page(apiFetch: WorkStateDeps['apiFetch'], run: (page: {
 		} as unknown as WorkStateDeps);
 		const canvas = new CanvasWork<Item>({ displayed: () => work.displayedHistoryItem, setDisplayed: (item) => { work.displayedHistoryItem = item; },
 			result: () => work.result, listed: () => listed });
-		done = run({ work, canvas, demo });
+		done = run({ work, canvas, demo }).finally(() => {
+			// A failed assertion must not leave a run or its clock behind.
+			if (demo.running) work.stopDemo();
+			work.stopTimer();
+		});
 	});
 	try { await done; } finally { stop(); }
 }
@@ -535,4 +539,233 @@ test('the first picture after a sign-in is asked about once, with the edited ins
 		assert.equal(asked.length, 1);
 	}, { resuming: false }, { requestConfirmation: (question: Asked) => asked.push(question),
 		imageUploadNotice: { due: () => acknowledged === 0, acknowledge: () => { acknowledged += 1; } } });
+});
+
+const image = { image_id: 'image', thumbnail: '', original_width: 200, original_height: 100, width: 200, height: 100, nearest_format_id: 'square' };
+const imageView = (phase: Record<string, unknown>, more: Record<string, unknown> = {}) => ({ execution_id: 'image-run', variation_id: 'image-variation',
+	authority: { revision: '1', origin: 'image', authority: 'ddl_authoritative' }, description: '', image_provenance: 'a.jpg', image_ddl: { original_width: 200 },
+	document: null, phase, view: { reason: phase.reason ?? null }, busy: false, result: null, ...more });
+
+/** A server for pictures. `draw` answers the run that writes instructions from one. */
+function pictures(draw: (signal?: AbortSignal | null) => Response | Promise<Response>) {
+	const sent: { path: string; body: Record<string, unknown> }[] = [];
+	const apiFetch: WorkStateDeps['apiFetch'] = async (path, init) => {
+		if (path === '/api/pipeline/images') return Response.json(image);
+		if (path === '/api/ddl/declared-canvas-ratio') return Response.json({ declared: null });
+		if (path.startsWith('/api/pipeline/batches')) return Response.json({}, { status: 404 });
+		if (path.endsWith('/discard')) return Response.json({ outcome: 'discarded' });
+		sent.push({ path, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+		return draw(init?.signal);
+	};
+	return { apiFetch, sent };
+}
+const inFolder = (name: string) => Object.defineProperty(new File(['x'], name), 'webkitRelativePath', { value: `trip/${name}` });
+const never = (signal?: AbortSignal | null) => new Promise<Response>((_, reject) => signal?.addEventListener('abort', () => reject(new DOMException('stopped', 'AbortError'))));
+const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function isOpenAgain(work: ReturnType<typeof createWorkState>): void {
+	flush();
+	assert.equal(work.displayedHistoryItem?.id, 'opened');
+	assert.equal(work.result?.svg, opened.svg);
+	assert.deepEqual([work.ddl, work.ddlGeneratedBaseline, work.thinking, work.input], ['円を置く。', '円を置く。', '円の考え', '円']);
+	assert.equal(work.elapsedTotalMs, 700);
+	assert.equal(work.stage1UserPrompt, '円');
+	assert.equal(work.nextDrawParentNodeId, 'opened-node');
+	assert.equal(work.runHoldsPicture, false);
+}
+
+test('drawing from a picture keeps the opened work on the canvas, and stopping gives it back', async () => {
+	const server = pictures(never);
+	await page(server.apiFetch, async ({ work, canvas }) => {
+		await open(work, opened);
+		work.inputMode = 'image';
+		await work.selectImage(new File(['x'], 'a.jpg'));
+		const run = work.submitImage();
+		await turn();
+		flush();
+		assert.equal(work.displayedHistoryItem, null);
+		assert.equal(canvas.shown?.id, 'opened');
+		assert.equal(work.currentInstructionText, '円', 'the caption belongs to the picture');
+		work.stopBatch();
+		await run;
+		isOpenAgain(work);
+		assert.equal(work.error, null);
+		assert.ok(work.uploadedImage, 'the chosen picture stays');
+	});
+});
+
+test('a picture that could not be read, or a server that is away, gives the opened work back and keeps the reason', async () => {
+	for (const draw of [() => Response.json(imageView({ tag: 'failed', reason: 'image_ddl_failed' })), () => { throw new Error('offline'); }]) {
+		await page(pictures(draw).apiFetch, async ({ work }) => {
+			await open(work, opened);
+			work.inputMode = 'image';
+			await work.selectImage(new File(['x'], 'a.jpg'));
+			await work.submitImage();
+			assert.ok(work.error);
+			isOpenAgain(work);
+		});
+	}
+});
+
+test('instructions written from a picture that drew nothing stay, and are no child of the work on the canvas', async () => {
+	let answer = () => Response.json(imageView({ tag: 'needs_user_edit', reason: 'compiler_diagnostics' }, { document: { source: '四角を置く。', language: 'ja' } }));
+	const server = pictures(() => answer());
+	await page(server.apiFetch, async ({ work, canvas }) => {
+		await open(work, { ...opened, image_ddl: { before_review: '古い指示書。' } } as unknown as Item);
+		work.inputMode = 'image';
+		await work.selectImage(new File(['x'], 'a.jpg'));
+		await work.submitImage();
+		flush();
+		assert.equal(canvas.shown?.id, 'opened');
+		assert.equal(work.displayedHistoryItem, null);
+		assert.equal(work.ddl, '四角を置く。');
+		assert.equal(work.imageBeforeReviewDdl, null, 'the other picture\'s first instructions are not offered for these');
+		assert.equal(work.nextDrawParentNodeId, null);
+		// Drawing them fails: they are still no edit of the work on the canvas.
+		answer = () => { throw new Error('offline'); };
+		await work.replay();
+		assert.equal((server.sent.at(-1)?.body.options as Record<string, unknown>).lineage_parent_node_id, undefined);
+		assert.deepEqual([work.ddl, work.displayedHistoryItem, work.nextDrawParentNodeId], ['四角を置く。', null, null]);
+		// The next picture that cannot be read gives the work back all the same.
+		answer = () => Response.json(imageView({ tag: 'failed', reason: 'image_ddl_failed' }));
+		await work.submitImage();
+		flush();
+		assert.equal(work.displayedHistoryItem?.id, 'opened');
+		assert.equal(work.nextDrawParentNodeId, 'opened-node');
+	});
+});
+
+test('a work drawn from a picture after a new root is the parent of the next drawing', async () => {
+	const child = { ...opened, id: 'drawn', lineage_node_id: 'drawn-node' } as Item;
+	await page(pictures(() => Response.json(imageView({ tag: 'ready' }, { result: { ...projectHistoryCurrentWork(child).result, history_id: 'drawn' } }))).apiFetch, async ({ work }) => {
+		await open(work, opened);
+		work.detachLineage();
+		work.inputMode = 'image';
+		await work.selectImage(new File(['x'], 'a.jpg'));
+		await work.submitImage();
+		assert.equal(work.error, null);
+		assert.equal(work.displayedHistoryItem?.id, 'drawn');
+		assert.equal(work.nextDrawParentNodeId, 'drawn-node');
+	}, { resuming: false }, { history: () => ({ items: [child], clearSelection() {}, fetchOffset: async () => 'found', refreshAfterServerSave: async () => {} }) });
+});
+
+for (const end of ['stopped', 'failed'] as const) {
+	test(`a picture folder that ${end} before its first picture gives the opened work back`, async () => {
+		const server = pictures(end === 'stopped' ? never : () => Response.json(imageView({ tag: 'failed', reason: 'image_ddl_failed' })));
+		await page(server.apiFetch, async ({ work, canvas }) => {
+			await open(work, opened);
+			work.inputMode = 'batch';
+			work.imageFolder.setSource('image');
+			work.imageFolder.pick([inFolder('a.jpg')]);
+			work.runImageFolder(true);
+			await turn();
+			if (end === 'stopped') {
+				flush();
+				assert.equal(canvas.shown?.id, 'opened');
+				work.stopBatch();
+			}
+			for (let i = 0; i < 100 && work.loading; i += 1) await turn();
+			assert.equal(work.loading, false);
+			isOpenAgain(work);
+			if (end === 'failed') assert.equal(work.imageFolder.failures.length, 1, 'the reason stays in the list');
+		});
+	});
+}
+
+test('a picture folder leaves the author\'s unsaved instructions in the box', async () => {
+	await page(pictures(() => Response.json(imageView({ tag: 'failed', reason: 'image_ddl_failed' }))).apiFetch, async ({ work }) => {
+		await open(work, opened);
+		work.ddl = '円を二つ置く。';
+		work.inputMode = 'batch';
+		work.imageFolder.setSource('image');
+		work.imageFolder.pick([inFolder('a.jpg')]);
+		work.runImageFolder(true);
+		await turn();
+		for (let i = 0; i < 100 && work.loading; i += 1) await turn();
+		assert.equal(work.displayedHistoryItem?.id, 'opened');
+		assert.equal(work.ddl, '円を二つ置く。');
+		assert.deepEqual(work.unfinishedWriting.filter((field) => field === 'instructions'), ['instructions']);
+	}, { resuming: false }, { requestConfirmation: (asked: { run: () => void }) => asked.run() });
+});
+
+const demoSettings = { save_db: false, save_files: false, prompt_provider: 'openai', prompt_model: 'legacy-model', seed_phrase: '月', interval_seconds: 60, timeout_seconds: 60 };
+
+test('a demo that is stopped before its first picture gives the opened work back, with the reason of its last failure', async () => {
+	for (const instruction of [null, Response.json({ detail: 'no model' }, { status: 500 })]) {
+		await page(async (_path, init) => instruction ?? never(init?.signal), async ({ work, canvas, demo }) => {
+			demo.settings = demoSettings;
+			await open(work, opened);
+			void work.startDemo();
+			await turn();
+			await turn();
+			flush();
+			assert.equal(work.displayedHistoryItem, null);
+			assert.equal(canvas.shown?.id, 'opened');
+			assert.equal(work.currentInstructionText, '円', 'the caption belongs to the picture');
+			work.stopDemo();
+			assert.equal(work.loading, false);
+			isOpenAgain(work);
+			assert.equal(work.error, instruction ? 'no model' : null);
+		});
+	}
+});
+
+test('a demo that ends by itself without a picture gives the opened work back', async () => {
+	await page(async () => Response.json({ detail: 'not allowed' }, { status: 403 }), async ({ work, demo }) => {
+		demo.settings = { ...demoSettings, prompt_provider: 'chatgpt' };
+		await open(work, opened);
+		await work.startDemo();
+		isOpenAgain(work);
+		assert.equal(work.error, 'not allowed');
+	});
+});
+
+test('a demo that drew a picture leaves it on the canvas when it is stopped', async () => {
+	await page(async (path) => path === '/api/demo/instruction' ? Response.json({ instruction: '月' })
+		: path === '/api/paint/stream' ? new Response(`${JSON.stringify({ event: 'done', ddl: '月を置く。', thinking: null, svg: '<svg><path/></svg>', score: { instructions: [] }, elapsed_total_ms: 2,
+			tokens_in_stage1: 1, tokens_out_stage1: 1, tokens_in_stage2: 1, tokens_out_stage2: 1 })}\n`)
+		: Response.json({}), async ({ work, canvas, demo }) => {
+		demo.settings = demoSettings;
+		await open(work, opened);
+		void work.startDemo();
+		for (let i = 0; i < 100 && !demo.latestResult; i += 1) await turn();
+		work.stopDemo();
+		flush();
+		assert.ok(demo.latestResult);
+		assert.equal(work.result, demo.latestResult);
+		assert.equal(work.ddl, '月を置く。');
+		assert.equal(work.displayedHistoryItem, null);
+		assert.equal(canvas.shown, null);
+		assert.equal(work.showingDemo, true);
+		assert.equal(work.currentInstructionText, '月');
+	}, { resuming: false }, { session: { updateGenerationCount() {} } });
+});
+
+test('an answer to a proposal that does not reach the server says so, and can be given again', async () => {
+	const proposal = { tag: 'awaiting_patch_approval', proposal_digest: 'digest', candidate: { source: '四角を二つ置く。' } };
+	for (const [act, tag] of [['approvePipelinePatch', 'approve_patch'], ['declinePipelinePatch', 'decline_patch'], ['cancelInterruptedSend', 'cancel']] as const) {
+		let down = true;
+		const commands: unknown[] = [];
+		const answered = { execution_id: 'run', variation_id: 'run-variation', authority: { revision: '1', origin: 'description', authority: 'description_authoritative' },
+			description: '四角', document: { source: '四角を置く。', language: 'ja' }, phase: { tag: 'committed' }, busy: false, result: null };
+		await page(async (path, init) => {
+			if (!path.endsWith('/commands')) return Response.json({ ...answered, phase: proposal, view: { proposal } });
+			if (down) return Response.json({}, { status: 503 });
+			commands.push((JSON.parse(String(init?.body)) as { tag: string }).tag);
+			return Response.json(answered);
+		}, async ({ work }) => {
+			work.input = '四角';
+			await work.submit();
+			assert.ok(work.pipelinePatch);
+			await work[act]();
+			assert.equal(work.pipelineActionError, `${ja.pipelineRequestFailed}\nHTTP 503`, act);
+			assert.ok(work.pipelinePatch, 'the proposal is still there to answer');
+			assert.equal(work.pipelineBusy, false);
+			down = false;
+			await work[act]();
+			assert.equal(work.pipelineActionError, null);
+			assert.deepEqual(commands, [tag]);
+			assert.equal(work.pipelinePatch, null);
+		}, { resuming: false }, { describeApiError: (_detail: unknown, status: number) => `HTTP ${status}` });
+	}
 });

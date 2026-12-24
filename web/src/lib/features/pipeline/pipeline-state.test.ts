@@ -106,6 +106,24 @@ test('an SVG refusal does not display the interrupted-send cancellation action',
 	assert.match(render(component, { props: { interruptedSend: true } }).body, /<button[^>]*>cancel<\/button>/);
 });
 
+test('an answer that did not go through is said once, after the button that was pressed', async () => {
+	const status = readFileSync(new URL('../../components/PipelineStatus.svelte', import.meta.url), 'utf8');
+	const actions = status.slice(status.indexOf('{#if interruptedSend}'), status.indexOf('{#if completionIssues'));
+	const code = compile(`<script>let { interruptedSend = false, patch = null, actionError = null } = $props(); const busy = false, committedDdl = '', getLang = () => 'ja', act = () => {},
+		onCancelInterrupted = act, onApprove = act, onDecline = act, t = () => ({ pipelineCancelInterruptedSend: 'cancel', pipelineDecline: 'decline' });</script>${actions}`,
+		{ generate: 'server', filename: 'pipeline-actions.svelte' }).js.code
+		.replace(/(['"])svelte\/internal\/server\1/g, JSON.stringify(import.meta.resolve('svelte/internal/server')));
+	const component = (await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))).default;
+	const patch = { tag: 'awaiting_patch_approval', candidate: { source: 'proposal' } };
+	for (const [props, button] of [[{ patch }, 'decline'], [{ interruptedSend: true }, 'cancel'], [{ patch, interruptedSend: true }, 'cancel'], [{}, '']] as const) {
+		const body = render(component, { props: { ...props, actionError: 'refused' } }).body;
+		assert.equal(body.split('refused').length, 2);
+		assert.match(body, /role="alert"[^>]*>refused/);
+		assert.ok(body.indexOf(button) < body.indexOf('refused'));
+		assert.doesNotMatch(render(component, { props }).body, /role="alert"/);
+	}
+});
+
 test('a poll returning HTTP 422 cannot return the preceding successful result', async () => {
 	const detail = { code: 'generated_svg_too_large', limit_mib: 2, limit_bytes: 2097152 };
 	const transport = new PipelineApi(async () => Response.json({ detail }, { status: 422 }));

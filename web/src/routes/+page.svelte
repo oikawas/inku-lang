@@ -1416,7 +1416,9 @@
 			if (writingLostByShowing(item).length > 0) work.dropDisplayedWork();
 			else loadIterationItem(item);
 		},
-		clearCurrentWork: () => { if (!work.runHoldsPicture) work.dropDisplayedWork(); }
+		clearCurrentWork: () => { if (!work.runHoldsPicture) work.dropDisplayedWork(); },
+		// The sharing dialog says so itself, beside its switch.
+		markFailed: (mark, cause) => { if (mark !== 'share' || !shareTarget) noticeHistoryMutationFailed(cause); }
 	});
 	const toggleHistoryStar = historyMutations.toggleStar;
 	const toggleHistoryForRevision = historyMutations.toggleForRevision;
@@ -1553,12 +1555,14 @@
 	function postHistoryIds(path: HistoryBulkMutationPath, ids: string[]): void {
 		historyMutations.postIds(path, ids).then(() => {
 			if (path !== '/api/history/restore') libraryRemovedIds = ids;
-		}).catch((cause: unknown) => {
-			const reason = cause instanceof HistoryMutationError
-				? describeApiError(cause.detail, cause.status)
-				: cause instanceof Error ? cause.message : String(cause);
-			requestConfirmation({ heading: t().historyMutationFailed, message: reason, hideCancel: true, run: () => {} });
-		});
+		}).catch(noticeHistoryMutationFailed);
+	}
+
+	function noticeHistoryMutationFailed(cause: unknown): void {
+		const reason = cause instanceof HistoryMutationError
+			? describeApiError(cause.detail, cause.status)
+			: cause instanceof Error ? cause.message : String(cause);
+		requestConfirmation({ heading: t().historyMutationFailed, message: reason, hideCancel: true, run: () => {} });
 	}
 
 	function askTrash(ids: string[]) {
@@ -3213,11 +3217,12 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						diagnostics={work.pipelineDiagnostics}
 						diagnosticsUnavailable={work.pipelineDiagnosticsUnavailable}
 						busy={work.pipelineBusy}
+						actionError={work.pipelineActionError}
 						reason={work.endedRunView?.view?.reason ?? null}
 						messageKey={work.endedRunView?.view?.message_key ?? null}
 						providerFailure={work.endedRunView?.view?.display_provider_failure ?? null}
 						interruptedSend={work.pipelineView?.next?.kind === 'cancel_interrupted_send'}
-						onCancelInterrupted={work.cancelPipelineRun}
+						onCancelInterrupted={work.cancelInterruptedSend}
 						usageUrl={chatgptUsageUrl}
 						completionIssues={holeCompletionIssues(work.endedRunView, t())}
 						onApprove={work.approvePipelinePatch}

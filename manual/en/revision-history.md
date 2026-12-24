@@ -2,7 +2,7 @@
 
 ## 2026-12-24 — Adding the Android app page
 
-Added [Using the Android app](android-app.md). It follows the new screens in the order you use them: the library, creating, watching the drawing, viewing a work, instructions and the saijiki, refining, exhibiting and sharing, the trash, and settings. What Android does not offer is listed as what to do on Mac, iPad, or the Web.
+Added [Using the Android app](android-app.md). It follows the new screens in the order you use them: the library, creating, watching the drawing, viewing a work, instructions and the saijiki, refining, exhibiting and sharing, the trash, and settings. What Android does not offer is listed as what to do on Mac, iPad, or the Web. It also covers moving things in the picture with your finger.
 
 ## 2026-12-24 — Rewriting the iPhone app page
 

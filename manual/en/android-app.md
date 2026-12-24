@@ -57,7 +57,7 @@ On the page of a work you can move the things in its picture with your finger. T
 
 When something overlaps the thing, such as its shadow, choose **With overlaps** or **Only this** under the picture. It starts with **With overlaps**. The choice applies to the thing you held last.
 
-Nothing is saved until you keep it. Turning the phone sideways before then discards the moves and returns to the saved picture. While you are moving things, other pages such as the instructions cannot be opened. A work you keep can be refined only with **Change the colors** and **Change the touch**.
+Nothing is saved until you keep it. Your moves stay if you turn the phone sideways before then. While you are moving things, other pages such as the instructions cannot be opened. A work you keep can be refined only with **Change the colors** and **Change the touch**.
 
 If a thing cannot be held, a short note near the bottom of the picture says why for a moment.
 

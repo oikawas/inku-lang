@@ -1377,6 +1377,23 @@ full roster is not opened)
 - Settings modal: Display and operation, Making, Export, Connections and
   administration, Extensions and details; contents follow permissions and the
   Standard/Detailed selection
+- Confirmation window (2026-12-24): one shared window with a heading, a message
+  and buttons, in front of every other window; the browser's own confirm is not
+  used. Opening it focuses `Cancel`, and closing it returns the focus. Escape and
+  a press outside mean `Cancel`: they close the confirmation only, and the
+  settings, Library or editor behind it stay as they were. A window that only
+  reports has `OK` and no `Cancel`. A message about deleting says whether it can
+  be undone and what goes with it. Restoring from the trash does not ask. When a
+  drawing started from a window such as Change the description is refused at its
+  confirmation, that window and its text stay
+- Tooltips (2026-12-24): never cut by a panel or the window's edge, and in front of
+  the open window. They appear under the pointer and on keyboard focus, and go
+  when the button is pressed, on scrolling, and when the button moves or goes away.
+  When a press changes the text ("Copied"), the tooltip returns with it. A side
+  without room gives way to the opposite one
+- Saijiki drawer preview (2026-12-24): its frame has one height from the start, so
+  the words below do not move whichever word is pointed at. A longer explanation
+  scrolls inside the frame
 
 The Library's thumbnail cards keep their inline delete control but do not show
 Share settings. It remains available in the work preview and list view.

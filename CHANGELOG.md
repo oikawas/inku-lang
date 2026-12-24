@@ -8,6 +8,13 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed the confirmation windows, tooltips and saijiki preview on the Web.
+  - Closing a confirmation with Escape could leave drawing blocked. Escape now means **Cancel**, and the settings or Library behind it stay open.
+  - A confirmation raised from the Instruction editor or **Change the description** could be hidden behind that window. It now always appears in front, and refusing it keeps the text you typed.
+  - Confirmations have headings. Those that delete say whether it can be undone and what goes with it. The buttons read **Move to trash** and **Permanently delete**, and restoring from the trash no longer asks.
+  - Tooltips are no longer cut off by the window or a panel, and no longer stay after a press. In the history strip, names and values no longer overlap.
+  - The word list no longer moves when you point at a word in the saijiki.
+
 - Added shared core rules for choosing color and touch options on phones and linking words in a description to sections of the instructions.
 
 - On Mac, iPhone and iPad, Change the layout now keeps the work’s own color catalog and any color arrangement changed on it. It used to draw with the catalog chosen for the next drawing.

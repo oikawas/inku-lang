@@ -573,7 +573,7 @@ Each lineage initially shows 200 works. `Show more` adds 200 at a time.
 - The `Model` filter (the `All models` menu, in both the Library and the history strip). It shows only the works that used the chosen model for their instructions or for their drawing. Each choice shows how many works you can see used it, without the trash, most first. The last, `No model record`, shows the works that recorded a model for neither. Combined with the other filters only works matching every one remain. Closing the Library keeps the choice; reloading the page returns to `All models`
 - Switching between ordinary history and trash
 - Thumbnail view and list view. Thumbnail cards retain their inline delete control; open share settings from the preview. The list compares image, description, created time, model, color catalog, SVG size, ID (the `#` button copies the UUID), and actions (revision mark, share settings, move to trash). Elapsed seconds appear in the reading preview
-- Move to trash, restore, and permanent delete, singly or by multiple selection
+- Move to trash, restore, and permanent delete, singly or by multiple selection. `Move to trash` and `Permanently delete` ask first; restoring does not. A permanently deleted work cannot be brought back
 - `Select all` toggles selection of works on the current page; the adjacent `Clear selection` clears selections across all pages
 - Expanding and selecting a whole lineage at once
 - Syncing to the displayed work and jumping to the oldest or latest page

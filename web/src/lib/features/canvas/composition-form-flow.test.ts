@@ -22,6 +22,7 @@ const { createRefinementCoordinator } = await import('./refinement-coordinator.s
 function refinementFixture() {
 	const calls: Array<{ path: string; body: Record<string, unknown> }> = [];
 	let sequence = 0;
+	const state: { arrangement: 'ok' | 'fail' | 'stop' } = { arrangement: 'ok' };
 	const view = (id: number, done = false) => ({ execution_id: `e${id}`, variation_id: `v${id}`, authority: { revision: '1' },
 		description: 'poem', document: null, phase: { tag: done ? 'completed' : 'score_ready' }, busy: false,
 		next: { kind: done ? 'finished' : 'render', render_required_if_not_present: !done, cancel_interrupted_send: false },
@@ -31,7 +32,16 @@ function refinementFixture() {
 		const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
 		calls.push({ path, body });
 		let data: unknown;
-		if (path === '/api/pipeline/history/parent') data = { variation_id: 'vp', revision: '1' };
+		if (path === '/api/color-arrangements/plan') {
+			const cursor = body.cursor as number;
+			data = { entries: cursor >= 16 ? [] : Array.from({ length: 8 }, (_, index) => ({ index: cursor + index })), next_cursor: cursor + 8 < 16 ? cursor + 8 : null, total: 16 };
+		}
+		else if (path === '/api/render-color-arrangement') {
+			if (state.arrangement === 'fail' && (body.index as number) % 8 === 3) return new Response('{}', { status: 500 });
+			if (state.arrangement === 'stop') { session.abort(); init!.signal!.throwIfAborted(); }
+			data = { svg: `<svg id="${body.index}"/>`, score: { instructions: [] }, render_color_catalog_id: 'default' };
+		}
+		else if (path === '/api/pipeline/history/parent') data = { variation_id: 'vp', revision: '1' };
 		else if (path === '/api/composition/theses') data = { theses: ['one', 'two', 'three', 'four'], prompt_digest: 'digest' };
 		else if (path === '/api/pipeline/history/parent/fork') data = view(++sequence);
 		else if (path.endsWith('/commands')) data = view(Number(path.match(/e(\d+)/)?.[1]), true);
@@ -57,7 +67,7 @@ function refinementFixture() {
 		seeds: { composition: () => 1 }, lineageParentId: () => 'node', ensureVisibleLineageParentId: async () => 'node',
 		pushHistory: async () => { throw new Error('must save execution'); }, resetTargetScopedState: () => {},
 	} as unknown as Parameters<typeof createRefinementCoordinator>[0]);
-	return { coordinator, session, calls, work };
+	return { coordinator, session, calls, work, state };
 }
 
 test('model comparisons send the Describe preference only for In words', async () => {
@@ -127,4 +137,30 @@ test('step 2: a main-law change names the law and keeps the parent\'s form', asy
 	assert.deepEqual(compositionChangeOptions({ kind: 'form', form: 'grid' }, { form: 'bands', mainLaw: 'B1' }), {
 		options: { composition_form: 'grid' }, metadata: { form_from: 'bands', form_to: 'grid' },
 	});
+});
+
+test('a failed or stopped page of color arrangements is drawn again by the next press', async () => {
+	const { coordinator, session, calls, state } = refinementFixture();
+	const cursors = () => calls.filter(({ path }) => path === '/api/color-arrangements/plan').map(({ body }) => body.cursor);
+	const shown = () => session.candidates.map(({ id }) => id.split('-').at(-1));
+	state.arrangement = 'fail';
+	await coordinator.generateColorArrangementCandidates();
+	assert.deepEqual(shown(), []);
+	state.arrangement = 'stop';
+	await coordinator.generateColorArrangementCandidates();
+	assert.deepEqual(shown(), []);
+	state.arrangement = 'ok';
+	await coordinator.generateColorArrangementCandidates();
+	assert.deepEqual(shown(), ['0', '1', '2', '3', '4', '5', '6', '7']);
+	assert.deepEqual(cursors(), [0, 0, 0]);
+	// The last page: failing on it does not end the choices either.
+	state.arrangement = 'fail';
+	await coordinator.generateColorArrangementCandidates();
+	assert.equal(session.colorArrangementExhausted, false);
+	assert.equal(shown()[0], '0', 'the page before stays until the next one is complete');
+	state.arrangement = 'ok';
+	await coordinator.generateColorArrangementCandidates();
+	assert.deepEqual(shown(), ['8', '9', '10', '11', '12', '13', '14', '15'], 'replaced at once, nothing carried over');
+	assert.equal(session.colorArrangementExhausted, true);
+	assert.deepEqual(cursors(), [0, 0, 0, 8, 8]);
 });

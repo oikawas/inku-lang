@@ -63,8 +63,9 @@
 	const fourAllowed = $derived(what !== 'thesis' || thesisHow === 'propose');
 </script>
 
-<div class="refine-panel"><div class="refine-stage wide">
+<div class="refine-panel columns"><div class="refine-stage wide">
 	<div class="refine-target-column wide">
+		<div class="refine-target-scroll">
 		<div class="refine-target-card"><div class="comparison-label">{t().refineTargetTitle}</div>
 			<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight}">{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}</div>
 			{#if targetComposition && targetComposition.state !== 'none'}
@@ -73,7 +74,7 @@
 				</div>
 			{/if}
 		</div>
-		<div class="refine-target-controls"><section class="refine-action-section">
+		<section class="refine-action-section">
 			{#if compositionFormSwitch}<p>{t().compositionFormSwitchNotice}</p>{/if}
 			<div class="what-head">{t().compositionWhatToChange}</div>
 			<div class="segmented what-tabs" role="group" aria-label={t().compositionWhatToChange}>
@@ -81,7 +82,7 @@
 				<button type="button" class:on={what === 'main_law'} aria-pressed={what === 'main_law'} disabled={busy} onclick={() => { what = 'main_law'; }}>{t().compositionMainLawTerm}</button>
 				<button type="button" class:on={what === 'thesis'} aria-pressed={what === 'thesis'} disabled={busy} onclick={() => { what = 'thesis'; }}>{t().compositionThesisLabel}</button>
 			</div>
-			<div class="what-scroll">
+			<div>
 				{#if what === 'form'}
 					<div class="form-options" role="radiogroup" aria-label={t().compositionFormTerm}>
 						{#each compositionFormOptions(isJapanese) as form}
@@ -121,6 +122,9 @@
 					</div>
 				{/if}
 			</div>
+		</section>
+		</div>
+		<div class="refine-target-draw">
 			{#if what === 'main_law' && selectedSummary}<p class="law-sentence">{selectedSummary}</p>{/if}
 			<dl class="keeps"><dt>{t().compositionKeepsTerm}</dt><dd>{keeps}</dd><dt>{t().compositionRedecidesTerm}</dt><dd>{redecides}</dd></dl>
 			<RefinementModelSelection bind:model={selectedModel} label={refinementModelLabel} disabled={busy} onChoose={onChooseRefinementModel} />
@@ -139,7 +143,7 @@
 					<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} />
 				{/if}
 			</div>
-		</section></div>
+		</div>
 	</div>
 	<RefinementCandidateGrid {isJapanese} {refinementSession} {onSaveAndClose} {onDiscardAndClose} maxColumns={4}
 		target={{ artworkUrl, aspectWidth: canvasAspectWidth, aspectHeight: canvasAspectHeight, composition: targetComposition }} />
@@ -152,6 +156,8 @@
 	.refine-target-column.wide .refine-target-card { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 12px; }
 	.refine-target-column.wide .refine-target-card > :global(.comparison-label) { grid-column: 1 / -1; margin: 0; }
 	.refine-target-column.wide .target-now { margin-top: 0; align-content: start; }
+	/* A tall work leaves room for the choices below it. */
+	.comparison-art { max-height: 150px; }
 	.what-head { color: var(--fg); font-size: var(--ui-font-size-12); font-weight: 600; }
 	.segmented { display: inline-flex; padding: 2px; border: 1px solid var(--border2); border-radius: 6px; background: var(--bg); }
 	.segmented button { padding: 4px 14px; border: 0; border-radius: 4px; background: none; color: var(--fg2); font-size: var(--ui-font-size-12); cursor: pointer; white-space: nowrap; }
@@ -162,7 +168,6 @@
 	.thesis-choice.on { border-color: var(--accent); background: var(--accent-light); color: var(--fg); }
 	.thesis-choice input { accent-color: var(--accent); margin: 3px 0 0; }
 	.thesis-input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--border2); border-radius: var(--r, 6px); background: var(--bg); color: var(--fg); font: inherit; line-height: 1.6; resize: vertical; }
-	.what-scroll { max-height: 322px; overflow: auto; padding-right: 4px; }
 	.form-options { display: grid; gap: 4px; font-size: var(--ui-font-size-12); }
 	.form-option { display: grid; grid-template-columns: auto 30px minmax(0, 1fr); gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r, 6px); cursor: pointer; color: var(--fg2); }
 	.form-option.on { border-color: var(--accent); background: var(--accent-light); color: var(--fg); }

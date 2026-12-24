@@ -54,8 +54,9 @@
 	} : null);
 </script>
 
-<div class="refine-panel"><div class="refine-stage wide">
+<div class="refine-panel columns"><div class="refine-stage wide">
 	<div class="refine-target-column wide">
+		<div class="refine-target-scroll">
 		<div class="refine-target-card"><div class="comparison-label">{t().refineTargetTitle}</div>
 			<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight}">
 				{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}
@@ -65,7 +66,7 @@
 				<div class="target-now"><span class="target-now-label">{t().compositionTargetNow}</span><CompositionChips summary={targetComposition} {isJapanese} /></div>
 			{/if}
 		</div>
-		<div class="refine-target-controls"><section class="refine-action-section">
+		<section class="refine-action-section">
 			<div class="what-head">{t().placeThingsHead}</div>
 			<div class="place-things" role="radiogroup" aria-label={t().placeThingsHead}>
 				{#each rows as entry (entry.title)}
@@ -78,6 +79,10 @@
 					</label>
 				{/each}
 			</div>
+		</section>
+		</div>
+		<!-- A place is what draws an option here, so the places stay in view. -->
+		<div class="refine-target-draw">
 			<div class="what-head">{t().placePlacesHead}<span class="comp-hint">{t().placeHint}</span></div>
 			<div class="pads">
 				{#each [['golden', t().placePadGolden], ['third', t().placePadThirds], ['center', t().placePadCenter]] as [pad, name] (pad)}
@@ -102,7 +107,7 @@
 				onStop={refinementSession.gridBusy && refinementSession.gridCanAbort ? () => refinementSession.abort() : null} />
 				<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} />
 			{/if}
-		</section></div>
+		</div>
 	</div>
 	<RefinementCandidateGrid {isJapanese} {refinementSession} {onSaveAndClose} {onDiscardAndClose} maxColumns={3}
 		placeholder={t().placeEmpty}
@@ -120,7 +125,7 @@
 	.thing-frame span { position: absolute; left: -1.5px; bottom: 100%; margin-bottom: 2px; padding: 1px 7px; border-radius: 3px; background: var(--accent); color: var(--accent-fg); font-size: var(--ui-font-size-11); white-space: nowrap; }
 	.what-head { display: flex; align-items: baseline; gap: 10px; color: var(--fg); font-size: var(--ui-font-size-12); font-weight: 600; }
 	.comp-hint { color: var(--fg3); font-size: var(--ui-font-size-11); font-weight: 400; opacity: .85; }
-	.place-things { display: flex; flex-direction: column; gap: 2px; max-height: 210px; overflow: auto; }
+	.place-things { display: flex; flex-direction: column; gap: 2px; }
 	.place-thing { display: grid; grid-template-columns: auto 18px 2.6em minmax(0, 1fr); gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r); cursor: pointer; }
 	.place-thing.on { border-color: var(--accent); background: var(--accent-light); }
 	.place-thing.held { opacity: .5; cursor: default; }

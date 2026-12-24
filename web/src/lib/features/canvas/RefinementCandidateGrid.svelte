@@ -111,7 +111,7 @@
 								<button class="compare-step" type="button" disabled={pressedIndex >= refinementSession.candidates.length - 1} aria-label={t().refineNextOption} onclick={() => step(1)}><InkuIcon name="nav-arrow-right" /></button>
 								<button class="compare-pick" class:selected={pressed.selected && !pressed.saved} type="button" aria-pressed={pressed.selected} disabled={pressed.saved || refinementSession.gridBusy} onclick={() => refinementSession.toggleCandidate(pressed.id)}>{pressed.saved ? t().refineOptionSaved : pressed.selected ? t().refineOptionPicked : t().refinePickOption}</button>
 							</div>
-							<button class="compare-art compare-option" style="aspect-ratio: {target.aspectWidth} / {target.aspectHeight}" type="button" onclick={() => refinementSession.preview(null)}>
+							<button class="compare-art compare-option" style="aspect-ratio: {target.aspectWidth} / {target.aspectHeight}" type="button" aria-label={t().refinePreviewBack} onclick={() => refinementSession.preview(null)}>
 								<img use:svgImage={pressed.result.svg} alt="" />
 							</button>
 							{#each [pressed.label, ...recompositionLines(pressed.result.recomposition, t()), ...(pressed.details ?? [])].filter(Boolean) as line}

@@ -25,7 +25,7 @@ test('T-1001/T-1002: refinement shell composes capability-local views', () => {
 	assert.match(shell, /<RefinementModelCompareView/);
 	assert.match(shell, /<RefinementColorCatalogView/);
 	assert.doesNotMatch(shell, /RefinementLanguageCompareView|language/);
-	assert.match(adjust, /class="refine-panel"/);
+	assert.match(adjust, /class="refine-panel columns"/);
 	assert.match(adjust, /<RefinementCandidateGrid/);
 	assert.match(color, /<RefinementCandidateGrid/);
 	assert.match(grid, /class="variation-grid"/);
@@ -148,10 +148,29 @@ test('step 2: "Change the composition and laws" chooses the form or the main law
 	assert.doesNotMatch(view, /<select/);
 	assert.match(view, /<CompositionFigure figure=\{law\.code\}/);
 	assert.match(view, /mainLawFamilies\(isJapanese\)/);
-	assert.match(view, /class="what-scroll"/);
-	// What stays and the draw buttons sit outside the scrolled list.
-	const scrollEnd = view.indexOf('</div>', view.indexOf('{/if}', view.indexOf('class="what-scroll"')));
-	assert.ok(view.indexOf('class="keeps"') > scrollEnd);
+	// What stays and the draw buttons sit outside the scrolled part.
+	assert.ok(view.indexOf('class="refine-target-scroll"') > 0);
+	assert.ok(view.indexOf('class="refine-target-draw"') > view.indexOf('class="refine-target-scroll"'));
+	assert.ok(view.indexOf('class="keeps"') > view.indexOf('class="refine-target-draw"'));
 	assert.ok(view.indexOf('refine-paint-actions') > view.indexOf('class="keeps"'));
 	assert.match(read('./CanvasRefinementWorkspace.svelte'), /t\(\)\.workActionComposition :/);
+});
+
+test('every refinement keeps its draw buttons outside the part that scrolls (2026-12-24)', () => {
+	for (const name of ['Tool', 'Adjust', 'ColorCatalog', 'Ground']) {
+		const view = read(`./Refinement${name}View.svelte`);
+		assert.match(view, /class="refine-panel columns"/, name);
+		// The scrolled part is closed before the buttons: they are its sibling.
+		const between = view.slice(view.indexOf('class="refine-target-scroll"'), view.indexOf('class="refine-actions refine-paint-actions"'));
+		const opened = (between.match(/<div\b/g) ?? []).length - 1, closed = (between.match(/<\/div>/g) ?? []).length;
+		assert.equal(closed - opened, 1, name);
+	}
+	// The model screen scrolls as a whole; its buttons and its stop stay at the top.
+	const models = read('./RefinementModelCompareView.svelte');
+	const top = models.slice(models.indexOf('class="compare-top"'), models.indexOf('class="model-choice-grid"'));
+	assert.match(top, /class="compare-head"/);
+	assert.match(top, /onStop=/);
+	const styles = read('./refinement-workspace.css');
+	assert.match(styles, /\.compare-top \{[^}]*position: sticky;/);
+	assert.match(styles, /\.refine-target-scroll \{[^}]*overflow: auto;/);
 });

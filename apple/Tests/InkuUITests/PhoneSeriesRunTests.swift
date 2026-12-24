@@ -156,10 +156,10 @@ import XCTest
         let run = app.phoneSeriesRun
         var jobs = catalogJobs(app, work, count: 3)
         jobs[1] = .init(kind: "catalog_change") { _ in throw HostError("replay_options_invalid") }
-        await run.run(workID: work.id, series: series, kind: "catalog_change", status: "", app: app) { (jobs, nil) }
+        await run.run(workID: work.id, series: series, kind: "catalog_change", status: "", app: app) { _ in (jobs, nil) }
         let saved = try await children(app, series)
         XCTAssertEqual(saved.count, 2)
-        XCTAssertEqual(run.lanes.map(\.state), [.failed(app.failureMessage(HostError("replay_options_invalid")))])
+        XCTAssertEqual(run.lanes.map(\.state), [.failed(app.phoneDrawingFailureText("replay_options_invalid"))])
         XCTAssertNil(app.errorText, "the shared alert stays out of it")
         XCTAssertNil(run.notice)
         run.dismissLane(run.lanes[0].id)
@@ -176,7 +176,7 @@ import XCTest
             throw HostError("not_cancelled")
         }
         let task = Task { [jobs] in
-            await app.phoneSeriesRun.run(workID: work.id, series: series, kind: "catalog_change", status: "", app: app) { (jobs, nil) }
+            await app.phoneSeriesRun.run(workID: work.id, series: series, kind: "catalog_change", status: "", app: app) { _ in (jobs, nil) }
         }
         for await _ in waiting {}
         return task

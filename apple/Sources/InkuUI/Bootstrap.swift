@@ -48,6 +48,8 @@ public struct SaijikiWord: Identifiable, Sendable {
     public var referenceOnly = false
     public var descriptionJa: String? = nil
     public var descriptionEn: String? = nil
+    /// The name a Score and a derivation record use for it.
+    public var scoreValue: String? = nil
 
     func effect(language: String) -> String {
         let description = language == "ja" ? descriptionJa : descriptionEn
@@ -185,7 +187,8 @@ struct Bootstrap: @unchecked Sendable {
                     english: word["surface_en"] as? String, detail: description?["ja"] ?? "",
                     isDefault: word["default"] as? Bool ?? false, englishDetail: description?["en"],
                     preview: reference.saijikiPreviews[id + ":" + japanese],
-                    descriptionJa: displayDescription?["ja"], descriptionEn: displayDescription?["en"])
+                    descriptionJa: displayDescription?["ja"], descriptionEn: displayDescription?["en"],
+                    scoreValue: word["score_value"] as? String)
             }, englishName: category["name_en"] as? String, bundle: bundle)
         }
         guard let groundIndex = displayCategories.firstIndex(where: { $0.id == "ji" }) else {

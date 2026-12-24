@@ -164,10 +164,7 @@ public final class ComparisonModel {
         let succeeded = await app.performComparison(status: "比較候補を生成中", restoreDisplayStatus: true) { token in
             var requests: [GenerationRequest] = []
             if comparisonKind == .model {
-                for entry in labels {
-                    requests.append(try await app.makeRefinementRequest(work: work, kind: "model_comparison", modelReference: entry.0, wildOverride: wild))
-                }
-                requests = try await app.pinPersonalPlanRequests(requests)
+                requests = try await self.modelRequests(labels.map(\.0), work: work, wild: wild, app: app)
             }
             // Web generateModelCandidates / color catalog plans: the candidates are drawn at once, within the fan-out limit.
             let pinned = requests
@@ -204,6 +201,15 @@ public final class ComparisonModel {
             if !succeeded { errorText = app.errorText }
         } else { status = "比較を停止しました。保存されていない候補を破棄しました。" }
         finish()
+    }
+
+    /// One request for each model, in the order given. The iPhone's series draws them in its own run.
+    func modelRequests(_ references: [String], work: SavedWork, wild: Bool?, app: AppModel) async throws -> [GenerationRequest] {
+        var requests: [GenerationRequest] = []
+        for reference in references {
+            requests.append(try await app.makeRefinementRequest(work: work, kind: "model_comparison", modelReference: reference, wildOverride: wild))
+        }
+        return try await app.pinPersonalPlanRequests(requests)
     }
 
     @discardableResult public func saveSelected(app: AppModel) async -> Bool {

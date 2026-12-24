@@ -64,6 +64,8 @@ public final class AppModel {
     var phoneProgressIsActive: Bool { phoneDrawingWait?.running == true || hasActiveRun }
     private(set) var phoneCompletionID: String?
     var phoneWorkToView: String?
+    /// The series whose tiles the band asked for, and the work it branches from; the screen that opens it clears this.
+    var phoneSeriesToView: PhoneViewingOrder.Entry?
     private var phonePendingReview: PipelineView?
     /// The iPhone's windows that any of its screens can ask for: the review, and the one that takes the words.
     var phoneReviewShown = false
@@ -2067,7 +2069,11 @@ public final class AppModel {
            failure["reason"].string == "svg_too_large" {
             throw HostError("svg_too_large", svgLimitMiB: failure["svg_limit_mib"].number.flatMap(Int.init))
         }
-        guard generationToken == token, let work = view.candidateWork else { throw HostError("comparison_candidate_requires_edit") }
+        guard generationToken == token, let work = view.candidateWork else {
+            // The iPhone's card has nothing but this text to say why.
+            if phoneSeriesRun.running, let reason = reviewReason(for: view) { throw PhoneCandidateFailure(errorDescription: reason) }
+            throw HostError("comparison_candidate_requires_edit")
+        }
         return PreparedCandidate(executionID: view.executionID, work: work, authority: view.authority, providerMetrics: view.providerMetrics,
                                  composition: try await host.candidateComposition(executionID: view.executionID))
     }
@@ -2812,7 +2818,8 @@ public final class AppModel {
         chatGPTFailureCodes[executionID] = diagnostic.code
         chatGPTFailureConnection[executionID] = connection
         // The run's own screen always shows the failure (`chatGPTFailureCodes`); the app-wide state only when it is the connection's.
-        guard connection else { return }
+        // The iPhone's series says it on the option's card.
+        guard connection, !phoneSeriesRun.running else { return }
         errorText = ChatGPTStatusCopy.text(diagnostic.code, language: display.preferences.language)
     }
     func receiveProviderProgress(_ progress: PipelineProgress, models: ModelSelection?, comparison: Bool) {
@@ -3275,8 +3282,8 @@ public final class AppModel {
     }
     /// The work already saved by the execution under review.
     var phoneReviewSavedID: String? { currentView == nil ? selectedWorkID : currentView?.savedWorkID }
-    var phoneReviewReason: String? {
-        guard let view = currentView else { return nil }
+    var phoneReviewReason: String? { currentView.flatMap { reviewReason(for: $0) } }
+    private func reviewReason(for view: PipelineView) -> String? {
         if let failure = drawingFailureText(view) { return phoneDrawingFailureText(failure) }
         let key = view.projectionJSON.flatMap { try? ExactJSON(data: $0) }?["message_key"].string ?? view.phaseReason
         return key.map { display.webCopy("attentionReason." + $0, "") }.flatMap { $0.isEmpty ? nil : $0 }
@@ -3314,7 +3321,9 @@ public final class AppModel {
         var bands: [PhoneRunBand] = []
         if let id = phoneCompletionID { bands.append(.completed(workID: id)) }
         if phoneDrawingWait?.running == true { return bands + [.drawing] }
+        if phoneSeriesRun.running { return bands + [.refining] }
         if hasActiveRun { return bands + [.otherRun] }
+        if let reason = phoneSeriesRun.problem(display: display) { bands.append(.refinementFailed(reason: reason)) }
         if phoneNeedsReview { return bands + [.review] }
         let photo = phoneDrawingWait.flatMap { $0.completion == nil ? $0.photo : nil }
         if phoneBackgroundStopped {
@@ -3336,6 +3345,9 @@ public final class AppModel {
             phoneWorkToView = id
         case .review: phoneReviewShown = true
         case .failed: retryPhoneDrawing()
+        case .refining, .refinementFailed:
+            guard let series = phoneSeriesRun.seriesKey, let parent = phoneSeriesRun.parentID else { return }
+            phoneSeriesToView = .init(series: series, workID: parent)
         }
     }
     /// The kept photo is drawn again; words come back to their window.

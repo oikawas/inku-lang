@@ -1,3 +1,4 @@
+import InkuHost
 import InkuPersistence
 import SwiftUI
 
@@ -9,13 +10,17 @@ struct PhoneSeriesView: View {
     /// `InkuDatabase.seriesKey(workID:)`.
     let seriesKey: String
     let currentWorkID: String?
+    let runStatus: String
     /// Given without its SVG, as the library lists works.
     let onOpen: (SavedWork) -> Void
+    /// Where a band leads. Only the refinement of another series arrives here as `.refining`.
+    let onBand: (PhoneRunBand) -> Void
     let onClose: () -> Void
     @State private var works: [LibrarySeriesWork] = []
     @State private var loaded = false
     @State private var errorText: String?
     @State private var trashed: PhoneTrashedWorks?
+    @State private var choice: PhoneRefineChoice?
     private var run: PhoneSeriesRun { model.phoneSeriesRun }
     private var display: DisplaySettings { model.display }
 
@@ -60,7 +65,14 @@ struct PhoneSeriesView: View {
             VStack(spacing: 0) {
                 if run.seriesKey == seriesKey, let notice = run.notice { noticeRow(notice) }
                 PhoneUndoTrashNotice(model: model, trashed: $trashed)
+                PhoneRunBandView(model: model, status: runStatus, bands: bands) { band in
+                    if band != .refining || run.seriesKey != seriesKey { onBand(band) }
+                }
             }
+        }
+        .sheet(item: $choice) { choice in
+            PhoneRefineSheet(model: model, choice: choice, series: seriesKey)
+                .environment(model.display).inkuPhoneFrontText(true, textScale: display.preferences.textScale)
         }
         .task(id: reading) { await load() }
         .onChange(of: trashed) { _, trashed in
@@ -68,11 +80,17 @@ struct PhoneSeriesView: View {
         }
     }
 
+    /// The tiles already say what went wrong with their own run.
+    private var bands: [PhoneRunBand] {
+        model.phoneBands.filter { if case .refinementFailed = $0 { run.seriesKey != seriesKey } else { true } }
+    }
+
     private func load() async {
         do {
             let read = try await model.auxiliaryDatabase().seriesWorks(key: seriesKey)
             guard !Task.isCancelled else { return }
             works = read; loaded = true; errorText = nil
+            await model.loadWorkActionStates(workIDs: read.map(\.id))
         } catch {
             guard !Task.isCancelled else { return }
             errorText = model.failureMessage(error)
@@ -125,15 +143,34 @@ struct PhoneSeriesView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 InkuIcon(name: kind.map(LineageChange.icon) ?? LineageChange.originIcon).foregroundStyle(.secondary)
-                Text(LineageView.operation(kind, display: display)).inkuFont(13).lineLimit(1)
+                Text(Self.name(kind, display: display)).inkuFont(13).lineLimit(1)
             }
             if let detail { Text(detail).inkuFont(11).foregroundStyle(.secondary).lineLimit(2) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// What a card's work changed. A catalog and an arrangement are both the colors here.
+    static func name(_ kind: String?, display: DisplaySettings) -> String {
+        LineageView.operation(kind == "color_arrangement_change" ? "catalog_change" : kind, display: display)
+    }
+
+    /// The tools a `tool_change` gave, in the order of the sentences; a retired one has no name here.
+    static func toolNames(_ edge: LineageEdge, saijiki: [SaijikiCategory], language: String) -> String? {
+        guard let tools = (try? ExactJSON(data: Data(edge.metadataJSON.utf8)))?["tools"].object else { return nil }
+        let words = saijiki.first { $0.id == "tezawari" }?.words ?? []
+        var names: [String] = []
+        for (_, tool) in tools.sorted(by: { (Int($0.key) ?? 0) < (Int($1.key) ?? 0) }) {
+            guard let word = words.first(where: { $0.scoreValue == tool.string }) else { continue }
+            let name = language == "ja" ? word.japanese : word.english ?? word.japanese
+            if !names.contains(name) { names.append(name) }
+        }
+        return names.isEmpty ? nil : names.joined(separator: language == "ja" ? "・" : ", ")
+    }
+
     private func detail(_ item: LibrarySeriesWork) -> String? {
         guard let edge = item.edge else { return nil }
+        if edge.derivationKind == "tool_change" { return Self.toolNames(edge, saijiki: model.saijiki, language: display.preferences.language) }
         switch LineageChange.detail(edge.derivationKind) {
         case .none: return nil
         case .description: return LibraryWorkPresentation.title(item.item.work, untitled: display.localized("無題"))
@@ -151,7 +188,7 @@ struct PhoneSeriesView: View {
                         Text(reason).inkuFont(12).foregroundStyle(.secondary).minimumScaleFactor(0.7).padding(10)
                     }
                     .overlay(alignment: .topTrailing) { Image(systemName: "xmark").inkuFont(12).foregroundStyle(.secondary).padding(8) }
-                    label(lane.kind, detail: nil)
+                    label(lane.kind, detail: lane.detail)
                 }
                 .contentShape(Rectangle())
             }
@@ -160,7 +197,7 @@ struct PhoneSeriesView: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 picture { PhoneWaitingPicture(drawing: lane.state != .waiting) }
-                label(lane.kind, detail: nil)
+                label(lane.kind, detail: lane.detail)
             }
             .accessibilityElement(children: .combine)
             .accessibilityValue(lane.state == .waiting ? display.label("待っている", "Waiting") : display.label("描いている", "Drawing"))
@@ -180,6 +217,12 @@ struct PhoneSeriesView: View {
                 Label { Text(display.webCopy("workActionTool", "てざわりを変える")) } icon: { InkuMenuIcon.image(.menuTool) }
                 Text(display.label("すぐに 3 枚", "Three at once"))
             }
+            if model.workActionState(for: work)?.canReadDescription == true {
+                choose(.composition, work, display.label("構図を変える", "Change the composition"), .btnChangeComp)
+                choose(.words, work, display.label("言葉を変える", "Change the words"), .tabDescribe)
+                    .disabled(model.phoneNeedsReview)
+                choose(.models, work, display.label("モデルを変える", "Change the model"), .drawingModel)
+            }
         }.disabled(locked)
         Divider()
         Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) {
@@ -192,6 +235,18 @@ struct PhoneSeriesView: View {
 
     private func refine(_ refinement: PhoneSeriesRun.Refinement, _ work: SavedWork) {
         Task { await run.start(refinement, workID: work.id, series: seriesKey, app: model) }
+    }
+
+    private func choose(_ kind: PhoneRefineChoice.Kind, _ work: SavedWork, _ title: String, _ icon: InkuIconName) -> some View {
+        Button {
+            Task {
+                do { choice = PhoneRefineChoice(kind: kind, work: try await model.library.fullWork(id: work.id)) }
+                catch { errorText = model.failureMessage(error) }
+            }
+        } label: {
+            Label { Text(title) } icon: { InkuMenuIcon.image(icon) }
+            Text(display.label("モデルが描き直す", "The model draws it again"))
+        }
     }
 
     // MARK: What the run says

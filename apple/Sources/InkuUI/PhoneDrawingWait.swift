@@ -154,6 +154,8 @@ enum PhoneRunBand: Hashable {
     case drawing, otherRun, review
     case completed(workID: String)
     case failed(reason: String, photo: Bool)
+    /// The series' refinement, going on or ended without everything it was asked for.
+    case refining, refinementFailed(reason: String)
 }
 
 enum PhoneDrawingAssembly {

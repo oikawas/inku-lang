@@ -112,6 +112,8 @@ struct LibraryView: View {
     @State private var phoneRefineWork: SavedWork?
     /// The series the viewer's "lineage" opened.
     @State private var phoneSeries: PhoneViewingOrder.Entry?
+    /// A band pressed on the series' sheet, opened once the sheet has gone.
+    @State private var phoneSeriesBand: PhoneRunBand?
     @State private var phonePendingAction: (SavedWork, String)?
     private var library: LibraryModel { model.library }
     private var display: DisplaySettings { model.display }
@@ -226,11 +228,32 @@ struct LibraryView: View {
             }.inkuPhoneFrontText(phoneLayout, textScale: textScale)
             }
         }
-        .sheet(isPresented: Binding(get: { phoneSeries != nil }, set: { if !$0 { closePhoneSeries() } })) {
+        .onChange(of: model.phoneSeriesToView, initial: true) { _, series in
+            guard phoneLayout, let series else { return }
+            model.phoneSeriesToView = nil
+            phoneSeries = series
+        }
+        .sheet(isPresented: Binding(get: { phoneSeries != nil }, set: { if !$0 { closePhoneSeries() } }), onDismiss: {
+            guard let band = phoneSeriesBand else { return }
+            phoneSeriesBand = nil
+            openPhoneBand(band)
+        }) {
             if let series = phoneSeries {
                 PhoneSeriesView(model: model, seriesKey: series.series, currentWorkID: series.workID,
-                                onOpen: { showInPhoneViewer(.init(series: series.series, workID: $0.id)); phoneSeries = nil },
+                                runStatus: phoneRunStatus,
+                                onOpen: { work in
+                                    if preview.work == nil { viewPhoneDrawing(work.id) }
+                                    else { showInPhoneViewer(.init(series: series.series, workID: work.id)) }
+                                    phoneSeries = nil
+                                },
+                                onBand: { band in
+                                    switch band {
+                                    case .refining, .refinementFailed: openPhoneBand(band)
+                                    default: phoneSeriesBand = band; closePhoneSeries()
+                                    }
+                                },
                                 onClose: closePhoneSeries)
+                    .id(series.series)
                     .environment(model.display).inkuPhoneFrontText(phoneLayout, textScale: textScale)
             }
         }

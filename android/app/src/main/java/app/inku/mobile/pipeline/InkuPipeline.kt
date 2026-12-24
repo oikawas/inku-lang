@@ -174,6 +174,7 @@ data class PaintResult(
     val managedCanvasFit: app.inku.mobile.data.db.ManagedCanvasFitInput? = null,
     val managedToolChange: app.inku.mobile.data.db.ManagedToolChangeInput? = null,
     val managedGroundVariant: app.inku.mobile.data.db.ManagedGroundVariantInput? = null,
+    val managedMove: app.inku.mobile.data.db.ManagedMoveInput? = null,
     val pipelineView: PipelineView? = null,
     val inputProvenance: app.inku.mobile.data.model.CameraInputProvenance? = null,
     val ddlSourceOrigin: String? = null,

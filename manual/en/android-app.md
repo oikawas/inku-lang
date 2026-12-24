@@ -46,6 +46,31 @@ The whole description appears under the picture.
 
 **Refine** and the exhibit are unavailable while drawing.
 
+## Move things in the picture
+
+On the page of a work you can move the things in its picture with your finger. The original does not change, and no LLM is used. Hold the phone upright, with the words showing under the picture.
+
+1. Long-press a thing in the picture. The phone vibrates briefly, and the thing lights up together with whatever moves with it.
+2. Without lifting your finger, move it, then let go where you want it. It stops at the limit of where it can go. When you let go, the picture is drawn again with the thing in its new place.
+3. To move something else as well, long-press that too.
+4. Tap **Keep this** to save everything you moved as one new work in the same series. To return to the saved picture, tap **Cancel** or the back button, or use the phone's own back gesture or button.
+
+When something overlaps the thing, such as its shadow, choose **With overlaps** or **Only this** under the picture. It starts with **With overlaps**. The choice applies to the thing you held last.
+
+Nothing is saved until you keep it. Your moves stay if you turn the phone sideways before then. While you are moving things, other pages such as the instructions cannot be opened. A work you keep can be refined only with **Change the colors** and **Change the touch**.
+
+If a thing cannot be held, a short note near the bottom of the picture says why for a moment.
+
+- **Nothing here can be moved.** Backgrounds, things that spread over the whole paper, and things whose instructions give no position in numbers cannot be moved.
+- **Things can’t be moved in a work fitted onto another paper.** The work was fitted onto a different canvas.
+- **Things can’t be moved in this work.** For example, it is an old work without the conditions it was drawn with.
+
+While drawing, with the phone sideways, or with the picture alone on the screen, a long press holds nothing and no note appears.
+
+If you see **It can’t go there.**, the thing goes back to where it was before that move. Try another spot.
+
+With TalkBack, choose **Move a thing** from the picture's actions. Choose a thing, then one of nine places, and **Keep this** and **Cancel** appear under the picture.
+
 ## Instructions and the saijiki
 
 Tap **Instructions** to read the work's instructions on the full screen. Tap a colored word to see its illustration and explanation.

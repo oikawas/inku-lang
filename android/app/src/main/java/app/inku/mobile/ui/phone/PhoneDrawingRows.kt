@@ -26,6 +26,7 @@ internal class PhoneCompositionNames(namesJson: String, private val language: St
     fun law(code: String) = name("laws", "code", code)
     fun colorLaw(code: String) = name("color_laws", "code", code)
     fun role(id: String) = name("roles", "id", id)
+    fun place(id: String) = name("places", "id", id)
 
     private fun name(table: String, key: String, id: String): String? {
         val rows = tables.optJSONArray(table) ?: return null

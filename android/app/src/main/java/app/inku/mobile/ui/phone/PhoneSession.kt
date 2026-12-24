@@ -50,12 +50,14 @@ class PhoneSession internal constructor(
     private val host: PhoneHost,
     internal val runner: PhoneRunner = RepositoryPhoneRunner(repository),
     internal val refiner: PhoneRefiner = RepositoryPhoneRefiner(repository),
+    internal val grabs: PhoneGrabStore = RepositoryPhoneGrabStore(repository),
 ) {
     val library = PhoneLibrary(this, works, trashed)
     val navigation = PhoneNavigation(listed = { library.listed() }, act = ::actOn)
     val drawing = PhoneDrawing(this)
     val review = PhoneReview(this)
     val seriesRun = PhoneSeriesRun(this)
+    internal val grab = PhoneGrab(this)
 
     private val mutableHaptics = MutableStateFlow(0)
     /** Goes up when the hand should feel something ended; [PhoneRoot] answers it. */

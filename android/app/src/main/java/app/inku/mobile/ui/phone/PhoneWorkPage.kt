@@ -1,5 +1,6 @@
 package app.inku.mobile.ui.phone
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -11,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +35,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +53,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -69,13 +76,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
 import app.inku.mobile.ui.i18n.LocalStrings
+import app.inku.mobile.ui.i18n.LocalUiLanguage
 import app.inku.mobile.ui.i18n.PhoneWorkStrings
+import app.inku.mobile.ui.i18n.phoneGrabStrings
 import app.inku.mobile.ui.i18n.phoneWorkStrings
 import app.inku.mobile.ui.icons.InkuIcon
+import app.inku.mobile.ui.theme.PhoneGrabTokens
 import app.inku.mobile.ui.theme.PhoneWorkTokens
 import app.inku.mobile.ui.trimDescription
 import app.inku.mobile.ui.viewer.workViewerCanvasRatio
@@ -105,10 +116,20 @@ internal fun PhoneWorkPage(session: PhoneSession, state: InkuUiState, viewModel:
     val allowed = PhoneWorkPermissions(state.isRunning, sharing = share.sharing)
     val texts = phoneWorkStrings(state.uiLanguage)
     val navigation = session.navigation
-    var zoom by remember(entry?.workId) { mutableStateOf(PhoneZoom()) }
+    val grab = session.grab
+    // The picture kept from here is shown as it was held.
+    var zoom by remember(entry?.workId) {
+        mutableStateOf(if (entry != null && grab.phase == PhoneGrab.Phase.Saved(entry.workId)) grab.zoom else PhoneZoom())
+    }
+    var listed by remember(entry?.workId) { mutableStateOf(false) }
     val scroll = rememberSaveable(entry?.workId, saver = ScrollState.Saver) { ScrollState(0) }
 
     PhoneAllowsLandscape()
+    LaunchedEffect(entry?.workId) { grab.viewing(entry?.workId) }
+    // Gone before its picture could be shown.
+    LaunchedEffect(viewed) { if (viewed != null && viewed.work == null) grab.shown(viewed.id) }
+    DisposableEffect(grab) { onDispose(grab::close) }
+    BackHandler(enabled = !grab.leavesGestures, onBack = grab::back)
     PhoneBlackPage {
         BoxWithConstraints(Modifier.fillMaxSize().background(PhoneWorkTokens.page).safeDrawingPadding().testTag("PhonePage:Work")) {
             val work = viewed?.work
@@ -118,25 +139,39 @@ internal fun PhoneWorkPage(session: PhoneSession, state: InkuUiState, viewModel:
             }
             val landscape = maxWidth > maxHeight
             val alone = landscape || pages.cover == PhoneCover.Picture
-            val ratio = viewed?.takeIf { it.work != null }?.ratio ?: item?.let { workViewerCanvasRatio(it.canvasAspect) } ?: 1f
+            LaunchedEffect(landscape) { if (landscape) listed = false }
+            val canGrab = !alone && allowed.canWrite && work != null
+            val ratio = if (grab.isOpen) grab.ratio else viewed?.takeIf { it.work != null }?.ratio ?: item?.let { workViewerCanvasRatio(it.canvasAspect) } ?: 1f
             val pictureHeight = phonePictureHeight(maxWidth.value, maxHeight.value, ratio).dp
             Column(Modifier.fillMaxSize()) {
-                if (!alone) TopBar(texts, item, allowed, hasPicture = !work?.displaySvg.isNullOrEmpty(),
-                    onBack = { navigation.back() },
+                if (!alone) TopBar(texts, item, allowed, hasPicture = !work?.displaySvg.isNullOrEmpty(), moving = grab.isOpen,
+                    onBack = { if (grab.leavesGestures) navigation.back() else grab.back() },
                     onReplay = { navigation.openCover(PhoneCover.Replay) },
                     onExhibit = { entry?.let { navigation.open(PhoneRoute.Exhibit(it.workId)) } },
                     onStar = { item?.let(viewModel::toggleStar) })
-                WorkPicture(viewed, zoom, { zoom = it }, texts, alone,
+                WorkPicture(viewed, zoom, {
+                    zoom = it
+                    grab.zoom = it
+                }, texts, alone, grab, canGrab,
                     if (alone) Modifier.weight(1f).fillMaxWidth()
                     else Modifier.fillMaxWidth().height(pictureHeight),
                     // Lying wide, the picture is alone whatever is pressed.
-                    onTap = if (landscape) null else ({ if (alone) navigation.closeCover() else navigation.openCover(PhoneCover.Picture) }),
+                    onTap = if (landscape) null else ({
+                        if (grab.leavesGestures) if (alone) navigation.closeCover() else navigation.openCover(PhoneCover.Picture)
+                    }),
                     onSwipe = { swipe ->
-                        when (swipe) {
+                        // Another work would lose the moves without a word.
+                        if (grab.leavesGestures) when (swipe) {
                             PhoneWorkSwipe.Back -> navigation.close(PhoneRoute.Work)
                             is PhoneWorkSwipe.Move -> navigation.moveKeepingPicture(swipe.delta)
                         }
+                    },
+                    onList = {
+                        viewed?.let { grab.look(it.ratio, zoom) }
+                        listed = true
                     })
+                // Also when the phone turns while a picture is being moved: the band is its only way out.
+                if (grab.showsBand) PhoneGrabBand(grab, allowed.canWrite)
                 if (!alone) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                         .padding(horizontal = PhoneWorkTokens.wordsInset, vertical = PhoneWorkTokens.wordsTop),
@@ -145,20 +180,21 @@ internal fun PhoneWorkPage(session: PhoneSession, state: InkuUiState, viewModel:
                         viewed?.notices.orEmpty().mapNotNull(strings::pipelineRenderNotice).forEach {
                             Text(it, color = MaterialTheme.colorScheme.error, style = phoneCaptionStyle())
                         }
-                        Words(session, state, item) { section -> item?.let { navigation.open(PhoneRoute.Instructions(it.id, section)) } }
+                        Words(session, state, item) { section -> item?.takeUnless { grab.isOpen }?.let { navigation.open(PhoneRoute.Instructions(it.id, section)) } }
                     }
-                    PhoneBand(session)
+                    if (!grab.showsBand) PhoneBand(session)
                     Row(Modifier.fillMaxWidth().padding(horizontal = PhoneWorkTokens.actionsInset).padding(bottom = PhoneWorkTokens.actionsBottom)) {
-                        Action(texts.instructions, "label-ddl", enabled = !item?.normalizedDdl.isNullOrBlank()) {
+                        Action(texts.instructions, "label-ddl", enabled = !grab.isOpen && !item?.normalizedDdl.isNullOrBlank()) {
                             item?.let { navigation.open(PhoneRoute.Instructions(it.id)) }
                         }
-                        Action(texts.refine, "btn-refine", enabled = allowed.canWrite && entry != null) {
+                        Action(texts.refine, "btn-refine", enabled = !grab.isOpen && allowed.canWrite && entry != null) {
                             entry?.let { navigation.open(PhoneRoute.Series(it.series, it.workId)) }
                         }
-                        Action(texts.share, "btn-share", enabled = allowed.canShare && entry != null) { entry?.let { share.share(it.workId) } }
+                        Action(texts.share, "btn-share", enabled = !grab.isOpen && allowed.canShare && entry != null) { entry?.let { share.share(it.workId) } }
                     }
                 }
             }
+            if (listed && entry != null) PhoneGrabList(grab, entry.workId) { listed = false }
         }
     }
 }
@@ -176,6 +212,8 @@ private fun TopBar(
     item: HistoryListItem?,
     allowed: PhoneWorkPermissions,
     hasPicture: Boolean,
+    /** A thing of the picture is being moved: only the way back is left. */
+    moving: Boolean,
     onBack: () -> Unit,
     onReplay: () -> Unit,
     onExhibit: () -> Unit,
@@ -185,14 +223,14 @@ private fun TopBar(
     val icon = Modifier.size(PhoneWorkTokens.icon)
     IconButton(onBack, Modifier.size(PhoneWorkTokens.touch).semantics { contentDescription = strings.back }) { InkuIcon("nav-chevron-left", icon) }
     Spacer(Modifier.weight(1f))
-    IconButton(onReplay, Modifier.size(PhoneWorkTokens.touch).semantics { contentDescription = texts.replay }, enabled = hasPicture) { PlayMark(icon) }
+    IconButton(onReplay, Modifier.size(PhoneWorkTokens.touch).semantics { contentDescription = texts.replay }, enabled = hasPicture && !moving) { PlayMark(icon) }
     IconButton(onExhibit, Modifier.size(PhoneWorkTokens.touch).semantics {
         contentDescription = texts.exhibit
         // A running drawing keeps the music from being made.
         if (!allowed.canWrite) stateDescription = strings.tooltipCanvasListenDrawing
-    }, enabled = allowed.canWrite && hasPicture) { InkuIcon("btn-exhibit", icon) }
+    }, enabled = allowed.canWrite && hasPicture && !moving) { InkuIcon("btn-exhibit", icon) }
     IconToggleButton(item?.starred == true, { onStar() }, Modifier.size(PhoneWorkTokens.touch).semantics { contentDescription = texts.star },
-        enabled = allowed.canStar && item != null, colors = IconButtonDefaults.iconToggleButtonColors(checkedContentColor = PhoneWorkTokens.star)) {
+        enabled = allowed.canStar && item != null && !moving, colors = IconButtonDefaults.iconToggleButtonColors(checkedContentColor = PhoneWorkTokens.star)) {
         InkuIcon(if (item?.starred == true) "btn-star-filled" else "btn-star", icon)
     }
 }
@@ -212,7 +250,7 @@ private fun PlayMark(modifier: Modifier) {
     }
 }
 
-/** The picture and its gestures. A long press is left alone: moving the things of a picture will use it. */
+/** The picture, its gestures, and the things of it that a long press holds. */
 @Composable
 private fun WorkPicture(
     viewed: PhoneViewedWork?,
@@ -220,9 +258,12 @@ private fun WorkPicture(
     onZoom: (PhoneZoom) -> Unit,
     texts: PhoneWorkStrings,
     alone: Boolean,
+    grab: PhoneGrab,
+    canGrab: Boolean,
     modifier: Modifier,
     onTap: (() -> Unit)?,
     onSwipe: (PhoneWorkSwipe) -> Unit,
+    onList: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -230,6 +271,8 @@ private fun WorkPicture(
     val setZoom by rememberUpdatedState(onZoom)
     val tap by rememberUpdatedState(onTap)
     val swipe by rememberUpdatedState(onSwipe)
+    val shown by rememberUpdatedState(viewed)
+    val grabbable by rememberUpdatedState(canGrab)
     val gestures = Modifier.pointerInput(viewed?.id) {
         var settling: Job? = null
         awaitEachGesture {
@@ -240,10 +283,13 @@ private fun WorkPicture(
             var way = Offset.Zero
             var wandered = false
             var pinched = false
-            var taken: Boolean
-            var upAt: Long
-            do {
-                val event = awaitPointerEvent()
+            var taken = false
+            var pressed = true
+            var at = down.position
+            var upAt = down.uptimeMillis
+            fun see(event: PointerEvent) {
+                pressed = event.changes.any { it.pressed }
+                event.changes.firstOrNull { it.id == down.id }?.let { at = it.position }
                 taken = event.changes.any { it.isConsumed }
                 upAt = event.changes.maxOf { it.uptimeMillis }
                 val pan = event.calculatePan()
@@ -257,10 +303,17 @@ private fun WorkPicture(
                     setZoom(held)
                     event.changes.forEach { if (it.positionChanged()) it.consume() }
                 }
-            } while (event.changes.any { it.pressed })
+            }
+            // One wait for the whole press: a finger that trembles does not begin it again.
+            val still = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (pressed && !taken && !wandered && !pinched) see(awaitPointerEvent())
+            } == null
+            val work = shown?.takeIf { still && grabbable && grab.canHold }
+            if (work != null) hold(grab, down.id, at, work) { now }
+            else while (pressed) see(awaitPointerEvent())
             when {
                 // The system took the finger, for its own back gesture.
-                taken -> Unit
+                taken || work != null -> Unit
                 pinched -> Unit
                 wandered -> with(density) { PhoneWorkSwipe.of(way.x.toDp().value, way.y.toDp().value, held.scale) }?.let(swipe)
                 upAt - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis -> tap?.invoke()
@@ -268,17 +321,40 @@ private fun WorkPicture(
             if (held.scale < 1f) settling = scope.launch { animate(0f, 1f, animationSpec = tween(FIT_MILLIS)) { part, _ -> setZoom(held.towardsFit(part)) } }
         }
     }
-    PhonePicture(viewed, modifier.then(gestures).semantics(mergeDescendants = true) {
-        contentDescription = texts.work
-        onTap?.let { press ->
-            role = Role.Button
-            onClick(if (alone) texts.showWords else texts.pictureOnly) { press(); true }
-        }
-        customActions = listOf(
-            CustomAccessibilityAction(texts.nextWork) { onSwipe(PhoneWorkSwipe.Move(1)); true },
-            CustomAccessibilityAction(texts.previousWork) { onSwipe(PhoneWorkSwipe.Move(-1)); true },
-        )
-    }, zoom)
+    val moveThing = phoneGrabStrings(LocalUiLanguage.current).moveThing
+    Box(modifier) {
+        PhonePicture(viewed, Modifier.fillMaxSize().then(gestures).semantics(mergeDescendants = true) {
+            contentDescription = texts.work
+            onTap?.let { press ->
+                role = Role.Button
+                onClick(if (alone) texts.showWords else texts.pictureOnly) { press(); true }
+            }
+            customActions = listOfNotNull(
+                CustomAccessibilityAction(texts.nextWork) { onSwipe(PhoneWorkSwipe.Move(1)); true },
+                CustomAccessibilityAction(texts.previousWork) { onSwipe(PhoneWorkSwipe.Move(-1)); true },
+                if (canGrab) CustomAccessibilityAction(moveThing) { onList(); true } else null,
+            )
+        }, zoom, onSize = { grab.pixels = it }, onStatus = { id, status -> if (status.shown || status.wholeFailed) grab.shown(id) })
+        if (grab.isOpen) PhoneGrabLayers(grab, zoom)
+        PhoneGrabRefusal(grab)
+    }
+}
+
+/** From the long press until the finger lifts everything belongs to the thing under it; a second finger does nothing. */
+private suspend fun AwaitPointerEventScope.hold(grab: PhoneGrab, finger: PointerId, start: Offset, viewed: PhoneViewedWork, zoom: () -> PhoneZoom) {
+    fun paper() = PhoneGrabGeometry.paper(size.toSize(), viewed.ratio, zoom())
+    grab.look(viewed.ratio, zoom())
+    val under = paper()
+    grab.press(under?.let { PhoneGrabGeometry.point(start, it) }, under?.let { PhoneGrabGeometry.reach(PhoneGrabTokens.reach.toPx(), it) } ?: 0.0, viewed.id)
+    while (true) {
+        val event = awaitPointerEvent()
+        val change = event.changes.firstOrNull { it.id == finger }
+        // The system took the finger, for its own back gesture.
+        if (change == null || change.isConsumed) return grab.release(cancelled = true)
+        paper()?.let { grab.drag(PhoneGrabGeometry.distance(start, change.position, it)) }
+        event.changes.forEach { it.consume() }
+        if (!change.pressed) return grab.release()
+    }
 }
 
 private class PhoneWords(val id: String, val text: String, val isWords: Boolean, val phrases: List<PhonePhrase>)

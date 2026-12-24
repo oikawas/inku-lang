@@ -89,6 +89,14 @@ import app.inku.mobile.llm.deleteWithdrawnModelFiles
 import app.inku.mobile.llm.ProviderUrlValidator
 import app.inku.mobile.llm.RoutingModelProvider
 import app.inku.mobile.pipeline.AndroidWorkPipeline
+import app.inku.mobile.pipeline.GrabDraft
+import app.inku.mobile.pipeline.GrabFound
+import app.inku.mobile.pipeline.GrabLayers
+import app.inku.mobile.pipeline.GrabMove
+import app.inku.mobile.pipeline.GrabRefused
+import app.inku.mobile.pipeline.GrabScene
+import app.inku.mobile.pipeline.GrabShifted
+import app.inku.mobile.pipeline.GrabTo
 import app.inku.mobile.pipeline.BUNDLED_PLUGIN_PACKAGE
 import app.inku.mobile.pipeline.ImportedPluginDefinition
 import app.inku.mobile.pipeline.NativePipelineBridge
@@ -1831,6 +1839,41 @@ class InkuRepository(
             trimDescription(parent.sourceText ?: parent.originalInput))
     }
 
+    /** [workId] to move things of. Nothing is written before [saveGrab]; a work that cannot be moved throws [GrabRefused]. */
+    suspend fun grabDraft(workId: String): GrabDraft = withContext(Dispatchers.Default) {
+        val item = getHistoryById(workId)?.takeUnless { it.trashed } ?: throw GrabRefused("saved_work_changed_or_unavailable")
+        val parent = RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput))
+        pipeline.grabDraft(refinementRequest(parent, grabPlan(parent, emptyList())),
+            compositionRecordsOf(listOf(workId))[workId] ?: app.inku.mobile.pipeline.WorkCompositionRecord.NONE)
+    }
+
+    /** The things that can be moved, and the one under [point] (fractions of the paper) within [reach] of its short side. */
+    suspend fun grabUnits(draft: GrabDraft, point: Pair<Double, Double>?, reach: Double?): GrabFound =
+        withContext(Dispatchers.Default) { draft.units(point, reach) }
+
+    suspend fun grabLayers(draft: GrabDraft, instructions: List<Int>): GrabLayers =
+        withContext(Dispatchers.Default) { pipeline.grabLayers(draft, instructions) }
+
+    /** [draft] with [lines] moved. The draft itself stays as it was, to move the same thing from again. */
+    suspend fun shiftGrab(draft: GrabDraft, lines: List<Int>, to: GrabTo): GrabShifted =
+        withContext(Dispatchers.Default) { draft.shifted(lines, to) }
+
+    /** Saves every move of [draft] as one new work of its parent's series. */
+    suspend fun saveGrab(draft: GrabDraft): HistoryItemEntity = withContext(Dispatchers.Default) {
+        if (draft.moveCount == 0) throw GrabRefused("unchanged")
+        val item = savedVariantParent(draft.workId)
+        val parent = RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput))
+        val started = System.currentTimeMillis()
+        val result = pipeline.renderGrab(draft)
+        saveSeriesCandidate(draft.workId, grabPlan(parent, draft.scene.moves), result, System.currentTimeMillis() - started, null, null)
+    }
+
+    private fun grabPlan(parent: RefinementParent, moves: List<GrabMove>) = RefinementPlan(
+        element = null, route = RefinementRoute.RenderFromScore,
+        catalogId = parent.catalogId, canvasAspect = parent.canvasAspect, seeds = parent.seeds,
+        derivationKind = "layout_change", derivationMetadata = GrabScene.derivationMetadata(moves),
+    )
+
     /** The composition [workId] shows, its own or the one it keeps from an ancestor; null when there is none. */
     internal suspend fun seriesCompositionOf(workId: String): JSONObject? = compositionRecordOf(savedVariantParent(workId)).source?.optJSONObject("answer")
 
@@ -2036,6 +2079,7 @@ class InkuRepository(
                 result.managedCanvasFit != null -> sharedPipelineStore.saveCanvasFitHistory(item, write, result.managedCanvasFit)
                 result.managedHistoryLink != null -> sharedPipelineStore.saveManagedHistory(item, write, result.managedHistoryLink)
                 result.managedToolChange != null -> sharedPipelineStore.saveManagedToolHistory(item, write, result.managedToolChange)
+                result.managedMove != null -> sharedPipelineStore.saveManagedMoveHistory(item, write, result.managedMove)
                 result.managedGroundVariant != null -> sharedPipelineStore.saveManagedGroundVariantHistory(item, write, result.managedGroundVariant)
                 result.managedHistoryReplay != null -> sharedPipelineStore.saveManagedReplayHistory(item, write, result.managedHistoryReplay)
                 else -> database.withTransaction {

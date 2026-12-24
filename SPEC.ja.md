@@ -1454,7 +1454,7 @@ Server の `composition_form` と `composition_main_law`（主の法則。B21 �
 
 action `shift` は、`lines` の文を `to`（`{"dx","dy"}`、または `place` の位置の名 `at` へ `about` の行の四角の中心を合わせる）だけ動かし、書き換えた指示書 `ddl`、子の保存 Score `score`、動いた節と量 `move`、紙の端で止めたかどうか `clamped` を答える。子の Score は compile し直さず、親の保存 Score の、掴んだ命令の位置の欄（`from`・`to`・`center`・`position`・`at.region`・`arrangement` の中心、錨の点と領域、折れ線の点）に量を足して作る。掴んだ命令だけの `placement_groups`・`fill_groups`・`anchors` の位置も動かす。掴んでいない命令は親と同じ。自由線は周りの物を避けて曲がるので、Score が同じでも、物が動くと絵の曲がり方は変わる事がある。数の位置の無い文は、それを持つ文と結ばれている時だけ一緒に動く。断りは `no_numeric_place`・`unknown_place`・`unchanged`・`undrawable`・`fitted`。受け継いだ構図の範囲は、間の版で手で動かした物（`moves`）については使わない。
 
-手で動かした子の辺は `layout_change` で、metadata は `{"moves": [{"titles", "things", "dx", "dy"}]}` である（iPhone の作品の画面、2026-12-24）。`shift` の答えの `move` を動かした順に並べ、保存までの全部の動きを 1 つの子にまとめる。`titles`・`things` は文が全部動いた節の題と物の番号で、節の無い作品では空になる。`dx`・`dy` は紙の幅・高さに対する割合で、`place` は書かない。この子は `ddl_authoritative` の記述固定になり、構図の記録を持たない。画像から描いた作品の子は、画像の作品のままにする。
+手で動かした子の辺は `layout_change` で、metadata は `{"moves": [{"titles", "things", "dx", "dy"}]}` である（iPhone と Android の作品の画面、2026-12-24）。`shift` の答えの `move` を動かした順に並べ、保存までの全部の動きを 1 つの子にまとめる。`titles`・`things` は文が全部動いた節の題と物の番号で、節の無い作品では空になる。`dx`・`dy` は紙の幅・高さに対する割合で、`place` は書かない。この子は `ddl_authoritative` の記述固定になり、構図の記録を持たない。画像から描いた作品の子は、画像の作品のままにする。
 
 作品の定義と lock を使って物の語の数の位置・範囲・大きさを四角と同じく測る。数の位置が無い情景の語は測りの対象外とする。
 

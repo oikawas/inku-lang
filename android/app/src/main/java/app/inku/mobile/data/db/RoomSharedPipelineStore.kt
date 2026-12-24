@@ -5,6 +5,10 @@ import androidx.room.withTransaction
 import app.inku.mobile.data.lineage.LineageWrite
 import app.inku.mobile.data.lineage.LineagePlanner
 import app.inku.mobile.pipeline.AuthoringContext
+import app.inku.mobile.pipeline.GrabFacts
+import app.inku.mobile.pipeline.GrabMove
+import app.inku.mobile.pipeline.GrabScene
+import app.inku.mobile.pipeline.GrabTo
 import app.inku.mobile.pipeline.PipelineCommitStore
 import app.inku.mobile.pipeline.PipelineExecutionStore
 import app.inku.mobile.pipeline.NativePipelineBridge
@@ -53,6 +57,13 @@ data class ManagedToolChangeInput(
     val tools: Map<Int, String>,
     val verifiedSource: String,
     val mode: app.inku.mobile.data.refinement.ToolChangeMode,
+)
+
+/** Things moved by hand, with what moves them again from the saved parent at save time. */
+data class ManagedMoveInput internal constructor(
+    val replay: ManagedHistoryReplayInput,
+    internal val facts: GrabFacts,
+    internal val moves: List<GrabMove>,
 )
 
 /** A support change keeps the parent's rendering policy while authorizing edited DDL. */
@@ -460,6 +471,64 @@ class RoomSharedPipelineStore(
         }
     }
 
+    /**
+     * A work whose things were moved by hand. The moves are made again from the
+     * parent as it is saved now, and the child is saved only when it is what they make.
+     */
+    suspend fun saveManagedMoveHistory(
+        history: HistoryItemEntity,
+        lineage: LineageWrite,
+        input: ManagedMoveInput,
+    ) {
+        database.withTransaction {
+            val replay = input.replay
+            val parent = database.historyDao().getById(replay.sourceHistoryId)?.takeUnless { it.trashed }
+                ?: throw SharedPipelinePersistenceException("move parent was not found")
+            val parentLink = dao.getHistoryLink(replay.ownerId, parent.id)
+                ?: throw SharedPipelinePersistenceException("move parent is not managed")
+            val parentRead = readSavedContext(parent, parentLink)
+            val context = parentRead.context
+            val verified = movedAgain(parent, context, input)
+            val source = requireNotNull(history.normalizedDdl)
+            require(source == verified.ddl) { "moved DDL differs from the core result" }
+            require(LineagePlanner.canonicalJson(JSONObject(history.scoreJson)) ==
+                LineagePlanner.canonicalJson(JSONObject(verified.scoreJson))) { "moved Score differs from the core result" }
+            val edge = requireNotNull(lineage.edge)
+            require(edge.parentNodeId == parent.lineageNodeId && edge.derivationKind == "layout_change")
+            require(edge.metadataJson == LineagePlanner.canonicalJson(GrabScene.derivationMetadata(verified.moves))) {
+                "move derivation differs from the core result"
+            }
+            val variationId = java.util.UUID.randomUUID().toString()
+            val authority = movedAuthority(context)
+            val parentAuthority = dao.getAuthority(replay.ownerId, parentLink.variationId)
+                ?: throw VariationNotFoundException()
+            val document = JSONObject(parentAuthority.documentJson).put("source", source)
+                .put("language", context.objectField("config").stringField("language"))
+                .put("macro_locks", context.objectField("document").getJSONArray("macro_locks"))
+            dao.insertAuthority(VariationAuthorityEntity(
+                ownerId = replay.ownerId, variationId = variationId, protocolVersion = AUTHORITY_PROTOCOL,
+                revision = authority.stringField("revision"), origin = authority.stringField("origin"),
+                authority = authority.stringField("authority"),
+                source = source, documentJson = document.toString(), ddlDigest = source.sha256(),
+                authorityDigest = LineagePlanner.canonicalJson(authority).sha256(),
+                description = history.sourceText ?: history.originalInput, derivationKind = "variation_ddl_fork",
+                parentLegacyHistoryId = null, parentVariationId = parentLink.variationId, updatedAt = now(),
+            ))
+            validateDiagnostics(JSONObject(replay.pipelineDiagnosticsJson))
+            val answer = SavedWorkCore.call(JSONObject().put("action", "derive").put("parent", parentRead.bytes)
+                .put("changes", movedContextChanges(context, history, variationId, authority, replay)))
+            database.historyDao().insert(history)
+            database.lineageDao().insertNode(lineage.node)
+            insertCompactedHistoryLink(PipelineHistoryLinkEntity(
+                ownerId = replay.ownerId, historyId = history.id, variationId = answer.getString("variation_id"),
+                revision = answer.getString("revision"), ddlDigest = answer.getString("ddl_digest"),
+                forkContextBytes = answer.getString("bytes").toByteArray(Charsets.UTF_8),
+                forkContextDigest = answer.getString("digest"),
+            ))
+            database.lineageDao().insertEdge(edge)
+        }
+    }
+
     suspend fun saveManagedGroundVariantHistory(
         history: HistoryItemEntity,
         lineage: LineageWrite,
@@ -743,6 +812,38 @@ class RoomSharedPipelineStore(
     }
 
     companion object {
+        internal fun movedAgain(parent: HistoryItemEntity, context: JSONObject, input: ManagedMoveInput): GrabScene {
+            val start = GrabScene(input.facts.copy(configJson = context.objectField("config").toString()),
+                parent.normalizedDdl.orEmpty(), parent.scoreJson)
+            return input.moves.fold(start) { scene, move -> scene.shifted(move.lines, GrabTo.By(move.dx, move.dy)) }
+        }
+
+        /**
+         * A moved work stands on its DDL, so that nothing reads the words again.
+         * A work from a photo, and one that already stands on its DDL, keep their
+         * parent's origin and authority.
+         */
+        internal fun movedAuthority(context: JSONObject): JSONObject {
+            val parent = context.objectField("authority")
+            val kept = context.optJSONObject("image_ddl") != null || parent.stringField("authority") == "ddl_authoritative"
+            return JSONObject().put("protocol_version", AUTHORITY_PROTOCOL).put("revision", "1")
+                .put("origin", if (kept) parent.stringField("origin") else "user_authored_ddl")
+                .put("authority", if (kept) parent.stringField("authority") else "ddl_authoritative")
+        }
+
+        /** What the child's saved context changes in its parent's; the parent's composition is not the child's. */
+        internal fun movedContextChanges(context: JSONObject, history: HistoryItemEntity, variationId: String,
+            authority: JSONObject, replay: ManagedHistoryReplayInput): JSONObject {
+            val options = JSONObject(replay.hostOptionsJson)
+            val parentHost = context.objectField("host")
+            val maps = JSONObject((parentHost.optJSONObject("color_maps") ?: JSONObject()).toString())
+                .put(options.stringField("catalog_id"), JSONObject(replay.resolvedColorMapJson))
+            return JSONObject().put("variation_id", variationId).put("source", history.normalizedDdl).put("authority", authority)
+                .put("records", JSONObject().put("description_ddl", JSONObject.NULL))
+                .put("host", JSONObject(parentHost.toString()).put("host_options", options).put("color_maps", maps))
+                .put("render", savedRender(history)).put("diagnostics", JSONObject(replay.pipelineDiagnosticsJson))
+        }
+
         /** The caller owns the transaction. A lost marker must roll back the execution CAS. */
         internal suspend fun recordMigrationSend(db: androidx.sqlite.db.SupportSQLiteDatabase,
             parentId: String, claim: suspend () -> Boolean): Boolean {

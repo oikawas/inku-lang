@@ -37,6 +37,19 @@ fn optional_jstring(env: &mut JNIEnv<'_>, value: Option<String>) -> Result<jstri
     }
 }
 
+fn svg_object<'local>(
+    env: &mut JNIEnv<'local>,
+    svg: Option<String>,
+) -> Result<JObject<'local>, BindingError> {
+    match svg {
+        Some(svg) => env
+            .new_string(svg)
+            .map(JObject::from)
+            .map_err(|error| BindingError::state(format!("SVG allocation failed: {error}"))),
+        None => Ok(JObject::null()),
+    }
+}
+
 fn native_svg_output(
     env: &mut JNIEnv<'_>,
     output: inku_app_logic::NativeSvgOutput,
@@ -47,13 +60,7 @@ fn native_svg_output(
             BindingError::state(format!("pipeline byte allocation failed: {error}"))
         })?;
     let json_object = JObject::from(json);
-    let svg_object = match output.svg {
-        Some(svg) => JObject::from(
-            env.new_string(svg)
-                .map_err(|error| BindingError::state(format!("SVG allocation failed: {error}")))?,
-        ),
-        None => JObject::null(),
-    };
+    let svg_object = svg_object(env, output.svg)?;
     env.new_object(
         "app/inku/mobile/pipeline/NativeSvgOutput",
         "([BLjava/lang/String;)V",
@@ -75,6 +82,44 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_render
         let input = read_bytes(env, input)?;
         let output = inku_app_logic::render_saved_svg_limited(input, max_svg_bytes as u64);
         native_svg_output(env, output)
+    })
+}
+
+/// A saved work's picture in three parts, split at the held instructions (`render_saved_layers`).
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_renderSavedLayers(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    input: JByteArray<'_>,
+    max_svg_bytes: jlong,
+) -> jobject {
+    jni_boundary(env, null_mut(), |env| {
+        let input = read_bytes(env, input)?;
+        let output = inku_app_logic::render_saved_layers(input, max_svg_bytes as u64);
+        let json = env
+            .byte_array_from_slice(&output.json_bytes)
+            .map_err(|error| {
+                BindingError::state(format!("pipeline byte allocation failed: {error}"))
+            })?;
+        let json = JObject::from(json);
+        let below = svg_object(env, output.below)?;
+        let held = svg_object(env, output.held)?;
+        let above = svg_object(env, output.above)?;
+        env.new_object(
+            "app/inku/mobile/pipeline/NativeSavedLayers",
+            "([BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+            &[
+                JValue::Object(&json),
+                JValue::Object(&below),
+                JValue::Object(&held),
+                JValue::Object(&above),
+            ],
+        )
+        .map(JObject::into_raw)
+        .map_err(|error| {
+            BindingError::state(format!("NativeSavedLayers construction failed: {error}"))
+        })
     })
 }
 

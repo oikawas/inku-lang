@@ -32,6 +32,10 @@ interface SharedPipelineBinding {
     fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput =
         throw PipelineHostException("binding_render_saved_svg_limited_unavailable")
 
+    /** `{"render": <the input of renderSavedSvgLimited>, "held": [instruction, ...]}` in. */
+    fun renderSavedLayers(inputBytes: ByteArray, maxSvgBytes: Long): NativeSavedLayers =
+        throw PipelineHostException("binding_render_saved_layers_unavailable")
+
     /** Selects other composition ranges without a model; an older binding leaves them alone. */
     fun recompose(inputBytes: ByteArray): ByteArray =
         """{"error":"unavailable"}""".encodeToByteArray()

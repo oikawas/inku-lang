@@ -44,6 +44,8 @@ export type HistoryBrowsingDependencies = {
 	visible: () => boolean;
 	navigationLocked: () => boolean;
 	currentHistoryId: () => string | null;
+	/** Whether the canvas shows a picture, saved or not. */
+	canvasOccupied: () => boolean;
 	currentItem: () => HistoryItem | null;
 	managerPageSize: () => number;
 	/** Some filters were cleared to show a work; the names say which, in request order. */
@@ -102,6 +104,12 @@ export class HistoryBrowsingState {
 		this.manager = new HistoryManagerState(deps.apiFetch, (_items, total) => {
 			this.trashTotal = total;
 		});
+	}
+
+	/** Where the work on the canvas stands in a listing; -1 when it is not in it. */
+	private displayedIndex(items: HistoryItem[]): number {
+		const id = this.deps.currentHistoryId();
+		return id ? items.findIndex((item) => item.id === id) : -1;
 	}
 
 	/** The strip's own four filters, as one value. */
@@ -171,10 +179,6 @@ export class HistoryBrowsingState {
 
 	clearSelection(): void {
 		this.cursor = -1;
-	}
-
-	setCursor(index: number): void {
-		this.cursor = index >= 0 && index < this.items.length ? index : -1;
 	}
 
 	select(index: number): HistoryItem | null {
@@ -268,7 +272,11 @@ export class HistoryBrowsingState {
 			this.items = stripItems;
 			this.total = data.total;
 			this.offset = resolvedOffset;
-			if (selectedHistoryId) {
+			if (!options.anchorId && (this.deps.currentHistoryId() || this.deps.canvasOccupied())) {
+				// The mark and the number belong to the work on the canvas, never to
+				// whichever work took its place in this listing.
+				this.cursor = this.displayedIndex(stripItems);
+			} else if (selectedHistoryId) {
 				const selectedIndex = stripItems.findIndex((item) => item.id === selectedHistoryId);
 				if (selectedIndex >= 0) this.cursor = selectedIndex;
 				else if (options.anchorId || options.preserveSelection) this.cursor = -1;
@@ -470,8 +478,8 @@ export class HistoryBrowsingState {
 		if (!this.deps.signedIn() || this.total <= 0) return;
 		// Seat the strip on the new grid before asking. Keeping an old offset
 		// under a new page size duplicates works in one direction and skips them
-		// in the other.
-		this.offset = alignHistoryOffset(this.offset, nextSize, this.total);
+		// in the other. The page that holds the marked work keeps it in the strip.
+		this.offset = alignHistoryOffset(this.offset + Math.max(0, this.cursor), nextSize, this.total);
 		await this.fetchOffset(this.offset);
 	}
 
@@ -490,7 +498,7 @@ export class HistoryBrowsingState {
 		const activeHistoryId = this.deps.currentHistoryId();
 		await this.fetchOffset(0);
 		if (!activeHistoryId) {
-			this.cursor = 0;
+			this.cursor = this.deps.canvasOccupied() || this.filtered ? -1 : 0;
 			return;
 		}
 		this.cursor = this.items.findIndex((item) => item.id === activeHistoryId);

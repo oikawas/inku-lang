@@ -25,7 +25,7 @@
 		navLatestDisabled: boolean;
 		navOlderDisabled: boolean;
 		historyTotal: number;
-		navPos: number;
+		navPos: number | null;
 		workMark: PresentationWorkMark | null;
 		onGotoNext: () => void | Promise<void>;
 		onGotoLatest: () => void | Promise<void>;
@@ -109,7 +109,7 @@
 				<InkuIcon name="nav-chevron-right" />
 			</button>
 		</Tooltip>
-		<span class="presentation-counter">{historyTotal > 0 ? `${groupDigits(navPos)} / ${groupDigits(historyTotal)}` : ''}</span>
+		<span class="presentation-counter">{historyTotal > 0 ? `${navPos === null ? '–' : groupDigits(navPos)} / ${groupDigits(historyTotal)}` : ''}</span>
 		<Tooltip text={workMark?.starred ? t().starOn : t().starOff}>
 			<button
 				type="button"

@@ -64,7 +64,6 @@ function harness(responder: (path: string, init?: RequestInit) => Promise<Respon
 		async syncToItem(item: HistoryItem) { projections.push(`selection:sync:${item.id}`); },
 		async fetchOffset(offset: number, options?: { anchorId?: string }) {
 			refreshes.push(`strip:${offset}:${options?.anchorId ?? ''}`);
-			if (this.cursor < 0 && this.items.length > 0) this.cursor = 0;
 			return 'found' as const;
 		},
 		async fetchTrashPage() { refreshes.push('trash'); }
@@ -219,7 +218,6 @@ test('a closed library is not read again after a change; it reads when it opens 
 test('T-288: removing the displayed work reseats the canvas on the refreshed strip', async () => {
 	const h = harness(async () => new Response(null, { status: 204 }));
 	h.browsing.items = [work({ id: 'work-2' })];
-	h.browsing.cursor = 0;
 	await h.mutations.postIds('/api/history/trash', ['work-1']);
 	assert.ok(h.projections.includes('display:work-2'));
 });

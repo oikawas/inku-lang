@@ -121,7 +121,7 @@ async function stripQuery(filters: Filters, anchorId?: string): Promise<string> 
 		drawing: () => false,
 		visible: () => true,
 		navigationLocked: () => false,
-		currentHistoryId: () => null,
+		currentHistoryId: () => null, canvasOccupied: () => false,
 		currentItem: () => null,
 		managerPageSize: () => 5,
 		now: () => 10_000,

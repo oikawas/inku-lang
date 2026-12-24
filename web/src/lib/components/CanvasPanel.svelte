@@ -86,7 +86,8 @@
 		interactionLocked: boolean;
 		generationLocked: boolean;
 		historyTotal: number;
-		navPos: number;
+		/** The displayed work's place in the listing; null when it is not in it. */
+		navPos: number | null;
 		canvasAspectWidth: number;
 		canvasAspectHeight: number;
 		viewport: CanvasViewport;
@@ -1037,7 +1038,7 @@
 				<button class="nav-circle" onclick={onGotoPrev} disabled={interactionLocked || navOlderDisabled} aria-label={t().tooltipCanvasNavOlder}><InkuIcon name="nav-chevron-right" /></button>
 			</Tooltip>
 			{#if historyTotal > 0}
-				<span class="nav-counter">{groupDigits(navPos)} / {groupDigits(historyTotal)}</span>
+				<span class="nav-counter">{navPos === null ? '–' : groupDigits(navPos)} / {groupDigits(historyTotal)}</span>
 			{/if}
 		</div>
 	</div>

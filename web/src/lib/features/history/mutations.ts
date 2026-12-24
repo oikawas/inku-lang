@@ -305,7 +305,8 @@ export class HistoryMutations {
 		}
 
 		if (!displayedLeavesTheListing) return;
-		const next = this.deps.browsing.items[this.deps.browsing.cursor];
+		// The work that left is in no listing, so nothing is marked: the page in hand gives the next.
+		const next = this.deps.browsing.items[0];
 		if (next) this.deps.displayCurrentItem(next);
 		else this.deps.clearCurrentWork();
 	};

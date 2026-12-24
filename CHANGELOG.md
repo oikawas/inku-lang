@@ -8,6 +8,11 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed in the history and the Library on the Web:
+  - Filtering or searching the history strip put the Current badge and the number on the first match, even when another work was on the canvas. They now appear only when the work on the canvas is in the listing.
+  - When thumbnails by lineage or by description have nothing to show, the Library says that groups with one work are left out and offers **Show the timeline**. The count explains this too.
+  - The preview now closes when you switch to or from the trash, or move the previewed work to the trash.
+
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.

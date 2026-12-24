@@ -119,7 +119,7 @@ test('the strip carries its own filter, counts as filtered, and does not seed th
 		drawing: () => false,
 		visible: () => true,
 		navigationLocked: () => false,
-		currentHistoryId: () => null,
+		currentHistoryId: () => null, canvasOccupied: () => false,
 		currentItem: () => null,
 		managerPageSize: () => 5,
 		now: () => 10_000,
@@ -144,7 +144,7 @@ test('"Clear filters" removes every condition and the search in one request, in 
 			return json({ items: works(1), total: 1, offset: 0 });
 		},
 		signedIn: () => true, drawing: () => false, visible: () => true, navigationLocked: () => false,
-		currentHistoryId: () => null, currentItem: () => null, managerPageSize: () => 5, now: () => 10_000,
+		currentHistoryId: () => null, canvasOccupied: () => false, currentItem: () => null, managerPageSize: () => 5, now: () => 10_000,
 		onFiltersCleared: () => {},
 	});
 	const narrowed = (request: string) => ['model', 'q', 'starred', 'for_revision', 'instruction_lang'].filter((key) => paramsOf(request).get(key));

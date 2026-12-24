@@ -1370,6 +1370,7 @@
 		visible: () => document.visibilityState === 'visible',
 		navigationLocked: () => demoRunning,
 		currentHistoryId: () => work.displayedHistoryItem?.id ?? work.result?.history_id ?? null,
+		canvasOccupied: () => work.result !== null,
 		currentItem: () => work.displayedHistoryItem,
 		managerPageSize: estimatedHistoryManagerPageSize,
 		onFiltersCleared: showHistoryFiltersClearedNotice
@@ -1524,7 +1525,6 @@
 			onSaved: (saved) => { work.result = saved; },
 			refreshHistory: async () => {
 				await history.fetchOffset(0);
-				history.setCursor(0);
 			},
 		});
 	}
@@ -1540,8 +1540,13 @@
 	// The confirmation has closed by the time the request answers, so a failure
 	// opens the same dialog as a notice. A refused request leaves every work
 	// where it was; saying nothing let a failed delete read as a finished one.
+	/** The works last moved to the trash or deleted, whose preview the Library closes. */
+	let libraryRemovedIds = $state.raw<string[]>([]);
+
 	function postHistoryIds(path: HistoryBulkMutationPath, ids: string[]): void {
-		historyMutations.postIds(path, ids).catch((cause: unknown) => {
+		historyMutations.postIds(path, ids).then(() => {
+			if (path !== '/api/history/restore') libraryRemovedIds = ids;
+		}).catch((cause: unknown) => {
 			const reason = cause instanceof HistoryMutationError
 				? describeApiError(cause.detail, cause.status)
 				: cause instanceof Error ? cause.message : String(cause);
@@ -2360,9 +2365,8 @@ $effect(() => {
 	// Both canvas controls and the strip pager read one owner projection.
 	const historyNavButtonsDisabled = $derived(history.navDisabled);
 	const historyPageNavDisabled = $derived(history.pageDisabled);
-	// Left as it was: 0 / N is how "nothing is selected" is shown, and is not a
-	// claim about which work is current.
-	const navPos       = $derived(historyOffset + historyCursor + 1);
+	// Null while the work on the canvas is not in the listing: no number is its place.
+	const navPos       = $derived(historyCursor < 0 ? null : historyOffset + historyCursor + 1);
 	// ── Saijiki ─────────────────────────────────────────────
 	function handleKeydown(e: KeyboardEvent) {
 		// The confirmation takes its own keys; nothing behind it moves or closes.
@@ -3938,6 +3942,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			historyManagerInstructionLang={historyManager.instructionLang}
 			onClose={() => (historyManager.open = false)}
 			onSetView={historyManager.setView}
+			removedIds={libraryRemovedIds}
 			onSetPage={historyManager.setPage}
 			onSetLatestPage={historyManager.setLatestPage}
 			historyManagerAnchored={historyManager.startOffset > 0}

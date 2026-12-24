@@ -63,6 +63,7 @@ function makeState(apiFetch: (path: string, init?: RequestInit) => Promise<Respo
 		visible: true,
 		locked: false,
 		currentId: null as string | null,
+		occupied: false,
 		currentItem: null as HistoryItem | null,
 		now: 10_000,
 		starredNotices: 0,
@@ -76,6 +77,7 @@ function makeState(apiFetch: (path: string, init?: RequestInit) => Promise<Respo
 		visible: () => controls.visible,
 		navigationLocked: () => controls.locked,
 		currentHistoryId: () => controls.currentId,
+		canvasOccupied: () => controls.occupied,
 		currentItem: () => controls.currentItem,
 		managerPageSize: () => 5,
 		now: () => controls.now,
@@ -359,4 +361,84 @@ test('T-280: save/run refresh and named mark projections update browsing state',
 	state.offset = 3;
 	await state.refreshAfterRun();
 	assert.match(calls.at(-1) ?? '', /offset=3/);
+});
+
+/** A listing of six works; the filters and the search leave w-4 and w-5. */
+function filteredListing(displayed: string | null) {
+	const all = [0, 1, 2, 3, 4, 5].map((index) => work(`w-${index}`));
+	const made = makeState(async (path) => {
+		const params = new URL(path, 'https://inku.invalid').searchParams;
+		const narrowed = ['starred', 'for_revision', 'for_share', 'model', 'q'].some((name) => params.has(name));
+		const listed = narrowed ? all.slice(4) : all;
+		const offset = Number(params.get('offset'));
+		return jsonResponse({ items: listed.slice(offset, offset + 3), total: listed.length, offset });
+	});
+	made.controls.currentId = displayed;
+	made.controls.occupied = displayed !== null;
+	return made;
+}
+const answered = () => new Promise((resolve) => setTimeout(resolve, 0));
+type Listing = ReturnType<typeof filteredListing>['state'];
+const NARROWINGS: [string, (state: Listing) => unknown][] = [
+	['starred', (state) => state.setStarredOnly(true)],
+	['revision', (state) => state.setForRevisionOnly(true)],
+	['shared', (state) => state.setForShareOnly(true)],
+	['model', (state) => state.setModelFilter({ label: 'A', models: ['a'], unrecorded: false })],
+	['search', (state) => state.setSearch('found')],
+];
+
+test('narrowing the strip marks the work on the canvas or none, and every button then starts at the head', async () => {
+	for (const [name, narrow] of NARROWINGS) {
+		for (const button of ['older', 'newer', 'latest'] as const) {
+			const { state } = filteredListing('w-1');
+			await state.fetchOffset(0);
+			assert.equal(state.cursor, 1);
+			await narrow(state);
+			await answered();
+			assert.equal(state.total, 2, name);
+			assert.equal(state.cursor, -1, `${name}: the first match is not the displayed work`);
+			assert.equal((state.destination('work', button) as HistoryItem).id, 'w-4');
+			assert.equal((await state.move(button))?.id, 'w-4', `${name} ${button}`);
+		}
+		const { state } = filteredListing('w-5');
+		await narrow(state);
+		await answered();
+		assert.equal(state.items[state.cursor]?.id, 'w-5', `${name}: a displayed work that matches keeps its mark`);
+		assert.equal(state.destination('work', 'older'), null);
+	}
+	const oldest = filteredListing('w-1').state;
+	oldest.setStarredOnly(true);
+	await answered();
+	assert.equal((await oldest.movePage('oldest'))?.id, 'w-5');
+});
+
+test('clearing the conditions finds the displayed work again, or marks none', async () => {
+	for (const [displayed, cursor] of [['w-1', 1], ['w-4', -1]] as const) {
+		const { state } = filteredListing(displayed);
+		state.setStarredOnly(true);
+		await answered();
+		state.clearConditions();
+		await answered();
+		assert.equal(state.total, 6);
+		assert.equal(state.cursor, cursor);
+	}
+});
+
+test('a picture that is not saved has no place in the strip, and an empty canvas starts at the head as before', async () => {
+	const unsaved = filteredListing(null);
+	unsaved.controls.occupied = true;
+	await unsaved.state.fetchOffset(0);
+	assert.equal(unsaved.state.cursor, -1);
+	const start = filteredListing(null).state;
+	await start.fetchOffset(0);
+	assert.equal(start.cursor, 0);
+});
+
+test('a new width keeps the marked work in the strip', async () => {
+	const { state } = filteredListing('w-5');
+	await state.fetchOffset(3);
+	assert.equal(state.cursor, 2);
+	await state.resize(2);
+	assert.equal(state.offset, 4);
+	assert.equal(state.items[state.cursor]?.id, 'w-5');
 });

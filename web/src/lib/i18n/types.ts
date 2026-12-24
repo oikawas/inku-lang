@@ -1515,7 +1515,8 @@ export interface LangPack {
 	historyDescriptionMode: string;
 	tooltipHistoryDescriptionGrouped: string;
 	historyDescriptionGroups: string;
-	historyDescriptionGroupsDerivedOnly: string;
+	tooltipHistoryDescriptionThumbsCount: string;
+	historyDescriptionThumbsEmpty: string;
 	historyDescriptionEmpty: string;
 	historyCurrentDescription: string;
 	historySelectDescription: string;
@@ -1531,7 +1532,10 @@ export interface LangPack {
 	tooltipHistoryOrderChronological: string;
 	historyDescriptionChildOf: (kind: string) => string;
 	historyLineageGroups: string;
-	historyLineageGroupsDerivedOnly: string;
+	tooltipHistoryLineageThumbsCount: string;
+	historyLineageThumbsEmpty: string;
+	historyGroupsOfTwoNote: string;
+	historyShowChronological: string;
 	historyLineageEmpty: string;
 	historyLineageWorkCount: (n: number) => string;
 	historyLineageStarCount: (n: number) => string;

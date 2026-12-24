@@ -98,6 +98,8 @@
 		selectionResetReason?: 'query' | 'filter' | 'trash' | null;
 		onClose: () => void;
 		onSetView: (view: 'active' | 'trash') => void;
+		/** The works last moved to the trash or deleted. */
+		removedIds?: string[];
 		onSetPage: (page: number) => void;
 		onSetLatestPage: () => void | Promise<void>;
 		onSetFirstPage: () => void | Promise<void>;
@@ -179,6 +181,7 @@
 		selectionResetReason = null,
 		onClose,
 		onSetView,
+		removedIds = [],
 		onSetPage,
 		onSetLatestPage,
 		onSetFirstPage,
@@ -445,6 +448,10 @@
 		groupedDisplayMode(historyDisplayMode) && historyManagerTab === 'thumbs',
 	);
 	const byDescription = $derived(historyDisplayMode === 'description');
+	/** Why a grouped view is empty: the thumbnails leave out groups of one work, so none there is not none at all. */
+	const groupsEmptyMessage = $derived(lineageThumbsMode
+		? (byDescription ? t().historyDescriptionThumbsEmpty : t().historyLineageThumbsEmpty)
+		: (byDescription ? t().historyDescriptionEmpty : t().historyLineageEmpty));
 	// The groups' route: the lineage groups, or the description groups (step 1e).
 	/** The library's four filters, as the requests and keys below take them. */
 	const historyManagerFilters = $derived<HistoryFilters>({
@@ -937,6 +944,21 @@
 		clearPreview();
 	});
 
+	// A preview belongs to the listing it was opened from: the trash and the
+	// works do not share one. Closing the library changes neither.
+	let previewView = untrack(() => historyManagerView);
+	$effect(() => {
+		if (historyManagerView === previewView) return;
+		previewView = historyManagerView;
+		untrack(() => clearPreview());
+	});
+
+	// The previewed work itself went to the trash or was deleted.
+	$effect(() => {
+		const gone = removedIds;
+		untrack(() => { if (previewItem?.id && gone.includes(previewItem.id)) clearPreview(); });
+	});
+
 	$effect(() => {
 		const remembered = untrack(() => previewItem);
 		if (active) {
@@ -966,10 +988,13 @@
 	{/if}
 {/snippet}
 
-{#snippet noMatch()}
+{#snippet noMatch(message: string)}
 	<div class="history-no-match">
-		<p>{t().historyNoMatch}</p>
-		<button class="ghost-btn" type="button" onclick={onClearFilters}>{t().historyClearConditions}</button>
+		<p>{message}</p>
+		<div class="history-no-match-actions">
+			{#if lineageThumbsMode}<button class="ghost-btn" type="button" onclick={() => setHistoryDisplayMode('chronological')}>{t().historyShowChronological}</button>{/if}
+			{#if conditioned}<button class="ghost-btn" type="button" onclick={onClearFilters}>{t().historyClearConditions}</button>{/if}
+		</div>
 	</div>
 {/snippet}
 
@@ -1020,15 +1045,15 @@
 				</Tooltip>
 				</div>
 			</div>
-			<span class="history-manager-count" title={!lineageThumbsMode ? undefined : byDescription ? t().historyDescriptionGroupsDerivedOnly : t().historyLineageGroupsDerivedOnly}>
-				{#if byDescription}
-					{groupDigits(lineageGroupTotal)} {t().historyDescriptionGroups}
-					{#if lineageThumbsMode}<span class="bar-note">{t().historyDescriptionGroupsDerivedOnly}</span>{/if}
-				{:else if historyDisplayMode === 'lineage'}
-					{groupDigits(lineageGroupTotal)} {t().historyLineageGroups}
-					<!-- The thumbnail tab lists only lineages that have a derivation
+			<span class="history-manager-count">
+				{#if lineageThumbsMode}
+					<!-- The thumbnail tab lists only groups of two works or more
 					     (min_items=2); without saying so, every single work seemed gone. -->
-					{#if lineageThumbsMode}<span class="bar-note">{t().historyLineageGroupsDerivedOnly}</span>{/if}
+					<Tooltip placement="bottom-right" wide text={byDescription ? t().tooltipHistoryDescriptionThumbsCount : t().tooltipHistoryLineageThumbsCount}>
+						<span class="partial-count">{groupDigits(lineageGroupTotal)} {byDescription ? t().historyDescriptionGroups : t().historyLineageGroups}<span class="bar-note">{t().historyGroupsOfTwoNote}</span></span>
+					</Tooltip>
+				{:else if groupedDisplayMode(historyDisplayMode)}
+					{groupDigits(lineageGroupTotal)} {byDescription ? t().historyDescriptionGroups : t().historyLineageGroups}
 				{:else if managedHistoryTotal === 0}
 					0 / 0
 				{:else}
@@ -1316,7 +1341,7 @@
 					<button class="ghost-btn" type="button" onclick={() => void fetchLineageGroups()}>{t().historyLibraryRetry}</button>
 				</div>
 			{:else if lineageGroups.length === 0}
-				{#if conditioned}{@render noMatch()}{:else}<div class="lineage-history-message">{byDescription ? t().historyDescriptionEmpty : t().historyLineageEmpty}</div>{/if}
+				{#if conditioned || lineageThumbsMode}{@render noMatch(groupsEmptyMessage)}{:else}<div class="lineage-history-message">{groupsEmptyMessage}</div>{/if}
 			{:else}
 				{#each lineageGroups as group (group.root_node_id)}
 					<article class="lineage-history-group" class:current-lineage={isCurrentGroup(group)}>
@@ -1430,7 +1455,7 @@
 		</div>
 	{:else if !historyManagerLoading && managedHistoryItems.length === 0}
 		<!-- An empty page said nothing at all; an emptied trash looked unloaded. -->
-		{#if conditioned}{@render noMatch()}{:else}<div class="history-empty-message">{historyManagerView === 'trash' ? t().historyTrashEmpty : t().historyLibraryEmpty}</div>{/if}
+		{#if conditioned}{@render noMatch(t().historyNoMatch)}{:else}<div class="history-empty-message">{historyManagerView === 'trash' ? t().historyTrashEmpty : t().historyLibraryEmpty}</div>{/if}
 	{:else if historyManagerTab === 'thumbs'}
 		<div class="history-thumb-grid-wrap" bind:this={thumbGridWrapEl}>
 			<div class="history-thumb-grid">
@@ -1619,6 +1644,7 @@
 	.history-load-failure { margin: auto; display: grid; justify-items: center; gap: 10px; padding: 30px; color: var(--fg2); text-align: center; }
 	.history-load-failure p, .history-no-match p { margin: 0; }
 	.history-no-match { order: 1; margin: auto; display: grid; justify-items: center; gap: 10px; padding: 30px; color: var(--fg2); text-align: center; }
+	.history-no-match-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 	.history-content { min-height: 0; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
 	.history-content.has-preview { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }
 	.lineage-history-list, .history-thumb-grid-wrap, .history-table-wrap, .history-load-failure, .history-empty-message { order: 1; min-width: 0; }
@@ -1956,6 +1982,8 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.history-nav-btn { min-width: 32px; }
+	/* A dotted line says there is more to read here; it takes no room. */
+	.partial-count { text-decoration: underline dotted var(--fg3); text-underline-offset: 3px; cursor: help; }
 	@container library-bars (max-width: 160em) {
 		.bar-note { display: none; }
 	}

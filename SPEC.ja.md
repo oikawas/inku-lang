@@ -1440,6 +1440,8 @@ Server の `composition_form` と `composition_main_law`（主の法則。B21 �
 
 構図と法則の決まりの置き場（2026-11-15）：物の枠の記録の選びと紙にはめ込んだ作品の `fitted`、親の構図の辿り方（辿る辺の種類の一覧と、置き場を動かした子の置き場）、記述ごとの束ね（画像の作品を除く・組の並び・`anchor_id`・`min_items`）、物の置き場と構図の候補を保存する時の派生の記録とその断り、命題の案の 1 回だけの聞き直しと頼む文の digest は、共有 core が持つ。入口は `chunk_moves` の action `work_boxes`、`composition_rules`（action `walk`・`metadata`、schema `inku.composition-rules.v1`）、`description_groups`（action `group`、schema `inku.description-groups.v1`）、`composition_theses` の action `retry`・`digest`、名の表の `composition_names` で、UniFFI と Python（`pipeline_` を付けた名）から呼べる。保管の読み・見える作品の選び・頁送り・送信は host に残る。共有の資料 `server/tests/data/composition-rules-server-cases.json` は、Server の今の答えと core の答えが同じことを例で固定する。
 
+`chunk_moves` の action `grab_map`（2026-12-24、schema は `inku.chunk-moves.v1` のまま）は、絵の点 `point` にある物と、それを掴んだ時に動く物を答える。物は節、節の無い作品では文 1 つで、描かずに求めた痕の形で当てる：指が直に触れた、紙の半分以下の物のうち小さい方、無ければ `reach`（短辺に対する割合）以内でいちばん近い物、無ければ直に触れた大きい物。痕が読めない時は文の四角で当てる。`alone` は掴んだ物、`together` は一緒に動く物を足したもの（四角の 0.6 以上が掴んだ四角の中にある、紙の 0.25 以下の文）で、行（題の行と空行を数えない、0 始まり）・保存 Score の命令の番号・四角・軸ごとの動ける量を持つ。鏡の関係・関係・まとまりで結ばれた文は離さない。掴めない物は `reason`（`background`・`scene_word`・`too_large`・`no_numeric_place`・`not_drawn`）を持ち、はめ込みの作品は `fitted` で断る。
+
 作品の定義と lock を使って物の語の数の位置・範囲・大きさを四角と同じく測る。数の位置が無い情景の語は測りの対象外とする。
 
 書く回と見直しの回にも §4.5 の語を提示し、見直しでは現在のDDLの語も選ぶ。読みと構図の頼みには追加しない。

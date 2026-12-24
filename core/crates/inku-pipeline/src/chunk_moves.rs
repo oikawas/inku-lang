@@ -1,5 +1,6 @@
 //! Titled chunks, their boxes, and author-directed placement.
-//! JSON actions `units`, `boxes`, and `place` use `inku.chunk-moves.v1`.
+//! JSON actions `units`, `boxes`, `work_boxes`, `place`, and `grab_map` use
+//! `inku.chunk-moves.v1`.
 
 use std::collections::BTreeMap;
 
@@ -20,6 +21,8 @@ use crate::description_laws::{
 use crate::image_ddl::{ImageDdlProblem, check_image_document};
 use crate::machine::PipelineConfig;
 use crate::recompose;
+
+mod grab;
 
 pub const CHUNK_MOVES_SCHEMA_ID: &str = "inku.chunk-moves.v1";
 
@@ -662,6 +665,17 @@ fn composition_record(record: Option<&Value>) -> Result<Option<Composition>, Ref
         .map_err(|_| refuse("invalid_request", "invalid composition record"))
 }
 
+/// The work's own composition record, else the one it inherits.
+fn record_of(
+    own: Option<&Value>,
+    inherited: Option<&Value>,
+) -> Result<Option<Composition>, Refusal> {
+    match composition_record(own)? {
+        Some(composition) => Ok(Some(composition)),
+        None => composition_record(inherited),
+    }
+}
+
 fn fitted(derivation_kind: Option<&str>, score: &Value) -> bool {
     if derivation_kind == Some("canvas_fit") {
         return true;
@@ -732,6 +746,7 @@ enum Request {
     Boxes(Box<BoxesRequest>),
     WorkBoxes(Box<WorkBoxesRequest>),
     Place(Box<PlaceRequest>),
+    GrabMap(Box<grab::GrabMapRequest>),
 }
 
 fn respond(request: Request) -> Result<Value, Refusal> {
@@ -752,10 +767,10 @@ fn respond(request: Request) -> Result<Value, Refusal> {
             Ok(json!({"units": units, "free_lines": free_lines}))
         }
         Request::WorkBoxes(request) => {
-            let composition = match composition_record(request.own_record.as_ref())? {
-                Some(composition) => Some(composition),
-                None => composition_record(request.inherited_record.as_ref())?,
-            };
+            let composition = record_of(
+                request.own_record.as_ref(),
+                request.inherited_record.as_ref(),
+            )?;
             let mut units = boxes(&request.config, &request.ddl, composition.as_ref())?;
             let read = Readings::of(&request.config.definitions);
             let (paper, _) = paper_of(&request.config, &read)?;
@@ -786,6 +801,7 @@ fn respond(request: Request) -> Result<Value, Refusal> {
             )?;
             Ok(json!({"ddl": ddl, "place": place}))
         }
+        Request::GrabMap(request) => grab::grab_map(*request),
     }
 }
 

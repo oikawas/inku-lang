@@ -7647,7 +7647,7 @@ internal fun providerOfModelId(modelId: String, state: InkuUiState): String {
  * assessment, selectability and purposes, for the drawing choices and for the
  * publishing picker alike.
  */
-private fun chatGptPublication(state: InkuUiState, published: List<String> = state.chatGptPlan.publishedModels): JSONObject {
+internal fun chatGptPublication(state: InkuUiState, published: List<String> = state.chatGptPlan.publishedModels): JSONObject {
     val plan = state.chatGptPlan
     val profile = JSONObject().put("published_models", JSONArray(published))
     plan.activeSession?.let { profile.put("id", it.profileId).put("generation", it.generation) }

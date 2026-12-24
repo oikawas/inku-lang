@@ -74,6 +74,7 @@ internal fun PhoneRoot(state: InkuUiState, viewModel: InkuViewModel) {
                     is PhoneRoute.Exhibit -> PhoneExhibitPage(session, state, viewModel, route)
                 }
             }
+            PhoneUndoTrash(session, route, Modifier.align(Alignment.BottomCenter))
             when (val sheet = pages.sheet) {
                 null -> Unit
                 PhoneSheet.Make -> PhoneMakeSheet(session, state, viewModel)

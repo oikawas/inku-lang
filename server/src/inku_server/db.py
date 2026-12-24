@@ -2149,7 +2149,14 @@ def delete_items(user_id: str, ids: list[str], *, require_trashed: bool = False)
         _delete_acl_for_histories,
         _drop_thumbnails_of_deleted_works,
         _drop_drafts_left_by_deleted_works,
+        _keep_holds_below_deleted_works,
     ).delete_items(user_id, ids, require_trashed=require_trashed)
+
+
+def _keep_holds_below_deleted_works(session, node_ids: list[str]):
+    from .persistence.description_lock import keep_holds_below
+
+    return keep_holds_below(session, node_ids)
 
 
 def _drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, str]]) -> int:

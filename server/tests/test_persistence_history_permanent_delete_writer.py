@@ -144,6 +144,7 @@ def test_history_permanent_delete_writer_owns_delete_and_db_delegates(
     names = (
         "SessionLocal", "_actor_of", "_now_ms", "_delete_acl_for_histories",
         "_drop_thumbnails_of_deleted_works", "_drop_drafts_left_by_deleted_works",
+        "_keep_holds_below_deleted_works",
     )
     dependencies = tuple(object() for _ in names)
     for name, dependency in zip(names, dependencies, strict=True):

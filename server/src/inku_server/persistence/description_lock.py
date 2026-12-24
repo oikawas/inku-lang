@@ -23,17 +23,22 @@ words again: a replay whose DDL differs from its parent's is such a reading.
 One whose DDL is the parent's is the parent's DDL drawn again; drawing from DDL
 starts a DDL-authoritative variation, but no edit was made, so it is held
 exactly when its parent is.
+
+A permanent deletion takes what the walk reads of a work: its authority, its
+record and its DDL. The nearest works left below it that the walk would then
+answer otherwise keep the answer on their own edge (`keep_holds_below`), and
+the walk reads it there while the edge's parent is deleted.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from sqlalchemy import tuple_
 
 from .composition_rules import ask, kinds_with
 from .ddl_source import LEGACY_EXPANDED_ORIGIN
-from .schema import HistoryRow, LineageNodeRow, PipelineHistoryLinkRow, VariationAuthorityRow
+from .schema import HistoryRow, LineageEdgeRow, LineageNodeRow, PipelineHistoryLinkRow, VariationAuthorityRow
 
 # Derivations that draw from the description again. A child made this way
 # follows its words, whatever its parent was.
@@ -53,6 +58,51 @@ def moves_by_hand(edge) -> list | None:
     made = isinstance(moves, list) and any(
         isinstance(move, dict) and "dx" in move and "dy" in move for move in moves)
     return moves if made else None
+
+
+def _kept_hold(edge) -> bool | None:
+    """Whether the edge's child was held when its parent was deleted, when the deletion kept that."""
+    text = edge.metadata_json or ""
+    if '"description_locked"' not in text:
+        return None
+    try:
+        kept = json.loads(text).get("description_locked")
+    except (ValueError, AttributeError):
+        return None
+    return kept if isinstance(kept, bool) else None
+
+
+def keep_holds_below(session, node_ids: Iterable[str]) -> Callable[[], None]:
+    """Read which works below the nodes are held, before their works are deleted for good.
+
+    The answer is called after the nodes' works are taken from the lineage, in
+    the same transaction: it writes, on the edge of each nearest work that is
+    left, whether that work was held, where the lineage no longer tells it."""
+    gone, above, heirs = set(node_ids), set(node_ids), {}
+    while above:
+        below = session.query(LineageEdgeRow, LineageNodeRow.history_id).join(
+            LineageNodeRow, LineageNodeRow.id == LineageEdgeRow.child_node_id,
+        ).filter(LineageEdgeRow.parent_node_id.in_(above)).all()
+        above = set()
+        for edge, history_id in below:
+            if edge.child_node_id in gone:
+                continue
+            if history_id:
+                heirs[history_id] = edge
+            else:  # Deleted earlier: the works below it still read through it.
+                gone.add(edge.child_node_id)
+                above.add(edge.child_node_id)
+    held = locked_history_ids(session, heirs)
+
+    def keep() -> None:
+        session.flush()
+        for history_id in held ^ locked_history_ids(session, heirs):
+            edge = heirs[history_id]
+            edge.metadata_json = json.dumps(
+                {**json.loads(edge.metadata_json or "{}"), "description_locked": history_id in held},
+                ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+    return keep
 
 
 def replay_ddls(session, ancestry) -> dict[str, str]:
@@ -81,7 +131,10 @@ def locked_history_ids(session, history_ids: Iterable[str], *, ancestry=None, li
         ancestry = ancestors(session, list(node_of_history.values()))
     nodes, edges, _ = ancestry
     history_of_node.update({node.id: node.history_id for node in nodes.values()})
-    edge_of_child = {child: (edge.parent_node_id, edge.derivation_kind) for child, edge in edges.items()}
+    kept = {child: _kept_hold(edge) for child, edge in edges.items() if not history_of_node.get(edge.parent_node_id)}
+    # A work that was not held when its parent was deleted has nothing above it to read.
+    edge_of_child = {child: (edge.parent_node_id, edge.derivation_kind) for child, edge in edges.items()
+                     if kept.get(child) is not False}
     histories = list({*starts, *(history for history in history_of_node.values() if history)})
     if links is None:
         pairs = {(node.user_id, node.history_id) for node in nodes.values() if node.user_id and node.history_id}
@@ -89,9 +142,10 @@ def locked_history_ids(session, history_ids: Iterable[str], *, ancestry=None, li
                      .filter(HistoryRow.id.in_(histories)).all() if owner)
         links = session.query(PipelineHistoryLinkRow).filter(
             tuple_(PipelineHistoryLinkRow.owner_id, PipelineHistoryLinkRow.history_id).in_(pairs)).all() if pairs else []
-    ddl_authoritative = _ddl_authoritative_histories(session, histories, links=links) | {
+    ddl_authoritative = (_ddl_authoritative_histories(session, histories, links=links) | {
         history_of_node[child] for child, edge in edges.items()
-        if history_of_node.get(child) and moves_by_hand(edge)}
+        if history_of_node.get(child) and (kept.get(child) or moves_by_hand(edge))
+    }) - {history_of_node.get(child) for child, hold in kept.items() if hold is False}
     ddl_of_history = ddls if ddls is not None else _ddl_of_histories(session, [
         history_of_node.get(node) for node in {
             node for child, (parent, kind) in edge_of_child.items() if kind == "replay" for node in (child, parent)

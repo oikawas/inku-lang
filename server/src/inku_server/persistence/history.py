@@ -1020,6 +1020,9 @@ class HistoryPermanentDeleteWriter:
     # (owner, draft, revision) each deleted work was saved from, so the drafts
     # nothing else reaches go with the works (the author's decision, 2026-09-26).
     drafts_left_fn: Callable[[object, list[tuple[str, str, str]]], object] | None = None
+    # Reads, before the lineage loses the works, whether those left below them
+    # are held by their instructions; what it answers keeps that afterwards.
+    keep_holds_fn: Callable[[object, list[str]], Callable[[], None]] | None = None
 
     def delete_items(
         self, user_id: str, ids: list[str], *, require_trashed: bool = False
@@ -1038,6 +1041,7 @@ class HistoryPermanentDeleteWriter:
             now = self.now_ms_fn()
             node_ids = [row.lineage_node_id for row in rows if row.lineage_node_id]
             if node_ids:
+                keep_holds = self.keep_holds_fn(session, node_ids) if self.keep_holds_fn is not None else None
                 # No owner test on these two. They follow `rows`, which the filter
                 # above already authorised, and the nodes and edges belong to the
                 # WORK's owner -- who is not the actor once a write grant lets
@@ -1065,6 +1069,8 @@ class HistoryPermanentDeleteWriter:
                     moves = moves_by_hand(edge) if edge.child_node_id not in node_ids else None
                     edge.metadata_json = "{}" if moves is None else json.dumps(
                         {"moves": moves}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                if keep_holds is not None:
+                    keep_holds()
             self.delete_acl_for_histories_fn(session, [row.id for row in rows])
             # Read before the commit: the rows are expired and detached after it.
             deleted_ids = [row.id for row in rows]

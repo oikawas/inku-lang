@@ -433,14 +433,20 @@ def test_a_moved_work_keeps_its_colors_and_stays_held_without_its_parent(world):
         with db.SessionLocal() as session:
             edge = session.query(LineageEdgeRow).filter_by(child_node_id=child["lineage_node_id"]).one()
             assert json.loads(edge.metadata_json) == {"moves": moves}
+        # The moved work goes too: the color child stays held, and keeps nothing else of it.
+        assert db.delete_items(world.owner["id"], [child["id"]]) == 1
+        again = db.get_items(world.owner["id"], [again["id"]])[0]
+        assert again["description_locked"] is True and again["derivation_metadata"] == {"description_locked": True}
 
 
 def test_a_moved_work_goes_through_a_work_pack(world):
     work = _described_work(world)
     lines = _thing(world.grab(work).json(), ROCK)["alone"]["lines"]
     child = world.save(work, [{"lines": lines, "dx": 0.1, "dy": 0}]).json()
-    pack = world.post("/api/history/export-workpack", {"ids": [work["id"], child["id"]]})
+    colored = _colored(world, child, 1)
+    pack = world.post("/api/history/export-workpack", {"ids": [work["id"], child["id"], colored["id"]]})
     assert pack.status_code == 200, pack.text
+    # The color child stays and keeps the mark until its parent is back.
     assert db.delete_items(world.owner["id"], [work["id"], child["id"]]) == 2
     taken = world.client.post("/api/history/import-workpack", headers={"Authorization": f"Bearer {world.tokens['owner']}"},
                               files={"file": ("works.inkupack", pack.content, "application/x-ndjson")})
@@ -449,3 +455,5 @@ def test_a_moved_work_goes_through_a_work_pack(world):
     assert read["description_locked"] is True and read["derivation_metadata"] == child["derivation_metadata"]
     assert (read["svg"], read["ddl"], read["score"]) == (child["svg"], child["ddl"], child["score"])
     assert world.grab(read).status_code == 200
+    kept = db.get_items(world.owner["id"], [colored["id"]])[0]
+    assert kept["description_locked"] is True and kept["derivation_metadata"] == colored["derivation_metadata"]

@@ -8,21 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web icons and buttons now follow one set of shapes.
-  - Every button on the left rail, the languages included, is a square of the same size with a larger icon. An open menu and the open settings have a blue frame and ground.
-  - The revision mark and its filter share a flag icon, filled on a marked work. **Refine** keeps its icon.
-  - **Permanently delete**, which cannot be undone, is a trash can with a ×. Every button that moves a work to the trash shows the same plain trash can.
-  - The button that copies a work's ID is `#` in the Library preview too.
-  - The × that closes a dialog has one size and look. In the colophon dialog it stood below the description and is now at the top right.
-  - **Exhibit** in the settings and **Reposition** in the Refine menu have icons. The heading "All phrases" in that menu is now "Placement phrases (all)".
-
-- Web: fixed the tooltips label being cut off in the expanded rail on the left, and the keyboard focus ring of a menu item covering the words next to it.
-- Web: fixed what happens to the opened work around a drawing.
-  - When a description could not be read or a drawing failed, the page now returns to the work and its instructions, and keeps the reason. Instructions that wait for approval or need mending stay in the box as before.
-  - A title being typed was lost when a drawing finished or another work was opened. It now stays as `Title of the previous work` and is saved to its own work.
-  - The next drawing's parent could differ from the work on the canvas (after a batch, after saving a work fitted to another paper, after `Start a new root`).
-  - Two questions in a row before one drawing are now one.
-
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.
@@ -1186,6 +1171,23 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.658 (2026-12-24 / Build 1750)
+
+- Web icons and buttons now follow one set of shapes.
+  - Every button on the left rail, the languages included, is a square of the same size with a larger icon. An open menu and the open settings have a blue frame and ground.
+  - The revision mark and its filter share a flag icon, filled on a marked work. **Refine** keeps its icon.
+  - **Permanently delete**, which cannot be undone, is a trash can with a ×. Every button that moves a work to the trash shows the same plain trash can.
+  - The button that copies a work's ID is `#` in the Library preview too.
+  - The × that closes a dialog has one size and look. In the colophon dialog it stood below the description and is now at the top right.
+  - **Exhibit** in the settings and **Reposition** in the Refine menu have icons. The heading "All phrases" in that menu is now "Placement phrases (all)".
+
+- Web: fixed the tooltips label being cut off in the expanded rail on the left, and the keyboard focus ring of a menu item covering the words next to it.
+- Web: fixed what happens to the opened work around a drawing.
+  - When a description could not be read or a drawing failed, the page now returns to the work and its instructions, and keeps the reason. Instructions that wait for approval or need mending stay in the box as before.
+  - A title being typed was lost when a drawing finished or another work was opened. It now stays as `Title of the previous work` and is saved to its own work.
+  - The next drawing's parent could differ from the work on the canvas (after a batch, after saving a work fitted to another paper, after `Start a new root`).
+  - Two questions in a row before one drawing are now one.
 
 ## v2.15.657 (2026-12-24 / Build 1749)
 

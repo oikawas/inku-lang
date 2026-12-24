@@ -317,6 +317,8 @@ public final class AppModel {
     public let displayRenderer = DisplayRenderer()
     /// Owners of runs with their own stop button, for stopping them all when iOS may not keep the app running.
     public let runStops = RunStopRegistry()
+    /// The iPhone's refinement of a series; it goes on when its screen closes.
+    let phoneSeriesRun = PhoneSeriesRun()
     /// Thumbnails baked to PNG beside the database (I-718).
     public let thumbnails = ArtworkThumbnails()
     @ObservationIgnored public var onSavedWork: (@MainActor (SavedWork) async -> Void)?
@@ -2090,6 +2092,22 @@ public final class AppModel {
         // Reserve before drawing, including failed/stopped options, as the Web coordinator does.
         colorArrangementCursors[work.id] = page.nextCursor.map(ColorArrangementCursor.next) ?? .exhausted
         return page
+    }
+
+    /// A page read at `cursor`; `nextColorArrangementPage`'s own place does not move.
+    func colorArrangementPage(work: SavedWork, cursor: SavedVariantOrdinal) async throws -> ColorArrangementPage {
+        guard !isPreview, !stopping, let host else { throw HostError("authoring_busy_or_unavailable") }
+        return try await host.makeColorArrangementPage(workID: work.id, cursor: cursor)
+    }
+
+    func makeUniformToolPlans(work: SavedWork, excluding: Set<String>, count: Int) async throws -> [ToolVariantPlan] {
+        guard !isPreview, !stopping, let host else { throw HostError("authoring_busy_or_unavailable") }
+        return try await host.makeUniformToolPlans(workID: work.id, excluding: excluding, count: count)
+    }
+
+    func catalogColorMap(id: String) throws -> Data {
+        guard let bootstrap, let canvas = canvases.first else { throw HostError("installation_unavailable") }
+        return try bootstrap.replayOptions(catalogID: id, canvasID: canvas.id).colorMap
     }
 
     public func makeGroundVariantPlans(work: SavedWork) async throws -> [SavedScoreVariantPlan] {

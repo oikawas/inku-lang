@@ -19,6 +19,11 @@ public struct SavedScoreVariantPlan: Sendable {
     public let index: SavedVariantOrdinal?
     public let ground: GroundMaterial?
     let replay: SavedScoreReplayPlan
+
+    /// The color map this option draws with, as JSON.
+    public func colorMap() throws -> Data {
+        try ExactJSON(data: replay.renderRequest)["request"]["options"].requiredObject("resolved_color_map").data
+    }
 }
 
 public struct ColorArrangementPage: Sendable {

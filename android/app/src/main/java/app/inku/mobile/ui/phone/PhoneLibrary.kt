@@ -64,13 +64,15 @@ class PhoneLibrary internal constructor(
     private val works: StateFlow<List<HistoryListItem>>,
     /** Every trashed work, newest first. */
     val trashed: StateFlow<List<HistoryListItem>>,
-    private val store: PhoneLibraryStore,
+    openStore: () -> PhoneLibraryStore,
     private val ui: StateFlow<InkuUiState>,
     private val scope: CoroutineScope,
     private val navigation: () -> PhoneNavigation,
 ) {
     internal constructor(session: PhoneSession, works: StateFlow<List<HistoryListItem>>, trashed: StateFlow<List<HistoryListItem>>) :
-        this(works, trashed, session.repository.phoneLibrary, session.ui, session.scope, { session.navigation })
+        this(works, trashed, { session.repository.phoneLibrary }, session.ui, session.scope, { session.navigation })
+
+    private val store by lazy(openStore)
 
     private val mutableTrashNotice = MutableStateFlow<PhoneTrashNotice?>(null)
     val trashNotice: StateFlow<PhoneTrashNotice?> = mutableTrashNotice.asStateFlow()
@@ -98,7 +100,9 @@ class PhoneLibrary internal constructor(
         },
         photos,
         ui.map { it.uiLanguage }.distinctUntilChanged(),
-    ) { all, photos, language ->
+    ) { all, _, language ->
+        // The marks read before [all] was sent: the collected value may still be the one before them.
+        val photos = photos.value
         phoneSeriesGroups(all, starred).map { group ->
             val item = group.representative
             PhoneSeries(group.key, item, group.count, title(item, photos, language), fromPhoto = photos[item.id] == true)

@@ -33,7 +33,7 @@ class PhoneLibraryTest {
             asked += ids
             ids.associateWith { DescriptionGroupFacts(it, null, it in photos) }
         }
-        val library: PhoneLibrary = PhoneLibrary(works, trashed, store, ui, scope, { navigation })
+        val library: PhoneLibrary = PhoneLibrary(works, trashed, { store }, ui, scope, { navigation })
         val navigation: PhoneNavigation = PhoneNavigation(listed = { library.listed() })
 
         fun read() {

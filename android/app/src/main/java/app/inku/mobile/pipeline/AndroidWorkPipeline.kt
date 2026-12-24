@@ -201,9 +201,8 @@ class AndroidWorkPipeline(
      * and the review drawing are held only while the run writes.
      */
     suspend fun interpretImage(request: PaintRequest, image: PreparedImageDdlInput): InterpretResult {
-        require(request.canvasAspect == image.nearestFormatId && request.canvasFit == "contain") {
-            "An image run draws on the paper nearest its photo, fitted."
-        }
+        // Any paper, as on the iPhone and the server: the nearest is only what "match the image" picks.
+        require(request.canvasFit == "contain") { "An image run fits its drawing to the paper." }
         val run = prepare(request, descriptionFlow = false, text = "", imageReview = true)
         images.put(image.jpeg, image.reference)
         var executionId: String? = null

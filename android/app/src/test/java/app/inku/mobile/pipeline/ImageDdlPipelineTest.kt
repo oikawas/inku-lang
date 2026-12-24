@@ -461,6 +461,21 @@ place one blue circle at "nearby" ()."""
         })
     }
 
+    /** The image default may name a paper of its own: the photo is drawn on it, as on the iPhone. */
+    @Test
+    fun aPhotoIsDrawnOnAPaperOtherThanItsNearest() = runBlocking {
+        val fixture = Fixture(mapOf(
+            "write_image_ddl" to """{"ddl":"青の円を1個置く。"}""",
+            "review_image_ddl" to """{"ddl":"赤の円を1個置く。"}""",
+        ))
+        val image = photo()
+        assertFalse(image.nearestFormatId == "square")
+        val request = request(image).copy(canvasAspect = "square")
+        val written = fixture.pipeline.interpretImage(request, image)
+        val drawn = fixture.pipeline.composeFromDdl(written.normalizedDdl, request.copy(executionId = written.executionId))
+        assertEquals("square", JSONObject(drawn.renderMetadataJson).getString("canvas_aspect_id"))
+    }
+
     /**
      * 2026-11-27: a writing cut at the output limit is sent again with reduced
      * thinking, and the saved work keeps the count for its generation information.

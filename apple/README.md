@@ -281,7 +281,7 @@ Retired in step 5a: `--saved-context-upgrade-dry-run`, `--saved-variants-invento
 
 ### The iPad and iPhone app
 
-The iOS app (target `InkuIOS`, bundle ID `app.inku.ios`, iOS 18 or later) installs on iPad and iPhone. On iPad it opens the same screens and menus as the Mac in one window. On iPhone the library is home, and you can draw from words or a photo you take there. From home you can also open the viewer, page through works, switch to 3D, share images, and import work packs. See [Using the iPhone app](../manual/en/iphone-app.md) for instructions and the [Swift specification](SWIFT_SPEC.md) for implementation details.
+The iOS app (target `InkuIOS`, bundle ID `app.inku.ios`, iOS 18 or later) installs on iPad and iPhone. On iPad it opens the same screens and menus as the Mac in one window. The iPhone opens the library, where you can draw from words or a photo you take. You can watch a work being drawn, read its instructions and the saijiki, branch new works from it, play its music, and share it. Editing instructions, searching, and exporting are done on Mac and iPad. See [Using the iPhone app](../manual/en/iphone-app.md) for instructions and the [Swift specification](SWIFT_SPEC.md) for implementation details.
 
 Run the following from the product repository root to build the app unsigned for the iOS Simulator. The build uses no Apple account, Team, or certificate. Add the iOS targets first with the `rustup target add` command above.
 

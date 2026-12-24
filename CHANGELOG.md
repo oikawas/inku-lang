@@ -8,6 +8,16 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The iPhone screens have been redesigned. See [Using the iPhone app](manual/en/iphone-app.md).
+  - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
+  - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, and ▶ shows it again for a saved work.
+  - Instructions and the saijiki open on the full screen. Tap underlined words of a work to open their section of the instructions.
+  - **Refine** lists every work that grew from the original. Long-press a picture to branch from it by changing the colors, touches, composition, words or model. Each work is saved as soon as it is drawn.
+  - **Exhibit** fills the screen with the picture and plays its music. It replaces 3D and the Listen button.
+  - **Undo** appears right after a move to the trash. **Data** in Settings can put everything back or empty the trash.
+  - An iPhone that has not saved drawing defaults starts with **In words**. Saved settings do not change.
+  - Editing instructions, changing the layout, search, provenance, comments, and exporting SVG, PNG or animations are no longer on iPhone. Use a Mac, an iPad, or the Web. The iPhone instruction editor entries below record the app before this change.
+
 - In the iPhone instruction editor, the saijiki preview grows to show examples and scrolls within the panel for longer descriptions.
 
 - Android handles works without recorded models when saving and displaying them, and uses the model selected on screen when a refinement of such a work needs a model.

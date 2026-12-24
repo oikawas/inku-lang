@@ -8,14 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The Web screens now look after unsaved writing and choices better.
-  - If you changed a description, instructions or an image's source note, you are asked before opening another work, pressing **New**, or closing the instruction editor or Change the description. The instruction editor can also save a draft and close.
-  - In refinement, you can pick an option while it stands beside the original, and move to the next one with the arrow buttons or keys. **Make four options** and the save button now stand out, and only the seeds that differ between options are shown.
-  - The export menu for one work is grouped into PNG, SVG, share card, animation and More, with **Same as last time** at the top.
-  - In the model and color catalog windows, pressing the selected choice again confirms it. The × and a press outside the color catalog window now cancel instead of confirming. Escape closes the canvas list.
-  - The conditions strip above the canvas uses values that read by themselves, such as No sketch from life, With composition and Stroke limit.
-  - On a work whose description is held, the button now reads **Paint again from this description** with a shorter explanation. In the work information, the plugins offered come after the comment.
-
 - Added shared core rules for choosing color and touch options on phones and linking words in a description to sections of the instructions.
 
 - On Mac, iPhone and iPad, Change the layout now keeps the work’s own color catalog and any color arrangement changed on it. It used to draw with the catalog chosen for the next drawing.
@@ -1160,6 +1152,16 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.654 (2026-12-24 / Build 1746)
+
+- The Web screens now look after unsaved writing and choices better.
+  - If you changed a description, instructions or an image's source note, you are asked before opening another work, pressing **New**, or closing the instruction editor or Change the description. The instruction editor can also save a draft and close.
+  - In refinement, you can pick an option while it stands beside the original, and move to the next one with the arrow buttons or keys. **Make four options** and the save button now stand out, and only the seeds that differ between options are shown.
+  - The export menu for one work is grouped into PNG, SVG, share card, animation and More, with **Same as last time** at the top.
+  - In the model and color catalog windows, pressing the selected choice again confirms it. The × and a press outside the color catalog window now cancel instead of confirming. Escape closes the canvas list.
+  - The conditions strip above the canvas uses values that read by themselves, such as No sketch from life, With composition and Stroke limit.
+  - On a work whose description is held, the button now reads **Paint again from this description** with a shorter explanation. In the work information, the plugins offered come after the comment.
 
 ## v2.15.653 (2026-12-24 / Build 1745)
 

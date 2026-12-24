@@ -8,6 +8,23 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
+  - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
+  - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.
+  - Instructions and the saijiki open on the full screen. Tap underlined words of a work to open their section of the instructions.
+  - **Refine** lists every work that grew from the original. Long-press a picture to branch from it by changing the colors, touch, composition, words or model. Each work is saved as soon as it is drawn.
+  - **Exhibit** fills the screen with the picture and plays its music. It replaces 3D and the Listen button.
+  - **Undo** appears right after a move to the trash. **Data** in Settings can put everything back or empty the trash.
+  - **Export all works…** under **Data** in Settings saves every work outside the trash as one work pack. Nothing is exported if they exceed 256 MiB.
+  - A device that has never saved drawing defaults starts descriptions with composition and an automatic color catalog. Photos also start with an automatic color catalog.
+  - Search, editing instructions, **Another composition**, the lineage map, provenance, comments, headnotes, drawing from an image file, batches, demos, the plugin and limits pages, and exporting SVG or PNG, among others, are no longer on Android. Use a Mac, an iPad, or the Web. The Android entries on these below record the app before this change.
+  - Saved works and settings are not deleted. Settings that no longer have a page keep their saved values.
+
+- Fixed on Android:
+  - Works drawn on Mac, Server or elsewhere and then imported could sometimes not be refined. Numbers in the saved score were rewritten (`1.0` became `1`), so the score no longer matched the original work and saving was refused.
+  - Works that differ only in swapped colors could show each other's thumbnail in the library.
+  - Opening a work pack from outside the app could open the screens twice and hide the import window.
+
 - Added shared core rules for choosing color and touch options on phones and linking words in a description to sections of the instructions.
 
 - On Mac, iPhone and iPad, Change the layout now keeps the work’s own color catalog and any color arrangement changed on it. It used to draw with the catalog chosen for the next drawing.

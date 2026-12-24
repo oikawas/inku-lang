@@ -1,5 +1,38 @@
 # inku Android Implementation Notes
 
+## 2026-12-24 The phone screens
+
+This section describes Android's current screens. What the dated sections below still say about the studio, the bottom navigation, library search, lineage, the full-screen viewer, the instruction editor and the settings pages is a record of its time; this section takes precedence. Their rules on saving, drawing and model connections still hold. See [Using the Android app](../manual/en/android-app.md) for the steps.
+
+- **Shell** (`PhoneRoot`, `PhoneNavigation`): the library is always there, and the pages (`PhoneRoute`: a work, the drawing as it happens, instructions, refinement, the saijiki, Settings and the exhibit) are stacked over it. Only the last page is composed. The windows for the description, Ready to draw and the review (`PhoneSheet`), and what covers the work page (`PhoneCover`: ▶ and the picture alone), are kept apart from the pages. The phone's back closes one thing at a time: the window, the cover, a page inside Settings, then the page. At the library it leaves the app.
+- **Moving between pages**: pages never call each other; every move goes through `PhoneNavigation`. A work and the drawing page stand directly over the library wherever they were opened from. The pages are kept in memory only, so a new start begins at the library. Restoring the database restarts the app.
+- **Owners** (`PhoneSession`): `InkuViewModel` holds one, which gives moving, drawing, review, refinement runs and the library's reads and writes an owner each. The phone screens do not write the old studio's state.
+- **Drawing runs**: one at a time over the whole app. Whoever starts takes the place with `begin()` and returns it with `end()` however the run ended. `PhoneDrawing` calls `InkuRepository` directly, so neither the selected work nor the old studio's state can stop it. What the page tells is read from `InkuRepository.drawingMaterial`, which carries the run's id. The conditions come only from the Description values of the drawing defaults, or the Image values for the camera; an on-device model draws by stages. Stop cancels the waiting work and then ends the run in the database too. If the work was already saved when Stop was pressed, that work opens.
+- **Review** (`PhoneReview`): four stages: approving or declining a proposed completion, continuing a run that stopped partway, phrases that could not be filled, and instructions that cannot be drawn. Closing the window leaves the run in the band. `finishReview` is the only way out: it ends the run in the database before the band goes away. A review left from an earlier start appears only in the band and moves no screen.
+- **Library**: two columns, with the first two lines of the description under each picture (**From a photo** for a photo, the first instruction for a work without a description). The star shows only starred works. On a long press, star and share act on the work shown, and **Move to trash** on the whole series. Saved values for search, order and grouping are neither used nor changed.
+- **Series**: the key is `COALESCE(lineage_nodes.root_node_id, lineage_nodes.id, history_items.id)` (`SERIES_KEY`). The library stacks a series under its newest work, shows the count when it has two or more, and orders series by their newest work, newest first. While the star is on, the newest starred work stands for its series and the count still covers the whole series.
+- **Thumbnails**: drawn on white without added margins, 512 px on the long side. The file is named by the SHA-256 of the saved SVG (`svg-<hash>-fit512.webp`). The render hash leaves the color map out and is the same for works that differ only in their color arrangement, so it does not name them. Old thumbnails are remade one after another after a start and shown until then.
+- **Create**: opens Ready to draw when the connection, key, sign-in or model is missing, and the review window when a review waits; it is unavailable while drawing. Photos come only from the phone's camera app and stay in memory until the work is saved. The app asks once before the first photo goes to an external model. The typed description clears only when a work of that same text is saved.
+- **The drawing as it happens** (`PhoneDrawingPage`, `PhoneStory`): Words (or Photo) → Phrases → Instructions → Picture. Phrases appears only when phrases were read. A bar of all its colors appears only when a model chose the color catalog (`select_description_catalog`, `select_image_catalog`). After the save, the build-up plays up to eight frames of grouped lines within six seconds. The whole picture appears at once when the frames are not ready within 1.5 seconds of the save, when there are fewer than three, or when **Show drawing motion** is off.
+- **Band and notification**: below the library, work, refinement and settings pages the band shows the progress of a drawing or refinement, a finished drawing, a waiting review and why a run failed. Outside the app a notification announces a finished drawing when permitted, and opens the work. Permission is asked for once, after the first work drawn on these screens.
+- **Work**: the picture and the whole description on black. A sideways swipe moves between series in the order they were opened in, a downward swipe closes, a pinch zooms, and a tap leaves the picture alone. Only the work and exhibit pages turn with the phone's auto-rotate (`PhoneAllowsLandscape`), and sideways they show the picture alone. Refinement and the exhibit cannot be opened while drawing; star and share can be used.
+- **▶ and the exhibit**: ▶ replays the scenes from the saved records alone and sends nothing; scenes without a record are left out. The exhibit hides the system bars, keeps the screen on and plays the saved work's Onpu. The music stops on leaving the page, when the app goes to the background and when a drawing starts. "2026-12-12 Onpu S8 and publication" says how the Onpu is made and played.
+- **Instructions and the saijiki**: both fill the screen and are for reading only. The core's `saved_work.instruction_sections` answers which words of a description became which section; the underlines on the work page and the phrases of the drawing use it. The host does not search for words itself. Ranges arrive as UTF-16 positions. The saijiki lists the words of enabled plugins too.
+- **Refinement** (`PhoneSeriesPage`, `PhoneSeriesRun`): the series' works outside the trash, two a row, oldest first from the original. A long press branches from a work. Options are drawn one at a time and each is saved as soon as it is drawn. The run goes on after leaving the screen, one failure does not stop the rest, and works already saved stay after a stop.
+  - **Colors**: the host only gathers the options; the core's `saved_variants.color_choice` chooses. The options are the color catalogs the series has not used and the first eight color arrangements the parent's children have not used. The colors of the series' works are passed as what to differ from.
+  - **Touch**: the core's `saved_variants.uniform_tool_choice` is told the tools the parent's children have used and answers with options that draw the whole work with one other tool. Colors and touch each draw three at a time without an LLM. What was used is gathered from the saved lineage edges, so the choice goes on from there after a restart. The shared fixture `fixtures/phone-series-choices.json` keeps the gathering the same as on Apple.
+  - **Composition, words and model**: only for works that have a description and do not hold it fixed. Composition changes one of form, main law or thesis. A form or law draws one or four, a thesis you write draws one, and theses the AI proposes draw four; proposals are offered only for works with a record of being drawn in words. An on-device model cannot change the composition. Words draws one, and model takes up to four.
+- **Redrawing from a Score**: the saved Score goes to the shared core and to the new work's row as the text that was read. Android's JSON turns `1.0` into `1`; the Score then differs from its parent's and the save is refused.
+- **Trash**: works move in one transaction without a confirmation, and **Undo** shows for about five seconds and brings back only those works. There is no list; Settings under **Data** offers **Put all back** and **Empty…**. Neither is available while drawing or exporting.
+- **Works only the lineage keeps**: a work whose `lineage_nodes.state` is `lineage_only` is in none of the library, the series, the trash count, **Put all back**, **Empty…** and the export of all works (`SHOWN` in `PhoneLibraryDao`). A new read must carry the same condition.
+- **Exporting every work** (`WorkPackSpool`): every work outside the trash is read one at a time, and its lines are written by kind under `cacheDir/inku-export-<uuid>/`. The header is made once the counts are known, and then the place is asked for and the pack copied there. If the total exceeds 256 MiB (`WORK_PACK_LIMIT`, the same as the import limit) the export is refused before the place is asked for; it is not split. The temporary files are deleted however the export ends, and any left by a process that died are deleted when the next export starts.
+- **Import**: **Import…** and opening an `.inkupack` from another app take the same path. `MainActivity` is `singleTask`, so the file reaches the app already open. Import waits while drawing, and shows the counts and previews first.
+- **Settings** (`PHONE_SETTINGS_PAGES`): theme and language, then **Text size and drawing motion**, **Drawing defaults**, **Model settings**, **Sign in with ChatGPT**, **Share cards and watermark**, **Data** and **About inku**, and the version and build. Tapping Build seven times reveals the developer mode switch.
+- **First drawing defaults** (`DrawDefaultsState.RELEASED`): only a device that has never saved drawing defaults starts from the shared core's `release-defaults.json`. Descriptions start with In words, sketch from life, composition and an automatic color catalog; photos with an automatic color catalog and a canvas that matches the image. Saved values do not change, and a field missing from a saved value means what it always has (no composition, the default color catalog).
+- **No longer on screen**: editing or creating instructions, changing the layout, refining the ground, the sketch from life and the like, search and filters other than the star, selecting several works, the lineage map and colophons, work and generation information, comments and revision marks, headnotes, 3D, drawing from an image file, batches and demos, the pages for plugins and unread words, the limits page, and exporting SVG, PNG or contact sheets.
+  - Saved data and settings are not deleted. Saved limits, plugins, image provenance and the like still take effect when drawing, although no page shows them.
+  - The old screens' code remains; only instrumented tests open it, with `InkuApp(legacy = true)`.
+
 ## 2026-12-23 Works without recorded models
 
 A work drawn directly from instructions without any LLM call records no model. Only the shared core's saved row decides this (the `provider_usage` and `parent_models_unrecorded` rules in `SPEC.md`); Android passes the values the decision needs and saves the answer as it is. The Room version, saved works and work pack field names do not change.
@@ -24,6 +57,8 @@ Single works drawn In words use the Description setting regardless of the screen
 
 ## 2026-12-16 Placement in instructions
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 Show placements also displays marks on the main work. In the refinement menu, select a phrase to bind it again or reposition it. Refit and reposition are also available for all applicable phrases. Reposition shows the target and model and asks for confirmation before sending. Work information shows the recorded system prompt and input sent to the placer.
 
 Tap a quoted position to reveal its numbers. After typing numbers or dragging a mark on the paper, use Bind again to associate the words with the current numbers. Refit to the law runs locally. Marks and previous positions are display overlays. Copy and export preserve the original text including the numbers.
@@ -42,11 +77,15 @@ Prefer a readable `placement_record`. Keep `completion_ranges` for legacy input.
 
 ## 2026-12-12 Onpu S8 and publication
 
+> The music now plays in **Exhibit**. There is no Listen button.
+
 Tap Build seven times in settings to reveal the Developer mode switch. It stays visible while settings remains open and, when enabled, when settings is opened again. Developer mode is off by default and persisted on the device. The creation screen and full-screen viewer offer Listen / Stop for saved works, including in public release builds. The reason is shown when the work is unsaved, drawing, or in the trash. Playback stops when the work changes, the work screen is left, or the user signs out.
 
 The shared core makes Onpu (engine 1) from the saved work's DDL, Score, drawing conditions, language, and saved context. The information screen shows the device's sound engine version. An unrecorded seed remains null. The JNI synthesizer produces 48 kHz stereo, played by AudioTrack at media volume; if the output does not accept 48 kHz, samples are converted to the output rate. Playback fades in for two seconds and manual stop fades out for 1.5 seconds. Loss of audio focus, headphones becoming disconnected, or the app going to the background stops playback immediately. There is no seek to ten seconds before the seam.
 
 ## 2026-12-11 Work packs: importing permanently deleted works again, and the trash count
+
+> The import window now says "In the trash, not imported: K (restore them in Settings, under Data)".
 
 Following the author's decision (12-11), aligned with the core, Apple and the Server (Web). A permanently deleted work can be imported again. A trashed work is still skipped, and the number skipped because they are in the trash is reported apart.
 
@@ -59,6 +98,8 @@ Following the author's decision (12-11), aligned with the core, Apple and the Se
 - Checks: `WorkPackReimportTest` (the real Room 20 tables in a host SQLite: a trashed work is skipped and counted, a permanently deleted work comes back on a live node with its edge metadata, deleting and re-importing a work with a refinement record, and re-importing over a link left by an earlier deletion), `WorkPackTest`.
 
 ## 2026-12-07 The work strip, and the mark of a failed automatic color catalog choice (I-730)
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 Android gains the Web's work strip (`CanvasPanel`'s `render-meta-strip`), and the strip and the generation information say when a work's automatic color catalog choice failed and the default was used (the author chose "build the strip on Android too").
 
@@ -129,6 +170,8 @@ The author's instruction: remove the development overlay and the view model's de
 
 ## 2026-11-27 Drawing defaults choose a model as the iPhone does
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 The author asked for the drawing defaults' model choice to match the iPhone. It follows the iPhone's `DrawDefaultsSettingsView` and `BatchModelPickerView`.
 
 - Row: "Drawing model" for Description and Text batch, "Model that reads the image" for Image and Image folder. The model's name (the core's `resolve_display`) shows on the right in up to two lines, and the chevron opens the choice.
@@ -152,6 +195,8 @@ Fixes for what the review of Steps 1-8e found. Where this section and the Step 7
 
 ## 2026-11-27 Plugins, Saijiki, unread words, DB backup, limit details, and library grouping (Step 8e)
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 As Step 8e, Android expands device management, vocabulary inspection, provider options, and library grouping.
 
 - User plugins, Saijiki, and unread words ledger (`SettingsPane.Plugins`, `ui/settings/ManagementPanels.kt`): supports importing and inspecting `.json` / `.zip` user plugins (enable/disable/remove), browsing and searching the built-in Saijiki vocabulary inside Settings, and surfacing an unread words ledger from saved works (with clipboard copy).
@@ -161,6 +206,8 @@ As Step 8e, Android expands device management, vocabulary inspection, provider o
 
 ## 2026-11-27 Lineage enhancements: overview, collapsible branches, multi-select, detail sheet, colophon, and long-press menu (Step 8d)
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 As Step 8d, Android expands the Lineage screen (`LineageColumns`, `LineageNodeCard`, `ui/lineage/LineageEnhancements.kt`).
 
 - Overview & collapsible child branches: adds an Overview zoom toggle to the toolbar and per-node collapse/expand toggles (`Expand (+N)`) with an "Expand all" action.
@@ -168,6 +215,8 @@ As Step 8d, Android expands the Lineage screen (`LineageColumns`, `LineageNodeCa
 - Lineage detail sheet, Colophon, and long-press menu: adds a long-press context menu on lineage cards (`combinedClickable`) opening a Lineage detail bottom sheet (node metadata, derivation metadata, parent/child navigation), a readable/copyable Colophon dialog (`buildLineageColophon`), refinements, multi-select, and trash.
 
 ## 2026-11-27 WorkPack & export extensions (Step 8c)
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 As Step 8c, Android extends WorkPack sharing and PNG/clipboard exports.
 
@@ -177,12 +226,16 @@ As Step 8c, Android extends WorkPack sharing and PNG/clipboard exports.
 
 ## 2026-11-27 Advanced refinement: composition & laws and object placement pad (Step 8b)
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 As Step 8b, Android adds "Change composition & laws" (`composition-form`) and "Move thing to place" (object placement pad) to the refinement menu.
 
 - Change composition & laws (`CompositionFormSheet`): extends `PaintRequest` and `AndroidWorkPipeline`'s `compositionJson` so the author can pick a picture form (7 canonical forms) and/or main law (`B1`–`B10`, etc.) and redraw from the parent work (under the LLM refinement group).
 - Object placement pad (`RefinementPlaceSheet`, `NativePipelineBridge.chunkMoves`): exposes shared Rust `inku_pipeline_uniffi::chunk_moves` over JNI to inspect movable units (`work_boxes`) and move a selected unit onto golden-section, rule-of-thirds, or center slots without calling an LLM (under the non-LLM refinement group).
 
 ## 2026-11-27 Work annotations (Room 18, comments, revision mark, WorkPack sync) (Step 8a)
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 As Step 8a, Android adds per-work comments and revision marks backed by Room schema 18.
 
@@ -191,6 +244,8 @@ As Step 8a, Android adds per-work comments and revision marks backed by Room sch
 - UI (`WorkInfoSheet`, `WorkViewer`, `LibraryHome`): allows editing comments and toggling the revision mark in Work info and Viewer menu, filtering by "Marked for revision only" and searching comments in Library, and showing a revision badge (`✎`) on library tiles.
 
 ## 2026-11-27 Categorized settings, Display & Controls, Color Catalog sheet, About inku, and Drawing log (Step 7)
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 As Step 7 of the iPhone UI port, Android reorganizes Settings into categorized groups and expands Display & Controls, Color Catalog selection, About inku, and Drawing log.
 
@@ -202,6 +257,8 @@ As Step 7 of the iPhone UI port, Android reorganizes Settings into categorized g
 
 ## 2026-11-27 Work info, 3-tab provenance, refinement sheets, and DDL editor updates (Step 6)
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 As Step 6 of the iPhone UI port, Android separates Work info from 3-tab Provenance, upgrades refinement menus and sheets, and adds discard/always-on preview to the DDL editor.
 
 - Work info sheet and 3-tab Provenance (`ui/info/WorkInfoSheets.kt`, `GenerationInfoSheet`): adds a dedicated Work info summary sheet (thumbnail, hash, date, canvas, catalog, copyable description, SVG size, Score version, Build, tokens, origin) accessible from both Viewer and Studio, and upgrades Provenance into a 3-tab sheet (`Details / Prompt / Score JSON`).
@@ -212,6 +269,8 @@ As Step 6 of the iPhone UI port, Android separates Work info from 3-tab Provenan
 
 ## 2026-11-26 Studio 3 tabs, Image tab, Drawing defaults, and camera alignment (Step 5)
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 As Step 5 of the iPhone UI port, Android aligns Studio inputs to 3 tabs (Description / Image / Batch), adds the Image tab and Drawing defaults settings, and aligns camera capture with the iPhone flow.
 
 - Studio 3-tab input switcher (`StudioInputTabs`): switches between `Description`, `Image`, and `Batch` inside Studio, with a Series shortcut pill in `StudioHeader` when a work is selected and an Image entry in Production tools. Existing DDL editing, completion approval, overwrite confirmation, IME-pinned action bars, and batch history/retry remain intact.
@@ -220,6 +279,8 @@ As Step 5 of the iPhone UI port, Android aligns Studio inputs to 3 tabs (Descrip
 - Camera alignment to iPhone: retires in-app CameraX (`InAppCameraCapture`), preview model overlay, development card overlay (`CameraDevelopmentSurface`), and original photo storage for new captures. Camera launches the system camera (`ActivityResultContracts.TakePicture`) directly, deletes the temporary capture file after loading into the Studio Image tab, and draws immediately under the `Image` defaults with standard progress reporting (existing on-disk historical original photos are left untouched).
 
 ## 2026-11-26 Quick draw sheet, full-screen drawing wait, and completion notices (Step 4)
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 As Step 4 of the iPhone UI port, Android adds the home quick draw sheet, full-screen waiting view, and completion banner/haptics/notifications.
 
@@ -230,6 +291,8 @@ As Step 4 of the iPhone UI port, Android adds the home quick draw sheet, full-sc
 
 ## 2026-11-26 Full-screen work viewer redesign (Step 3)
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 As Step 3 of the iPhone UI port, the full-screen viewer is extracted from `CanvasHeroCard` into `WorkViewerScreen` (`ui/viewer/WorkViewer.kt`) matching the iPhone viewing experience.
 
 - Ground & bars: fixed black ground (`PresentationDarkBackground`), top bar with close (`‹`), "Return to 2D" only while in 3D, and `⋯` overflow menu (with `CompactRunStatusBar` directly below while running), plus bottom action bar with Star / Refine / Share (or Restore / Delete permanently for trashed works).
@@ -238,6 +301,8 @@ As Step 3 of the iPhone UI port, the full-screen viewer is extracted from `Canva
 - Menu & trash: includes Generation Info, Lineage (preserving `Lineage max-current`), Open in Studio, Export (including work pack export), Copy to clipboard, Copy work ID, hash copy (only when `renderHash != null`), Latest / Oldest, and Move to trash. Trashed works can also be opened in full screen from Trash.
 
 ## 2026-11-26 Library-centered shell and home list redesign (Step 2)
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 As Step 2 of the iPhone UI port, the library (`AppTab.History`) is now the root screen and the persistent four-button bottom bar is removed.
 
@@ -257,6 +322,8 @@ As Step 1 of the iPhone UI port, Android now supports light, dark, and system-fo
 Room 17 allows null `render_hash`, `color_catalog_id` and `canvas_aspect` on saved works. Redrawing uses default colors and canvas when absent, and does not calculate and store a hash for the original work.
 
 ## Saved work context and search
+
+> Today's screens have no search. The rules on saved work context still hold.
 
 The shared core creates and validates `inku.saved-work-context.v1`, derives child contexts, and builds saved-render requests. Room 16 stores the chosen drawing route, sketch, and composition. At startup the host upgrades old Android contexts together and reports any refusal without writing changes. Links without works are counted and retained. Works and canvas searches match complete, prefix, and suffix work IDs.
 
@@ -499,6 +566,8 @@ By the author's decision (no feature that rolls the dice on its own), a work's "
 
 ## 2026-10-18 Experimental 3D view of a work
 
+> Today's screens have no way into 3D.
+
 At the author's request the experimental 3D view of Web and macOS now reaches Android. The shapes are drawn by Web's viewer build (Three.js, Worker, WASM); Android does not rebuild it and only connects it in a WebView. The sources of truth are `experiments/ddl-3d/README.md` and its protocol `inku.ddl3d.v1`.
 
 - Distribution: on every build the Gradle task `syncDdl3dViewer` reads Web's registration `web/src/lib/features/experimental-3d/installation.json` and copies the registered `web/static/experimental/ddl-3d/<build>/` unchanged into generated assets (`ddl3d/`), with the registration and the shared parent page. No copy is committed; a new Web registration arrives with the next build. With an empty `viewerUrl` only the registration is copied and no 3D switch is shown. A JVM test compares the copy with Web's build file by file.
@@ -511,6 +580,8 @@ At the author's request the experimental 3D view of Web and macOS now reaches An
 - No database, saved work or 2D drawing changes. No WebView is created until 3D is chosen.
 
 ## 2026-10-18 Navigation and the making of a work
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 Fixes for the navigation gaps a code and on-device review found.
 
@@ -642,6 +713,8 @@ modify canonical evaluations. No Room table or migration is added. Acceptance us
 15 shared cases and the Pixel 9 display check.
 
 ## Generated-SVG ceiling (I-375)
+
+> Today's screens have no limits page. A saved limit still takes effect.
 
 Settings → Limits stores an integer ceiling from 1 to 32 MiB on the device, with 12 MiB as the default and recommendation. Cancel and restoring draft defaults do not apply changes until saved. Each actual draw reads the current value for the shared renderer's output allowance and SVG-body UTF-8 check. Added JNI entries return SVG separately from JSON, so transport escaping is not mistaken for a work's size. Oversized works are not saved. The attempted limit and failure remain in execution state, preventing restart from presenting an earlier success as the current attempt's success. The setting is not part of compiler budgets, Score, or work identity and is not automatically synchronized from Server. Stored-work display and export use a separate 64 MiB consumer envelope without retroactively applying the generation setting.
 
@@ -1009,6 +1082,8 @@ Studio in the bottom bar returns to the current description, displayed work, par
 
 ## 2026-09-30 Navigation for writing, viewing, and refinement
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 Startup opens Studio for writing without automatically selecting a saved work. Recovery of unfinished runs remains available. The global Studio action closes the work context and returns to the authoring draft instead of restoring a completed work into the input. Settings uses a gear icon with a central hole.
 
 Global bottom navigation offers Studio, Camera, Works, and Settings. Camera is a primary creative entrance on mobile: capture the reality in front of you and receive an abstract painting. Studio, Works, Settings, and work-editing screens start capture in one action without first moving to Studio. Camera is a capture action rather than a selected tab. New photo input uses camera capture only, with no Photo Picker or input-source dialog. Confirming a shot automatically continues through observation, poetic description writing, drawing, saving, and the finished work, without an intervening editor or stage selector. A shared model choice before capture is retained; development follows real processing stages, cancellation restores the prior screen and input, and failures retain the existing retry flow. Original photos, provenance, and replay remain available for works previously drawn from picked photos.
@@ -1030,6 +1105,8 @@ Android transfer copies Rust's premultiplied RGBA directly into an NDK `RGBA_888
 Work previews and refinement candidates share a 64 MiB image cache and coalesce simultaneous requests with the same hash, raster API version, and raster dimensions into one render. At most two requests run concurrently. The unrotated image is retained for orientation changes. When all waiting screens leave, a queued request is cancelled; a request already executing synchronously in JNI finishes but does not populate the cache.
 
 ## 2026-09-26 Current connections, drawing settings, and export
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 Each connection kind is sent in the shape the server's `pipeline_provider.py` uses. `openai-compatible` posts `/chat/completions` except for OpenAI API drawing, `gemini` posts `/v1beta/models/{model}:generateContent`, and `anthropic` (Claude API) posts `/v1/messages` with `x-api-key` and `anthropic-version: 2023-06-01`; a drawing answer is the `input` of a forced tool call, and a photo travels as a base64 image block. The exception is `anthropic`: as on the server, every Claude model is offered the answer's tool with `tool_choice` `auto` (Claude Opus 5.5 refuses a forced tool); a call of it is the answer, and an answer given as text is read from its first `{` to its last `}` (thinking blocks are not read; no object is `malformed_payload`). The built-in connections are the server's list: no ovms, and Ollama Cloud (`ollama-cloud`, `https://ollama.com/v1`, key required). Local Ollama (`ollama`, `http://127.0.0.1:11434/v1`) is not offered on Android (the author's ruling of 2026-09-27): no Ollama runs on the phone itself, and plain http to a LAN Ollama is refused. The candidates a connection's model picker offers before its list is fetched are the server's builtin models too (Gemini: `gemini-3.5-flash-lite` and `gemma-4-31b-it`; the 2.5 models refuse API accounts made after their retirement). An ovms or local Ollama row the author configured -- a key, a name, a base URL or a model list -- is kept as their own connection; one still as the catalog seeded it is removed at start-up. On `openai-compatible` a drawing answer is a forced function call, except on `ollama`, which asks for it through a JSON-schema `response_format`. Ollama reasoning and budgets follow the "Ollama reasoning and output budgets" section above. Drawing on host `api.openai.com` uses Responses; its reasoning and auxiliary requests follow "OpenAI API drawing and reasoning" above. When a provider refuses a pipeline call over HTTP, the pipeline keeps only the failure class; the provider's reason is logged to Logcat (tag `InkuProvider`) as one `provider_http_error` line, as the server logs it: the action, the model id, the status, and the error's `code`, `type`, `param` and `status` with a short message in which anything shaped like a key is masked. Built-in connections are only filled in at start-up: the service name and base URL the author changed are kept (the kind stays the catalog's, and the local connection's base URL is a marker that does not change). Delete service on a built-in connection does not remove the row: as on the server it is switched off, hidden from the list and its API key forgotten, and adding a service with the same id brings it back. A connection the author added is removed; the local connection cannot be deleted. API keys are typed masked with the password keyboard (no suggestions or learning), and Add AI service forgets what was typed when it closes. The note that a local LLM may work without a key is shown only for connections where a key is optional.
 
@@ -1109,6 +1186,8 @@ The Room history cursor window is 160 MiB (32 MiB generated SVG + 32 MiB Score/s
 
 ## 2026-09-24 Current bottom actions, photo entry, and Works scrolling
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 The translucent bottom action area contains Studio, Camera, Works, and Series. Camera is a capture action rather than a destination: tapping it opens the device camera directly, without a source chooser or an overwrite confirmation. Cancelling capture restores the previous screen and Studio content. The existing source chooser in Studio remains available for Photo Picker input.
 
 A visible scrollbar on the right of the Works grid shows position and accepts taps and drags. The grid retains two columns at Pixel 9 width. The Production Tools control shows a disclosure arrow and exposes its expanded state to assistive technology.
@@ -1116,6 +1195,8 @@ A visible scrollbar on the right of the Works grid shows position and accepts ta
 Cancelling photo analysis stops the active run and model warmup, then releases the on-device Vision model. A later capture initializes it again when needed. The app does not control audio playback in other apps.
 
 ## 2026-09-24 Current photo input, processing display, and original-photo retention
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 This section is the current contract for new captures and Photo Picker selections. It replaces the no-photo-storage and no-photo-persistence restrictions in the historical 2026-08-26 and 2026-08-27 implementation entries with the app-private retention described below. Those implementation and acceptance records remain as history.
 
@@ -1268,45 +1349,9 @@ Implemented:
   implementations were removed on 2026-09-14 (`03bbd686`) and are not kept for comparison.
 - Kotlin owns provider and camera operations, Room and history, approval, and presentation host
   side effects. Shared Rust alone owns drawing geometry, materials, surfaces, strokes, and SVG serialization.
-- Dark Compose UI is organized for writing and making on Pixel 9, then reviewing
-  saved work from its result:
-  - bottom navigation has three real destinations: Studio, Works, and Series,
-    with line icons. A shared header opens Settings.
-  - new work opens with the description editor and no empty canvas.
-    Camera and Photo Picker are actions beside the description. Model, color
-    catalog, and canvas are small buttons always shown under the description
-    (2026-09-30; they used to expand from a summary row), with sketch from life
-    below them; the instructions (DDL) can be collapsed.
-  - the Studio tools menu provides Description, Batch, and Demo. New Work is a
-    separate action from a saved work.
-  - saved work opens result-first with the picture and original description.
-    “Refine this work” opens the existing editor; “New Work” resets the
-    description. The instructions (DDL) expand independently, and viewing them
-    does not create a revision.
-  - the Works grid adapts to available width and shows at least two columns;
-    Pixel 9 uses two columns with multi-line titles.
-  - charcoal and paper colors, restrained rounding, and line icons keep the
-    work visually prominent.
-  - Display settings offer text scales of 100%, 115%, 130%, and 150%. The choice
-    persists in Room and magnifies Compose text in addition to the device text
-    scale.
-- Works retains Star / unstar, soft trash, and JSON sharing through Android
-  `FileProvider` for the selected item.
-- Saved-work results retain a full-screen picture, Prompt / JSON views, the
-  generation-information sheet, and navigation to Series. The old thumbnail
-  strip below the canvas is removed.
-- A read-only generation-information sheet shows saved sketch, models and languages, seeds and
-  variation, color catalog and color map, canvas, render hash and engine, creation time, and elapsed time.
+- The screens, viewing a work, refinement, the trash and Settings follow "2026-12-24 The phone screens" above.
 - The DDL is called the instructions, as on the web; interpretation names only the act of
-  reading a description into instructions, not a stage or the DDL (2026-09-28). The instructions' heading in the studio, the
-  instructions opened with View instructions while a work is viewed, and a refinement option's DDL are
-  headed as the web's `ddlLabelIn`, "Instructions (Japanese DDL)" / "Instructions (English DDL)", in
-  plain label text rather than a pressable-looking chip, with the web's explanation on a long press. A saved work's DDL shows its `instruction_lang_resolved`
-  while unedited; an edit follows the server's `auto` rule (one kana or kanji makes it Japanese).
-- Lineage cards support editing saved DDL and Star toggling without changing the current focus when
-  the action targets another card.
-- Startup restoration of the latest selected history item into prompt, DDL,
-  catalog, and canvas settings.
+  reading a description into instructions, not a stage or the DDL (2026-09-28).
 - Pixel 9 status bar and navigation bar safe-area handling.
 
 Not implemented yet:
@@ -1471,6 +1516,8 @@ for writing the instructions and Score coerce/repair run in shared Rust; Android
 repair of its own.
 
 ## Web Component Porting Matrix
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 All web components under `web/src/lib/components/` are considered for the
 Android port. The Android implementation may use mobile-native layout, but the
@@ -1819,6 +1866,8 @@ server-compatible storage format or history metadata.
 
 ## 2026-05-08 Android-Specific Presentation View
 
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
+
 On Android, double-tapping the drawing image opens a presentation view.
 
 - Presentation view hides the app UI around the drawing and expands the image
@@ -2154,6 +2203,8 @@ behavior.
   the compose screen back to the image area.
 
 ## 2026-05-09 Pixel 9 Landscape Safe Canvas
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 As an Android-specific canvas option, Android adds
 `pixel9_landscape_safe` for Pixel 9 landscape display.
@@ -3886,6 +3937,8 @@ Valid direct DDL makes one local-Vision call, zero NIM Stage 1 calls, one fixed 
 The saved work records `route=local_ddl_to_nim_stage2`, `vision_output_mode=ddl`, and `camera-ddl-v1` in backward-compatible camera provenance. Its `stage1_model` is the actual DDL producer, `local-litert-lm:gemma-4-e2b`; its `stage2_model` is fixed NIM. `original_input` and `normalized_ddl` both carry the validated DDL. Photo bytes, URI, EXIF, location, and digest are not saved. This mode adds no Room schema or migration, new column, photo persistence, Photo Picker, E4B, non-NIM fallback, or default-mode change.
 
 ## 2026-09-24 Android work list and presentation viewer
+
+> The screens here are a record of their time. "2026-12-24 The phone screens" describes today's.
 
 Android retains Studio, Works, and Series destinations while fitting the shared header, navigation, and list controls within the Pixel 9 display area. Teal and coral distinguish interaction priority and state, with readable contrast for body and supporting text. App text scaling continues to build on the device text scale.
 

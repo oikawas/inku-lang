@@ -8,6 +8,12 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The Web app now behaves better when several people share a browser, and when the server cannot be reached.
+  - Another user who signs in on the same browser no longer sees your batch failure list, picture-folder history, export folder or watermark author name. Please set the export folder and the author name again. The failure list from before the update is removed, and picture folders that cannot be shown to be yours do not appear.
+  - After your session ends, the text in the **Change the description** window and the conditions for the next drawing come back when you sign in again as the same user.
+  - You are told when the demo settings or the models to compare could not be saved.
+  - You are told when a stop did not reach the server, and can stop again.
+  - When signing out did not reach the server, the sign-in screen says so and lets you sign out again.
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.

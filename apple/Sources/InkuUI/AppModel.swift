@@ -1661,13 +1661,13 @@ public final class AppModel {
         guard !isPreview, !stopping, let host else { throw HostError("authoring_busy_or_unavailable") }
         guard [1, 4].contains(count) else { throw HostError("invalid_adjustment_count") }
         let drawing = nextGenerationHostSettings
-        let selected = currentDrawOptions
         let source = try await checkedSavedAdjustmentParent(work)
         let saved = try await host.savedAuthoringContext(workID: source.id)
         try Task.checkCancellation()
         guard ["description_authoritative", "ddl_authoritative"].contains(saved.authority) else { throw HostError("saved_authoring_context_unavailable") }
         let baseOptions = try ExactJSON(data: saved.renderOptions)
-        guard baseOptions["catalog_id"].string != nil, baseOptions["resolved_color_map"].object != nil else {
+        guard let catalogID = source.renderColorCatalogID ?? source.catalogID ?? baseOptions["catalog_id"].string,
+              baseOptions["resolved_color_map"].object != nil else {
             throw HostError("saved_refinement_options_unavailable")
         }
         guard let document = saved.document, let ddl = source.ddl, !ddl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -1689,12 +1689,13 @@ public final class AppModel {
             repeat { seed = UInt64.random(in: 0...((UInt64(1) << 53) - 1)) } while usedSeeds.contains(seed)
             usedSeeds.insert(seed)
             var request = try bootstrap.request(inputMode: "ddl", source: ddl, description: description,
-                language: source.instructionLangResolved ?? "ja", catalogID: selected.catalog.id, canvasID: canvas,
+                language: source.instructionLangResolved ?? "ja", catalogID: catalogID, canvasID: canvas,
                 seed: renderSeed, wild: wildOverride ?? source.renderWild ?? baseOptions["wild"].bool ?? false, settings: drawing,
                 parentWorkID: source.id, derivationKind: "layout_change", catalogMode: "fixed", savedConfiguration: saved.configuration,
                 compositionSeed: String(seed), parentCompositionSeed: source.compositionSeed,
                 parentCatalogID: source.renderColorCatalogID ?? source.catalogID,
                 parentColorMap: source.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
+            try Self.keepColors(of: source, catalogID: catalogID, in: &request)
             let configuration = try ExactJSON(data: request.configuration)
             // Server compose: the numeric ranges are chosen again with this option's exact configuration.
             let recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode,
@@ -1778,6 +1779,33 @@ public final class AppModel {
         return work
     }
 
+    /// A layout change keeps the colors the work was drawn with: a changed color arrangement lives only in the saved map.
+    /// The compiler's palette is resolved from the same map, because the core refuses a render whose colors differ from it.
+    private static func keepColors(of work: SavedWork, catalogID: String, in request: inout GenerationRequest) throws {
+        guard let map = try work.renderColorMap.map({ try ExactJSON(data: Data($0.utf8)) }), map.object?.isEmpty == false,
+              let current = try request.renderColorMaps[catalogID].map({ try ExactJSON(data: $0) }), current != map else { return }
+        var config = try ExactJSON(data: request.configuration)
+        var options = try ExactJSON(data: request.renderOptions)
+        func recolored(_ host: ExactJSON) throws -> ExactJSON {
+            var next = host
+            next["palette"] = try ExactJSON(data: InkuCore.resolvePalette(ExactJSON.object([
+                "color_map": map, "catalog_id": .string(catalogID), "render_seed": options["render_seed"], "background": host["background"],
+            ]).data))
+            if let error = next["palette"]["error"].string { throw HostError(error) }
+            return next
+        }
+        config["compiler"]["host"] = try recolored(config["compiler"]["host"])
+        if let catalogs = config["catalogs"].array {
+            config["catalogs"] = .array(try catalogs.map { entry in
+                guard entry["resolved"]["resolved_catalog_id"].string == catalogID else { return entry }
+                var next = entry; next["resolved"] = try recolored(entry["resolved"]); return next
+            })
+        }
+        options["resolved_color_map"] = map
+        request.configuration = config.data; request.renderOptions = options.data
+        request.renderColorMaps[catalogID] = map.data
+    }
+
     public func makeRefinementRequest(work: SavedWork, kind: String,
                                       modelReference: String? = nil, catalogIDOverride: String? = nil,
                                       wildOverride: Bool? = nil, compositionForm: String? = nil,
@@ -1806,8 +1834,9 @@ public final class AppModel {
             throw HostError("saved_refinement_options_unavailable")
         }
         let fresh = String(UInt64.random(in: 0...((UInt64(1) << 53) - 1)))
-        // Web generateCompositionFormCandidates: the work's own catalog, fixed, and a sketch (its saved one, else a new one).
-        let chosenCatalog = catalogIDOverride ?? (kind == "catalog_change" || kind == "model_comparison" || formChange ? catalogID : self.catalogID)
+        // Every refinement but a color change keeps the work's own catalog, not the one chosen for the next drawing (SPEC,
+        // Web refinementCatalogId); a new composition form also takes a sketch (its saved one, else a new one).
+        let chosenCatalog = catalogIDOverride ?? catalogID
         let description = work.effectiveSourceText
         let savedSketch = work.sketchRequested.map { $0 == "1" || $0 == "on" }
             ?? work.sketchState.map { !["off", "not_applicable"].contains($0) }
@@ -1824,6 +1853,7 @@ public final class AppModel {
             parentCatalogID: work.renderColorCatalogID ?? work.catalogID, parentColorMap: work.renderColorMap.map { Data($0.utf8) },
             parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy,
             kotei: reading && Self.koteiRecorded(work), placement: describePlacement)
+        if kind == "layout_change", chosenCatalog == catalogID { try Self.keepColors(of: work, catalogID: catalogID, in: &request) }
         if kind == "model_comparison" {
             request.recordsDrawOptions = true
             request.drawRoute = work.drawRoute ?? saved.drawRoute ?? "stages"

@@ -824,6 +824,12 @@ class SharedPipelineHostTest {
         assertEquals(parent.seedText, JSONObject(replay.renderMetadataJson).getString("seed_text"))
         // Frozen Server identity for this Score and unsigned stored seed.
         assertEquals("rh3:1bcca60a82d7d52e23d01d7bba1ca0a8f908fda2c2df078a39c8b57be1117392", replay.renderHash)
+
+        // A work drawn on the Mac or the Server writes 1.0, and the save compares the two Scores.
+        val foreign = initial.scoreJson.trimEnd().removeSuffix("}") + ",\"note\": 1.0}"
+        val foreignParent = stored.copy(history = parent.copy(scoreJson = foreign))
+        assertEquals(foreign, androidPipeline(binding, readHistory = { foreignParent })
+            .renderFromScore(foreign, describe("").copy(parentHistoryId = parent.id)).scoreJson)
     }
 
     @Test

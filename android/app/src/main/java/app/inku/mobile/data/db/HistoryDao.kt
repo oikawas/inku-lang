@@ -126,7 +126,7 @@ interface HistoryDao {
     @Query("SELECT DISTINCT thumbnail_path FROM history_items WHERE thumbnail_path IS NOT NULL")
     suspend fun thumbnailPaths(): List<String>
 
-    /** Thumbnails are named by render hash, so two rows can share one file. */
+    /** Thumbnails are named by their picture, so two rows can share one file. */
     @Query("SELECT COUNT(*) FROM history_items WHERE thumbnail_path = :path")
     suspend fun countWithThumbnail(path: String): Int
 

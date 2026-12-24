@@ -1,6 +1,7 @@
 package app.inku.mobile.ui.phone
 
 import android.os.SystemClock
+import android.util.Log
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.refinement.RefinementPlan
 import app.inku.mobile.pipeline.PaintResult
@@ -223,6 +224,7 @@ class PhoneSeriesRun internal constructor(private val session: PhoneSession) {
             val left = (error as? PipelineInteractionRequired)?.view?.executionId ?: candidate?.result?.pipelineView?.executionId ?: begunSince(before)
             withContext(NonCancellable) { end(left) }
             if (stoppedBy(error)) throw error
+            Log.w("PhoneSeriesRun", "an option could not be drawn", error)
             set(lane) { it.copy(state = PhoneLane.State.Failed(reason(error))) }
         }
     }

@@ -305,7 +305,7 @@ class InkuRepository(
 
     internal suspend fun importWorkPack(pack: app.inku.mobile.data.workpack.WorkPack): Int {
         val works = app.inku.mobile.data.workpack.WorkPackImport(database).apply(pack)
-        works.forEach { scheduleThumbnailGeneration(it.id, it.displaySvg, it.renderHash) }
+        works.forEach { scheduleThumbnailGeneration(it.id, it.displaySvg) }
         return works.size
     }
 
@@ -655,7 +655,7 @@ class InkuRepository(
             parentNode = parentNode,
         )
         sharedPipelineStore.saveManagedHistory(saved, write, link)
-        scheduleThumbnailGeneration(saved.id, saved.displaySvg, saved.renderHash)
+        scheduleThumbnailGeneration(saved.id, saved.displaySvg)
         return saved
     }
 
@@ -1981,7 +1981,7 @@ class InkuRepository(
             }
             throw error
         }
-        scheduleThumbnailGeneration(item.id, result.displaySvg, result.renderHash)
+        scheduleThumbnailGeneration(item.id, result.displaySvg)
         return item
     }
 
@@ -1991,15 +1991,15 @@ class InkuRepository(
         val items = database.historyDao().listMissingThumbnails("%$thumbnailVersionSuffix", limit, offset)
         var refreshed = 0
         items.forEach { item ->
-            val thumbnail = createHistoryThumbnail(item.displaySvg, item.renderHash ?: "work-${sha256(item.id)}") ?: return@forEach
+            val thumbnail = createHistoryThumbnail(item.displaySvg) ?: return@forEach
             if (attachThumbnail(item.id, thumbnail)) refreshed++
         }
         return ThumbnailBackfillBatch(items.size, refreshed)
     }
 
-    private fun scheduleThumbnailGeneration(id: String, svgText: String, renderHash: String?) {
+    private fun scheduleThumbnailGeneration(id: String, svgText: String) {
         thumbnailScope.launch {
-            val thumbnail = createHistoryThumbnail(svgText, renderHash ?: "work-${sha256(id)}") ?: return@launch
+            val thumbnail = createHistoryThumbnail(svgText) ?: return@launch
             attachThumbnail(id, thumbnail)
         }
     }
@@ -2200,8 +2200,11 @@ class InkuRepository(
 
     private fun parseModelIds(value: String): List<String> = ProviderSettingsCodec.parseModelIds(value)
 
-    /** The whole picture on white, in the paper's own proportions: a tile that crops it finds no margin. */
-    private fun createHistoryThumbnail(svgText: String, renderHash: String): ThumbnailInfo? {
+    /**
+     * The whole picture on white, in the paper's own proportions: a tile that crops it finds no margin.
+     * Named by the picture: a render hash does not tell two color arrangements of a work apart.
+     */
+    private fun createHistoryThumbnail(svgText: String): ThumbnailInfo? {
         return runCatching {
             val artwork = artworkRasterizer.rasterize(
                 svgText,
@@ -2216,7 +2219,7 @@ class InkuRepository(
             artwork.recycle()
 
             val dir = File(context.filesDir, "thumbnails").also { it.mkdirs() }
-            val file = File(dir, "$renderHash$thumbnailVersionSuffix")
+            val file = File(dir, "svg-${sha256(svgText)}$thumbnailVersionSuffix")
             FileOutputStream(file).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 86, out)
             }

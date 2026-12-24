@@ -946,7 +946,8 @@ class AndroidWorkPipeline(
             originalInput = request.originalText,
             normalizedDdl = if (source != null) source.history.normalizedDdl else null,
             ddlSourceOrigin = source?.history?.ddlSourceOrigin,
-            scoreJson = JSONObject(scoreJson).toString(),
+            // As it was saved: Android's own JSON turns 1.0 into 1, which no longer matches the parent.
+            scoreJson = scoreJson,
             displaySvg = svg,
             renderMetadataJson = metadata.toString(),
             renderHash = hash,

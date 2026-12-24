@@ -86,12 +86,6 @@ final class OnpuPlaybackTests: XCTestCase {
         XCTAssertEqual(audio.starts.count, 1)
     }
 
-    func testPhoneMenuRequiresTheOnpuFlag() {
-        XCTAssertFalse(PhoneViewerMenuItem.items(instructions: "x", inTrash: false).contains(.listen))
-        XCTAssertTrue(PhoneViewerMenuItem.items(instructions: "x", inTrash: false, showsOnpu: true).contains(.listen))
-        XCTAssertFalse(PhoneViewerMenuItem.libraryItems(instructions: "x").contains(.listen))
-    }
-
     func testSavedWorkCanPlayWithoutDeveloperMode() async throws {
         guard !ProviderObservationPolicy.environmentEnabled else { throw XCTSkip("Requires environment mode off") }
         let defaults = UserDefaults.standard
@@ -115,7 +109,6 @@ final class OnpuPlaybackTests: XCTestCase {
         let model = AppModel(databaseURL: dbURL)
         await model.initialize()
         XCTAssertFalse(model.developerModeEnabled)
-        XCTAssertTrue(PhoneViewerMenuItem.items(instructions: work.ddl, inTrash: false, showsOnpu: true).contains(.listen))
         let audio = Audio()
         let ui = WorkspaceUIState(onpuPlayer: audio)
         ui.listen(to: work, model: model, canStart: true)

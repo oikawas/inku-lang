@@ -11,7 +11,9 @@ import InkuHost
     @State private var hostSettings: HostSettings?
     @State private var loaded = false
     @Environment(\.inkuPhoneLayout) private var phone
-    private let tabs = ["describe", "image", "batch_text", "batch_image"]
+    /// The iPhone draws one work at a time, from words or from a photo; the batches' saved defaults stay.
+    static func tabs(phone: Bool) -> [String] { phone ? ["describe", "image"] : ["describe", "image", "batch_text", "batch_image"] }
+    private var tabs: [String] { Self.tabs(phone: phone) }
     static func optionKeys(tab: String) -> [String] {
         let image = tab == "image" || tab == "batch_image"
         return DrawOptionsCore.keys.filter { !image || !["route", "sketch", "composition", "kotei", "placement", "wild"].contains($0) }
@@ -37,7 +39,11 @@ import InkuHost
         }
     }
     private func hint(_ tab: String) -> String {
-        switch tab {
+        if phone {
+            return imageTab(tab) ? model.display.label("「作る」のカメラで、写真から描くとき。", "Drawing from a photo taken with the camera in Create.")
+                : model.display.label("「作る」に書いた言葉から描くとき。", "Drawing from the words written in Create.")
+        }
+        return switch tab {
         case "describe": copy("drawDefaultsHintDescribe", "「記述」タブで 1 作品を描くとき。")
         case "image": copy("drawDefaultsHintImage", "「画像」タブで 1 枚の画像から描くとき。")
         case "batch_text": copy("drawDefaultsHintBatchText", "「バッチ」タブで記述を 1 行ずつ描くとき。")
@@ -56,10 +62,6 @@ import InkuHost
         if phone {
             Section { saveExplanation }
             phoneSections
-            // The automatic title is the account's, not a tab's (Web DrawDefaultsSettings `data-setting="auto_title"`).
-            Section {
-                Toggle(copy("autoTitleLabel", "作品名を自動で付ける"), isOn: autoTitleBinding)
-            } header: { Text(copy("workTitleLabel", "作品名")) } footer: { Text(copy("autoTitleHint", "記述から新しく描く作品に、描く前に記述から作品名を付けます（LLMを1回呼びます）。推敲で作った作品は親の作品名を引き継ぎます。")) }
         } else {
             presenters(wideBody)
         }
@@ -151,7 +153,8 @@ import InkuHost
     }
 
     private var saveExplanation: some View {
-        Text(model.display.localized("値を変えるとすぐに保存します。記述と記述のバッチは次に「新規作成」を押すと反映されます。"))
+        Text(phone ? model.display.label("変えるとすぐに保存し、次に「作る」で描く時から使います。", "Changes are saved at once and used the next time you draw with Create.")
+             : model.display.localized("値を変えるとすぐに保存します。記述と記述のバッチは次に「新規作成」を押すと反映されます。"))
             .foregroundStyle(.secondary)
     }
 

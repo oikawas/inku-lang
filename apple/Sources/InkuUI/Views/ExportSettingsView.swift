@@ -27,6 +27,7 @@ struct ExportSettingsView: View {
     @State private var templates: [ExportTemplate]
     @State private var savedTemplates: [ExportTemplate]
     @State private var page = "destination"
+    @Environment(\.inkuPhoneLayout) private var phone
     @State private var animationMode = "layer"
     @State private var templateError: String?
     @State private var pendingSavedTemplateID: String?
@@ -62,16 +63,21 @@ struct ExportSettingsView: View {
                        "書き出しの追加設定", "Additional export settings")
     }
 
+    /// The iPhone shares a picture as a card and writes no other file: it has these two pages, one under the other.
+    private func shows(_ name: String) -> Bool { phone ? ["card", "watermark"].contains(name) : page == name }
+
     var body: some View {
         @Bindable var display = model.display
         return Group {
+            if !phone {
             Section {
                 InkuSegmentedButtons(options: [("destination", model.display.webCopy("settingsExportNavDestination", "保存先")), ("png", model.display.webCopy("settingsExportNavPng", "PNG")),
                                                ("animation", model.display.webCopy("settingsExportNavAnimation", "アニメーション")), ("card", model.display.webCopy("settingsExportNavCard", "共有カード")),
                                                ("watermark", model.display.label("電子透かし", "Watermark"))],
                                      selection: $page)
             }
-            if page == "destination" {
+            }
+            if shows("destination") {
             Section(model.display.localized("保存先")) {
                 Text(configuration.destinationName.map { model.display.localizedFormat("保存先: %@", $0) } ?? model.display.localized("書き出すときに保存先を選択します。"))
                     .foregroundStyle(.secondary)
@@ -83,7 +89,7 @@ struct ExportSettingsView: View {
                 }
             }
             }
-            if page == "png" {
+            if shows("png") {
             Section(model.display.webCopy("settingsExportTemplatesTitle", "PNG保存テンプレート")) {
                 Text(templatesDescription)
                     .inkuFont(13).foregroundStyle(.secondary)
@@ -128,7 +134,7 @@ struct ExportSettingsView: View {
                 }
             }
             }
-            if page == "animation" {
+            if shows("animation") {
             Section(model.display.webCopy("settingsAnimationExportTitle", "アニメーションの書き出し")) {
                 Text(model.display.webCopy("settingsAnimationExportDescription", "1作品はレイヤーの進行として、複数作品は作品間の切り替えとして書き出します。"))
                     .inkuFont(13).foregroundStyle(.secondary)
@@ -160,7 +166,7 @@ struct ExportSettingsView: View {
                 resolutionFields($animationConfiguration, animation: true)
             }
             }
-            if page == "card" {
+            if shows("card") {
             Section(model.display.webCopy("settingsCardExportTitle", "カード書き出し")) {
                 Toggle(model.display.webCopy("settingsCardSeal", "「inku」の刻印を入れる"), isOn: $configuration.options.cardSeal)
                 Toggle(model.display.webCopy("settingsCardIncludeTitle", "題を入れる"), isOn: $configuration.options.cardIncludeTitle)
@@ -168,7 +174,7 @@ struct ExportSettingsView: View {
                 Toggle(model.display.webCopy("settingsCardIncludeModel", "モデルを入れる"), isOn: $configuration.options.cardIncludeModel)
             }
             }
-            if page == "watermark" {
+            if shows("watermark") {
             Section(model.display.label("電子透かし", "Electronic watermark")) {
                 Text(model.display.label(
                     "書き出す SVG・PNG に共通 core で見えない来歴メタデータを埋め込みます。インスタンスやホストを特定し得る項目は既定でオフです。",

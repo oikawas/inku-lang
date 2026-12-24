@@ -25,7 +25,7 @@ import XCTest
         for state in [PhoneDrawState.noConnection, .keyMissing, .signIn, .modelUnavailable] { XCTAssertEqual(state.makeTarget, .guide) }
         XCTAssertEqual(PhoneDrawState.needsReview.makeTarget, .review)
         for state in [PhoneDrawState.drawing, .otherRun] { XCTAssertEqual(state.makeTarget, .unavailable) }
-        for state in [PhoneDrawState.empty, .editing, .candidate, .completedHere, .completedElsewhere, .stopped, .stoppedInBackground, .failed] {
+        for state in [PhoneDrawState.empty, .editing, .completedHere, .completedElsewhere, .stopped, .stoppedInBackground, .failed] {
             XCTAssertEqual(state.makeTarget, .words)
         }
     }

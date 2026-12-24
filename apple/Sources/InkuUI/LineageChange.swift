@@ -1,9 +1,7 @@
 import Foundation
 
-/// What a lineage card on the iPhone says about its work (2026-12-09, iPhone UI step B, author: "第二案をベースに。
-/// 記述が全体が変わる可能性は少ないので、起点にのみ表示。各枝には変えた要素をアイコン+簡潔な記載で表示。").
-/// The origin shows its description; every other card shows what its edge changed from the parent: an icon, the
-/// operation's word (`LineageView.operation`) and, for some kinds, one more line.
+/// How the iPhone's series page tells one work of a series from the one before: an icon, the operation's word
+/// (`LineageView.operation`) and, for some kinds, one more line.
 enum LineageChange {
     /// The line under the change's word.
     enum Detail: Equatable {
@@ -15,9 +13,6 @@ enum LineageChange {
         /// A layout or composition change that recorded what moved (`compositionDerivationDetail`).
         case composition
     }
-
-    /// The origin (no parent edge in the lineage) is the only card that shows the description.
-    static func showsDescription(parentKind: String?) -> Bool { parentKind == nil }
 
     /// The glyph of a derivation kind. The kinds a work-edit menu action writes take that action's icon
     /// (Web `WorkActionMenu.svelte` `ACTION_ICON`); the others take the designer's lineage change badges
@@ -64,9 +59,4 @@ enum LineageChange {
         }
     }
 
-    /// The models line: "親 → 子" when the parent's models are known and differ, otherwise the child's.
-    static func modelsLine(parent: String?, child: String) -> String {
-        guard let parent, !parent.isEmpty, parent != child else { return child }
-        return parent + " → " + child
-    }
 }

@@ -2,17 +2,16 @@ import Foundation
 
 enum PhoneDrawState: Equatable {
     case noConnection, keyMissing, signIn, modelUnavailable, empty, editing
-    case drawing, otherRun, needsReview, candidate, completedHere, completedElsewhere
+    case drawing, otherRun, needsReview, completedHere, completedElsewhere
     case stopped, stoppedInBackground, failed
     struct Facts {
         var hasConnection = true, keyMissing = false, chatGPTSelected = false, signedIn = true, modelAvailable = true
-        var editing = false, activeRun = false, drawing = false, needsReview = false, candidate = false
+        var editing = false, activeRun = false, drawing = false, needsReview = false
         var completedHere = false, completedElsewhere = false, stopped = false, stoppedInBackground = false, failed = false
     }
     static func resolve(_ f: Facts) -> Self {
         if f.activeRun { return f.drawing ? .drawing : .otherRun }
         if f.needsReview { return .needsReview }
-        if f.candidate { return .candidate }
         if f.completedHere { return .completedHere }
         if f.completedElsewhere { return .completedElsewhere }
         if f.stoppedInBackground { return .stoppedInBackground }

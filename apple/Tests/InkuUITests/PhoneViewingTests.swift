@@ -5,23 +5,6 @@ import XCTest
 @testable import InkuUI
 
 @MainActor final class PhoneViewingTests: XCTestCase {
-    func test3DInitialViewKeepsTheFittedPaperAndCorrectsForTheTopInset() {
-        let portrait = CGSize(width: 402, height: 820)
-        let square = Ddl3DInitialView.phoneViewer(area: portrait, aspect: 1, topInset: 48)
-        XCTAssertEqual(square, Ddl3DInitialView(pixelWidth: 402, pixelHeight: 402, panX: 0, panY: -24, zoom: 1))
-
-        let wide = Ddl3DInitialView.phoneViewer(area: portrait, aspect: 809.0 / 500.0, topInset: 64)
-        XCTAssertEqual(wide.pixelWidth, 402)
-        XCTAssertEqual(wide.pixelHeight, 402.0 * 500.0 / 809.0, accuracy: 0.0001)
-        XCTAssertEqual(wide.panX, 0)
-        XCTAssertEqual(wide.panY, -32)
-        XCTAssertEqual(wide.zoom, 1)
-
-        let tall = Ddl3DInitialView.phoneViewer(area: portrait, aspect: 0.4, topInset: 48)
-        XCTAssertEqual(tall.pixelWidth, 328, accuracy: 0.0001)
-        XCTAssertEqual(tall.pixelHeight, 820, accuracy: 0.0001)
-    }
-
     private func entry(_ series: String, _ workID: String? = nil) -> PhoneViewingOrder.Entry {
         .init(series: series, workID: workID ?? series + "1")
     }
@@ -54,7 +37,7 @@ import XCTest
         order.insertFirst(entry("new"), select: false); XCTAssertEqual(order.currentID, "d1")
         order.insertFirst(entry("other"), select: true); XCTAssertEqual(order.currentID, "other1")
         order.remove("other1"); XCTAssertEqual(order.currentID, "new1")
-        order.last(); order.remove("e1"); XCTAssertEqual(order.currentID, "d1")
+        order.move(5); order.remove("e1"); XCTAssertEqual(order.currentID, "d1")
         for id in order.ids { order.remove(id) }
         XCTAssertNil(order.currentID)
     }
@@ -107,9 +90,9 @@ import XCTest
         guard await latch.entered, app.isBusy else { await latch.release(); _ = await running.value; XCTFail("fixture did not enter busy state"); return }
         let permissions = PhoneViewingPermissions(browsingLocked: app.isBrowsingLocked, writingLocked: app.isBusy,
                                                   mutating: false, trashed: false, sharing: false)
-        XCTAssertTrue(permissions.canStar); XCTAssertTrue(permissions.canShare); XCTAssertTrue(permissions.canBrowse); XCTAssertFalse(permissions.canWrite)
+        XCTAssertTrue(permissions.canStar); XCTAssertTrue(permissions.canShare); XCTAssertFalse(permissions.canWrite)
         let locked = PhoneViewingPermissions(browsingLocked: true, writingLocked: true, mutating: false, trashed: false, sharing: false)
-        XCTAssertTrue(locked.canStar); XCTAssertTrue(locked.canShare); XCTAssertFalse(locked.canBrowse); XCTAssertFalse(locked.canWrite)
+        XCTAssertTrue(locked.canStar); XCTAssertTrue(locked.canShare); XCTAssertFalse(locked.canWrite)
         await app.library.toggleStar(starredWork)
         let starred = try await app.auxiliaryDatabase().work(id: work.id)
         XCTAssertEqual(starred?.starred, false)

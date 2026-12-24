@@ -1,16 +1,8 @@
 import XCTest
 @testable import InkuUI
 
-/// 2026-12-09 (the author, iPhone UI step B): the iPhone's lineage shows the description on the origin only, and on
-/// every other card what its edge changed, as an icon and a short word.
+/// How a series page says what changed from one work to the next: an icon and, for some kinds, one more line.
 final class LineageChangeTests: XCTestCase {
-    func testOnlyTheOriginShowsTheDescription() {
-        XCTAssertTrue(LineageChange.showsDescription(parentKind: nil))
-        for kind in ["description_edit", "reinterpretation", "catalog_change", "model_comparison", "replay"] {
-            XCTAssertFalse(LineageChange.showsDescription(parentKind: kind), kind)
-        }
-    }
-
     /// The kinds a work-edit menu action writes wear that action's icon (Web `WorkActionMenu.svelte` `ACTION_ICON`).
     func testMenuKindsWearTheirActionIcons() {
         let expected: [String: InkuIconName] = [
@@ -51,10 +43,4 @@ final class LineageChangeTests: XCTestCase {
         }
     }
 
-    /// The model is named only where it changed, from the parent's to the child's.
-    func testModelsLineNamesTheChange() {
-        XCTAssertEqual(LineageChange.modelsLine(parent: "Terra 6.1", child: "Sol 6.2"), "Terra 6.1 → Sol 6.2")
-        XCTAssertEqual(LineageChange.modelsLine(parent: "Sol 6.2", child: "Sol 6.2"), "Sol 6.2")
-        XCTAssertEqual(LineageChange.modelsLine(parent: nil, child: "Sol 6.2"), "Sol 6.2")
-    }
 }

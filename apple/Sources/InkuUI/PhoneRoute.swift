@@ -34,7 +34,7 @@ extension PhoneDrawState {
         case .noConnection, .keyMissing, .signIn, .modelUnavailable: .guide
         case .needsReview: .review
         case .drawing, .otherRun: .unavailable
-        case .empty, .editing, .candidate, .completedHere, .completedElsewhere, .stopped, .stoppedInBackground, .failed: .words
+        case .empty, .editing, .completedHere, .completedElsewhere, .stopped, .stoppedInBackground, .failed: .words
         }
     }
 }

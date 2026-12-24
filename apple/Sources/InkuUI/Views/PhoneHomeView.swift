@@ -18,6 +18,8 @@ struct PhoneHomeView: View {
     let preview: LibraryPreviewModel
     /// The window has read its settings and its library.
     let ready: Bool
+    /// The settings are over it. The stack's pages do not take `accessibilityHidden` from outside it.
+    let covered: Bool
     let writingLocked: Bool
     let runStatus: String
     let savedWork: SavedWork?
@@ -51,10 +53,10 @@ struct PhoneHomeView: View {
 
     var body: some View {
         NavigationStack(path: Binding(get: { path.routes }, set: setPath)) {
-            home.inkuHidesNavigationBar()
+            home.inkuHidesNavigationBar().accessibilityHidden(covered)
                 .navigationDestination(for: PhoneRoute.self) { route in
                     destination(route)
-                        .navigationBarBackButtonHidden(true).inkuHidesNavigationBar()
+                        .navigationBarBackButtonHidden(true).inkuHidesNavigationBar().accessibilityHidden(covered)
                 }
         }
         .inkuPhoneFrontText(true, textScale: display.preferences.textScale)
@@ -205,7 +207,7 @@ struct PhoneHomeView: View {
             .buttonStyle(.plain).disabled(drawing || preparing)
             .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
             .padding(.bottom, 10)
-            PhoneRunBandView(model: model, status: runStatus, onOpen: openBand)
+            PhoneRunBandView(model: model, status: runStatus, onOpen: model.openPhoneBand)
         }
         .frame(maxWidth: .infinity).padding(.top, 32)
         .background {
@@ -234,9 +236,6 @@ struct PhoneHomeView: View {
             }
         }
     }
-
-    /// Another run belongs to the screen that started it, which none of this library's pages is.
-    private func openBand(_ band: PhoneRunBand) { model.openPhoneBand(band, onOtherRun: {}) }
 
     private func trashSeries(of work: SavedWork) {
         Task {
@@ -313,6 +312,7 @@ struct PhoneHomeView: View {
                     await show(work)
                     wait.visible = false
                     PhoneDrawingNotice.finishPicture()
+                    PhoneDrawingNotice.requestPermission()
                 }
             })
             .id(ObjectIdentifier(wait))
@@ -322,7 +322,7 @@ struct PhoneHomeView: View {
                           handoffPicture: handoff.flatMap { $0.workID == work.id ? $0.picture : nil },
                           onBack: { close(.work) }, onMove: move,
                           onInstructions: { path.open(.instructions(section: $0)) },
-                          onSeries: { openSeries(of: work) }, onShare: share, onBand: openBand)
+                          onSeries: { openSeries(of: work) }, onShare: share, onBand: model.openPhoneBand)
         } else {
             // A work of the list has no picture until its record is read.
             VStack(spacing: 0) {
@@ -343,7 +343,7 @@ struct PhoneHomeView: View {
 
     private func seriesPage(_ key: String, _ workID: String, onBack: @escaping () -> Void) -> some View {
         PhoneSeriesView(model: model, seriesKey: key, currentWorkID: workID, runStatus: runStatus, onOpen: openFromSeries,
-                        onBand: openBand, onClose: onBack)
+                        onBand: model.openPhoneBand, onClose: onBack)
     }
 
     private func openSeries(of work: SavedWork) {
@@ -391,6 +391,7 @@ struct PhoneHomeView: View {
             if let work = try? await library.fullWork(id: id), !work.trashed {
                 await show(work)
                 closeWait()
+                PhoneDrawingNotice.requestPermission()
             }
             if model.phoneWorkToView == id { model.phoneWorkToView = nil }
         }

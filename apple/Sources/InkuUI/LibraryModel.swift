@@ -108,10 +108,6 @@ public final class LibraryModel {
     public var modelFilter: LibraryModelFilterChoice? {
         didSet { if modelFilter?.filter != oldValue?.filter { changedFilter() } }
     }
-    /// The iPhone's filter button (2026-12-09 A1) is filled while a filter of its menu narrows the listing: the
-    /// revision marks or a model. The starred choice has its own control beside it, and the order and the grouping
-    /// leave every work in.
-    public var filterMenuNarrows: Bool { revisionOnly || modelFilter != nil }
     /// The counts behind the model filter's choices (Web `GET /api/history/models`), read again when the library's
     /// version has moved since the last count.
     public private(set) var modelCounts: LibraryModelCounts?
@@ -910,6 +906,10 @@ public final class LibraryModel {
         if await mutate(ids: ids, { let count = try await $0.setTrashed(ids: ids, trashed: false); return "\(count) 件を戻しました" }) {
             selectedIDs.subtract(ids)
         }
+    }
+
+    public func restoreAllTrashed() async {
+        await mutate { let count = try await $0.restoreAllTrashed(); return "\(count) 件を戻しました" }
     }
 
     public func permanentlyDelete(ids: [String]? = nil) async {

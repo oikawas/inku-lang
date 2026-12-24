@@ -153,7 +153,7 @@ import XCTest
         XCTAssertFalse(reason.isEmpty); XCTAssertNotEqual(reason, app.failureMessage(HostError("comparison_candidate_requires_edit")))
         XCTAssertNil(app.errorText, "the shared alert stays out of it")
         XCTAssertEqual(app.phoneBands.last, .refinementFailed(reason: reason))
-        app.openPhoneBand(.refinementFailed(reason: reason)) { XCTFail("another run") }
+        app.openPhoneBand(.refinementFailed(reason: reason))
         XCTAssertEqual(app.phoneSeriesToView, .init(series: series, workID: work.id))
         run.dismissProblem()
         XCTAssertTrue(run.lanes.isEmpty)
@@ -170,7 +170,7 @@ import XCTest
             try await waitUntil { run.done == 1 && run.running }
             XCTAssertEqual(app.phoneBands.last, .refining)
             XCTAssertEqual(run.progressText(display: app.display).suffix(3), "1/2")
-            app.openPhoneBand(.refining) { XCTFail("another run") }
+            app.openPhoneBand(.refining)
             XCTAssertEqual(app.phoneSeriesToView?.series, series)
             if away { app.markPhoneBackgroundStop() }
             await app.stopEveryRun(); await task.value
@@ -260,7 +260,7 @@ import XCTest
         await app.phoneSeriesRun.start(words: await edit("紫の にほへる妹 人妻ゆゑに", app, work), series: series, app: app)
         let held = try await children(app, series).compactMap { $0.edge?.derivationKind }
         XCTAssertEqual(held, ["model_comparison"])
-        app.openPhoneBand(.review) { XCTFail("another run") }
+        app.openPhoneBand(.review)
         XCTAssertTrue(app.phoneReviewShown)
         let closed = await app.finishPhoneReview()
         XCTAssertEqual(closed?.id, try XCTUnwrap(other).id)

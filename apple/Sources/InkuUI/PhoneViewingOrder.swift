@@ -36,8 +36,6 @@ struct PhoneViewingOrder: Equatable {
         guard entries.indices.contains(next) else { return }
         currentSeries = entries[next].series
     }
-    mutating func first() { currentSeries = entries.first?.series }
-    mutating func last() { currentSeries = entries.last?.series }
     mutating func append(_ more: [Entry]) {
         var known = Set(entries.map(\.series))
         entries.append(contentsOf: more.filter { known.insert($0.series).inserted })
@@ -66,7 +64,7 @@ struct PhoneViewingPageReader: Equatable {
     }
 }
 
-/// The iPhone viewer's two read-only exceptions do not unlock other saved-work actions.
+/// The work page's two read-only exceptions do not unlock other saved-work actions.
 struct PhoneViewingPermissions {
     let browsingLocked: Bool
     let writingLocked: Bool
@@ -75,35 +73,5 @@ struct PhoneViewingPermissions {
     let sharing: Bool
     var canStar: Bool { !mutating && !trashed }
     var canShare: Bool { !trashed && !sharing }
-    var canBrowse: Bool { !browsingLocked && !trashed }
     var canWrite: Bool { !browsingLocked && !writingLocked && !trashed }
-}
-
-/// The items of the iPhone viewer's "…" menu, in order (2026-12-09 A2). The caption's display moved to Settings →
-/// Display and controls; "Work info" folded into the generation information's details; the instructions lead.
-enum PhoneViewerMenuItem: Equatable {
-    case instructions, generationInformation, listen, lineage, openInCreation, export, copyImage, revisionMark, copyID, newest, oldest, trash
-
-    /// A work without instructions (none saved, or only blanks) has no instructions item; one in the trash has no
-    /// "move to trash".
-    static func items(instructions: String?, inTrash: Bool, showsOnpu: Bool = false) -> [PhoneViewerMenuItem] {
-        var items: [PhoneViewerMenuItem] = []
-        if hasInstructions(instructions) { items.append(.instructions) }
-        items.append(.generationInformation)
-        if showsOnpu { items.append(.listen) }
-        items += [.lineage, .openInCreation, .export, .copyImage, .revisionMark, .copyID, .newest, .oldest]
-        if !inTrash { items.append(.trash) }
-        return items
-    }
-
-    /// The library's long-press menu (2026-12-09, the author: "the same"): the viewer's items in the viewer's order,
-    /// without the viewer's own moves (newest, oldest) and its "move to trash", which the long-press menu keeps at its
-    /// end with the list's own items.
-    static func libraryItems(instructions: String?) -> [PhoneViewerMenuItem] {
-        items(instructions: instructions, inTrash: true).filter { $0 != .newest && $0 != .oldest }
-    }
-
-    static func hasInstructions(_ text: String?) -> Bool {
-        !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
 }

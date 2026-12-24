@@ -247,7 +247,7 @@ public struct ContentView: View {
         InkuPhoneLayoutReader { phone in
             ZStack {
                 if phone {
-                    phoneShell.disabled(!phoneWorkspaceInitialized).modifier(InkuCoveredView(covered: presentation, hidden: presentation))
+                    phoneShell.disabled(!phoneWorkspaceInitialized)
                 } else {
                     mainShell
                         .modifier(InkuCoveredView(covered: presentation || ui.libraryOpen || ui.settingsOpen || overlaidDialog != nil, hidden: presentation))
@@ -255,7 +255,7 @@ public struct ContentView: View {
                     if ui.settingsOpen && !presentation { settingsOverlay }
                     if let overlaidDialog, !presentation { dialogOverlay(overlaidDialog) }
                 }
-                if presentation { presentationView.inkuAllowsLandscape(phone) }
+                if presentation { presentationView }
             }
             .environment(\.inkuPhoneLayout, phone)
             .onChange(of: phone, initial: true) { _, phone in
@@ -274,7 +274,7 @@ public struct ContentView: View {
         }
         .environment(\.inkuWindowSize, windowSize)
         .ddlImportDropTarget(model: model,
-                             enabled: !model.isBusy && !automation.isOccupied && dialog == nil && !presentation && !ui.settingsOpen,
+                             enabled: !phoneLayout && !model.isBusy && !automation.isOccupied && dialog == nil && !presentation && !ui.settingsOpen,
                              onImported: openImportedDDL)
         .environment(importer)
         .onDisappear { importer.cancel(); automation.flushDemoPreferences() }
@@ -337,7 +337,7 @@ public struct ContentView: View {
                             onOpenAbout: openAbout, canExpand: railFits)
                     .disabled(!canNavigateSections && !ui.settingsOpen)
             }
-            creationView(phone: false)
+            creationView
                 // HistoryManager hides the shell beneath it (`.main-shell.library-away`) and keeps its state.
                 .opacity(ui.libraryOpen ? 0 : 1)
                 .accessibilityHidden(ui.libraryOpen)
@@ -345,53 +345,36 @@ public struct ContentView: View {
         }
     }
 
-    /// The iPhone: the library, with the settings and the workspace over it. Each is opened by the states the Mac uses, so
-    /// every command and guard that reads them works as there.
+    /// The iPhone: the library, with the settings over it. It has no workspace, and `showCreation` leads to the library.
     private var phoneShell: some View {
-        PhoneShellView(model: model, tab: phoneTab, ready: phoneWorkspaceInitialized, runStatus: automation.running ? automation.status : model.status, onHome: openLibrary) {
-            creationView(phone: true)
-        } library: {
-            PhoneHomeView(model: model, preview: libraryPreview, ready: phoneWorkspaceInitialized,
+        PhoneShellView(model: model, settingsOpen: Binding(get: { ui.settingsOpen }, set: { if $0 { openSettings(nil) } else { openLibrary() } }),
+                       ready: phoneWorkspaceInitialized, runStatus: automation.running ? automation.status : model.status) {
+            PhoneHomeView(model: model, preview: libraryPreview, ready: phoneWorkspaceInitialized, covered: ui.settingsOpen,
                           writingLocked: model.isBusy || automation.isOccupied,
                           runStatus: automation.running ? automation.status : model.status,
                           savedWork: phoneViewingEvents.savedWork,
                           scrollToTopRevision: workPackRevision,
                           onCamera: { cameraRequest += 1 }, onSettings: { openSettings($0) })
-                .disabled(importing)
                 .background(InkuColor.bg)
         } settings: {
             SettingsView(model: model, automation: automation, maintenance: maintenance, section: $ui.settingsSection,
                          onClose: closeSettings, phoneLayout: true, phonePage: $ui.settingsPhonePage,
-                         phoneBackToLibrary: ui.libraryOpen,
-                         onOpenDrawingLogs: { if dialog == nil, !importing { dialog = .drawingLogs } })
-                .disabled(importing)
+                         onOpenDrawingLogs: { if dialog == nil { dialog = .drawingLogs } },
+                         onImportWorkPack: chooseWorkPack, onExportAllWorks: exportAllWorks)
                 .background(InkuColor.bg)
         }
         .modifier(phoneCameraFlow)
     }
 
-    private var phoneTab: Binding<Int> {
-        Binding(get: { ui.settingsOpen ? PhoneShellTab.settings : ui.libraryOpen || !phoneHomeStarted ? PhoneShellTab.library : PhoneShellTab.creation },
-                set: { tab in
-            switch tab {
-            case PhoneShellTab.library: if !ui.libraryOpen || ui.settingsOpen { openLibrary() }
-            case PhoneShellTab.settings: if !ui.settingsOpen { openSettings(nil) }
-            // The camera starts and the chosen tab stays (`PhoneCameraFlow`).
-            case PhoneShellTab.camera: cameraRequest += 1
-            default: showCreation(tab: nil)
-            }
-        })
-    }
-
     private var phoneCameraFlow: PhoneCameraFlow {
         PhoneCameraFlow(model: model, automation: automation, request: cameraRequest, blocked: !canNavigateSections,
                         onOpenSettings: { section in openSettings(section) },
-                        onShowDrawing: { if !ui.libraryOpen || ui.settingsOpen { openLibrary() } })
+                        onShowDrawing: { if ui.settingsOpen { openLibrary() } })
     }
 
-    private func creationView(phone: Bool) -> some View {
+    private var creationView: some View {
         CreationView(model: model, history: history, automation: automation, maintenance: maintenance, ui: ui,
-                     batchWorkspace: $batchWorkspace, phoneLayout: phone,
+                     batchWorkspace: $batchWorkspace,
                      onReplayWork: openReplay,
                      onWorkAction: openWorkAction, onLineageExport: openLineageExport,
                      onPresentWork: { Task { await preparePresentation() } },
@@ -542,6 +525,7 @@ public struct ContentView: View {
         if !ui.onpuStopping && (listening || (canUseWork && canReadWork && onpuVisibleWorkID != nil)) {
             enabled.insert(.listen)
         }
+        if phoneLayout { enabled.formIntersection(InkuCommandAction.phone) }
         return InkuCommandContext(enabledActions: enabled, showsOnpu: true,
                                   onpuPlaying: listening, perform: performCommand)
     }
@@ -595,6 +579,10 @@ public struct ContentView: View {
     }
 
     private func showCreation(tab: String?) {
+        if phoneLayout {
+            if ui.settingsOpen || !ui.libraryOpen { openLibrary() }
+            return
+        }
         ui.libraryOpen = false
         ui.settingsOpen = false
         if let tab { ui.workspaceTab = tab }
@@ -641,16 +629,21 @@ public struct ContentView: View {
         model.inputMode = "description"
         if !["off", "on"].contains(model.sketchMode) { model.sketchMode = "off" }
         if !["auto", "fixed"].contains(model.catalogMode) { model.catalogMode = "fixed" }
-        workspaceWork = model.displayedWork
-        Task { await history.locate(app: model, workID: workspaceWork?.id) }
         openLibrary()
         phoneWorkspaceInitialized = true
     }
     /// Web `openSettings()`: with no destination, the tab the author last chose (`settings_tab`), else the first.
     private func openSettings(_ destination: SettingsSection?) {
         InkuWindow.removeFocus()
+        if phoneLayout {
+            // The list, or the page asked for when the iPhone has it.
+            let page = destination.flatMap { SettingsSection.phone.contains($0) ? $0 : nil }
+            ui.settingsSection = page ?? .display
+            ui.settingsPhonePage = page
+            ui.settingsOpen = true
+            return
+        }
         ui.settingsSection = destination ?? savedSettingsSection ?? .display
-        ui.settingsPhonePage = destination
         ui.settingsOpen = true
     }
     private var savedSettingsSection: SettingsSection? {
@@ -959,9 +952,14 @@ public struct ContentView: View {
                 let present = session.decision.skipped - session.decision.skippedTrashed
                 Text(model.display.label("\(present) 作品は既にあります", "\(present) works already exist"))
                 if session.decision.skippedTrashed > 0 {
-                    Text(model.display.webCopyFormat("historyWorkPackTrashed", model.display.label("ごみ箱にあるため取り込めない作品 %@ 件（ごみ箱から戻してください）",
-                                                                                                 "In the trash, not imported: %@ (restore them from the trash)"),
-                                                 session.decision.skippedTrashed))
+                    if phoneLayout {
+                        Text(model.display.label("ごみ箱にあるため取り込めない作品 \(session.decision.skippedTrashed) 件（設定の「データ」で戻せます）",
+                                                 "In the trash, not imported: \(session.decision.skippedTrashed) (restore them in Settings, under Data)"))
+                    } else {
+                        Text(model.display.webCopyFormat("historyWorkPackTrashed", model.display.label("ごみ箱にあるため取り込めない作品 %@ 件（ごみ箱から戻してください）",
+                                                                                                     "In the trash, not imported: %@ (restore them from the trash)"),
+                                                     session.decision.skippedTrashed))
+                    }
                 }
                 ScrollView(.horizontal) {
                     HStack {
@@ -1033,6 +1031,14 @@ public struct ContentView: View {
                 try await database.exportWorkPack(ids: ids, to: url, host: host, appVersion: version, build: build)
                 _ = await NativeFilePanels.handOff([url], dialogs: fileDialogs, share: true)
             } catch { model.errorText = model.failureMessage(error) }
+        }
+    }
+
+    /// Every work outside the trash (the iPhone's settings).
+    private func exportAllWorks() {
+        Task {
+            do { exportWorkPack(try await model.auxiliaryDatabase().exportableWorkIDs()) }
+            catch { model.errorText = model.failureMessage(error) }
         }
     }
 

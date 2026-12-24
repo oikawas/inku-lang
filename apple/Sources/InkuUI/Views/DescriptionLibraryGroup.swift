@@ -15,8 +15,6 @@ struct DescriptionLibraryGroup: View {
     var order: DescriptionOrder = .composition
     let onOpen: (SavedWork) -> Void
     let onPreview: (SavedWork) -> Void
-    var selecting = false
-    var contextMenu: ((SavedWork) -> AnyView)? = nil
     private var language: String { model.display.preferences.language }
 
     /// What the column rules read: the shown record's form (own, else the ancestor's) and the drawing model.
@@ -26,11 +24,6 @@ struct DescriptionLibraryGroup: View {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return DescriptionEntry(id: item.id, at: item.work.at, form: form?.isEmpty == false ? form : nil, model: item.work.stage2Model)
         }
-    }
-
-    /// The ids in the order the chosen layout shows them, for the iPhone's continuous viewing order.
-    static func orderedIDs(members: [InkuPersistence.LibraryItem], records: [String: CompositionRecordSnapshot], order: DescriptionOrder) -> [String] {
-        DescriptionColumns.orderedIDs(entries(members: members, records: records), order: order, knownForms: CompositionNames.formIDs)
     }
 
     var body: some View {
@@ -96,26 +89,12 @@ struct DescriptionLibraryGroup: View {
         .inkuTooltip(model.display.tooltipValue(reference.map(naming.displayName) ?? ""))
     }
 
-    @ViewBuilder private func memberCard(_ item: InkuPersistence.LibraryItem) -> some View {
-        if let contextMenu {
-            itemButton(item).contextMenu { contextMenu(item.work) }
-        } else {
-            itemButton(item)
-        }
-    }
-
-    private func itemButton(_ item: InkuPersistence.LibraryItem) -> some View {
+    private func memberCard(_ item: InkuPersistence.LibraryItem) -> some View {
                                     Button { onPreview(item.work) } label: {
                                         VStack(alignment: .leading, spacing: 4) {
                                             ArtworkThumbnail(work: item.work, thumbnails: model.thumbnails)
                                                 .aspectRatio(item.work.renderCanvasAspectRatio ?? 1, contentMode: .fit)
                                                 .frame(width: 110, height: 110)
-                                                .overlay(alignment: .topTrailing) {
-                                                    if selecting {
-                                                        Image(systemName: model.library.selectedIDs.contains(item.id) ? "checkmark.circle.fill" : "circle")
-                                                            .padding(5).background(.thinMaterial, in: Circle())
-                                                    }
-                                                }
                                             if let record = records[item.id], record.own == nil, record.inherited != nil {
                                                 Text(childLabel(record.derivationKind)).inkuFont(10).foregroundStyle(.secondary)
                                             }

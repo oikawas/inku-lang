@@ -41,7 +41,7 @@ struct PhoneWorkPage: View {
             Color.black.ignoresSafeArea()
             page.opacity(cover == nil ? 1 : 0).allowsHitTesting(cover == nil).accessibilityHidden(cover != nil)
             switch cover {
-            case .replay: PhoneWorkReplay(model: model, work: work, onFinish: { cover = nil })
+            case .replay: PhoneDrawingReplayView(model: model, work: work, onFinish: { cover = nil })
             case .exhibit: PhoneExhibitView(model: model, work: work, onClose: { cover = nil })
             case nil: EmptyView()
             }
@@ -134,7 +134,7 @@ struct PhoneWorkPage: View {
     private var actions: some View {
         HStack(spacing: 0) {
             action(display.localized("指示書"), symbol: "doc.text") { onInstructions(nil) }
-                .disabled(!PhoneViewerMenuItem.hasInstructions(work.ddl))
+                .disabled((work.ddl ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             action(display.webCopy("historyPreviewRefine", "推敲する"), symbol: "square.grid.2x2", title: display.label("推敲", "Refine"),
                    perform: onSeries)
                 .disabled(!permissions.canWrite)
@@ -264,26 +264,5 @@ struct PhoneWorkWords: View {
     static func section(for url: URL, in phrases: [InstructionSections.Phrase]) -> String? {
         guard url.scheme == scheme, let index = url.host().flatMap(Int.init), phrases.indices.contains(index) else { return nil }
         return phrases[index].section
-    }
-}
-
-/// ▶ over the whole page. The records it plays from are read first.
-@MainActor
-private struct PhoneWorkReplay: View {
-    let model: AppModel
-    let work: SavedWork
-    let onFinish: () -> Void
-    @State private var context: SavedAuthoringContext?
-    @State private var ready = false
-
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            if ready { PhoneDrawingReplayView(model: model, work: work, context: context, onFinish: onFinish) }
-        }
-        .task {
-            context = await model.phoneAssemblyContext(work.id)
-            if !Task.isCancelled { ready = true }
-        }
     }
 }

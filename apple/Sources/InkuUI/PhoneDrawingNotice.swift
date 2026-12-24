@@ -38,6 +38,7 @@ enum PhoneDrawingNotice {
         #endif
     }
 
+    /// Asked once a finished picture is on its page: the system's window would cover the drawing.
     static func requestPermission() {
         #if os(iOS)
         guard !requested else { return }

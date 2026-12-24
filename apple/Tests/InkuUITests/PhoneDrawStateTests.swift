@@ -44,10 +44,9 @@ import InkuPersistence
         add(.modelUnavailable) { $0.modelAvailable = false }
         add(.empty) { _ in }
         add(.editing) { $0.editing = true }
-        add(.drawing) { $0.activeRun = true; $0.drawing = true; $0.candidate = true }
+        add(.drawing) { $0.activeRun = true; $0.drawing = true }
         add(.otherRun) { $0.activeRun = true }
-        add(.needsReview) { $0.needsReview = true; $0.candidate = true }
-        add(.candidate) { $0.candidate = true }
+        add(.needsReview) { $0.needsReview = true }
         add(.completedHere) { $0.completedHere = true }
         add(.completedElsewhere) { $0.completedElsewhere = true }
         add(.stopped) { $0.stopped = true }
@@ -63,7 +62,8 @@ import InkuPersistence
         await app.initialize()
         let release = app.drawDefaults
         app.initializePhoneDrawDefaults()
-        XCTAssertEqual(app.drawDefaults["describe"]?.route, "stages")
+        XCTAssertEqual(app.drawDefaults["describe"]?.route, release["describe"]?.route)
+        XCTAssertEqual(app.drawDefaults["describe"]?.route, "read_and_draw")
         XCTAssertEqual(app.drawDefaults["describe"]?.models.stage1, "chatgpt:gpt-6.1-terra")
         XCTAssertEqual(app.drawDefaults["describe"]?.models.stage2, "chatgpt:gpt-6.1-terra")
         XCTAssertEqual(app.drawDefaults["describe"]?.canvasAspect, release["describe"]?.canvasAspect)

@@ -1219,7 +1219,6 @@
 "保存していない候補を表示している間は撮影できません。" = "You can't take a photo while an unsaved candidate is shown.";
 "「描くときのデフォルト」の「画像」で、画像を読むモデルを選んでください。" = "Choose the model that reads images under Image in Drawing defaults.";
 "確かめることがあります。" = "There is something to review.";
-"保存していない候補があります。" = "There is an unsaved candidate.";
 "アプリを離れている間に、描画が止まりました。" = "Drawing stopped while the app was away.";
 "画像を読むモデルを使えません。描くときのデフォルトで選び直してください。" = "The image-reading model is unavailable. Choose another in drawing defaults.";
 "画像を読むモデルの接続先に、API キーがありません。" = "The image-reading model's provider has no API key.";
@@ -1235,9 +1234,5 @@
 "地：%@" = "Ground: %@";
 "%@（%d 回目）" = "%@ (attempt %d)";
 "ごみ箱に移動" = "Move to trash";
-"ライブラリの操作" = "Library actions";
-"最古へ" = "Oldest";
-"最新へ" = "Newest";
-"子 %ld" = "%ld children";
 "使い方をブラウザで開く" = "Open the help in your browser";
 "ブラウザで開く" = "Open in your browser";

@@ -5,6 +5,9 @@ public enum InkuCommandAction: Hashable, Sendable {
     case newWork, openDDL, settings
     case creation, library, lineage, automation, drawingLogs
     case export, copyImage, presentation, listen
+
+    /// What the iPhone's screens have a place for.
+    static let phone: Set<Self> = [.settings, .library, .drawingLogs]
 }
 
 public struct InkuCommandContext {

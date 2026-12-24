@@ -3003,7 +3003,6 @@ public final class AppModel {
         phoneDefaultsInitialized = true
         guard display.preferences.drawDefaults == nil else { return }
         var options = drawDefaults
-        options["describe"]?.route = "stages"
         // Before the catalog is known the preferred model is the start; `adoptPhoneChatGPTDefaultIfNeeded` replaces it
         // from the catalog when that model is not offered.
         options["describe"]?.models.stage1 = PhoneChatGPTDefault.preferredReference
@@ -3207,7 +3206,6 @@ public final class AppModel {
         phoneBackgroundStopped = false; phoneDrawFailure = nil; phonePendingReview = nil
         updatePhoneCompletion(.started)
         phoneDrawingWait = wait
-        PhoneDrawingNotice.requestPermission()
         defer {
             wait.running = false
             if wait.completion == nil {
@@ -3335,11 +3333,11 @@ public final class AppModel {
         }
         return bands
     }
-    /// Where a press on the band leads. Another run belongs to the screen that started it.
-    func openPhoneBand(_ band: PhoneRunBand, onOtherRun: () -> Void) {
+    /// Where a press on the band leads. Another run belongs to no screen of the iPhone.
+    func openPhoneBand(_ band: PhoneRunBand) {
         switch band {
         case .drawing: phoneDrawingWait?.visible = true
-        case .otherRun: onOtherRun()
+        case .otherRun: break
         case .completed(let id):
             updatePhoneCompletion(.opened(id))
             phoneWorkToView = id

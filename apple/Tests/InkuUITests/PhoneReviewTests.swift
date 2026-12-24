@@ -178,6 +178,7 @@ import XCTest
         XCTAssertEqual(PhoneDrawingStory(work: work, context: nil).scenes, [.source, .instructions, .picture])
         let bare = SavedWork(id: "bare", at: 0, input: "", score: "{}", svg: "")
         XCTAssertEqual(PhoneDrawingStory(work: bare, context: nil).scenes, [.picture])
+        XCTAssertEqual(PhoneDrawingStory(work: bare, context: nil, fromPhoto: true).scenes, [.source, .picture])
         let total = phrased.scenes.map(PhoneDrawingStory.duration).reduce(PhoneDrawingAssembly.frameInterval(count: 8) * 8, +)
         XCTAssertLessThanOrEqual(total, .seconds(11))
     }

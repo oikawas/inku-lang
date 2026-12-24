@@ -20,7 +20,6 @@ struct SavedWorkExportMenu: View {
     var title: String? = nil
     var symbolOnly = false
     var includesWorkPack = false
-    var librarySelectionStyle = false
     let onAction: (String) -> Void
 
     var body: some View {
@@ -64,9 +63,7 @@ struct SavedWorkExportMenu: View {
             }
         } label: {
             if symbolOnly { InkuMenuIcon.image(.btnExport) }
-            else if librarySelectionStyle {
-                Text(title ?? model.display.localized("書き出す")).modifier(LibraryGhostSurface())
-            } else { Text(title ?? model.display.localized("書き出す")) }
+            else { Text(title ?? model.display.localized("書き出す")) }
         }
         .inkuBorderlessMenu(includingIOS: true).fixedSize()
         .accessibilityLabel(title ?? model.display.localized("書き出す"))

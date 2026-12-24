@@ -8,6 +8,14 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     #if !os(macOS)
     case about
     #endif
+    /// The iPhone's settings, in the order of its list. A page left out keeps its saved values.
+    static let phone: [SettingsSection] = {
+        var pages: [SettingsSection] = [.display, .drawDefaults, .models, .personalPlan, .export, .database]
+        #if !os(macOS)
+        pages.append(.about)
+        #endif
+        return pages
+    }()
     static func drawingGuidance(hasConnection: Bool) -> SettingsSection {
         hasConnection ? .drawDefaults : .models
     }
@@ -68,18 +76,20 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     @State private var backupConfigurationError: String?
     @State private var fanoutDraft = "4"
     @State private var fanoutError: String?
+    @State private var trashDeletion: LibraryDeletion?
     @State private var developerTaps = 0
     @State private var developerRevealed = false
     @State private var developerNotice: String?
     private var detailed: Bool { model.display.preferences.settingsDetail == "detailed" }
     var onClose: () -> Void = {}
-    /// The iPhone's settings tab (ios-app step 7b): the sections as a list, each pushing its page.
+    /// The iPhone's settings: `SettingsSection.phone` as a list, each pushing its page.
     var phoneLayout = false
     /// The page pushed over the list (`WorkspaceUIState.settingsPhonePage`).
     var phonePage: Binding<SettingsSection?> = .constant(nil)
-    var phoneBackToLibrary = true
-    /// The rail's drawing log, which the iPhone reaches from this list.
+    /// The iPhone's data page: the rail's drawing log, and the work packs.
     var onOpenDrawingLogs: () -> Void = {}
+    var onImportWorkPack: () -> Void = {}
+    var onExportAllWorks: () -> Void = {}
 
     var body: some View {
         Group {
@@ -202,43 +212,29 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     // MARK: - iPhone
 
-    /// The iPhone: first the rail's choices (UI mode, theme, language), then the same groups and sections as the
-    /// Mac's list, the detail switch, the drawing log and the build number. A section pushes its page.
+    /// The iPhone: the theme and the language, the pages, and the build number. Nothing here asks the UI mode
+    /// (`display.visible`), which the iPhone does not offer.
     private var phoneBody: some View {
         let display = model.display
         return NavigationStack(path: Binding(get: { phonePage.wrappedValue.map { [$0] } ?? [] },
                                              set: { phonePage.wrappedValue = $0.last })) {
             List {
                 Section {
-                    Picker(display.webCopy("uiModeLabel", "UIモード"), selection: Bindable(display).preferences.uiMode) {
-                        Text(display.webCopy("uiModeSimple", "シンプルUI")).tag("simple")
-                        Text(display.webCopy("uiModeCustom", "カスタムUI")).tag("custom")
-                        Text(display.webCopy("uiModeFull", "フルUI")).tag("full")
+                    Picker(display.localized("テーマ"), selection: Bindable(display).preferences.theme) {
+                        Text(display.localized("システム")).tag("system")
+                        Text(display.webCopy("themeLight", "ライトモード")).tag("light")
+                        Text(display.webCopy("themeDark", "ダークモード")).tag("dark")
                     }
-                    if display.visible("auxiliary") {
-                        Picker(display.localized("テーマ"), selection: Bindable(display).preferences.theme) {
-                            Text(display.webCopy("themeLight", "ライトモード")).tag("light")
-                            Text(display.webCopy("themeDark", "ダークモード")).tag("dark")
-                        }
-                        Picker(display.localized("言語"), selection: Bindable(display).preferences.language) {
-                            Text("日本語").tag("ja")
-                            Text("English").tag("en")
-                        }
+                    Picker(display.localized("言語"), selection: Bindable(display).preferences.language) {
+                        Text("日本語").tag("ja")
+                        Text("English").tag("en")
                     }
-                    Toggle(display.webCopy("settingsDetailLabel", "表示モード") + "：" +
-                           display.webCopy(detailed ? "settingsDetailDetailed" : "settingsDetailStandard", detailed ? "詳細" : "標準"),
-                           isOn: Binding(get: { detailed }, set: { enabled in
-                               display.preferences.settingsDetail = enabled ? "detailed" : "standard"
-                           }))
                 }
                 .inkuFont(14)
-                ForEach(groups, id: \.label) { group in
-                    Section(group.label) {
-                        ForEach(group.items) { item in phoneRow(item) }
-                    }
+                Section {
+                    ForEach(SettingsSection.phone) { item in phoneRow(item) }
                 }
                 Section {
-                    Button(display.localized("描画ログ"), action: onOpenDrawingLogs).tint(.primary).inkuFont(14)
                     developerToggle
                 } footer: {
                     buildLabel
@@ -248,7 +244,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             .toolbar { ToolbarItem(placement: .navigation) {
                 if phonePage.wrappedValue == nil {
                     Button(action: onClose) { Image(systemName: "chevron.left") }
-                        .accessibilityLabel(phoneBackToLibrary ? display.webCopy("historyLibraryTitle", "ライブラリ") : display.localized("制作"))
+                        .accessibilityLabel(display.webCopy("historyLibraryTitle", "ライブラリ"))
                 }
             } }
             .inkuPhoneTabBarHidden()
@@ -275,7 +271,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     private func phoneRow(_ item: SettingsSection) -> some View {
         Button {
             section = item
-            model.display.rememberSettingsTab(item.rawValue)
             phonePage.wrappedValue = item
         } label: {
             HStack {
@@ -393,6 +388,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     private func title(_ item: SettingsSection) -> String {
         switch item {
+        case .display where phoneLayout: model.display.label("文字の大きさと描画の動き", "Text size and drawing motion")
+        case .export where phoneLayout: model.display.label("共有カードと電子透かし", "Share cards and watermark")
+        case .database where phoneLayout: model.display.label("データ", "Data")
         case .display: model.display.webCopy("settingsCategoryDisplayOperation", item.title)
         case .making: model.display.webCopy("settingsBatchRetryLabel", item.title)
         case .drawDefaults: model.display.webCopy("drawDefaultsTitle", item.title)
@@ -419,6 +417,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     private var pageHint: String {
         switch section {
+        // The iPhone's pages hold less than these describe.
+        case .display where phoneLayout, .drawDefaults where phoneLayout, .database where phoneLayout, .export where phoneLayout: ""
         case .display: model.display.webCopy("settingsDisplayHint", "")
         case .making: model.display.webCopy("settingsMakingHint", "")
         case .drawDefaults: model.display.webCopy("drawDefaultsHint", "")
@@ -467,7 +467,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         } else {
             Form {
                 switch section {
-                case .display: appearance
+                case .display:
+                    if phoneLayout { textSizeSettings; drawingMotionSettings; preferenceSaveError } else { appearance }
                 case .making: making
                 case .drawDefaults: DrawDefaultsSettingsView(model: model)
                 case .image:
@@ -482,7 +483,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 case .demo, .models: EmptyView()
                 case .personalPlan:
                     ChatGPTPlanSettingsView(model: model) { section = .models }.disabled(model.isBusy || automation.isOccupied)
-                case .database: database
+                case .database:
+                    if phoneLayout { phoneData }
+                    database
                 case .export: ExportSettingsView(model: model)
                 case .clipboard: clipboard
                 case .plugins:
@@ -764,6 +767,30 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             preferenceSaveError
         }
     }
+    /// The iPhone's trash has no list: it comes back whole or is emptied. The log is where a failed drawing says why.
+    private var phoneData: some View {
+        let display = model.display, library = model.library
+        let busy = model.isBusy || automation.isOccupied || library.mutating
+        return Group {
+            Section(display.localized("ごみ箱")) {
+                Text(display.label("\(library.trashTotal) 枚", library.trashTotal == 1 ? "1 work" : "\(library.trashTotal) works"))
+                Button(display.label("全部戻す", "Put all back")) { Task { await library.restoreAllTrashed() } }
+                    .disabled(busy || library.trashTotal == 0)
+                Button(display.label("空にする…", "Empty…"), role: .destructive) { trashDeletion = LibraryDeletion(ids: [], empty: true) }
+                    .disabled(busy || library.trashTotal == 0)
+                    .libraryDeletionAlert($trashDeletion, model: model, writingDisabled: busy)
+                if let error = library.errorText { Text(error).foregroundStyle(.red) }
+            }
+            Section(display.label("作品パック", "Work packs")) {
+                Button(display.label("取り込む…", "Import…"), action: onImportWorkPack)
+                Button(display.label("全部の作品を書き出す…", "Export all works…"), action: onExportAllWorks).disabled(busy)
+                Text(display.label("ごみ箱の作品は書き出しません。", "Works in the trash are not exported."))
+                    .inkuFont(13).foregroundStyle(.secondary)
+            }
+            Section { Button(display.localized("描画ログ"), action: onOpenDrawingLogs) }
+        }
+    }
+
     private var database: some View {
         @Bindable var display = model.display
         return Group {

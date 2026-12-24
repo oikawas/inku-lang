@@ -74,7 +74,6 @@ struct LineageView: View {
     var onOpenInCanvas: (SavedWork) -> Void = { _ in }
     var onDetach: () -> Void = {}
     @Environment(\.inkuWindowSize) private var windowSize
-    @Environment(\.inkuPhoneLayout) private var phone
     @State private var checkedIDs: Set<String> = []
     @State private var afterOverview: (() -> Void)?
     @State private var details: LineageDetailsSession?
@@ -90,16 +89,7 @@ struct LineageView: View {
     }
     private var writingDisabled: Bool { model.isBusy || writingLocked }
 
-    @ViewBuilder private func panel(overview: Bool) -> some View {
-        // The iPhone's normal view (2026-12-09, step B): two cards a row; the map keeps the wide layout.
-        if phone, !overview {
-            phoneLineage
-        } else {
-            widePanel(overview: overview)
-        }
-    }
-
-    private func widePanel(overview: Bool) -> some View {
+    private func panel(overview: Bool) -> some View {
         VStack(spacing: 0) {
             // Web LineagePanel.svelte:1024: the map's header gives up 36 on its right to the close button.
             toolbar.padding(.horizontal, 16).padding(.trailing, overview ? 36 : 0).padding(.vertical, 12)
@@ -176,18 +166,8 @@ struct LineageView: View {
             let action = afterOverview; afterOverview = nil
             if let action { action() } else { Task { await Self.leaveNoFocus() } }
         }) {
-            Group {
-                if phone {
-                    GeometryReader { viewport in
-                        panel(overview: true)
-                            .frame(width: viewport.size.width, height: viewport.size.height, alignment: .topLeading)
-                    }
-                    .inkuPhoneSheet()
-                } else {
-                    panel(overview: true)
-                        .frame(width: max(640, (windowSize?.width ?? 1000) - 36), height: max(500, (windowSize?.height ?? 760) - 70))
-                }
-            }
+            panel(overview: true)
+                .frame(width: max(640, (windowSize?.width ?? 1000) - 36), height: max(500, (windowSize?.height ?? 760) - 70))
             .environment(\.inkuWindowSize, windowSize)
             .task { await Self.leaveNoFocus() }
         }
@@ -224,25 +204,9 @@ struct LineageView: View {
 
     private var toolbar: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Group {
-                if phone {
-                    VStack(alignment: .leading, spacing: 8) {
-                        toolbarTitle
-                        navigation
-                        Menu {
-                            workActions
-                        } label: {
-                            InkuMenuIcon.label(model.display.localized("表示中の作品"), .btnMore)
-                                .inkuPhoneTarget()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 16) { toolbarTitle; toolbarActions }
-                        VStack(alignment: .leading, spacing: 8) { toolbarTitle; toolbarActions }
-                    }
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) { toolbarTitle; toolbarActions }
+                VStack(alignment: .leading, spacing: 8) { toolbarTitle; toolbarActions }
             }.buttonStyle(InkuGhostButtonStyle()).inkuFont(12)
             status
         }
@@ -303,36 +267,27 @@ struct LineageView: View {
             }
             toolbarGroup(model.display.localizedFormat("選択 %ld 件", checkedScope.workIDs.count)) {
                 exportButton(checkedScope)
-                // LineagePanel.svelte:791 `btn-delete-all`. The iPhone's item sits in a system menu, which draws an image
-                // and not a `Canvas`: the same icon as a template image (`InkuMenuIcon`).
-                // The iPhone's item is a system menu item: the word with the image, as the menu's other items (12-09).
+                // LineagePanel.svelte:791 `btn-delete-all`.
                 Button { trashConfirmation = LineageTrashConfirmation(ids: checkedScope.workIDs) } label: {
-                    if phone { InkuMenuIcon.label(model.display.localized("ごみ箱へ"), .btnDeleteAll) }
-                    else { InkuIcon(name: .btnDeleteAll).inkuPhoneTarget() }
+                    InkuIcon(name: .btnDeleteAll).inkuPhoneTarget()
                 }
                     .disabled(checkedIDs.isEmpty || writingDisabled || library.mutating)
                     .accessibilityLabel(model.display.localized("チェックした作品をゴミ箱へ移動"))
                     .inkuTooltip(tip("チェックした作品をゴミ箱へ移動"))
             }
         }
-        let otherActions = Group {
-            // LineagePanel.svelte:796・797 `has-icon`; on the iPhone these are system menu items, with the icon as an image.
+        HStack(spacing: 8) {
+            // LineagePanel.svelte:796・797 `has-icon`.
             Button { if let work = focusWork { dispatchWorkAction(work, "colophon") } } label: {
-                menuOrIconLabel(.btnOkugaki, model.display.webCopy("okugakiRead", "奥書を読む"))
+                InkuIconLabel(icon: .btnOkugaki, title: model.display.webCopy("okugakiRead", "奥書を読む"))
             }
                 .disabled(focusWork == nil || writingDisabled)
                 .inkuTooltip(model.display.tooltip("表示中の作品までの枝を、一人称の読み手として朗読します", serverKey: "okugakiTooltip"))
             Button {
                 performAfterOverview(onDetach)
-            } label: { menuOrIconLabel(.btnNewRoot, model.display.localized("新しい起点にする")) }
+            } label: { InkuIconLabel(icon: .btnNewRoot, title: model.display.localized("新しい起点にする")) }
             .disabled(writingDisabled)
         }
-        if phone { otherActions } else { HStack(spacing: 8) { otherActions } }
-    }
-
-    /// The iPhone's toolbar actions sit in a system menu (an image, no `Canvas`); the Mac's and iPad's are buttons.
-    @ViewBuilder private func menuOrIconLabel(_ icon: InkuIconName, _ title: String) -> some View {
-        if phone { InkuMenuIcon.label(title, icon) } else { InkuIconLabel(icon: icon, title: title) }
     }
 
     private var checkedScope: LineageExportRequest {
@@ -340,16 +295,12 @@ struct LineageView: View {
         return LineageWorkScope.checked(graph, ids: checkedIDs)
     }
 
-    @ViewBuilder private func toolbarGroup<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-        if phone {
-            Section(label, content: content)
-        } else {
-            HStack(spacing: 8) {
-                Rectangle().fill(InkuColor.border).frame(width: 1, height: 22)
-                Text(label).foregroundStyle(.secondary).fixedSize()
-                content()
-            }.fixedSize(horizontal: true, vertical: false)
-        }
+    private func toolbarGroup<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(InkuColor.border).frame(width: 1, height: 22)
+            Text(label).foregroundStyle(.secondary).fixedSize()
+            content()
+        }.fixedSize(horizontal: true, vertical: false)
     }
 
     private func exportButton(_ request: LineageExportRequest) -> some View {
@@ -359,8 +310,7 @@ struct LineageView: View {
 
     private var navigation: some View {
         @Bindable var library = library
-        let layout = phone ? AnyLayout(WrappingHStack(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
+        return HStack(spacing: 8) {
             InkuSegmentedButtons(options: [(true, model.display.localized("縦")), (false, model.display.localized("横"))],
                                  selection: $library.lineageVertical, icons: [.btnLineageVertical, .btnLineageHorizontal])
                 .accessibilityLabel(model.display.localized("系譜の方向"))
@@ -497,8 +447,7 @@ struct LineageView: View {
     private func generationRow(_ graph: LineageSnapshot, _ context: LineagePlotContext, generation: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             generationHeading(graph, generation: generation)
-            let layout = phone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(LineageWrappingRow())
-            layout {
+            LineageWrappingRow {
                 ForEach(context.byGeneration[generation] ?? []) { item in
                     nodeCard(item, graph: graph, context: context).inkuFixedWidth(210)
                 }
@@ -533,7 +482,7 @@ struct LineageView: View {
             overviewOpen: library.lineageBrowsing.overviewOpen,
             forRevision: item.work.map { library.lineageAnnotation(for: $0.id).forRevision } ?? false,
             mutating: library.mutating, browsingLocked: model.isBrowsingLocked, writingDisabled: writingDisabled,
-            lineageLoading: library.lineageLoading, phone: phone, language: model.display.preferences.language,
+            lineageLoading: library.lineageLoading, language: model.display.preferences.language,
             textScale: model.display.preferences.textScale)
     }
 
@@ -544,22 +493,6 @@ struct LineageView: View {
             toggleBranch: { id in Task { await library.toggleLineageBranch(id) } },
             openDetails: openDetails, focusNode: focusNode, dispatch: dispatchWorkAction,
             trash: { trashConfirmation = LineageTrashConfirmation(ids: $0) })
-    }
-
-    /// The iPhone's lineage (2026-12-09, iPhone UI step B): `PhoneLineageView`, with this view's state and actions.
-    private var phoneLineage: some View {
-        let graph = library.lineageDisplayGraph
-        return PhoneLineageView(
-            model: model, graph: graph, context: graph.map(plotContext),
-            checkedIDs: $checkedIDs, nodeState: nodeState, actions: nodeActions,
-            operation: { operation($0) },
-            modelNames: { work, naming in stageModelNames(work, naming: naming) },
-            exportChecked: { onExport(checkedScope) }, checkedCount: checkedScope.workIDs.count,
-            exportCheckedDisabled: checkedScope.workIDs.isEmpty || writingDisabled || library.lineageLoading,
-            trashCheckedDisabled: checkedIDs.isEmpty || writingDisabled || library.mutating,
-            trashChecked: { trashConfirmation = LineageTrashConfirmation(ids: checkedScope.workIDs) }) {
-                workActions
-            } status: { status }
     }
 
     private func openWork(_ item: LineageItem) {
@@ -657,7 +590,6 @@ struct LineageNodeCardState: Equatable {
     let browsingLocked: Bool
     let writingDisabled: Bool
     let lineageLoading: Bool
-    let phone: Bool
     let language: String
     let textScale: Double
 }
@@ -708,17 +640,7 @@ private struct LineageNodeCard: View, Equatable {
                     if !work.trashed {
                         let selection = Binding(get: { state.checked }, set: { actions.setChecked(work.id, $0) })
                         let label = display.localized("一括操作の対象にする")
-                        Group {
-                            if state.phone {
-                                Button { selection.wrappedValue.toggle() } label: {
-                                    LibrarySelectionBox(selected: selection.wrappedValue)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityAddTraits(selection.wrappedValue ? .isSelected : [])
-                            } else {
-                                Toggle(label, isOn: selection).labelsHidden()
-                            }
-                        }
+                        Toggle(label, isOn: selection).labelsHidden()
                         .accessibilityLabel(label)
                         .disabled(state.mutating || state.browsingLocked)
                     }
@@ -740,7 +662,7 @@ private struct LineageNodeCard: View, Equatable {
                         .accessibilityLabel(display.localized("推敲の印"))
                         .disabled(state.writingDisabled || state.mutating)
                 }
-                if !state.phone { identityMarks }
+                identityMarks
                 Spacer(minLength: 0)
                 if let work = item.work, !work.trashed {
                     Menu {
@@ -750,9 +672,6 @@ private struct LineageNodeCard: View, Equatable {
                         .disabled(state.writingDisabled)
                 }
             }.buttonStyle(.borderless).frame(minHeight: 22)
-            if state.phone {
-                identityMarks.fixedSize(horizontal: false, vertical: true)
-            }
             if let work = item.work {
                 LibraryClickButton(preview: { actions.open(item) }, open: { actions.openInCanvas(work) }) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -842,9 +761,9 @@ private struct LineageNodeCard: View, Equatable {
     }
 }
 
-/// The menu of a lineage node: the card's context menu, and the iPhone rows' and cards' "…" menu.
+/// The menu of a lineage node.
 @MainActor
-struct LineageNodeMenu: View {
+private struct LineageNodeMenu: View {
     let model: AppModel
     let item: LineageItem
     let parentEdge: LineageEdge?

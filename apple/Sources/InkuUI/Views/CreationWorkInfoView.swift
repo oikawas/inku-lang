@@ -747,3 +747,22 @@ struct ScoreLinesView: View {
             .padding(.top, top).padding(.bottom, bottom)
     }
 }
+
+/// Web `.prompt-copy-btn.copied` (OutputTabsContent.svelte): after a copy the button's ink and a faint fill turn
+/// green (#2f6f45 on 8 % in light, #86d8a4 on 28 % in dark) and its name says "Copied", for 1.2 s.
+struct InkuCopyLabel: View {
+    let title: String
+    let copied: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        Label(title, systemImage: "doc.on.doc")
+            .foregroundStyle(copied ? AnyShapeStyle(dark ? Color(red: 0x86 / 255, green: 0xd8 / 255, blue: 0xa4 / 255)
+                                                         : Color(red: 0x2f / 255, green: 0x6f / 255, blue: 0x45 / 255))
+                                    : AnyShapeStyle(.tint))
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(copied ? Color(red: 47 / 255, green: 111 / 255, blue: 69 / 255).opacity(dark ? 0.28 : 0.08) : .clear,
+                        in: RoundedRectangle(cornerRadius: 4))
+    }
+}

@@ -1,19 +1,13 @@
 import SwiftUI
 
-enum PhoneShellTab {
-    static let creation = 0, library = 1, settings = 2, camera = 3
-}
-
-/// The library is always there; the settings and the workspace open over it.
+/// The library is always there; the settings open over it.
 @MainActor
-struct PhoneShellView<Creation: View, Library: View, Settings: View>: View {
+struct PhoneShellView<Library: View, Settings: View>: View {
     @Bindable var model: AppModel
-    @Binding var tab: Int
+    @Binding var settingsOpen: Bool
     /// The window has read its settings and its library.
     let ready: Bool
     let runStatus: String
-    let onHome: () -> Void
-    @ViewBuilder let creation: () -> Creation
     @ViewBuilder let library: () -> Library
     @ViewBuilder let settings: () -> Settings
     @State private var reviewOutcome: PhoneReviewSheet.Outcome?
@@ -25,29 +19,14 @@ struct PhoneShellView<Creation: View, Library: View, Settings: View>: View {
 
     var body: some View {
         ZStack {
-            library().modifier(InkuCoveredView(covered: tab != PhoneShellTab.library))
-            if tab == PhoneShellTab.creation {
-                NavigationStack {
-                    creation()
-                        .inkuPhoneFrontText(true, textScale: model.display.preferences.textScale)
-                        .toolbar {
-                            ToolbarItem(placement: .navigation) {
-                                Button(action: onHome) { Image(systemName: "chevron.left") }
-                                    .accessibilityLabel(model.display.webCopy("historyLibraryTitle", "ライブラリ"))
-                            }
-                        }
-                }
-                .overlay(alignment: .leading) { PhoneBackEdge(action: onHome) }
-                .background(InkuColor.bg)
-                .transition(slide).zIndex(1)
-            }
-            if tab == PhoneShellTab.settings {
+            library().modifier(InkuCoveredView(covered: settingsOpen))
+            if settingsOpen {
                 settings()
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         PhoneRunBandView(model: model, status: runStatus) { band in
                             // Words and a photo draw on the library's page; the review is a window over any screen.
-                            if band != .review && band != .otherRun { tab = PhoneShellTab.library }
-                            model.openPhoneBand(band) { tab = PhoneShellTab.creation }
+                            if band != .review && band != .otherRun { settingsOpen = false }
+                            model.openPhoneBand(band)
                         }
                         .inkuPhoneFrontText(true, textScale: model.display.preferences.textScale)
                     }
@@ -56,10 +35,10 @@ struct PhoneShellView<Creation: View, Library: View, Settings: View>: View {
             }
         }
         .onChange(of: ready ? model.phoneWorkToView : nil) { _, id in
-            if id != nil && tab != PhoneShellTab.library { tab = PhoneShellTab.library }
+            if id != nil && settingsOpen { settingsOpen = false }
         }
-        .onChange(of: tab) { _, tab in
-            if tab != PhoneShellTab.library, let wait = model.phoneDrawingWait, wait.visible {
+        .onChange(of: settingsOpen) { _, open in
+            if open, let wait = model.phoneDrawingWait, wait.visible {
                 wait.visible = false
             }
         }
@@ -67,7 +46,7 @@ struct PhoneShellView<Creation: View, Library: View, Settings: View>: View {
             // A page or a window opened while the review closes would be dropped.
             guard let outcome = reviewOutcome else { return }
             reviewOutcome = nil
-            if tab != PhoneShellTab.library { tab = PhoneShellTab.library }
+            if settingsOpen { settingsOpen = false }
             switch outcome {
             case .work(let id): model.phoneWorkToView = id
             case .redraw: model.retryPhoneDrawing()

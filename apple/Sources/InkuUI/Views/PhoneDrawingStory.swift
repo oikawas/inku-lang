@@ -29,14 +29,15 @@ struct PhoneDrawingStory {
         scenes = [.source] + (phrases.isEmpty ? [] : [.phrases]) + [.instructions, .picture]
     }
 
-    init(work: SavedWork, context: SavedAuthoringContext?) {
+    /// Without the records (`context` nil) only the phrases are missing; `fromPhoto` is what the library knows of the work.
+    init(work: SavedWork, context: SavedAuthoringContext?, fromPhoto: Bool = false) {
         words = work.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace)
-        fromPhoto = context?.imageDDL != nil
+        self.fromPhoto = fromPhoto || context?.imageDDL != nil
         let record = context?.descriptionDDL.flatMap { try? ExactJSON(data: $0) } ?? .null
         phrases = Self.phrases(record["composition"]["answer"], in: words)
         instructions = work.ddl ?? ""
         let hasInstructions = !instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        scenes = (words.isEmpty && !fromPhoto ? [] : [.source]) + (phrases.isEmpty ? [] : [.phrases])
+        scenes = (words.isEmpty && !self.fromPhoto ? [] : [.source]) + (phrases.isEmpty ? [] : [.phrases])
             + (hasInstructions ? [.instructions] : []) + [.picture]
     }
 
@@ -204,39 +205,42 @@ private struct PhoneStoryAppear: ViewModifier {
     }
 }
 
-/// ▶: how a saved work was drawn, from its own records. `context` is `AppModel.phoneAssemblyContext`; without it the
-/// scenes it would give are left out. A press goes on at once.
+/// ▶: how a saved work was drawn, from its own records. The first scene needs only the work and shows at once, while
+/// the records are read and the picture is made ready; what the records do not give is left out. A press goes on at once.
 @MainActor
 struct PhoneDrawingReplayView: View {
     let model: AppModel
     let work: SavedWork
-    let context: SavedAuthoringContext?
     let onFinish: () -> Void
 
     @Environment(\.inkuDrawingMotion) private var showDrawingMotion
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
     @State private var scene: PhoneDrawingStory.Scene?
+    @State private var context: SavedAuthoringContext?
     @State private var frame: PhoneDrawingAssembly.Frame?
+    @State private var assembled = false
+    @State private var whole = CanvasPicture()
     @State private var ended = false
 
     private var moving: Bool { showDrawingMotion && !reduceMotion }
 
     var body: some View {
-        let story = PhoneDrawingStory(work: work, context: context)
+        let story = story
         let current = scene ?? story.scenes[0]
         let aspect = work.renderCanvasAspectRatio ?? 1
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height * 0.8)
+            let paper = CGSize(width: max(1, side * min(1, aspect)), height: max(1, side / max(1, aspect)))
             VStack(spacing: 12) {
                 PhoneStorySteps(story: story, scene: current, display: model.display)
                 PhoneStorySceneView(model: model, story: story, scene: current, moving: moving) {
                     ZStack {
-                        ArtworkCanvas(svg: work.svg, renderer: model.displayRenderer, style: .viewer,
-                                      showsZoomControls: false, aspectRatio: work.renderCanvasAspectRatio)
-                            .allowsHitTesting(false)
-                        if let frame { Image(decorative: frame.image, scale: 1).resizable().scaledToFit() }
-                    }.frame(width: max(1, side * min(1, aspect)), height: max(1, side / max(1, aspect)))
+                        if let image = (assembled ? whole.image : nil) ?? frame?.image ?? whole.image {
+                            Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFit()
+                                .accessibilityLabel(model.display.localized("作品"))
+                        }
+                    }.frame(width: paper.width, height: paper.height)
                 }.frame(height: side)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -247,12 +251,16 @@ struct PhoneDrawingReplayView: View {
             .accessibilityHint(model.display.label("押すと絵へ進みます", "Press to go to the picture"))
             .accessibilityAction { finish() }
             .task(id: work.id) {
-                await play(story, pixels: UInt32(max(1, min(CGFloat(PhoneDrawingAssembly.previewPixels), side * scale))))
+                await play(paper: paper, pixels: UInt32(max(1, min(CGFloat(PhoneDrawingAssembly.previewPixels), side * scale))))
             }
         }
         .background { Color.black.ignoresSafeArea() }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+    }
+
+    private var story: PhoneDrawingStory {
+        PhoneDrawingStory(work: work, context: context, fromPhoto: model.imageWorkProvenance[work.id] != nil)
     }
 
     private func finish() {
@@ -261,9 +269,16 @@ struct PhoneDrawingReplayView: View {
         onFinish()
     }
 
-    private func play(_ story: PhoneDrawingStory, pixels: UInt32) async {
+    private func play(paper: CGSize, pixels: UInt32) async {
         let clock = ContinuousClock()
         let work = work
+        let first = story.scenes[0]
+        scene = first
+        var until = clock.now.advanced(by: PhoneDrawingStory.duration(first))
+        async let drawn: Void = whole.load(svg: work.svg, width: UInt32(ceil(paper.width * scale)), height: UInt32(ceil(paper.height * scale)),
+                                           renderer: model.displayRenderer)
+        context = await model.phoneAssemblyContext(work.id)
+        guard !Task.isCancelled else { return }
         var loading: Task<[PhoneDrawingAssembly.Frame], Error>?
         if moving, let context {
             loading = Task.detached(priority: .userInitiated) {
@@ -271,9 +286,13 @@ struct PhoneDrawingReplayView: View {
             }
         }
         defer { loading?.cancel() }
-        for next in story.scenes where next != .picture {
-            scene = next
-            do { try await clock.sleep(for: PhoneDrawingStory.duration(next)) } catch { return }
+        // The records may name an earlier scene than the one already on; the story goes on from that one.
+        for next in story.scenes.drop(while: { $0 != first }) where next != .picture {
+            if next != first {
+                scene = next
+                until = clock.now.advanced(by: PhoneDrawingStory.duration(next))
+            }
+            do { try await clock.sleep(until: until) } catch { return }
         }
         var frames: [PhoneDrawingAssembly.Frame] = []
         if let loading {
@@ -282,6 +301,8 @@ struct PhoneDrawingReplayView: View {
             frames = await PhoneDrawingAssembly.prepare(savedAt: start, now: { clock.now },
                                                         sleep: { try await clock.sleep(until: $0) }) { try await loading.value }
         }
+        // The first frame is a picture already; without frames the instructions stay until there is one.
+        if frames.isEmpty { await drawn }
         guard !Task.isCancelled else { return }
         frame = frames.first
         scene = .picture
@@ -290,7 +311,8 @@ struct PhoneDrawingReplayView: View {
             frame = image
             do { try await clock.sleep(until: start.advanced(by: interval * (index + 1))) } catch { return }
         }
-        frame = nil
+        await drawn
+        assembled = true
         do { try await clock.sleep(for: PhoneDrawingStory.duration(.picture)) } catch { return }
         finish()
     }

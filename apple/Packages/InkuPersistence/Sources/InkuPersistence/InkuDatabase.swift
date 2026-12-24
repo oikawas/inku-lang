@@ -684,6 +684,13 @@ public actor InkuDatabase {
         }
     }
 
+    /// Every work outside the trash, oldest first.
+    public func exportableWorkIDs() throws -> [String] {
+        try queue.read { db in
+            try String.fetchAll(db, sql: "SELECT id FROM history WHERE trashed = 0 AND history_visibility = 'normal' ORDER BY at ASC, id ASC")
+        }
+    }
+
     /// Every edge of a series, oldest first, those of works in the trash included: what has been tried in it. A
     /// permanent deletion empties its edge's metadata, so what that work tried is forgotten.
     public func seriesEdges(key: String) throws -> [LineageEdge] {

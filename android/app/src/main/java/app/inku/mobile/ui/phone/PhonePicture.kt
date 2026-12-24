@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import app.inku.mobile.data.db.HistoryItemEntity
@@ -119,7 +120,14 @@ internal fun phonePictureHeight(width: Float, height: Float, ratio: Float): Floa
 
 /** [viewed] fitted into the place it is given, upright, on black. */
 @Composable
-internal fun PhonePicture(viewed: PhoneViewedWork?, modifier: Modifier = Modifier, zoom: PhoneZoom = PhoneZoom()) {
+internal fun PhonePicture(
+    viewed: PhoneViewedWork?,
+    modifier: Modifier = Modifier,
+    zoom: PhoneZoom = PhoneZoom(),
+    /** The pixels the picture is drawn with. */
+    onSize: (IntSize) -> Unit = {},
+    onStatus: (workId: String, ArtworkPreviewStatus) -> Unit = { _, _ -> },
+) {
     var status by remember(viewed) { mutableStateOf(ArtworkPreviewStatus(loading = true)) }
     BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         val work = viewed?.work
@@ -132,7 +140,7 @@ internal fun PhonePicture(viewed: PhoneViewedWork?, modifier: Modifier = Modifie
             key(work.id) {
                 ArtworkPreview(
                     item = work,
-                    modifier = Modifier.size(width, width / viewed.ratio)
+                    modifier = Modifier.size(width, width / viewed.ratio).onSizeChanged(onSize)
                         .graphicsLayer(scaleX = zoom.scale, scaleY = zoom.scale, translationX = zoom.x, translationY = zoom.y),
                     presentationMode = true,
                     presentationBackground = PhoneWorkTokens.page,
@@ -140,7 +148,10 @@ internal fun PhonePicture(viewed: PhoneViewedWork?, modifier: Modifier = Modifie
                     panX = zoom.x,
                     panY = zoom.y,
                     viewportSize = IntSize(constraints.maxWidth, constraints.maxHeight),
-                    onStatus = { status = it },
+                    onStatus = {
+                        status = it
+                        onStatus(work.id, it)
+                    },
                 )
             }
         }

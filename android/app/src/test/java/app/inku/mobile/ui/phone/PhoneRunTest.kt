@@ -75,7 +75,8 @@ class PhoneRunTest {
         val works = linkedMapOf<String, PaintResult>()
     }
 
-    internal class Phone(val disk: Disk, val scope: CoroutineScope, var model: Model = Model.Draws, refiner: PhoneRefiner? = null) : PhoneRunner, PhoneHost {
+    internal class Phone(val disk: Disk, val scope: CoroutineScope, var model: Model = Model.Draws, refiner: PhoneRefiner? = null,
+        grabs: PhoneGrabStore = NoPhoneGrabStore) : PhoneRunner, PhoneHost {
         val ui = MutableStateFlow(readyState())
         val asked = mutableListOf<String>()
         val drawn = mutableListOf<PaintRequest>()
@@ -202,7 +203,7 @@ class PhoneRunTest {
         override fun leaveExhibit() = Unit
 
         val session = PhoneSession(scope, repository(), Application(), ui, MutableStateFlow(emptyList()), MutableStateFlow(emptyList()), this, this,
-            refiner ?: RepositoryPhoneRefiner(repository()))
+            refiner ?: RepositoryPhoneRefiner(repository()), grabs)
 
         /** What the start of the app finds waiting, by the rule of `restoreActivePipeline`. */
         suspend fun start() {

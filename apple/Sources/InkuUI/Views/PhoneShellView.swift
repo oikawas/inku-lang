@@ -93,6 +93,13 @@ struct PhoneBackEdge: View {
     }
 }
 
+extension View {
+    /// The swipe back of a page that draws its own bar. It starts below the bar, whose back button it would cover in part.
+    func phoneBackEdge(_ action: @escaping () -> Void) -> some View {
+        overlay(alignment: .leading) { PhoneBackEdge(action: action).padding(.top, 56) }
+    }
+}
+
 /// The band under the iPhone's screens: what is being drawn, what was drawn, and what waits for the author.
 @MainActor
 struct PhoneRunBandView: View {

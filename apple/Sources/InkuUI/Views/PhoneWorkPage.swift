@@ -46,12 +46,13 @@ struct PhoneWorkPage: View {
             case nil: EmptyView()
             }
         }
+        .phoneBackEdge(goBack)
         .foregroundStyle(.white)
         .phoneReadingPage(display)
         .environment(\.colorScheme, .dark)
         .inkuPhoneTabBarHidden()
         .inkuAllowsLandscape()
-        .accessibilityAction(.escape) { if cover == nil { onBack() } else { cover = nil } }
+        .accessibilityAction(.escape, goBack)
         .onChange(of: work.id) { _, _ in cover = nil }
         .task(id: work.id) { await model.loadWorkActionState(work) }
         .task(id: work.id) {
@@ -60,6 +61,9 @@ struct PhoneWorkPage: View {
             if !Task.isCancelled { diagnostics = (id, raw) }
         }
     }
+
+    /// ▶ and the exhibit close first; the page stays under them.
+    private func goBack() { if cover == nil { onBack() } else { cover = nil } }
 
     private var page: some View {
         GeometryReader { geometry in

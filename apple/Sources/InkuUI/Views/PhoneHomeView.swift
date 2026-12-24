@@ -21,12 +21,9 @@ struct PhoneHomeView: View {
     let writingLocked: Bool
     let runStatus: String
     let savedWork: SavedWork?
-    let refinementResult: SavedWork?
     let scrollToTopRevision: Int
     let onCamera: () -> Void
     let onSettings: (SettingsSection?) -> Void
-    let onWorkAction: (SavedWork, String) -> Void
-    let onLineageExport: (LineageExportRequest) -> Void
 
     @State private var path = PhoneRoutePath()
     @State private var order: PhoneViewingOrder?
@@ -58,8 +55,6 @@ struct PhoneHomeView: View {
                 .navigationDestination(for: PhoneRoute.self) { route in
                     destination(route)
                         .navigationBarBackButtonHidden(true).inkuHidesNavigationBar()
-                        // Below the page's own back button, which it would cover in part.
-                        .overlay(alignment: .leading) { PhoneBackEdge { close(route) }.padding(.top, 56) }
                 }
         }
         .inkuPhoneFrontText(true, textScale: display.preferences.textScale)
@@ -84,10 +79,6 @@ struct PhoneHomeView: View {
                 guard let entry = try? await library.viewingEntry(workID: savedWork.id) else { return }
                 order?.insertFirst(entry, select: false)
             }
-        }
-        .onChange(of: refinementResult?.id) { _, _ in
-            guard let refinementResult else { return }
-            Task { await show(refinementResult) }
         }
         .onChange(of: ready ? model.phoneWorkToView : nil, initial: true) { _, id in if let id { view(id) } }
         .onChange(of: model.restorationRevision) { _, _ in
@@ -279,14 +270,16 @@ struct PhoneHomeView: View {
 
     @ViewBuilder private func destination(_ route: PhoneRoute) -> some View {
         switch route {
+        // The work's own page has its own edge: while ▶ or the exhibit is over it, a swipe closes only that.
         case .work: workPage.background { Color.black.ignoresSafeArea() }.inkuAllowsLandscape()
         case .instructions(let section):
             if let work = preview.work {
                 PhoneInstructionsView(model: model, work: work, section: section, onSaijiki: { path.open(.saijiki) },
                                       onClose: { close(route) })
+                    .phoneBackEdge { close(route) }
             }
-        case .series(_, let workID): seriesPage(workID, onBack: { close(route) })
-        case .saijiki: SaijikiView(model: model, onPhoneClose: { close(route) })
+        case .series(let key, let workID): seriesPage(key, workID, onBack: { close(route) }).phoneBackEdge { close(route) }
+        case .saijiki: SaijikiView(model: model, onPhoneClose: { close(route) }).phoneBackEdge { close(route) }
         }
     }
 
@@ -318,6 +311,7 @@ struct PhoneHomeView: View {
                 }
             })
             .id(ObjectIdentifier(wait))
+            .phoneBackEdge { close(.work) }
         } else if let work = preview.work, !work.svg.isEmpty {
             PhoneWorkPage(model: model, work: work, runStatus: runStatus,
                           handoffPicture: handoff.flatMap { $0.workID == work.id ? $0.picture : nil },
@@ -338,20 +332,15 @@ struct PhoneHomeView: View {
                 }
                 Spacer()
             }.frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white)
+                .phoneBackEdge { close(.work) }
         }
     }
 
-    @ViewBuilder private func seriesPage(_ workID: String, onBack: @escaping () -> Void) -> some View {
+    private func seriesPage(_ key: String, _ workID: String, onBack: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
-            PhoneReadingBar(title: display.localized("推敲"), display: display, onClose: onBack) { EmptyView() }
-            if let work = library.works.first(where: { $0.id == workID }) ?? preview.work {
-                LineageView(model: model, onWorkAction: onWorkAction, onExport: onLineageExport, initialWork: work,
-                            writingLocked: writingLocked, onBrowseWork: openFromSeries, onOpenInCanvas: openFromSeries)
-            }
+            PhoneSeriesView(model: model, seriesKey: key, currentWorkID: workID, onOpen: openFromSeries, onClose: onBack)
             PhoneRunBandView(model: model, status: runStatus, onOpen: openBand)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(InkuColor.bg)
     }
 
     private func openSeries(of work: SavedWork) {
@@ -363,8 +352,8 @@ struct PhoneHomeView: View {
     }
 
     private func openFromSeries(_ work: SavedWork) {
-        guard !work.trashed else { return }
-        Task { await show(work) }
+        // A tile's work comes without its picture; read here, the page opens with it.
+        Task { await show((try? await library.fullWork(id: work.id)) ?? work) }
     }
 
     // MARK: The work on view
@@ -382,7 +371,7 @@ struct PhoneHomeView: View {
         path.showWork()
     }
 
-    /// A finished drawing, a refinement or a work of a series; the order it was opened from stays.
+    /// A finished drawing or a work of a series; the order it was opened from stays.
     private func show(_ work: SavedWork) async {
         let entry = (try? await library.viewingEntry(workID: work.id)) ?? .init(series: work.id, workID: work.id)
         if order == nil || preview.work == nil { startOrder(at: entry) }
@@ -447,11 +436,14 @@ struct PhoneHomeView: View {
 
     /// The work on view went to the trash from its series: the newest one left there takes its place, or the next series.
     private func leaveTrashedWork() {
-        guard let work = preview.work, let series = order?.entries.first(where: { $0.workID == work.id })?.series else { close(.work); return }
+        guard let work = preview.work else { return }
         Task {
+            // The order may name a newer work of the series than the one on view.
+            guard let series = try? await library.viewingEntry(workID: work.id).series else { return }
             let left = try? await model.auxiliaryDatabase().seriesWorkIDs(key: series).last
             guard preview.work?.id == work.id else { return }
-            if let left { order?.insertFirst(.init(series: series, workID: left), select: true) } else { order?.remove(work.id) }
+            if let left { order?.insertFirst(.init(series: series, workID: left), select: true) }
+            else if let listed = order?.entries.first(where: { $0.series == series }) { order?.remove(listed.workID) }
             await showOrdered()
         }
     }

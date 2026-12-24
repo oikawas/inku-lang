@@ -36,7 +36,6 @@ import SwiftUI
                     }
                 }
             HStack {
-                DescriptionMeterView(model: model, text: model.phoneDrawText)
                 Spacer()
                 Button(action: onDraw) {
                     Text(display.localized("描く")).modifier(PhoneMainButtonLabel(height: 52, padding: 38))

@@ -293,6 +293,7 @@ fn walk(start: &str, nodes: &[Node]) -> Value {
     }
     let mut seen = HashSet::new();
     let mut places: BTreeMap<i128, (Value, String)> = BTreeMap::new();
+    let mut moved_away: HashSet<i128> = HashSet::new();
     let mut current = start;
     let mut via: Vec<&str> = Vec::new();
     while seen.insert(current) {
@@ -336,17 +337,26 @@ fn walk(start: &str, nodes: &[Node]) -> Value {
             }
         }
         if kind == "layout_change" {
+            let thing_of = |number: &Value| {
+                number
+                    .as_i64()
+                    .map(i128::from)
+                    .or_else(|| number.as_u64().map(i128::from))
+                    .or_else(|| number.as_bool().map(i128::from))
+            };
             let place = &child.metadata["place"];
             let number = &place["thing"];
-            let thing = number
-                .as_i64()
-                .map(i128::from)
-                .or_else(|| number.as_u64().map(i128::from))
-                .or_else(|| number.as_bool().map(i128::from));
-            if let (Some(thing), Some(at)) = (thing, place["at"].as_str()) {
+            if let (Some(thing), Some(at)) = (thing_of(number), place["at"].as_str())
+                && !moved_away.contains(&thing)
+            {
                 places
                     .entry(thing)
                     .or_insert_with(|| (number.clone(), at.to_owned()));
+            }
+            // A thing moved by hand since is no longer at an older place.
+            for step in child.metadata["moves"].as_array().into_iter().flatten() {
+                let things = step["things"].as_array().into_iter().flatten();
+                moved_away.extend(things.filter_map(thing_of));
             }
         }
         via.push(kind);
@@ -527,6 +537,35 @@ fn declared_ratio(source: &str, language: inku_ddl::ResolvedInstructionLanguage)
         }
         None => json!({"declared": null}),
     }
+}
+
+#[test]
+fn a_place_older_than_a_move_by_hand_is_not_inherited() {
+    let node = |id: &str, parent: Option<&str>, metadata: Value, composition: Value| {
+        serde_json::from_value::<Node>(json!({"node_id": id, "history_id": id, "readable": true,
+            "edge_readable": true, "parent_node_id": parent,
+            "derivation_kind": parent.map(|_| "layout_change"), "metadata": metadata,
+            "composition": composition}))
+        .unwrap()
+    };
+    let place = |thing: u64, at: &str| json!({"place": {"thing": thing, "at": at}});
+    let nodes = [
+        node("a", None, Value::Null, json!({"answer": {"things": []}})),
+        node("b", Some("a"), place(1, "center"), Value::Null),
+        node("c", Some("b"), place(2, "third_left"), Value::Null),
+        node(
+            "d",
+            Some("c"),
+            json!({"moves": [{"titles": ["x"], "things": [1], "dx": 0.1, "dy": 0.0}]}),
+            Value::Null,
+        ),
+        node("e", Some("d"), place(1, "third_top"), Value::Null),
+    ];
+    let left = json!({"thing": 2, "at": "third_left"});
+    let places = |start| walk(start, &nodes)["places"].clone();
+    assert_eq!(places("c"), json!([{"thing": 1, "at": "center"}, left]));
+    assert_eq!(places("d"), json!([left]));
+    assert_eq!(places("e"), json!([{"thing": 1, "at": "third_top"}, left]));
 }
 
 #[test]

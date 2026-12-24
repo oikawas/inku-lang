@@ -135,3 +135,44 @@ test('the strip carries its own filter, counts as filtered, and does not seed th
 	assert.equal(state.modelFilter, null);
 	assert.equal(state.filtered, false);
 });
+
+test('"Clear filters" removes every condition and the search in one request, in the strip and in the library apart', async () => {
+	const calls: string[] = [];
+	const state = new HistoryBrowsingState({
+		apiFetch: async (requestPath) => {
+			calls.push(requestPath);
+			return json({ items: works(1), total: 1, offset: 0 });
+		},
+		signedIn: () => true, drawing: () => false, visible: () => true, navigationLocked: () => false,
+		currentHistoryId: () => null, currentItem: () => null, managerPageSize: () => 5, now: () => 10_000,
+		onFiltersCleared: () => {},
+	});
+	const narrowed = (request: string) => ['model', 'q', 'starred', 'for_revision', 'instruction_lang'].filter((key) => paramsOf(request).get(key));
+	state.setModelFilter({ label: 'Claude B', models: ['claude-b'], unrecorded: false });
+	state.search = '月';
+	state.manager.openWith([], 0, 0, null as unknown as string);
+	await settle();
+	state.manager.setModelFilter({ label: 'Claude A', models: ['claude-a'], unrecorded: false });
+	state.manager.setInstructionLang('ja');
+	state.manager.search = '花';
+	await settle();
+	let before = calls.length;
+	state.clearConditions();
+	await settle();
+	assert.equal(calls.length, before + 1, 'one request');
+	assert.deepEqual(narrowed(calls.at(-1)!), []);
+	assert.deepEqual([state.filtered, state.search], [false, '']);
+	assert.equal(state.manager.search, '花', 'the library keeps its own conditions');
+	assert.equal(state.manager.modelFilter?.label, 'Claude A');
+	before = calls.length;
+	state.manager.clearFilters();
+	await settle();
+	assert.equal(calls.length, before + 1, 'one request');
+	assert.deepEqual(narrowed(calls.at(-1)!), []);
+	assert.deepEqual([state.manager.search, state.manager.modelFilter, state.manager.instructionLang], ['', null, null]);
+	before = calls.length;
+	state.manager.clearFilters();
+	state.clearConditions();
+	await settle();
+	assert.equal(calls.length, before, 'nothing to clear asks for nothing');
+});

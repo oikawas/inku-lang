@@ -27,7 +27,7 @@
 	import type { LineageGraph, LineageNode } from '$lib/features/history/types';
 	import type { HistoryMutations } from '$lib/features/history/mutations';
 	import { normalizeSketchState, sketchModeOf, sketchStateNote, sketchStateShort, type SketchMode } from '$lib/sketch';
-	import { catalogModeText, drawOptionRows, stripOptionText, INPUT_PANEL_ORDER } from '$lib/features/draw-options';
+	import { catalogModeText, drawOptionRows, stripCatalogMode, stripOptionText, INPUT_PANEL_ORDER } from '$lib/features/draw-options';
 	import type { LineageBrowsingState } from '$lib/features/history/lineage-state.svelte';
 	import type LineagePanelComponent from './LineagePanel.svelte';
 	import type { Confirmation } from '$lib/confirmation';
@@ -785,7 +785,8 @@
 								</strong>
 							{:else if option.key === 'catalog' && stripOptions?.catalog}
 								{@const catalog = stripOptions.catalog}
-								<strong title={statusCatalogName}>{catalog.id ? statusCatalogName : t().drawOptionsUnavailable} ({catalogModeText(catalog, t())})</strong>
+								{@const name = catalog.id ? statusCatalogName : t().drawOptionsUnavailable}
+								<strong title={`${name} (${catalogModeText(catalog, t())})`}>{name} ({stripCatalogMode(catalog, t())})</strong>
 							{:else if option.key === 'canvas_aspect' && stripOptions?.canvas_aspect}
 								<strong title={statusCanvasName}>{statusCanvasName}</strong>
 							{:else if option.key === 'sketch' && stripOptions?.sketch}
@@ -1204,7 +1205,7 @@
 	.render-meta-fields {
 		display: flex;
 		flex-wrap: wrap;
-		column-gap: 14px;
+		column-gap: 12px;
 		row-gap: 1px;
 		flex: 1 1 0;
 		min-width: 0;

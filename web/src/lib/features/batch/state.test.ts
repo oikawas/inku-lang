@@ -961,3 +961,14 @@ test('a leased run reads the batch record once when it ends (11-28 review E6)', 
 	});
 	assert.equal(reads, 1);
 });
+
+test('the batch text counts as unsaved only when it is neither a past batch nor a run\'s text', () => {
+	const { state } = makeState();
+	assert.equal(state.unsavedInput, null, 'an empty box');
+	state.input = '月\n舟';
+	assert.equal(state.unsavedInput, '月\n舟');
+	state.promptHistory = ['月\n舟'];
+	assert.equal(state.unsavedInput, null, 'it can be picked again');
+	state.input = ' 月\r\n舟 \n';
+	assert.equal(state.unsavedInput, null, 'spaces and line breaks aside');
+});

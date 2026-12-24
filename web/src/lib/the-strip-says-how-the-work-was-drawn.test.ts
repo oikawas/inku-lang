@@ -170,7 +170,7 @@ test('a strip value reads alone, and the records elsewhere keep On and Off (2026
 	// The option lifts the stroke limit: on means there is none.
 	assert.deepEqual(texts(on, ja), ['構図あり', '制限なし', '位置は言葉と数']);
 	assert.deepEqual(texts(off, ja), ['構図なし', '制限あり', '位置は数だけ']);
-	assert.deepEqual(texts(on, en), ['With composition', 'No stroke limit', 'Placed by words and coordinates']);
+	assert.deepEqual(texts(on, en), ['With composition', 'No stroke limit', 'Placed in words']);
 	// Unrecorded stays the row's own N/A, whatever the option.
 	for (const key of INPUT_PANEL_ORDER) assert.equal(stripOptionText(key, null, ja), null, key);
 	assert.equal(drawOptionRows(off, ja, { order: ['wild'] })[0].text, ja.drawDefaultsOff);

@@ -23,7 +23,7 @@
 	import { modelShortName } from '$lib/models';
 	import LibraryModelFilterSelect from '$lib/components/LibraryModelFilterSelect.svelte';
 	import type { LibraryModelFilter } from '$lib/features/library/model-filter';
-	import { appendHistoryFilters, historyFiltersKey, type HistoryFilters } from '$lib/features/library/history-filters';
+	import { appendHistoryFilters, historyFiltered, historyFiltersKey, type HistoryFilters } from '$lib/features/library/history-filters';
 	import { formatHistoryMinute, historyListDescription } from '$lib/historyManagerPresentation';
 	import { historyGridPageSize } from '$lib/historyManagerSizing';
 	import { getCanvasAspectOption } from '$lib/plugins/system/canvas-aspect';
@@ -108,6 +108,8 @@
 		onSetForShareOnly: (value: boolean) => void;
 		onSetModelFilter?: (value: LibraryModelFilter | null) => void;
 		onSetInstructionLang?: (value: 'ja' | 'en' | null) => void;
+		/** Turns every filter off and empties the search. */
+		onClearFilters: () => void;
 		onToggleForRevision: (item: HistoryItem, event?: Event) => void | Promise<void>;
 		onSelectAll: () => void;
 		onClearSelection: () => void;
@@ -187,6 +189,7 @@
 		onSetForShareOnly,
 		onSetModelFilter = () => {},
 		onSetInstructionLang = () => {},
+		onClearFilters,
 		onToggleForRevision,
 		onSelectAll,
 		onClearSelection,
@@ -451,6 +454,7 @@
 		modelFilter: historyManagerModelFilter,
 		instructionLang: historyManagerInstructionLang,
 	});
+	const conditioned = $derived(historyFiltered(historyManagerFilters) || !!trimBatchWhitespace(historySearch));
 	const groupsRoute = $derived(byDescription ? '/api/history/description-groups' : '/api/history/lineage-groups');
 	// The description of the displayed work is whichever group holds it once loaded.
 	function isCurrentGroup(group: LineageHistoryGroup): boolean {
@@ -962,39 +966,36 @@
 	{/if}
 {/snippet}
 
+{#snippet noMatch()}
+	<div class="history-no-match">
+		<p>{t().historyNoMatch}</p>
+		<button class="ghost-btn" type="button" onclick={onClearFilters}>{t().historyClearConditions}</button>
+	</div>
+{/snippet}
+
 <section class="history-library" class:library-hidden={!active} aria-label={t().historyLibraryTitle} aria-hidden={!active} inert={!active} tabindex="-1">
-	<div class="modal-head">
+	<div class="history-bars">
+	<div class="modal-head" class:with-order={byDescription}>
 		<div class="history-head-left">
 			<div class="catalog-modal-title">{t().historyLibraryTitle}</div>
 			<WorkPackImport disabled={workPackImportDisabled} {apiFetch} {describeApiError} onImported={onWorkPackImported} />
 			<div class="history-control-group">
-				<span>{t().historyDisplayFormat}</span>
-				<div class="library-segments history-mode-tabs" role="group" aria-label={t().historyDisplayFormat}>
-				<Tooltip placement="bottom-right" text={t().tooltipHistoryThumbsTab}>
-					<button type="button" class:selected={historyManagerTab === 'thumbs'} aria-pressed={historyManagerTab === 'thumbs'} onclick={() => selectHistoryManagerTab('thumbs')}><InkuIcon name="lib-thumbs" />{t().historyThumbsTab}</button>
-				</Tooltip>
-				<Tooltip placement="bottom-right" text={t().tooltipHistoryListTab}>
-					<button type="button" class:selected={historyManagerTab === 'list'} aria-pressed={historyManagerTab === 'list'} onclick={() => selectHistoryManagerTab('list')}><InkuIcon name="lib-list" />{t().historyListTab}</button>
-				</Tooltip>
-				</div>
-			</div>
-			<div class="history-control-group">
-				<span>{t().historyGrouping}</span>
+				<span class="bar-label">{t().historyGrouping}</span>
 				<div class="library-segments history-group-tabs" role="group" aria-label={t().historyGrouping}>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryChronological}>
-					<button type="button" class:selected={historyDisplayMode === 'chronological'} aria-pressed={historyDisplayMode === 'chronological'} onclick={() => setHistoryDisplayMode('chronological')}><InkuIcon name="lib-chronological" />{t().historyChronologicalMode}</button>
+					<button type="button" class:selected={historyDisplayMode === 'chronological'} aria-pressed={historyDisplayMode === 'chronological'} onclick={() => setHistoryDisplayMode('chronological')} aria-label={t().historyChronologicalMode}><InkuIcon name="lib-chronological" /><span class="bar-mode">{t().historyChronologicalMode}</span></button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryLineageGrouped}>
-					<button type="button" class:selected={historyDisplayMode === 'lineage'} aria-pressed={historyDisplayMode === 'lineage'} onclick={() => setHistoryDisplayMode('lineage')}><InkuIcon name="btn-lineage-vertical" />{t().historyLineageMode}</button>
+					<button type="button" class:selected={historyDisplayMode === 'lineage'} aria-pressed={historyDisplayMode === 'lineage'} onclick={() => setHistoryDisplayMode('lineage')} aria-label={t().historyLineageMode}><InkuIcon name="btn-lineage-vertical" /><span class="bar-mode">{t().historyLineageMode}</span></button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryDescriptionGrouped}>
-					<button type="button" class:selected={historyDisplayMode === 'description'} aria-pressed={historyDisplayMode === 'description'} onclick={() => setHistoryDisplayMode('description')}><InkuIcon name="tab-describe" />{t().historyDescriptionMode}</button>
+					<button type="button" class:selected={historyDisplayMode === 'description'} aria-pressed={historyDisplayMode === 'description'} onclick={() => setHistoryDisplayMode('description')} aria-label={t().historyDescriptionMode}><InkuIcon name="tab-describe" /><span class="bar-mode">{t().historyDescriptionMode}</span></button>
 				</Tooltip>
 				</div>
 			</div>
 			{#if byDescription}
 				<div class="history-control-group">
-					<span>{t().historyDescriptionOrder}</span>
+					<span class="bar-label">{t().historyDescriptionOrder}</span>
 					<div class="library-segments history-group-tabs" role="group" aria-label={t().historyDescriptionOrder}>
 					<Tooltip placement="bottom-right" text={t().tooltipHistoryOrderComposition}>
 						<button type="button" class:selected={descriptionOrder === 'composition'} aria-pressed={descriptionOrder === 'composition'} onclick={() => onDescriptionOrderChange('composition')}>{t().historyOrderComposition}</button>
@@ -1008,15 +1009,26 @@
 					</div>
 				</div>
 			{/if}
-			<span class="history-manager-count">
+			<div class="history-control-group">
+				<span class="bar-label">{t().historyDisplayFormat}</span>
+				<div class="library-segments history-mode-tabs" role="group" aria-label={t().historyDisplayFormat}>
+				<Tooltip placement="bottom-right" text={t().tooltipHistoryThumbsTab}>
+					<button type="button" class:selected={historyManagerTab === 'thumbs'} aria-pressed={historyManagerTab === 'thumbs'} onclick={() => selectHistoryManagerTab('thumbs')} aria-label={t().historyThumbsTab}><InkuIcon name="lib-thumbs" /><span class="bar-word">{t().historyThumbsTab}</span></button>
+				</Tooltip>
+				<Tooltip placement="bottom-right" text={t().tooltipHistoryListTab}>
+					<button type="button" class:selected={historyManagerTab === 'list'} aria-pressed={historyManagerTab === 'list'} onclick={() => selectHistoryManagerTab('list')} aria-label={t().historyListTab}><InkuIcon name="lib-list" /><span class="bar-word">{t().historyListTab}</span></button>
+				</Tooltip>
+				</div>
+			</div>
+			<span class="history-manager-count" title={!lineageThumbsMode ? undefined : byDescription ? t().historyDescriptionGroupsDerivedOnly : t().historyLineageGroupsDerivedOnly}>
 				{#if byDescription}
 					{groupDigits(lineageGroupTotal)} {t().historyDescriptionGroups}
-					{#if lineageThumbsMode}{t().historyDescriptionGroupsDerivedOnly}{/if}
+					{#if lineageThumbsMode}<span class="bar-note">{t().historyDescriptionGroupsDerivedOnly}</span>{/if}
 				{:else if historyDisplayMode === 'lineage'}
 					{groupDigits(lineageGroupTotal)} {t().historyLineageGroups}
 					<!-- The thumbnail tab lists only lineages that have a derivation
 					     (min_items=2); without saying so, every single work seemed gone. -->
-					{#if lineageThumbsMode}{t().historyLineageGroupsDerivedOnly}{/if}
+					{#if lineageThumbsMode}<span class="bar-note">{t().historyLineageGroupsDerivedOnly}</span>{/if}
 				{:else if managedHistoryTotal === 0}
 					0 / 0
 				{:else}
@@ -1029,7 +1041,7 @@
 				<!-- A search left in the box from an earlier visit narrowed the library
 				     with nothing to say so; the author placed this left of 最新 (2026-10-27). -->
 				{#if trimBatchWhitespace(historySearch)}
-					<button class="history-search-active" type="button" title={t().historySearchClear}
+					<button class="history-search-active" type="button" title={`${t().historySearchActive(trimBatchWhitespace(historySearch))} — ${t().historySearchClear}`}
 						onclick={() => { historySearch = ''; }}>{t().historySearchActive(trimBatchWhitespace(historySearch))} ×</button>
 				{/if}
 				{#if groupedDisplayMode(historyDisplayMode)}
@@ -1037,11 +1049,11 @@
 						<button class="ghost-btn history-latest-btn" onclick={latestLineagePage} disabled={(lineageGroupPage <= 0 && lineageStartOffset === 0) || lineageGroupLoading}>{t().historyLatest}</button>
 					</Tooltip>
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryNewerPage}>
-						<button class="ghost-btn has-icon history-nav-btn" onclick={() => setLineageGroupPage(lineageGroupPage - 1)} disabled={(lineageGroupPage <= 0 && lineageStartOffset === 0) || lineageGroupLoading}><InkuIcon name="nav-arrow-left" />{t().historyNewer}</button>
+						<button class="ghost-btn has-icon history-nav-btn" aria-label={t().historyNewer} onclick={() => setLineageGroupPage(lineageGroupPage - 1)} disabled={(lineageGroupPage <= 0 && lineageStartOffset === 0) || lineageGroupLoading}><InkuIcon name="nav-arrow-left" /><span class="bar-word">{t().historyNewer}</span></button>
 					</Tooltip>
 					{#if lineageGroupLoading}<span>{t().historyLoading}</span>{:else}<LibraryPageInput current={lineagePosition.current} total={lineagePosition.total} onJump={(page) => setLineageGroupPage(libraryRelativePage(page, lineageStartOffset, lineageGroupPageSize, lineageGroupTotal))} />{/if}
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryOlderPage}>
-						<button class="ghost-btn has-icon history-nav-btn" onclick={() => setLineageGroupPage(lineageGroupPage + 1)} disabled={lineageGroupPage >= lineageGroupTotalPages - 1 || lineageGroupLoading}>{t().historyOlder}<InkuIcon name="nav-arrow-right" /></button>
+						<button class="ghost-btn has-icon history-nav-btn" aria-label={t().historyOlder} onclick={() => setLineageGroupPage(lineageGroupPage + 1)} disabled={lineageGroupPage >= lineageGroupTotalPages - 1 || lineageGroupLoading}><span class="bar-word">{t().historyOlder}</span><InkuIcon name="nav-arrow-right" /></button>
 					</Tooltip>
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryOldestPage}>
 						<button class="ghost-btn history-latest-btn" onclick={() => setLineageGroupPage(lineageGroupTotalPages - 1)} disabled={lineageGroupPage >= lineageGroupTotalPages - 1 || lineageGroupLoading}>{t().historyOldest}</button>
@@ -1051,11 +1063,11 @@
 						<button class="ghost-btn history-latest-btn" onclick={onSetLatestPage} disabled={(historyManagerPage <= 0 && !historyManagerAnchored) || historyManagerLoading}>{t().historyLatest}</button>
 					</Tooltip>
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryNewerPage}>
-						<button class="ghost-btn has-icon history-nav-btn" onclick={() => onSetPage(historyManagerPage - 1)} disabled={historyManagerOffset === 0 || historyManagerLoading}><InkuIcon name="nav-arrow-left" />{t().historyNewer}</button>
+						<button class="ghost-btn has-icon history-nav-btn" aria-label={t().historyNewer} onclick={() => onSetPage(historyManagerPage - 1)} disabled={historyManagerOffset === 0 || historyManagerLoading}><InkuIcon name="nav-arrow-left" /><span class="bar-word">{t().historyNewer}</span></button>
 					</Tooltip>
 					{#if historyManagerLoading}<span>{t().historyLoading}</span>{:else}<LibraryPageInput current={managerPosition.current} total={managerPosition.total} onJump={(page) => onSetPage(libraryRelativePage(page, historyManagerStartOffset, historyManagerPageSize, managedHistoryTotal))} />{/if}
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryOlderPage}>
-						<button class="ghost-btn has-icon history-nav-btn" onclick={() => onSetPage(historyManagerPage + 1)} disabled={historyManagerPage >= historyManagerTotalPages - 1 || historyManagerLoading}>{t().historyOlder}<InkuIcon name="nav-arrow-right" /></button>
+						<button class="ghost-btn has-icon history-nav-btn" aria-label={t().historyOlder} onclick={() => onSetPage(historyManagerPage + 1)} disabled={historyManagerPage >= historyManagerTotalPages - 1 || historyManagerLoading}><span class="bar-word">{t().historyOlder}</span><InkuIcon name="nav-arrow-right" /></button>
 					</Tooltip>
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryOldestPage}>
 						<button class="ghost-btn history-latest-btn" onclick={onSetFirstPage} disabled={historyManagerPage >= historyManagerTotalPages - 1 || historyManagerLoading}>{t().historyOldest}</button>
@@ -1068,96 +1080,6 @@
 		</div>
 	</div>
 	<div class="history-tools">
-		<div class="history-tool-group">
-			<Tooltip placement="bottom-right" text={t().tooltipHistorySelectAll}>
-				<button class="ghost-btn has-icon" onclick={selectAllVisible}><InkuIcon name="btn-select-all" />{t().historySelectAll}</button>
-			</Tooltip>
-			<Tooltip placement="bottom-right" text={t().tooltipHistoryClearSelection}>
-				<button class="ghost-btn" onclick={onClearSelection} disabled={selectedHistoryIds.length === 0}>{t().historyClearSelection}</button>
-			</Tooltip>
-			<div class="history-filter-group" role="group" aria-label={t().historyFilterLabel}>
-				<span class="history-filter-label">{t().historyFilterLabel}</span>
-				<Tooltip placement="bottom-right" text={t().tooltipHistoryStarredOnly}>
-					<button
-						class="ghost-btn history-filter-btn"
-						class:ghost-active={historyManagerStarredOnly}
-						aria-pressed={historyManagerStarredOnly}
-						onclick={() => onSetStarredOnly(!historyManagerStarredOnly)}
-					><InkuIcon name={historyManagerStarredOnly ? 'btn-star-filled' : 'btn-star'} />{t().historyStarredOnly}</button>
-				</Tooltip>
-				<Tooltip placement="bottom-right" text={t().tooltipHistoryForRevisionOnly}>
-					<button
-						class="ghost-btn history-filter-btn"
-						class:ghost-active={historyManagerForRevisionOnly}
-						aria-pressed={historyManagerForRevisionOnly}
-						onclick={() => onSetForRevisionOnly(!historyManagerForRevisionOnly)}
-					><InkuIcon name="btn-refine" />{t().historyForRevisionOnly}</button>
-				</Tooltip>
-				{#if !singleUserMode}
-				<Tooltip placement="bottom-right" text={t().tooltipHistoryForShareOnly}>
-					<button
-						class="ghost-btn history-filter-btn"
-						class:ghost-active={historyManagerForShareOnly}
-						aria-pressed={historyManagerForShareOnly}
-						onclick={() => onSetForShareOnly(!historyManagerForShareOnly)}
-					><InkuIcon name="btn-share" />{t().historyForShareOnly}</button>
-				</Tooltip>
-				{/if}
-				<Tooltip placement="bottom-right" wide text={t().tooltipHistoryModelFilter}>
-					<LibraryModelFilterSelect value={historyManagerModelFilter} {apiFetch} onChange={onSetModelFilter} />
-				</Tooltip>
-				<div class="history-language-filter" role="group" aria-label={t().historyDescriptionLanguage}>
-					<span class="history-filter-label">{t().historyDescriptionLanguage}</span>
-					{#each [{ value: null, label: t().historyLanguageAll }, { value: 'ja', label: t().historyLanguageJapanese }, { value: 'en', label: t().historyLanguageEnglish }] as option}
-						<button class="ghost-btn history-filter-btn" class:ghost-active={historyManagerInstructionLang === option.value}
-							aria-pressed={historyManagerInstructionLang === option.value}
-							onclick={() => onSetInstructionLang(option.value as 'ja' | 'en' | null)}>{option.label}</button>
-					{/each}
-				</div>
-			</div>
-			<Tooltip placement="bottom-right" text={t().tooltipHistoryTrashView}>
-				<button
-					class="ghost-btn"
-					class:ghost-active={historyManagerView === 'trash'}
-					onclick={() => onSetView(historyManagerView === 'trash' ? 'active' : 'trash')}
-				>{t().historyTrashButton(trashTotal)}</button>
-			</Tooltip>
-			{#if historyManagerView === 'active'}
-				<Tooltip placement="bottom-right" text={t().tooltipHistoryMoveToTrash}>
-				<button
-					class="ghost-btn bulk-trash"
-					type="button"
-					onclick={() => onAskTrash(selectedHistoryIds)}
-					disabled={selectedHistoryIds.length === 0}
-					aria-label={t().historyMoveToTrash}
-				>
-					<InkuIcon name="btn-delete-all" />
-					{#if selectedHistoryIds.length > 0}<span>{selectedHistoryIds.length}</span>{/if}
-				</button>
-				</Tooltip>
-			{:else}
-				<Tooltip placement="bottom-right" text={t().tooltipHistoryRestoreSelected}>
-					<button class="ghost-btn" onclick={() => onRestore(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}>{t().historyRestoreSelected}</button>
-				</Tooltip>
-				<Tooltip placement="bottom-right" text={t().tooltipHistoryPermanentDelete}>
-					<button class="danger-btn has-icon" onclick={() => onAskPermanentDelete(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}><InkuIcon name="btn-delete-all" />{t().historyPermanentDelete}</button>
-				</Tooltip>
-			{/if}
-			{#if historyManagerView === 'active'}
-				<SavedWorkExportMenu
-					scope={checkedExportScope}
-					animationSettings={animationExportSettings}
-					{pngTemplates}
-					onDownloadSVG={onDownloadSavedWorkSVG}
-					onDownloadPNG={onDownloadSavedWorkPNG}
-					onDownloadCard={onDownloadSavedWorkCard}
-					onDownloadDdl={onDownloadSavedWorkDdl}
-					onDownloadAnimation={onDownloadSavedWorkAnimation}
-					onDownloadContactSheet={onDownloadSavedWorkContactSheet}
-					onValidateSnapshot={onValidateSavedWorkExport}
-				/>
-			{/if}
-		</div>
 		<!-- Drawn like the history strip's search, which searches differently. -->
 		<div class="history-search" role="search" aria-label={t().historySearchLabel}>
 			<div class="history-search-input" class:searching={!!trimBatchWhitespace(historySearch)}>
@@ -1175,10 +1097,107 @@
 				>×</button>
 			</div>
 		</div>
+		<div class="history-filter-group" role="group" aria-label={t().historyFilterLabel}>
+			<span class="history-filter-label bar-label">{t().historyFilterLabel}</span>
+			<Tooltip placement="bottom-right" text={t().tooltipHistoryStarredOnly}>
+				<button
+					class="ghost-btn history-filter-btn"
+					class:ghost-active={historyManagerStarredOnly}
+					aria-pressed={historyManagerStarredOnly}
+					aria-label={t().historyStarredOnly}
+					onclick={() => onSetStarredOnly(!historyManagerStarredOnly)}
+				><InkuIcon name={historyManagerStarredOnly ? 'btn-star-filled' : 'btn-star'} /><span class="bar-word">{t().historyStarredOnly}</span></button>
+			</Tooltip>
+			<Tooltip placement="bottom-right" text={t().tooltipHistoryForRevisionOnly}>
+				<button
+					class="ghost-btn history-filter-btn"
+					class:ghost-active={historyManagerForRevisionOnly}
+					aria-pressed={historyManagerForRevisionOnly}
+					aria-label={t().historyForRevisionOnly}
+					onclick={() => onSetForRevisionOnly(!historyManagerForRevisionOnly)}
+				><InkuIcon name="btn-refine" /><span class="bar-word">{t().historyForRevisionOnly}</span></button>
+			</Tooltip>
+			{#if !singleUserMode}
+			<Tooltip placement="bottom-right" text={t().tooltipHistoryForShareOnly}>
+				<button
+					class="ghost-btn history-filter-btn"
+					class:ghost-active={historyManagerForShareOnly}
+					aria-pressed={historyManagerForShareOnly}
+					aria-label={t().historyForShareOnly}
+					onclick={() => onSetForShareOnly(!historyManagerForShareOnly)}
+				><InkuIcon name="btn-share" /><span class="bar-word">{t().historyForShareOnly}</span></button>
+			</Tooltip>
+			{/if}
+			<Tooltip placement="bottom-right" wide text={t().tooltipHistoryModelFilter}>
+				<LibraryModelFilterSelect value={historyManagerModelFilter} {apiFetch} onChange={onSetModelFilter} />
+			</Tooltip>
+			<!-- The Library's own segments: only a language that narrows is filled as a condition. -->
+			<div class="history-language-filter" role="group" aria-label={t().historyDescriptionLanguage.replace(/[：:]$/, '')}>
+				<span class="history-filter-label bar-label">{t().historyDescriptionLanguage}</span>
+				<div class="library-segments language-segments">
+				{#each [{ value: null, label: t().historyLanguageAll }, { value: 'ja', label: t().historyLanguageJapanese }, { value: 'en', label: t().historyLanguageEnglish }] as option}
+					<button type="button" class:selected={historyManagerInstructionLang === option.value} class:narrowing={option.value !== null}
+						aria-pressed={historyManagerInstructionLang === option.value}
+						onclick={() => onSetInstructionLang(option.value as 'ja' | 'en' | null)}>{option.label}</button>
+				{/each}
+				</div>
+			</div>
+			<!-- Always holds its place, so turning a condition on moves nothing. -->
+			<button class="ghost-btn history-clear-conditions" type="button" disabled={!conditioned} onclick={onClearFilters}>{t().historyClearConditions}</button>
+		</div>
+		<div class="history-tool-group">
+			<Tooltip placement="bottom-right" text={t().tooltipHistorySelectAll}>
+				<button class="ghost-btn has-icon" aria-label={t().historySelectAll} onclick={selectAllVisible}><InkuIcon name="btn-select-all" /><span class="bar-word">{t().historySelectAll}</span></button>
+			</Tooltip>
+			<Tooltip placement="bottom-right" text={t().tooltipHistoryClearSelection}>
+				<button class="ghost-btn" onclick={onClearSelection} disabled={selectedHistoryIds.length === 0}>{t().historyClearSelection}</button>
+			</Tooltip>
+			<!-- The number has its place before anything is chosen. -->
+			<span class="history-selection-count" class:none={selectedHistoryIds.length === 0} role="status">{t().historySelectionCount(selectedHistoryIds.length)}</span>
+			{#if historyManagerView === 'active'}
+				<Tooltip placement="bottom-right" text={t().tooltipHistoryMoveToTrash}>
+				<button
+					class="ghost-btn bulk-trash"
+					type="button"
+					onclick={() => onAskTrash(selectedHistoryIds)}
+					disabled={selectedHistoryIds.length === 0}
+					aria-label={t().historyMoveToTrash}
+				>
+					<InkuIcon name="btn-delete-all" />
+				</button>
+				</Tooltip>
+			{:else}
+				<Tooltip placement="bottom-right" text={t().tooltipHistoryRestoreSelected}>
+					<button class="ghost-btn" onclick={() => onRestore(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}>{t().historyRestoreSelected}</button>
+				</Tooltip>
+				<Tooltip placement="bottom-right" text={t().tooltipHistoryPermanentDelete}>
+					<button class="danger-btn has-icon" aria-label={t().historyPermanentDelete} onclick={() => onAskPermanentDelete(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}><InkuIcon name="btn-delete-all" /><span class="bar-word">{t().historyPermanentDelete}</span></button>
+				</Tooltip>
+			{/if}
+			{#if historyManagerView === 'active'}
+				<SavedWorkExportMenu
+					scope={checkedExportScope}
+					animationSettings={animationExportSettings}
+					{pngTemplates}
+					onDownloadSVG={onDownloadSavedWorkSVG}
+					onDownloadPNG={onDownloadSavedWorkPNG}
+					onDownloadCard={onDownloadSavedWorkCard}
+					onDownloadDdl={onDownloadSavedWorkDdl}
+					onDownloadAnimation={onDownloadSavedWorkAnimation}
+					onDownloadContactSheet={onDownloadSavedWorkContactSheet}
+					onValidateSnapshot={onValidateSavedWorkExport}
+				/>
+			{/if}
+			<Tooltip placement="bottom-right" text={t().tooltipHistoryTrashView}>
+				<button
+					class="ghost-btn"
+					class:ghost-active={historyManagerView === 'trash'}
+					onclick={() => onSetView(historyManagerView === 'trash' ? 'active' : 'trash')}
+				>{t().historyTrashButton(trashTotal)}</button>
+			</Tooltip>
+		</div>
 	</div>
-	{#if selectedHistoryIds.length > 0}
-		<div class="history-selection-status">{t().historySelectionCount(selectedHistoryIds.length)}</div>
-	{/if}
+	</div>
 	{#if selectionResetReason}
 		<div class="history-selection-reset" role="status">{t().historySelectionCleared(selectionResetReason)}</div>
 	{/if}
@@ -1193,20 +1212,16 @@
 					class="history-preview-art"
 					type="button"
 					aria-label={t().historyPreviewOpenArtwork}
-					title={t().historyPreviewOpenHint}
 					onclick={activatePreviewArtwork}
 					ondblclick={previewArtwork}
 				>
 					<HistoryThumbnail item={previewItem} size="manager" />
 				</button>
-				<p class="history-preview-open-hint">{t().historyPreviewOpenHint}</p>
 				<p class="history-preview-description">{previewItem.image_provenance ?? previewItem.source_text ?? previewItem.input}</p>
 				{@render shareStatus(previewItem)}
 				<div class="history-preview-actions">
 					{#if previewReady}
-						<button class="ghost-btn" type="button" onclick={previewLineage}>{t().historyPreviewOpenLineage}</button>
 						<button class="ghost-btn" type="button" onclick={previewRefine}>{t().historyPreviewRefine}</button>
-						{#if onShareItem && previewItem && !previewItem.shared}<button class="ghost-btn" type="button" onclick={() => previewItem && onShareItem?.(previewItem)}>{isJapanese ? '共有設定' : 'Share settings'}</button>{/if}
 						<SavedWorkExportMenu
 							scope={previewExportScope}
 							floating
@@ -1220,6 +1235,9 @@
 							onDownloadContactSheet={onDownloadSavedWorkContactSheet}
 							onValidateSnapshot={onValidateSavedWorkExport}
 						/>
+						<button class="ghost-btn" type="button" onclick={previewArtwork}>{t().historyPreviewOpenArtwork}</button>
+						<button class="ghost-btn" type="button" onclick={previewLineage}>{t().historyPreviewOpenLineage}</button>
+						{#if onShareItem && previewItem && !previewItem.shared}<button class="ghost-btn" type="button" onclick={() => previewItem && onShareItem?.(previewItem)}>{isJapanese ? '共有設定' : 'Share settings'}</button>{/if}
 					{/if}
 				</div>
 				<section class="history-preview-details" aria-label={t().historyPreviewDetails}>
@@ -1298,7 +1316,7 @@
 					<button class="ghost-btn" type="button" onclick={() => void fetchLineageGroups()}>{t().historyLibraryRetry}</button>
 				</div>
 			{:else if lineageGroups.length === 0}
-				<div class="lineage-history-message">{byDescription ? t().historyDescriptionEmpty : t().historyLineageEmpty}</div>
+				{#if conditioned}{@render noMatch()}{:else}<div class="lineage-history-message">{byDescription ? t().historyDescriptionEmpty : t().historyLineageEmpty}</div>{/if}
 			{:else}
 				{#each lineageGroups as group (group.root_node_id)}
 					<article class="lineage-history-group" class:current-lineage={isCurrentGroup(group)}>
@@ -1392,7 +1410,7 @@
 													<button class="hash-row-mark" class:marked={!!it.for_revision} aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff} onclick={(event) => toggleLineageMemberForRevision(it, event)}>⚑</button>
 												</Tooltip>
 												{#if historyManagerView === 'active'}
-													{#if onShareItem && !it.shared}<button class="ghost-btn" type="button" onclick={() => onShareItem?.(it)}>{isJapanese ? '共有設定' : 'Share settings'}</button>{/if}
+													{#if historyManagerTab === 'list' && onShareItem && !it.shared}<button class="ghost-btn" type="button" onclick={() => onShareItem?.(it)}>{isJapanese ? '共有設定' : 'Share settings'}</button>{/if}
 													<button class="ghost-btn icon-trash-btn" title={t().historyTrashItemTitle} onclick={() => it.id && onAskTrash([it.id])} aria-label={t().deleteButton}>⌫</button>
 												{:else}
 													<button class="ghost-btn" title={t().historyRestoreTitle} onclick={() => it.id && onRestore([it.id])}>{t().historyRestore}</button>
@@ -1412,7 +1430,7 @@
 		</div>
 	{:else if !historyManagerLoading && managedHistoryItems.length === 0}
 		<!-- An empty page said nothing at all; an emptied trash looked unloaded. -->
-		<div class="history-empty-message">{historyManagerView === 'trash' ? t().historyTrashEmpty : t().historyLibraryEmpty}</div>
+		{#if conditioned}{@render noMatch()}{:else}<div class="history-empty-message">{historyManagerView === 'trash' ? t().historyTrashEmpty : t().historyLibraryEmpty}</div>{/if}
 	{:else if historyManagerTab === 'thumbs'}
 		<div class="history-thumb-grid-wrap" bind:this={thumbGridWrapEl}>
 			<div class="history-thumb-grid">
@@ -1599,7 +1617,8 @@
 	.lineage-history-list { min-height: 0; overflow: auto; padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 10px; }
 	.lineage-history-message, .history-empty-message { margin: auto; padding: 30px; color: var(--fg3); text-align: center; }
 	.history-load-failure { margin: auto; display: grid; justify-items: center; gap: 10px; padding: 30px; color: var(--fg2); text-align: center; }
-	.history-load-failure p { margin: 0; }
+	.history-load-failure p, .history-no-match p { margin: 0; }
+	.history-no-match { order: 1; margin: auto; display: grid; justify-items: center; gap: 10px; padding: 30px; color: var(--fg2); text-align: center; }
 	.history-content { min-height: 0; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
 	.history-content.has-preview { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }
 	.lineage-history-list, .history-thumb-grid-wrap, .history-table-wrap, .history-load-failure, .history-empty-message { order: 1; min-width: 0; }
@@ -1696,6 +1715,10 @@
 		flex-direction: column;
 		overflow: hidden;
 	}
+	/* The two rows of controls. They give up words as the window narrows, so
+	   neither breaks a word nor grows a third row; what is hidden stays as the
+	   control's name. The font size makes the em below follow the text size. */
+	.history-bars { position: relative; z-index: 30; container: library-bars / inline-size; font-size: var(--ui-font-size-12); flex-shrink: 0; }
 	.modal-head {
 		display: flex;
 		align-items: center;
@@ -1713,8 +1736,11 @@
 		gap: 8px;
 		min-width: 0;
 	}
-	.history-head-left { flex: 1 1 auto; }
-	.history-head-actions { flex: 0 0 auto; }
+	/* Only the note of a search left on gives way in the first row. */
+	.history-head-left { flex: 1 0 auto; }
+	.history-head-actions { flex: 0 1 auto; }
+	.history-head-actions > :global(.tooltip-wrap), .history-manager-pager > :global(:not(.history-search-active)) { flex: none; }
+	.modal-head :global(button), .history-tools :global(button), .history-manager-count, .bar-label, .history-filter-label { white-space: nowrap; }
 	.history-control-group { display: flex; align-items: center; gap: 5px; color: var(--fg2); font-size: var(--ui-font-size-12); }
 	.catalog-modal-title {
 		flex: 0 0 auto;
@@ -1761,37 +1787,39 @@
 	.history-tools {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
+		gap: 8px;
 		padding: 7px 12px;
 		border-bottom: 1px solid var(--border);
-		flex-wrap: wrap;
 	}
+	.history-tool-group { margin-left: auto; flex: 0 0 auto; }
 	.history-filter-group {
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		flex-wrap: wrap;
-		padding-left: 10px;
-		border-left: 1px solid var(--border);
+		flex: 0 0 auto;
 	}
+	.history-filter-group > :global(.tooltip-wrap) { flex: 0 1 auto; }
 	.history-filter-label {
 		color: var(--fg3);
 		font-size: var(--ui-font-size-12);
 		font-weight: 400;
 	}
-	.history-language-filter { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+	.history-language-filter { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+	.library-segments.language-segments button { height: 22px; padding: 0 7px; }
+	/* No bolder when chosen: a wider word would move what stands after it. */
+	.library-segments.language-segments button.selected { font-weight: 400; }
+	.library-segments.language-segments button.narrowing.selected { background: var(--action-bg); color: var(--action-fg); }
+	.history-clear-conditions:disabled { visibility: hidden; }
+	.history-selection-count { min-width: 5.5em; color: var(--accent); font-size: var(--ui-font-size-12); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.history-selection-count.none { visibility: hidden; }
 	.history-filter-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		gap: 5px;
-		min-width: 76px;
+		min-width: 32px;
 		height: 28px;
-		padding: 4px 3px;
-		background: color-mix(in srgb, var(--panel) 88%, var(--fg2));
-		border-color: color-mix(in srgb, var(--border2) 70%, var(--fg2));
-		color: var(--fg);
+		padding: 4px 8px;
 		font-weight: 400;
 	}
 	.history-filter-btn.ghost-active {
@@ -1817,11 +1845,11 @@
 	}
 	/* The same box as the history strip's search (CanvasWorkSearch). */
 	.history-search {
-		margin-left: auto;
 		display: flex;
 		align-items: center;
-		flex: 0 1 22rem;
-		min-width: min(10rem, 100%);
+		flex: 1 1 14rem;
+		max-width: 22rem;
+		min-width: 9rem;
 	}
 	.history-search-input {
 		display: flex;
@@ -1881,13 +1909,11 @@
 		outline: 2px solid var(--accent);
 		outline-offset: -2px;
 	}
-	.history-selection-status,
 	.history-selection-reset {
 		padding: 5px 12px;
 		font-size: var(--ui-font-size-12);
 		border-bottom: 1px solid var(--border);
 	}
-	.history-selection-status { color: var(--accent); }
 	.history-selection-reset { color: var(--fg2); background: var(--bg); }
 	.history-preview {
 		order: 2;
@@ -1902,7 +1928,6 @@
 	.history-preview-art:hover { border-color: var(--accent); }
 	.history-preview-art:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 	.history-preview-art :global(svg) { display: block; width: 100%; max-height: 240px; }
-	.history-preview-open-hint { margin: 5px 0 0; color: var(--fg3); font-size: var(--ui-font-size-10); text-align: right; }
 	.history-preview-description { white-space: pre-wrap; font-size: var(--ui-font-size-14); line-height: 1.55; }
 	.history-preview-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 	.history-preview-details { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border2); }
@@ -1921,6 +1946,7 @@
 	.history-preview-copy:hover { border-color: var(--accent); color: var(--fg); }
 	.history-preview-copy.marked { border-color: var(--accent); background: var(--accent-light); color: var(--accent); }
 	.history-manager-pager {
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -1929,8 +1955,29 @@
 		font-size: var(--ui-font-size-12);
 		font-variant-numeric: tabular-nums;
 	}
-	.history-nav-btn { min-width: 74px; }
-	.history-latest-btn { min-width: 54px; }
+	.history-nav-btn { min-width: 32px; }
+	@container library-bars (max-width: 160em) {
+		.bar-note { display: none; }
+	}
+	@container library-bars (max-width: 135em) {
+		.bar-label { display: none; }
+	}
+	@container library-bars (max-width: 124em) {
+		.bar-word { display: none; }
+	}
+	/* The order of a description's works joins this row; the grouping not
+	   chosen gives its words up for it. */
+	@container library-bars (max-width: 112em) {
+		.with-order button:not(.selected) > .bar-mode { display: none; }
+	}
+	/* Narrower than any window the two rows are made for: whole controls move
+	   to another line rather than run into each other. */
+	@container library-bars (max-width: 98em) {
+		.modal-head, .history-tools, .history-head-left { flex-wrap: wrap; }
+		.history-head-left { flex-shrink: 1; }
+		/* On its own line whether or not a search is on, so the rows keep their height. */
+		.history-head-actions { flex-basis: 100%; justify-content: flex-end; }
+	}
 	.history-thumb-grid-wrap,
 	.history-table-wrap {
 		padding: 8px 10px 6px;

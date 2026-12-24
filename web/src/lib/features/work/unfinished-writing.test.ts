@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { ja } from '../../i18n/ja.ts';
-import { editorCloseQuestion, holdsUnsavedWriting, leaveWritingMessage, unfinishedWriting, writingLostByNew, writingLostByOpening } from './unfinished-writing.ts';
+import { editorCloseQuestion, holdsUnsavedWriting, leaveWritingMessage, unfinishedWriting, writingLostByNew, writingLostByOpening, writingLostByRun } from './unfinished-writing.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const PAGE = read('../../../routes/+page.svelte');
@@ -70,4 +70,33 @@ test('every way the author opens another work asks first, and only the automatic
 test('staying keeps the lineage map and starts no refinement', () => {
 	assert.match(read('../../components/CanvasPanel.svelte'), /if \(!\(await onOpenLineageNode\(node\)\)\) return;\n\t\tonSetRefineWild/);
 	assert.match(read('../../components/LineagePanel.svelte'), /if \(await onOpenNodeInCanvas\(node\)\) browsingState\.overviewOpen = false;/);
+});
+
+test('batch text and undrawn pictures are asked about where they would go, and named for what they are', () => {
+	const all = ['description', 'instructions', 'sourceNote', 'batch', 'picture', 'folder'] as const;
+	const written = { text: 'b', settled: null };
+	assert.deepEqual(unfinishedWriting({ batch: written, picture: written, folder: { ...written, drawing: true } }), ['batch', 'picture']);
+	assert.deepEqual(writingLostByOpening(all, { imageWork: true, batch: false }), ['description', 'instructions', 'sourceNote', 'picture']);
+	assert.deepEqual(writingLostByOpening(all, { imageWork: false, batch: false }), ['description', 'instructions']);
+	assert.deepEqual(writingLostByNew(all, 'image'), ['instructions', 'sourceNote', 'picture']);
+	assert.deepEqual(writingLostByNew(all, 'batch'), ['instructions', 'batch']);
+	assert.deepEqual(writingLostByNew(all, 'folder'), ['instructions', 'folder']);
+	assert.equal(leaveWritingMessage(['picture'], ja), '選んだ画像は、まだ描いていません。');
+	assert.equal(leaveWritingMessage(['sourceNote', 'picture'], ja), `${ja.imageProvenanceLabel}の書きかけは、まだ保存していません。\n選んだ画像は、まだ描いていません。`);
+	// What a run the author starts puts its results over.
+	for (const run of ['demo', 'batch', 'folder', 'fork'] as const) assert.deepEqual(writingLostByRun(all, run), ['instructions'], run);
+	assert.deepEqual(writingLostByRun(all, 'batch-again'), ['instructions', 'batch']);
+	assert.deepEqual(writingLostByRun(all, 'new-instructions'), ['description', 'instructions']);
+});
+
+test('the runs the author starts ask first, and what shows by itself does not replace the boxes', () => {
+	assert.match(PAGE, /onStart=\{\(\) => work\.startRun\('demo', /);
+	assert.match(PAGE, /onResumeBatch=\{\(\) => continueBatch\(resumeInterruptedBatch\)\}/);
+	assert.match(PAGE, /onRetryBatchFailures=\{\(\) => continueBatch\(retryFailedBatch\)\}/);
+	// New instructions: the question about the paper names the writing, so only one is asked.
+	assert.match(PAGE, /describeApiError, signal\), paperId, lost\);\s*if \(fit === null\) return false;\s*if \(fit === 'inherit' && !\(await askToLeave\(lost, /);
+	// A trashed work's neighbour is shown only where nothing would be replaced.
+	assert.match(PAGE, /if \(writingLostByShowing\(item\)\.length > 0\) work\.dropDisplayedWork\(\);\s*else loadIterationItem\(item\);/);
+	assert.match(PAGE, /function resumeBatchLatestFollow\(\): void \{\s*\/\/[^\n]*\s*if \(work\.unfinishedWriting\.includes\('instructions'\)\) return;/);
+	for (const call of ['authorDescription(sourceText', 'authorDdl(nextDdl, {\n\t\tsourceText', 'paintOne(sourceText']) assert.ok(PAGE.includes(`work.keepWriting(() => work.${call}`), call);
 });

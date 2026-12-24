@@ -160,11 +160,12 @@
 			/>
 			<span>{t().demoSaveFiles}</span>
 		</label>
-		<label>
+		<label for="demo-interval">
 			<span>{t().demoInterval}</span>
 			<div class="interval-control">
-				<button type="button" class="step-btn" disabled={running || settings.interval_seconds <= 1} onclick={() => stepInterval(-1)}>−</button>
+				<button type="button" class="step-btn" disabled={running || settings.interval_seconds <= 1} aria-label={t().stepDown(t().demoInterval)} onclick={() => stepInterval(-1)}>−</button>
 				<input
+					id="demo-interval"
 					class="interval-input"
 					type="number"
 					min="1"
@@ -173,14 +174,15 @@
 					disabled={running}
 					oninput={(event) => updateSettings({ interval_seconds: Math.max(1, Math.min(999, Number((event.currentTarget as HTMLInputElement).value) || 1)) })}
 				/>
-				<button type="button" class="step-btn" disabled={running || settings.interval_seconds >= 999} onclick={() => stepInterval(1)}>+</button>
+				<button type="button" class="step-btn" disabled={running || settings.interval_seconds >= 999} aria-label={t().stepUp(t().demoInterval)} onclick={() => stepInterval(1)}>+</button>
 			</div>
 		</label>
-		<label>
+		<label for="demo-timeout">
 			<span>{t().demoTimeout}</span>
 			<div class="interval-control">
-				<button type="button" class="step-btn" disabled={running || settings.timeout_seconds <= 60} onclick={() => stepTimeoutMinutes(-1)}>−</button>
+				<button type="button" class="step-btn" disabled={running || settings.timeout_seconds <= 60} aria-label={t().stepDown(t().demoTimeout)} onclick={() => stepTimeoutMinutes(-1)}>−</button>
 				<input
+					id="demo-timeout"
 					class="interval-input"
 					type="number"
 					min="1"
@@ -189,7 +191,7 @@
 					disabled={running}
 					oninput={(event) => updateSettings({ timeout_seconds: Math.max(1, Math.min(1440, Number((event.currentTarget as HTMLInputElement).value) || 1)) * 60 })}
 				/>
-				<button type="button" class="step-btn" disabled={running || settings.timeout_seconds >= 86400} onclick={() => stepTimeoutMinutes(1)}>+</button>
+				<button type="button" class="step-btn" disabled={running || settings.timeout_seconds >= 86400} aria-label={t().stepUp(t().demoTimeout)} onclick={() => stepTimeoutMinutes(1)}>+</button>
 			</div>
 		</label>
 	</div>

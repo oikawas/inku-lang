@@ -80,6 +80,8 @@
 		/** A search or a mark narrows the listing, so none found is an answer, not an empty history. */
 		filtered: boolean;
 		onSearch: (value: string) => void;
+		/** Turns every filter off and empties the search. */
+		onClearFilters: () => void;
 	};
 
 	let {
@@ -128,7 +130,8 @@
 		searchBusy,
 		searchFailed,
 		filtered,
-		onSearch
+		onSearch,
+		onClearFilters
 	}: Props = $props();
 
 	/** What a picture is of, over it while the pointer is there. The work's own facts
@@ -254,7 +257,12 @@
 			<div class="history-head-left">
 				<button class="history-title-btn" onclick={onOpenManager} disabled={interactionLocked}>
 					<InkuIcon name="btn-history" /><span>{t().historyTitle} <span class="history-count">({groupDigits(historyTotal)})</span> ▸</span>
+					<!-- Folded, the strip shows none of its filters, so the button says they are on. -->
+					{#if historyCollapsed && filtered}<span class="history-filtering">{t().historyFiltering}</span>{/if}
 				</button>
+				{#if historyCollapsed && filtered}
+					<button class="ghost-btn" type="button" disabled={interactionLocked} onclick={onClearFilters}>{t().historyClearConditions}</button>
+				{/if}
 				{#if !historyCollapsed}
 					<div class="history-filter-group" role="group" aria-label={t().historyFilterLabel}>
 						<span class="history-filter-label">{t().historyFilterLabel}</span>
@@ -285,6 +293,8 @@
 						{/if}
 					</div>
 					<CanvasWorkSearch bind:value={search} busy={searchBusy} failed={searchFailed} {onSearch} />
+					<!-- Always holds its place, so turning a condition on moves nothing. -->
+					<button class="ghost-btn history-clear-conditions" type="button" disabled={!filtered} onclick={onClearFilters}>{t().historyClearConditions}</button>
 				{/if}
 				{#if interactionLocked}
 					<div class="history-lock-badge" role="status" aria-live="polite">
@@ -442,8 +452,12 @@
 		border-color: var(--accent);
 		box-shadow: 0 2px 8px rgba(42,74,114,0.16);
 	}
+	.history-filtering { padding: 0 7px; border-radius: 999px; background: var(--action-bg); color: var(--action-fg); font-size: var(--ui-font-size-11); }
+	.history-clear-conditions { flex: 0 0 auto; white-space: nowrap; }
+	.history-clear-conditions:disabled { visibility: hidden; }
 	.history-count { color: var(--fg3); font-weight: 400; }
-	.history-head-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+	/* Takes the row's spare width, which goes to the search. */
+	.history-head-left { flex: 1 1 0; display: flex; align-items: center; gap: 6px; min-width: min-content; }
 	.history-filter-group { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: 1em; white-space: nowrap; }
 	.history-filter-label {
 		color: var(--fg3);
@@ -496,9 +510,6 @@
 		min-width: 76px;
 		height: 28px;
 		padding: 4px 3px;
-		background: color-mix(in srgb, var(--panel) 88%, var(--fg2));
-		border-color: color-mix(in srgb, var(--border2) 70%, var(--fg2));
-		color: var(--fg);
 		font-weight: 400;
 	}
 	.history-filter-btn.ghost-active {
@@ -672,6 +683,14 @@
 		font-size: var(--ui-font-size-9);
 		padding: 1px 4px;
 		border-radius: 2px;
+	}
+	/* One row at 1280 too: the group keeps its name for a screen reader. */
+	@media (max-width: 1340px) {
+		.history-filter-label { display: none; }
+		.history-filter-group { margin-left: 4px; }
+		.history-filter-btn { min-width: 0; padding-inline: 7px; }
+		.history-nav-btn { min-width: 0; }
+		.history-filter-group :global(.library-model-filter) { max-width: 8.5rem; }
 	}
 	@media (max-width: 920px) {
 		.history-head { align-items: flex-start; flex-wrap: wrap; }

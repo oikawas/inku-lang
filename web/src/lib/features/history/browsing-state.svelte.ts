@@ -387,6 +387,15 @@ export class HistoryBrowsingState {
 		void this.fetchOffset(0);
 	}
 
+	/** The strip's "Clear filters": the filters and the search, asked for once. */
+	clearConditions(): void {
+		if (this.clearFilters().length === 0 && !this.search) return;
+		this.selectionRequest += 1;
+		this.offset = 0;
+		this.cursor = -1;
+		void this.fetchOffset(0, { preserveSelection: true });
+	}
+
 	clearStarredFilter(): void {
 		this.starredOnly = false;
 	}

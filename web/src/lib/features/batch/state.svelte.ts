@@ -197,6 +197,15 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		return batchLines(this.input).lines.map((line) => line.text);
 	}
 
+	/** The box's text when it exists nowhere else: neither among the past batches
+	 *  nor as the text of a run that can go on. */
+	get unsavedInput(): string | null {
+		const kept = (text: string) => trimBatchWhitespace(text).replace(/\r\n/g, '\n');
+		const text = kept(this.input);
+		const elsewhere = [...this.promptHistory, this.lastSnapshot?.prompt, this.resume?.prompt];
+		return text && !elsewhere.some((other) => other !== undefined && kept(other) === text) ? text : null;
+	}
+
 	get lineNumbersText(): string {
 		return this.lines.map((_, index) => String(index + 1)).join('\n');
 	}

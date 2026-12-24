@@ -315,6 +315,8 @@ export interface LangPack {
 	demoSectionHint: string;
 	demoInterval: string;
 	demoTimeout: string;
+	stepDown: (name: string) => string;
+	stepUp: (name: string) => string;
 	demoStart: string;
 	demoRunning: string;
 	demoTimeoutRemaining: (time: string) => string;
@@ -771,6 +773,9 @@ export interface LangPack {
 	starOn: string;
 	starOff: string;
 	historyFilterLabel: string;
+	historyClearConditions: string;
+	historyFiltering: string;
+	historyNoMatch: string;
 	historyDescriptionLanguage: string;
 	historyLanguageAll: string;
 	historyLanguageJapanese: string;
@@ -1038,7 +1043,9 @@ export interface LangPack {
 	stripCompositionOff: string;
 	stripStrokeLimited: string;
 	stripStrokeUnlimited: string;
-	stripPlacement: (text: string) => string;
+	stripPlacementWords: string;
+	stripPlacementNumbers: string;
+	stripCatalogAuto: string;
 	drawOptionsUnavailable: string;
 	drawDefaultsOn: string;
 	drawDefaultsFixed: string;
@@ -1492,7 +1499,6 @@ export interface LangPack {
 	historyPreviewTitle: string;
 	historyPreviewDetails: string;
 	historyPreviewRenderVersion: string;
-	historyPreviewOpenHint: string;
 	historyPreviewLoading: string;
 	historyPreviewUnavailable: string;
 	historyPreviewOpenArtwork: string;
@@ -1722,6 +1728,13 @@ export interface LangPack {
 	leaveWritingStay: string;
 	leaveWritingInstructions: string;
 	leaveWritingMessage: (names: string[]) => string;
+	leaveWritingReplaceHeading: string;
+	leaveWritingReplaceRun: string;
+	leaveWritingBatch: string;
+	leaveWritingPicture: string;
+	leaveWritingFolder: string;
+	leaveWritingUndrawn: (names: string[]) => string;
+	leaveWritingGoes: string;
 	confirmDdlOverwriteHeading: string;
 	confirmDdlOverwriteMessage: string;
 	confirmDdlOverwriteRun: string;

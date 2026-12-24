@@ -46,7 +46,7 @@ test('a Library thumbnail card shows no comment on the work', () => {
 
 test('the three Library switches are pressed segments with exactly one chosen', () => {
 	const groups = [...MANAGER.matchAll(/<div class="library-segments [^"]*" role="group" aria-label=\{t\(\)\.(\w+)\}>([\s\S]*?)\n\t*<\/div>/g)];
-	assert.deepEqual(groups.map((g) => g[1]), ['historyDisplayFormat', 'historyGrouping', 'historyDescriptionOrder']);
+	assert.deepEqual(groups.map((g) => g[1]), ['historyGrouping', 'historyDescriptionOrder', 'historyDisplayFormat']);
 	for (const [, label, body] of groups) {
 		const buttons = [...body.matchAll(/<button type="button" class:selected=\{(\w+) === '(\w+)'\} aria-pressed=\{(\w+) === '(\w+)'\}/g)];
 		assert.equal(buttons.length, (body.match(/<button\b/g) ?? []).length, `${label}: every button is pressed or not`);

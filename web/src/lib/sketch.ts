@@ -84,7 +84,7 @@ export function sketchStateNote(state: SketchState | null, isJapanese: boolean):
  *  A missing record is not "none": the choice alone is then what is known. */
 export function sketchStateShort(state: SketchState | null, isJapanese: boolean, chosen: SketchMode | null = null): string {
 	if (state === 'fine' || state === 'coarse' || state === 'supplemented') return isJapanese ? '写生あり' : 'Sketch from life';
-	if (state === 'not_needed') return isJapanese ? '写生あり（補いなし）' : 'Sketch from life, nothing added';
+	if (state === 'not_needed') return isJapanese ? '写生あり（補いなし）' : 'Sketch from life, as is';
 	if (state === 'fallback') return isJapanese ? '写生は届かず' : 'Sketch from life, no answer';
 	if (state === 'off') return isJapanese ? '写生なし' : 'No sketch from life';
 	if (state === 'not_applicable') return isJapanese ? '写生の対象外' : 'Sketch from life not applicable';

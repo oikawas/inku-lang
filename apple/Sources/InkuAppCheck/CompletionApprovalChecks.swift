@@ -16,7 +16,7 @@ import InkuUI
                                     models: [ProviderModelSettings(id: "m")])
     try await app.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:m", stage2Model: "check:m")))
     try await app.selectSharedDrawingModel("check:m")
-    let source = "scatter ten small orange circles randomly at the bottom right."
+    let source = "scatter 10 orange circles diameter 0.12 randomly at the bottom right."
     let previous = app.patchReview
     let savedImmediately = await app.drawNewDDL(source)
     guard savedImmediately, let review = app.patchReview, let safe = app.selectedWork, !safe.svg.isEmpty,

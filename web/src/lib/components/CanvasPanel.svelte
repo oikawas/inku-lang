@@ -30,6 +30,7 @@
 	import { catalogModeText, drawOptionRows, INPUT_PANEL_ORDER } from '$lib/features/draw-options';
 	import type { LineageBrowsingState } from '$lib/features/history/lineage-state.svelte';
 	import type LineagePanelComponent from './LineagePanel.svelte';
+	import type { Confirmation } from '$lib/confirmation';
 	import { measureSvgWeight, svgByteLength } from '$lib/svgWeight';
 	import { formatCanvasCapacity, groupDigits } from '$lib/formatNumber';
 	import { nextCaptionState, supportsVerticalCaption, type CaptionPosition, type CaptionWritingMode } from '$lib/captionWritingMode';
@@ -192,9 +193,9 @@
 		onFocusLatestRefinementChild: (parentNodeId: string, knownChildNodeIds: Set<string>) => boolean | Promise<boolean>;
 		onToggleLineageStar: (node: LineageNode, event?: Event) => void | Promise<void>;
 		onToggleLineageForRevision: (node: LineageNode, event?: Event) => void | Promise<void>;
-		onDrawLineageDescription: (node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string) => void | Promise<void>;
+		onDrawLineageDescription: (node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string) => Promise<boolean>;
 		onOpenLineageDdlEditor: (node: LineageNode) => void;
-		onDrawLineageSketchGrain: (node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild?: boolean, model?: string) => Promise<void>;
+		onDrawLineageSketchGrain: (node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild?: boolean, model?: string) => Promise<boolean>;
 		onToggleSaijiki: () => void;
 		onCloseRefinement: () => void;
 		statusDdlOrigin: boolean;
@@ -210,6 +211,7 @@
 		onSaveOkugakiModel: (provider: Provider, model: string) => void | Promise<void>;
 		onSaveLineageNote: (node: LineageNode, note: string) => void | Promise<void>;
 		onAskTrashLineage: (historyIds: string[]) => void;
+		onRequestConfirmation: (confirmation: Confirmation) => void;
 		onDetachLineage: () => void;
 		onLoadLineageOverview: () => void | Promise<void>;
 		onLoadLineageBranch: (nodeId: string) => void | Promise<void>;
@@ -334,6 +336,7 @@
 		onSaveOkugakiModel,
 		onSaveLineageNote,
 		onAskTrashLineage,
+		onRequestConfirmation,
 		onDetachLineage,
 		onLoadLineageOverview,
 		onLoadLineageBranch
@@ -744,7 +747,7 @@
 		if (generationInfoEl?.contains(target)) return;
 		if (generationInfoToggleEl?.contains(target)) return;
 		if (lineageGenerationInfoToggleEl?.contains(target)) return;
-		if (target instanceof Element && target.closest('[data-generation-info-tab]')) return;
+		if (target instanceof Element && target.closest('[data-generation-info-tab], .confirm-dialog')) return;
 		// Choosing another work from the history strip or lineage keeps the drawer open
 		// when the setting says so; the drawer reads the work on the canvas,
 		// so it shows the chosen one once it is loaded.
@@ -1001,7 +1004,7 @@
 						onDrawSketchGrain={onDrawLineageSketchGrain} {stageLabel} {refinementInitialModel} {refinementModelLabel} {onChooseRefinementModel}
 						{runTokensIn} {runTokensOut} {runAttempt} {runProgress} onSaveOkugakiModel={onSaveOkugakiModel}
 						onSaveNote={onSaveLineageNote}
-						onAskTrash={onAskTrashLineage} onDetach={onDetachLineage} onLoadOverview={onLoadLineageOverview}
+						onAskTrash={onAskTrashLineage} {onRequestConfirmation} onDetach={onDetachLineage} onLoadOverview={onLoadLineageOverview}
 						onLoadBranch={onLoadLineageBranch} {visionModel} {okugakiModel}
 						{visionProviderGroups} {animationExportSettings} {pngTemplates}
 						onDownloadSavedWorkSVG={savedWorkExportActions.onDownloadSVG}

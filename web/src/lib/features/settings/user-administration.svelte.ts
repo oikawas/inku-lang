@@ -1,7 +1,7 @@
 import { t } from '$lib/i18n/index.svelte';
 import { canManageUsers, holdsPermissionGroup, type PermissionGroup } from '$lib/permissionGroups';
 import type { ApiFetch } from '$lib/transport/api-fetch';
-import type { SettingsConfirmation } from './model-administration.svelte';
+import type { Confirmation } from '$lib/confirmation';
 import type { SettingsActor } from './navigation-state.svelte';
 
 export type SettingsUserGroup = {
@@ -39,7 +39,7 @@ type UserAdministrationDeps<TActor extends SettingsActor> = {
 	apiFetch: ApiFetch;
 	currentUser: () => TActor | null;
 	refreshCurrentUserSettings: () => boolean | Promise<boolean>;
-	requestConfirmation: (confirmation: SettingsConfirmation) => void;
+	requestConfirmation: (confirmation: Confirmation) => void;
 	describeApiError: (detail: unknown, status: number) => string;
 };
 
@@ -189,11 +189,11 @@ export function createUserAdministration<TActor extends SettingsActor>(
 	// Deleting an account or a group cannot be undone, so it is asked first, as
 	// deleting a model service is. The buttons used to delete on the first click.
 	function confirmRemoveUser(user: SettingsUserItem, remove: () => void): void {
-		deps.requestConfirmation({ message: t().userDeleteConfirm(user.username), destructive: true, run: remove });
+		deps.requestConfirmation({ heading: t().userDeleteHeading, message: t().userDeleteConfirm(user.username), destructive: true, run: remove });
 	}
 
 	function confirmRemoveGroup(group: SettingsUserGroup, remove: () => void): void {
-		deps.requestConfirmation({ message: t().groupDeleteConfirm(group.name), destructive: true, run: remove });
+		deps.requestConfirmation({ heading: t().groupDeleteHeading, message: t().groupDeleteConfirm(group.name), destructive: true, run: remove });
 	}
 
 	async function removeUser(id: string): Promise<boolean> {

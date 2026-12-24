@@ -197,26 +197,12 @@ test('discard edits in the box confirms before changing the draft and guards the
 		${actualFunction('../../../routes/+page.svelte', 'confirmDiscardEdits')}
 		return { run: confirmDiscardEdits, action: () => confirmAction };
 	}`);
-	const action = ask(() => ({ ddlDiscardMessage: 'saved work', ddlDiscardConfirm: 'Discard' }));
+	const action = ask(() => ({ ddlDiscardEdits: 'Discard edits', ddlDiscardMessage: 'saved work', ddlDiscardConfirm: 'Discard' }));
 	action.run(() => {}, () => {});
+	assert.equal(action.action().heading, 'Discard edits');
 	assert.equal(action.action().message, 'saved work');
 	assert.equal(action.action().runLabel, 'Discard');
 	assert.equal(action.action().destructive, true);
-	assert.equal(action.action().focusOnOpen, true);
-	const { keys } = await harness(`export function keys(dialog, document, onCancel) {
-		const focusOnOpen = true;
-		${actualFunction('../../components/ConfirmDialog.svelte', 'handleKeydown')}
-		return handleKeydown;
-	}`);
-	let active = '', cancelled = false, prevented = false, stopped = false;
-	const cancel = { focus() { active = 'cancel'; } }, discard = { focus() { active = 'discard'; } };
-	const keydown = keys({ querySelectorAll: () => [cancel, discard] }, { activeElement: discard }, () => cancelled = true);
-	keydown({ key: 'Tab', preventDefault() { prevented = true; } });
-	assert.equal(active, 'cancel');
-	assert.equal(prevented, true);
-	keydown({ key: 'Escape', preventDefault() {}, stopPropagation() { stopped = true; } });
-	assert.equal(cancelled, true);
-	assert.equal(stopped, true, 'Escape cancels the confirmation before reaching the editor');
 	const page = read('../../../routes/+page.svelte');
 	assert.match(page, /savedDdl=\{work\.ddlGeneratedBaseline\}/);
 	assert.match(read('../../components/DdlViewer.svelte'), /disabled=\{!canDiscardEdits\(\)\}/);

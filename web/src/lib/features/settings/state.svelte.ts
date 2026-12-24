@@ -1,4 +1,5 @@
 import type { ApiFetch } from '$lib/transport/api-fetch';
+import type { Confirmation } from '$lib/confirmation';
 import type { SettingsDetailLevel } from '$lib/settingsDetail';
 import type { Provider, ProviderGroup } from '$lib/models';
 import { getLang } from '$lib/i18n/index.svelte';
@@ -17,8 +18,7 @@ import {
 import {
 	createModelAdministration,
 	type ModelAdministration,
-	type ModelProviderSetting,
-	type SettingsConfirmation
+	type ModelProviderSetting
 } from './model-administration.svelte';
 import {
 	createUserAdministration,
@@ -34,8 +34,7 @@ export type {
 export type {
 	ModelFetchResult,
 	ModelProviderSetting,
-	ModelSettings,
-	SettingsConfirmation
+	ModelSettings
 } from './model-administration.svelte';
 export type {
 	CreateSettingsUserInput,
@@ -57,7 +56,7 @@ type SettingsControllerDeps<TActor extends SettingsActor> = {
 	refreshCurrentUserSettings: () => boolean | Promise<boolean>;
 	loadExportTemplates: () => void | Promise<void>;
 	cancelModelSelection: () => void;
-	requestConfirmation: (confirmation: SettingsConfirmation) => void;
+	requestConfirmation: (confirmation: Confirmation) => void;
 	setRenderFanoutLimit: (limit: number) => void;
 	describeApiError: (detail: unknown, status: number) => string;
 	/** A plugin was added, replaced, switched, deleted or given a picture, so
@@ -69,6 +68,7 @@ export type SettingsController = SettingsNavigation & ServerAdministration & Mod
 	readonly loadDatabaseRetention: () => Promise<number | null>;
 	readonly saveDatabaseRetention: (days: number | null) => Promise<void>;
 	readonly vacuumDatabase: () => Promise<{ before_bytes: number; after_bytes: number }>;
+	readonly requestConfirmation: (confirmation: Confirmation) => void;
 	readonly chatgpt: ChatGPTSettingsController;
 	readonly modelAdministration: ModelAdministration;
 	readonly userAdministration: SettingsUserAdministration;
@@ -136,6 +136,7 @@ export function createSettingsController<TActor extends SettingsActor>(
 			if (!response.ok) throw new Error('vacuum failed');
 			return await response.json() as { before_bytes: number; after_bytes: number };
 		},
+		requestConfirmation: deps.requestConfirmation,
 		chatgpt,
 		get opened() { return navigation.opened; },
 		get mode() { return navigation.mode; },

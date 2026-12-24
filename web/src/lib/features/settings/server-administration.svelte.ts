@@ -1,7 +1,7 @@
 import { getLang, t } from '$lib/i18n/index.svelte';
 import type { ApiFetch } from '$lib/transport/api-fetch';
 import type { SettingsActor } from './navigation-state.svelte';
-import type { SettingsConfirmation } from './model-administration.svelte';
+import type { Confirmation } from '$lib/confirmation';
 import { applyMeterSwitches } from '$lib/descriptionMeter.svelte';
 import { applyImageUploadNotice } from '$lib/features/image-provenance/upload-notice';
 import type { MeterSwitches } from '$lib/verseForm';
@@ -171,7 +171,7 @@ type ServerAdministrationDeps<TActor extends SettingsActor> = {
 	currentUser: () => TActor | null;
 	setRenderFanoutLimit: (limit: number) => void;
 	describeApiError: (detail: unknown, status: number) => string;
-	requestConfirmation: (confirmation: SettingsConfirmation) => void;
+	requestConfirmation: (confirmation: Confirmation) => void;
 	reloadPage?: () => void;
 	pluginsChanged?: () => void;
 };
@@ -447,6 +447,7 @@ export function createServerAdministration<TActor extends SettingsActor>(
 
 	function deleteDbBackup(entry: DbBackupEntry): void {
 		deps.requestConfirmation({
+			heading: t().settingsDbBackupDeleteHeading,
 			message: t().settingsDbBackupDeleteConfirm(backupLabel(entry)), runLabel: t().settingsDbBackupDelete, destructive: true,
 			run: () => void (async () => {
 				dbBackupStatus = null;
@@ -480,7 +481,10 @@ export function createServerAdministration<TActor extends SettingsActor>(
 				const result = await response.json() as { safety_backup: string };
 				dbBackupStatus = null;
 				deps.requestConfirmation({
+					heading: t().settingsDbBackupRestoreDoneHeading,
 					message: t().settingsDbBackupRestoreDone(result.safety_backup), runLabel: t().settingsDbBackupReload,
+					// The page still shows what was replaced: reading it again is the only way on.
+					hideCancel: true,
 					run: () => (deps.reloadPage ?? (() => window.location.reload()))()
 				});
 			} catch (error) {
@@ -488,8 +492,10 @@ export function createServerAdministration<TActor extends SettingsActor>(
 			}
 		};
 		deps.requestConfirmation({
+			heading: t().settingsDbBackupRestoreHeading,
 			message: t().settingsDbBackupRestoreConfirm(backupLabel(entry)), runLabel: t().settingsDbBackupRestoreNext, destructive: true,
 			run: () => deps.requestConfirmation({
+				heading: t().settingsDbBackupRestoreHeading,
 				message: t().settingsDbBackupRestoreFinalConfirm(backupLabel(entry)), runLabel: t().settingsDbBackupRestore, destructive: true,
 				run: () => void restore()
 			})

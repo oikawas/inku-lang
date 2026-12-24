@@ -39,6 +39,7 @@
 	import { makeSavedWorkExportActions } from '$lib/features/export/saved-work-actions';
 	import type { LineageNode } from '$lib/features/history/types';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+	import type { Confirmation } from '$lib/confirmation';
 	import { holeCompletionIssues } from '$lib/features/pipeline/hole-completion';
 	import { normalizeSketchGrain, sketchGrainLabel, sketchModeLabel, sketchModeOf, sketchStateNote, type SketchMode } from '$lib/sketch';
 	import { readingStateNote } from '$lib/draw-route';
@@ -459,7 +460,7 @@
 		resetTargetScopedState,
 		ensureVisibleLineageParentId,
 		showCanvas: () => { outputTab = 'canvas'; },
-		requestConfirmation: (confirmation) => { confirmAction = confirmation; },
+		requestConfirmation,
 		displayLatestBatchRender,
 		loadBatchSavedWork: (id) => loadBatchSavedWork(apiFetch, id),
 		pushHistory,
@@ -492,7 +493,7 @@
 		refreshCurrentUserSettings: () => session.refreshCurrentUserSettings(),
 		loadExportTemplates,
 		cancelModelSelection: restoreModelSelection,
-		requestConfirmation: (confirmation) => { confirmAction = confirmation; },
+		requestConfirmation,
 		setRenderFanoutLimit: (limit) => { renderFanoutLimit = limit; },
 		describeApiError,
 		// Read only once after sign-in otherwise, so a plugin added in the
@@ -1416,7 +1417,24 @@
 	const historyModelFilter = $derived(history.modelFilter);
 	const historyStripFiltered = $derived(history.filtered);
 	const trashTotal = $derived(history.trashTotal);
-	let confirmAction = $state<{ message: string; run: () => void; destructive?: boolean; runLabel?: string; secondaryLabel?: string; secondaryRun?: () => void; hideCancel?: boolean; cancelRun?: () => void; focusOnOpen?: boolean } | null>(null);
+	let confirmAction = $state<Confirmation | null>(null);
+	// A question put aside for another one is answered no: something may be
+	// waiting for it, and would otherwise wait for ever.
+	function requestConfirmation(next: Confirmation): void {
+		const replaced = confirmAction;
+		confirmAction = next;
+		replaced?.cancelRun?.();
+	}
+	function cancelConfirmation(): void {
+		const cancel = confirmAction?.cancelRun;
+		confirmAction = null;
+		cancel?.();
+	}
+	function runConfirmation(): void {
+		const run = confirmAction?.run;
+		confirmAction = null;
+		run?.();
+	}
 	function runSecondaryConfirmation(): void {
 		const run = confirmAction?.secondaryRun;
 		confirmAction = null;
@@ -1424,7 +1442,7 @@
 	}
 	function confirmDiscardEdits(run: () => void, cancelRun: () => void): void {
 		if (confirmAction) return;
-		confirmAction = { message: t().ddlDiscardMessage, runLabel: t().ddlDiscardConfirm, destructive: true, focusOnOpen: true, run, cancelRun };
+		confirmAction = { heading: t().ddlDiscardEdits, message: t().ddlDiscardMessage, runLabel: t().ddlDiscardConfirm, destructive: true, run, cancelRun };
 	}
 
 	// ── Batch derived ────────────────────────────────────────
@@ -1511,40 +1529,41 @@
 	}
 
 	// The confirmation has closed by the time the request answers, so a failure
-	// reopens the same dialog as a notice. A refused request leaves every work
+	// opens the same dialog as a notice. A refused request leaves every work
 	// where it was; saying nothing let a failed delete read as a finished one.
 	function postHistoryIds(path: HistoryBulkMutationPath, ids: string[]): void {
 		historyMutations.postIds(path, ids).catch((cause: unknown) => {
 			const reason = cause instanceof HistoryMutationError
 				? describeApiError(cause.detail, cause.status)
 				: cause instanceof Error ? cause.message : String(cause);
-			confirmAction = { message: t().historyMutationFailed(reason), runLabel: t().confirmOk, hideCancel: true, run: () => {} };
+			requestConfirmation({ heading: t().historyMutationFailed, message: reason, hideCancel: true, run: () => {} });
 		});
 	}
 
 	function askTrash(ids: string[]) {
 		if (ids.length === 0) return;
-		confirmAction = {
+		requestConfirmation({
+			heading: t().confirmTrashRun,
 			message: t().confirmTrashMessage(ids.length),
+			runLabel: t().confirmTrashRun,
 			run: () => postHistoryIds('/api/history/trash', ids)
-		};
+		});
 	}
 
-	function askRestore(ids: string[]) {
-		if (ids.length === 0) return;
-		confirmAction = {
-			message: t().confirmRestoreMessage(ids.length),
-			run: () => postHistoryIds('/api/history/restore', ids)
-		};
+	// Nothing is lost by a restore, so nothing is asked.
+	function restoreFromTrash(ids: string[]) {
+		if (ids.length > 0) postHistoryIds('/api/history/restore', ids);
 	}
 
 	function askPermanentDelete(ids: string[]) {
 		if (ids.length === 0) return;
-		confirmAction = {
+		requestConfirmation({
+			heading: t().confirmPermanentDeleteRun,
 			message: t().confirmPermanentDeleteMessage(ids.length),
+			runLabel: t().confirmPermanentDeleteRun,
 			destructive: true,
 			run: () => postHistoryIds('/api/history/permanent-delete', ids)
-		};
+		});
 	}
 
 	function loadIteration(idx: number) {
@@ -1734,12 +1753,14 @@ async function showNewLineageChild(historyId: string | null | undefined, nodeId:
 	});
 }
 
-async function drawLineageDescriptionEdit(node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string): Promise<void> {
+/** False when the author declined to go on from a fallback work, so the dialog keeps
+ *  the words. */
+async function drawLineageDescriptionEdit(node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string): Promise<boolean> {
 	const sourceText = trimBatchWhitespace(text);
-	if (!sourceText || !node.history?.id) return;
+	if (!sourceText || !node.history?.id) return true;
 	// Ask before the words are carried into a child (contract § stage 4).
-	if (!(await work.confirmFallbackRefine(node.history))) return;
-	if (!(await work.selectHistoryAuthority(node.history.id, node.history.pipeline_variation_id, signal))) return;
+	if (!(await work.confirmFallbackRefine(node.history))) return false;
+	if (!(await work.selectHistoryAuthority(node.history.id, node.history.pipeline_variation_id, signal))) return true;
 	// The edit dialog's stop aborts `signal`, which reaches only the request
 	// that starts the run; cancel the run as the DDL dialog does. Without this
 	// the stop did nothing until every attempt had timed out.
@@ -1765,6 +1786,7 @@ async function drawLineageDescriptionEdit(node: LineageNode, text: string, signa
 		// keeps the dialog open all the same.
 		signal?.throwIfAborted();
 		await showNewLineageChild(view.result?.history_id, view.result?.lineage_node_id);
+		return true;
 	} finally {
 		signal?.removeEventListener('abort', cancelRun);
 	}
@@ -1778,12 +1800,12 @@ function recordedWild(item: { draw_options?: RecordedDrawOptions | null } | null
 	return item?.draw_options?.wild === 'on';
 }
 
-async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild = recordedWild(node.history), model?: string): Promise<void> {
-	if (!node.history) return;
+async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild = recordedWild(node.history), model?: string): Promise<boolean> {
+	if (!node.history) return true;
 	// Ask before the words are carried into a child (contract § stage 4).
-	if (!(await work.confirmFallbackRefine(node.history))) return;
+	if (!(await work.confirmFallbackRefine(node.history))) return false;
 	const sourceText = node.history.source_text ?? node.history.input ?? '';
-	if (!trimBatchWhitespace(sourceText)) return;
+	if (!trimBatchWhitespace(sourceText)) return true;
 	const rendered = await work.paintOne(sourceText, {
 		sourceText,
 		stage1Model: model, stage2Model: model,
@@ -1808,15 +1830,16 @@ async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signa
 		},
 	});
 	await showNewLineageChild(rendered.history_id, rendered.lineage_node_id);
+	return true;
 }
 
-/** Draw an edited DDL as the node's child. False when the author cancelled
- *  the fit question, so the dialog keeps the text (DDL 26). */
+/** Draw an edited DDL as the node's child. False when the author cancelled the
+ *  fallback or the fit question, so the dialog keeps the text (DDL 26). */
 async function drawLineageDdlEdit(node: LineageNode, editedDdl: string, signal?: AbortSignal): Promise<boolean> {
 	const nextDdl = editedDdl.trim();
 	if (!nextDdl || !node.history?.id) return true;
 	// Ask before the words are carried into a child (contract § stage 4).
-	if (!(await work.confirmFallbackRefine(node.history))) return true;
+	if (!(await work.confirmFallbackRefine(node.history))) return false;
 	const sourceText = node.history.source_text ?? node.history.input ?? '';
 	// An edited DDL that declares another ratio than the work's paper (DDL 26).
 	const paperId = lineageCanvasAspectId(node);
@@ -1968,7 +1991,7 @@ async function handleDdlDialogDraw(nextDdl: string, signal?: AbortSignal, import
 			? await drawLineageDdlEdit(ddlDialogNode, nextDdl, signal)
 			: await drawNewDdl(nextDdl, signal, importedPlugins);
 		// A cancelled run hands back its last view instead of throwing; a stop
-		// keeps the dialog open all the same, as a cancelled fit question does.
+		// keeps the dialog open all the same, as a cancelled question does.
 		signal?.throwIfAborted();
 		if (drawn) {
 			clearDdlDraft(draftKey);
@@ -2242,6 +2265,8 @@ $effect(() => {
 	const navPos       = $derived(historyOffset + historyCursor + 1);
 	// ── Saijiki ─────────────────────────────────────────────
 	function handleKeydown(e: KeyboardEvent) {
+		// The confirmation takes its own keys; nothing behind it moves or closes.
+		if (confirmAction) return;
 		if (e.key === 'Escape' && ((e.target instanceof Element && e.target.closest('[data-settings-nested-dialog]')) || document.querySelector('[data-settings-nested-dialog], .settings-modal [role="dialog"][aria-modal="true"]'))) return;
 		if (e.target instanceof Element && e.target.closest('dialog[open], [role="menu"]')) return;
 		// A field that undoes its own edit on Escape (the Library's page number).
@@ -2253,7 +2278,6 @@ $effect(() => {
 			if (settings.opened) settings.close();
 			if (catalogOpen) cancelCatalogSelection();
 			historyManager.open = false;
-			confirmAction = null;
 		}
 		if (!shouldIgnoreCanvasShortcut(e)) handleCanvasKeydown(e);
 	}
@@ -3414,6 +3438,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				onSaveOkugakiModel={persistOkugakiModel}
 				onSaveLineageNote={saveLineageNote}
 				onAskTrashLineage={askTrash}
+				onRequestConfirmation={requestConfirmation}
 				onDetachLineage={detachLineage}
 				onLoadLineageOverview={() => lineageState.loadOverview(currentLineageNodeId)}
 				onLoadLineageBranch={lineageState.loadBranch}
@@ -3819,7 +3844,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onSelectAll={selectAllManagedHistory}
 			onClearSelection={historyManager.clearSelection}
 			onAskTrash={askTrash}
-			onAskRestore={askRestore}
+			onRestore={restoreFromTrash}
 			onAskPermanentDelete={askPermanentDelete}
 			onToggleSelection={toggleHistorySelection}
 			onOpenArtwork={(item) => void openLibraryWork(item, 'canvas')}
@@ -3894,9 +3919,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 {#if confirmAction}
 	<ConfirmDialog
 		action={confirmAction}
-		focusOnOpen={confirmAction.focusOnOpen ?? false}
-		onCancel={() => { const cancel = confirmAction?.cancelRun; confirmAction = null; cancel?.(); }}
-		onRun={() => { const run = confirmAction?.run; confirmAction = null; run?.(); }}
+		onCancel={cancelConfirmation}
+		onRun={runConfirmation}
 		onSecondary={runSecondaryConfirmation}
 	/>
 {/if}

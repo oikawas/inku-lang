@@ -211,7 +211,8 @@ test('the small star on a lineage member card draws the star icon, with no star 
 	const button = manager.slice(open, manager.indexOf('</button>', start));
 	assert.match(button, /<InkuIcon name=\{it\.starred \? 'btn-star-filled' : 'btn-star'\} \/>/);
 	assert.doesNotMatch(button, /★|☆/);
-	assert.match(button, /title=\{it\.starred \? t\(\)\.starOn : t\(\)\.starOff\} aria-label=\{it\.starred \? t\(\)\.starOn : t\(\)\.starOff\}/);
+	assert.match(manager.slice(0, open), /<Tooltip placement="top" text=\{it\.starred \? t\(\)\.starOn : t\(\)\.starOff\}>\s*$/);
+	assert.match(button, /aria-label=\{it\.starred \? t\(\)\.starOn : t\(\)\.starOff\}/);
 	assert.match(button, /class:starred=\{!!it\.starred\}/);
 });
 

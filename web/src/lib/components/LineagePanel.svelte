@@ -26,6 +26,7 @@
 	import type { ExportSaveActionResult } from '$lib/features/export/save-result';
 	import type { SavedWorkExportScope, SavedWorkExportSnapshot } from '$lib/features/export/saved-work';
 	import type { LineageGraph, LineageNode } from '$lib/features/history/types';
+	import type { Confirmation } from '$lib/confirmation';
 	import type { LineageBrowsingState, LineageOrientation } from '$lib/features/history/lineage-state.svelte';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 	import type { RefinementView } from '$lib/features/canvas/refinement-session.svelte';
@@ -43,7 +44,7 @@
 		onToggleStar: (node: LineageNode, event?: Event) => void | Promise<void>;
 		onToggleForRevision: (node: LineageNode, event?: Event) => void | Promise<void>;
 		onOpenRefinement: (node: LineageNode, view: RefinementView) => void | Promise<void>;
-		onDrawDescription: (node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string) => void | Promise<void>;
+		onDrawDescription: (node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string) => Promise<boolean>;
 		onOpenDdlEditor: (node: LineageNode) => void;
 		stageLabel: string;
 		refinementInitialModel: () => string;
@@ -56,11 +57,12 @@
 		onSaveOkugakiModel: (provider: Provider, model: string) => void | Promise<void>;
 		onSaveNote: (node: LineageNode, note: string) => void | Promise<void>;
 		onAskTrash: (historyIds: string[]) => void;
+		onRequestConfirmation: (confirmation: Confirmation) => void;
 		onDetach: () => void;
 		onLoadOverview: () => void | Promise<void>;
 		onLoadBranch: (nodeId: string) => void | Promise<void>;
 		/** Redraw a work with the sketch off or on, as its child. */
-		onDrawSketchGrain: (node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild?: boolean, model?: string) => Promise<void>;
+		onDrawSketchGrain: (node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild?: boolean, model?: string) => Promise<boolean>;
 		visionModel: string;
 		okugakiModel: string;
 		visionProviderGroups: ProviderGroup[];
@@ -96,7 +98,7 @@
 	}
 
 	type ArrowPath = { id: string; path: string; tombstone: boolean };
-	let { graph, loading, focusRequest = 0, error, isJapanese, onOpenNode, onOpenNodeInCanvas, onToggleStar, onToggleForRevision, onOpenRefinement, onDrawDescription, onOpenDdlEditor, onDrawSketchGrain, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, runTokensIn, runTokensOut, runAttempt = null, runProgress = null, onSaveOkugakiModel, onSaveNote, onAskTrash, onDetach, onLoadOverview, onLoadBranch, visionModel, okugakiModel, visionProviderGroups, animationExportSettings, pngTemplates = [], onDownloadSavedWorkSVG, onDownloadSavedWorkPNG, onDownloadSavedWorkCard, onDownloadSavedWorkDdl, onDownloadSavedWorkAnimation, onDownloadSavedWorkContactSheet, onValidateSavedWorkExport, browsingState }: Props = $props();
+	let { graph, loading, focusRequest = 0, error, isJapanese, onOpenNode, onOpenNodeInCanvas, onToggleStar, onToggleForRevision, onOpenRefinement, onDrawDescription, onOpenDdlEditor, onDrawSketchGrain, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, runTokensIn, runTokensOut, runAttempt = null, runProgress = null, onSaveOkugakiModel, onSaveNote, onAskTrash, onRequestConfirmation, onDetach, onLoadOverview, onLoadBranch, visionModel, okugakiModel, visionProviderGroups, animationExportSettings, pngTemplates = [], onDownloadSavedWorkSVG, onDownloadSavedWorkPNG, onDownloadSavedWorkCard, onDownloadSavedWorkDdl, onDownloadSavedWorkAnimation, onDownloadSavedWorkContactSheet, onValidateSavedWorkExport, browsingState }: Props = $props();
 
 	let handledFocusRequest = 0;
 	$effect(() => {
@@ -424,8 +426,18 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 		}
 	}
 
+	function askDeleteOkugaki(item: OkugakiItem): void {
+		if (!item.id) return;
+		onRequestConfirmation({
+			heading: t().okugakiDelete,
+			message: t().okugakiDeleteConfirm,
+			destructive: true,
+			run: () => { void deleteOkugaki(item); }
+		});
+	}
+
 	async function deleteOkugaki(item: OkugakiItem): Promise<void> {
-		if (!item.id || !confirm(t().okugakiDeleteConfirm)) return;
+		if (!item.id) return;
 		const response = await pageApiFetch(`/api/colophon/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
 		if (response.ok) okugakiItems = okugakiItems.filter((entry) => entry.id !== item.id);
 		else okugakiError = (await response.text()) || `HTTP ${response.status}`;
@@ -851,28 +863,30 @@ $effect(() => {
 	</label>
 	{/if}
 	{#if node.history?.id}
-		<button
-			type="button"
-			class="card-star"
-			class:starred={!!node.history.starred}
-			title={node.history.starred ? t().starOn : t().starOff}
-			aria-label={node.history.starred ? t().starOn : t().starOff}
-			aria-pressed={!!node.history.starred}
-			onpointerdown={(event) => event.stopPropagation()}
-			onclick={(event) => { event.stopPropagation(); void onToggleStar(node, event); }}
-		>
-			<InkuIcon name={node.history.starred ? 'btn-star-filled' : 'btn-star'} />
-		</button>
-		<button
-			type="button"
-			class="card-mark"
-			class:marked={!!node.history.for_revision}
-			title={node.history.for_revision ? t().forRevisionOn : t().forRevisionOff}
-			aria-label={node.history.for_revision ? t().forRevisionOn : t().forRevisionOff}
-			aria-pressed={!!node.history.for_revision}
-			onpointerdown={(event) => event.stopPropagation()}
-			onclick={(event) => { event.stopPropagation(); void onToggleForRevision(node, event); }}
-		>⚑</button>
+		<Tooltip placement="bottom-right" text={node.history.starred ? t().starOn : t().starOff}>
+			<button
+				type="button"
+				class="card-star"
+				class:starred={!!node.history.starred}
+				aria-label={node.history.starred ? t().starOn : t().starOff}
+				aria-pressed={!!node.history.starred}
+				onpointerdown={(event) => event.stopPropagation()}
+				onclick={(event) => { event.stopPropagation(); void onToggleStar(node, event); }}
+			>
+				<InkuIcon name={node.history.starred ? 'btn-star-filled' : 'btn-star'} />
+			</button>
+		</Tooltip>
+		<Tooltip placement="bottom-right" text={node.history.for_revision ? t().forRevisionOn : t().forRevisionOff}>
+			<button
+				type="button"
+				class="card-mark"
+				class:marked={!!node.history.for_revision}
+				aria-label={node.history.for_revision ? t().forRevisionOn : t().forRevisionOff}
+				aria-pressed={!!node.history.for_revision}
+				onpointerdown={(event) => event.stopPropagation()}
+				onclick={(event) => { event.stopPropagation(); void onToggleForRevision(node, event); }}
+			>⚑</button>
+		</Tooltip>
 	{/if}
 	<span class="identity-marks">
 		{#if node.id === graph.focus_node_id}<span class="active-mark">{isJapanese ? '表示中' : 'Displayed'}</span>{/if}
@@ -1012,7 +1026,7 @@ $effect(() => {
 				{#if okugakiLoading}<div class="lineage-message">{t().okugakiLoading}</div>
 				{:else if okugakiItems.length === 0}<div class="lineage-message">{t().okugakiEmpty}</div>
 				{:else}{#each okugakiItems as item (item.id ?? item.at)}
-					<article class="okugaki-record"><div class="okugaki-record-head"><time>{new Date(item.at).toLocaleString(isJapanese ? 'ja-JP' : 'en-US')}</time>{#if item.id}<button type="button" title={t().okugakiDelete} onclick={() => deleteOkugaki(item)}>×</button>{/if}</div><div class="okugaki-body">{item.body}</div>{#if item.warnings.length}<div class="okugaki-warning">{t().okugakiWarning}: {item.warnings.join(', ')}</div>{/if}</article>
+					<article class="okugaki-record"><div class="okugaki-record-head"><time>{new Date(item.at).toLocaleString(isJapanese ? 'ja-JP' : 'en-US')}</time>{#if item.id}<button type="button" title={t().okugakiDelete} onclick={() => askDeleteOkugaki(item)}>×</button>{/if}</div><div class="okugaki-body">{item.body}</div>{#if item.warnings.length}<div class="okugaki-warning">{t().okugakiWarning}: {item.warnings.join(', ')}</div>{/if}</article>
 				{/each}{/if}
 			</div>
 		</div>
@@ -1074,6 +1088,7 @@ $effect(() => {
 	.card-toolbar { position: relative; z-index: 3; min-height: 22px; margin-bottom: 6px; padding-right: 26px; display: flex; align-items: flex-start; gap: 5px; }
 	.card-check { flex: 0 0 auto; display: grid; place-items: center; padding: 2px; border-radius: 4px; background: color-mix(in srgb, var(--panel) 88%, transparent); cursor: pointer; }
 	/* Work star: pressing it does not select the work; the card owns selection. */
+	.card-toolbar > :global(.tooltip-wrap) { flex: 0 0 auto; }
 	.card-star { flex: 0 0 auto; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border2); border-radius: 50%; padding: 0; background: var(--panel); color: var(--fg2); line-height: 1; cursor: pointer; }
 	.card-star.starred { color: var(--star-fg); background: var(--star-bg); border-color: var(--star-border); }
 	/* The revision mark rides beside the star in the same shell: the two are

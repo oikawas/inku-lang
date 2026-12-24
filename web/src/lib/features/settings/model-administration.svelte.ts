@@ -2,6 +2,7 @@ import { t } from '$lib/i18n/index.svelte';
 import { setModelLabelTable, setRecommendationTierTable } from '$lib/modelMeta';
 import { type ModelLabel, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
 import type { ApiFetch } from '$lib/transport/api-fetch';
+import type { Confirmation } from '$lib/confirmation';
 import type { SettingsActor } from './navigation-state.svelte';
 
 export type ModelProviderSetting = {
@@ -30,19 +31,12 @@ export type ModelFetchResult = {
 	message: string;
 };
 
-export type SettingsConfirmation = {
-	message: string;
-	run: () => void;
-	destructive?: boolean;
-	runLabel?: string;
-};
-
 type ModelAdministrationDeps<TActor extends SettingsActor> = {
 	apiFetch: ApiFetch;
 	currentUser: () => TActor | null;
 	chatgptAvailable?: () => boolean;
 	loadAvailableModels: () => void | Promise<void>;
-	requestConfirmation: (confirmation: SettingsConfirmation) => void;
+	requestConfirmation: (confirmation: Confirmation) => void;
 	describeApiError: (detail: unknown, status: number) => string;
 };
 
@@ -278,9 +272,12 @@ export function createModelAdministration<TActor extends SettingsActor>(
 	}
 
 	function askDeleteModelProvider(provider: Provider): void {
-		const label = modelCatalog.find((item) => item.id === provider)?.label ?? provider;
+		const group = modelCatalog.find((item) => item.id === provider);
+		const label = group?.label ?? provider;
 		deps.requestConfirmation({
-			message: t().settingsModelDeleteServiceConfirm(label),
+			heading: t().settingsModelDeleteService,
+			// The Server drops a service that was added, and only hides one it ships with.
+			message: group?.builtin ? t().settingsModelHideServiceConfirm(label) : t().settingsModelDeleteServiceConfirm(label),
 			destructive: true,
 			run: () => { void deleteModelProvider(provider); }
 		});
@@ -350,6 +347,7 @@ export function createModelAdministration<TActor extends SettingsActor>(
 	function askClearModelApiKey(provider: Provider): void {
 		const label = modelCatalog.find((item) => item.id === provider)?.label ?? provider;
 		deps.requestConfirmation({
+			heading: t().settingsModelClearApiKey,
 			message: t().settingsModelClearApiKeyConfirm(label),
 			destructive: true,
 			runLabel: t().settingsModelClearApiKey,

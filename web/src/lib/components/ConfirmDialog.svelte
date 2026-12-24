@@ -1,74 +1,110 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte';
-	import { onMount } from 'svelte';
-
-type ConfirmAction = {
-	message: string;
-	run: () => void;
-	destructive?: boolean;
-	runLabel?: string;
-	secondaryLabel?: string;
-	secondaryRun?: () => void;
-	hideCancel?: boolean;
-};
+	import type { Confirmation } from '$lib/confirmation';
+	import { onDestroy, onMount } from 'svelte';
 
 	type Props = {
-		action: ConfirmAction;
+		action: Confirmation;
 		onCancel: () => void;
 		onRun: () => void;
 		onSecondary: () => void;
-		focusOnOpen?: boolean;
 	};
 
-	let { action, onCancel, onRun, onSecondary, focusOnOpen = false }: Props = $props();
-	let dialog = $state<HTMLDivElement>();
-	onMount(() => { if (focusOnOpen) dialog?.querySelector<HTMLButtonElement>('button')?.focus(); });
-	function handleKeydown(event: KeyboardEvent): void {
-		if (!focusOnOpen || !dialog || event.isComposing) return;
-		if (event.key === 'Escape') {
-			event.preventDefault(); event.stopPropagation(); onCancel();
-		} else if (event.key === 'Tab') {
-			const controls = [...dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
-			const first = controls[0], last = controls.at(-1);
-			if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-			else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-		}
+	let { action, onCancel, onRun, onSecondary }: Props = $props();
+	let dialog = $state<HTMLDialogElement>();
+	let firstButton = $state<HTMLButtonElement>();
+	let opener: HTMLElement | null = null;
+	let pressedOutside = false;
+	// One question takes one answer, however many ways of closing report it.
+	let answered = false;
+
+	onMount(() => {
+		opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	});
+
+	// showModal() puts the window over every other one, a <dialog> included. It
+	// runs again when one question follows another in the same window (a restore
+	// asks twice), and Cancel takes the focus each time.
+	$effect(() => {
+		void action;
+		answered = false;
+		if (dialog && !dialog.open) dialog.showModal();
+		firstButton?.focus();
+	});
+
+	// Taken away unanswered: the element is already out of the page, so the browser
+	// does not give the focus back by itself.
+	onDestroy(() => {
+		answered = true;
+		if (!dialog?.open) return;
+		dialog.close();
+		if (opener?.isConnected) opener.focus();
+	});
+
+	/** Close first: what lies behind can take the focus again, and the browser
+	 *  returns it to where it was before the answer runs. */
+	function answer(respond: () => void): void {
+		if (answered) return;
+		answered = true;
+		dialog?.close();
+		respond();
+	}
+
+	/** Every way out but the buttons: Escape, a press outside, the browser's own close.
+	 *  The close event of an answered window arrives late, when its question is gone. */
+	function dismiss(): void {
+		if (answered) return;
+		answer(action.hideCancel ? onRun : onCancel);
 	}
 </script>
 
-<div class="confirm-layer">
-	<div class="confirm-backdrop" role="button" tabindex="0" aria-label={t().confirmCancel} onclick={onCancel} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') onCancel(); }}></div>
-	<div class="confirm-box" role="dialog" aria-modal="true" tabindex="-1" bind:this={dialog} onkeydown={handleKeydown}>
-		<p>{action.message}</p>
+<!-- The keyboard belongs to this window while it is open. The page and the panels
+     listen on the document and the window and would close what lies behind it on the
+     same Escape; stopping the key here leaves the browser's cancel to this window. -->
+<svelte:window onkeydowncapture={(event) => event.stopPropagation()} />
+
+<dialog
+	bind:this={dialog}
+	class="confirm-dialog"
+	aria-labelledby="confirm-heading"
+	aria-describedby="confirm-message"
+	oncancel={(event) => { event.preventDefault(); dismiss(); }}
+	onclose={() => { if (!dialog?.open) dismiss(); }}
+	onpointerdown={(event) => { pressedOutside = event.target === dialog; }}
+	onclick={(event) => { if (pressedOutside && event.target === dialog) dismiss(); }}
+>
+	<div class="confirm-box">
+		<h2 id="confirm-heading">{action.heading}</h2>
+		<p id="confirm-message">{action.message}</p>
 		<div class="confirm-actions">
-			{#if !action.hideCancel}
-				<button class="ghost-btn" onclick={onCancel}>{t().confirmCancel}</button>
+			{#if action.hideCancel}
+				<button class="confirm-btn" bind:this={firstButton} onclick={() => answer(onRun)}>{action.runLabel ?? t().confirmOk}</button>
+			{:else}
+				<button class="ghost-btn" bind:this={firstButton} onclick={() => answer(onCancel)}>{t().confirmCancel}</button>
+				<button class={action.destructive ? 'danger-btn' : 'confirm-btn'} onclick={() => answer(onRun)}>{action.runLabel ?? (action.destructive ? t().deleteButton : t().confirmRun)}</button>
 			{/if}
-			<button class={action.destructive ? 'danger-btn' : 'confirm-btn'} onclick={onRun}>{action.runLabel ?? (action.destructive ? t().deleteButton : t().confirmRun)}</button>
 			{#if action.secondaryRun}
-				<button class="paint-action" onclick={onSecondary}>{action.secondaryLabel ?? t().confirmRun}</button>
+				<button class="paint-action" onclick={() => answer(onSecondary)}>{action.secondaryLabel ?? t().confirmRun}</button>
 			{/if}
 		</div>
 	</div>
-</div>
+</dialog>
 
 <style>
-	.confirm-layer {
-		position: fixed; inset: 0; z-index: 5000;
-		display: flex; align-items: center; justify-content: center;
+	.confirm-dialog {
+		margin: auto; padding: 0; border: none; border-radius: var(--r-lg);
+		background: var(--panel); color: var(--fg);
+		box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+		max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px);
 	}
-	.confirm-backdrop {
-		position: absolute; inset: 0; background: rgba(0,0,0,0.3);
-	}
-	.confirm-box {
-		position: relative; background: var(--panel); border-radius: var(--r-lg);
-		padding: 22px 24px; box-shadow: 0 8px 32px rgba(0,0,0,0.18);
-		min-width: 280px; text-align: center;
-	}
+	.confirm-dialog::backdrop { background: rgba(0,0,0,0.3); }
+	/* The padding is here and not on the dialog, so a press on it is a press inside. */
+	.confirm-box { box-sizing: border-box; padding: 22px 24px; min-width: 280px; text-align: center; }
+	.confirm-box h2 { margin: 0 0 10px; font-size: var(--ui-font-size-14); font-weight: 600; line-height: 1.5; }
 	/* A message may hold paragraphs (the picture upload warning); a long one wraps
 	   instead of widening the box past the window. */
-	.confirm-box p { margin-bottom: 16px; max-width: 520px; font-size: var(--ui-font-size-13); color: var(--fg); white-space: pre-line; }
-	.confirm-actions { display: flex; gap: 8px; justify-content: center; }
+	.confirm-box p { margin: 0 auto 16px; max-width: 520px; font-size: var(--ui-font-size-13); color: var(--fg); white-space: pre-line; }
+	.confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 	.danger-btn, .confirm-btn {
 		padding: var(--btn-sm-padding); border: none; border-radius: var(--btn-sm-radius);
 		font-size: var(--btn-sm-font-size); cursor: pointer; font-family: inherit;

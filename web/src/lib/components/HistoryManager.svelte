@@ -112,7 +112,7 @@
 		onSelectAll: () => void;
 		onClearSelection: () => void;
 		onAskTrash: (ids: string[]) => void;
-		onAskRestore: (ids: string[]) => void;
+		onRestore: (ids: string[]) => void;
 		onAskPermanentDelete: (ids: string[]) => void;
 		onToggleSelection: (id: string) => void;
 		onOpenArtwork: (item: HistoryItem) => void;
@@ -191,7 +191,7 @@
 		onSelectAll,
 		onClearSelection,
 		onAskTrash,
-		onAskRestore,
+		onRestore,
 		onAskPermanentDelete,
 		onToggleSelection,
 		onOpenArtwork,
@@ -1137,7 +1137,7 @@
 				</Tooltip>
 			{:else}
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryRestoreSelected}>
-					<button class="ghost-btn" onclick={() => onAskRestore(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}>{t().historyRestoreSelected}</button>
+					<button class="ghost-btn" onclick={() => onRestore(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}>{t().historyRestoreSelected}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryPermanentDelete}>
 					<button class="danger-btn has-icon" onclick={() => onAskPermanentDelete(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}><InkuIcon name="btn-delete-all" />{t().historyPermanentDelete}</button>
@@ -1385,13 +1385,17 @@
 												{@render shareStatus(it)}
 											</div>
 											<div class="lineage-member-actions">
-												<button class="hash-row-star" class:starred={!!it.starred} title={it.starred ? t().starOn : t().starOff} aria-label={it.starred ? t().starOn : t().starOff} onclick={(event) => toggleLineageMemberStar(it, event)}><InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} /></button>
-												<button class="hash-row-mark" class:marked={!!it.for_revision} title={it.for_revision ? t().forRevisionOn : t().forRevisionOff} aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff} onclick={(event) => toggleLineageMemberForRevision(it, event)}>⚑</button>
+												<Tooltip placement="top" text={it.starred ? t().starOn : t().starOff}>
+													<button class="hash-row-star" class:starred={!!it.starred} aria-label={it.starred ? t().starOn : t().starOff} onclick={(event) => toggleLineageMemberStar(it, event)}><InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} /></button>
+												</Tooltip>
+												<Tooltip placement="top" text={it.for_revision ? t().forRevisionOn : t().forRevisionOff}>
+													<button class="hash-row-mark" class:marked={!!it.for_revision} aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff} onclick={(event) => toggleLineageMemberForRevision(it, event)}>⚑</button>
+												</Tooltip>
 												{#if historyManagerView === 'active'}
 													{#if onShareItem && !it.shared}<button class="ghost-btn" type="button" onclick={() => onShareItem?.(it)}>{isJapanese ? '共有設定' : 'Share settings'}</button>{/if}
 													<button class="ghost-btn icon-trash-btn" title={t().historyTrashItemTitle} onclick={() => it.id && onAskTrash([it.id])} aria-label={t().deleteButton}>⌫</button>
 												{:else}
-													<button class="ghost-btn" title={t().historyRestoreTitle} onclick={() => it.id && onAskRestore([it.id])}>{t().historyRestore}</button>
+													<button class="ghost-btn" title={t().historyRestoreTitle} onclick={() => it.id && onRestore([it.id])}>{t().historyRestore}</button>
 													<button class="danger-btn has-icon" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}><InkuIcon name="btn-delete-all" />{t().historyPermanentDelete}</button>
 												{/if}
 											</div>
@@ -1447,22 +1451,24 @@
 							<HistoryDescription text={it.image_provenance ?? historyListDescription(it.source_text ?? it.input)} className="thumb-description" />
 							{@render shareStatus(it)}
 							<div class="thumb-action-row">
-								<button
-									class="hash-row-star"
-									class:starred={!!it.starred}
-									onclick={(event) => toggleStarFromThumb(it, event)}
-									title={it.starred ? t().starOn : t().starOff}
-									aria-label={it.starred ? t().starOn : t().starOff}
-								>
-									<InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} />
-								</button>
-								<button
-									class="hash-row-mark"
-									class:marked={!!it.for_revision}
-									onclick={(event) => onToggleForRevision(it, event)}
-									title={it.for_revision ? t().forRevisionOn : t().forRevisionOff}
-									aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff}
-								>⚑</button>
+								<Tooltip placement="top" text={it.starred ? t().starOn : t().starOff}>
+									<button
+										class="hash-row-star"
+										class:starred={!!it.starred}
+										onclick={(event) => toggleStarFromThumb(it, event)}
+										aria-label={it.starred ? t().starOn : t().starOff}
+									>
+										<InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} />
+									</button>
+								</Tooltip>
+								<Tooltip placement="top" text={it.for_revision ? t().forRevisionOn : t().forRevisionOff}>
+									<button
+										class="hash-row-mark"
+										class:marked={!!it.for_revision}
+										onclick={(event) => onToggleForRevision(it, event)}
+										aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff}
+									>⚑</button>
+								</Tooltip>
 								{#if it.id}
 									<Tooltip placement="top" text={copiedHistoryId === it.id ? t().historyHashCopied : t().historyIdCopyTitle}>
 										<button type="button" class="hash-chip hash-icon" class:marked={copiedHistoryId === it.id} onclick={(event) => copyWorkId(it, event)} aria-label={t().historyIdCopyTitle}>#</button>
@@ -1510,15 +1516,16 @@
 								>
 									<HistoryThumbnail item={it} size="mini" />
 								</button>
-								<button
-									class="thumb-star mini-star"
-									class:starred={!!it.starred}
-									onclick={(event) => onToggleStar(it, event)}
-									title={it.starred ? t().starOn : t().starOff}
-									aria-label={it.starred ? t().starOn : t().starOff}
-								>
-									<InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} />
-								</button>
+								<Tooltip placement="right" text={it.starred ? t().starOn : t().starOff}>
+									<button
+										class="thumb-star mini-star"
+										class:starred={!!it.starred}
+										onclick={(event) => onToggleStar(it, event)}
+										aria-label={it.starred ? t().starOn : t().starOff}
+									>
+										<InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} />
+									</button>
+								</Tooltip>
 							</td>
 							<td class="table-description"><HistoryDescription text={it.image_provenance ?? historyListDescription(it.source_text ?? it.input)} />{@render shareStatus(it)}</td>
 							<td>{formatHistoryMinute(it.at, isJapanese ? 'ja-JP' : 'en-US')}</td>
@@ -1541,13 +1548,14 @@
 								{/if}
 							</td>
 							<td class="table-actions">
-								<button
-									class="hash-row-mark"
-									class:marked={!!it.for_revision}
-									onclick={(event) => onToggleForRevision(it, event)}
-									title={it.for_revision ? t().forRevisionOn : t().forRevisionOff}
-									aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff}
-								>⚑</button>
+								<Tooltip placement="top" text={it.for_revision ? t().forRevisionOn : t().forRevisionOff}>
+									<button
+										class="hash-row-mark"
+										class:marked={!!it.for_revision}
+										onclick={(event) => onToggleForRevision(it, event)}
+										aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff}
+									>⚑</button>
+								</Tooltip>
 								{#if historyManagerView === 'active' && onShareItem && !it.shared}
 									<button class="ghost-btn" onclick={() => onShareItem?.(it)} title={isJapanese ? 'この作品の共有設定' : 'Share settings for this work'}>{isJapanese ? '共有設定' : 'Share settings'}</button>
 								{/if}
@@ -1562,7 +1570,7 @@
 										</svg>
 									</button>
 								{:else}
-									<button class="ghost-btn" title={t().historyRestoreTitle} onclick={() => it.id && onAskRestore([it.id])}>{t().historyRestore}</button>
+									<button class="ghost-btn" title={t().historyRestoreTitle} onclick={() => it.id && onRestore([it.id])}>{t().historyRestore}</button>
 									<button class="danger-btn has-icon" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}><InkuIcon name="btn-delete-all" />{t().historyPermanentDelete}</button>
 								{/if}
 							</td>
@@ -1717,8 +1725,7 @@
 	.history-return { white-space: nowrap; }
 	/* The three Library switches are drawn as the input panel's 描き方 segments
 	   (DrawConditions .route-segments; the author, 2026-12-06): a framed track
-	   whose chosen button is filled. No overflow clipping: the Tooltip bubbles
-	   must escape the box. */
+	   whose chosen button is filled. */
 	.library-segments {
 		display: flex;
 		gap: 2px;
@@ -1948,16 +1955,8 @@
 		background: var(--panel);
 		padding: 5px;
 		transition: border-color 0.12s, box-shadow 0.12s;
-		/* Layout only. Paint containment (6ddc8323b, in place of content-visibility)
-		   clipped like overflow: hidden, cutting the `#` button's tooltip at the
-		   card's edges; the thumbnail clips its own image (.thumb). */
+		/* Layout only; the thumbnail clips its own image (.thumb). */
 		contain: layout;
-	}
-	/* The card is its own stacking context; lift the one under the pointer or
-	   focus so its tooltip draws over the neighbouring card. */
-	.manager-thumb-wrap:hover,
-	.manager-thumb-wrap:focus-within {
-		z-index: 2;
 	}
 	.manager-thumb-wrap.selected {
 		border-color: var(--accent);
@@ -2011,10 +2010,6 @@
 .selection-checkbox.checked { border-color: var(--accent); color: var(--accent); }
 .table-check { position: static; box-shadow: none; }
 	.thumb-star {
-		position: absolute;
-		top: 5px;
-		right: 5px;
-		z-index: 31;
 		width: 22px;
 		height: 22px;
 		border: 1px solid var(--thumb-plate-border);
@@ -2042,12 +2037,8 @@
 	.table-thumb-cell :global(svg) {
 		contain: paint;
 	}
-	.table-thumb-cell .mini-star {
-		top: 2px;
-		right: 2px;
-		width: 22px;
-		height: 22px;
-	}
+	/* The star's Tooltip wrapper stands in the corner; the star fills it. */
+	.table-thumb-cell > :global(.tooltip-wrap) { position: absolute; top: 2px; right: 2px; z-index: 31; }
 	.thumb {
 		flex-shrink: 0;
 		width: 82px;

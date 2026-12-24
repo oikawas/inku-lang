@@ -33,6 +33,7 @@ export interface LangPack {
 	imageVisionNotConnected: string;
 	imageVisionNotListed: string;
 	imageUploading: string;
+	imageUploadNoticeHeading: string;
 	imageUploadNoticeMessage: string;
 	imageUploadNoticeContinue: string;
 	settingsImageUploadNoticeLabel: string;
@@ -902,9 +903,11 @@ export interface LangPack {
 	interpretFallbackBadge: string;
 	interpretFallbackHint: (reason: string) => string;
 	composeFallbackBadge: string;
+	confirmRefineFromFallbackHeading: string;
 	confirmRefineFromFallbackMessage: string;
 	confirmRefineFromFallbackContinue: string;
 	// The DDL was written for another ratio than the paper (DDL 26).
+	canvasFitHeading: string;
 	canvasFitMessage: (declared: string, paper: string) => string;
 	canvasFitRun: string;
 	canvasFitStretch: string;
@@ -1155,9 +1158,12 @@ export interface LangPack {
 	settingsDbBackupReload: string;
 	settingsDbBackupDeleted: string;
 	settingsDbBackupRestoring: string;
+	settingsDbBackupDeleteHeading: string;
 	settingsDbBackupDeleteConfirm: (label: string) => string;
+	settingsDbBackupRestoreHeading: string;
 	settingsDbBackupRestoreConfirm: (label: string) => string;
 	settingsDbBackupRestoreFinalConfirm: (label: string) => string;
+	settingsDbBackupRestoreDoneHeading: string;
 	settingsDbBackupRestoreDone: (safety: string) => string;
 	settingsDbBackupSaveFailed: string;
 	settingsOutputSaveTitle: string;
@@ -1215,7 +1221,10 @@ export interface LangPack {
 	settingsModelServiceName: string;
 	settingsModelServiceKind: string;
 	settingsModelDeleteServiceConfirm: (provider: string) => string;
+	settingsModelHideServiceConfirm: (provider: string) => string;
+	userDeleteHeading: string;
 	userDeleteConfirm: (username: string) => string;
+	groupDeleteHeading: string;
 	groupDeleteConfirm: (group: string) => string;
 	settingsModelDeleteService: string;
 	settingsModelServiceMemoButton: string;
@@ -1457,7 +1466,7 @@ export interface LangPack {
 	historyLibraryLoadFailed: string;
 	historyLibraryEmpty: string;
 	historyTrashEmpty: string;
-	historyMutationFailed: (reason: string) => string;
+	historyMutationFailed: string;
 	historyLibraryRetry: string;
 	historyDisplayFormat: string;
 	historyGrouping: string;
@@ -1686,8 +1695,11 @@ export interface LangPack {
 	confirmCancel: string;
 	confirmRun: string;
 	confirmOk: string;
+	confirmDdlOverwriteHeading: string;
 	confirmDdlOverwriteMessage: string;
+	confirmDdlOverwriteRun: string;
+	confirmTrashRun: string;
 	confirmTrashMessage: (n: number) => string;
-	confirmRestoreMessage: (n: number) => string;
+	confirmPermanentDeleteRun: string;
 	confirmPermanentDeleteMessage: (n: number) => string;
 }

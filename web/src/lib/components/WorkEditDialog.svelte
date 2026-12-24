@@ -26,8 +26,9 @@
 		attempt?: ProviderAttemptCount | null;
 		progress?: import('$lib/paintStream').PaintProgressEvent | null;
 		onClose: () => void;
-		onDrawDescription: (node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string) => void | Promise<void>;
-		onDrawSketchGrain: (node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild?: boolean, model?: string) => void | Promise<void>;
+		/** Both answer false when the author declined to go on, so the dialog stays open. */
+		onDrawDescription: (node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string) => Promise<boolean>;
+		onDrawSketchGrain: (node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild?: boolean, model?: string) => Promise<boolean>;
 	};
 
 	let { node, mode, isJapanese, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, tokensIn, tokensOut, attempt = null, progress = null, onClose, onDrawDescription, onDrawSketchGrain }: Props = $props();
@@ -85,9 +86,8 @@
 		controller = new AbortController();
 		let saved = false;
 		try {
-			if (mode === 'description') await onDrawDescription(node, draft, controller.signal, wildOverride, selectedModel);
-			else await onDrawSketchGrain(node, sketchMode, controller.signal, wildOverride, selectedModel);
-			saved = true;
+			if (mode === 'description') saved = await onDrawDescription(node, draft, controller.signal, wildOverride, selectedModel);
+			else saved = await onDrawSketchGrain(node, sketchMode, controller.signal, wildOverride, selectedModel);
 		} catch (cause) {
 			if (!(cause instanceof Error && cause.name === 'AbortError')) error = cause instanceof Error ? cause.message : String(cause);
 		} finally {

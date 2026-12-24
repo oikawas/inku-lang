@@ -375,6 +375,7 @@
 				onLoadRetention={settings.loadDatabaseRetention}
 				onSaveRetention={settings.saveDatabaseRetention}
 				onVacuum={settings.vacuumDatabase}
+				onRequestConfirmation={settings.requestConfirmation}
 				status={settingsStatus ? { database: settingsStatus.database, db_backup: settingsStatus.db_backup } : null}
 				statusError={settingsStatusError}
 				loading={settingsStatusLoading}

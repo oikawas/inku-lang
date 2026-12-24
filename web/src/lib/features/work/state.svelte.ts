@@ -2,6 +2,7 @@ import { pipelineDescription } from '$lib/description-labels';
 import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 import { hasDdlBody } from '$lib/ddl-source';
 import { randomId } from '$lib/randomId';
+import type { Confirmation } from '$lib/confirmation';
 import { limitNotesToShow } from '$lib/limitNotes';
 import { t, getLang } from '$lib/i18n/index.svelte';
 import { describeDrawingApiErrorDetail } from '$lib/apiError';
@@ -70,7 +71,7 @@ export type WorkStateDeps = {
 	resetTargetScopedState: () => void;
 	ensureVisibleLineageParentId: () => Promise<string | null>;
 	showCanvas: () => void;
-	requestConfirmation: (confirmation: { message: string; run: () => void; destructive?: boolean; runLabel?: string; secondaryLabel?: string; secondaryRun?: () => void; hideCancel?: boolean; cancelRun?: () => void; }) => void;
+	requestConfirmation: (confirmation: Confirmation) => void;
 	displayLatestBatchRender: () => void;
 	loadBatchSavedWork: (id: string) => Promise<Iteration>;
 	pushHistory: (item: Iteration, options?: SaveHistoryOptions) => Promise<Iteration | null>;
@@ -490,6 +491,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			return;
 		}
 		deps.requestConfirmation({
+			heading: t().imageUploadNoticeHeading,
 			message: t().imageUploadNoticeMessage,
 			runLabel: t().imageUploadNoticeContinue,
 			run: () => { notice.acknowledge(); run(); },
@@ -503,9 +505,10 @@ export function createWorkState(deps: WorkStateDeps) {
 	function confirmSubmitImage(): void {
 		if (ddl !== null && ddlGeneratedBaseline !== null && ddl !== ddlGeneratedBaseline && !loading && !reloading) {
 			deps.requestConfirmation({
+				heading: t().confirmDdlOverwriteHeading,
 				message: t().confirmDdlOverwriteMessage,
-				runLabel: t().confirmOk,
-				hideCancel: false,
+				runLabel: t().confirmDdlOverwriteRun,
+				destructive: true,
 				run: () => { void submitImage(); },
 				secondaryLabel: t().ddlPaintButton,
 				secondaryRun: () => { void replay(); },
@@ -800,6 +803,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		if (!needsFallbackRefineConfirm(parent, fallbackRefineAsked)) return Promise.resolve(true);
 		return new Promise((resolve) => {
 			deps.requestConfirmation({
+				heading: t().confirmRefineFromFallbackHeading,
 				message: t().confirmRefineFromFallbackMessage,
 				runLabel: t().confirmRefineFromFallbackContinue,
 				run: () => { rememberFallbackRefineConfirm(parent, fallbackRefineAsked); resolve(true); },
@@ -954,9 +958,10 @@ export function createWorkState(deps: WorkStateDeps) {
 	function requestSubmit() {
 		if (inputMode === 'single' && ddlEditedAfterGeneration && !loading && !reloading) {
 			deps.requestConfirmation({
+				heading: t().confirmDdlOverwriteHeading,
 				message: t().confirmDdlOverwriteMessage,
-				runLabel: t().confirmOk,
-				hideCancel: false,
+				runLabel: t().confirmDdlOverwriteRun,
+				destructive: true,
 				run: () => { void submit(); },
 				secondaryLabel: t().ddlPaintButton,
 				secondaryRun: () => { void replay(); },
@@ -1193,7 +1198,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			await replay({ ddlEdit: true });
 		};
 		if (ddl !== null && ddlGeneratedBaseline !== null && ddl !== ddlGeneratedBaseline) {
-			deps.requestConfirmation({ message: t().confirmDdlOverwriteMessage, runLabel: t().imageBeforeReviewPaint,
+			deps.requestConfirmation({ heading: t().confirmDdlOverwriteHeading, message: t().confirmDdlOverwriteMessage, runLabel: t().imageBeforeReviewPaint,
 				run: () => { void draw(); } });
 			return;
 		}
@@ -1316,6 +1321,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		const option = getCanvasAspectOption(paperId);
 		return new Promise((resolve) => {
 			deps.requestConfirmation({
+				heading: t().canvasFitHeading,
 				message: t().canvasFitMessage(canvasRatioLabel(basis), `${option.label} ${option.ratio}`),
 				runLabel: t().canvasFitRun,
 				run: () => resolve('fit'),
@@ -1365,7 +1371,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	 *  this browser, so that one asks first (author, 2026-11-05). */
 	function clearInput() {
 		if (inputMode === 'batch' && imageFolder.source !== 'image' && (batch.resume || batch.interrupted)) {
-			deps.requestConfirmation({ message: t().batchClearResumeConfirm, runLabel: t().clearInputBtn,
+			deps.requestConfirmation({ heading: t().clearInputBtn, message: t().batchClearResumeConfirm, runLabel: t().clearInputBtn,
 				destructive: true, run: clearInputNow });
 			return;
 		}

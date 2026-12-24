@@ -4,6 +4,7 @@
 	import NumberStepper from '$lib/components/NumberStepper.svelte';
 	import type { SettingsStatus } from './state.svelte';
 	import type { DbBackupEntry } from './server-administration.svelte';
+	import type { Confirmation } from '$lib/confirmation';
 	import { onMount } from 'svelte';
 
 	type DatabaseStatus = Pick<SettingsStatus, 'database' | 'db_backup'>;
@@ -12,6 +13,7 @@
 		onLoadRetention: () => Promise<number | null>;
 		onSaveRetention: (days: number | null) => Promise<void>;
 		onVacuum: () => Promise<{ before_bytes: number; after_bytes: number }>;
+		onRequestConfirmation: (confirmation: Confirmation) => void;
 		status: DatabaseStatus | null;
 		statusError: string | null;
 		loading: boolean;
@@ -28,6 +30,7 @@
 		onLoadRetention,
 		onSaveRetention,
 		onVacuum,
+		onRequestConfirmation,
 		status,
 		statusError,
 		loading,
@@ -49,13 +52,23 @@
 			retention = days == null ? '' : String(days);
 		}).catch(() => { maintenanceStatus = t().settingsDbMaintenanceError; });
 	});
-	async function saveRetention() {
+	function askSaveRetention() {
 		const days = retention === '' ? null : Number(retention);
 		if (days !== null && (!Number.isInteger(days) || days < 1 || days > 36500)) {
 			maintenanceStatus = t().settingsDbRetentionInvalid;
 			return;
 		}
-		if (days !== null && !window.confirm(t().settingsDbRetentionConfirm)) return;
+		// Keeping everything deletes nothing, so only a number is asked about.
+		if (days === null) { void saveRetention(null); return; }
+		onRequestConfirmation({
+			heading: t().settingsDbRetention,
+			message: t().settingsDbRetentionConfirm,
+			runLabel: t().settingsDbRetentionSave,
+			destructive: true,
+			run: () => { void saveRetention(days); }
+		});
+	}
+	async function saveRetention(days: number | null) {
 		maintenanceBusy = true;
 		try {
 			await onSaveRetention(days);
@@ -63,8 +76,15 @@
 		} catch { maintenanceStatus = t().settingsDbMaintenanceError; }
 		finally { maintenanceBusy = false; }
 	}
+	function askVacuum() {
+		onRequestConfirmation({
+			heading: t().settingsDbVacuum,
+			message: t().settingsDbVacuumConfirm,
+			runLabel: t().settingsDbVacuum,
+			run: () => { void vacuum(); }
+		});
+	}
 	async function vacuum() {
-		if (!window.confirm(t().settingsDbVacuumConfirm)) return;
 		maintenanceBusy = true;
 		try {
 			const result = await onVacuum();
@@ -118,8 +138,8 @@
 		<input id="execution-retention" type="text" inputmode="numeric" bind:value={retention} disabled={!isAdmin || maintenanceBusy} />
 		<div class="db-backup-hint">{t().settingsDbRetentionHint}</div>
 		<div class="settings-inline-actions">
-			<button class="ghost-btn has-icon" onclick={saveRetention} disabled={!isAdmin || maintenanceBusy}><InkuIcon name="btn-save" />{t().settingsDbRetentionSave}</button>
-			<button class="ghost-btn" onclick={vacuum} disabled={!isAdmin || maintenanceBusy}>{t().settingsDbVacuum}</button>
+			<button class="ghost-btn has-icon" onclick={askSaveRetention} disabled={!isAdmin || maintenanceBusy}><InkuIcon name="btn-save" />{t().settingsDbRetentionSave}</button>
+			<button class="ghost-btn" onclick={askVacuum} disabled={!isAdmin || maintenanceBusy}>{t().settingsDbVacuum}</button>
 		</div>
 		{#if maintenanceStatus}<div class="inline-message" role="status">{maintenanceStatus}</div>{/if}
 	</div>

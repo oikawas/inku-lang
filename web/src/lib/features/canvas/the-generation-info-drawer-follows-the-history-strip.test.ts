@@ -74,7 +74,7 @@ test('lineage has the shared drawer toggle at the work-tab position and tab chan
 	const panel = read('../../components/CanvasPanel.svelte');
 	assert.match(panel, /onpointerdowncapture=/);
 	assert.match(panel, /lineageGenerationInfoToggleEl\?\.contains\(target\)/);
-	assert.match(panel, /target\.closest\('\[data-generation-info-tab\]'\)/);
+	assert.match(panel, /target\.closest\('\[data-generation-info-tab\], \.confirm-dialog'\)/);
 	assert.match(panel, /onToggleGenerationInfo=\{toggleGenerationInfo\}/);
 	assert.match(panel, /outputTab === 'lineage'[\s\S]*?bind:this=\{lineageGenerationInfoToggleEl\}[\s\S]*?onclick=\{toggleGenerationInfo\}/);
 	assert.match(panel, /lineage-generation-info-control \{ position: absolute; right: 178px; bottom: 14px;/);

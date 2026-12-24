@@ -109,17 +109,19 @@
 							{@html activePreview.svg}
 						{/if}
 					</div>
+					{#key `${activePreview.categoryKey}:${activePreview.word}`}
 					<div class="saijiki-preview-copy">
 						<div class="saijiki-preview-title">{activePreview.word}</div>
 						<div class="saijiki-preview-effect" class:plugin-effect={activePreview.categoryKey === 'plugin'}>{activePreview.effect}</div>
 						<div class="saijiki-preview-example"><span class="saijiki-preview-example-label">{t().saijikiPreviewExampleLabel}</span>{activePreview.example}</div>
 					</div>
+					{/key}
 				{:else}
 					<div class="saijiki-preview-placeholder">{t().saijikiPreviewPlaceholder}</div>
 				{/if}
 			</div>
 			{#each saijikiGroups(SAIJIKI) as group (group.key)}
-				<div class="saijiki-cat-head">{bundleLabel(group.key, getLang() === 'ja')}</div>
+				<div class="saijiki-cat-head saijiki-group-head">{bundleLabel(group.key, getLang() === 'ja')}</div>
 				{#each group.categories as cat (cat.key)}
 				{@const words = saijikiWordsFor(cat.key, wordLang === 'ja')}
 				{@const categoryIcon = saijikiCategoryIcon(cat.key)}
@@ -200,10 +202,19 @@
 	}
 	.saijiki-body { flex: 1; overflow-y: auto; padding: 8px 0; }
 
+	/* One height from the start, the picture's and the longest built-in word's lines:
+	   the words below stay under the pointer whichever is pointed at. What does not
+	   fit (a plugin's long note) scrolls inside. */
 	.saijiki-preview {
 		position: sticky;
 		top: 0;
 		z-index: 2;
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		/* 122px of picture and frame, then the words: 104px at the usual text size
+		   and 153px at the largest, where the lines also wrap more. */
+		height: calc(62px + 164px * var(--ui-text-scale, 1));
 		margin: 0 12px 8px;
 		padding: 10px;
 		border: 1px solid var(--border);
@@ -221,6 +232,7 @@
 	   scaled. Built-in words draw vectors and are unaffected by the
 	   width; both sit centred, which is what they did before. */
 	.saijiki-preview-art {
+		flex: none;
 		width: 216px;
 		max-width: 100%;
 		height: 92px;
@@ -239,10 +251,14 @@
 	}
 	.saijiki-preview-copy {
 		display: flex;
+		flex: 1;
 		flex-direction: column;
 		gap: 3px;
+		min-height: 0;
 		margin-top: 8px;
+		overflow-y: auto;
 	}
+	.saijiki-preview-copy > * { flex: none; }
 	.saijiki-preview-title {
 		font-size: var(--ui-font-size-13);
 		font-weight: 600;
@@ -260,6 +276,7 @@
 		color: var(--paper-surface-subtle);
 	}
 	.saijiki-preview-placeholder {
+		margin: auto;
 		font-size: var(--ui-font-size-11);
 		line-height: 1.5;
 		color: var(--paper-surface-subtle);
@@ -269,6 +286,8 @@
 	   keep their baseline and 7px apart. */
 	.saijiki-cat-head { display: flex; align-items: baseline; gap: 5px; margin-bottom: 8px; }
 	.saijiki-cat-head > :global(.inku-icon) { align-self: center; }
+	/* The heading over several categories stands at their left edge. */
+	.saijiki-group-head { margin-bottom: 0; padding: 12px 18px 2px; }
 	.saijiki-cat-ja { font-size: var(--ui-font-size-13); font-weight: 400; color: var(--fg); letter-spacing: 0.05em; }
 	.saijiki-cat-en { margin-left: 2px; font-size: var(--ui-font-size-9); color: var(--fg3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; }
 

@@ -82,3 +82,13 @@ test('each displayed word uses the matching description in the UI language', () 
 	assert.equal(saijikiDescription('ji', '画面比', false), 'A vocabulary word that shapes how the description is read.');
 	for (const source of Object.values(PREVIEWS)) assert.match(source, /saijikiDescription\(categoryKey, canonical,/);
 });
+
+test('the preview keeps one height, so the words below it stay under the pointer', () => {
+	const drawer = readFileSync(new URL('./SaijikiDrawer.svelte', import.meta.url), 'utf8');
+	const frame = drawer.match(/\t\.saijiki-preview \{[^}]*\}/)![0];
+	// Measured in Chrome: no built-in word, in either language, needs more at any text size.
+	assert.match(frame, /\theight: calc\(62px \+ 164px \* var\(--ui-text-scale, 1\)\);/);
+	assert.match(frame, /box-sizing: border-box;/);
+	assert.match(drawer.match(/\t\.saijiki-preview-copy \{[^}]*\}/)![0], /min-height: 0;[^}]*overflow-y: auto;/);
+	assert.match(drawer, /class="saijiki-cat-head saijiki-group-head">\{bundleLabel\(/);
+});

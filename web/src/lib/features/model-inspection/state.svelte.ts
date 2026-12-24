@@ -16,6 +16,10 @@ export type ModelInspectionDeps = {
 	beginSettingsUpdate: () => { id: number; owner: string | undefined };
 	acceptSettingsUpdate: (token: { id: number; owner: string | undefined }, user: unknown) => boolean;
 	apiFetch: (path: string, init?: RequestInit) => Promise<Response>;
+	describeApiError: (detail: unknown, status: number) => string;
+	/** The author's own pick was saved, or was not and why. */
+	selectionSaved: () => void;
+	selectionNotSaved: (cause: unknown) => void;
 };
 
 /**
@@ -82,9 +86,11 @@ function isModelInspectionChoiceBlocked(model: string) {
 	return isRecordedModel(model, targetModels);
 }
 
-async function persistModelInspectionSelection(models: string[]) {
+let selectionSave = 0;
+async function persistModelInspectionSelection(models: string[], byAuthor = false) {
 	if (!currentUser) return;
 	const token = deps.beginSettingsUpdate();
+	const save = ++selectionSave;
 	try {
 		const r = await apiFetch('/api/auth/me/settings', {
 			method: 'PATCH',
@@ -95,10 +101,16 @@ async function persistModelInspectionSelection(models: string[]) {
 				},
 			}),
 		});
-		if (!r.ok) throw new Error(`HTTP ${r.status}`);
+		if (!r.ok) {
+			const data = await r.json().catch(() => ({})) as { detail?: unknown };
+			throw new Error(deps.describeApiError(data.detail, r.status));
+		}
 		deps.acceptSettingsUpdate(token, await r.json());
+		if (save === selectionSave) deps.selectionSaved();
 	} catch (e) {
 		console.warn('failed to save model comparison selection', e);
+		// A later pick is saved with this one in it, and answers for both.
+		if (byAuthor && save === selectionSave) deps.selectionNotSaved(e);
 	}
 }
 
@@ -121,7 +133,7 @@ function toggleModelInspectionModel(modelId: string) {
 	if (modelInspectionSelectedModels.includes(modelId)) {
 		const next = modelInspectionSelectedModels.filter((id) => id !== modelId);
 		modelInspectionSelectedModels = next;
-		void persistModelInspectionSelection(next);
+		void persistModelInspectionSelection(next, true);
 		return;
 	}
 	// A pick the open work blocks gives its place to the author's new one.
@@ -136,7 +148,7 @@ function toggleModelInspectionModel(modelId: string) {
 		const { [modelId]: _failed, ...rest } = modelInspectionFailedModels;
 		modelInspectionFailedModels = rest;
 	}
-	void persistModelInspectionSelection(next);
+	void persistModelInspectionSelection(next, true);
 	modelInspectionStatus = null;
 }
 

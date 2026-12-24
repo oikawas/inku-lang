@@ -1,5 +1,6 @@
 import {
 	folderNameOf,
+	hasUnownedFolders,
 	loadBatchSource,
 	loadFolderHistory,
 	pictureKey,
@@ -10,6 +11,7 @@ import {
 	rememberFolder,
 	saveBatchSource,
 	saveFolderHistory,
+	takeUnownedFolders,
 	type BatchSource,
 	type FolderFile,
 	type ImageFolderFailure,
@@ -28,15 +30,15 @@ export type ImageFolderRunOptions<TFile extends FolderFile> = {
 };
 
 export type ImageFolderStorage = {
-	loadHistory: () => ImageFolderRecord[];
-	saveHistory: (history: readonly ImageFolderRecord[]) => void;
+	loadHistory: (owner: string) => ImageFolderRecord[];
+	saveHistory: (owner: string, history: readonly ImageFolderRecord[]) => void;
 	loadSource: () => BatchSource;
 	saveSource: (source: BatchSource) => void;
 };
 
 const browserStorage: ImageFolderStorage = {
-	loadHistory: () => loadFolderHistory(),
-	saveHistory: (history) => saveFolderHistory(history),
+	loadHistory: (owner) => loadFolderHistory(owner),
+	saveHistory: (owner, history) => { saveFolderHistory(owner, history); },
 	loadSource: () => loadBatchSource(),
 	saveSource: (source) => saveBatchSource(source),
 };
@@ -71,11 +73,36 @@ export class ImageFolderBatch<TFile extends FolderFile = File> {
 	private readonly store: ImageFolderStorage;
 	private abortController: AbortController | null = null;
 	private stopRequested = false;
+	private owner: string | null = null;
 
 	constructor(store: ImageFolderStorage = browserStorage) {
 		this.store = store;
 		this.source = store.loadSource();
-		this.history = store.loadHistory();
+	}
+
+	/** Whose folders these are. Signed out, there are none on the page. */
+	setOwner(owner: string | null): void {
+		if (this.owner === owner) return;
+		this.owner = owner;
+		this.history = owner === null ? [] : this.store.loadHistory(owner);
+	}
+
+	/** Folders written before each account had its own come back to the account
+	 *  whose runs they were; `runIds` asks the Server which runs those are. */
+	async takeUnowned(runIds: () => Promise<ReadonlySet<string>>): Promise<void> {
+		const owner = this.owner;
+		if (owner === null || !hasUnownedFolders()) return;
+		const own = await runIds();
+		if (this.owner !== owner || this.running) return;
+		this.history = takeUnownedFolders(owner, own);
+	}
+
+	private keep(owner: string | null, record: ImageFolderRecord): void {
+		// A picture that finishes after its author signed out is still theirs.
+		const current = this.owner === owner;
+		const history = rememberFolder(current || owner === null ? this.history : this.store.loadHistory(owner), record);
+		if (current) this.history = history;
+		if (owner !== null) this.store.saveHistory(owner, history);
 	}
 
 	setSource(source: BatchSource): void {
@@ -149,13 +176,13 @@ export class ImageFolderBatch<TFile extends FolderFile = File> {
 		if (!record?.batchKeys) return;
 		const done = new Set(record.done);
 		for (const line of lines) if (record.batchKeys[line - 1]) done.add(record.batchKeys[line - 1]);
-		this.history = rememberFolder(this.history, { ...record, done: [...done], updatedAt: Date.now() });
-		this.store.saveHistory(this.history);
+		this.keep(this.owner, { ...record, done: [...done], updatedAt: Date.now() });
 	}
 
 	async run(options: ImageFolderRunOptions<TFile>): Promise<void> {
 		if (this.running || this.pictures.length === 0) return;
 		const name = this.folderName;
+		const owner = this.owner;
 		let record: ImageFolderRecord = options.fromStart || !this.record
 			? { name, total: this.pictures.length, done: [], failures: [], updatedAt: Date.now() }
 			: { ...this.record, total: this.pictures.length, updatedAt: Date.now() };
@@ -163,8 +190,7 @@ export class ImageFolderBatch<TFile extends FolderFile = File> {
 		if (options.batchRunId) record = { ...record, batchRunId: options.batchRunId, batchKeys: queue.map(pictureKey) };
 		const save = (next: ImageFolderRecord) => {
 			record = next;
-			this.history = rememberFolder(this.history, next);
-			this.store.saveHistory(this.history);
+			this.keep(owner, next);
 		};
 		save(record);
 		if (queue.length === 0) return;

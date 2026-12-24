@@ -31,12 +31,17 @@ const ANIMATION_EXPORT_SETTINGS_KEY = 'inku-animation-export-settings';
 const CARD_EXPORT_SETTINGS_KEY = 'inku-card-export-settings';
 const CLIPBOARD_EXPORT_SETTINGS_KEY = 'inku-clipboard-export-settings';
 const WATERMARK_EXPORT_SETTINGS_KEY = 'inku-watermark-export-settings';
+// The name is the author's own words and signs their exports, so each account
+// has its own. The rest are preferences of the browser.
+const watermarkAuthorKeyOf = (owner: string) => `inku-watermark-author:${encodeURIComponent(owner)}`;
 
 class ExportSettings {
 	pngAlphaWhite = $state(false);
 	animation = $state<AnimationExportSettings>({ ...DEFAULT_ANIMATION_EXPORT_SETTINGS });
 	lastAnimation = $state<AnimationExportSettings | null>(null);
-	private animationOwner: string | null = null;
+	private owner: string | null = null;
+	/** A name written before each account had its own: shown to nobody, and left where it is. */
+	private unownedAuthor = '';
 	card = $state<CardExportSettings>({ ...DEFAULT_CARD_EXPORT_SETTINGS });
 	clipboard = $state<ClipboardExportSettings>({ ...DEFAULT_CLIPBOARD_EXPORT_SETTINGS });
 	watermark = $state<WatermarkSettings>({ ...DEFAULT_WATERMARK_SETTINGS });
@@ -47,19 +52,26 @@ class ExportSettings {
 	}
 
 	set selectedAnimation(value: AnimationExportSettings) {
-		if (this.animationOwner) this.rememberAnimation(this.animationOwner, value);
+		if (this.owner) this.rememberAnimation(this.owner, value);
 		else this.animation = normalizeAnimationExportSettings(value);
 	}
 
-	setAnimationOwner = (owner: string | null) => {
-		if (this.animationOwner === owner) return;
-		this.animationOwner = owner;
+	setOwner = (owner: string | null) => {
+		if (this.owner === owner) return;
+		this.owner = owner;
 		this.lastAnimation = owner ? loadLastAnimationExport(owner) : null;
+		this.watermark = { ...this.watermark, author: this.storedAuthor() };
 	};
+
+	private storedAuthor(): string {
+		if (!this.owner) return '';
+		try { return localStorage.getItem(watermarkAuthorKeyOf(this.owner)) ?? ''; }
+		catch { return ''; }
+	}
 
 	rememberAnimation = (owner: string | null, settings: AnimationExportSettings) => {
 		if (!owner) return;
-		this.setAnimationOwner(owner);
+		this.setOwner(owner);
 		this.lastAnimation = normalizeAnimationExportSettings(settings);
 		saveLastAnimationExport(owner, this.lastAnimation);
 	};
@@ -71,7 +83,9 @@ class ExportSettings {
 		this.animation = parseAnimationExportSettings(localStorage.getItem(ANIMATION_EXPORT_SETTINGS_KEY));
 		this.card = parseCardExportSettings(localStorage.getItem(CARD_EXPORT_SETTINGS_KEY));
 		this.clipboard = parseClipboardExportSettings(localStorage.getItem(CLIPBOARD_EXPORT_SETTINGS_KEY));
-		this.watermark = parseWatermarkSettings(localStorage.getItem(WATERMARK_EXPORT_SETTINGS_KEY));
+		const watermark = parseWatermarkSettings(localStorage.getItem(WATERMARK_EXPORT_SETTINGS_KEY));
+		this.unownedAuthor = watermark.author;
+		this.watermark = { ...watermark, author: this.storedAuthor() };
 	};
 
 	// Called once the whole load block has run, so a failure part-way through it
@@ -95,7 +109,8 @@ class ExportSettings {
 			localStorage.setItem(ANIMATION_EXPORT_SETTINGS_KEY, JSON.stringify(this.animation));
 			localStorage.setItem(CARD_EXPORT_SETTINGS_KEY, JSON.stringify(this.card));
 			localStorage.setItem(CLIPBOARD_EXPORT_SETTINGS_KEY, JSON.stringify(this.clipboard));
-			localStorage.setItem(WATERMARK_EXPORT_SETTINGS_KEY, JSON.stringify(this.watermark));
+			localStorage.setItem(WATERMARK_EXPORT_SETTINGS_KEY, JSON.stringify({ ...this.watermark, author: this.unownedAuthor }));
+			if (this.owner) localStorage.setItem(watermarkAuthorKeyOf(this.owner), this.watermark.author);
 		} catch {
 			/* private mode / quota: the settings still apply to this session */
 		}

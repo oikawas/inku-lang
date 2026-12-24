@@ -4,7 +4,7 @@ import { isConnectionFailure, ConnectionFailure } from '../../transport/connecti
 import type { PaintOptions, PaintResult } from '../run/current-work.ts';
 import type { BatchFailure, BatchFailureReport } from './failure-report.svelte.ts';
 import { batchLines, trimBatchWhitespace } from './batch-lines.ts';
-import { startBatchLease, type BatchLeaseRecord } from './lease.ts';
+import { BatchLeaseError, startBatchLease, type BatchLeaseRecord } from './lease.ts';
 import { dismissBatchRun, isBatchRunDismissed } from './dismissed-runs.ts';
 import { dropFailedLine, planRetryRound } from './retry.ts';
 import {
@@ -97,6 +97,8 @@ export type BatchStateDependencies = {
 	describeApiError?: (detail: unknown, status: number) => string;
 	createRunId?: () => string;
 	warn?: (message: string, cause: unknown) => void;
+	/** The author's stop may not have reached the Server; `again` sends it once more. */
+	stopNotDelivered?: (cause: unknown, again: () => Promise<void>) => void;
 	/** The wait for the Server after a cut connection, and its clock; tests shorten them. */
 	serverWait?: BatchServerWait;
 	sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -185,8 +187,11 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	private runIdentity = 0;
 	private resumeDiscovery = 0;
 	private promptHistoryEpoch = 0;
+	/** Counts sign-outs: a run that outlives one must not touch the next account's report. */
+	private accountEpoch = 0;
 	private promptHistoryWrites: Promise<void> = Promise.resolve();
 	private stopRequested = false;
+	private stoppedByAuthor = false;
 	private abortController: AbortController | null = null;
 	private interruptedSnapshot: InterruptedBatchSnapshot<TWork> | null = null;
 	private lastSnapshot: InterruptedBatchSnapshot<TWork> | null = null;
@@ -270,6 +275,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 
 	/** The account signed out: its run ends, and its texts leave the page. */
 	forget(): void {
+		this.accountEpoch += 1;
 		this.stop();
 		this.clearPromptHistory();
 		this.interrupted = false;
@@ -517,9 +523,11 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 			this.resume = null;
 		}
 		const identity = ++this.runIdentity;
+		const account = this.accountEpoch;
 		const abortController = new AbortController();
 		this.abortController = abortController;
 		this.stopRequested = false;
+		this.stoppedByAuthor = false;
 		this.running = true;
 		this.startedAt = Date.now();
 		// A caller may need asynchronous lineage work before it invokes this
@@ -660,6 +668,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		};
 
 		const publishFailureReport = () => {
+			if (account !== this.accountEpoch) return;
 			// Progress is repointed at each retry round; reports retain the run total.
 			this.deps.setFailureReport(
 				this.failures.length > 0
@@ -750,12 +759,22 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 					!paintLines.some((item) => item.line === line.line));
 				const state = this.serverLost || interrupted || unfinishedBeforeRetry || (!finishedAllLines && !this.stopRequested) ? 'interrupted'
 					: this.stopRequested ? 'stopped' : snapshot.pending.length ? 'finished_with_failures' : 'completed';
-				await lease.finish(state).catch((cause) => this.warn('failed to close the batch lease', cause));
+				const open = lease;
+				await open.finish(state).catch((cause) => {
+					this.warn('failed to close the batch lease', cause);
+					// The line was stopped by closing its connection. What kept this
+					// from the Server may have kept that from it too.
+					const answered = cause instanceof BatchLeaseError && cause.status < 500;
+					if (this.stoppedByAuthor && !this.serverLost && account === this.accountEpoch && !answered) {
+						this.deps.stopNotDelivered?.(cause, () => this.stopOnServer(batchRunId, () => open.finish(state)));
+					}
+				});
 			}
 			if (this.abortController === abortController) {
 				this.abortController = null;
 				this.stopRequested = false;
 				this.running = false;
+				if (account !== this.accountEpoch) this.interrupted = false;
 				this.current = 0;
 				this.retryRound = 0;
 				this.activeLine = null;
@@ -768,9 +787,29 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		}
 	}
 
+	/** Ends the lines of a run that still go on at the Server, then its lease. */
+	private async stopOnServer(runId: string, finish: () => Promise<void>): Promise<void> {
+		const response = await this.deps.apiFetch('/api/pipeline/activity', { cache: 'no-store' });
+		if (!response.ok) throw new BatchLeaseError(response.status);
+		const data = await response.json() as { executions?: { execution_id: string; batch_run_id?: string | null }[] };
+		for (const item of data.executions ?? []) {
+			if (item.batch_run_id !== runId) continue;
+			const stopped = await this.deps.apiFetch(`/api/pipeline/executions/${encodeURIComponent(item.execution_id)}/commands`, {
+				method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tag: 'cancel' }),
+			});
+			if (stopped.status >= 500) throw new BatchLeaseError(stopped.status);
+		}
+		await finish().catch((cause) => {
+			// Already ended, or run out: nothing of it goes on.
+			if (!(cause instanceof BatchLeaseError && cause.status < 500)) throw cause;
+		});
+		await this.refreshResume();
+	}
+
 	stop(): void {
 		if (!this.running) return;
 		this.stopRequested = true;
+		this.stoppedByAuthor = true;
 		this.interrupted = true;
 		this.abortController?.abort();
 	}

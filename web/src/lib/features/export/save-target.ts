@@ -8,7 +8,8 @@
  * The folder is a FileSystemDirectoryHandle from showDirectoryPicker(). It is a
  * live browser object: it cannot be JSON, so it cannot go to the server and
  * cannot go in localStorage. IndexedDB stores structured clones, so it lives
- * there, per browser and per origin. The server holds only the intent and the
+ * there, per browser and per origin, and per account: another account's files
+ * must not land in this one's folder. The server holds only the intent and the
  * folder's display name -- see downloadFolderSettings.
  *
  * Chromium only, by the author's ruling (2026-08-02). Firefox and Safari have no
@@ -35,7 +36,21 @@ declare global {
 const DB_NAME = 'inku-export';
 const DB_VERSION = 1;
 const STORE = 'handles';
-const HANDLE_KEY = 'download-directory';
+/** Up to v2.15.659 every account on the browser shared this one key. */
+const UNOWNED_HANDLE_KEY = 'download-directory';
+const handleKeyOf = (owner: string) => `${UNOWNED_HANDLE_KEY}:${owner}`;
+
+/** Whose folder a save goes to; nobody's while signed out. */
+let directoryOwner: string | null = null;
+let unownedHandleDropped = false;
+
+export function setDirectoryOwner(owner: string | null): void {
+	directoryOwner = owner;
+	if (owner === null || unownedHandleDropped) return;
+	// The shared folder says nothing of whose it was. Its account picks it again.
+	unownedHandleDropped = true;
+	void withStore('readwrite', (store) => store.delete(UNOWNED_HANDLE_KEY));
+}
 
 export type SaveOutcome = (
 	/** Written into the folder the user picked. */
@@ -81,25 +96,33 @@ async function withStore<T>(
 	}
 }
 
+export function currentDirectoryOwner(): string | null {
+	return directoryOwner;
+}
+
 export async function storedDirectoryHandle(): Promise<FileSystemDirectoryHandle | null> {
-	return withStore<FileSystemDirectoryHandle>('readonly', (store) => store.get(HANDLE_KEY));
+	const owner = directoryOwner;
+	if (owner === null) return null;
+	return withStore<FileSystemDirectoryHandle>('readonly', (store) => store.get(handleKeyOf(owner)));
 }
 
-export async function rememberDirectoryHandle(handle: FileSystemDirectoryHandle): Promise<void> {
-	await withStore('readwrite', (store) => store.put(handle, HANDLE_KEY));
+export async function rememberDirectoryHandle(owner: string, handle: FileSystemDirectoryHandle): Promise<void> {
+	await withStore('readwrite', (store) => store.put(handle, handleKeyOf(owner)));
 }
 
-export async function forgetDirectoryHandle(): Promise<void> {
-	await withStore('readwrite', (store) => store.delete(HANDLE_KEY));
+export async function forgetDirectoryHandle(owner: string): Promise<void> {
+	await withStore('readwrite', (store) => store.delete(handleKeyOf(owner)));
 }
 
 /** Ask for the folder. Returns null when the user dismissed the picker. */
 export async function pickDirectory(): Promise<FileSystemDirectoryHandle | null> {
 	const picker = window.showDirectoryPicker;
-	if (!picker) return null;
+	// The session may end while the picker is open: the folder is of who opened it.
+	const owner = directoryOwner;
+	if (!picker || owner === null) return null;
 	try {
 		const handle = await picker.call(window, { mode: 'readwrite' });
-		await rememberDirectoryHandle(handle);
+		await rememberDirectoryHandle(owner, handle);
 		return handle;
 	} catch {
 		// AbortError when dismissed; anything else is equally "no folder chosen".

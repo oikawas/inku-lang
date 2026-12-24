@@ -99,7 +99,9 @@ export class SessionState {
 	loggingIn = $state(false);
 	/** Start-up could not reach the server; the page waits for it instead of asking to sign in. */
 	connectionLost = $state(false);
-	private loggingOut = false;
+	loggingOut = $state(false);
+	/** A sign-out that may not have reached the server: its session is still open there, and in this browser. */
+	logoutUnsent = $state(false);
 	private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	profileOpen = $state(false);
 	profileEmail = $state('');
@@ -275,7 +277,7 @@ export class SessionState {
 	}
 
 	async login(): Promise<void> {
-		if (this.loggingIn) return;
+		if (this.loggingIn || this.loggingOut) return;
 		this.loggingIn = true;
 		this.loginStatus = null;
 		try {
@@ -294,6 +296,8 @@ export class SessionState {
 			this.currentUser = data.user;
 			this.applyActorPreferences(data.user);
 			this.loginPassword = '';
+			// This browser holds the new session now, not the one left open.
+			this.logoutUnsent = false;
 			await this.deps.afterAuthenticated('login');
 		} catch (cause) {
 			this.loginStatus = cause instanceof Error ? cause.message : String(cause);
@@ -318,13 +322,31 @@ export class SessionState {
 	}
 
 	async logout(): Promise<void> {
-		if (this.currentUser || this.authToken) {
-			this.loggingOut = true;
-			try { await this.deps.apiFetch('/api/auth/logout', { method: 'POST' }); } catch {}
-			finally { this.loggingOut = false; }
-		}
+		if (this.loggingOut) return;
+		let sent = true;
+		if (this.currentUser || this.authToken) sent = await this.sendLogout();
 		this.profileOpen = false;
 		this.clearActor();
+		this.logoutUnsent = !sent;
+	}
+
+	/** Ends the session a sign-out left open, from the sign-in screen. */
+	async logoutAgain(): Promise<void> {
+		if (!this.logoutUnsent || this.loggingIn || this.loggingOut) return;
+		if (await this.sendLogout()) this.logoutUnsent = false;
+	}
+
+	/** False when the server may still hold the session. A 401 says it had already ended. */
+	private async sendLogout(): Promise<boolean> {
+		this.loggingOut = true;
+		try {
+			const response = await this.deps.apiFetch('/api/auth/logout', { method: 'POST' });
+			return response.ok || response.status === 401;
+		} catch {
+			return false;
+		} finally {
+			this.loggingOut = false;
+		}
 	}
 
 	openProfile(): void {

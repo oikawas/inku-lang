@@ -7,6 +7,15 @@ export type BatchLeaseRecord = {
 	prompt: string; conditions: BatchRunConditions; updated_at: number;
 };
 
+export class BatchLeaseError extends Error {
+	readonly status: number;
+
+	constructor(status: number) {
+		super(`Batch heartbeat: HTTP ${status}`);
+		this.status = status;
+	}
+}
+
 /** A lease fences a resumed client against late heartbeats from an older one. */
 export async function startBatchLease(apiFetch: ApiFetch, runId: string, prompt: string,
 	conditions: BatchRunConditions | Record<string, unknown>, total: number, completed: () => number, lost: () => void,
@@ -30,7 +39,7 @@ export async function startBatchLease(apiFetch: ApiFetch, runId: string, prompt:
 			body: JSON.stringify({ lease, state, completed: completed() })
 		});
 		if (result.status === 409 && !ended) lost();
-		if (!result.ok) throw new Error(`Batch heartbeat: HTTP ${result.status}`);
+		if (!result.ok) throw new BatchLeaseError(result.status);
 	};
 	const timer = setInterval(() => {
 		if (ended || pending) return;

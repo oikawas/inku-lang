@@ -34,6 +34,8 @@ export type RefinementCoordinatorDeps = {
 	apiError: (response: Response) => Promise<Error>;
 	work: RefinementWork;
 	session: RefinementSessionState;
+	/** Follows a stop the author pressed, to say when it did not reach the Server. */
+	watchStop: (stop: Promise<unknown>) => void;
 	history: {
 		syncToItem: (item: Iteration) => Promise<unknown>;
 	};
@@ -316,7 +318,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 		const pipeline = new PipelineController(api, () => ({}), () => {}, undefined, (view) => {
 			onProgress(view.progress ? { event: 'progress', ...view.progress } : null);
 		});
-		const cancel = () => { void pipeline.cancel().catch(() => {}); };
+		const cancel = () => { deps.watchStop(pipeline.cancel()); };
 		signal.addEventListener('abort', cancel, { once: true });
 		try {
 			await pipeline.selectHistory(workId, null, signal);
@@ -700,7 +702,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 				const pipeline = new PipelineController(api, () => ({}), () => {}, undefined, (view) => {
 					refinementSession.setSlotProgress(controller, index, view.progress ? { event: 'progress', ...view.progress } : null);
 				});
-				const cancel = () => { void pipeline.cancel().catch(() => {}); };
+				const cancel = () => { deps.watchStop(pipeline.cancel()); };
 				controller.signal.addEventListener('abort', cancel, { once: true });
 				try {
 					await pipeline.selectHistory(workId, null, controller.signal);
@@ -793,7 +795,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 				const pipeline = new PipelineController(new PipelineApi(apiFetch), () => ({}), () => {}, undefined, (view) => {
 					refinementSession.setSlotProgress(controller, 0, view.progress ? { event: 'progress', ...view.progress } : null);
 				});
-				const cancel = () => { void pipeline.cancel().catch(() => {}); };
+				const cancel = () => { deps.watchStop(pipeline.cancel()); };
 				controller.signal.addEventListener('abort', cancel, { once: true });
 				try {
 					await pipeline.selectHistory(workId, null, controller.signal);

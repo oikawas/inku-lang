@@ -5,10 +5,16 @@ import {
 	type PipelineView,
 } from './api';
 import { isConnectionFailure } from '../../transport/connection-failure';
+import { serverAnswered, StopNotDelivered } from './stop-notice.ts';
 
 type ViewObserver = (view: PipelineView | null) => void;
 type Pause = (milliseconds: number) => Promise<void>;
-type RunningView = { view: PipelineView | null; stopped: boolean };
+type RunningView = {
+	view: PipelineView | null;
+	stopped: boolean;
+	/** A stop pressed before the run's first view, waiting for it. */
+	stopping?: { answer: Promise<void>; settle: (failure?: unknown) => void };
+};
 
 export function nextPollDelay(delay: number, previous: string | undefined, current: string | undefined): number {
 	return current === previous ? Math.min(2000, delay * 2) : 250;
@@ -232,20 +238,37 @@ export class PipelineController {
 		return this.run(() => this.api.load(variationId, signal), false);
 	}
 
+	/** A stop that does not arrive says so, and can be sent again after the run is let go of here. */
+	private async sendCancel(view: PipelineView): Promise<PipelineView> {
+		try {
+			return await this.api.command(view, { tag: 'cancel' });
+		} catch (cause) {
+			throw serverAnswered(cause) ? cause : new StopNotDelivered(cause, async () => { await this.sendCancel(view); });
+		}
+	}
+
 	/** Stop the run in flight, shown or not; with none, the shown execution. */
 	async cancel(): Promise<void> {
 		const running = this.running;
-		if (running && !running.view) { running.stopped=true; return; }
+		if (running && !running.view) {
+			running.stopped = true;
+			if (!running.stopping) {
+				let settle!: (failure?: unknown) => void;
+				const answer = new Promise<void>((resolve, reject) => { settle = (failure) => failure === undefined ? resolve() : reject(failure); });
+				running.stopping = { answer, settle };
+			}
+			return running.stopping.answer;
+		}
 		const active = running?.view ?? this.view;
 		if (!active) return;
 		const shown = !running || this.view?.variation_id === active.variation_id;
 		if (running) running.stopped = true;
 		if (!shown) {
-			await this.api.command(active, { tag: 'cancel' });
+			await this.sendCancel(active);
 			return;
 		}
 		const ordinal = ++this.requestOrdinal;
-		const next = await this.api.command(active, { tag: 'cancel' });
+		const next = await this.sendCancel(active);
 		// A work was opened, or opened again, before the answer: it stays shown.
 		if (ordinal !== this.requestOrdinal) return;
 		this.legacyHistoryId = null;
@@ -319,7 +342,10 @@ export class PipelineController {
 		};
 		try {
 			let next = await start();
-			if(running.stopped) return this.api.command(next,{tag:'cancel'});
+			if (running.stopped) {
+				try { return await this.sendCancel(next); }
+				catch (cause) { running.stopping?.settle(cause); throw cause; }
+			}
 			if (following()) {
 				this.historySelection = null;
 				this.legacyHistoryId = null;
@@ -365,6 +391,7 @@ export class PipelineController {
 		} finally {
 			this.lastRunFollowed = following();
 			if (this.running === running) this.running = null;
+			running.stopping?.settle();
 		}
 	}
 }

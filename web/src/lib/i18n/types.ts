@@ -243,6 +243,11 @@ export interface LangPack {
 	loginTitle: string;
 	connectionLostTitle: string;
 	connectionLostMessage: string;
+	stopNotDeliveredHeading: string;
+	stopNotDeliveredMessage: string;
+	stopAgainButton: string;
+	logoutUnsentMessage: string;
+	logoutAgainButton: string;
 	loginUsernamePlaceholder: string;
 	loginPasswordPlaceholder: string;
 	loginSubmit: string;
@@ -1091,6 +1096,8 @@ export interface LangPack {
 	settingNameTheme: string;
 	settingNameTooltips: string;
 	settingNameCaption: string;
+	settingNameDemo: string;
+	settingNameModelCompare: string;
 	historyStripFieldsLabel: string;
 	historyStripFieldsDescription: string;
 	historyStripFieldGeneration: string;

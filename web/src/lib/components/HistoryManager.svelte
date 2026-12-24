@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { noun } from '$lib/i18n/en';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import { scheduleGroupSearch } from '$lib/features/library/group-search-delay';
@@ -366,6 +367,11 @@
 	const lineageGroupPageSize = 8;
 	const lineageGroupTotalPages = $derived(Math.max(1, Math.ceil((lineageGroupTotal - lineageStartOffset) / lineageGroupPageSize)));
 	// The pagers print pages counted from the newest; `page` and the start offset still count from the start.
+	// "1 lineage", "2 lineages". The dictionary holds the plural, which the macOS app reads as it is.
+	const groupsNoun = $derived.by(() => {
+		const many = byDescription ? t().historyDescriptionGroups : t().historyLineageGroups;
+		return t().code === 'en' ? noun(lineageGroupTotal, many.replace(/s$/, ''), many) : many;
+	});
 	const lineagePosition = $derived(libraryPagePosition(lineageStartOffset, lineageGroupPage, lineageGroupPageSize, lineageGroupTotal));
 	const managerPosition = $derived(libraryPagePosition(historyManagerStartOffset, historyManagerPage, historyManagerPageSize, managedHistoryTotal));
 
@@ -1039,10 +1045,10 @@
 					<!-- The thumbnail tab lists only groups of two works or more
 					     (min_items=2); without saying so, every single work seemed gone. -->
 					<Tooltip placement="bottom-right" wide text={byDescription ? t().tooltipHistoryDescriptionThumbsCount : t().tooltipHistoryLineageThumbsCount}>
-						<span class="partial-count">{groupDigits(lineageGroupTotal)} {byDescription ? t().historyDescriptionGroups : t().historyLineageGroups}<span class="bar-note">{t().historyGroupsOfTwoNote}</span></span>
+						<span class="partial-count">{groupDigits(lineageGroupTotal)} {groupsNoun}<span class="bar-note">{t().historyGroupsOfTwoNote}</span></span>
 					</Tooltip>
 				{:else if groupedDisplayMode(historyDisplayMode)}
-					{groupDigits(lineageGroupTotal)} {byDescription ? t().historyDescriptionGroups : t().historyLineageGroups}
+					{groupDigits(lineageGroupTotal)} {groupsNoun}
 				{:else if managedHistoryTotal === 0}
 					0 / 0
 				{:else}

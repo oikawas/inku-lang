@@ -29,6 +29,8 @@
 	import AuthPanel from '$lib/components/AuthPanel.svelte';
 	import { SettingSaveNotice, type SavedSetting } from '$lib/features/session/setting-save-notice';
 	import { CopyOutcome } from '$lib/copy-outcome.svelte';
+	import { DESCRIPTION_WINDOW, type DescriptionEdit, type DescriptionWindow } from '$lib/features/work/description-window';
+	import WorkEditDialog from '$lib/components/WorkEditDialog.svelte';
 	import { KeptOverExpiry } from '$lib/features/session/kept-over-expiry.svelte';
 	import type { KeptWriting } from '$lib/features/work/state.svelte';
 	import type { DdlEditorEdit } from '$lib/features/ddl-editor/ddl-draft';
@@ -39,6 +41,7 @@
 	import { acknowledgeUploadNotice, applyImageUploadNotice, forgetUploadNotice, uploadNoticeDue } from '$lib/features/image-provenance/upload-notice';
 	import { RefinementSessionState } from '$lib/features/canvas/refinement-session.svelte';
 	import { PipelineApi, PipelineApiError } from '$lib/features/pipeline/api';
+	import { STOP_NOTICE, StopNotice } from '$lib/features/pipeline/stop-notice';
 	import { LineageQueryState, LineageBrowsingState } from '$lib/features/history/lineage-state.svelte';
 	import { makeSavedWorkExportActions } from '$lib/features/export/saved-work-actions';
 	import type { LineageNode } from '$lib/features/history/types';
@@ -98,7 +101,7 @@
 	import { applyUserSettings, collectUserSettings } from '$lib/features/user-settings';
 	import { BatchState } from '$lib/features/batch/state.svelte';
 	import { DemoState } from '$lib/features/demo/state.svelte';
-	import { demoInstructionModelGroups } from '$lib/demo';
+	import { demoInstructionModelGroups, type DemoSettings } from '$lib/demo';
 	import { resumedComposition, resumedWild, type BatchRunConditions } from '$lib/features/batch/resume';
 	import { loadBatchSavedWork } from '$lib/features/batch/saved-work';
 	import { LEGACY_WILD_DEFAULT_KEY, recordedKotei, type DrawDefaults, type DrawOptions, type DrawTab, type RecordedDrawOptions } from '$lib/features/draw-options';
@@ -434,6 +437,16 @@
 		signedIn: () => session.currentUser !== null,
 		show: (heading, message) => requestConfirmation({ heading, message, hideCancel: true, run: () => {} }),
 	});
+	const stopNotice = new StopNotice({
+		signedIn: () => session.currentUser !== null,
+		ask: (cause, again, leave) => requestConfirmation({
+			heading: t().stopNotDeliveredHeading,
+			message: [t().stopNotDeliveredMessage, cause instanceof PipelineApiError ? describeApiError(cause.detail, cause.status)
+				: cause instanceof Error ? cause.message : String(cause)].join('\n'),
+			runLabel: t().stopAgainButton, cancelLabel: t().closeLabel, run: again, cancelRun: leave,
+		}),
+	});
+	setContext(STOP_NOTICE, stopNotice);
 	setContext('ddl-tools-visible', () => session.uiVisibility.ddl_tools);
 	const batch = new BatchState<BatchPaintResult, Iteration>({
 		apiFetch,
@@ -443,6 +456,7 @@
 		getFailureReport: () => batchFailureReportStore.report,
 		retryUnavailableMessage: () => t().batchRetryUnavailable,
 		describeApiError,
+		stopNotDelivered: (cause, again) => stopNotice.failed(cause, again),
 	});
 	const demo = new DemoState({
 		apiFetch,
@@ -455,6 +469,10 @@
 	const lineageState = new LineageQueryState(apiFetch, lineageBrowsingState);
 	const titleEdit = new WorkTitleEdit();
 	const keptWriting = new KeptOverExpiry<KeptPageWriting>();
+	const descriptionWindow: DescriptionWindow = { toKeep: null };
+	setContext(DESCRIPTION_WINDOW, descriptionWindow);
+	/** The window put back after the author signed in again; otherwise its own panel shows it. */
+	let restoredDescription = $state.raw<DescriptionEdit | null>(null);
 	const work = createWorkState({
 		apiFetch,
 		describeApiError,
@@ -483,6 +501,7 @@
 		workOnCanvas: () => canvasWork.shown,
 		titleWriting: () => titleEdit.writing,
 		pushHistory,
+		watchStop: stopNotice.watch,
 		imageUploadNotice: {
 			due: () => !!session.currentUser && uploadNoticeDue(String(session.currentUser.id)),
 			acknowledge: () => { if (session.currentUser) acknowledgeUploadNotice(String(session.currentUser.id)); },
@@ -1319,6 +1338,13 @@
 		}
 	}
 
+	/** The author's own change. A running demo saves its settings too, and says nothing. */
+	async function saveDemoSettings(next: DemoSettings): Promise<void> {
+		const save = await demo.saveSettings(next);
+		if (save === 'saved') settingSaveNotice.saved('demo');
+		else if (save) settingSaveNotice.stays('demo', save.failed);
+	}
+
 	async function completeAuthentication(source: 'resume' | 'login'): Promise<void> {
 		if (source === 'login') history.clear();
 		// At once: another account's sign-in drops what was kept.
@@ -1370,10 +1396,12 @@
 		work.resetDrawDefaultsOwner();
 		cancelConfirmation();
 		settingSaveNotice.forget();
+		stopNotice.forget();
 		work.clearForSignedOut();
 		ddlDialogOpen = false;
 		ddlDialogNode = null;
 		ddlDialogInitial = '';
+		restoredDescription = null;
 		titleEdit.close();
 		ddlRangePreview = null;
 		userMenuOpen = false;
@@ -1397,16 +1425,20 @@
 		writing: KeptWriting;
 		title: ReturnType<WorkTitleEdit['toKeep']>;
 		editor: { edit: DdlEditorEdit; mode: 'new' | 'edit'; node: LineageNode | null; initial: string; placements: Placements } | null;
+		description: DescriptionEdit | null;
 	};
 
 	/** The session ended by itself: the author's writing waits in this page's memory for them. */
 	function keepWritingOverExpiry(userId: string): void {
 		const writing = work.writingToKeep();
 		const edit = ddlDialogOpen ? ddlDialogComponent?.editToKeep() ?? null : null;
-		keptWriting.keep(userId, writing.fields.length === 0 && !edit ? null : {
-			writing, title: titleEdit.toKeep(),
+		const description = descriptionWindow.toKeep?.() ?? null;
+		const written = writing.fields.length > 0 || !!edit || !!description;
+		// The choices for the next drawing come back too, but are not called writing.
+		keptWriting.keep(userId, !written && !writing.choices ? null : {
+			writing, description, title: titleEdit.toKeep(),
 			editor: edit && { edit, mode: ddlDialogMode, node: ddlDialogNode, initial: ddlDialogInitial, placements: dialogPlacements },
-		});
+		}, written);
 	}
 
 	/** Its author signed in again: the writing goes back in place, over the work it
@@ -1434,6 +1466,7 @@
 			ddlDialogError = null;
 			ddlDialogOpen = true;
 		}
+		restoredDescription = kept.description;
 		keptWriting.drop();
 	}
 
@@ -1682,6 +1715,7 @@
 		apiError,
 		work,
 		session: refinementSession,
+		watchStop: stopNotice.watch,
 		history: {
 			syncToItem: (item) => history.syncToItem(item)
 		},
@@ -1729,6 +1763,9 @@
 		beginSettingsUpdate: () => session.beginSettingsUpdate(),
 		acceptSettingsUpdate: (token, user) => session.acceptSettingsUpdate(token, user as UserItem),
 		apiFetch,
+		describeApiError,
+		selectionSaved: () => settingSaveNotice.saved('model-compare'),
+		selectionNotSaved: (cause) => settingSaveNotice.stays('model-compare', cause),
 	});
 
 	// The "change the model" dialog: each picked model draws an option, and a
@@ -3051,7 +3088,21 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	// persist() reads every field it writes, so this effect tracks them all
 	// without the page having to name them one by one.
 	$effect(() => exportSettings.persist());
-	$effect(() => exportSettings.setAnimationOwner(session.currentUser?.id ?? null));
+	// What this browser keeps of an author's own words and folders is read for
+	// the account signed in, and leaves the page with it.
+	$effect(() => {
+		const owner = session.currentUser?.id ?? null;
+		untrack(() => {
+			exportSettings.setOwner(owner);
+			batchFailureReportStore.setOwner(owner);
+			work.imageFolder.setOwner(owner);
+			void work.imageFolder.takeUnowned(async () => {
+				const response = await apiFetch('/api/pipeline/batches', { cache: 'no-store' });
+				const data = await response.json() as { batches?: { run_id: string }[] };
+				return new Set((response.ok && data.batches || []).map((item) => item.run_id));
+			}).catch((cause) => console.warn('failed to look up older picture folders', cause));
+		});
+	});
 	$effect(() => imageProvenanceSettings.persist());
 	$effect(() => {
 		if (typeof document === 'undefined') return;
@@ -3090,6 +3141,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		loggingIn={session.loggingIn}
 		connectionLost={session.connectionLost}
 		writingWaits={keptWriting.waiting}
+		logoutUnsent={session.logoutUnsent}
+		loggingOut={session.loggingOut}
+		onLogoutAgain={() => session.logoutAgain()}
 		onLogin={() => session.login()}
 		appVersion={APP_VERSION}
 		buildNumber={__BUILD_NUMBER__}
@@ -3699,6 +3753,27 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	/>
 {/await}
 
+{#if restoredDescription}
+	<WorkEditDialog
+		node={restoredDescription.node}
+		mode="description"
+		restored={restoredDescription}
+		isJapanese={getLang() === 'ja'}
+		stageLabel={work.stageLabel}
+		refinementInitialModel={() => work.tabModelRef('stage1')}
+		refinementModelLabel={statusModelName}
+		onChooseRefinementModel={openRefinementModelSelection}
+		tokensIn={work.activeRunTokensIn}
+		tokensOut={work.activeRunTokensOut}
+		attempt={work.activeRunAttempt}
+		progress={work.activeRunProgress}
+		onRequestConfirmation={requestConfirmation}
+		onClose={() => (restoredDescription = null)}
+		onDrawDescription={drawLineageDescriptionEdit}
+		onDrawSketchGrain={drawLineageSketchGrain}
+	/>
+{/if}
+
 {#if ddlDialogOpen}
 	{#await import('$lib/components/DdlEditorDialog.svelte') then { default: DdlEditorDialog }}
 		<DdlEditorDialog
@@ -3763,7 +3838,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		drawingStage2ModelLabel={work.stage2ModelLabel}
 		saveStatus={demo.saveStatus}
 		error={demo.error}
-		onSettingsChange={(next) => demo.saveSettings(next)}
+		onSettingsChange={saveDemoSettings}
 		onSaveCurrent={saveCurrentDemoToHistory}
 		onStart={() => work.startRun('demo', () => { setDrawingModel(stage1Provider, stage1Model); void work.startDemo(); if (demo.running) settings.close(); })}
 		onStop={work.stopDemo}

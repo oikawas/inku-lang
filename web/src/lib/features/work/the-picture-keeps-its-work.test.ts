@@ -861,7 +861,7 @@ async function signedIn(run: (page: Expiry) => Promise<void>): Promise<void> {
 			work.result = projectHistoryCurrentWork(item).result;
 			void work.selectHistoryAuthority(item.id!, 'variation');
 		};
-		Object.assign(scope, { work, session, batch, titleEdit: title, keptWriting: kept, apiFetch, accountEpoch: 0, historyItems: [newest], ddlDialogOpen: false,
+		Object.assign(scope, { work, session, batch, titleEdit: title, keptWriting: kept, apiFetch, accountEpoch: 0, historyItems: [newest], ddlDialogOpen: false, descriptionWindow: { toKeep: null },
 			loadIteration: () => show(newest), loadIterationItem: show, tick: async () => flush(),
 			loadBatchSavedWork: (_fetch: unknown, id: string) => apiFetch(`/api/history?anchor_id=${id}`).then(async (response) => {
 				const found = (await response.json() as { items: Item[] }).items.find((item) => item.id === id);
@@ -1016,6 +1016,58 @@ test('the edit in the open editor window comes back with it, or as a new work on
 	});
 });
 
+test('the choices for the next drawing come back over the opened work, and are not called writing', async () => {
+	await signedIn(async ({ work, kept, login, expire, scope }) => {
+		// The opened work's own choices arrive after its opening, as on the page.
+		const show = scope.loadIterationItem as (item: Item) => void;
+		let arrive = () => {};
+		scope.loadIterationItem = (item: Item) => {
+			show(item);
+			const sequence = work.beginWorkOptions('describe'), options = { ...work.drawDefaults.describe, wild: 'off' as const };
+			arrive = () => work.adoptWorkOptions(sequence, 'describe', options);
+		};
+		work.drawOptions.canvas_aspect = '16:9';
+		work.drawOptions.wild = 'on';
+		work.drawOptions.catalog = { id: 'sumi', mode: 'fixed' };
+		work.drawOptions.models = { stage1: 'openai:chosen' };
+		work.pendingCanvasAspectDerivation = { parentNodeId: 'opened-node', fromAspectId: 'square', toAspectId: '16:9' };
+		await expire();
+		assert.equal(kept.waiting, false, 'nothing to warn about');
+		work.setDrawDefaults('author', { ...work.drawDefaults, describe: { ...work.drawDefaults.describe, placement: 'numbers' } });
+		await login('author');
+		arrive();
+		assert.equal(work.displayedHistoryItem?.id, 'opened');
+		assert.deepEqual([work.drawOptions.canvas_aspect, work.drawOptions.wild, work.drawOptions.catalog.id, work.tabModelRef('stage1')], ['16:9', 'on', 'sumi', 'openai:chosen']);
+		assert.equal(work.drawOptions.placement, 'numbers', 'only the settings choose this one');
+		assert.equal(work.pendingCanvasAspectDerivation?.toAspectId, '16:9');
+		assert.deepEqual(work.unfinishedWriting, []);
+		await expire();
+		await login('someone-else');
+		assert.equal(work.displayedHistoryItem?.id, 'newest');
+	});
+});
+
+test('a changed description in its own window comes back in that window', async () => {
+	const edit = { node: { id: 'opened-node', history: opened }, text: '円を三つ', opened: '円', wild: true, model: 'openai:chosen' };
+	for (const there of [true, false]) await signedIn(async ({ kept, scope, login, expire, gone }) => {
+		Object.assign(scope, { restoredDescription: null, descriptionWindow: { toKeep: () => edit } });
+		await expire();
+		assert.equal(kept.waiting, true);
+		assert.equal(scope.restoredDescription, null);
+		if (!there) gone.add('opened');
+		await login('author');
+		assert.equal(scope.restoredDescription, edit);
+		assert.equal(kept.waiting, false);
+	});
+	await signedIn(async ({ kept, scope, login, expire }) => {
+		Object.assign(scope, { restoredDescription: null, descriptionWindow: { toKeep: () => edit } });
+		await expire();
+		await login('someone-else');
+		assert.equal(scope.restoredDescription, null);
+		assert.equal(kept.waiting, false);
+	});
+});
+
 test('signing out, also of a session that has ended, and an expiry with nothing unfinished keep nothing', async () => {
 	for (const how of ['logout', 'logout-ended', 'nothing'] as const) await signedIn(async ({ work, session, kept, login, expire, end }) => {
 		if (how !== 'nothing') work.input = '四角';
@@ -1027,6 +1079,33 @@ test('signing out, also of a session that has ended, and an expiry with nothing 
 		assert.equal(work.displayedHistoryItem?.id, 'newest');
 		assert.equal(work.input, '新しい作品');
 	});
+});
+
+test('a sign-out that did not reach the server says so until it does, or someone signs in', async () => {
+	let answer = (): Response => { throw new TypeError('Failed to fetch'); };
+	const session = new SessionState({ apiFetch: async () => answer(), describeApiError: String, applyModelSettings() {}, afterAuthenticated: async () => {}, afterSignedOut() {},
+		refreshUserAdministration: async () => {}, onVisibilityChanged() {} } as never);
+	const signIn = () => { session.currentUser = { id: 'u', username: 'u' } as never; };
+	signIn();
+	await session.logout();
+	assert.deepEqual([session.currentUser, session.logoutUnsent], [null, true]);
+	answer = () => Response.json({}, { status: 502 });
+	await session.logoutAgain();
+	assert.equal(session.logoutUnsent, true);
+	answer = () => Response.json({ ok: true });
+	await session.logoutAgain();
+	assert.equal(session.logoutUnsent, false);
+	signIn();
+	answer = () => Response.json({ detail: 'invalid session' }, { status: 401 });
+	await session.logout();
+	assert.deepEqual([session.logoutUnsent, session.loginStatus], [false, null], 'the session had already ended');
+	signIn();
+	answer = () => { throw new TypeError('Failed to fetch'); };
+	await session.logout();
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = (async () => Response.json({ user: { id: 'next', username: 'next' } })) as typeof fetch;
+	try { await session.login(); } finally { globalThis.fetch = realFetch; }
+	assert.equal(session.logoutUnsent, false);
 });
 
 // ── Choices that could not be saved ─────────────────────────
@@ -1096,6 +1175,53 @@ test('a headnote or automatic title choice that was not saved stays, and says so
 	session.currentUser = null;
 	notice.wentBack('theme', new Error('late'));
 	assert.deepEqual(shown, [], 'nothing waits over the sign-in screen');
+});
+
+test('demo settings that were not saved, or never read, stay and say so once; a running demo does not', async () => {
+	const { shown, server, notice, apiFetch } = saving();
+	const from = PAGE.indexOf('async function saveDemoSettings('), source = ts.transpileModule(PAGE.slice(from, PAGE.indexOf('async function completeAuthentication(', from)),
+		{ compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;
+	const change = (demo: unknown) => new Function('demo', 'settingSaveNotice', `${source}; return saveDemoSettings;`)(demo, notice) as (next: unknown) => Promise<void>;
+	const demo = new DemoState({ apiFetch, describeApiError: (_detail: unknown, status: number) => `HTTP ${status}`, signedIn: () => true, instructionLang: () => 'auto', uiLang: () => 'ja', warn() {} } as never);
+	const told = `${ja.settingSaveFailed}\n${ja.settingSaveStays(ja.settingNameDemo)}\nHTTP 503`;
+	await demo.loadSettings();
+	await change(demo)({ ...demoSettings, seed_phrase: '海' });
+	assert.deepEqual(shown.splice(0), [told], 'the settings could not be read, so none is sent');
+	notice.forget();
+	demo.settingsLoaded = true;
+	await demo.saveSettings({ ...demoSettings, seed_phrase: '山' });
+	assert.deepEqual(shown, [], 'the demo saves by itself');
+	await change(demo)({ ...demoSettings, seed_phrase: '山と' });
+	await change(demo)({ ...demoSettings, seed_phrase: '山と海' });
+	assert.deepEqual(shown.splice(0), [told], 'not at every letter');
+	assert.equal(demo.settings.seed_phrase, '山と海');
+	server.down = false;
+	await change(demo)({ ...demoSettings, seed_phrase: '川' });
+	server.down = true;
+	await change(demo)({ ...demoSettings, seed_phrase: '川と' });
+	assert.deepEqual(shown, [told]);
+});
+
+test('a model picked for comparison that was not saved stays picked and says so', async () => {
+	const { createModelInspection } = await import('../model-inspection/state.svelte.ts');
+	const { shown, server, session, notice, apiFetch } = saving();
+	let picker!: ReturnType<typeof createModelInspection>;
+	const stop = effect_root(() => {
+		picker = createModelInspection({ availableModelCatalog: () => [], result: () => null, stage1Provider: () => 'openai', stage1Model: () => 'm', stage2Provider: () => 'openai', stage2Model: () => 'm',
+			currentUser: () => session.currentUser, setCurrentUser() {}, beginSettingsUpdate: () => session.beginSettingsUpdate(), acceptSettingsUpdate: () => true, apiFetch,
+			describeApiError: (_detail, status) => `HTTP ${status}`, selectionSaved: () => notice.saved('model-compare'), selectionNotSaved: (cause) => notice.stays('model-compare', cause) });
+	});
+	try {
+		picker.toggleModel('openai:a');
+		picker.toggleModel('openai:b');
+		await turn();
+		assert.deepEqual([...picker.selectedModels], ['openai:a', 'openai:b']);
+		assert.deepEqual(shown.splice(0), [`${ja.settingSaveFailed}\n${ja.settingSaveStays(ja.settingNameModelCompare)}\nHTTP 503`]);
+		server.down = false;
+		picker.toggleModel('openai:a');
+		await turn();
+		assert.deepEqual(shown, []);
+	} finally { stop(); }
 });
 
 test('a copy button says that the copy failed, where it says that it copied', async (context) => {

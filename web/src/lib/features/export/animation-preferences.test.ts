@@ -27,16 +27,16 @@ test('animation defaults and last-used settings follow the signed-in user', asyn
 		const compiled = compileModule(javascript, { filename: 'export-settings.svelte.js', generate: 'client' }).js.code
 			.replace(/(['"])svelte\/internal\/client\1/g, JSON.stringify(import.meta.resolve('svelte/internal/client')));
 		const { exportSettings: settings } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
-		settings.setAnimationOwner('alice');
+		settings.setOwner('alice');
 		settings.rememberAnimation('alice', { ...settings.selectedAnimation, format: 'gif', showDdl: false });
-		settings.setAnimationOwner('bob');
+		settings.setOwner('bob');
 		assert.equal(settings.selectedAnimation.format, 'apng');
 		settings.selectedAnimation = { ...settings.selectedAnimation, pattern: 'slide' };
-		settings.setAnimationOwner(null);
-		settings.setAnimationOwner('alice');
+		settings.setOwner(null);
+		settings.setOwner('alice');
 		assert.equal(settings.selectedAnimation.format, 'gif');
 		assert.equal(settings.selectedAnimation.showDdl, false);
-		settings.setAnimationOwner('bob');
+		settings.setOwner('bob');
 		assert.equal(settings.selectedAnimation.format, 'apng');
 		assert.equal(settings.selectedAnimation.pattern, 'slide');
 	} finally {

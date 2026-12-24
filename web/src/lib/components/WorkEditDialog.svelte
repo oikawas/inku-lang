@@ -1,7 +1,7 @@
 <script lang="ts">
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import SketchSelect from './SketchSelect.svelte';
 	import RunStatus from './RunStatus.svelte';
@@ -14,11 +14,14 @@
 	import type { Confirmation } from '$lib/confirmation';
 	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { holdsUnsavedWriting } from '$lib/features/work/unfinished-writing';
+	import { DESCRIPTION_WINDOW, type DescriptionEdit, type DescriptionWindow } from '$lib/features/work/description-window';
 	import { restoreWorkActionFocus } from './WorkActionMenu.svelte';
 
 	type Props = {
 		node: LineageNode;
 		mode: 'description' | 'sketch-grain';
+		/** What the author had here when their session ended. */
+		restored?: DescriptionEdit | null;
 		isJapanese: boolean;
 		stageLabel: string;
 		refinementInitialModel: () => string;
@@ -35,7 +38,7 @@
 		onDrawSketchGrain: (node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild?: boolean, model?: string) => Promise<boolean>;
 	};
 
-	let { node, mode, isJapanese, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, tokensIn, tokensOut, attempt = null, progress = null, onRequestConfirmation, onClose, onDrawDescription, onDrawSketchGrain }: Props = $props();
+	let { node, mode, restored = null, isJapanese, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, tokensIn, tokensOut, attempt = null, progress = null, onRequestConfirmation, onClose, onDrawDescription, onDrawSketchGrain }: Props = $props();
 	let selectedModel = $state('');
 	let draft = $state('');
 	let openedDraft = '';
@@ -51,12 +54,20 @@
 
 	onMount(() => {
 		selectedModel = refinementInitialModel();
+		if (restored?.model) selectedModel = restored.model;
 		fallbackFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		dialogEl?.showModal();
 	});
 
 	let leaving = false;
-	onDestroy(() => { leaving = true; controller?.abort(); dialogEl?.close(); });
+	onDestroy(() => { leaving = true; controller?.abort(); dialogEl?.close(); if (page?.toKeep === toKeep) page.toKeep = null; });
+
+	// A changed description outlives the end of the session, also one being
+	// drawn: the drawing ends with the session.
+	const page = getContext<DescriptionWindow | undefined>(DESCRIPTION_WINDOW);
+	const toKeep = (): DescriptionEdit | null => mode !== 'description' || draft === openedDraft ? null
+		: { node, text: draft, opened: openedDraft, wild: wildOverride, model: selectedModel };
+	if (page) page.toKeep = toKeep;
 
 	$effect(() => {
 		const nextKey = `${node.id}:${mode}`;
@@ -64,6 +75,11 @@
 		initializedKey = nextKey;
 		draft = openedDraft = mode === 'description' ? (node.history?.source_text ?? node.history?.input ?? '') : '';
 		wildOverride = node.history?.draw_options?.wild === 'on';
+		if (restored) {
+			draft = restored.text;
+			openedDraft = restored.opened;
+			wildOverride = restored.wild;
+		}
 		// Offer the other side of what the work was drawn with.
 		sketchMode = node.history?.sketch_text ? 'off' : 'on';
 		error = null;

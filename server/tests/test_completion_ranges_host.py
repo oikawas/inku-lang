@@ -119,6 +119,7 @@ def test_only_saved_and_settings_changed_starts_receive_the_record(saved_work, m
         def command(self, payload, **kwargs):
             commands.append(payload)
             self.shown["document"]["source"] = payload["source"]
+            return {}
 
     monkeypatch.setattr(service, "_host", lambda _owner, config, context: Run(config, context))
     app = FastAPI()

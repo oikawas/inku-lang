@@ -54,7 +54,7 @@ def test_not_modified_thumb_reads_metadata_without_png(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'thumbs.db'}")
     thumbs_db.Base.metadata.create_all(engine)
     monkeypatch.setattr(thumbs_db, "SessionLocal", sessionmaker(bind=engine))
-    monkeypatch.setattr(db, "can_read_history_item", lambda *args, **kwargs: True)
+    monkeypatch.setattr(db, "can_read_history_listing_picture", lambda *args, **kwargs: True)
     thumbs_db.put_thumb("h", 1, b"png", "hash")
     queries = []
     @event.listens_for(engine, "before_cursor_execute")

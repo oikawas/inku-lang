@@ -821,6 +821,21 @@ class HistoryItemReader:
                 is not None
             )
 
+    def can_read_listing_picture(self, user_id: str, item_id: str, *, actor: dict | None = None) -> bool:
+        """Check one card's visibility in the live or trash listing, without its payload."""
+        actor = actor if actor is not None and actor.get("id") == user_id else self.actor_of_fn(user_id)
+        with self.session_factory() as session:
+            return (
+                session.query(HistoryRow.id)
+                .filter(
+                    access._readable_by(actor, HistoryRow.user_id, HistoryRow.id),
+                    HistoryRow.id == item_id,
+                    HistoryRow.trashed.in_((0, 1)),
+                )
+                .first()
+                is not None
+            )
+
     def readable_render_hash(self, user_id: str, item_id: str) -> str | None:
         """Read only the validator, using the same access rule as get_items."""
         actor = self.actor_of_fn(user_id)

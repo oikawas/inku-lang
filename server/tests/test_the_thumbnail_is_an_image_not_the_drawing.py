@@ -300,7 +300,8 @@ def test_a_strangers_work_is_not_reachable(owner, stranger):
     assert response.status_code == 404
 
 
-def test_thumbnail_access_check_does_not_materialize_the_work(owner, monkeypatch):
+@pytest.mark.parametrize("trashed", [False, True])
+def test_thumbnail_access_check_does_not_materialize_the_work(owner, monkeypatch, trashed):
     """One thumbnail reads only the permission column, never SVG or Score."""
     from sqlalchemy import event
 
@@ -309,6 +310,8 @@ def test_thumbnail_access_check_does_not_materialize_the_work(owner, monkeypatch
     # A response needs stored bytes, not a rasterizer. Keeping this check off
     # the image path lets it run in the local focused API lane.
     thumbs_db.put_thumb(item["id"], 1, b"png", item.get("render_hash"))
+    if trashed:
+        db.trash_items(user["id"], [item["id"]])
 
     def materialize_work(*_args, **_kwargs):
         raise AssertionError("thumbnail access read the complete history work")
@@ -335,19 +338,43 @@ def test_thumbnail_access_check_does_not_materialize_the_work(owner, monkeypatch
 
 
 def test_thumbnail_visibility_keeps_shared_and_trashed_rules(owner, stranger):
-    """The lightweight check must keep the same ACL and trash boundary."""
+    """The lightweight check follows both live and trash listings, including shares."""
     user, owner_headers = owner
     stranger_user, stranger_headers = stranger
     item = save_work(user)
     thumbs_db.put_thumb(item["id"], 1, b"png", item.get("render_hash"))
 
+    picture = client.get(f"/api/history/{item['id']}/thumb", headers=owner_headers)
+    assert picture.status_code == 200
+    cached_owner = {**owner_headers, "If-None-Match": picture.headers["etag"]}
+    cached_stranger = {**stranger_headers, "If-None-Match": picture.headers["etag"]}
+    assert client.get(f"/api/history/{item['id']}/thumb", headers=cached_owner).status_code == 304
     assert client.get(f"/api/history/{item['id']}/thumb", headers=stranger_headers).status_code == 404
+    assert client.get(f"/api/history/{item['id']}/thumb", headers=cached_stranger).status_code == 404
+    db.trash_items(user["id"], [item["id"]])
+    assert item["id"] in [work["id"] for work in db.list_items(user["id"], trashed=True)[0]]
+    assert item["id"] not in [work["id"] for work in db.list_items(stranger_user["id"], trashed=True)[0]]
+    assert client.get(f"/api/history/{item['id']}/thumb", headers=owner_headers).status_code == 200
+    assert client.get(f"/api/history/{item['id']}/thumb", headers=cached_owner).status_code == 304
+    assert client.get(f"/api/history/{item['id']}/thumb", headers=stranger_headers).status_code == 404
+    assert client.get(f"/api/history/{item['id']}/thumb", headers=cached_stranger).status_code == 404
+
+    db.restore_items(user["id"], [item["id"]])
     db.grant_history_acl(user["id"], item["id"], "user", stranger_user["id"], "read")
     assert client.get(f"/api/history/{item['id']}/thumb", headers=stranger_headers).status_code == 200
 
     db.trash_items(user["id"], [item["id"]])
-    assert client.get(f"/api/history/{item['id']}/thumb", headers=owner_headers).status_code == 404
-    assert client.get(f"/api/history/{item['id']}/thumb", headers=stranger_headers).status_code == 404
+    assert item["id"] in [work["id"] for work in db.list_items(stranger_user["id"], trashed=True)[0]]
+    assert client.get(f"/api/history/{item['id']}/thumb", headers=stranger_headers).status_code == 200
+
+    assert db.delete_items(user["id"], [item["id"]], require_trashed=True) == 1
+    # Even a stale thumbnail left behind must not make a deleted work visible.
+    thumbs_db.put_thumb(item["id"], 1, b"png", item.get("render_hash"))
+    try:
+        assert client.get(f"/api/history/{item['id']}/thumb", headers=owner_headers).status_code == 404
+        assert client.get(f"/api/history/{item['id']}/thumb", headers=stranger_headers).status_code == 404
+    finally:
+        thumbs_db.delete_for_history([item["id"]])
 
 
 def test_the_thumbnail_needs_a_session_at_all(owner):

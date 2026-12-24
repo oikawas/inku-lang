@@ -927,7 +927,7 @@ def api_history_thumb(
     # A thumbnail page asks once per image; loading every SVG and lineage just
     # to answer the permission question made those requests compete with their
     # own PNG transfer.
-    if not _db.can_read_history_item(actor["id"], item_id, actor=actor):
+    if not _db.can_read_history_listing_picture(actor["id"], item_id, actor=actor):
         raise HTTPException(status_code=404, detail="history item not found")
     if request.headers.get("if-none-match"):
         metadata = _thumbs_db.get_thumb_metadata(item_id, scale)

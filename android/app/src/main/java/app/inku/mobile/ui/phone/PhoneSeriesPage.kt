@@ -369,7 +369,6 @@ private fun MenuRows(
 private fun Foot(session: PhoneSession, state: InkuUiState, run: PhoneSeriesRunState, own: Boolean, seriesKey: String, texts: PhoneSeriesStrings) {
     val strings = LocalStrings.current
     val drawing = phoneDrawingStrings(state.uiLanguage)
-    val trashed by session.library.trashNotice.collectAsState()
     if (own) run.notice?.let { notice ->
         // Why a run ended early stays until it is closed or another one starts.
         val passing = notice == PhoneSeriesNotice.Nothing || notice == PhoneSeriesNotice.AllDrawn
@@ -379,13 +378,6 @@ private fun Foot(session: PhoneSession, state: InkuUiState, run: PhoneSeriesRunS
             session.seriesRun.dismissNotice()
         }
         FootRow(phoneSeriesNoticeText(notice, run.kind, strings, texts), "×", session.seriesRun::dismissNotice, actionName = drawing.close)
-    }
-    trashed?.let { notice ->
-        LaunchedEffect(notice) {
-            delay(NOTICE_MILLIS)
-            session.library.clearTrashNotice()
-        }
-        FootRow(texts.trashed(notice.workIds.size), texts.undo, { session.scope.launch { session.library.undoTrash() } })
     }
     if (own && run.running) FootRow(drawing.refining(run.done, run.total), strings.stop, session.seriesRun::stop, enabled = !run.stopping)
     // The tiles and the row above say what this series' own refinement does.

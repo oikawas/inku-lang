@@ -1155,7 +1155,7 @@ class GrabBody(BaseModel):
         default=None, description="A point of the picture after the moves, as canvas fractions [x, y]: picked names the thing there.")
     reach: float | None = Field(
         default=None, ge=0, le=1, allow_inf_nan=False,
-        description="How far from the point a thing is still picked, as a fraction of the canvas's shorter side. The core's own when omitted.")
+        description="How far from the point a thing is still picked, as a fraction of the canvas's shorter side. 0 when omitted: only what is exactly under the point.")
     draw: Literal["whole"] | GrabLayersRequest | None = Field(
         default=None, description='The picture to draw after the moves: "whole" for one SVG, {"layers": [...]} for three. None by default.')
 

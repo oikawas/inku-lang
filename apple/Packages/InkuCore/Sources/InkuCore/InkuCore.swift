@@ -424,6 +424,13 @@ public enum InkuCore {
         return (output.jsonBytes, output.svg)
     }
 
+    /// `inku.saved-layers.v1` for `{render, held}`: a saved picture split at the held instructions, in painting order.
+    /// `render` is the input of `renderSavedSvgLimited`; a part that draws nothing is nil.
+    public static func renderSavedLayers(_ input: Data, maxSvgBytes: UInt64) -> (json: Data, below: String?, held: String?, above: String?) {
+        let output = InkuCoreBindings.renderSavedLayers(inputBytes: input, maxSvgBytes: maxSvgBytes)
+        return (output.jsonBytes, output.below, output.held, output.above)
+    }
+
     public static func resolvePalette(_ input: Data) -> Data {
         InkuCoreBindings.resolvePalette(inputBytes: input)
     }

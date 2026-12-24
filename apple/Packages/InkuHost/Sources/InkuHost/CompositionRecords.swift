@@ -134,16 +134,19 @@ extension PipelineHost {
                                          places: output["result"]["places"].array ?? [], derivationKind: ownKind, metadata: ownMetadata)
     }
 
+    /// The whole record of the ancestor whose composition a work shows, or null.
+    func inheritedComposition(_ record: CompositionRecordSnapshot) async throws -> ExactJSON {
+        guard let historyID = record.inherited?["history_id"].string,
+              let ancestor = try? await savedAuthoringContext(workID: historyID),
+              let description = ancestor.descriptionDDL else { return .null }
+        return try ExactJSON(data: description)["composition"]
+    }
+
     /// Use the saved work's configuration; an inherited answer alone omits the owner's sentence map.
     public func compositionWorkBoxes(work: SavedWork) async throws -> ExactJSON {
         let context = try await savedAuthoringContext(workID: work.id)
         let record = try await compositionRecord(work: work)
-        var inheritedRecord: ExactJSON = .null
-        if let historyID = record.inherited?["history_id"].string,
-           let ancestor = try? await savedAuthoringContext(workID: historyID),
-           let description = ancestor.descriptionDDL {
-            inheritedRecord = try ExactJSON(data: description)["composition"]
-        }
+        let inheritedRecord = try await inheritedComposition(record)
         let input: ExactJSON = .object([
             "action": .string("work_boxes"), "config": try ExactJSON(data: context.configuration),
             "ddl": .string(work.ddl ?? ""), "own_record": record.own ?? .null,

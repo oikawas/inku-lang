@@ -296,7 +296,7 @@ import XCTest
 }
 
 /// Answers every stage of both routes. A model can fail or be held until it is cancelled.
-private actor RefineFixture: ProviderTransport {
+actor RefineFixture: ProviderTransport {
     static let hole = "scatter 10 orange circles diameter 0.12 randomly at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
     private var failing: Set<String> = [], holding: Set<String> = []
     private(set) var held = false

@@ -11,7 +11,7 @@ public actor PipelineHost {
     public nonisolated let database: InkuDatabase
     private let transport: any ProviderTransport
     private let credentials: any CredentialStore
-    private let svgLimitBytes: @Sendable () async throws -> UInt64
+    let svgLimitBytes: @Sendable () async throws -> UInt64
     private var executions: [String: ExecutionDriver] = [:]
     private var executionUsers: [String: Int] = [:]
     private var discardingExecutions: Set<String> = []

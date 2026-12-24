@@ -683,10 +683,20 @@ pub(super) fn grab_map(request: GrabMapRequest) -> Result<Value, Refusal> {
             Some(title) => doc.members(title),
             None => vec![id],
         };
-        let templates: BTreeSet<usize> = score
+        // An object's body is drawn in its square, and a texture covers its
+        // shape: neither shape is a fill, but both are painted inside.
+        let painted: BTreeSet<usize> = score
             .object_templates
             .iter()
             .map(|template| template.instruction_index)
+            .chain(
+                score
+                    .instructions
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, instruction)| instruction.surface.is_some())
+                    .map(|(index, _)| index),
+            )
             .collect();
         let scene = export_geometry_marks(
             &RenderRequest { score, options },
@@ -711,8 +721,7 @@ pub(super) fn grab_map(request: GrabMapRequest) -> Result<Value, Refusal> {
                     .iter()
                     .filter(|mark| !hidden.contains(&mark.source_index))
                     .map(|mark| {
-                        // An object's body is drawn in its square, which has no paint.
-                        let filled = mark.filled || templates.contains(&mark.source_index);
+                        let filled = mark.filled || painted.contains(&mark.source_index);
                         (mark.source_index, mark_distance(mark, filled, at))
                     });
                 picked(&units, marks, reach, &owners)
@@ -843,6 +852,20 @@ pub(super) mod tests {
         assert_eq!(units[0]["reason"], "not_drawn");
         assert_eq!(units[0]["title"], Value::Null);
         assert_eq!(units[5]["reason"], "background");
+    }
+
+    #[test]
+    fn a_textured_shape_is_held_by_its_inside_and_an_empty_one_by_its_line() {
+        let ddl = |paint: &str| {
+            format!(
+                "画面比1:1。\n画面の横0.5、縦0.5の位置に、幅0.5、高さ0.4の灰のチョークの{paint}楕円を1個置く。"
+            )
+        };
+        for paint in ["薄い細かい疎な粒の", "粗い疎な刷毛目の", "塗りの"] {
+            assert_eq!(map(&ddl(paint), Some([0.5, 0.5]))["picked"], 1, "{paint}");
+        }
+        assert_eq!(map(&ddl("空の"), Some([0.5, 0.5]))["picked"], Value::Null);
+        assert_eq!(map(&ddl("空の"), Some([0.25, 0.5]))["picked"], 1);
     }
 
     #[test]

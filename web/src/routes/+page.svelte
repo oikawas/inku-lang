@@ -40,7 +40,8 @@
 	import type { LineageNode } from '$lib/features/history/types';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import type { Confirmation } from '$lib/confirmation';
-	import { leaveWritingMessage, writingLostByOpening } from '$lib/features/work/unfinished-writing';
+	import { askBeforeUnload } from '$lib/features/work/page-leave';
+	import { leaveWritingMessage, writingLostByOpening, writingLostByRun, type WritingField } from '$lib/features/work/unfinished-writing';
 	import { holeCompletionIssues } from '$lib/features/pipeline/hole-completion';
 	import { normalizeSketchGrain, sketchGrainLabel, sketchModeLabel, sketchModeOf, sketchStateNote, type SketchMode } from '$lib/sketch';
 	import { readingStateNote } from '$lib/draw-route';
@@ -666,6 +667,11 @@
 		choices.placement = conditions.placement ?? 'numbers';
 		choices.wild = resumedWild(conditions.wild, choices.wild);
 		if (conditions.canvasAspectId) choices.canvas_aspect = normalizeCanvasAspectId(conditions.canvasAspectId);
+	}
+
+	/** Resuming and drawing the failed lines again put the run's own text back in the box. */
+	function continueBatch(run: () => Promise<void>): void {
+		work.startRun('batch-again', () => { void run(); });
 	}
 
 	async function resumeInterruptedBatch() {
@@ -1396,11 +1402,13 @@
 		applyLineageForShareState: (item) => lineageState.applyForShareState(item),
 		focusedLineageNodeId: () => lineageState.graph?.focus_node_id ?? null,
 		reloadLineage: (nodeId) => lineageState.load(nodeId, true),
-		displayCurrentItem: loadIterationItem,
-		clearCurrentWork: () => {
-			work.displayedHistoryItem = null;
-			work.result = null;
-		}
+		// The displayed work left for the trash and its neighbour takes its place by
+		// itself. Unfinished writing is not replaced: then nothing takes the place.
+		displayCurrentItem: (item) => {
+			if (writingLostByShowing(item).length > 0) work.dropDisplayedWork();
+			else loadIterationItem(item);
+		},
+		clearCurrentWork: () => work.dropDisplayedWork()
 	});
 	const toggleHistoryStar = historyMutations.toggleStar;
 	const toggleHistoryForRevision = historyMutations.toggleForRevision;
@@ -1761,30 +1769,31 @@ async function showNewLineageChild(historyId: string | null | undefined, nodeId:
 async function drawLineageDescriptionEdit(node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string): Promise<boolean> {
 	const sourceText = trimBatchWhitespace(text);
 	if (!sourceText || !node.history?.id) return true;
+	const parent = node.history, parentId = node.history.id;
 	// Ask before the words are carried into a child (contract § stage 4).
-	if (!(await work.confirmFallbackRefine(node.history))) return false;
-	if (!(await work.selectHistoryAuthority(node.history.id, node.history.pipeline_variation_id, signal))) return true;
+	if (!(await work.confirmFallbackRefine(parent))) return false;
+	if (!(await work.selectHistoryAuthority(parentId, parent.pipeline_variation_id, signal))) return true;
 	// The edit dialog's stop aborts `signal`, which reaches only the request
 	// that starts the run; cancel the run as the DDL dialog does. Without this
 	// the stop did nothing until every attempt had timed out.
 	const cancelRun = () => work.cancelPipelineRun();
 	signal?.addEventListener('abort', cancelRun, { once: true });
 	try {
-		const view = await work.authorDescription(sourceText, {
+		const view = await work.keepWriting(() => work.authorDescription(sourceText, {
 			sourceText,
 			stage1Model: model, stage2Model: model,
 			canvasAspectId: lineageCanvasAspectId(node),
 			lineageParentNodeId: node.id,
 			placement: work.drawDefaults.describe.placement,
 			derivationKind: 'description_edit',
-			derivationMetadata: { edited_from_history_id: node.history.id ?? null },
+			derivationMetadata: { edited_from_history_id: parentId },
 			// The dialog supplies its own choice; otherwise the parent's recorded one
 			// (not recorded reads as off, as opening the work reads it).
 			renderOverrides: {
 				...colorCatalogOverride(lineageCatalogId(node)),
-				...wildOverride(wild ?? recordedWild(node.history))
+				...wildOverride(wild ?? recordedWild(parent))
 			},
-		}, signal);
+		}, signal));
 		// A cancelled run hands back its last view instead of throwing; a stop
 		// keeps the dialog open all the same.
 		signal?.throwIfAborted();
@@ -1805,11 +1814,12 @@ function recordedWild(item: { draw_options?: RecordedDrawOptions | null } | null
 
 async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild = recordedWild(node.history), model?: string): Promise<boolean> {
 	if (!node.history) return true;
+	const parent = node.history;
 	// Ask before the words are carried into a child (contract § stage 4).
-	if (!(await work.confirmFallbackRefine(node.history))) return false;
-	const sourceText = node.history.source_text ?? node.history.input ?? '';
+	if (!(await work.confirmFallbackRefine(parent))) return false;
+	const sourceText = parent.source_text ?? parent.input ?? '';
 	if (!trimBatchWhitespace(sourceText)) return true;
-	const rendered = await work.paintOne(sourceText, {
+	const rendered = await work.keepWriting(() => work.paintOne(sourceText, {
 		sourceText,
 		stage1Model: model, stage2Model: model,
 		historyInput: sourceText,
@@ -1818,12 +1828,12 @@ async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signa
 		sketchMode: mode,
 		// The paint stream reads no parent, so the child names the parent's
 		// process words itself, as it names the stroke limit (P9, 2026-12-06).
-		kotei: recordedKotei(node.history.draw_options),
+		kotei: recordedKotei(parent.draw_options),
 		placement: work.drawDefaults.describe.placement,
 		derivationKind: 'sketch_grain_change',
 		derivationMetadata: {
-			edited_from_history_id: node.history.id ?? null,
-			from_sketch_state: node.history.sketch_state ?? null,
+			edited_from_history_id: parent.id ?? null,
+			from_sketch_state: parent.sketch_state ?? null,
 			to_sketch_mode: mode
 		},
 		signal,
@@ -1831,7 +1841,7 @@ async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signa
 			...colorCatalogOverride(lineageCatalogId(node)),
 			...wildOverride(wild)
 		},
-	});
+	}));
 	await showNewLineageChild(rendered.history_id, rendered.lineage_node_id);
 	return true;
 }
@@ -1841,27 +1851,30 @@ async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signa
 async function drawLineageDdlEdit(node: LineageNode, editedDdl: string, signal?: AbortSignal): Promise<boolean> {
 	const nextDdl = editedDdl.trim();
 	if (!nextDdl || !node.history?.id) return true;
+	const parent = node.history, parentId = node.history.id;
 	// Ask before the words are carried into a child (contract § stage 4).
-	if (!(await work.confirmFallbackRefine(node.history))) return false;
-	const sourceText = node.history.source_text ?? node.history.input ?? '';
+	if (!(await work.confirmFallbackRefine(parent))) return false;
+	const sourceText = parent.source_text ?? parent.input ?? '';
 	// An edited DDL that declares another ratio than the work's paper (DDL 26).
 	const paperId = lineageCanvasAspectId(node);
-	const fit = node.history.image_ddl ? 'fit' : await work.chooseCanvasFit(
+	const fit = parent.image_ddl ? 'fit' : await work.chooseCanvasFit(
 		await readDeclaredCanvasRatio(apiFetch, nextDdl, resolveInstructionLang(nextDdl, instructionLangOf(getLang())), describeApiError, signal), paperId);
 	if (fit === null) return false;
-	if (!(await work.selectHistoryAuthority(node.history.id, node.history.pipeline_variation_id, signal))) return true;
-	const view = await work.authorDdl(nextDdl, {
+	if (!(await work.selectHistoryAuthority(parentId, parent.pipeline_variation_id, signal))) return true;
+	// The window of the displayed work was opened with the box's own text.
+	const carried = ddlDialogInitial !== '' && ddlDialogInitial === work.ddl;
+	const view = await work.keepWriting(() => work.authorDdl(nextDdl, {
 		sourceText,
 		canvasAspectId: paperId,
 		...(fit === 'fit' ? { canvasFit: 'contain' as const }
 			: fit === 'stretch' ? { canvasFit: 'none' as const } : {}),
 		lineageParentNodeId: node.id,
 		derivationKind: 'ddl_edit',
-		derivationMetadata: { edited_from_history_id: node.history.id ?? null },
+		derivationMetadata: { edited_from_history_id: parentId },
 		// The model and the stroke limit are the input panel's for its tab, which
 		// the run takes when nothing overrides them (2026-11-06, the author).
 		renderOverrides: colorCatalogOverride(lineageCatalogId(node)),
-	}, signal, dialogPlacements.draft);
+	}, signal, dialogPlacements.draft), carried ? ['instructions'] : []);
 	await showNewLineageChild(view.result?.history_id, view.result?.lineage_node_id);
 	return true;
 }
@@ -1874,9 +1887,15 @@ async function drawNewDdl(rawDdl: string, signal?: AbortSignal, importedPlugins?
 	// A DDL without a declaration is given the paper's; one written for
 	// another ratio is fitted into the paper or drawn to it (DDL 26).
 	const paperId = effectiveCanvasAspectId();
+	// The new work takes the boxes over. The instructions the window was opened
+	// with are not lost: they are what is drawn. One question for one press: the
+	// question about the paper names the writing too.
+	const carried = ddlDialogInitial !== '' && ddlDialogInitial === work.ddl;
+	const lost = writingLostByRun(work.unfinishedWriting, 'new-instructions').filter((field) => !(carried && field === 'instructions'));
 	const fit = await work.chooseCanvasFit(
-		await readDeclaredCanvasRatio(apiFetch, nextDdl, resolveInstructionLang(nextDdl, instructionLangOf(getLang())), describeApiError, signal), paperId);
+		await readDeclaredCanvasRatio(apiFetch, nextDdl, resolveInstructionLang(nextDdl, instructionLangOf(getLang())), describeApiError, signal), paperId, lost);
 	if (fit === null) return false;
+	if (fit === 'inherit' && !(await askToLeave(lost, t().leaveWritingNewHeading, t().leaveWritingNewRun))) return false;
 	work.beginNewAuthoring();
 	await work.authorDdl(nextDdl, {
 		canvasAspectId: paperId,
@@ -1904,7 +1923,13 @@ function openNewDdlDialog(): void {
 async function openCurrentDdlEditor(): Promise<void> {
 	const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 	const nodeId = currentLineageNodeId;
-	if (!nodeId) return;
+	if (!nodeId) {
+		// Instructions that belong to no work are drawn as a new one.
+		if (!canWriteUnownedDdl) return;
+		openNewDdlDialog();
+		ddlDialogInitial = work.ddl ?? '';
+		return;
+	}
 	const item = work.displayedHistoryItem ?? historyItems.find((entry) => entry.id === work.result?.history_id) ?? null;
 	if (!lineageState.graph?.nodes.some((entry) => entry.id === nodeId)) await lineageState.load(nodeId, true);
 	const node = lineageState.graph?.nodes.find((entry) => entry.id === nodeId) ?? null;
@@ -2065,7 +2090,9 @@ const dialogCompletionWork: CompletionRangeWork | null = $derived.by(() => {
 		if (recorded === 'ja' || recorded === 'en') return recorded;
 		return resolveInstructionLang(work.ddl, instructionLangOf(getLang()));
 	});
-const canEditCurrentDdl = $derived(!!currentLineageNodeId && !!(work.displayedHistoryItem?.ddl ?? work.ddl));
+	// Instructions left in the box after their work went to the trash.
+	const canWriteUnownedDdl = $derived(work.ddl !== null && !work.displayedHistoryItem && !work.result);
+const canEditCurrentDdl = $derived(canWriteUnownedDdl || (!!currentLineageNodeId && !!(work.displayedHistoryItem?.ddl ?? work.ddl)));
 	const rangeEditingLocked = $derived(demoRunning || work.loading || work.reloading || refinementSession.gridBusy);
 	function insertDdlWordFromDrawer(word: string): void {
 		if (!session.uiVisibility.ddl_tools || ddlDialogOpen || !canEditCurrentDdl || rangeEditingLocked) return;
@@ -2214,18 +2241,46 @@ $effect(() => {
 	/** True to go on. `item` is the work to be opened, when it is known already. */
 	function leaveWriting(item?: Iteration): Promise<boolean> {
 		if (demoRunning) return Promise.resolve(true);
-		const lost = writingLostByOpening(work.unfinishedWriting, {
+		return askToLeave(writingLostByShowing(item), t().leaveWritingOpenHeading, t().leaveWritingOpenRun);
+	}
+
+	/** What showing a work in the boxes would replace; the work may not be known yet. */
+	function writingLostByShowing(item?: Iteration): WritingField[] {
+		return writingLostByOpening(work.unfinishedWriting, {
 			imageWork: item ? !!item.image_ddl || item.image_provenance != null : null,
 			batch: work.inputMode === 'batch',
 		});
+	}
+
+	function askToLeave(lost: readonly WritingField[], heading: string, runLabel: string): Promise<boolean> {
 		if (lost.length === 0) return Promise.resolve(true);
 		return new Promise((resolve) => {
 			requestConfirmation({
-				heading: t().leaveWritingOpenHeading, message: leaveWritingMessage(lost, t()),
-				runLabel: t().leaveWritingOpenRun, cancelLabel: t().leaveWritingStay, destructive: true,
+				heading, message: leaveWritingMessage(lost, t()),
+				runLabel, cancelLabel: t().leaveWritingStay, destructive: true,
 				run: () => resolve(true), cancelRun: () => resolve(false),
 			});
 		});
+	}
+
+	/** Reloading or closing the tab loses all of it. The demo and the sign-in screen show none. */
+	function writingLostByUnload(): boolean {
+		return !!session.currentUser && !demoRunning && work.unfinishedWriting.length > 0;
+	}
+
+	/** The next sign-in opens the newest work over the boxes. */
+	async function signOut(): Promise<void> {
+		if (writingLostByUnload() && !(await askToLeave(work.unfinishedWriting, t().leaveWritingSignOutHeading, t().leaveWritingSignOutRun))) return;
+		await session.logout();
+	}
+
+	/** A past batch picked from the list replaces the text in the box. */
+	async function replaceBatchText(text: string): Promise<boolean> {
+		const lost = work.unfinishedWriting.filter((field) => field === 'batch');
+		if (!(await askToLeave(lost, t().leaveWritingReplaceHeading, t().leaveWritingReplaceRun))) return false;
+		if (batch.running || batch.resuming) return false;
+		batch.input = text;
+		return true;
 	}
 
 	/** The same for a step through the listing; a step with nowhere to go asks nothing. */
@@ -2557,6 +2612,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	}
 
 	function resumeBatchLatestFollow(): void {
+		// Coming back to the tab is no order to replace what is being written.
+		if (work.unfinishedWriting.includes('instructions')) return;
 		resetTargetScopedState();
 		batch.startFollowingLatest();
 		work.displayedHistoryItem = null;
@@ -2924,6 +2981,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	$effect(() => {
 		if (typeof document === 'undefined') return;
 		document.documentElement.dataset.theme = session.darkMode ? 'dark' : 'light';
+		// On the root element, since the settings, the library and every dialog
+		// are drawn outside this page's own box.
+		document.documentElement.dataset.tooltips = session.tooltipsEnabled ? 'on' : 'off';
 	});
 	$effect(() => {
 		const mode = work.inputMode;
@@ -2941,7 +3001,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	});
 </script>
 
-<svelte:window onclick={handleDocClick} />
+<svelte:window onclick={handleDocClick} onbeforeunload={(event) => askBeforeUnload(event, writingLostByUnload())} />
 
 <!-- ══════════════════════════════════════════════════════════ -->
 <!--  ROOT                                                       -->
@@ -2962,7 +3022,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 {:else}
 <div
 	class="root"
-	class:tooltips-disabled={!session.tooltipsEnabled}
 	class:ui-hide-input-modes={!session.uiVisibility.input_modes}
 	class:ui-hide-drawing-settings={!session.uiVisibility.drawing_settings}
 	class:ui-hide-ddl-tools={!session.uiVisibility.ddl_tools}
@@ -2988,7 +3047,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		onToggleTooltips={() => void session.updateTooltipsEnabled(!session.tooltipsEnabled)}
 		onToggleUserMenu={() => (userMenuOpen = !userMenuOpen)}
 		onOpenProfile={() => { session.openProfile(); userMenuOpen = false; }}
-		onLogout={() => session.logout()}
+		onLogout={() => void signOut()}
 		onOpenSettings={() => settings.openSettings()}
 		onToggleTheme={() => void session.updateUiTheme(!session.darkMode)}
 		onOpenAppInfo={() => (appInfoOpen = true)}
@@ -3096,8 +3155,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						batchWaitingLine={batch.waitingForServer}
 						batchServerLost={batch.serverLost}
 						batchSuccess={batch.success}
-						onResumeBatch={() => void resumeInterruptedBatch()}
-						onRetryBatchFailures={() => void retryFailedBatch()}
+						onResumeBatch={() => continueBatch(resumeInterruptedBatch)}
+						onRetryBatchFailures={() => continueBatch(retryFailedBatch)}
+						onReplaceBatchText={replaceBatchText}
 						canSubmit={work.canSubmit}
 						generationDisabled={modelCatalogStatus !== 'ready' || refinementSession.gridBusy || work.reloading || demoRunning || batch.resuming || work.imageFolder.running}
 						error={work.error}
@@ -3543,6 +3603,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			searchFailed={history.searchFailed}
 			filtered={historyStripFiltered}
 			onSearch={(value) => { void history.setSearch(value); }}
+			onClearFilters={() => history.clearConditions()}
 		/>
 			{/if}
 	</div><!-- /main-shell -->
@@ -3627,7 +3688,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		error={demo.error}
 		onSettingsChange={(next) => demo.saveSettings(next)}
 		onSaveCurrent={saveCurrentDemoToHistory}
-		onStart={() => { setDrawingModel(stage1Provider, stage1Model); void work.startDemo(); if (demo.running) settings.close(); }}
+		onStart={() => work.startRun('demo', () => { setDrawingModel(stage1Provider, stage1Model); void work.startDemo(); if (demo.running) settings.close(); })}
 		onStop={work.stopDemo}
 	>
 		{#snippet inputSettings()}
@@ -3700,7 +3761,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onSetVisionProvider={setVisionProvider}
 			onSetVisionModel={setVisionModel}
 			onLogin={() => session.login()}
-			onLogout={() => session.logout()}
+			onLogout={() => void signOut()}
 			onConfirmModelSelection={confirmModelSelection}
 			onAddExportTemplate={addExportTemplate}
 			onUpdateExportTemplate={updateExportTemplate}
@@ -3888,6 +3949,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onSetForShareOnly={historyManager.setForShareOnly}
 			onSetModelFilter={historyManager.setModelFilter}
 			onSetInstructionLang={historyManager.setInstructionLang}
+			onClearFilters={historyManager.clearFilters}
 			onToggleForRevision={toggleHistoryForRevision}
 			onSelectAll={selectAllManagedHistory}
 			onClearSelection={historyManager.clearSelection}
@@ -4175,7 +4237,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	.ui-hide-history :global(.nav-right) {
 		display: none;
 	}
-	.tooltips-disabled :global(.tooltip-bubble) {
+	:global(html[data-tooltips='off'] .tooltip-bubble) {
 		display: none;
 	}
 

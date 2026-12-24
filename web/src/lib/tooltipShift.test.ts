@@ -58,7 +58,12 @@ test('the tooltip bubble is a popover in place, stripped of the browser\'s box, 
 		// A display here would keep the closed bubble on the page.
 		assert.doesNotMatch(rule, /display:/, file);
 	}
-	assert.match(read('../routes/+page.svelte'), /\.tooltips-disabled :global\(\.tooltip-bubble\)/);
+	// Off for the whole page, the windows drawn outside its box included; the
+	// strip's description of a work is not a tooltip and stays.
+	const page = read('../routes/+page.svelte');
+	assert.match(page, /document\.documentElement\.dataset\.tooltips = session\.tooltipsEnabled \? 'on' : 'off';/);
+	assert.match(page, /:global\(html\[data-tooltips='off'\] \.tooltip-bubble\) \{[^}]*\}/);
+	assert.doesNotMatch(page, /data-tooltips='off'\] \.thumb-tooltip/);
 });
 
 test('the zoom buttons have names, since a tooltip shown on demand gives them none', () => {

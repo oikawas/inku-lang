@@ -21,6 +21,17 @@
 		min-height: 0;
 		flex: 1;
 	}
+	/* The two columns scroll on their own, so what draws the options never
+	   leaves the window (the draw part of .refine-target-column). */
+	.refine-panel.columns { overflow: hidden; }
+	.refine-panel.columns .refine-stage { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+	.refine-panel.columns .refine-target-column { position: static; min-height: 0; }
+	.refine-panel.columns .refine-workspace { min-height: 0; overflow: auto; }
+	.refine-target-scroll { flex: 0 1 auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+	.refine-target-scroll > * { flex: none; }
+	/* A tall work leaves room for the choices below it in a low window. */
+	.refine-panel.columns .refine-target-column:not(.wide) .comparison-art { max-height: 36vh; }
+	.refine-target-draw { flex: none; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 	.refine-panel {
 		align-self: stretch;
 		width: min(980px, calc(100% - 136px));
@@ -288,6 +299,18 @@
 		opacity: 1;
 	}
 
+	/* The draw button and, while drawing, the stop button stay at the top while
+	   the models and the options below them scroll. */
+	.compare-top {
+		position: sticky;
+		top: -16px;
+		z-index: 9;
+		margin: -16px -16px 0;
+		padding: 16px 16px 8px;
+		background: var(--panel);
+		display: grid;
+		gap: 8px;
+	}
 	.compare-head {
 		display: flex;
 		align-items: flex-start;

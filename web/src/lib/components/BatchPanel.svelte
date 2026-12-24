@@ -77,6 +77,8 @@
 		stage1ModelLabel: string;
 		stage2ModelLabel: string;
 		onRememberBatchPrompt: (prompt: string) => void | Promise<void>;
+		/** Puts a text in the box, once the author let go of unsaved writing in it. False when they did not. */
+		onReplaceBatchText: (text: string) => Promise<boolean>;
 		/** 新規作成: empties the input, left of the history picker (2026-10-27). */
 		onClearInput: () => void;
 		onSubmit: () => void | Promise<void>;
@@ -135,6 +137,7 @@
 		stage1ModelLabel,
 		stage2ModelLabel,
 		onRememberBatchPrompt,
+		onReplaceBatchText,
 		onClearInput,
 		onSubmit,
 		onStop,
@@ -173,11 +176,10 @@
 		batchInput = normalized;
 	}
 
-	function restoreHistoryPrompt(prompt: string) {
+	async function restoreHistoryPrompt(prompt: string): Promise<void> {
 		historyMenuOpen = false;
 		if (!prompt || batchRunning || batchResuming) return;
-		selectedHistoryPrompt = prompt;
-		batchInput = normalizeBatchLineBreaks(prompt);
+		if (await onReplaceBatchText(normalizeBatchLineBreaks(prompt))) selectedHistoryPrompt = prompt;
 	}
 
 	/** What a stored batch is called in the picker: its first line. */

@@ -616,6 +616,24 @@ export class HistoryManagerState {
 		void this.fetch({ page: 0, instructionLang: value });
 	};
 
+	/** Every filter off and the search emptied, in one request. */
+	clearFilters = () => {
+		if (!historyFiltered(this) && !trimBatchWhitespace(this.search)) return;
+		this.dropConditions();
+		this.awaitingInitialPageSize = false;
+		this.resetStart();
+		this.page = 0;
+		this.resetSelection('filter');
+		void this.fetch({ page: 0 });
+	};
+
+	private dropConditions(): void {
+		this.search = this.appliedSearch = '';
+		this.starredOnly = this.forRevisionOnly = this.forShareOnly = false;
+		this.modelFilter = null;
+		this.instructionLang = null;
+	}
+
 	setPage = (page: number) => {
 		const nextPage = Math.max(0, Math.min(page, this.totalPages - 1));
 		// Newer can continue before the selected work's retained starting point.
@@ -638,10 +656,7 @@ export class HistoryManagerState {
 		if (!this.open || ids.length === 0) return;
 		this.displayMode = 'chronological';
 		this.view = 'active';
-		this.search = this.appliedSearch = '';
-		this.starredOnly = this.forRevisionOnly = this.forShareOnly = false;
-		this.modelFilter = null;
-		this.instructionLang = null;
+		this.dropConditions();
 		this.awaitingInitialPageSize = false;
 		this.resetSelection('filter');
 		this.resetStart();

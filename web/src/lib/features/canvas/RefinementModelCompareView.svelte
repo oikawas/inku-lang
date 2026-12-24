@@ -51,6 +51,7 @@
 <div class="refine-panel">
 	<!-- The picker spans the dialog, as it did before the options: the models
 	     sit side by side rather than in a column the button hides below. -->
+	<div class="compare-top">
 	<div class="compare-head">
 		<div class="compare-head-settings"><WildToggle value={refineWildValue} onSelect={(next) => onSetRefineWild(next)} /></div>
 		<div class="compare-action-wrap">
@@ -60,6 +61,20 @@
 				</PaintButton>
 			</Tooltip>
 		</div>
+	</div>
+	{#if busy}
+		<RunStatus
+			label={`${t().refineGeneratingTask(refinementSession.gridTaskLabel)}${refinementSession.gridProgressLabel ? ` · ${refinementSession.gridProgressLabel}` : ''}`}
+			progressDone={refinementSession.gridDone}
+			progressTotal={refinementSession.gridTotal}
+			model={refinementSession.gridSlotLabels.filter(Boolean).join(' · ')}
+			elapsedMs={refinementSession.elapsedMs}
+			tokensIn={refinementSession.tokensIn}
+			tokensOut={refinementSession.tokensOut}
+			progress={refinementSession.gridProgress ?? null}
+			onStop={refinementSession.gridBusy && refinementSession.gridCanAbort ? () => refinementSession.abort() : null}
+		/>
+	{/if}
 	</div>
 	<div class="model-choice-grid" aria-label={t().modelCompareModelSelectLabel}>
 		{#each modelInspection.choices as choice (choice.id)}
@@ -91,21 +106,8 @@
 						</svg>
 						<span>{t().refineCostReading}</span>
 					</div>
-					{#if busy}
-						<RunStatus
-							label={`${t().refineGeneratingTask(refinementSession.gridTaskLabel)}${refinementSession.gridProgressLabel ? ` · ${refinementSession.gridProgressLabel}` : ''}`}
-							progressDone={refinementSession.gridDone}
-							progressTotal={refinementSession.gridTotal}
-							model={refinementSession.gridSlotLabels.filter(Boolean).join(' · ')}
-							elapsedMs={refinementSession.elapsedMs}
-							tokensIn={refinementSession.tokensIn}
-							tokensOut={refinementSession.tokensOut}
-							progress={refinementSession.gridProgress ?? null}
-							onStop={refinementSession.gridBusy && refinementSession.gridCanAbort ? () => refinementSession.abort() : null}
-						/>
-						{#if refinementSession.gridBusy}
-							<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} named />
-						{/if}
+					{#if refinementSession.gridBusy}
+						<VariationLanes states={refinementSession.gridSlots} labels={refinementSession.gridSlotLabels} named />
 					{/if}
 				</div>
 			</div>

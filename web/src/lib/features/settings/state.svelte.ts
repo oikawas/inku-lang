@@ -2,6 +2,7 @@ import type { ApiFetch } from '$lib/transport/api-fetch';
 import type { Confirmation } from '$lib/confirmation';
 import type { SettingsDetailLevel } from '$lib/settingsDetail';
 import type { Provider, ProviderGroup } from '$lib/models';
+import { leaveUnasked } from '$lib/features/work/page-leave';
 import { getLang } from '$lib/i18n/index.svelte';
 import { createChatGPTSettings, type ChatGPTSettingsController } from './chatgpt.svelte';
 import {
@@ -78,14 +79,17 @@ export function createSettingsController<TActor extends SettingsActor>(
 	deps: SettingsControllerDeps<TActor>
 ): SettingsController {
 	const chatgpt = createChatGPTSettings({ apiFetch: deps.apiFetch, owner: () => deps.currentUser()?.id,
-		available: () => deps.chatgptAvailable?.() === true, invalidate: () => deps.invalidateChatGPTModels?.(), changed: deps.loadAvailableModels, language: getLang });
+		available: () => deps.chatgptAvailable?.() === true, invalidate: () => deps.invalidateChatGPTModels?.(), changed: deps.loadAvailableModels, language: getLang,
+		openHelper: (url) => leaveUnasked(() => window.location.assign(url)) });
 	const serverAdministration = createServerAdministration({
 		apiFetch: deps.apiFetch,
 		currentUser: deps.currentUser,
 		setRenderFanoutLimit: deps.setRenderFanoutLimit,
 		describeApiError: deps.describeApiError,
 		requestConfirmation: deps.requestConfirmation,
-		pluginsChanged: deps.pluginsChanged
+		pluginsChanged: deps.pluginsChanged,
+		// Agreed to before the restore, and the only way on.
+		reloadPage: () => leaveUnasked(() => window.location.reload())
 	});
 	const modelAdministration = createModelAdministration({
 		apiFetch: deps.apiFetch,

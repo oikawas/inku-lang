@@ -131,6 +131,7 @@
 		onOpenCatalogModal: () => void;
 		onClearInput: () => void;
 		onRememberBatchPrompt: (prompt: string) => void | Promise<void>;
+		onReplaceBatchText: (text: string) => Promise<boolean>;
 		onSubmit: () => void | Promise<void>;
 		onForkDescription: () => void | Promise<void>;
 		onStop: () => void;
@@ -216,6 +217,7 @@
 		onOpenCatalogModal,
 		onClearInput,
 		onRememberBatchPrompt,
+		onReplaceBatchText,
 		onSubmit,
 		onForkDescription,
 		onStop,
@@ -515,6 +517,7 @@
 			{stage1ModelLabel}
 			{stage2ModelLabel}
 			{onRememberBatchPrompt}
+			{onReplaceBatchText}
 			{onClearInput}
 			onSubmit={onSubmit}
 			onStop={onStop}

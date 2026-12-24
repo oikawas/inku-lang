@@ -50,6 +50,8 @@ export function createChatGPTSettings(deps: {
 	invalidate: () => void;
 	changed: () => void | Promise<void>;
 	language?: () => string;
+	/** Opens the Mac helper's address, which leaves this page where it is. */
+	openHelper?: (url: string) => void;
 }) {
 	let state = $state<ChatGPTState | null>(null);
 	let code = $state<string | null>(null);
@@ -209,7 +211,7 @@ export function createChatGPTSettings(deps: {
 				helperUrl = url.href;
 				helperBefore = state;
 				code = 'chatgpt_helper_requested'; busy = false;
-				window.location.assign(url.href);
+				(deps.openHelper ?? ((href) => window.location.assign(href)))(url.href);
 				const deadline = Date.now() + wait;
 				const watch = async () => {
 					if (!current(owner, stamp) || !helperUrl || Date.now() >= deadline) return;

@@ -287,7 +287,8 @@ test('connected guide leads to personal model settings with explicit publication
 	const viewSource = readFileSync(new URL('./ChatGPTSettings.svelte', import.meta.url), 'utf8')
 		.replace("import { t } from '$lib/i18n/index.svelte';", `import { ja } from ${JSON.stringify(new URL('../../i18n/ja.ts', import.meta.url).href)}; const t = () => ja;`)
 		// The decorative icon is not under test here; a no-op stands in for it.
-		.replace("import InkuIcon from '$lib/components/InkuIcon.svelte';", 'const InkuIcon = () => {};');
+		.replace("import InkuIcon from '$lib/components/InkuIcon.svelte';", 'const InkuIcon = () => {};')
+		.replace("import { leaveUnasked } from '$lib/features/work/page-leave';", 'const leaveUnasked = (go) => go();');
 	const viewCode = compile(viewSource, { filename: 'ChatGPTSettings.svelte', generate: 'server' }).js.code
 		.replace(/(['"])svelte\/internal\/server\1/g, JSON.stringify(import.meta.resolve('svelte/internal/server')))
 		.replace(/(['"])svelte\1/g, JSON.stringify(import.meta.resolve('svelte')));

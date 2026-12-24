@@ -20,7 +20,7 @@ func runRefinementChecks() async throws {
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "check:original", stage2Model: "check:original")))
     try? await app.selectSharedDrawingModel("check:original")
-    app.inputMode = "description"; app.descriptionText = "a red circle"; app.seedText = "0"; app.wild = true
+    app.inputMode = "description"; app.catalogMode = "fixed"; app.descriptionText = "a red circle"; app.seedText = "0"; app.wild = true
     var parentRequest = try app.requestForCurrentInput()
     var parentConfiguration = try ExactJSON(data: parentRequest.configuration)
     var parentOptions = try ExactJSON(data: parentRequest.renderOptions)

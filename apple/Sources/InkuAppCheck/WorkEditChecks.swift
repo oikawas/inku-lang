@@ -19,7 +19,7 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     let settings = HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:original", stage2Model: "check:original"))
     try await app.updateHostSettings(settings)
     try? await app.selectSharedDrawingModel("check:original")
-    app.inputMode = "description"
+    app.inputMode = "description"; app.catalogMode = "fixed"
     app.descriptionText = "a red circle in an open field"
     app.sketchMode = "on"
     app.seedText = "42"
@@ -217,7 +217,7 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
           try await database.edge(childNodeID: on.lineageNodeID!)?.parentNodeID == parent.lineageNodeID else {
         throw CheckFailure.message("Sketch-on saved action reused its old supplement or lost parent conditions")
     }
-    reopened.ddlText = "place one green circle at center."
+    reopened.ddlText = "place one green circle at horizontal 0.5, vertical 0.5."
     await reopened.commitDDL()
     guard reopened.errorText == nil, let locked = reopened.selectedWork, locked.id != on.id,
           locked.ddl == reopened.ddlText, reopened.sourceLocked,
@@ -337,7 +337,7 @@ private actor WorkEditProvider: ProviderTransport {
         let isSketch = action["tag"].string == "generate_sketch"
         if isSketch { sketchCalls += 1 }
         let body = isSketch ? ExactJSON.object(["sketch": .string("An open field extends into distant light \(sketchCalls).")]).text
-            : #"{"normalized_ddl":"place one red circle at center."}"#
+            : #"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#
         return ExactJSON.object(["tag": .string(isSketch ? "sketch_generated" : "normalized_ddl_generated"),
             "identity": action["identity"], "response": .string(body), "elapsed_ms": .string("1")]).data
     }
@@ -356,7 +356,7 @@ private actor WorkEditProvider: ProviderTransport {
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false, models: [model])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
         try? await app.selectSharedDrawingModel("fixture:fixture")
-        app.inputMode = "description"; app.descriptionText = "紫の にほへる妹 人妻ゆゑに"; app.language = "ja"; app.seedText = "42"
+        app.catalogMode = "fixed"; app.inputMode = "description"; app.descriptionText = "紫の にほへる妹 人妻ゆゑに"; app.language = "ja"; app.seedText = "42"
         app.descriptionComposition = composed
         await app.generate()
         guard app.errorText == nil, let parent = app.selectedWork, parent.drawRoute == "read_and_draw" else {

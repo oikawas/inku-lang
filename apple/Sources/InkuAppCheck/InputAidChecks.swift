@@ -109,6 +109,7 @@ func runInputAidChecks() async throws {
         models: ModelSelection(stage1Model: "check:aid", stage2Model: "check:aid")))
     try? await relaunched.selectSharedDrawingModel("check:aid")
     relaunched.inputMode = "description"
+    relaunched.catalogMode = "fixed"
     relaunched.descriptionText = "1. [メモだけ]\n［下書き］"
     guard !relaunched.canGenerateDescription else { throw CheckFailure.message("A comment-only description was drawable") }
     relaunched.descriptionText = "1. 月が昇る [メモ]"
@@ -172,7 +173,7 @@ func runInputAidChecks() async throws {
     }
 
     // Failure: a held work could not start a new work from its description.
-    guard await relaunched.drawEditedDDL(work: child, source: "place one blue circle at center."),
+    guard await relaunched.drawEditedDDL(work: child, source: "place one blue circle at horizontal 0.5, vertical 0.5."),
           let held = relaunched.selectedWork, held.id != child.id else {
         throw CheckFailure.message("DDL-edited fixture did not draw: \(relaunched.errorText ?? relaunched.status)")
     }
@@ -208,7 +209,7 @@ private actor InputAidProvider: ProviderTransport {
         let isSketch = input["tag"].string == "generate_sketch"
         if isSketch { sketchCalls += 1 }
         let body = isSketch ? ExactJSON.object(["sketch": .string("An open field extends into distant light \(sketchCalls).")]).text
-            : #"{"normalized_ddl":"place one red circle at center."}"#
+            : #"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#
         return ExactJSON.object(["tag": .string(isSketch ? "sketch_generated" : "normalized_ddl_generated"),
             "identity": input["identity"], "response": .string(body), "elapsed_ms": .string("1")]).data
     }

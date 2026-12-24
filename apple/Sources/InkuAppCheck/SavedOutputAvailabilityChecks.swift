@@ -18,7 +18,7 @@ func runSavedOutputAvailabilityChecks() async throws {
         models: ModelSelection(stage1Model: "check:saved-output", stage2Model: "check:saved-output")))
     try? await app.selectSharedDrawingModel("check:saved-output")
     app.selectDrawRoute("stages"); app.sketchMode = "off"
-    app.inputMode = "description"; app.descriptionText = "a red circle"; app.language = "en"; app.seedText = "42"
+    app.inputMode = "description"; app.catalogMode = "fixed"; app.descriptionText = "a red circle"; app.language = "en"; app.seedText = "42"
     await app.generate()
     let parentOutput = await app.outputSnapshot()
     guard app.errorText == nil, let parent = app.selectedWork, !app.sourceLocked,
@@ -49,7 +49,7 @@ func runSavedOutputAvailabilityChecks() async throws {
     }
     _ = try await importedHost.makeSavedScoreReplayPlan(workID: parent.id)
     let later = try await host.perform(executionID: executionID,
-        command: .commitUserDDL(expectedRevision: app.authoringRevision, source: "place one blue circle at center."),
+        command: .commitUserDDL(expectedRevision: app.authoringRevision, source: "place one blue circle at horizontal 0.5, vertical 0.5."),
         parentWorkID: parent.id, derivationKind: "ddl_edit")
     guard let childID = later.savedWorkID, let child = try await database.work(id: childID), child.id != parent.id,
           later.authority == "ddl_authoritative", child.id.hasPrefix(executionID + "_"), await provider.calls == 1 else {
@@ -123,6 +123,6 @@ private actor SavedOutputAvailabilityProvider: ProviderTransport {
         let input = try ExactJSON(data: action)
         guard input["tag"].string == "generate_normalized_ddl" else { throw HostError("saved_output_unexpected_provider_action") }
         return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": input["identity"],
-            "response": .string(#"{"normalized_ddl":"place one red circle at center."}"#), "elapsed_ms": .string("1")]).data
+            "response": .string(#"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#), "elapsed_ms": .string("1")]).data
     }
 }

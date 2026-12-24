@@ -19,7 +19,7 @@ import InkuUI
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "composition-check:pinned", stage2Model: "composition-check:pinned")))
     try? await app.selectSharedDrawingModel("composition-check:pinned")
-    app.inputMode = "description"; app.descriptionText = compositionCheckDescription
+    app.inputMode = "description"; app.catalogMode = "fixed"; app.descriptionText = compositionCheckDescription
     app.language = "en"; app.seedText = "42"
     var request = try app.requestForCurrentInput()
     request.models = ModelSelection(stage1Model: "composition-check:pinned", stage2Model: "composition-check:unused-stage2",
@@ -55,7 +55,7 @@ import InkuUI
     guard prompts.map({ $0["action"].string ?? "" }) == ["generate_normalized_ddl", "read_composition"],
           savedPrompts.map({ $0["action"].string ?? "" }) == ["generate_normalized_ddl", "read_composition"],
           savedPrompts.last?["prompt"]["message"].string?.isEmpty == false,
-          presentation.promptStages == ["sketch", "stage1", "composition", "laws", "colors", "stage2"] else {
+          presentation.promptStages == ["sketch", "stage1", "placement", "composition", "laws", "colors", "stage2"] else {
         throw CheckFailure.message("The prompt journal or the saved work lost the composition reading or its stages")
     }
     let saved = try await host.restoreSavedWork(workID: composedID)
@@ -134,7 +134,7 @@ private func compositionWireCheck(_ action: ExactJSON, service: ProviderSettings
     let request = try ProviderWire.request(action: action.data, provider: service, model: "pinned", maxTokens: models.stage1MaxTokens, key: nil)
     let body = try ExactJSON(data: request.httpBody ?? Data())
     let transported = body["tools"].array?.first?["function"]["parameters"] ?? .null
-    let ordering = ExactJSON.array(["thesis", "roles", "relations", "tension", "stated_places", "joints"].map(ExactJSON.string))
+    let ordering = ExactJSON.array(["thesis", "roles", "relations", "tension", "joints"].map(ExactJSON.string))
     guard body["model"].string == "pinned", body["max_tokens"].number == "3072", body["temperature"].number == "0.3",
           transported == schema, transported["propertyOrdering"] == ordering,
           body["messages"].array?.first?["content"] == prompt["system"],
@@ -145,7 +145,7 @@ private func compositionWireCheck(_ action: ExactJSON, service: ProviderSettings
     let geminiRequest = try ProviderWire.request(action: action.data, provider: gemini, model: "pinned", maxTokens: models.stage1MaxTokens, key: nil)
     let geminiBody = try ExactJSON(data: geminiRequest.httpBody ?? Data())
     let geminiSchema = geminiBody["tools"].array?.first?["functionDeclarations"].array?.first?["parametersJsonSchema"] ?? .null
-    for path in [schema, schema["properties"]["relations"]["items"], schema["properties"]["tension"], schema["properties"]["stated_places"]["items"],
+    for path in [schema, schema["properties"]["relations"]["items"], schema["properties"]["tension"],
                  schema["properties"]["joints"]["items"]] {
         guard path["propertyOrdering"].array?.isEmpty == false else { throw CheckFailure.message("Core composition schema is missing an object property order") }
     }
@@ -232,10 +232,12 @@ private actor CompositionCheckProvider: ProviderTransport {
             "response": .string(response.text), "elapsed_ms": .string("10")]).data
     }
     private static func layer(_ action: String, _ shape: String, _ count: Int, _ position: String, _ size: String, _ color: String) -> ExactJSON {
-        var fields = Dictionary(uniqueKeysWithValues: ["angle", "bleeding", "continuity", "line_up_direction", "motion_amplitude", "motion_quality", "proportion", "thinness"].map { ($0, ExactJSON.string("unspecified")) })
-        fields.merge(["action": .string(action), "shape": .string(shape), "count": .integer(count), "position": .string(position),
-            "size": .string(size), "color": .string(color), "handling": .string("dense"), "tool": .string("pen"),
+        var fields = Dictionary(uniqueKeysWithValues: ["bleeding", "continuity", "motion_amplitude", "motion_quality", "thinness"].map { ($0, ExactJSON.string("unspecified")) })
+        fields.merge(["action": .string(action), "shape": .string(shape), "count": .integer(count),
+            "color": .string(color), "handling": .string("dense"), "tool": .string("pen"),
             "surface": .string(shape == "point" ? "empty" : "flat")]) { _, value in value }
+        if size == "large" { fields["size"] = .object(["kind": .string("side"), "side": .number("0.36")]) }
+        if size == "small" { fields["size"] = .object(["kind": .string("diameter"), "diameter": .number("0.12")]) }
         return .object(fields)
     }
     private static let plan: ExactJSON = .object(["ground": .string("paper"), "background": .string("white"), "plugins": .array([]),

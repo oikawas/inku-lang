@@ -19,7 +19,7 @@ func runProviderProgressChecks() async throws {
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:pinned")))
     try? await app.selectSharedDrawingModel("check:pinned")
-    app.inputMode = "description"; app.descriptionText = "a red circle"; app.seedText = "0"
+    app.catalogMode = "fixed"; app.inputMode = "description"; app.descriptionText = "a red circle"; app.seedText = "0"
 
     // Failure: AppModel discarded the real core attempt and host clock, hiding a retry as one slow answer.
     let generation = Task { @MainActor in await app.generate() }
@@ -136,7 +136,7 @@ private actor ProviderProgressProvider: ProviderTransport {
         }
         onBytes(17)
         return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": input["identity"],
-            "response": .string(#"{"normalized_ddl":"place one red circle at center."}"#), "elapsed_ms": .string("1")]).data
+            "response": .string(#"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#), "elapsed_ms": .string("1")]).data
     }
     func sendLateBytes(call: Int) { byteCallbacks[call]?(999) }
 }

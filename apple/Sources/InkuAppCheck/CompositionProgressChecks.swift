@@ -21,7 +21,7 @@ func runCompositionProgressChecks() async throws {
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:pinned")))
     try? await app.selectSharedDrawingModel("check:pinned")
-    app.inputMode = "description"; app.descriptionText = compositionProgressDescription; app.seedText = "0"
+    app.catalogMode = "fixed"; app.inputMode = "description"; app.descriptionText = compositionProgressDescription; app.seedText = "0"
     let defaultRequest = try app.requestForCurrentInput()
     guard try ExactJSON(data: defaultRequest.configuration)["composition"]["read"].bool == true else {
         throw CheckFailure.message("New work did not inherit Server's composition-reading default")
@@ -173,8 +173,7 @@ private actor CompositionProgressProvider: ProviderTransport {
                 "relations": .array([.object(["type": .string("above"), "layers": .array([.number("1"), .number("2")]),
                     "side": .string("unspecified"), "toward": .string("unspecified")])]),
                 "tension": .object(["motion": .string("still"), "focus": .string("unspecified"), "vertical": .string("unspecified"),
-                    "balance": .string("unspecified"), "symmetry": .string("unspecified"), "void": .string("unspecified")]),
-                "stated_places": .array([.object(["layer": .number("2"), "words": .string("at the bottom"), "place": .string("bottom")])])])
+                    "balance": .string("unspecified"), "symmetry": .string("unspecified"), "void": .string("unspecified")])])
             resultTag = "composition_read"
         case "choose_laws", "choose_colors":
             // The laws and the colors after the reading (Server defaults since 2026-10-20) fall back at once here;
@@ -190,17 +189,18 @@ private actor CompositionProgressProvider: ProviderTransport {
 }
 
 private func compositionProgressPlan() -> ExactJSON {
-    func layer(_ action: String, _ shape: String, _ count: Int, _ position: String, _ size: String, _ color: String) -> ExactJSON {
-        var fields = Dictionary(uniqueKeysWithValues: ["angle", "bleeding", "continuity", "line_up_direction", "motion_amplitude",
-            "motion_quality", "proportion", "thinness"].map { ($0, ExactJSON.string("unspecified")) })
-        fields.merge(["action": .string(action), "shape": .string(shape), "count": .integer(count), "position": .string(position),
-            "size": .string(size), "color": .string(color), "handling": .string("dense"), "tool": .string("pen"),
+    func layer(_ action: String, _ shape: String, _ count: Int, _ size: (String, Double)?, _ color: String) -> ExactJSON {
+        var fields = Dictionary(uniqueKeysWithValues: ["bleeding", "continuity", "motion_amplitude",
+            "motion_quality", "thinness"].map { ($0, ExactJSON.string("unspecified")) })
+        fields.merge(["action": .string(action), "shape": .string(shape), "count": .integer(count),
+            "color": .string(color), "handling": .string("dense"), "tool": .string("pen"),
             "surface": .string(shape == "point" ? "empty" : "flat")], uniquingKeysWith: { _, value in value })
+        if let size { fields["size"] = .object(["kind": .string(size.0), size.0: .number("\(size.1)")]) }
         return .object(fields)
     }
     return .object(["ground": .string("paper"), "background": .string("white"), "plugins": .array([]),
-        "layers": .array([layer("fill", "square", 1, "unspecified", "large", "gray"),
-            layer("place", "circle", 1, "center", "small", "red"), layer("scatter", "point", 12, "bottom", "very_small", "black")])])
+        "layers": .array([layer("fill", "square", 1, ("side", 0.36), "gray"),
+            layer("place", "circle", 1, ("diameter", 0.12), "red"), layer("scatter", "point", 12, nil, "black")])])
 }
 
 private actor CompositionProgressPause {

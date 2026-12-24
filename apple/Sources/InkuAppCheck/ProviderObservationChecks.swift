@@ -24,7 +24,7 @@ func runProviderObservationChecks() async throws {
                                    models: ["pinned", "holes"].map { ProviderModelSettings(id: $0, purposes: ["llm"]) })
     try await app.updateHostSettings(HostSettings(providers: [service], models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:holes")))
     try? await app.selectSharedDrawingModel("check:pinned")
-    app.inputMode = "description"; app.descriptionText = "A red circle above black dots scattered at the bottom"
+    app.inputMode = "description"; app.catalogMode = "fixed"; app.descriptionText = "A red circle above black dots scattered at the bottom"
     app.language = "en"; app.seedText = "42"
     guard app.display.preferences.captureProviderIO != true else { throw CheckFailure.message("Provider raw capture did not default off") }
     app.display.preferences.captureProviderIO = true
@@ -214,11 +214,13 @@ private struct ObservationEmptyCredentials: CredentialStore {
 
 private func observationPlan() -> ExactJSON {
     func layer(_ action: String, _ shape: String, _ count: Int, _ position: String, _ size: String, _ color: String) -> ExactJSON {
-        var fields = Dictionary(uniqueKeysWithValues: ["angle", "bleeding", "continuity", "line_up_direction", "motion_amplitude",
-            "motion_quality", "proportion", "thinness"].map { ($0, ExactJSON.string("unspecified")) })
-        fields.merge(["action": .string(action), "shape": .string(shape), "count": .integer(count), "position": .string(position),
-            "size": .string(size), "color": .string(color), "handling": .string("dense"), "tool": .string("pen"),
+        var fields = Dictionary(uniqueKeysWithValues: ["bleeding", "continuity", "motion_amplitude",
+            "motion_quality", "thinness"].map { ($0, ExactJSON.string("unspecified")) })
+        fields.merge(["action": .string(action), "shape": .string(shape), "count": .integer(count),
+            "color": .string(color), "handling": .string("dense"), "tool": .string("pen"),
             "surface": .string(shape == "point" ? "empty" : "flat")], uniquingKeysWith: { _, value in value })
+        if size == "large" { fields["size"] = .object(["kind": .string("side"), "side": .number("0.36")]) }
+        if size == "small" { fields["size"] = .object(["kind": .string("diameter"), "diameter": .number("0.12")]) }
         return .object(fields)
     }
     return .object(["ground": .string("paper"), "background": .string("white"), "plugins": .array([]), "layers": .array([

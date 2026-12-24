@@ -37,7 +37,7 @@ func runAuthoringChecks() async throws {
 
     // Failure: committing a generated draft lost its revision, source lock or immediate lineage parent.
     model.newWork()
-    model.inputMode = "description"
+    model.inputMode = "description"; model.catalogMode = "fixed"
     model.drawRoute = "stages"
     model.sketchMode = "off"
     model.descriptionText = "a red circle"
@@ -62,7 +62,7 @@ func runAuthoringChecks() async throws {
     let withoutTransport = AuthoringProvider()
     let without = AppModel(databaseURL: folder.appendingPathComponent("without-plugin/works.sqlite"), transport: withoutTransport)
     await without.initialize()
-    without.inputMode = "description"; without.drawRoute = "stages"; without.sketchMode = "off"
+    without.inputMode = "description"; without.catalogMode = "fixed"; without.drawRoute = "stages"; without.sketchMode = "off"
     without.descriptionText = "a red circle"; without.language = "en"; without.catalogID = "default"
     without.canvasID = "square"; without.wild = false; without.seedText = model.seedText
     var withoutSettings = HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:model", stage2Model: "check:model"))
@@ -73,7 +73,7 @@ func runAuthoringChecks() async throws {
     guard await withoutTransport.stageOnePrompt == stageOnePrompt else {
         throw CheckFailure.message("Unmentioned plugin changed Stage 1 prompt bytes")
     }
-    model.ddlText = "place one blue circle at center."
+    model.ddlText = "place one blue circle at horizontal 0.5, vertical 0.5."
     await model.commitDDL()
     guard let edited = model.selectedWork, model.errorText == nil, edited.id != parent.id,
           model.sourceLocked, edited.ddl == model.ddlText,
@@ -87,7 +87,10 @@ func runAuthoringChecks() async throws {
     // Failure: hole proposals changed visible DDL before approval, or decline could not be retried explicitly.
     model.newWork()
     model.inputMode = "ddl"
-    model.ddlText = "place one red circle at center. many square."
+    try await model.updateHostSettings(HostSettings(providers: [ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
+        models: [ProviderModelSettings(id: "m")])], models: ModelSelection(stage1Model: "check:m", stage2Model: "check:m")))
+    try await model.selectSharedDrawingModel("check:m")
+    model.ddlText = "place one red circle at horizontal 0.5, vertical 0.5. many square."
     await model.generate()
     guard model.errorText == nil, model.authoringPhase == "awaiting_patch_approval",
           model.visibleDDL.contains("many"), model.patchCandidate.contains("8") else {
@@ -113,7 +116,7 @@ private actor AuthoringProvider: ProviderTransport {
         let isHole = input["tag"].string == "complete_visible_ddl_holes"
         if !isHole, input["payload"]["prompt"] != .null { stageOnePrompt = input["payload"]["prompt"].text }
         let response = isHole ? #"{"results":[{"id":"h1","status":"proposed","replacement":"8"}]}"#
-            : #"{"normalized_ddl":"place one red circle at center."}"#
+            : #"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#
         return ExactJSON.object(["tag": .string(isHole ? "visible_ddl_hole_patch_generated" : "normalized_ddl_generated"),
             "identity": input["identity"], "response": .string(response), "elapsed_ms": .string("1")]).data
     }

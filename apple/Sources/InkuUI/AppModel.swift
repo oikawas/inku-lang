@@ -1584,7 +1584,8 @@ public final class AppModel {
             let options = try ExactJSON(data: saved.renderOptions)
             let target = paperID ?? options["canvas_aspect_id"].string ?? work.renderCanvasAspectID ?? canvasID
             let unchanged = !forceEdit && placementDraft == nil && reposition == nil && source == work.ddl
-                && work.stage1Model == nextDrawingModelReference && work.stage2Model == nextDrawingModelReference
+                && (work.stage1Model == nil || work.stage1Model == nextDrawingModelReference)
+                && (work.stage2Model == nil || work.stage2Model == nextDrawingModelReference)
             let fit = await chooseCanvasFit(source: source, language: work.instructionLangResolved, recordedWork: unchanged ? work : nil,
                                              paperID: target, presentation: presentation)
             guard fit != .cancel, !isBusy else { return false }

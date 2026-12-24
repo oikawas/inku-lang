@@ -62,7 +62,7 @@ import InkuUI
     app.selectDrawRoute("stages"); app.sketchMode = "off"
     try await app.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:first", stage2Model: "check:first")))
     try? await app.selectSharedDrawingModel("check:first")
-    app.inputMode = "description"; app.display.preferences.batchRetries = 0
+    app.inputMode = "description"; app.catalogMode = "fixed"; app.display.preferences.batchRetries = 0
     let batch = AutomationModel()
     await batch.connect(app: app)
     batch.batchText = "alpha red circle\nbeta blue square\ngamma green dot"
@@ -117,7 +117,7 @@ private actor BatchRetryProvider: ProviderTransport {
         drawn.append((input, models.stage1Model))
         guard succeedAll || input == "alpha" else { throw HostError("forced_offline_batch_failure") }
         return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": value["identity"],
-            "response": .string(#"{"normalized_ddl":"place one red circle at center."}"#), "elapsed_ms": .string("1")]).data
+            "response": .string(#"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#), "elapsed_ms": .string("1")]).data
     }
 }
 

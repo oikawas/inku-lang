@@ -14,7 +14,7 @@ func runToolChangeChecks(folder: URL) async throws {
     let app = AppModel(databaseURL: url, transport: transport)
     await app.initialize()
     app.language = "ja"; app.seedText = "42"
-    let source = "画面比1:1。\n背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな円を1個置く。"
+    let source = "画面比1:1。\n背景を白で埋める。\n青のガッシュの線を3個引く。\n直径0.36の赤の円を1個置く。"
     guard await app.drawNewDDL(source), let parent = app.selectedWork, parent.ddl == source else {
         throw CheckFailure.message("Touch parent failed: \(app.errorText ?? app.status)")
     }
@@ -70,6 +70,10 @@ func runToolChangeChecks(folder: URL) async throws {
             }
             return next
         })
+        if candidate.plan.tools.values.contains("technical_pen") {
+            guard score["version"].string == "0.27.0" else { throw CheckFailure.message("Technical pen must use Score 0.27.0") }
+            restored["version"] = originalScore["version"]
+        }
         guard restored == originalScore, work.ddl == candidate.plan.source, work.ddl != parent.ddl,
               work.input == parent.input, work.sourceText == parent.sourceText, work.sketchText == parent.sketchText,
               work.renderSeed == parent.renderSeed, work.compositionSeed == parent.compositionSeed,

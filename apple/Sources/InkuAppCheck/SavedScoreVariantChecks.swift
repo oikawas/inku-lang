@@ -14,7 +14,7 @@ func runSavedScoreVariantChecks(folder: URL) async throws {
     let app = AppModel(databaseURL: url, transport: transport)
     await app.initialize()
     app.language = "ja"; app.seedText = "42"
-    let ddl = "画面比1:1。\nカンバス。\n背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな円を1個置く。"
+    let ddl = "画面比1:1。\nカンバス。\n背景を白で埋める。\n青のガッシュの線を3個引く。\n直径0.36の赤の円を1個置く。"
     guard await app.drawNewDDL(ddl), let parent = app.selectedWork else { throw CheckFailure.message("Variant parent failed: \(app.errorText ?? app.status)") }
     let db = try InkuDatabase(url: url)
     let context = try await app.savedConfiguration(workID: parent.id)
@@ -144,7 +144,8 @@ func makeRefinementUIFixture(folder: URL) async throws {
     let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://127.0.0.1:18885/v1")!, requiresAPIKey: false, label: "Local UI fixture",
         models: ["m1", "m2", "m3"].map { ProviderModelSettings(id: $0) })
     try await app.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:m1", stage2Model: "check:m1")))
-    app.language = "en"; app.seedText = "42"; app.inputMode = "description"
+    try await app.selectSharedDrawingModel("check:m1")
+    app.selectDrawRoute("stages"); app.sketchMode = "off"; app.language = "en"; app.seedText = "42"; app.inputMode = "description"; app.catalogMode = "fixed"
     app.descriptionText = "A red circle, the synthetic description parent."
     await app.generate()
     guard let described = app.selectedWork, app.errorText == nil else { throw CheckFailure.message("GUI description fixture failed") }
@@ -152,7 +153,7 @@ func makeRefinementUIFixture(folder: URL) async throws {
     await app.commitDDL()
     guard app.errorText == nil, app.selectedWorkID != described.id else { throw CheckFailure.message("GUI locked-description fixture failed") }
     app.language = "ja"
-    guard await app.drawNewDDL("カンバス。\n背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな円を1個置く。") else { throw CheckFailure.message("GUI DDL fixture failed") }
+    guard await app.drawNewDDL("カンバス。\n背景を白で埋める。\n青のガッシュの線を3個引く。\n直径0.36の赤の円を1個置く。") else { throw CheckFailure.message("GUI DDL fixture failed") }
     print("GUI fixture ready: three saved works (description, locked description, direct DDL), synthetic transport only; future model options use the named loopback fixture.")
 }
 

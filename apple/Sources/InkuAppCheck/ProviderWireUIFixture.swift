@@ -15,8 +15,11 @@ func makeProviderWireUIFixture(folder: URL) async throws {
     settings.providers = settings.providers.filter { $0.id == "gemini" && $0.kind == .gemini }
     guard settings.providers.count == 1 else { throw CheckFailure.message("Missing canonical Gemini provider") }
     let reference = "gemini:gemma-4-31b-it"
-    guard SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: settings),
-          SettingsModel.isBatchModelAvailable(reference, settings: settings) else {
+    // Check routing with a synthetic key-present fact; preparation never reads or sends a key.
+    let keyPresent = ProviderRoutingFacts(keys: ["gemini": true])
+    guard SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: settings, facts: keyPresent),
+          SettingsModel.isBatchModelAvailable(reference, settings: settings, facts: keyPresent),
+          !SettingsModel.isBatchModelAvailable(reference, settings: settings) else {
         throw CheckFailure.message("The approved Gemini model is not registered for drawing and Vision")
     }
     settings.models.stage1Model = reference; settings.models.stage2Model = reference

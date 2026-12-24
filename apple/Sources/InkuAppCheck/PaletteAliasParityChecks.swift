@@ -19,7 +19,7 @@ func runPaletteAliasParityChecks(expectedMap: Data, fixtureDirectory: URL?, lega
     try await app.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:alpha", stage2Model: "fixture:alpha")))
     app.seedText = "43"
     app.catalogMode = "fixed"
-    let source = "place one red square at center."
+    let source = "place one red square at horizontal 0.5, vertical 0.5."
     guard await app.drawNewDDL(source), let work = app.selectedWork else {
         throw CheckFailure.message("Named palette fixture did not draw: \(app.errorText ?? app.status)")
     }

@@ -1,5 +1,17 @@
 # inku Android Implementation Notes
 
+## 2026-12-23 Works without recorded models
+
+A work drawn directly from instructions without any LLM call records no model. Only the shared core's saved row decides this (the `provider_usage` and `parent_models_unrecorded` rules in `SPEC.md`); Android passes the values the decision needs and saves the answer as it is. The Room version, saved works and work pack field names do not change.
+
+- Values passed: a new run starts with an empty `provider_usage` object. An older stored run without the field passes `null`, so it is not treated as having sent nothing. When there is a parent work, `parent_models_unrecorded` is `true` if both of its model fields are empty.
+- Forks from editing an unsaved run: `parent_models_unrecorded` is `true` when the source run sent nothing and has no parent, or a parent without recorded models. Repeated edits carry the value on.
+- Saving: a `null` returned by the core is not replaced with the text "null", an empty string or the selected model (`recordedModel`).
+- Redraws without an LLM (redrawing from the saved Score, saving from the replay comparison, canvas fit, touch changes and so on): each of the parent's two fields is copied to the child unchanged. If the parent has no record, neither does the child.
+- Refinements that cannot be drawn from the saved Score alone: the parent's recorded model is used. Without one, the model selected on screen is used, then the default model (`refinementModel`). A model chosen in a model comparison takes priority over all of these.
+- Display: the model rows in the generation information show "—", and the JSON keeps `stage1_model` and `stage2_model` as `null` instead of omitting them. In "Change model," every model can be chosen for a work without a record.
+- The model selected on screen does not change after a direct drawing.
+
 ## 2026-12-22 Technical pen
 
 Android bundles the shared core's technical pen and shows it in the Saijiki v5 tool list. It supports DDL 41, DDL engine 88, Score 0.27.0, render engine 112 and onpu engine 12. Saved works' DDL and Saijiki are not migrated or rewritten.

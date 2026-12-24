@@ -8,11 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Fixed in the history and the Library on the Web:
-  - Filtering or searching the history strip put the Current badge and the number on the first match, even when another work was on the canvas. They now appear only when the work on the canvas is in the listing, and never while the canvas is empty, as right after **New**.
-  - When thumbnails by lineage or by description have nothing to show, the Library says that groups with one work are left out and offers **Show the timeline**. The count explains this too.
-  - The preview now closes when you switch to or from the trash, or move the previewed work to the trash.
-
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.
@@ -1174,6 +1169,13 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.656 (2026-12-24 / Build 1748)
+
+- Fixed in the history and the Library on the Web:
+  - Filtering or searching the history strip put the Current badge and the number on the first match, even when another work was on the canvas. They now appear only when the work on the canvas is in the listing, and never while the canvas is empty, as right after **New**.
+  - When thumbnails by lineage or by description have nothing to show, the Library says that groups with one work are left out and offers **Show the timeline**. The count explains this too.
+  - The preview now closes when you switch to or from the trash, or move the previewed work to the trash.
 
 ## v2.15.655 (2026-12-24 / Build 1747)
 

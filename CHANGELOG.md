@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In Web exhibitions, Beat brings out crisp percussion and Festival gives strings and choir a fuller sound. Both soften overlapping accompaniment to bring existing solo voices forward.
+
 - Both modes of Change the touches now offer up to four distinct options even when a tool cannot be applied, for example when a dense mark rules out the technical pen.
 
 - On Mac, iPhone and iPad, fitting an unrecorded-model work to a different canvas is recorded as a canvas fit in its lineage.

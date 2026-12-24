@@ -31,28 +31,54 @@ test('only the exhibition mix changes, including for percussion without a Pulse 
 	assert.equal(exhibitionMix(text,'quiet'),text);
 	const beat = JSON.parse(exhibitionMix(text,'beat'));
 	const festival = JSON.parse(exhibitionMix(text,'festival'));
-	assert.deepEqual(beat.layers.map((l:typeof layers[number])=>l.gain_cdb),[-850,-850,-1350,-1150,-1500,-1500]);
-	assert.deepEqual(festival.layers.map((l:typeof layers[number])=>l.gain_cdb),[-600,-600,-900,-1050,-1500,-1200]);
-	assert.equal(beat.layers[0].send_milli,450);
-	assert.equal(festival.layers[0].pan_milli,-1000);
+	const relative = (mix:typeof source, index:number) => mix.layers[index].gain_cdb - mix.layers[5].gain_cdb;
+	assert.equal(relative(beat,0),1470);
+	assert.equal(relative(beat,1),1990);
+	assert.equal(relative(festival,0),2500);
+	assert.equal(relative(festival,4),890);
+	assert.equal(beat.layers[0].send_milli,180);
+	assert.equal(festival.layers[1].pan_milli,-1000);
 	assert.equal(festival.seed,source.seed);
-	assert.deepEqual(beat.layers[4],layers[4]);
 	assert.deepEqual(festival.layers.map((l:typeof layers[number])=>l.events),layers.map(l=>l.events));
-	const hot = JSON.stringify({layers:[{...layers[0],gain_cdb:-50,send_milli:200}]});
-	const layer = JSON.parse(exhibitionMix(hot,'festival')).layers[0];
-	assert.equal(layer.gain_cdb,0);
-	assert.equal(layer.send_milli,150);
+	const hot = JSON.stringify({layers:[{...layers[0],gain_cdb:-50,send_milli:200},{...layers[5],gain_cdb:-12000}]});
+	const capped = JSON.parse(exhibitionMix(hot,'festival')).layers;
+	assert.equal(capped[0].gain_cdb,0);
+	assert.equal(capped[0].send_milli,110);
+	assert.equal(capped[1].gain_cdb,-12000);
 });
 
-test('a score without a rhythm section brings its existing attacks forward', () => {
-	const layers = ['keys.soft','pluck.bright','drone.open'].map(voice_id=>({
-		voice_id,role:'Melody',gain_cdb:-1100,pan_milli:0
+test('without drums, Beat emphasizes existing key, pluck and bowed pulses', () => {
+	const layers = ['keys.soft','pluck.bright','drone.open','strings.ensemble'].map(voice_id=>({
+		voice_id,role:voice_id === 'strings.ensemble' ? 'Ostinato':'Melody',gain_cdb:-1100,pan_milli:0,events:[]
 	}));
 	const mix = JSON.parse(exhibitionMix(JSON.stringify({layers}),'beat'));
-	assert.equal(mix.layers.length,3);
-	assert.equal(mix.layers[0].gain_cdb,-900);
-	assert.equal(mix.layers[1].send_milli,450);
+	assert.equal(mix.layers.length,4);
+	assert.equal(mix.layers[0].gain_cdb,-400);
+	assert.equal(mix.layers[1].send_milli,200);
 	assert.deepEqual(mix.layers[2],layers[2]);
+	assert.equal(mix.layers[3].gain_cdb,-450);
+});
+
+test('the solo stays central and only overlapping accompaniment attacks recede, including across the seam', () => {
+	const layer = (voice_id:string, times:number[])=>({
+		voice_id,role:'Melody',gain_cdb:-1200,pan_milli:200,send_milli:500,
+		events:times.map(at=>({at,dur:10,velocity_milli:800}))
+	});
+	const layers = [layer('formant.solo.e',[95,30]),layer('formant.solo.u',[25]),
+		layer('strings.ensemble',[0,5,24,25,35,40,99]),layer('formant.choir.a',[30,42]),layer('modal.wood',[30])];
+	const text = JSON.stringify({cycle:{length_samples:100},layers});
+	for (const mode of ['beat','festival'] as const) {
+		const mix=JSON.parse(exhibitionMix(text,mode)).layers;
+		const reduced=mode==='beat'?600:496;
+		assert.deepEqual(mix[2].events.map((e:{velocity_milli:number})=>e.velocity_milli),[reduced,800,800,reduced,reduced,800,reduced]);
+		assert.equal(mix[3].events[0].velocity_milli,reduced);
+		assert.equal(mix[3].events[1].velocity_milli,800);
+		assert.deepEqual(mix[4].events,layers[4].events);
+		assert.deepEqual(mix[0].events,layers[0].events);
+		assert.ok(mix[0].pan_milli < 50);
+		assert.ok(mix[2].pan_milli > 200);
+		if(mode==='festival') assert.ok(mix[3].send_milli > 500);
+	}
 });
 
 test('movement accents spare the camera, brush and silent shapes', () => {

@@ -20,38 +20,110 @@ export function setStyle(value: string) {
 	} catch { /* Keep the selection for this session. */ }
 }
 
+type Attack = { at: number; dur: number; velocity_milli: number };
 type Layer = {
 	role: string;
 	voice_id: string;
 	gain_cdb: number;
 	pan_milli: number;
 	send_milli?: number;
+	events: Attack[];
 };
 
-// Mix only the exhibition copy. Preserve note times, pitches and the decimal seed.
-// Keep the synth's loudness estimate and peak protection downstream of the mix.
+function section(layer: Layer) {
+	const id = layer.voice_id;
+	if (id === 'membrane.low') return 'drum';
+	if (id === 'modal.wood') return 'wood';
+	if (id.startsWith('fm.metallophone')) return 'metal';
+	if (id.startsWith('formant.solo')) return 'solo';
+	if (id.startsWith('formant.choir')) return 'choir';
+	if (id === 'strings.low') return 'bass';
+	if (id.startsWith('strings.')) return 'strings';
+	if (layer.role === 'Pulse' || layer.role === 'Ostinato') return 'pulse';
+	if (id.startsWith('pluck.') || id === 'keys.soft' || id === 'modal.soft_keys') return 'attack';
+	return 'other';
+}
+
+// Relative gain (hundredths of a dB), stereo width and reverb send multiplier.
+// Bass and solo stay near the centre. The room opens up around them in Festival.
+type Faders = Record<ReturnType<typeof section>, [number, number, number]>;
+const beat: Faders = {
+	drum: [2100, .6, .18], wood: [2620, .8, .12], metal: [850, .85, .32],
+	pulse: [840, .85, .24], attack: [630, .8, .2],
+	solo: [390, .2, .52], choir: [240, 1.3, .85],
+	bass: [260, .65, .65], strings: [100, 1.2, .8], other: [0, 1, 1]
+};
+const festival: Faders = {
+	drum: [2350, .6, .55], wood: [2250, 1.55, .55], metal: [800, 1.65, .75],
+	pulse: [700, 1.45, .55], attack: [-150, 1.65, .85],
+	solo: [710, .15, .72], choir: [1050, 2.65, 1.55],
+	bass: [740, .6, 1], strings: [490, 2.5, 1.6], other: [0, 1.4, 1]
+};
+
+// Merge overlapping solo phrases once, including tails across the loop seam.
+// An accompaniment attack inside a phrase can then be found in logarithmic time.
+function soloActivity(layers: Layer[], length: number) {
+	const spans: [number,number][] = [];
+	for (const layer of layers) {
+		if (section(layer) !== 'solo') continue;
+		for (const e of layer.events) {
+			if (!e.velocity_milli) continue;
+			const end = e.at + e.dur;
+			spans.push([e.at, end]);
+			if (end > length) spans.push([0, end - length]);
+		}
+	}
+	spans.sort((a,b) => a[0]-b[0]);
+	const merged: [number,number][] = [];
+	for (const span of spans) {
+		const last = merged.at(-1);
+		if (last && last[1] >= span[0]) last[1] = Math.max(last[1],span[1]);
+		else merged.push(span);
+	}
+	return (at:number) => {
+		let lo=0, hi=merged.length;
+		while (lo < hi) {
+			const mid=(lo+hi) >>> 1;
+			if (merged[mid][1] <= at) lo=mid+1;
+			else hi=mid;
+		}
+		return lo < merged.length && merged[lo][0] <= at;
+	};
+}
+
+// Only edit levels, placement and space on a fresh exhibition copy. The
+// original score, note timings, voices, pitches and decimal seed stay intact.
 export function exhibitionMix(text: string, mode: MuseumStyle): string {
 	if (mode === 'quiet') return text;
-	const score: {layers: Layer[]} = JSON.parse(text);
-	const festival = mode === 'festival';
-	const hasRhythm = score.layers.some(l => l.role === 'Pulse' || l.role === 'Ostinato'
-		|| l.voice_id === 'membrane.low' || l.voice_id === 'modal.wood' || l.voice_id.startsWith('fm.metallophone'));
-	for (const layer of score.layers) {
-		const drum = layer.voice_id === 'membrane.low' || layer.voice_id === 'modal.wood';
-		const metal = layer.voice_id.startsWith('fm.metallophone');
-		const pulse = layer.role === 'Pulse' || layer.role === 'Ostinato';
-		const attack = !hasRhythm && (layer.voice_id.startsWith('pluck.') || layer.voice_id === 'keys.soft'
-			|| layer.voice_id === 'modal.soft_keys');
-		const boost = drum ? (festival ? 900 : 650)
-			: metal ? (festival ? 600 : pulse ? 350 : 150)
-			: attack ? (festival ? 300 : 200)
-			: pulse ? (festival ? 450 : 350)
-			: festival && layer.voice_id.startsWith('pluck.') ? 300 : 0;
-		if (boost) layer.gain_cdb = Math.min(0, layer.gain_cdb + boost);
-		if (drum || pulse || attack) {
-			layer.send_milli = Math.round((layer.send_milli ?? 1000) * (festival ? .75 : .45));
+	const score: {layers: Layer[]; cycle?: {length_samples: number}} = JSON.parse(text);
+	const sections = score.layers.map(section);
+	const drums = sections.includes('drum') || sections.includes('wood');
+	const solo = soloActivity(score.layers, score.cycle?.length_samples ?? Infinity);
+	const mix = mode === 'beat' ? beat : festival;
+	const levels = score.layers.map((l, i) => {
+		const part = sections[i];
+		// Let existing keys and plucks carry the beat when there is no drum.
+		const repeating = l.role === 'Pulse' || l.role === 'Ostinato';
+		const boost = mode === 'beat' && part === 'attack' && !drums ? 700
+			: mode === 'beat' && repeating && (part === 'strings' || part === 'bass') ? 650
+			: mix[part][0];
+		return l.gain_cdb + boost;
+	});
+	// A common trim preserves relative levels before the synth normalizes loudness.
+	const trim = Math.max(0, ...levels);
+	for (const [i, layer] of score.layers.entries()) {
+		const part = sections[i];
+		const [, width, room] = mix[part];
+		layer.gain_cdb = Math.max(-12000, levels[i] - trim);
+		if (room !== 1) layer.send_milli = Math.min(1000, Math.round((layer.send_milli ?? 1000) * room));
+		layer.pan_milli = Math.max(-1000, Math.min(1000, Math.round(layer.pan_milli * width)));
+		if (part === 'strings' || part === 'choir' || part === 'attack') {
+			for (const e of layer.events) {
+				if (e.velocity_milli && solo(e.at)) {
+					e.velocity_milli = Math.max(1, Math.round(e.velocity_milli * (mode === 'festival' ? .62 : .75)));
+				}
+			}
 		}
-		if (festival) layer.pan_milli = Math.max(-1000, Math.min(1000, Math.round(layer.pan_milli * 1.4)));
 	}
 	return JSON.stringify(score);
 }

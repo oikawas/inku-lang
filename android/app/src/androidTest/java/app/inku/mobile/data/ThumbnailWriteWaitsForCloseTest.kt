@@ -8,8 +8,10 @@ import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.refinement.PaintSeeds
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,12 +59,12 @@ class ThumbnailWriteWaitsForCloseTest {
         database.close()
     }
 
-    private suspend fun paint(description: String): HistoryItemEntity =
+    private suspend fun paint(description: String, canvasAspect: String = "square"): HistoryItemEntity =
         repository.renderFromScore(
             description = description,
-            scoreJson = score,
+            scoreJson = score.replace("\"canvas\":\"square\"", "\"canvas\":\"$canvasAspect\""),
             catalogId = "ink_season",
-            canvasAspect = "square",
+            canvasAspect = canvasAspect,
             stage1ModelId = "test-stage1",
             stage2ModelId = "test-stage2",
             seeds = PaintSeeds(renderSeed = 4242L, compositionSeed = 77L),
@@ -90,5 +92,18 @@ class ThumbnailWriteWaitsForCloseTest {
                 " the database close after it can land on top of that write (I-150)",
             row.thumbnailPath,
         )
+    }
+
+    @Test
+    fun aThumbnailHasTheProportionsOfItsPaperAndSaysItsOwnSize() = runBlocking {
+        val saved = paint("横に長い紙", canvasAspect = "wide")
+
+        repository.close()
+
+        val row = requireNotNull(repository.getHistoryById(saved.id))
+        val file = android.graphics.BitmapFactory.decodeFile(row.thumbnailPath)
+        assertEquals(file.width to file.height, row.thumbnailWidth to row.thumbnailHeight)
+        assertEquals(512, file.width)
+        assertTrue("no margin is drawn into it", file.height < file.width)
     }
 }

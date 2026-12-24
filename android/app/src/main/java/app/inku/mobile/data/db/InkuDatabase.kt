@@ -39,6 +39,7 @@ abstract class InkuDatabase : RoomDatabase() {
     abstract fun lineageDao(): LineageDao
     abstract fun sharedPipelineDao(): SharedPipelineDao
     abstract fun workAnnotationDao(): WorkAnnotationDao
+    abstract fun phoneLibraryDao(): PhoneLibraryDao
 
     companion object {
         const val SCHEMA_VERSION = 20

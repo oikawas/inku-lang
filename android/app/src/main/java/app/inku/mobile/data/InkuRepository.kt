@@ -130,7 +130,7 @@ class InkuRepository(
     // passing it as a trailing lambda keep working.
     private val newLineageId: () -> String = { java.util.UUID.randomUUID().toString() },
 ) {
-    private val thumbnailVersionSuffix = "-rgba2.webp"
+    private val thumbnailVersionSuffix = "-fit512.webp"
     private val artworkRasterizer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         RustArtworkRasterizer()
     }
@@ -214,6 +214,8 @@ class InkuRepository(
 
     /** The trash, all of it, as the same summaries the works screen lists. */
     fun trashedHistory(): Flow<List<HistoryListItem>> = database.historyDao().listTrashedSummaries(Int.MAX_VALUE, 0)
+
+    internal val phoneLibrary: PhoneLibraryStore by lazy { PhoneLibraryStore(database.phoneLibraryDao(), ::descriptionGroupFacts) }
 
     fun modelAssets(): Flow<List<ModelAssetEntity>> = database.modelAssetDao().observeAll()
 
@@ -2078,20 +2080,19 @@ class InkuRepository(
 
     private fun parseModelIds(value: String): List<String> = ProviderSettingsCodec.parseModelIds(value)
 
+    /** The whole picture on white, in the paper's own proportions: a tile that crops it finds no margin. */
     private fun createHistoryThumbnail(svgText: String, renderHash: String): ThumbnailInfo? {
         return runCatching {
-            val sizePx = 384
             val artwork = artworkRasterizer.rasterize(
                 svgText,
-                targetWidth = sizePx,
-                targetHeight = sizePx,
+                targetWidth = THUMBNAIL_LONG_SIDE_PX,
+                targetHeight = THUMBNAIL_LONG_SIDE_PX,
             )
-            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val (width, height) = artwork.width to artwork.height
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             canvas.drawColor(android.graphics.Color.WHITE)
-            val left = (sizePx - artwork.width) / 2f
-            val top = (sizePx - artwork.height) / 2f
-            canvas.drawBitmap(artwork, left, top, null)
+            canvas.drawBitmap(artwork, 0f, 0f, null)
             artwork.recycle()
 
             val dir = File(context.filesDir, "thumbnails").also { it.mkdirs() }
@@ -2100,7 +2101,7 @@ class InkuRepository(
                 bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 86, out)
             }
             bitmap.recycle()
-            ThumbnailInfo(file.absolutePath, sizePx, sizePx)
+            ThumbnailInfo(file.absolutePath, width, height)
         }.getOrNull()
     }
 
@@ -2116,6 +2117,8 @@ internal fun refinementColorSnapshot(parent: RefinementParent, plan: RefinementP
     } else {
         null
     }
+
+private const val THUMBNAIL_LONG_SIDE_PX = 512
 
 /** The plugin packages' directory under `filesDir`, named as Swift names it beside its database. */
 internal const val PLUGIN_PACKAGES_DIRECTORY = "plugin-packages"

@@ -41,6 +41,13 @@ data class HistoryListItem(
     val annotationNote: String? = null,
     @ColumnInfo(name = "for_revision")
     val forRevision: Boolean = false,
+    /** The lineage's first node, or the work itself when it has none. */
+    @ColumnInfo(name = "series_key")
+    val seriesKey: String = id,
+    @ColumnInfo(name = "lineage_node_id")
+    val lineageNodeId: String? = null,
+    @ColumnInfo(name = "source_text")
+    val sourceText: String? = null,
 ) {
     @get:Ignore
     val searchText: String by lazy { searchText(LibrarySearchPlan.fields) }

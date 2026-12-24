@@ -14,6 +14,19 @@ import kotlinx.coroutines.flow.Flow
 private const val WHOLE_WORK = "SELECT history_items.*, history_payloads.score_json, history_payloads.display_svg, " +
     "history_payloads.render_metadata_json FROM history_items JOIN history_payloads ON history_payloads.id = history_items.id"
 
+/** The columns of [HistoryListItem], its series among them; the SVG and the Score stay unread. */
+private const val SUMMARY = "SELECT history_items.id, history_items.created_at, history_items.updated_at, history_items.original_input, history_items.normalized_ddl, history_items.ddl_source_origin, history_items.stage1_model, history_items.stage2_model, " +
+    "history_items.render_hash, history_items.render_hash_short, history_items.color_catalog_id, history_items.canvas_aspect, history_items.starred, history_items.trashed, " +
+    "history_items.thumbnail_path, history_items.thumbnail_width, history_items.thumbnail_height, " +
+    "work_annotations.note AS annotation_note, COALESCE(work_annotations.for_revision, 0) AS for_revision, " +
+    "$SERIES_KEY AS series_key, history_items.lineage_node_id, history_items.source_text " +
+    "FROM history_items LEFT JOIN work_annotations ON work_annotations.history_id = history_items.id $SERIES_JOIN "
+
+internal const val ACTIVE_SUMMARIES = SUMMARY +
+    "WHERE history_items.trashed = 0 AND (lineage_nodes.state IS NULL OR lineage_nodes.state <> 'lineage_only') ORDER BY history_items.created_at DESC LIMIT :limit OFFSET :offset"
+internal const val TRASHED_SUMMARIES = SUMMARY +
+    "WHERE history_items.trashed = 1 ORDER BY history_items.created_at DESC LIMIT :limit OFFSET :offset"
+
 @Dao
 interface HistoryDao {
     @Query("SELECT id FROM history_items WHERE id IN (:ids)")
@@ -22,14 +35,7 @@ interface HistoryDao {
     @Query("$WHOLE_WORK WHERE trashed = 0 AND NOT EXISTS (SELECT 1 FROM lineage_nodes WHERE lineage_nodes.id = history_items.lineage_node_id AND lineage_nodes.state = 'lineage_only') ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
     fun listActive(limit: Int, offset: Int): Flow<List<HistoryItemEntity>>
 
-    @Query(
-        "SELECT history_items.id, history_items.created_at, history_items.updated_at, history_items.original_input, history_items.normalized_ddl, history_items.ddl_source_origin, history_items.stage1_model, history_items.stage2_model, " +
-            "history_items.render_hash, history_items.render_hash_short, history_items.color_catalog_id, history_items.canvas_aspect, history_items.starred, history_items.trashed, " +
-            "history_items.thumbnail_path, history_items.thumbnail_width, history_items.thumbnail_height, " +
-            "work_annotations.note AS annotation_note, COALESCE(work_annotations.for_revision, 0) AS for_revision " +
-            "FROM history_items LEFT JOIN work_annotations ON work_annotations.history_id = history_items.id " +
-            "WHERE history_items.trashed = 0 AND NOT EXISTS (SELECT 1 FROM lineage_nodes WHERE lineage_nodes.id = history_items.lineage_node_id AND lineage_nodes.state = 'lineage_only') ORDER BY history_items.created_at DESC LIMIT :limit OFFSET :offset",
-    )
+    @Query(ACTIVE_SUMMARIES)
     fun listActiveSummaries(limit: Int, offset: Int): Flow<List<HistoryListItem>>
 
     /** See [DescriptionGroupFacts]. The stored context bytes are text JSON; CAST keeps SQLite from reading a BLOB as JSONB. */
@@ -57,14 +63,7 @@ interface HistoryDao {
     @Query("SELECT history_items.id, original_input, source_text, render_hash, history_payloads.render_metadata_json FROM history_items JOIN history_payloads ON history_payloads.id = history_items.id WHERE trashed = 0 AND NOT EXISTS (SELECT 1 FROM lineage_nodes WHERE lineage_nodes.id = history_items.lineage_node_id AND lineage_nodes.state = 'lineage_only') ORDER BY created_at DESC, history_items.id ASC")
     suspend fun canvasSearchEntries(): List<CanvasSearchEntry>
 
-    @Query(
-        "SELECT history_items.id, history_items.created_at, history_items.updated_at, history_items.original_input, history_items.normalized_ddl, history_items.ddl_source_origin, history_items.stage1_model, history_items.stage2_model, " +
-            "history_items.render_hash, history_items.render_hash_short, history_items.color_catalog_id, history_items.canvas_aspect, history_items.starred, history_items.trashed, " +
-            "history_items.thumbnail_path, history_items.thumbnail_width, history_items.thumbnail_height, " +
-            "work_annotations.note AS annotation_note, COALESCE(work_annotations.for_revision, 0) AS for_revision " +
-            "FROM history_items LEFT JOIN work_annotations ON work_annotations.history_id = history_items.id " +
-            "WHERE history_items.trashed = 1 ORDER BY history_items.created_at DESC LIMIT :limit OFFSET :offset",
-    )
+    @Query(TRASHED_SUMMARIES)
     fun listTrashedSummaries(limit: Int, offset: Int): Flow<List<HistoryListItem>>
 
     @Query("$WHOLE_WORK WHERE history_items.id = :id LIMIT 1")

@@ -795,7 +795,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         @Bindable var display = model.display
         return Group {
             Section(model.display.localized("保存データ")) {
-                if let directory = model.localDataDirectory() { Text(directory.path).inkuFont(12).textSelection(.enabled) }
+                if !phoneLayout, let directory = model.localDataDirectory() { Text(directory.path).inkuFont(12).textSelection(.enabled) }
                 Button(model.display.localized("バックアップを保存…")) {
                     guard let url = NativeFilePanels.backup(language: model.display.preferences.language) else { return }
                     Task {

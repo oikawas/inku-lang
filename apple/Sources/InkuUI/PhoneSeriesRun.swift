@@ -227,27 +227,48 @@ final class PhoneSeriesRun: StoppableRun {
             $0.0.derivationKind == "color_arrangement_change" && $0.0.parentNodeID == work.lineageNodeID
         }.compactMap { $0.1["color_arrangement_index"].number ?? $0.1["color_arrangement_index"].string })
 
-        let pick = try PhoneColorPick(work: work)
-        var options: [(group: Int, look: PhoneColorPick.Look, job: Job)] = []
+        var options: [(colors: Colors, job: Job)] = []
         for catalog in app.catalogs where !usedCatalogs.contains(catalog.id) {
-            let look = try pick.look(map: try app.catalogColorMap(id: catalog.id), catalogID: catalog.id)
-            options.append((0, look, Job(kind: "catalog_change") { token in
+            let colors = Colors(kind: "catalog_change", map: try app.catalogColorMap(id: catalog.id), catalogID: catalog.id)
+            options.append((colors, Job(kind: colors.kind) { token in
                 try await app.previewCatalogCandidate(work: work, catalogID: catalog.id, token: token)
             }))
         }
         for plan in try await arrangements(work, used: usedArrangements, app: app) {
-            let look = try pick.look(map: try plan.colorMap(), catalogID: work.renderColorCatalogID ?? work.catalogID ?? "default")
-            options.append((1, look, Job(kind: "color_arrangement_change") { token in
+            let colors = Colors(kind: "color_arrangement_change", map: try plan.colorMap(), catalogID: work.renderColorCatalogID ?? work.catalogID ?? "default")
+            options.append((colors, Job(kind: colors.kind) { token in
                 try await app.prepareSavedScoreVariant(plan, token: token)
             }))
         }
-        let taken = works.compactMap { other -> PhoneColorPick.Look? in
-            guard let map = other.renderColorMap, let catalog = other.renderColorCatalogID ?? other.catalogID else { return nil }
-            return try? pick.look(map: Data(map.utf8), catalogID: catalog)
-        }
-        let chosen = PhoneColorPick.choose(options.map(\.look), groups: options.map(\.group), taken: taken, count: count)
+        let chosen = try farthest(options.map(\.colors), from: work, series: works, count: count)
         let tried = !usedArrangements.isEmpty || usedCatalogs.count > 1
         return (chosen.map { options[$0].job }, chosen.count < count ? (chosen.isEmpty && !tried ? .nothing(.color) : .allDrawn) : nil)
+    }
+
+    /// The colors one option would give the work.
+    struct Colors: Sendable { let kind: String; let map: Data; let catalogID: String }
+
+    /// The places in `options` of up to `count` that look least like the series and like each other, the farthest
+    /// first. The core works the looks out without drawing (`saved_variants` `color_choice`); the earlier option wins a tie.
+    static func farthest(_ options: [Colors], from work: SavedWork, series: [SavedWork], count: Int) throws -> [Int] {
+        guard let map = work.renderColorMap, let catalog = work.renderColorCatalogID ?? work.catalogID else {
+            throw HostError("saved_refinement_options_unavailable")
+        }
+        let answer = try SavedVariants.response(.object([
+            "action": .string("color_choice"), "score": try ExactJSON(data: Data(work.score.utf8)), "svg": .string(work.svg),
+            "color_map": try ExactJSON(data: Data(map.utf8)), "catalog_id": .string(catalog), "render_seed": .optional(work.renderSeed),
+            "options": .array(try options.enumerated().map { index, option in
+                .object(["id": .string(String(index)), "group": .string(option.kind),
+                         "color_map": try ExactJSON(data: option.map), "catalog_id": .string(option.catalogID)])
+            }),
+            "taken": .array(series.compactMap { other in
+                guard let map = other.renderColorMap.flatMap({ try? ExactJSON(data: Data($0.utf8)) }),
+                      let catalog = other.renderColorCatalogID ?? other.catalogID else { return nil }
+                return .object(["color_map": map, "catalog_id": .string(catalog)])
+            }),
+            "count": .integer(UInt64(count)),
+        ]))
+        return (answer["ids"].array ?? []).compactMap { $0.string.flatMap(Int.init) }.filter(options.indices.contains)
     }
 
     /// The next page's worth of arrangements this work's children have not used; none for a work that has no colors

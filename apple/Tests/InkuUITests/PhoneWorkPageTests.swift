@@ -7,7 +7,7 @@ import XCTest
 
 @MainActor final class PhoneWorkPageTests: XCTestCase {
     private func links(_ description: String, _ ddl: String) -> [String] {
-        let phrases = InstructionSections.phrases(in: description, ddl: ddl)
+        let phrases = InstructionSections(description: description, ddl: ddl).phrases
         let text = PhoneWorkWords.attributed(description, phrases: phrases)
         XCTAssertEqual(String(text.characters), description)
         return text.runs.compactMap { run in

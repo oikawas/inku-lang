@@ -247,7 +247,7 @@ struct PhoneWorkWords: View {
     @Environment(\.inkuTextScale) private var textScale
 
     var body: some View {
-        let phrases = InstructionSections.phrases(in: text, ddl: ddl)
+        let phrases = InstructionSections(description: text, ddl: ddl).phrases
         Text(Self.attributed(text, phrases: phrases))
             .inkuFont(20, design: .serif).lineSpacing(10 * textScale)
             .fixedSize(horizontal: false, vertical: true)

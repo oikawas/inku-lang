@@ -6,19 +6,19 @@ import XCTest
 
 final class InstructionSectionsTests: XCTestCase {
     private func found(_ description: String, _ ddl: String) -> [String] {
-        InstructionSections.phrases(in: description, ddl: ddl).map { "\(description[$0.range])>\($0.section)" }
+        InstructionSections(description: description, ddl: ddl).phrases.map { "\(description[$0.range])>\($0.section)" }
     }
 
     func testTheWordsOfATitleOpenItsSection() {
         let ddl = "画面比 1:1。\n\n「丘の家」\n中央に四角を置く。\n\n「細い道」\n下に線を引く。\n\n「」\n背景を白で埋める。"
-        XCTAssertEqual(InstructionSections.names(in: ddl), ["丘の家", "細い道"])
+        XCTAssertEqual(InstructionSections(description: "", ddl: ddl).names, ["丘の家", "細い道"])
         XCTAssertEqual(found("細い道の先に、丘の家がある。", ddl), ["細い道>細い道", "丘の家>丘の家"])
     }
 
     func testNumberedTitlesTakeTheirPlacesInTurn() {
         let ddl = "「月」\n円を置く。\n\n「月2」\n円を置く。"
         let description = "山の月と、水の月。"
-        let phrases = InstructionSections.phrases(in: description, ddl: ddl)
+        let phrases = InstructionSections(description: description, ddl: ddl).phrases
         XCTAssertEqual(phrases.map(\.section), ["月", "月2"])
         XCTAssertEqual(phrases.map { description.distance(from: description.startIndex, to: $0.range.lowerBound) }, [2, 7])
         // One place only: it opens the first of the two.
@@ -166,7 +166,7 @@ import AppKit
         let ddl = Self.longInstructions
         XCTAssertGreaterThan(ddl.components(separatedBy: "\n").count, 80)
         let work = SavedWork(id: "example", at: 1, input: "", score: "{}", svg: "", ddl: ddl)
-        let names = InstructionSections.names(in: ddl)
+        let names = InstructionSections(description: "", ddl: ddl).names
         var lastHeight: CGFloat = 0
         for scale in [1, 2, 4] {
             model.display.preferences.textSizeStep = scale

@@ -562,23 +562,15 @@ public actor PipelineHost {
         }
     }
 
-    /// Up to `count` plans that give the whole work one tool, none of them in `excluding`. The core offers four tools a
-    /// seed; the seeds go up from 0, so the same exclusions always give the same tools.
+    /// Up to `count` plans that give the whole work one tool, none of them in `excluding`. The core goes through its
+    /// seeds in order (`uniform_tool_choice`), so the same exclusions always give the same tools.
     public func makeUniformToolPlans(workID: String, excluding: Set<String>, count: Int) async throws -> [ToolVariantPlan] {
         let touch = try await toolVariantBase(workID: workID, mode: .uniform)
-        var seen = excluding
-        var plans: [ToolVariantPlan] = []
-        for seed in UInt64(0)..<32 where plans.count < count {
+        let offered = try touch.uniform(excluding: excluding, count: count)
+        return try (offered["entries"].array ?? []).map { entry in
             try Task.checkCancellation()
-            let offered = try touch.offer(seed: seed)
-            let entries = offered["entries"].array ?? []
-            if entries.isEmpty { break }
-            for entry in entries where plans.count < count {
-                guard let tool = entry["tools"].object?.values.first?.string, seen.insert(tool).inserted else { continue }
-                plans.append(try touch.plan(entry, labels: offered["tool_labels"]))
-            }
+            return try touch.plan(entry, labels: offered["tool_labels"])
         }
-        return plans
     }
 
     /// The saved parent as the core's touch actions read it.
@@ -591,6 +583,15 @@ public actor PipelineHost {
         func offer(seed: UInt64) throws -> ExactJSON {
             try SavedVariants.response(.object(arguments.merging([
                 "action": .string("tool_plan"), "seed": .integer(seed)]) { _, new in new }))
+        }
+
+        func uniform(excluding: Set<String>, count: Int) throws -> ExactJSON {
+            var request = arguments
+            request["mode"] = nil
+            request["action"] = .string("uniform_tool_choice")
+            request["excluded_tools"] = .array(excluding.sorted().map(ExactJSON.string))
+            request["count"] = .integer(UInt64(count))
+            return try SavedVariants.response(.object(request))
         }
 
         func plan(_ entry: ExactJSON, labels: ExactJSON) throws -> ToolVariantPlan {

@@ -1,10 +1,11 @@
 import Foundation
+import InkuCore
 import InkuHost
 import SwiftUI
 
-/// Which words of a work's description each titled section of its instructions came from. A title prints the words the
-/// drawing quoted, numbered from the second when two things share them (「月」「月2」, core `composed_thing_titles`).
-enum InstructionSections {
+/// Which words of a work's description each titled section of its instructions came from, as the shared core reads
+/// them (`saved_work` `instruction_sections`).
+struct InstructionSections: Equatable, Sendable {
     struct Phrase: Equatable, Sendable {
         /// The words, in the description.
         let range: Range<String.Index>
@@ -13,54 +14,21 @@ enum InstructionSections {
     }
 
     /// The section titles in source order, each once and without the empty title that only ends a section.
-    static func names(in ddl: String) -> [String] {
-        let source = ddl as NSString
-        var seen = Set<String>()
-        return DdlTitles.lineRanges(ddl).compactMap { DdlTitles.name(source.substring(with: $0)) }
-            .filter { !$0.isEmpty && seen.insert($0).inserted }
-    }
+    private(set) var names: [String] = []
+    /// The phrases in the description's order. They never overlap.
+    private(set) var phrases: [Phrase] = []
 
-    /// The phrases in the description's order. They never overlap: the longer name takes its words first, and names
-    /// that share their words take the first, second, … place where they stand. A name that is not there, or that finds
-    /// no place left, has no phrase.
-    static func phrases(in description: String, ddl: String) -> [Phrase] {
-        let names = names(in: ddl)
-        let all = Set(names)
-        let wanted = names.enumerated().map { order, name in
-            let (base, number) = numbered(name)
-            let quotesNumber = !all.contains(base) && !occurrences(of: name, in: description).isEmpty
-            return (name: name, words: quotesNumber ? name : base, number: quotesNumber ? 1 : number, order: order)
-        }.sorted { ($1.words.count, $0.number, $0.order) < ($0.words.count, $1.number, $1.order) }
-        var phrases: [Phrase] = []
-        for item in wanted {
-            guard let range = occurrences(of: item.words, in: description)
-                .first(where: { range in !phrases.contains { $0.range.overlaps(range) } }) else { continue }
-            phrases.append(Phrase(range: range, section: item.name))
+    /// Without an answer from the core the description is shown with no words to press.
+    init(description: String, ddl: String) {
+        let request = ExactJSON.object(["action": .string("instruction_sections"), "description": .string(description), "ddl": .string(ddl)])
+        guard let answer = try? ExactJSON(data: InkuCore.savedWork(request.data)), answer["outcome"].string == "ok" else { return }
+        names = (answer["sections"].array ?? []).compactMap(\.string)
+        phrases = (answer["phrases"].array ?? []).compactMap { row in
+            guard let start = row["start_utf16"].number.flatMap(Int.init), let end = row["end_utf16"].number.flatMap(Int.init), end >= start,
+                  let range = Range(NSRange(location: start, length: end - start), in: description),
+                  let section = row["section"].string else { return nil }
+            return Phrase(range: range, section: section)
         }
-        return phrases.sorted { $0.range.lowerBound < $1.range.lowerBound }
-    }
-
-    /// 「月2」 → 月 and 2. A name with no such number is its own words.
-    private static func numbered(_ name: String) -> (words: String, number: Int) {
-        let digits = name.reversed().prefix { $0.isASCII && $0.isNumber }.count
-        let words = String(name.dropLast(digits))
-        guard digits > 0, !words.isEmpty, let number = Int(name.suffix(digits)), number >= 2 else { return (name, 1) }
-        return (words, number)
-    }
-
-    /// Latin words match whole and in either case ("sun" is not in "sunset").
-    private static func occurrences(of words: String, in text: String) -> [Range<String.Index>] {
-        guard !words.isEmpty else { return [] }
-        func latin(_ character: Character?) -> Bool { character.map { $0.isASCII && ($0.isLetter || $0.isNumber) } ?? false }
-        var found: [Range<String.Index>] = []
-        var start = text.startIndex
-        while let range = text.range(of: words, options: .caseInsensitive, range: start..<text.endIndex) {
-            let before = range.lowerBound > text.startIndex ? text[text.index(before: range.lowerBound)] : nil
-            let after = range.upperBound < text.endIndex ? text[range.upperBound] : nil
-            if !(latin(words.first) && latin(before)), !(latin(words.last) && latin(after)) { found.append(range) }
-            start = range.upperBound
-        }
-        return found
     }
 }
 

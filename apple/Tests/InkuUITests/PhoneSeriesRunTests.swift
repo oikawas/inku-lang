@@ -46,39 +46,6 @@ import XCTest
         }
     }
 
-    // MARK: Which colors
-
-    private func look(_ ground: Double, _ mark: Double) -> PhoneColorPick.Look {
-        .init(ground: .init(ground, 0, 0), marks: [.init(mark, 0, 0)])
-    }
-
-    func testTheChoiceAvoidsLookalikesAndTakesBothKinds() {
-        let own = look(0, 0)
-        // 0 looks like the work; 1 and 2 look like each other; the arrangements all differ less than the catalogs.
-        let options = [look(0, 0.02), look(1, 1), look(1, 0.98), look(1, 0), look(0.1, 0.1), look(0.2, 0.2)]
-        XCTAssertEqual(PhoneColorPick.choose(options, groups: [0, 0, 0, 0, 1, 1], taken: [own], count: 3), [1, 3, 5])
-        XCTAssertEqual(PhoneColorPick.choose(options, groups: [0, 0, 0, 0, 0, 0], taken: [own], count: 2), [1, 3])
-        // One kind has run out, and there are fewer than asked for.
-        XCTAssertEqual(PhoneColorPick.choose([look(0, 1), look(1, 1)], groups: [1, 1], taken: [own], count: 3), [1, 0])
-        XCTAssertEqual(PhoneColorPick.choose([look(1, 0), look(1, 0)], groups: [0, 0], taken: [own], count: 1), [0], "a tie keeps the order")
-        // A look the series already has is no choice while another is open.
-        XCTAssertEqual(PhoneColorPick.choose([look(1, 1), look(0.3, 0.3)], groups: [0, 0], taken: [own, look(1, 1)], count: 1), [1])
-    }
-
-    /// The looks are worked out without drawing: they must be the colors the renderer then draws with.
-    func testTheComparedColorsAreTheDrawnOnes() async throws {
-        let (app, work, series) = try await drawn()
-        let pick = try PhoneColorPick(work: work)
-        await app.phoneSeriesRun.start(.color, workID: work.id, series: series, app: app)
-        for child in try await children(app, series) + [try await app.auxiliaryDatabase().seriesWorks(key: series)[0]] {
-            let full = try await app.library.fullWork(id: child.id)
-            let look = try pick.look(map: Data(try XCTUnwrap(full.renderColorMap).utf8), catalogID: try XCTUnwrap(full.renderColorCatalogID))
-            let written = PhoneColorPick.colors(inSVG: full.svg).map(PhoneColorPick.oklab)
-            XCTAssertEqual(look.marks.count, 2, "blue and red")
-            for color in look.marks + [look.ground] { XCTAssertTrue(written.contains(color), child.id) }
-        }
-    }
-
     // MARK: Saving
 
     func testThreeColorsAreSavedInTheSeriesAndTheNextPressDrawsOthers() async throws {

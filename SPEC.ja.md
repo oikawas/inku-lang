@@ -1442,6 +1442,8 @@ Server の `composition_form` と `composition_main_law`（主の法則。B21 �
 
 `chunk_moves` の action `grab_map`（2026-12-24、schema は `inku.chunk-moves.v1` のまま）は、絵の点 `point` にある物と、それを掴んだ時に動く物を答える。物は節、節の無い作品では文 1 つで、描かずに求めた痕の形で当てる：指が直に触れた、紙の半分以下の物のうち小さい方、無ければ `reach`（短辺に対する割合）以内でいちばん近い物、無ければ直に触れた大きい物。痕が読めない時は文の四角で当てる。`alone` は掴んだ物、`together` は一緒に動く物を足したもの（四角の 0.6 以上が掴んだ四角の中にある、紙の 0.25 以下の文）で、行（題の行と空行を数えない、0 始まり）・保存 Score の命令の番号・四角・軸ごとの動ける量を持つ。鏡の関係・関係・まとまりで結ばれた文は離さない。掴めない物は `reason`（`background`・`scene_word`・`too_large`・`no_numeric_place`・`not_drawn`）を持ち、はめ込みの作品は `fitted` で断る。
 
+action `shift` は、`lines` の文を `to`（`{"dx","dy"}`、または `place` の位置の名 `at` へ `about` の行の四角の中心を合わせる）だけ動かし、書き換えた指示書 `ddl`、子の保存 Score `score`、動いた節と量 `move`、紙の端で止めたかどうか `clamped` を答える。子の Score は compile し直さず、親の保存 Score の、掴んだ命令の位置の欄（`from`・`to`・`center`・`position`・`at.region`・`arrangement` の中心、錨の点と領域、折れ線の点）に量を足して作る。掴んだ命令だけの `placement_groups`・`fill_groups`・`anchors` の位置も動かす。掴んでいない命令は親と同じ。自由線は周りの物を避けて曲がるので、Score が同じでも、物が動くと絵の曲がり方は変わる事がある。数の位置の無い文は、それを持つ文と結ばれている時だけ一緒に動く。断りは `no_numeric_place`・`unknown_place`・`unchanged`・`undrawable`・`fitted`。受け継いだ構図の範囲は、間の版で手で動かした物（`moves`）については使わない。
+
 作品の定義と lock を使って物の語の数の位置・範囲・大きさを四角と同じく測る。数の位置が無い情景の語は測りの対象外とする。
 
 書く回と見直しの回にも §4.5 の語を提示し、見直しでは現在のDDLの語も選ぶ。読みと構図の頼みには追加しない。

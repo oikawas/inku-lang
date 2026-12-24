@@ -1,5 +1,5 @@
 //! Titled chunks, their boxes, and author-directed placement.
-//! JSON actions `units`, `boxes`, `work_boxes`, `place`, and `grab_map` use
+//! JSON actions `units`, `boxes`, `work_boxes`, `place`, `grab_map`, and `shift` use
 //! `inku.chunk-moves.v1`.
 
 use std::collections::BTreeMap;
@@ -23,6 +23,7 @@ use crate::machine::PipelineConfig;
 use crate::recompose;
 
 mod grab;
+mod shift;
 
 pub const CHUNK_MOVES_SCHEMA_ID: &str = "inku.chunk-moves.v1";
 
@@ -397,24 +398,26 @@ fn place_of(center: [f64; 2]) -> Option<String> {
     found
 }
 
+fn problems_of(config: &PipelineConfig, doc: &Doc) -> Vec<ImageDdlProblem> {
+    recompose::document(
+        &doc.titled(config.language),
+        config.language,
+        &config.definitions,
+    )
+    .and_then(|document| {
+        check_image_document(&document, &config.definitions, &config.compiler).ok()
+    })
+    .map(|check| check.problems)
+    .unwrap_or_default()
+}
+
 /// Problems in the child whose lines were not already problematic in the parent.
 fn new_problems(config: &PipelineConfig, parent: &Doc, child: &Doc) -> Vec<ImageDdlProblem> {
-    let problems = |doc: &Doc| {
-        recompose::document(
-            &doc.titled(config.language),
-            config.language,
-            &config.definitions,
-        )
-        .and_then(|document| {
-            check_image_document(&document, &config.definitions, &config.compiler).ok()
-        })
-        .map(|check| check.problems)
-    };
-    let Some(found) = problems(child).filter(|found| !found.is_empty()) else {
-        return Vec::new();
-    };
-    let known: Vec<String> = problems(parent)
-        .unwrap_or_default()
+    let found = problems_of(config, child);
+    if found.is_empty() {
+        return found;
+    }
+    let known: Vec<String> = problems_of(config, parent)
         .into_iter()
         .map(|problem| problem.line)
         .collect();
@@ -747,6 +750,7 @@ enum Request {
     WorkBoxes(Box<WorkBoxesRequest>),
     Place(Box<PlaceRequest>),
     GrabMap(Box<grab::GrabMapRequest>),
+    Shift(Box<shift::ShiftRequest>),
 }
 
 fn respond(request: Request) -> Result<Value, Refusal> {
@@ -802,6 +806,7 @@ fn respond(request: Request) -> Result<Value, Refusal> {
             Ok(json!({"ddl": ddl, "place": place}))
         }
         Request::GrabMap(request) => grab::grab_map(*request),
+        Request::Shift(request) => shift::shift(*request),
     }
 }
 

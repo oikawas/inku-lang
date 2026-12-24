@@ -439,7 +439,12 @@ fn three_layers_make_the_whole_picture() {
             .unwrap()
             .unwrap();
             let layer = whole(&layer.svg, 1000, 1000);
-            for (under, over) in stack.chunks_exact_mut(4).zip(layer.pixels.chunks_exact(4)) {
+            for (under, over) in stack
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(layer.pixels.as_chunks::<4>().0)
+            {
                 let through = 255 - u32::from(over[3]);
                 for (under, over) in under.iter_mut().zip(over) {
                     let kept = (u32::from(*under) * through + 127) / 255;

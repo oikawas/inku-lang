@@ -39,7 +39,10 @@ test('no number is shown as the place of a work the listing does not hold', () =
 });
 
 test('the strip marks by the work on the canvas, and the start opens the head of the listing itself', () => {
-	assert.match(PAGE, /void displayedHistoryId;\s*untrack\(\(\) => history\.markDisplayed\(\)\);/);
+	assert.match(PAGE, /void canvasHistoryId;\s*untrack\(\(\) => history\.markDisplayed\(\)\);/);
+	assert.match(PAGE, /canvasHistoryId: string \| null = \$derived\(work\.displayedHistoryItem\?\.id \?\? work\.result\?\.history_id \?\? statusHistoryItem\?\.id \?\? null\);/);
+	assert.match(PAGE, /currentHistoryId: \(\) => canvasHistoryId,/);
+	assert.match(PAGE, /activeHistoryId: \(\) => canvasHistoryId,/);
 	assert.match(PAGE, /if \(historyItems\.length > 0\) loadIteration\(0\);/);
 	assert.match(PAGE, /function loadIteration\(idx: number\) \{\s*if \(demoRunning\) return;\s*const item = history\.select\(idx\);/);
 });

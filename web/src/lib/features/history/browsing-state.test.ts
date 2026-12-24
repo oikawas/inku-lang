@@ -11,6 +11,8 @@ runeHost.$state = stateShim;
 runeHost.$derived = identity;
 
 const { HistoryBrowsingState } = await import('./browsing-state.svelte.ts');
+const { workOnCanvas } = await import('./canvas-work.ts');
+const { projectHistoryCurrentWork } = await import('./current-work.ts');
 
 type PendingRequest = {
 	path: string;
@@ -483,4 +485,33 @@ test('a new width keeps the marked work in the strip', async () => {
 	await state.resize(2);
 	assert.equal(state.offset, 4);
 	assert.equal(state.items[state.cursor]?.id, 'w-5');
+});
+
+test('a drawing that starts, stops or is saved: the mark stays with the picture on the canvas', async () => {
+	const { state, controls } = filteredListing(null);
+	await state.fetchOffset(0);
+	const opened = state.items[1];
+	const result = projectHistoryCurrentWork(opened).result;
+	assert.equal(result.history_id ?? null, null, 'an opened work leaves no id in the result, so the held work names it');
+	const held = { item: opened, result };
+	const show = (live: HistoryItem | null, picture: unknown) => { controls.currentId = workOnCanvas(live, held, picture)?.id ?? null; };
+	show(opened, result);
+	state.markDisplayed();
+	assert.equal(state.cursor, 1);
+	// The drawing starts: the opened work is let go, its picture stays, and so it does when stopped.
+	show(null, result);
+	state.clearSelection();
+	assert.equal(state.cursor, 1);
+	await state.refreshAfterServerSave();
+	assert.equal(state.cursor, 1, 'a listing read meanwhile keeps it');
+	// The new work is saved and shown.
+	show(state.items[0], { history_id: 'w-0' });
+	state.markDisplayed();
+	assert.equal(state.cursor, 0);
+	// A failure, New and a move to the trash leave no picture; another unsaved picture is not the held work.
+	for (const picture of [null, { ...result }]) {
+		show(null, picture);
+		state.clearSelection();
+		assert.equal(state.cursor, -1);
+	}
 });

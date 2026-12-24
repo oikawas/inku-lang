@@ -104,7 +104,7 @@ test('while a drawing runs, the strip keeps naming the work whose picture is on 
 	const PAGE = fs.readFileSync(path.join(here, '../routes/+page.svelte'), 'utf8');
 	// Held only while the same result is on screen; a new result replaces it.
 	assert.match(PAGE, /if \(item\) heldStatus = \{ item, result: work\.result \}/);
-	assert.match(PAGE, /liveStatusHistoryItem\s*\?\? \(heldStatus && work\.result && heldStatus\.result === work\.result \? heldStatus\.item : null\)/);
+	assert.match(PAGE, /statusHistoryItem = \$derived\(workOnCanvas\(liveStatusHistoryItem, heldStatus, work\.result\)\)/);
 	// A just-saved result whose generation is not read yet is not called standalone.
 	assert.match(PANEL, /statusGenerationPending = \$derived\(!lineageHistoryItem && !!result\?\.history_id\)/);
 	assert.match(PANEL, /lineageTabText\(t\(\), !!result, statusGenerationPending/);

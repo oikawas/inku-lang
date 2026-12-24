@@ -175,8 +175,9 @@ export class HistoryBrowsingState {
 		this.manager.clear();
 	}
 
+	/** The opened work was let go. Its mark stays while its picture is still on the canvas. */
 	clearSelection(): void {
-		this.cursor = -1;
+		this.markDisplayed();
 	}
 
 	select(index: number): HistoryItem | null {

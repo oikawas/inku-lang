@@ -40,6 +40,7 @@
 	import type { LineageNode } from '$lib/features/history/types';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import type { Confirmation } from '$lib/confirmation';
+	import { workOnCanvas, type HeldWork } from '$lib/features/history/canvas-work';
 	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { leaveWritingMessage, writingLostByOpening, writingLostByRun, type WritingField } from '$lib/features/work/unfinished-writing';
 	import { holeCompletionIssues } from '$lib/features/pipeline/hole-completion';
@@ -1369,7 +1370,7 @@
 		drawing: () => work.loading,
 		visible: () => document.visibilityState === 'visible',
 		navigationLocked: () => demoRunning,
-		currentHistoryId: () => work.displayedHistoryItem?.id ?? work.result?.history_id ?? null,
+		currentHistoryId: () => canvasHistoryId,
 		currentItem: () => work.displayedHistoryItem,
 		managerPageSize: estimatedHistoryManagerPageSize,
 		onFiltersCleared: showHistoryFiltersClearedNotice
@@ -1384,12 +1385,6 @@
 	let libraryFocusRequest = $state(0);
 	$effect(() => {
 		if (historyManager.open) libraryMounted = true;
-	});
-	// Another work came on the canvas, or none is left on it: the strip's mark follows.
-	const displayedHistoryId = $derived(work.displayedHistoryItem?.id ?? work.result?.history_id ?? null);
-	$effect(() => {
-		void displayedHistoryId;
-		untrack(() => history.markDisplayed());
 	});
 	const historyMutations = new HistoryMutations({
 		apiFetch,
@@ -1504,7 +1499,7 @@
 			composeFallbackFor: (item) => item.compose_fallback
 				?? (typeof item.compose_fallback_used === 'boolean' ? composeFallbackValue(item) : null),
 			refreshCountedUser: async () => { await session.refreshGenerationCount(); },
-			activeHistoryId: () => work.displayedHistoryItem?.id ?? work.result?.history_id ?? null,
+			activeHistoryId: () => canvasHistoryId,
 			currentOffset: () => historyOffset,
 			fetchOffset: async (offset, fetchOptions) => {
 				const refreshed = await history.fetchOffset(offset, fetchOptions);
@@ -2171,7 +2166,7 @@ $effect(() => {
 	// listing holds the work, the result log takes the listed work's numbers
 	// (2026-12-10), unless the reader has moved on or a run has replaced them.
 	function adoptListedNumbers(it: Iteration, signal: AbortSignal): void {
-		if (signal.aborted || !it.id || work.displayedHistoryItem?.id !== it.id || work.result?.history_id !== it.id) return;
+		if (signal.aborted || !it.id || work.displayedHistoryItem?.id !== it.id || (work.result?.history_id ?? it.id) !== it.id) return;
 		const listed = history.items.find((item) => item.id === it.id);
 		if (!listed || listed === it) return;
 		work.showSavedWorkNumbers(projectHistoryCurrentWork(listed).result);
@@ -2719,13 +2714,19 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	// A drawing that starts lets go of the saved work while its picture stays on
 	// the canvas. Until another result replaces that picture, the strip and the
 	// work's tools keep naming the work it belongs to (author, 2026-11-05).
-	let heldStatus = $state<{ item: Iteration | HistoryItem; result: unknown } | null>(null);
+	let heldStatus = $state<HeldWork<Iteration | HistoryItem> | null>(null);
 	$effect(() => {
 		const item = liveStatusHistoryItem;
 		if (item) heldStatus = { item, result: work.result };
 	});
-	const statusHistoryItem = $derived(liveStatusHistoryItem
-		?? (heldStatus && work.result && heldStatus.result === work.result ? heldStatus.item : null));
+	const statusHistoryItem = $derived(workOnCanvas(liveStatusHistoryItem, heldStatus, work.result));
+	// The one answer to which saved work the canvas shows, listed in the strip or not.
+	const canvasHistoryId: string | null = $derived(work.displayedHistoryItem?.id ?? work.result?.history_id ?? statusHistoryItem?.id ?? null);
+	// Another work came on the canvas, or none is left on it: the strip's mark follows.
+	$effect(() => {
+		void canvasHistoryId;
+		untrack(() => history.markDisplayed());
+	});
 	// A newly saved result can be on the canvas before it appears in the
 	// history strip, and never does under a filter or on an older page. The
 	// strip and the other readers read the result itself then; the star and
@@ -3977,8 +3978,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			{historyPreviewText}
 			shortModel={modelDisplayName}
 			{apiFetch}
-			currentHistoryId={work.displayedHistoryItem?.id ?? work.result?.history_id ?? null}
-			currentLineageRootId={work.displayedHistoryItem?.lineage_root_node_id ?? null}
+			currentHistoryId={canvasHistoryId}
+			currentLineageRootId={statusHistoryItem?.lineage_root_node_id ?? null}
 			isJapanese={getLang() === 'ja'}
 			onShareItem={singleUserMode ? null : (item) => (shareTarget = item)}
 			{aclShareStatus}

@@ -14,10 +14,14 @@ def test_t327_user_facing_compat_copy_names_the_portable_subset_without_overclai
     spec_ja = (ROOT / "SPEC.ja.md").read_text(encoding="utf-8")
     spec_en = (ROOT / "SPEC.md").read_text(encoding="utf-8")
 
-    assert "定義済みportable subset" in ja
-    assert "defined portable subset" in en
-    assert "filter-free flat vector fallback" in ja
-    assert "filter-free flat vector fallback" in en
+    ja_compat = next(line for line in ja.splitlines() if "svgExportCompatFeature:" in line)
+    en_compat = next(line for line in en.splitlines() if "svgExportCompatFeature:" in line)
+    assert "Scoreから再生成" in ja_compat
+    assert "フィルターを使わない平らな図形" in ja_compat
+    assert "多くのソフト" in ja_compat and "簡単になることがある" in ja_compat
+    assert "Regenerated from Score" in en_compat
+    assert "flat vector shapes without filters" in en_compat
+    assert "most software" in en_compat and "may be simplified" in en_compat
     assert "filter-free flat vector fallback" in cli
     assert "filter-free flat vector fallback" in " ".join(cli_readme.split())
     assert "定義済みportable subset" in spec_ja

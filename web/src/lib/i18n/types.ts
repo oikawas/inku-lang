@@ -1730,6 +1730,8 @@ export interface LangPack {
 	leaveWritingMessage: (names: string[]) => string;
 	leaveWritingReplaceHeading: string;
 	leaveWritingReplaceRun: string;
+	leaveWritingSignOutHeading: string;
+	leaveWritingSignOutRun: string;
 	leaveWritingBatch: string;
 	leaveWritingPicture: string;
 	leaveWritingFolder: string;

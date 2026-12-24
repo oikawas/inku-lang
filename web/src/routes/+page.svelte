@@ -40,6 +40,7 @@
 	import type { LineageNode } from '$lib/features/history/types';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import type { Confirmation } from '$lib/confirmation';
+	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { leaveWritingMessage, writingLostByOpening, writingLostByRun, type WritingField } from '$lib/features/work/unfinished-writing';
 	import { holeCompletionIssues } from '$lib/features/pipeline/hole-completion';
 	import { normalizeSketchGrain, sketchGrainLabel, sketchModeLabel, sketchModeOf, sketchStateNote, type SketchMode } from '$lib/sketch';
@@ -2262,6 +2263,17 @@ $effect(() => {
 		});
 	}
 
+	/** Reloading or closing the tab loses all of it. The demo and the sign-in screen show none. */
+	function writingLostByUnload(): boolean {
+		return !!session.currentUser && !demoRunning && work.unfinishedWriting.length > 0;
+	}
+
+	/** The next sign-in opens the newest work over the boxes. */
+	async function signOut(): Promise<void> {
+		if (writingLostByUnload() && !(await askToLeave(work.unfinishedWriting, t().leaveWritingSignOutHeading, t().leaveWritingSignOutRun))) return;
+		await session.logout();
+	}
+
 	/** A past batch picked from the list replaces the text in the box. */
 	async function replaceBatchText(text: string): Promise<boolean> {
 		const lost = work.unfinishedWriting.filter((field) => field === 'batch');
@@ -2989,7 +3001,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	});
 </script>
 
-<svelte:window onclick={handleDocClick} />
+<svelte:window onclick={handleDocClick} onbeforeunload={(event) => askBeforeUnload(event, writingLostByUnload())} />
 
 <!-- ══════════════════════════════════════════════════════════ -->
 <!--  ROOT                                                       -->
@@ -3035,7 +3047,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		onToggleTooltips={() => void session.updateTooltipsEnabled(!session.tooltipsEnabled)}
 		onToggleUserMenu={() => (userMenuOpen = !userMenuOpen)}
 		onOpenProfile={() => { session.openProfile(); userMenuOpen = false; }}
-		onLogout={() => session.logout()}
+		onLogout={() => void signOut()}
 		onOpenSettings={() => settings.openSettings()}
 		onToggleTheme={() => void session.updateUiTheme(!session.darkMode)}
 		onOpenAppInfo={() => (appInfoOpen = true)}
@@ -3749,7 +3761,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onSetVisionProvider={setVisionProvider}
 			onSetVisionModel={setVisionModel}
 			onLogin={() => session.login()}
-			onLogout={() => session.logout()}
+			onLogout={() => void signOut()}
 			onConfirmModelSelection={confirmModelSelection}
 			onAddExportTemplate={addExportTemplate}
 			onUpdateExportTemplate={updateExportTemplate}

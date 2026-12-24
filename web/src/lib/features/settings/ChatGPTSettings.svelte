@@ -2,6 +2,7 @@
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
+	import { leaveUnasked } from '$lib/features/work/page-leave';
 	import type { ChatGPTSettingsController, ChatGPTView, ChatGPTViewAction } from './chatgpt.svelte';
 	// `initialView` is an answer already in hand, for a server render, where no effect runs.
 	let { connection, onOpenModelSettings, initialView = null }: {
@@ -68,7 +69,7 @@
 		{/if}
 		{#if attemptAction('cancel')}<button class="ghost-btn" disabled={!can(attemptAction('cancel'))} onclick={() => void connection.cancel()}>{t().pipelineCancel}</button>{/if}
 		{#if attemptAction('reopen_helper') && connection.helperUrl}
-			<a href={connection.helperUrl}>{t().chatgptReopenHelper}</a>
+			<a href={connection.helperUrl} onclick={() => leaveUnasked(() => {})}>{t().chatgptReopenHelper}</a>
 		{/if}
 		{#if view?.manage_usage}<a href={view.manage_usage.url} target="_blank" rel="noopener noreferrer">{t().chatgptManageUsage}</a>{/if}
 	</div>

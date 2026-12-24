@@ -51,6 +51,7 @@
 	import { lineageTabText } from '$lib/features/canvas/lineage-tab-label';
 	import { panelFoldSettings } from '$lib/features/canvas/panel-folds-settings.svelte';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
+	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { requestRefinementClose } from '$lib/features/canvas/refinement-session.svelte';
 	import type {
 		RefinementSession,
@@ -724,7 +725,7 @@
 <svelte:window
 	onbeforeunload={(event) => {
 		// Reloading or closing the tab would lose them just the same.
-		if (refinementSession.closeBlocked) event.preventDefault();
+		askBeforeUnload(event, refinementSession.closeBlocked);
 	}}
 	onkeydown={(event) => {
 		if (event.key !== 'Escape') return;

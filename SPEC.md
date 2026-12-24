@@ -1378,8 +1378,8 @@ full roster is not opened)
   administration, Extensions and details; contents follow permissions and the
   Standard/Detailed selection
 - Confirmation window (2026-12-24): one shared window with a heading, a message
-  and buttons, in front of every other window; the browser's own confirm is not
-  used. Opening it focuses `Cancel`, and closing it returns the focus. Escape and
+  and buttons, in front of every other window; the browser's own confirm is
+  used only for reloading the page or closing the tab. Opening it focuses `Cancel`, and closing it returns the focus. Escape and
   a press outside mean `Cancel`: they close the confirmation only, and the
   settings, Library or editor behind it stay as they were. A window that only
   reports has `OK` and no `Cancel`. A message about deleting says whether it can
@@ -1409,7 +1409,14 @@ full roster is not opened)
   description, the results of a picture folder, a failure after another work was
   opened, and a description typed while its drawing runs. Moving the displayed work
   to the trash shows its neighbor, but not over unsaved writing: then only the text
-  stays, belongs to no work, and is drawn as a new work without a parent
+  stays, belongs to no work, and is drawn as a new work without a parent.
+  Signing out also asks first. Reloading the page or closing the tab brings the
+  browser's own confirmation, only while a box holds unsaved writing or an open
+  instruction editor or Change the description window holds a change (or, as before,
+  a refinement holds unsaved options); never during
+  the demo or on the sign-in screen. The reload the app itself makes after
+  restoring a backup, and opening the Mac helper for the ChatGPT connection, do not
+  bring it. The confirmation before a restore says that unsaved writing is lost
 - Tooltips (2026-12-24): never cut by a panel or the window's edge, and in front of
   the open window. They appear under the pointer and on keyboard focus, and go
   when the button is pressed, on scrolling, and when the button moves or goes away.
@@ -1421,8 +1428,10 @@ full roster is not opened)
   the words below do not move whichever word is pointed at. A longer explanation
   scrolls inside the frame
 
-The Library's thumbnail cards keep their inline delete control but do not show
-Share settings. It remains available in the work preview and list view.
+In the Library, inline delete is on the list view and on the cards grouped by
+lineage or by description. The thumbnail cards in time order have none: select works and
+move them to the trash together. Thumbnail cards do not show Share settings. It
+remains available in the work preview and list view.
 
 The work-conditions header shows the displayed work's models, color catalog,
 and canvas. Work actions, including star and sharing marks and export, appear

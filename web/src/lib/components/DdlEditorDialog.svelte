@@ -13,6 +13,7 @@
 	import type { CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
 	import type { Confirmation } from '$lib/confirmation';
+	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { editorCloseQuestion } from '$lib/features/work/unfinished-writing';
 	import { clearDdlDraft, openingDdl, readDdlDraft, writeDdlDraft } from '$lib/features/ddl-editor/ddl-draft';
 
@@ -144,9 +145,15 @@
 		return () => clearInterval(handle);
 	});
 
+	/** What closing now would ask; a text being drawn becomes a work. */
+	function closeQuestion(): ReturnType<typeof editorCloseQuestion> {
+		if (!open || drawing) return 'none';
+		return editorCloseQuestion({ value, opened: openedValue, draft: readDdlDraft(draftKey), canKeepDraft: !!draftKey });
+	}
+
 	function requestClose(): void {
 		if (drawing) return;
-		const question = editorCloseQuestion({ value, opened: openedValue, draft: readDdlDraft(draftKey), canKeepDraft: !!draftKey });
+		const question = closeQuestion();
 		if (question === 'none') { onClose(); return; }
 		const target = editor;
 		onRequestConfirmation({
@@ -221,6 +228,8 @@
 		}
 	}
 </script>
+
+<svelte:window onbeforeunload={(event) => askBeforeUnload(event, closeQuestion() !== 'none')} />
 
 {#if open}
 	<div class="ddled-backdrop" role="presentation" onclick={requestClose}></div>

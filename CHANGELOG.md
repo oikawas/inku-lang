@@ -1162,6 +1162,7 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
   - In the refinement windows, the buttons that make options and the stop button stay in view even on a low screen.
   - In **Change the color arrangement**, a page that failed or was stopped is drawn again by the next press. It used to be skipped.
   - The question about unsaved writing now also covers drawing from **New instructions**, the demo, batches and a chosen picture. Moving the displayed work to the trash, or opening another work while one is being drawn, no longer loses unsaved writing.
+  - Reloading the page or closing the tab with unsaved writing now brings the browser's confirmation. Signing out asks too.
   - Hiding tooltips now also covers the settings, the Library, the refinements and the other windows. Buttons that show only an icon have names for screen readers.
   - The English conditions strip uses shorter words.
 

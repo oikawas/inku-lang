@@ -114,7 +114,7 @@ test('drawing or unsaved options hide × and all close routes share the guard', 
 	assert.match(panel, /onClose=\{requestCloseRefineModal\}/);
 	assert.match(panel, /if \(refineModalOpen\) requestCloseRefineModal\(\)/);
 	assert.match(panel, /requestRefinementClose\(refinementSession,[\s\S]*?refineCloseWhileDrawing[\s\S]*?refineCloseNeedsDecision/);
-	assert.match(panel, /onbeforeunload=\{[\s\S]*?if \(refinementSession\.closeBlocked\) event\.preventDefault\(\)/);
+	assert.match(panel, /onbeforeunload=\{[\s\S]*?askBeforeUnload\(event, refinementSession\.closeBlocked\)/);
 	assert.match(read('../../i18n/ja.ts'), /描いている間は閉じられません。停止してから閉じてください。/);
 	assert.match(read('../../i18n/en.ts'), /The options are still being drawn\. Stop them before closing\./);
 	const grid = read('./RefinementCandidateGrid.svelte');

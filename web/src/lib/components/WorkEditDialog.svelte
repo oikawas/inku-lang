@@ -12,6 +12,7 @@
 	import type { LineageNode } from '$lib/features/history/types';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 	import type { Confirmation } from '$lib/confirmation';
+	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { holdsUnsavedWriting } from '$lib/features/work/unfinished-writing';
 	import { restoreWorkActionFocus } from './WorkActionMenu.svelte';
 
@@ -84,10 +85,15 @@
 		});
 	}
 
+	/** Whether the window holds a changed description; one being drawn becomes a work. */
+	function holdsChange(): boolean {
+		return holdsUnsavedWriting({ text: draft, settled: openedDraft, drawing });
+	}
+
 	/** The author's own ways out: a description changed here asks first. */
 	function requestClose(): void {
 		if (drawing) return;
-		if (!holdsUnsavedWriting({ text: draft, settled: openedDraft })) { close(); return; }
+		if (!holdsChange()) { close(); return; }
 		onRequestConfirmation({
 			heading: t().leaveWritingCloseHeading, message: t().leaveWritingMessage([t().inputSectionLabel]),
 			runLabel: t().leaveWritingCloseRun, cancelLabel: t().leaveWritingStay, destructive: true, run: close,
@@ -120,6 +126,8 @@
 		}
 	}
 </script>
+
+<svelte:window onbeforeunload={(event) => askBeforeUnload(event, holdsChange())} />
 
 <dialog bind:this={dialogEl} class="work-edit-dialog" aria-labelledby="work-edit-title"
 	oncancel={(event) => { if (event.cancelable) { event.preventDefault(); requestClose(); } }}

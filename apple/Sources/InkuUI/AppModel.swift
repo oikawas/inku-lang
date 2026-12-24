@@ -2199,6 +2199,32 @@ public final class AppModel {
         return candidate
     }
 
+    func openGrab(workID: String) async throws -> HostGrabDraft {
+        guard !isPreview, !stopping, let host else { throw HostError("authoring_busy_or_unavailable") }
+        return HostGrabDraft(host: host, draft: try await host.grabDraft(workID: workID))
+    }
+
+    /// The moved things become one new work of the series. The caller says why it could not be saved; the app's alert does not.
+    func saveGrab(_ draft: GrabDraft) async throws -> SavedWork {
+        var result: Result<SavedWork, any Error> = .failure(HostError("authoring_busy_or_unavailable"))
+        let ended = await performComparison(status: "選択した候補を保存中", restoreDisplayStatus: true) { token in
+            guard let host = self.host else { return }
+            do {
+                let candidate = try await host.previewGrab(draft)
+                do {
+                    try Task.checkCancellation()
+                    result = .success(try await self.saveComparisonCandidate(executionID: candidate.executionID, token: token))
+                } catch {
+                    self.discardUnsavedExecutions([candidate.executionID])
+                    throw error
+                }
+            } catch { result = .failure(error) }
+        }
+        // A stop cancels the task whatever the step under way answered; a work already saved stays saved.
+        if !ended, case .failure(let error) = result, (error as? HostError)?.code != "authoring_busy_or_unavailable" { throw CancellationError() }
+        return try result.get()
+    }
+
     public func saveComparisonCandidate(executionID: String, token: UUID) async throws -> SavedWork {
         guard generationToken == token, !stopping, let host else { throw CancellationError() }
         let saved = try await host.saveCandidate(executionID: executionID)

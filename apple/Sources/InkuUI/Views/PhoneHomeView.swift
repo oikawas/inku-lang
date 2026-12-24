@@ -322,7 +322,7 @@ struct PhoneHomeView: View {
                           handoffPicture: handoff.flatMap { $0.workID == work.id ? $0.picture : nil },
                           onBack: { close(.work) }, onMove: move,
                           onInstructions: { path.open(.instructions(section: $0)) },
-                          onSeries: { openSeries(of: work) }, onShare: share, onBand: model.openPhoneBand)
+                          onSeries: { openSeries(of: work) }, onShare: share, onBand: model.openPhoneBand, onSaved: show)
         } else {
             // A work of the list has no picture until its record is read.
             VStack(spacing: 0) {

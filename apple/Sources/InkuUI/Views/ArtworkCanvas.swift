@@ -40,6 +40,10 @@ struct ArtworkCanvas: View {
     var viewport: Binding<CanvasViewport>? = nil
     /// The completed drawing's existing pixels when the iPhone opens the viewer.
     var handoffPicture: CanvasPicture? = nil
+    /// A finger holds a thing of the picture (`PhoneGrabSession`): the pinch and the pan leave the picture alone.
+    var gesturesLocked = false
+    /// The enlarged whole alone, without the sharper window over it.
+    var hidesDetail = false
     /// Web DdlRangePreview: the numeric range the instructions' caret or pointer is on, over the work.
     var rangePreview: CompositionRanges.Preview? = nil
     var placement: PlacementDraft?
@@ -253,7 +257,7 @@ struct ArtworkCanvas: View {
 
     private func canvasContent(size: CGSize, box: CGSize?) -> some View {
               let pictureRect = fittedRect(in: size, box: box)
-              let plan = pictureRect.flatMap {
+              let plan = hidesDetail ? nil : pictureRect.flatMap {
                   CanvasInteraction.detailPlan(picture: $0, area: size, scale: scale, offset: offset, pixelScale: displayScale,
                                                limits: InkuCore.displayLayout)
               }
@@ -266,6 +270,7 @@ struct ArtworkCanvas: View {
                         .scaleEffect(scale).offset(offset)
                         .gesture(MagnificationGesture()
                             .onChanged { value in
+                                guard !gesturesLocked else { return }
                                 setScale(gestureScale * value, updatingGestureScale: false)
                             }
                             .onEnded { _ in
@@ -275,7 +280,7 @@ struct ArtworkCanvas: View {
                             })
                         .simultaneousGesture(DragGesture()
                             .onChanged { value in
-                                guard scale > 1 else { return }
+                                guard scale > 1, !gesturesLocked else { return }
                                 offset = CGSize(width: dragOrigin.width + value.translation.width,
                                                 height: dragOrigin.height + value.translation.height)
                             }
@@ -408,12 +413,16 @@ struct ArtworkCanvas: View {
     }
     private struct DetailRequest: Equatable { let svg: String; let plan: CanvasDetailPlan? }
     private func requestKey(box: CGSize) -> RequestKey {
-        // The whole is drawn for 100%; a zoomed canvas adds the visible window on top (detailLayer).
+        let pixels = Self.wholePixels(box: box, displayScale: displayScale)
+        return RequestKey(svg: svg, width: pixels.width, height: pixels.height, picture: ObjectIdentifier(picture))
+    }
+    /// The whole is drawn for 100%; a zoomed canvas adds the visible window on top (detailLayer).
+    static func wholePixels(box: CGSize, displayScale: CGFloat) -> (width: UInt32, height: UInt32) {
         var width = max(128, min(4096, ceil(max(1, box.width) * displayScale / 128) * 128))
         var height = max(128, min(4096, ceil(max(1, box.height) * displayScale / 128) * 128))
         let factor = min(1, sqrt(8_000_000 / (width * height)))
         width *= factor; height *= factor
-        return RequestKey(svg: svg, width: UInt32(width), height: UInt32(height), picture: ObjectIdentifier(picture))
+        return (UInt32(width), UInt32(height))
     }
     private func render(box: CGSize) async {
         let request = requestKey(box: box)

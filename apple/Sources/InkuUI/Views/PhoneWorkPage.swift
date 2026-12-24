@@ -18,6 +18,10 @@ struct PhoneWorkPage: View {
     let onSeries: () -> Void
     let onShare: (SavedWork) -> Void
     let onBand: (PhoneRunBand) -> Void
+    /// A new work of the series, made here by moving things of the picture.
+    let onSaved: @MainActor (SavedWork) async -> Void
+    /// Where the moved picture comes from; nil asks the model.
+    var grabSource: PhoneGrabSource? = nil
 
     private enum Cover { case replay, exhibit }
     @State private var cover: Cover?
@@ -25,6 +29,7 @@ struct PhoneWorkPage: View {
     @State private var paperAspect: CGFloat = 1
     @State private var star: (workID: String, starred: Bool)?
     @State private var diagnostics: (workID: String, raw: String)?
+    @State private var grab = PhoneGrabSession()
     private var display: DisplaySettings { model.display }
     /// The library lists one work of a series; the others carry their own star.
     private var starred: Bool {
@@ -54,6 +59,8 @@ struct PhoneWorkPage: View {
         .inkuAllowsLandscape()
         .accessibilityAction(.escape, goBack)
         .onChange(of: work.id) { _, _ in cover = nil }
+        .onAppear { grab.connect(grabSource ?? PhoneGrabSource(model: model), renderer: model.displayRenderer) }
+        .onDisappear { grab.close() }
         .task(id: work.id) { await model.loadWorkActionState(work) }
         .task(id: work.id) {
             let id = work.id
@@ -62,25 +69,31 @@ struct PhoneWorkPage: View {
         }
     }
 
-    /// ▶ and the exhibit close first; the page stays under them.
-    private func goBack() { if cover == nil { onBack() } else { cover = nil } }
+    /// ▶ and the exhibit close first, as a picture being moved goes back; the page stays under them.
+    private func goBack() {
+        if cover != nil { cover = nil }
+        else if grab.isOpen, grab.phase == .idle || grab.phase == .placed { grab.close() }
+        else { onBack() }
+    }
 
     private var page: some View {
         GeometryReader { geometry in
             let alone = pictureOnly || geometry.size.width > geometry.size.height
             VStack(spacing: 0) {
                 if !alone { topBar }
-                PhoneWorkPicture(model: model, work: work, handoffPicture: handoffPicture, onAspect: { paperAspect = $0 },
+                PhoneWorkPicture(model: model, work: work, handoffPicture: handoffPicture, grab: grab, canGrab: !alone && permissions.canWrite, onAspect: { paperAspect = $0 },
                                  onTap: {
                                      guard geometry.size.width <= geometry.size.height else { return }
                                      withAnimation(.easeInOut(duration: 0.15)) { pictureOnly.toggle() }
                                  }, onBack: onBack, onMove: onMove)
                     .frame(height: alone ? nil : PhoneWorkLayout.pictureHeight(
                         in: geometry.size, aspect: work.renderCanvasAspectRatio.map { CGFloat($0) } ?? paperAspect))
+                // Also when the phone turns while a picture is being moved: the band is its only way out.
+                if grab.showsBand { PhoneGrabBand(session: grab, display: display, canWrite: permissions.canWrite, onSaved: onSaved) }
                 if !alone {
                     words
                     PhoneRunBandView(model: model, status: runStatus, onOpen: onBand)
-                    actions
+                    actions.disabled(grab.isOpen)
                 }
             }
         }
@@ -88,18 +101,20 @@ struct PhoneWorkPage: View {
 
     private var topBar: some View {
         HStack(spacing: 0) {
-            barButton(display.localized("戻る"), action: onBack) { Image(systemName: "chevron.left") }
+            barButton(display.localized("戻る"), action: goBack) { Image(systemName: "chevron.left") }
             Spacer(minLength: 0)
-            barButton(display.label("描かれる様子を見る", "See how it was drawn"), action: { cover = .replay }) { Image(systemName: "play") }
-            barButton(display.label("展示", "Exhibit"), action: { cover = .exhibit }) { InkuIcon(name: .btnExhibit).scaled(1.3) }
-                // As for "listen": a running drawing keeps the music from being made.
-                .disabled(!permissions.canWrite || work.svg.isEmpty)
-                .accessibilityHint(permissions.canWrite ? "" : display.localized("描いている間は聴けません。"))
-            barButton(display.label("スター", "Star"), action: toggleStar) {
-                Image(systemName: starred ? "star.fill" : "star").foregroundStyle(starred ? Color.yellow : .white)
-            }
-            .disabled(!permissions.canStar)
-            .accessibilityAddTraits(starred ? .isSelected : [])
+            Group {
+                barButton(display.label("描かれる様子を見る", "See how it was drawn"), action: { cover = .replay }) { Image(systemName: "play") }
+                barButton(display.label("展示", "Exhibit"), action: { cover = .exhibit }) { InkuIcon(name: .btnExhibit).scaled(1.3) }
+                    // As for "listen": a running drawing keeps the music from being made.
+                    .disabled(!permissions.canWrite || work.svg.isEmpty)
+                    .accessibilityHint(permissions.canWrite ? "" : display.localized("描いている間は聴けません。"))
+                barButton(display.label("スター", "Star"), action: toggleStar) {
+                    Image(systemName: starred ? "star.fill" : "star").foregroundStyle(starred ? Color.yellow : .white)
+                }
+                .disabled(!permissions.canStar)
+                .accessibilityAddTraits(starred ? .isSelected : [])
+            }.disabled(grab.isOpen)
         }.buttonStyle(.plain).padding(.horizontal, 10)
     }
 
@@ -190,20 +205,26 @@ private struct PhoneWorkPicture: View {
     let model: AppModel
     let work: SavedWork
     let handoffPicture: CanvasPicture?
+    let grab: PhoneGrabSession
+    let canGrab: Bool
     let onAspect: (CGFloat) -> Void
     let onTap: () -> Void
     let onBack: () -> Void
     let onMove: (Int) -> Void
     @State private var viewport = CanvasViewport()
+    @State private var ownPicture = CanvasPicture()
+    private var picture: CanvasPicture { handoffPicture ?? ownPicture }
 
     var body: some View {
         ArtworkCanvas(svg: work.svg, renderer: model.displayRenderer, style: .viewer, showsZoomControls: false,
                       aspectRatio: work.renderCanvasAspectRatio, onViewerAspect: onAspect, viewport: $viewport,
-                      handoffPicture: handoffPicture)
+                      handoffPicture: picture, gesturesLocked: grab.holding, hidesDetail: grab.isOpen)
+            .modifier(PhoneGrabSurface(session: grab, work: work, picture: picture, viewport: viewport, allowed: canGrab, display: model.display))
             .clipped()
             .contentShape(Rectangle())
-            .simultaneousGesture(TapGesture().onEnded(onTap))
+            .simultaneousGesture(TapGesture().onEnded { if grab.leavesGestures { onTap() } })
             .simultaneousGesture(DragGesture(minimumDistance: 35).onEnded { value in
+                guard grab.leavesGestures else { return }
                 switch PhoneWorkSwipe(value.translation, scale: viewport.scale) {
                 case .back: onBack()
                 case .move(let delta): onMove(delta)
@@ -212,7 +233,7 @@ private struct PhoneWorkPicture: View {
             })
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { onTap() }
+            .accessibilityAction { if grab.leavesGestures { onTap() } }
             .onChange(of: work.id) { _, _ in viewport = CanvasViewport() }
     }
 }

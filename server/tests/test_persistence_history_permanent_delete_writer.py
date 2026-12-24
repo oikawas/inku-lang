@@ -424,8 +424,8 @@ def test_permanent_delete_keeps_mutation_order_zero_match_and_sibling_lookup(
         render_hash="render",
         deleted_at=None,
     )
-    parent_edge = SimpleNamespace(metadata_json='{"parent":true}')
-    child_edge = SimpleNamespace(metadata_json='{"child":true}')
+    parent_edge = SimpleNamespace(metadata_json='{"parent":true}', child_node_id="selected-node", derivation_kind="replay")
+    child_edge = SimpleNamespace(metadata_json='{"child":true}', child_node_id="child-node", derivation_kind="replay")
     session = _RecordingSession(
         events,
         rows=[row],

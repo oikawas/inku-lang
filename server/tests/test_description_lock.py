@@ -23,13 +23,13 @@ def _session() -> Session:
 
 
 def _work(session: Session, history_id: str, parent: str | None = None, kind: str | None = None,
-          authority: str | None = None, ddl: str | None = None) -> None:
+          authority: str | None = None, ddl: str | None = None, metadata: str = "{}") -> None:
     if ddl is not None:
         session.add(HistoryRow(id=history_id, at=0, input="", ddl=ddl))
     session.add(LineageNodeRow(id=f"n-{history_id}", user_id="u", history_id=history_id, state="active", at=0))
     if parent is not None:
         session.add(LineageEdgeRow(id=f"e-{history_id}", user_id="u", parent_node_id=f"n-{parent}",
-                                   child_node_id=f"n-{history_id}", derivation_kind=kind, metadata_json="{}", at=0))
+                                   child_node_id=f"n-{history_id}", derivation_kind=kind, metadata_json=metadata, at=0))
     if authority is not None:
         session.add(PipelineHistoryLinkRow(owner_id="u", history_id=history_id, variation_id=f"v-{history_id}",
                                            revision="1", ddl_digest="d", fork_context_bytes=b"", fork_context_digest="d"))
@@ -58,6 +58,24 @@ def test_a_ddl_edit_and_what_keeps_its_ddl_are_locked_and_a_new_reading_is_not()
     assert node_is_locked(session, "n-recolored") is True
     assert node_is_locked(session, "n-reread-touched") is False
     assert locked_history_ids(session, []) == set()
+
+
+def test_a_work_whose_things_were_moved_by_hand_is_held_and_so_is_what_keeps_its_ddl():
+    session = _session()
+    moved = '{"moves":[{"dx":0.1,"dy":0,"things":[2],"titles":["磯"]}]}'
+    _work(session, "root", authority="description_authoritative")
+    _work(session, "colored", "root", "color_arrangement_change")
+    _work(session, "moved", "colored", "layout_change", metadata=moved)
+    _work(session, "touched", "moved", "tool_change")
+    _work(session, "reread", "touched", "reinterpretation")
+    # Another layout drawn from the words, and a name that only looks like the record.
+    _work(session, "composed", "root", "layout_change", metadata='{"recompose_mode":"principled","moves":[{"layer":0}]}')
+    _work(session, "other-kind", "root", "color_arrangement_change", metadata=moved)
+    session.commit()
+    everything = ["root", "colored", "moved", "touched", "reread", "composed", "other-kind"]
+    assert locked_history_ids(session, everything) == {"moved", "touched"}
+    # Asked for alone, the mark is read from the ancestor's edge.
+    assert locked_history_ids(session, ["touched"]) == {"touched"}
 
 
 def test_a_replay_is_held_by_its_ddl_not_by_its_kind():

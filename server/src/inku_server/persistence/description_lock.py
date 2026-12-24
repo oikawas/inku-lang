@@ -8,6 +8,9 @@ from the description would throw the edits away. Such a work is
 - it carries the input record of a work written from an image, or
 - it was made by a DDL edit (`ddl_edit`, which also covers works saved before
   the pipeline kept an authority), or
+- its things were moved by hand (a `layout_change` whose edge keeps the
+  `moves`), which a child of a work without a saved context records only there,
+  or
 - it was derived from a locked work by an operation that keeps the parent's DDL
   (touch, color, layout, variation, replay and the like).
 
@@ -24,6 +27,7 @@ exactly when its parent is.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from sqlalchemy import tuple_
 
@@ -34,6 +38,21 @@ from .schema import HistoryRow, LineageNodeRow, PipelineHistoryLinkRow, Variatio
 # Derivations that draw from the description again. A child made this way
 # follows its words, whatever its parent was.
 DESCRIPTION_READING_KINDS = kinds_with("reads_description")
+
+
+def moves_by_hand(edge) -> list | None:
+    """The things moved by hand that made the edge's child (`/grab/save`, and the
+    phones' grab), or None when it was not made so."""
+    text = edge.metadata_json or ""
+    if edge.derivation_kind != "layout_change" or '"moves"' not in text:
+        return None
+    try:
+        moves = json.loads(text).get("moves")
+    except (ValueError, AttributeError):
+        return None
+    made = isinstance(moves, list) and any(
+        isinstance(move, dict) and "dx" in move and "dy" in move for move in moves)
+    return moves if made else None
 
 
 def replay_ddls(session, ancestry) -> dict[str, str]:
@@ -70,7 +89,9 @@ def locked_history_ids(session, history_ids: Iterable[str], *, ancestry=None, li
                      .filter(HistoryRow.id.in_(histories)).all() if owner)
         links = session.query(PipelineHistoryLinkRow).filter(
             tuple_(PipelineHistoryLinkRow.owner_id, PipelineHistoryLinkRow.history_id).in_(pairs)).all() if pairs else []
-    ddl_authoritative = _ddl_authoritative_histories(session, histories, links=links)
+    ddl_authoritative = _ddl_authoritative_histories(session, histories, links=links) | {
+        history_of_node[child] for child, edge in edges.items()
+        if history_of_node.get(child) and moves_by_hand(edge)}
     ddl_of_history = ddls if ddls is not None else _ddl_of_histories(session, [
         history_of_node.get(node) for node in {
             node for child, (parent, kind) in edge_of_child.items() if kind == "replay" for node in (child, parent)

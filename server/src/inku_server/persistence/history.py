@@ -34,6 +34,7 @@ from .schema import (
     UserGroupRow,
 )
 from .description_lock import (
+    moves_by_hand,
     DESCRIPTION_READING_KINDS,
     locked_history_ids,
     replay_ddls,
@@ -1056,7 +1057,11 @@ class HistoryPermanentDeleteWriter:
                     ),
                 ).all()
                 for edge in touching:
-                    edge.metadata_json = "{}"
+                    # A child that stays was made by these moves: they say that
+                    # its DDL holds it, which must outlive its parent.
+                    moves = moves_by_hand(edge) if edge.child_node_id not in node_ids else None
+                    edge.metadata_json = "{}" if moves is None else json.dumps(
+                        {"moves": moves}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
             self.delete_acl_for_histories_fn(session, [row.id for row in rows])
             # Read before the commit: the rows are expired and detached after it.
             deleted_ids = [row.id for row in rows]

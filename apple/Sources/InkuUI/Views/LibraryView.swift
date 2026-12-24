@@ -107,6 +107,8 @@ struct LibraryView: View {
     @State private var phoneShareInProgress = false
     /// The long-press menu's instructions (2026-12-09): the sheet the viewer's menu opens.
     @State private var phoneInstructionsWork: SavedWork?
+    /// The section the work page opened the instructions at; the page over it is open while this is set.
+    @State private var phoneInstructionsPage: (work: SavedWork, section: String?)?
     @State private var phoneRefineWork: SavedWork?
     @State private var phonePendingAction: (SavedWork, String)?
     private var library: LibraryModel { model.library }
@@ -1497,7 +1499,18 @@ struct LibraryView: View {
     // MARK: Preview (Web .history-preview, minmax(280px, 360px))
 
     @ViewBuilder private var phoneViewer: some View {
-        if let work = preview.work {
+        if let work = preview.work, !work.trashed, !library.isTrash {
+            PhoneWorkPage(model: model, work: work, runStatus: phoneRunStatus,
+                handoffPicture: phonePictureHandoff.flatMap { $0.workID == work.id ? $0.picture : nil },
+                onBack: { preview.close() }, onMove: { movePhoneViewer($0) },
+                onInstructions: { phoneInstructionsPage = (work, $0) }, onSeries: { openLineage(work) },
+                onShare: sharePhoneWork, onBand: openPhoneBand)
+                .inkuPhoneCover(isPresented: Binding(get: { phoneInstructionsPage != nil }, set: { if !$0 { phoneInstructionsPage = nil } })) {
+                    if let page = phoneInstructionsPage {
+                        PhoneInstructionsView(model: model, work: page.work, section: page.section, onClose: { phoneInstructionsPage = nil })
+                    }
+                }
+        } else if let work = preview.work {
             PhoneWorkViewer(model: model, work: work, isTrash: work.trashed || library.isTrash,
                 writingLocked: writingDisabled, sharing: phoneShareInProgress, runStatus: phoneRunStatus,
                 onClose: { preview.close() }, onMove: { movePhoneViewer($0) },

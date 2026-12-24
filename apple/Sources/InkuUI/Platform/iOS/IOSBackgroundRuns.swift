@@ -23,7 +23,7 @@ private struct IOSBackgroundRunsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: model.hasActiveRun, initial: true) { _, active in
-                UIApplication.shared.isIdleTimerDisabled = active
+                InkuIdleTimer.hold(.run, active)
                 if active { keeper.runStarted(model: model) } else { keeper.runEnded() }
             }
             .onChange(of: phase) { old, new in

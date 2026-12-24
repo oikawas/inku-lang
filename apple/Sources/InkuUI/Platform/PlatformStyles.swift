@@ -153,6 +153,17 @@ extension View {
         #endif
     }
 
+    /// The iPhone's screen does not go dark while the exhibit's music plays.
+    @ViewBuilder
+    func inkuKeepsScreenOn(while on: Bool) -> some View {
+        #if os(iOS)
+        onChange(of: on, initial: true) { _, on in InkuIdleTimer.hold(.exhibit, on) }
+            .onDisappear { InkuIdleTimer.hold(.exhibit, false) }
+        #else
+        self
+        #endif
+    }
+
     /// No navigation bar over a view that draws its own heading (iOS).
     @ViewBuilder
     func inkuHidesNavigationBar() -> some View {

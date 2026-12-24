@@ -774,8 +774,10 @@ class HistoryItemReader:
     actor_of_fn: Callable[[str], dict]
     rows_to_dicts_with_lineage_fn: Callable[[object, list[HistoryRow], dict], list[dict]]
 
-    def get_items(self, user_id: str, ids: list[str]) -> list[dict]:
+    def get_items(self, user_id: str, ids: list[str], *, include_svg: bool = True) -> list[dict]:
         """Fetch works by id, in the order asked for, skipping the trash.
+
+        Without `include_svg` the picture, which can be megabytes, is not read and `svg` is empty.
 
         Trashed works are addressable by id but are not a thing to act on: every
         caller here exports, rebuilds, or inspects a work. The trash view has its
@@ -789,9 +791,10 @@ class HistoryItemReader:
         order = {item_id: index for index, item_id in enumerate(ids)}
         actor = self.actor_of_fn(user_id)
         with self.session_factory() as session:
+            unread = (HistoryRow.score_pre_coerce, HistoryRow.coerce_trace, *(() if include_svg else (HistoryRow.svg,)))
             rows = (
                 session.query(HistoryRow)
-                .options(defer(HistoryRow.score_pre_coerce), defer(HistoryRow.coerce_trace))
+                .options(*(defer(column) for column in unread))
                 .filter(
                     access._readable_by(actor, HistoryRow.user_id, HistoryRow.id),
                     HistoryRow.id.in_(ids),
@@ -799,7 +802,7 @@ class HistoryItemReader:
                 )
                 .all()
             )
-            items = self.rows_to_dicts_with_lineage_fn(session, rows, actor)
+            items = self.rows_to_dicts_with_lineage_fn(session, rows, actor, **({} if include_svg else {"include_svg": False}))
             return sorted(items, key=lambda item: order.get(item["id"], len(order)))
 
     def can_read_item(self, user_id: str, item_id: str, *, actor: dict | None = None) -> bool:

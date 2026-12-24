@@ -939,12 +939,15 @@ class VariationAuthorityStore:
         }
 
     def read_legacy_history(
-        self, owner_id: str, history_id: str
+        self, owner_id: str, history_id: str, *, include_svg: bool = True
     ) -> LegacyHistoryRecord | None:
-        """Read an owned, non-trashed legacy work without classifying its origin."""
+        """Read an owned, non-trashed legacy work without classifying its origin.
+
+        Without `include_svg` its picture, which can be megabytes, is not read and `svg` is empty."""
+        columns = [column for column in HistoryRow.__table__.columns if include_svg or column.name != "svg"]
         with self.engine.connect() as connection:
             row = connection.execute(
-                select(HistoryRow.__table__).where(
+                select(*columns).where(
                     and_(
                         HistoryRow.user_id == owner_id,
                         HistoryRow.id == history_id,
@@ -1015,7 +1018,7 @@ class VariationAuthorityStore:
             description=str(row["input"] or ""),
             source=row["ddl"],
             score_json=str(row["score"] or "{}"),
-            svg=str(row["svg"] or ""),
+            svg=str(row["svg"] or "") if include_svg else "",
             authority="legacy_unknown",
             metadata=metadata,
         )
@@ -1247,10 +1250,10 @@ class VariationAuthorityStore:
         }
 
     def read_linked_history(
-        self, owner_id: str, history_id: str
+        self, owner_id: str, history_id: str, *, include_svg: bool = True
     ) -> LinkedHistoryForkRecord | None:
         """Read one exact managed-history fork without consulting latest state."""
-        history = self.read_legacy_history(owner_id, history_id)
+        history = self.read_legacy_history(owner_id, history_id, include_svg=include_svg)
         if history is None:
             return None
         with self.engine.connect() as connection:

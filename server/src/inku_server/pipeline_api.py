@@ -368,7 +368,7 @@ class PipelineService:
         provider_with_context: Callable[[str, dict], Callable[[dict], dict]] | None = None,
         render_with_context: Callable[[dict, dict, dict], dict] | None = None,
         project_result: Callable[[str, dict, dict, dict], dict] | None = None,
-        replay_for: Callable[[str, dict, dict | None], dict] | None = None,
+        replay_for: Callable[..., dict] | None = None,
         onpu_for: Callable[[str, dict, Callable[[], bytes | None]], bytes] | None = None,
         saved_render_input_for: Callable | None = None,
         saved_layers_for: Callable[[str, dict, list[int]], dict[str, str | None]] | None = None,
@@ -1256,10 +1256,10 @@ class PipelineService:
         A work the shared pipeline drew reads with its saved config; an older work
         with the config a drawing of it would take. ``None`` when no config can be made.
         """
-        linked = self.store.read_linked_history(owner, history_id)
+        linked = self.store.read_linked_history(owner, history_id, include_svg=False)
         if linked is not None:
             return linked.saved_config
-        work = self.store.read_legacy_history(owner, history_id)
+        work = self.store.read_legacy_history(owner, history_id, include_svg=False)
         if work is None:
             raise HTTPException(404, "history_not_found")
         if self.reading_config_for is None:

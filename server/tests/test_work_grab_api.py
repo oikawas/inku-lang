@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
@@ -286,7 +287,7 @@ def test_what_cannot_be_moved_is_refused_with_its_reason(world):
     refused(world.grab(work, {"draw": {"layers": [99]}}), "invalid_layers")
 
     # What a caller may send is bounded, and is never a picture.
-    for body in ({"moves": [right] * 65}, {"moves": [{**right, "dx": 5}]}, {"reach": 2}, {"point": [9, 0]},
+    for body in ({"moves": [right] * 33}, {"moves": [{**right, "dx": 5}]}, {"reach": 2}, {"point": [9, 0]},
                  {"svg": "<svg/>"}, {"score": {}},
                  {"moves": [{"lines": lines, "at": "center", "about": lines}, right]}):
         assert world.grab(work, body).status_code == 422, body
@@ -307,6 +308,15 @@ def test_what_cannot_be_moved_is_refused_with_its_reason(world):
         with db.SessionLocal.begin() as session:
             for name, value in kept.items():
                 setattr(session.get(HistoryRow, work["id"]), name, value)
+    # Colors that cannot be read are refused the same way by both.
+    with db.SessionLocal.begin() as session:
+        row = session.get(HistoryRow, work["id"])
+        colors, row.render_color_map, row.render_color_catalog_id = row.render_color_map, None, "none-such"
+    refused(world.grab(work), "unknown_color_catalog")
+    refused(world.save(work, [right]), "unknown_color_catalog")
+    with db.SessionLocal.begin() as session:
+        row = session.get(HistoryRow, work["id"])
+        row.render_color_map, row.render_color_catalog_id = colors, "default"
     fitted = world.post("/api/history", {
         "input": "", "score": {}, "at": 2, "save_artifacts": False, "lineage_parent_node_id": work["lineage_node_id"],
         "derivation_kind": "canvas_fit", "derivation_metadata": {"to_canvas_aspect": "hd_monitor"}})
@@ -347,6 +357,52 @@ def test_one_key_saves_one_work_and_a_failed_save_leaves_nothing(world, monkeypa
     monkeypatch.setattr(history, "_grab_saved_before", late)
     assert world.save(work, [right], key="grab-once").json() == first.json() and len(looked) == 2
     assert _stored(world) == saved
+
+
+def test_a_save_whose_work_is_in_the_trash_or_deleted_says_so(world, monkeypatch):
+    from inku_server.pipeline_runtime import get_service
+
+    owner = world.owner["id"]
+    work = _described_work(world)
+    moves = [{"lines": _thing(world.grab(work).json(), ROCK)["alone"]["lines"], "dx": 0.1, "dy": 0}]
+    first = world.save(work, moves, key="grab-trashed").json()
+    assert db.trash_items(owner, [first["id"]]) == 1
+    before = _stored(world)
+    again = world.save(work, moves, key="grab-trashed")
+    assert (again.status_code, again.json()["detail"]["reason"]) == (422, "saved_trashed")
+    assert _stored(world) == before
+
+    # The parent is deleted for good while the save draws.
+    service = get_service()
+    draw = service.replay_for
+
+    def deleted_meanwhile(*args):
+        drawn = draw(*args)
+        assert db.delete_items(owner, [work["id"]]) == 1
+        return drawn
+
+    monkeypatch.setattr(service, "replay_for", deleted_meanwhile)
+    assert world.save(work, moves).status_code == 404
+    with db.SessionLocal() as session:
+        assert [row.id for row in session.query(HistoryRow).filter_by(user_id=owner)] == [first["id"]]
+        assert session.query(PipelineHistoryLinkRow).filter_by(owner_id=owner).count() == 1
+
+
+def test_a_wild_work_stays_wild_and_two_saves_at_once_make_one_work(world):
+    work = _described_work(world)
+    tame = world.grab(work, {"draw": "whole"}).json()["svg"]
+    with db.SessionLocal.begin() as session:
+        session.get(HistoryRow, work["id"]).render_wild = "1"
+    lines = _thing(world.grab(work).json(), ROCK)["alone"]["lines"]
+    shown = world.grab(work, {"moves": [{"lines": lines, "dx": 0.1, "dy": 0}], "draw": "whole"}).json()
+    assert world.grab(work, {"draw": "whole"}).json()["svg"] != tame
+    before = _stored(world)
+    with ThreadPoolExecutor(2) as pool:
+        answers = list(pool.map(lambda _: world.save(work, shown["moves"], key="grab-twice"), range(2)))
+    assert [answer.status_code for answer in answers] == [200, 200], [answer.text[:200] for answer in answers]
+    child = answers[0].json()
+    assert child == answers[1].json() and child["render_wild"] is True and child["svg"] == shown["svg"]
+    assert _stored(world) == [count + 1 for count in before]
 
 
 def test_a_moved_work_keeps_its_colors_and_stays_held_without_its_parent(world):

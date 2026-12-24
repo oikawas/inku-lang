@@ -2080,6 +2080,13 @@ def get_items(user_id: str, ids: list[str]) -> list[dict]:
     ).get_items(user_id, ids)
 
 
+def get_items_without_svg(user_id: str, ids: list[str]) -> list[dict]:
+    """`get_items` for a caller that needs no picture: `svg` is empty and is not read."""
+    return _history.HistoryItemReader(
+        SessionLocal, _actor_of, _rows_to_dicts_with_lineage,
+    ).get_items(user_id, ids, include_svg=False)
+
+
 def readable_history_render_hash(user_id: str, item_id: str) -> str | None:
     return _history.HistoryItemReader(
         SessionLocal, _actor_of, _rows_to_dicts_with_lineage,

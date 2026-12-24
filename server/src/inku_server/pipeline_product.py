@@ -1039,8 +1039,11 @@ class ProductPipelineEffects:
             raise CandidateHostError(answer["error"])
         return {"below": below, "held": held_svg, "above": above}
 
-    def replay(self, owner: str, request: dict, work: dict | None) -> dict:
-        """Perform raw compact Score; the route has already authorized work access."""
+    def replay(self, owner: str, request: dict, work: dict | None, built: SavedRenderInput | None = None) -> dict:
+        """Perform raw compact Score; the route has already authorized work access.
+
+        `built` is this request's `saved_render_input` when the caller has made it.
+        """
         from . import db
         from .api_core.common import _build_number
         from .api_core.rendering import (
@@ -1060,7 +1063,8 @@ class ProductPipelineEffects:
             linked = VariationAuthorityStore(db.engine).read_linked_history(work.get("user_id") or owner, work["id"])
             return None if linked is None else linked.usable_context_bytes
 
-        built = self.saved_render_input(owner, request, work, seed, linked_context)
+        if built is None:
+            built = self.saved_render_input(owner, request, work, seed, linked_context)
         score = request["score"]
         payload, options, colors, snapshot_colors = built.payload, built.options, built.colors, built.snapshot_colors
         catalog_id, catalog, canvas, entry = built.catalog_id, built.catalog, built.canvas, built.entry

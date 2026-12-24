@@ -223,11 +223,11 @@ class SavedWorks:
         )
         self.legacy = history("legacy", {"lineage_node_id": "node-legacy", "render_seed": 29})
 
-    def read_linked_history(self, owner, history_id):
+    def read_linked_history(self, owner, history_id, **_):
         assert owner == "author"
         return self.linked if history_id == "linked" else None
 
-    def read_legacy_history(self, owner, history_id):
+    def read_legacy_history(self, owner, history_id, **_):
         assert owner == "author"
         return {"linked": self.linked.history, "legacy": self.legacy}.get(history_id)
 

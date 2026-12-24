@@ -431,7 +431,7 @@
 								<button
 									type="button"
 									class="canvas-icon-btn canvas-export-btn"
-									disabled={!currentHistoryId || cardExportBusy || !!grab?.open}
+									disabled={!currentHistoryId || cardExportBusy}
 									aria-label={t().historyCardExport}
 									onclick={(e) => { e.stopPropagation(); onDownloadCard(); }}
 								>
@@ -440,7 +440,7 @@
 									</svg>
 								</button>
 							</Tooltip>
-						{:else if savedWorkExport && !grab?.open}
+						{:else if savedWorkExport}
 							<!-- The one export menu. A picture that is not saved has none:
 							     it is saved first, then exported from here. -->
 							<SavedWorkExportMenu {...savedWorkExport} variant="canvas" />
@@ -459,7 +459,7 @@
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-clipboard-btn"
-							disabled={!result || clipboardBusy || !!grab?.open}
+							disabled={!result || clipboardBusy}
 							aria-label={t().canvasCopyToClipboard}
 							onclick={(e) => { e.stopPropagation(); void onCopyToClipboard(); }}
 						>

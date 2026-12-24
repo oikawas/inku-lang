@@ -420,3 +420,50 @@ test('the moves are held over an expired sign-in and laid on the work again', as
 	assert.ok(it.session.canKeep);
 	assert.ok(it.session.whole);
 });
+
+test('one question at a time about what is under the pointer, and only the last of those that wait', async () => {
+	const it = open();
+	await it.enter();
+	const stop = async (x: number) => { it.session.hover({ x, y: 0.5 }, 0.02); await it.run(120); };
+	const asked = () => it.sent.filter((entry) => entry.body.point).map((entry) => entry.body.point![0]);
+	await stop(0.1);
+	await stop(0.2);
+	await stop(0.3);
+	assert.deepEqual(asked(), [0.1], 'the first has not been answered yet');
+	await it.reply({ picked: 1 });
+	assert.deepEqual(asked(), [0.1, 0.3]);
+	assert.equal(it.session.pointed, null, 'the pointer is no longer where the moon is');
+	// A press waits in the same place, and takes the last hover's with it.
+	it.session.down({ x: 0.7, y: 0.5 }, 0.02, () => {});
+	await settled();
+	assert.deepEqual(asked(), [0.1, 0.3]);
+	await it.reply({ picked: 2 });
+	assert.deepEqual([asked(), it.session.held], [[0.1, 0.3, 0.7], null]);
+	await it.reply({ picked: 1 });
+	assert.equal(it.session.held?.unit.id, 1);
+	it.session.end();
+	// A new work does not wait for the answers of the last one.
+	await it.enter();
+	await stop(0.4);
+	assert.equal(asked().at(-1), 0.4);
+	it.session.hover(null);
+	await it.reply({ picked: 1 });
+	assert.equal(it.session.pointed, null, 'the pointer has left the picture');
+});
+
+test('one work takes so many moves: the next thing is not taken, and the same one still goes on', async () => {
+	const units = Array.from({ length: 33 }, (_, id) => unit(id));
+	const it = open({ units });
+	await it.enter();
+	for (let id = 0; id < 32; id += 1) await it.move(id, 0.1, 0);
+	assert.equal(it.session.moves.length, 32);
+	await it.press(32, { x: 0.01, y: 0.01 });
+	assert.deepEqual([it.session.notice, it.session.held?.unit.id, it.session.ready], [{ kind: 'full' }, 31, true]);
+	const asked = it.sent.length;
+	it.session.place(units[32], 'center');
+	assert.equal(it.sent.length, asked);
+	await it.move(31, 0.1, 0);
+	assert.equal(it.session.moves.length, 32);
+	assert.deepEqual(it.session.moves.at(-1), { lines: [31], dx: 0.2, dy: 0 });
+	assert.ok(it.session.canKeep);
+});

@@ -57,11 +57,13 @@ const NAMES = [
 	'btn-onpu-play', 'btn-onpu-pause', 'btn-onpu-forward-10', 'btn-onpu-last-10',
 	'btn-placement', 'btn-caption-horizontal', 'btn-caption-vertical', 'btn-exhibit',
 	// the revision mark and the delete that cannot be undone (the author, 2026-12-24)
-	'btn-flag', 'btn-flag-filled', 'btn-delete-permanent'
+	'btn-flag', 'btn-flag-filled', 'btn-delete-permanent',
+	// moving the things of a picture (the author, 2026-12-25)
+	'btn-grab'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 133);
+	assert.equal(NAMES.length, 134);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });
@@ -190,11 +192,11 @@ test('the round star button draws the star icon (outline off, filled on) and kee
 	assert.match(button, /aria-label=\{statusHistoryItem\?\.starred \? t\(\)\.starOn : t\(\)\.starOff\}/);
 });
 
-test('all ten refine menu choices carry an icon decided by the WorkAction, with the word kept', () => {
+test('all eleven refine menu choices carry an icon decided by the WorkAction, with the word kept', () => {
 	const menu = read('./components/WorkActionMenu.svelte');
 	const expected: Record<string, string> = {
 		'color-catalog': 'color-catalog', 'color-arrangement': 'label-color-scheme', ground: 'menu-ground', tool: 'menu-tool',
-		layout: 'btn-change-layout', instructions: 'btn-ddl-editor', description: 'tab-describe',
+		grab: 'btn-grab', layout: 'btn-change-layout', instructions: 'btn-ddl-editor', description: 'tab-describe',
 		'composition-form': 'btn-change-comp', 'sketch-grain': 'sketch', models: 'drawing-model'
 	};
 	const map = menu.slice(menu.indexOf('const ACTION_ICON = {'), menu.indexOf('} as const satisfies'));
@@ -203,8 +205,8 @@ test('all ten refine menu choices carry an icon decided by the WorkAction, with 
 		assert.ok(icon in INKU_ICON_SHAPES, `${icon} is in the table`);
 		assert.match(menu, new RegExp(`select\\('${action}', event\\)\\}><InkuIcon name=\\{ACTION_ICON\\['${action}'\\]\\} /><span class="work-action-label">\\{t\\(\\)\\.\\w+\\}</span>`), `${action} keeps its word beside the icon`);
 	}
-	assert.equal((menu.match(/role="menuitem"/g) ?? []).length, 14);
-	assert.equal((menu.match(/<InkuIcon name=\{ACTION_ICON\[/g) ?? []).length, 10);
+	assert.equal((menu.match(/role="menuitem"/g) ?? []).length, 15);
+	assert.equal((menu.match(/<InkuIcon name=\{ACTION_ICON\[/g) ?? []).length, 11);
 	// the LLM mark stays at the right edge; the word takes the room (flex: 1)
 	assert.match(menu, /\.work-action-label \{ flex: 1;/);
 });

@@ -60,8 +60,8 @@ test('every way the author opens another work asks first, and only the automatic
 	}).map(([, name]) => name).sort();
 	assert.deepEqual(asked, ['gotoHistoryLatestPage', 'gotoHistoryNewerPage', 'gotoHistoryOldestPage', 'gotoHistoryOlderPage', 'gotoLatest', 'gotoNext', 'gotoOldest', 'gotoPrev', 'jumpToHistoryPage', 'openLibraryWork', 'openLineageNode', 'openLineageNodeInCanvas', 'openStripWork'].sort());
 	const unasked = opening.map(([, name]) => name).filter((name) => !asked.includes(name)).sort();
-	// Sign-in, the child a run saved, the child a refinement saved, and a sign-in after an expiry.
-	assert.deepEqual(unasked, ['focusLatestRefinementChild', 'loadIteration', 'putPageWritingBack', 'showNewLineageChild']);
+	// Sign-in, the child a run saved, the child a refinement saved, a sign-in after an expiry, and the work kept from moved things.
+	assert.deepEqual(unasked, ['focusLatestRefinementChild', 'loadIteration', 'putPageWritingBack', 'showGrabbedWork', 'showNewLineageChild']);
 	// No component is handed the bare opener.
 	assert.doesNotMatch(PAGE, /=\{(?:\([^)]*\) => (?:void )?)?loadIteration(?:Item)?\b/);
 	assert.match(PAGE, /destination !== 'refine' && !\(await leaveWriting\(item\)\)/, 'refining keeps the boxes');
@@ -99,4 +99,20 @@ test('the runs the author starts ask first, and what shows by itself does not re
 	assert.match(PAGE, /if \(writingLostByShowing\(item\)\.length > 0\) work\.dropDisplayedWork\(\);\s*else loadIterationItem\(item\);/);
 	assert.match(PAGE, /function resumeBatchLatestFollow\(\): void \{\s*\/\/[^\n]*\s*if \(work\.unfinishedWriting\.includes\('instructions'\)\) return;/);
 	for (const call of ['authorDescription(sourceText', 'authorDdl(nextDdl, {\n\t\tsourceText', 'paintOne(sourceText']) assert.ok(PAGE.includes(`work.keepWriting(() => work.${call}`), call);
+});
+
+test('what was moved in the picture goes with the picture, and every way to lose it asks', () => {
+	const all = ['description', 'batch', 'title', 'moved'] as const;
+	assert.deepEqual(unfinishedWriting({ moved: { text: '2', settled: null } }), ['moved']);
+	assert.deepEqual(unfinishedWriting({ moved: { text: null, settled: null } }), []);
+	assert.deepEqual(writingLostByOpening(['moved'], { imageWork: false, batch: true }), ['moved']);
+	for (const tab of ['single', 'batch', 'folder', 'image'] as const) assert.ok(writingLostByNew(all, tab).includes('moved'), tab);
+	for (const run of ['draw', 'demo', 'batch', 'batch-again', 'folder', 'fork', 'new-instructions'] as const) assert.ok(writingLostByRun(all, run).includes('moved'), run);
+	assert.deepEqual(writingLostByRun(['description', 'instructions', 'moved'], 'draw'), ['moved'], 'drawing one work asks about the rest in its own way');
+	assert.equal(leaveWritingMessage(['moved'], ja), ja.grabLeaveMessage);
+	assert.equal(leaveWritingMessage(['description', 'moved'], ja).split('\n').length, 2);
+	// The windows that draw without touching the boxes, and refining from the library.
+	assert.equal((PAGE.match(/confirmFallbackRefine\(parent\)\) \|\| !\(await leaveMoved\(\)\)\) return false;/g) ?? []).length, 3);
+	assert.match(PAGE, /destination === 'refine' && !\(await leaveMoved\(\)\)/);
+	assert.match(PAGE, /movedWriting: \(\) => grab\.writing/);
 });

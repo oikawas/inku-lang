@@ -20,18 +20,18 @@ async function load(source: string) {
 }
 
 test('Escape on a confirmation leaves what lies behind it open and keeps the question for its own answer', async () => {
-	const { setup } = await load(`export function setup(initial) {
+	const { setup } = await load(`export function setup(initial, moving = false) {
 		globalThis.Element ??= class Element {};
 		let confirmAction = initial, saijikiOpen = true, userMenuOpen = true, catalogOpen = true;
 		const document = { querySelector: () => null };
 		const calls = [];
 		const session = { profileOpen: true, closeProfile: () => calls.push('profile') };
 		const settings = { opened: true, close: () => calls.push('settings') };
-		const historyManager = { open: true };
+		const historyManager = { open: true }, grab = { open: moving };
 		const cancelCatalogSelection = () => calls.push('catalog');
 		const shouldIgnoreCanvasShortcut = () => false, handleCanvasKeydown = () => calls.push('canvas');
 		${scriptFunction(PAGE, 'handleKeydown')}
-		return { press: () => handleKeydown({ key: 'Escape', target: null }), calls,
+		return { press: () => handleKeydown({ key: 'Escape', target: null, preventDefault: () => calls.push('taken') }), calls,
 			state: () => ({ confirmAction, saijikiOpen, userMenuOpen, library: historyManager.open }) };
 	}`);
 	const question = { run() {}, cancelRun() {} };
@@ -43,6 +43,9 @@ test('Escape on a confirmation leaves what lies behind it open and keeps the que
 	const none = setup(null);
 	none.press();
 	assert.deepEqual(none.calls, ['profile', 'settings', 'catalog', 'canvas'], 'with nothing asked, Escape closes them as before');
+	const moving = setup(null, true);
+	moving.press();
+	assert.equal(moving.calls[0], 'taken', 'a press that closed something here does not end the moving of things too');
 });
 
 test('a question that takes the place of another answers the first with a cancel', async () => {

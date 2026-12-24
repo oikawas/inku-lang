@@ -940,7 +940,7 @@
 				{listenControl}
 				leadingCornerControls={modeControl}
 				topRightControls={workActions}
-				savedWorkExport={currentHistoryId && !statusHistoryItem?.trashed ? {
+				savedWorkExport={currentHistoryId && !statusHistoryItem?.trashed && !grab.open ? {
 					scope: { kind: 'current', works: [{
 						id: currentHistoryId,
 						at: statusHistoryItem?.at ?? result?.history_at ?? 0,
@@ -984,7 +984,7 @@
 				{generationInfoOpen}
 				bind:generationInfoToggleEl
 				{exportCardOnly}
-				{cardExportBusy}
+				cardExportBusy={cardExportBusy || grab.open}
 				{currentHistoryId}
 				{isJapanese}
 				onToggleInstructionCaption={toggleInstructionCaption}
@@ -997,7 +997,7 @@
 				onToggleGenerationInfo={toggleGenerationInfo}
 				{onToggleSaijiki}
 				onDownloadCard={downloadCardFromCanvas}
-				{clipboardBusy}
+				clipboardBusy={clipboardBusy || grab.open}
 				{clipboardMessage}
 				onCopyToClipboard={copyToClipboardFromCanvas}
 				onOpenPresentation={() => (presentationMode = true)}

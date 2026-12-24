@@ -128,6 +128,12 @@ val InkuDarkColors = darkColorScheme(
     onBackground = InkOnSurface,
     onSurface = InkOnSurface,
     onSurfaceVariant = InkOnSurfaceMuted,
+    // Sheets, menus and dialogs; Material's own values are violet.
+    surfaceContainerLowest = InkSurface,
+    surfaceContainerLow = InkSurface,
+    surfaceContainer = InkSurface,
+    surfaceContainerHigh = InkSurface,
+    surfaceContainerHighest = InkSurfaceVariant,
 )
 
 val InkuLightColors = lightColorScheme(
@@ -142,6 +148,12 @@ val InkuLightColors = lightColorScheme(
     onBackground = InkLightOnSurface,
     onSurface = InkLightOnSurface,
     onSurfaceVariant = InkLightOnSurfaceMuted,
+    // Sheets, menus and dialogs; Material's own values are violet.
+    surfaceContainerLowest = InkLightSurface,
+    surfaceContainerLow = InkLightSurface,
+    surfaceContainer = InkLightSurface,
+    surfaceContainerHigh = InkLightSurface,
+    surfaceContainerHighest = InkLightSurfaceVariant,
 )
 
 /** Backward-compatible alias for the dark colour scheme. */

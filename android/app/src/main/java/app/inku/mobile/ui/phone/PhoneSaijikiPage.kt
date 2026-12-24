@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +83,7 @@ private fun Category(title: @Composable () -> Unit, words: List<DdlVocabularyTok
         MaterialTheme(typography = MaterialTheme.typography.copy(labelSmall = large)) {
             WrapRow(horizontal = PhoneReadingTokens.wordGap, vertical = PhoneReadingTokens.wordInset) {
                 words.forEach { token ->
-                    Box(Modifier.sizeIn(minWidth = PhoneReadingTokens.touch, minHeight = PhoneReadingTokens.touch),
+                    Box(Modifier.heightIn(min = PhoneReadingTokens.touch),
                         contentAlignment = Alignment.CenterStart) {
                         DdlVocabularyPill(token) { onOpen(token) }
                     }

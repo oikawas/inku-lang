@@ -91,6 +91,8 @@ def test_a_child_without_a_record_is_titled_from_the_ancestors_record(monkeypatc
         parent, child = _work(owner, UNTITLED), _work(owner, UNTITLED)
         # The ancestor keeps the record; the child names it as its inherited one (step 1d).
         read = db.get_items
+        # The ancestor is read without its picture.
+        monkeypatch.setattr(db, "get_items_without_svg", lambda user_id, ids: db.get_items(user_id, ids))
         monkeypatch.setattr(db, "get_items", lambda user_id, ids: [
             {**item, "composition_inherited": {"history_id": parent["id"]}} if item["id"] == child["id"] else item
             if item["id"] != parent["id"] else

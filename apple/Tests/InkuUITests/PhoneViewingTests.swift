@@ -22,38 +22,60 @@ import XCTest
         XCTAssertEqual(tall.pixelHeight, 820, accuracy: 0.0001)
     }
 
-    func testTimelinePagesKeepOpeningStarAndSearchFilter() async throws {
+    private func entry(_ series: String, _ workID: String? = nil) -> PhoneViewingOrder.Entry {
+        .init(series: series, workID: workID ?? series + "1")
+    }
+
+    func testPagesKeepTheOpeningStarAndGoSeriesBySeries() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("inku-view-filter-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let database = try InkuDatabase(url: root.appendingPathComponent("works.sqlite"))
-        for (index, input, starred) in [(1, "moon", true), (2, "moon", false), (3, "sun", true), (4, "moon", true)] {
+        for (index, series, starred) in [(1, 1, true), (2, 2, false), (3, 3, true), (4, 1, true)] {
             let id = "work-\(index)", node = "node-\(index)"
-            var work = SavedWork(id: id, at: Int64(index), input: input, score: "{}", svg: "<svg/>", lineageNodeID: node)
+            var work = SavedWork(id: id, at: Int64(index), input: "moon", score: "{}", svg: "<svg/>", lineageNodeID: node)
             work.starred = starred
-            try await database.save(work, node: LineageNode(id: node, historyID: id, at: Int64(index)))
+            try await database.save(work, node: LineageNode(id: node, historyID: id, at: Int64(index), rootNodeID: "node-\(series)"))
         }
-        var homeQuery = LibraryQuery(text: "moon", starred: true)
-        let reader = PhoneViewingPageReader(query: homeQuery)
-        homeQuery.starred = false
+        let reader = PhoneViewingPageReader(starred: true)
         let first = try await reader.page(database: database, offset: 0, limit: 1)
         let second = try await reader.page(database: database, offset: 1, limit: 1)
-        var order = PhoneViewingOrder(ids: first.items.map(\.id), currentID: "work-4")
-        order.append(second.items.map(\.id))
-        XCTAssertEqual(order.ids, ["work-4", "work-1"])
+        var order = PhoneViewingOrder(entries: first.entries, current: first.entries[0])
+        order.append(second.entries)
+        XCTAssertEqual(order.ids, ["work-4", "work-3"])
         XCTAssertEqual(first.total, 2)
     }
+
     func testSnapshotKeepsUnstarredWorkAndHandlesPagingDeletionAndNewWorks() {
-        var order = PhoneViewingOrder(ids: ["a", "b", "c", "b"], currentID: "b")
+        var order = PhoneViewingOrder(entries: [entry("a"), entry("b"), entry("c"), entry("b")], current: entry("b"))
         // A filtered library may now omit b; it must not rewrite the session's snapshot.
-        XCTAssertEqual(order.ids, ["a", "b", "c"])
-        order.move(1); XCTAssertEqual(order.currentID, "c")
-        order.append(["c", "d", "e"]); order.move(1); XCTAssertEqual(order.currentID, "d")
-        order.insertFirst("new", select: false); XCTAssertEqual(order.currentID, "d")
-        order.insertFirst("child", select: true); XCTAssertEqual(order.currentID, "child")
-        order.remove("child"); XCTAssertEqual(order.currentID, "new")
-        order.last(); order.remove("e"); XCTAssertEqual(order.currentID, "d")
+        XCTAssertEqual(order.ids, ["a1", "b1", "c1"])
+        order.move(1); XCTAssertEqual(order.currentID, "c1")
+        order.append([entry("c"), entry("d"), entry("e")]); order.move(1); XCTAssertEqual(order.currentID, "d1")
+        order.insertFirst(entry("new"), select: false); XCTAssertEqual(order.currentID, "d1")
+        order.insertFirst(entry("other"), select: true); XCTAssertEqual(order.currentID, "other1")
+        order.remove("other1"); XCTAssertEqual(order.currentID, "new1")
+        order.last(); order.remove("e1"); XCTAssertEqual(order.currentID, "d1")
         for id in order.ids { order.remove(id) }
         XCTAssertNil(order.currentID)
+    }
+
+    func testANewWorkOfASeriesTakesItsPlaceInsteadOfAddingOne() {
+        var order = PhoneViewingOrder(entries: [entry("a"), entry("b"), entry("c")], current: entry("b"))
+        order.insertFirst(entry("c", "c2"), select: false)
+        XCTAssertEqual(order.ids, ["a1", "b1", "c2"])
+        XCTAssertEqual(order.currentID, "b1")
+        order.insertFirst(entry("a", "a2"), select: true)
+        XCTAssertEqual(order.ids, ["a2", "b1", "c2"])
+        XCTAssertEqual(order.currentID, "a2")
+        order.insertFirst(entry("new"), select: false)
+        XCTAssertEqual(order.ids, ["new1", "a2", "b1", "c2"])
+    }
+
+    func testOpeningAtAnotherWorkOfASeriesKeepsItsPlace() {
+        var order = PhoneViewingOrder(entries: [entry("a"), entry("b", "b3"), entry("c")], current: entry("b", "b2"))
+        XCTAssertEqual(order.ids, ["a1", "b2", "c1"])
+        order.move(1); XCTAssertEqual(order.currentID, "c1")
+        order.move(-1); XCTAssertEqual(order.currentID, "b2")
     }
 
     func testBusyDrawingAllowsStarAndSavedCardWithoutChangingSelectedWork() async throws {
@@ -74,7 +96,7 @@ import XCTest
         let storedStarred = try await app.auxiliaryDatabase().work(id: work.id)
         let starredWork = try XCTUnwrap(storedStarred)
         XCTAssertTrue(starredWork.starred)
-        let viewingOrder = PhoneViewingOrder(ids: [work.id, "another"], currentID: work.id)
+        let viewingOrder = PhoneViewingOrder(entries: [entry("a", work.id), entry("another", "another")], current: entry("a", work.id))
         let latch = PhoneViewingLatch()
         let running = Task { await app.performComparison(status: "fixture") { _ in await latch.wait() } }
         defer { Task { await latch.release() } }

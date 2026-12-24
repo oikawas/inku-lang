@@ -149,13 +149,24 @@ public final class LibraryModel {
     /// the grid keeps the first work (Web `setPageSize`); the newer works before it are reached with ← newer. Filters
     /// start again at 0.
     public private(set) var startOffset = 0
-    /// The iPhone's library (author 2026-11-13, "写真アプリのように全件スクロール表示"): the timeline reads from the
-    /// newest on and `loadMore()` adds the next works as the scroll nears the end, instead of pages. A read again keeps
-    /// every work already listed. The lineage view still pages.
+    /// The iPhone's library: each lineage once (`InkuDatabase.librarySeries`), scrolled instead of paged. `loadMore()`
+    /// adds the next ones as the scroll nears the end, and a read again keeps every one already listed. Only
+    /// `starredOnly` narrows it; the saved grouping and layout are neither read nor changed.
     public var continuous = false {
         didSet { if continuous != oldValue { page = 0; startOffset = 0; scheduleRefresh(refreshLineage: false) } }
     }
-    /// How many timeline works the continuous listing reads: grows by `continuousChunk` with each `loadMore()`.
+    /// The series and its number of works by the id of the work `continuous` lists for it; empty in the paged listings.
+    public private(set) var seriesKeys: [String: String] = [:]
+    public private(set) var seriesCounts: [String: Int] = [:]
+    /// The listed series as the iPhone viewer's order.
+    var viewingEntries: [PhoneViewingOrder.Entry] {
+        workIDs.map { PhoneViewingOrder.Entry(series: seriesKeys[$0] ?? $0, workID: $0) }
+    }
+    /// The viewer's entry for any saved work, listed or not.
+    func viewingEntry(workID: String) async throws -> PhoneViewingOrder.Entry {
+        PhoneViewingOrder.Entry(series: try await database?.seriesKey(workID: workID) ?? workID, workID: workID)
+    }
+    /// How many series the continuous listing reads: grows by `continuousChunk` with each `loadMore()`.
     public private(set) var continuousLimit = LibraryModel.continuousChunk
     public static let continuousChunk = 120
     @ObservationIgnored private var loadingMore = false
@@ -293,6 +304,8 @@ public final class LibraryModel {
         timelinePlace = nil
         modelCountsVersion = nil
         works.removeAll()
+        seriesKeys.removeAll()
+        seriesCounts.removeAll()
         pageGenerations = nil
         annotations.removeAll()
         svgSizes.removeAll()
@@ -328,7 +341,7 @@ public final class LibraryModel {
     public var shownTo: Int { min(total, startOffset + (page + 1) * pageSize) }
     /// ← newer and Latest: an earlier page, or newer works before the kept first work.
     public var hasNewer: Bool { page > 0 || startOffset > 0 }
-    public var isGrouped: Bool { grouping != .timeline }
+    public var isGrouped: Bool { !continuous && grouping != .timeline }
     public var filter: LibraryQuery {
         LibraryQuery(text: query, trashed: isTrash, starred: starredOnly,
                      forRevision: revisionOnly, order: order, canvasSearch: canvasSearch, modelFilter: modelFilter?.filter)
@@ -365,6 +378,8 @@ public final class LibraryModel {
     /// starts again at its first group, or at the opened work's lineage while that focus stands, and the timeline
     /// keeps its own place (grid and list share it), as the Web manager's page is apart from the lineage list's.
     private func changedPresentation(wasGrouped: Bool) {
+        // The series listing has one presentation.
+        guard !continuous else { return }
         if isGrouped {
             if !wasGrouped { timelinePlace = LibraryTimelinePlace(page: page, startOffset: startOffset, pageSize: pageSize) }
             page = 0; startOffset = 0
@@ -478,6 +493,12 @@ public final class LibraryModel {
     /// at its lineage. The trash view, a work the filter leaves out and no work leave the page where it was. The open
     /// reads the page again, as the Web does on every opening.
     public func open(at workID: String?) async {
+        if continuous {
+            let lineage = pendingLineageRefresh
+            cancelScheduledRefresh()
+            await refresh(refreshLineage: lineage)
+            return
+        }
         guard let workID, !isTrash, let database else { return }
         let token = UUID()
         positioning = token
@@ -499,9 +520,6 @@ public final class LibraryModel {
             focusLineageRootID = nil
             if isGrouped {
                 timelinePlace = LibraryTimelinePlace(page: 0, startOffset: position, pageSize: timelinePlace?.pageSize)
-            } else if continuous {
-                // The continuous listing reads down to the work (and a little past it); the view scrolls to it.
-                continuousLimit = max(continuousLimit, position + 1 + Self.continuousChunk / 4)
             } else {
                 page = 0
                 startOffset = position
@@ -513,22 +531,23 @@ public final class LibraryModel {
         await refresh(refreshLineage: lineage)
     }
 
-    /// The continuous listing's next works, read when the scroll nears the end. A read again or a change of the
+    /// The continuous listing's next series, read when the scroll nears the end. A read again or a change of the
     /// filters meanwhile wins: what this read brings is dropped.
     public func loadMore() async {
-        guard continuous, !isGrouped, !loading, !loadingMore, works.count < total, let database else { return }
+        guard continuous, !loading, !loadingMore, works.count < total, let database else { return }
         loadingMore = true
         defer { loadingMore = false }
-        let token = refreshToken, offset = works.count, query = filter
+        let token = refreshToken, offset = works.count
         do {
-            let result = try await database.libraryPage(query: query, limit: Self.continuousChunk, offset: offset,
-                                                         includeSVG: includeListSVG)
+            let result = try await database.librarySeries(starred: starredOnly, limit: Self.continuousChunk, offset: offset)
+            let items = result.series.map(\.item)
             guard refreshToken == token, works.count == offset, !Task.isCancelled else { return }
-            let listed = try await database.lineageGenerations(nodeIDs: result.items.compactMap { $0.work.lineageNodeID })
-            await pageCompanions?(result.items.map(\.id))
+            let listed = try await database.lineageGenerations(nodeIDs: items.compactMap { $0.work.lineageNodeID })
+            await pageCompanions?(items.map(\.id))
             guard refreshToken == token, works.count == offset, !Task.isCancelled else { return }
-            works += result.items.map(\.work)
-            for item in result.items { annotations[item.id] = item.annotation; svgSizes[item.id] = item.svgBytes }
+            for series in result.series { seriesKeys[series.item.id] = series.key; seriesCounts[series.item.id] = series.workCount }
+            works += items.map(\.work)
+            for item in items { annotations[item.id] = item.annotation; svgSizes[item.id] = item.svgBytes }
             generations.merge(listed) { $1 }
             total = result.total
             continuousLimit = max(continuousLimit, works.count)
@@ -560,18 +579,20 @@ public final class LibraryModel {
         refreshToken = token
         let requestedFilter = filter
         let requestedGrouping = isGrouped
+        let requestedSeries = continuous
+        let requestedStarred = starredOnly
         let requestedMinimum = layout == .grid ? 2 : 1
-        let continuousTimeline = continuous && !requestedGrouping
-        let requestedSize = continuousTimeline ? continuousLimit : pageSize
-        let requestedOffset = continuousTimeline ? 0 : startOffset + page * pageSize
+        let requestedSize = requestedSeries ? continuousLimit : pageSize
+        let requestedOffset = requestedSeries ? 0 : startOffset + page * pageSize
         pageGenerations = nil
         loading = true
         // An unchanged write still redraws every view that reads the error.
         if errorText != nil { errorText = nil }
         do {
             let count = try await database.trashCount()
-            await loadModelCounts()
-            if grouping == .description {
+            // The series listing has no model filter to count for.
+            if !requestedSeries { await loadModelCounts() }
+            if requestedGrouping, grouping == .description {
                 let host = PipelineHost(database: database)
                 let anchor = focusRequest.flatMap { $0.visit == groupAnchorVisit ? nil : $0 }
                 let include = anchor?.workID ?? lineageIncludeID
@@ -709,24 +730,34 @@ public final class LibraryModel {
                 self.annotations = annotations; svgSizes = sizes
                 generations.merge(listed) { $1 }
             } else {
-                let result = try await database.libraryPage(query: requestedFilter, limit: requestedSize,
-                                                             offset: requestedOffset, includeSVG: includeListSVG)
+                let items: [InkuPersistence.LibraryItem], listedTotal: Int
+                var series: [LibrarySeries] = []
+                if requestedSeries {
+                    let result = try await database.librarySeries(starred: requestedStarred, limit: requestedSize)
+                    series = result.series; items = series.map(\.item); listedTotal = result.total
+                } else {
+                    let result = try await database.libraryPage(query: requestedFilter, limit: requestedSize,
+                                                                 offset: requestedOffset, includeSVG: includeListSVG)
+                    items = result.items; listedTotal = result.total
+                }
                 guard refreshToken == token, !Task.isCancelled else { return }
-                let listed = try await database.lineageGenerations(nodeIDs: result.items.compactMap { $0.work.lineageNodeID })
+                let listed = try await database.lineageGenerations(nodeIDs: items.compactMap { $0.work.lineageNodeID })
                 guard refreshToken == token, !Task.isCancelled else { return }
-                await pageCompanions?(result.items.map(\.id))
+                await pageCompanions?(items.map(\.id))
                 guard refreshToken == token, !Task.isCancelled else { return }
-                groups = []; total = result.total
+                groups = []; total = listedTotal
                 groupMembers = [:]; groupMemberTotals = [:]
-                works = result.items.map(\.work)
-                annotations = Dictionary(uniqueKeysWithValues: result.items.map { ($0.id, $0.annotation) })
-                svgSizes = Dictionary(uniqueKeysWithValues: result.items.map { ($0.id, $0.svgBytes) })
+                seriesKeys = Dictionary(uniqueKeysWithValues: series.map { ($0.item.id, $0.key) })
+                seriesCounts = Dictionary(uniqueKeysWithValues: series.map { ($0.item.id, $0.workCount) })
+                works = items.map(\.work)
+                annotations = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.annotation) })
+                svgSizes = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.svgBytes) })
                 generations.merge(listed) { $1 }
                 pageGenerations = listed
             }
             trashTotal = count
             loading = false
-            if continuousTimeline {
+            if requestedSeries {
                 if refreshLineage, lineageFocusID != nil { await reloadLineage() }
                 return
             }

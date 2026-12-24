@@ -132,6 +132,27 @@ public struct LibraryGroupPage: Sendable, Equatable {
     public let anchorRootNodeID: String?
 }
 
+/// A lineage as one entry of the iPhone's library: the work it shows and how many works it holds outside the trash.
+public struct LibrarySeries: Sendable, Equatable, Identifiable {
+    /// The root node, the node of a work whose root is unrecorded, or the id of a work without a node.
+    public let key: String
+    public internal(set) var item: LibraryItem
+    public let workCount: Int
+    public var id: String { key }
+}
+
+public struct LibrarySeriesPage: Sendable, Equatable {
+    public let series: [LibrarySeries]
+    public let total: Int
+}
+
+/// A work of a series and the edge from its parent; nil for the first work and for a work without a node.
+public struct LibrarySeriesWork: Sendable, Equatable, Identifiable {
+    public internal(set) var item: LibraryItem
+    public let edge: LineageEdge?
+    public var id: String { item.id }
+}
+
 /// A lineage's place in the grouped library listing (Server `lineage_group_position`).
 public struct LibraryGroupPosition: Sendable, Equatable {
     public let index: Int

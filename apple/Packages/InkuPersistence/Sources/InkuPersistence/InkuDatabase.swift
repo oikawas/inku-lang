@@ -613,6 +613,94 @@ public actor InkuDatabase {
         }
     }
 
+    /// The iPhone's library: each lineage once, by its newest work, newest lineage first, without SVG. `starred` keeps
+    /// the lineages with a starred work and shows the newest starred one; the count and the place stay the whole
+    /// lineage's. The trash is left out. The places are decided on narrow rows; only the page's works are read.
+    public func librarySeries(starred: Bool = false, limit: Int, offset: Int = 0) throws -> LibrarySeriesPage {
+        // The listing reads again everything it has shown, which can pass `validatePage`'s 1000.
+        guard limit >= 1, offset >= 0 else { throw PersistenceError.invalidRecord("invalid page") }
+        return try queue.read { db in
+            let visible = "h.history_visibility = 'normal' AND h.trashed = 0"
+            let rows = try Row.fetchAll(db, sql: """
+                WITH members AS (
+                    SELECT h.id, h.at, h.starred, \(Self.seriesKeySQL) AS series
+                    FROM history h LEFT JOIN lineage_nodes n ON n.id = h.lineage_node_id WHERE \(visible)
+                ), ranked AS (
+                    SELECT id, series, starred, count(*) OVER (PARTITION BY series) AS works,
+                           max(at) OVER (PARTITION BY series) AS latest,
+                           row_number() OVER (PARTITION BY series ORDER BY \(starred ? "starred DESC, " : "")at DESC, id ASC) AS place
+                    FROM members
+                ), page AS (
+                    SELECT id, series, works, latest, count(*) OVER () AS total FROM ranked
+                    WHERE place = 1\(starred ? " AND starred = 1" : "")
+                    ORDER BY latest DESC, series ASC LIMIT ? OFFSET ?
+                )
+                SELECT \(Self.libraryProjection(includeSVG: false)), a.note AS library_note,
+                       coalesce(a.for_revision, 0) AS library_revision,
+                       page.series AS series_key, page.works AS series_works, page.total AS series_total
+                FROM page CROSS JOIN history h ON h.id = page.id LEFT JOIN library_annotations a ON a.history_id = h.id
+                ORDER BY page.latest DESC, page.series ASC
+                """, arguments: [limit, offset])
+            let items = try Self.libraryItems(rows, in: db)
+            let total: Int
+            if let first = rows.first { total = first["series_total"] }
+            else if offset == 0 { total = 0 }
+            else {
+                total = try Int.fetchOne(db, sql: """
+                    SELECT count(DISTINCT \(Self.seriesKeySQL)) \(Self.libraryJoin)
+                    WHERE \(visible)\(starred ? " AND h.starred = 1" : "")
+                    """) ?? 0
+            }
+            return LibrarySeriesPage(series: zip(rows, items).map { row, item in
+                LibrarySeries(key: row["series_key"], item: item, workCount: row["series_works"])
+            }, total: total)
+        }
+    }
+
+    /// Every work of a series outside the trash, without SVG: the first work, then oldest first.
+    public func seriesWorks(key: String) throws -> [LibrarySeriesWork] {
+        try queue.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT \(Self.libraryProjection(includeSVG: false)), a.note AS library_note,
+                       coalesce(a.for_revision, 0) AS library_revision
+                \(Self.libraryJoin) WHERE \(Self.seriesMemberSQL) ORDER BY \(Self.seriesOrderSQL)
+                """, arguments: ["key": key])
+            let items = try Self.libraryItems(rows, in: db)
+            let nodeIDs = String(decoding: try JSONEncoder().encode(items.compactMap(\.work.lineageNodeID)), as: UTF8.self)
+            let edges = try LineageEdge.fetchAll(db, sql: """
+                SELECT * FROM lineage_edges WHERE child_node_id IN (SELECT value FROM json_each(?))
+                """, arguments: [nodeIDs])
+            let edgeOf = Dictionary(uniqueKeysWithValues: edges.map { ($0.childNodeID, $0) })
+            return items.map { LibrarySeriesWork(item: $0, edge: $0.work.lineageNodeID.flatMap { edgeOf[$0] }) }
+        }
+    }
+
+    /// The ids of `seriesWorks`, in its order.
+    public func seriesWorkIDs(key: String) throws -> [String] {
+        try queue.read { db in
+            try String.fetchAll(db, sql: """
+                SELECT h.id \(Self.libraryJoin) WHERE \(Self.seriesMemberSQL) ORDER BY \(Self.seriesOrderSQL)
+                """, arguments: ["key": key])
+        }
+    }
+
+    /// The series a work belongs to, in the trash too; nil when no such work exists.
+    public func seriesKey(workID: String) throws -> String? {
+        try queue.read { db in
+            try String.fetchOne(db, sql: "SELECT \(Self.seriesKeySQL) \(Self.libraryJoin) WHERE h.id = ?", arguments: [workID])
+        }
+    }
+
+    private static let seriesKeySQL = "coalesce(n.root_node_id, n.id, h.id)"
+    /// `seriesKeySQL = :key` for the works outside the trash, by the indexed node ids instead of every work.
+    private static let seriesMemberSQL = """
+        h.history_visibility = 'normal' AND h.trashed = 0 AND (
+            h.lineage_node_id IN (SELECT id FROM lineage_nodes
+                                  WHERE root_node_id = :key OR (root_node_id IS NULL AND id = :key))
+            OR (h.id = :key AND n.id IS NULL))
+        """
+    private static let seriesOrderSQL = "h.lineage_node_id IS :key DESC, h.at ASC, h.id ASC"
+
     private static func groupRoot(of id: String, filter: (sql: String, arguments: StatementArguments),
                                   in db: Database) throws -> String? {
         try String.fetchOne(db, sql: """
@@ -774,6 +862,17 @@ public actor InkuDatabase {
                 count += db.changesCount
             }
             return count
+        }
+        libraryWriteGeneration &+= 1
+        return count
+    }
+
+    /// Brings back every work `trashCount` counts.
+    @discardableResult
+    public func restoreAllTrashed() throws -> Int {
+        let count = try queue.write { db in
+            try db.execute(sql: "UPDATE history SET trashed = 0 WHERE trashed = 1 AND history_visibility = 'normal'")
+            return db.changesCount
         }
         libraryWriteGeneration &+= 1
         return count

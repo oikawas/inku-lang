@@ -102,7 +102,7 @@ struct LibraryView: View {
     @State private var phoneScrolledVisit: Int?
     @State private var phoneGroupLoadingVisit: Int?
     @State private var phoneOrder: PhoneViewingOrder?
-    @State private var phoneOrderQuery: LibraryQuery?
+    @State private var phoneOrderReader: PhoneViewingPageReader?
     @State private var phoneOrderOffset = 0
     @State private var phoneOrderTotal = 0
     @State private var phoneShareInProgress = false
@@ -119,20 +119,7 @@ struct LibraryView: View {
             || library.starredOnly || library.revisionOnly || library.modelFilter != nil
     }
     private var visibleIDs: [String] {
-        if phoneLayout && library.grouping == .description {
-            return library.groups.flatMap {
-                DescriptionLibraryGroup.orderedIDs(members: library.groupMembers[$0.id] ?? [], records: library.descriptionCompositions,
-                                                   order: library.descriptionOrder)
-            }
-        }
-        if phoneLayout && library.grouping == .lineage {
-            return library.groups.flatMap { group in
-                let members = library.groupMembers[group.id]?.map(\.id) ?? []
-                if library.layout != .list { return members }
-                return [group.representative.id] + (library.expandedGroups.contains(group.id) ? members : [])
-            }
-        }
-        return library.isGrouped
+        library.isGrouped
             ? library.groups.flatMap { library.groupMembers[$0.id]?.map(\.id) ?? [$0.representative.id] }
             : library.workIDs
     }
@@ -180,7 +167,7 @@ struct LibraryView: View {
         }
         .task(id: visibleIDs) { await model.loadWorkActionStates(workIDs: visibleIDs) }
         .onAppear { applyGroupedPageSize() }
-        // The iPhone's timeline scrolls through every work; the iPad and the Mac keep their pages.
+        // The iPhone's library scrolls through every series; the iPad and the Mac keep their pages.
         .onChange(of: phoneLayout, initial: true) { _, phone in library.continuous = phone }
         .onChange(of: library.isGrouped) { _, _ in applyGroupedPageSize() }
         .onChange(of: phoneScrollAtTop) { _, atTop in
@@ -188,7 +175,10 @@ struct LibraryView: View {
         }
         .onChange(of: phoneSavedWork?.id) { _, _ in
             guard phoneLayout, preview.work != nil, let work = phoneSavedWork else { return }
-            phoneOrder?.insertFirst(work.id, select: false)
+            Task {
+                guard let entry = try? await library.viewingEntry(workID: work.id) else { return }
+                phoneOrder?.insertFirst(entry, select: false)
+            }
         }
         .onChange(of: model.phoneWorkToView, initial: true) { _, id in
             guard phoneLayout, let id else { return }
@@ -201,8 +191,11 @@ struct LibraryView: View {
         }
         .onChange(of: phoneRefinementResult?.id) { _, _ in
             guard phoneLayout, preview.work != nil, let work = phoneRefinementResult else { return }
-            phoneOrder?.insertFirst(work.id, select: true)
-            preview.show(work)
+            Task {
+                guard let entry = try? await library.viewingEntry(workID: work.id), preview.work != nil else { return }
+                phoneOrder?.insertFirst(entry, select: true)
+                preview.show(work)
+            }
         }
         .sheet(isPresented: Binding(get: { phoneInstructionsWork != nil }, set: { if !$0 { phoneInstructionsWork = nil } })) {
             if let work = phoneInstructionsWork {
@@ -312,11 +305,11 @@ struct LibraryView: View {
                 preview.close()
             }, onPrevious: {
                 if preview.work != nil { closePhoneDrawingWait() }
-                else if let id = visibleIDs.first {
+                else if let entry = library.viewingEntries.first {
                     Task {
-                        guard let work = try? await library.fullWork(id: id), wait.visible else { return }
-                        phoneOrder = PhoneViewingOrder(ids: visibleIDs, currentID: id)
-                        phoneOrderQuery = nil
+                        guard let work = try? await library.fullWork(id: entry.workID), wait.visible else { return }
+                        phoneOrder = PhoneViewingOrder(entries: library.viewingEntries, current: entry)
+                        phoneOrderReader = nil
                         preview.show(work)
                         closePhoneDrawingWait()
                     }
@@ -332,9 +325,11 @@ struct LibraryView: View {
             }, onFinish: { work, controls, picture in
                 guard wait.visible else { return }
                 phonePictureHandoff = (work.id, picture)
-                showPhoneDrawing(work, controls: controls)
-                wait.visible = false
-                PhoneDrawingNotice.finishPicture()
+                Task {
+                    await showPhoneDrawing(work, controls: controls)
+                    wait.visible = false
+                    PhoneDrawingNotice.finishPicture()
+                }
             })
         } else {
             phoneViewer
@@ -348,18 +343,19 @@ struct LibraryView: View {
                 if model.phoneWorkToView == id { model.phoneWorkToView = nil }
                 return
             }
-            showPhoneDrawing(work, controls: true)
+            await showPhoneDrawing(work, controls: true)
             if model.phoneWorkToView == id { model.phoneWorkToView = nil }
         }
     }
 
-    private func showPhoneDrawing(_ work: SavedWork, controls: Bool) {
+    private func showPhoneDrawing(_ work: SavedWork, controls: Bool) async {
+        let entry = (try? await library.viewingEntry(workID: work.id)) ?? .init(series: work.id, workID: work.id)
         phoneViewerControls = controls
         if phoneOrder == nil || preview.work == nil {
-            phoneOrder = PhoneViewingOrder(ids: visibleIDs, currentID: work.id)
-            phoneOrderQuery = nil
+            phoneOrder = PhoneViewingOrder(entries: library.viewingEntries, current: entry)
+            phoneOrderReader = nil
         }
-        phoneOrder?.insertFirst(work.id, select: true)
+        phoneOrder?.insertFirst(entry, select: true)
         preview.show(work)
         model.updatePhoneCompletion(.opened(work.id))
     }
@@ -371,11 +367,6 @@ struct LibraryView: View {
                 Text(display.localized("キャンセル")).frame(minWidth: 44, minHeight: 44)
             }
         }.padding(8)
-    }
-
-    private func showPhoneSearch() {
-        guard phoneLayout, !phoneSearchVisible else { return }
-        withAnimation { phoneSearchVisible = true }
     }
 
     private var phoneHeader: some View {
@@ -429,10 +420,9 @@ struct LibraryView: View {
                 }
                 LibraryLoadingIndicator(library: library)
                 if !vertical { Spacer(minLength: 0) }
-                // 2026-12-09 A1: filter, New, the library's actions and the settings at the right end, also when the
+                // 2026-12-09 A1: New, the library's actions and the settings at the right end, also when the
                 // header stacks for large text.
                 HStack(spacing: 0) {
-                    phoneFilterMenu
                     Button(action: onPhoneNewWork) { InkuIcon(name: .btnNew).frame(width: 44, height: 44) }
                         .accessibilityLabel(display.webCopy("clearInputBtn", "新規作成"))
                         .disabled(!phoneNewWorkEnabled)
@@ -444,47 +434,10 @@ struct LibraryView: View {
         }
     }
 
-    /// The header's filter button (2026-12-09 A1): what narrows or orders the listing. Filled while the revision
-    /// marks or a model narrow it (`LibraryModel.filterMenuNarrows`).
-    private var phoneFilterMenu: some View {
-        @Bindable var library = library
-        return Menu {
-            Section(countText) {
-                Toggle(isOn: $library.revisionOnly) { InkuMenuIcon.label(display.webCopy("historyForRevisionOnly", "推敲マークのみ"), .btnRefine) }
-                // I-773: the model filter, a picker of its own in this menu (the author, 12-08).
-                LibraryModelFilterPicker(library: library, display: display, displayName: naming.displayName).pickerStyle(.menu)
-            }
-            Picker(display.localized("順序"), selection: $library.order) {
-                Text(display.localized("新しい順")).tag(LibraryOrder.newest)
-                Text(display.localized("古い順")).tag(LibraryOrder.oldest)
-            }
-            Picker(display.webCopy("historyGrouping", "まとめ方"), selection: $library.grouping) {
-                Text(display.webCopy("historyChronologicalMode", "時系列")).tag(LibraryModel.Grouping.timeline)
-                Text(display.webCopy("historyLineageMode", "系譜ごと")).tag(LibraryModel.Grouping.lineage)
-                Text(display.webCopy("historyDescriptionMode", "記述ごと")).tag(LibraryModel.Grouping.description)
-            }
-            if library.grouping == .description {
-                Picker(display.webCopy("historyDescriptionOrder", "並べ方"), selection: $library.descriptionOrder) {
-                    Text(display.webCopy("historyOrderComposition", "構図")).tag(DescriptionOrder.composition)
-                    Text(display.webCopy("historyOrderModel", "モデル")).tag(DescriptionOrder.model)
-                    Text(display.webCopy("historyOrderChronological", "時系列")).tag(DescriptionOrder.chronological)
-                }
-            }
-            Picker(display.webCopy("historyDisplayFormat", "表示形式"), selection: $library.layout) {
-                Text(display.webCopy("historyThumbsTab", "サムネイル")).tag(LibraryLayout.grid)
-                Text(display.webCopy("historyListTab", "リスト")).tag(LibraryLayout.list)
-            }
-        } label: {
-            InkuIcon(name: library.filterMenuNarrows ? .btnFilterActive : .btnFilter).frame(width: 44, height: 44)
-        }
-        .accessibilityLabel(display.webCopy("historyFilterLabel", "絞り込み"))
-    }
-
-    /// The header's "…" (2026-12-09 A1): the library's own actions, the filters having moved to `phoneFilterMenu`.
+    /// The header's "…" (2026-12-09 A1): the library's own actions.
     private var phoneActionsMenu: some View {
         Menu {
             Button(display.localized("選択")) { phoneSelecting = true }
-            Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash = true; phoneSelecting = false }
             Button(display.label("作品パックを取り込む", "Import work pack"), inkuIcon: .libImportPack, action: onImportWorkPack)
             Button(display.localized("更新")) { Task { await library.refresh() } }
         } label: { InkuIcon(name: .btnMore).frame(width: 44, height: 44) }
@@ -854,6 +807,8 @@ struct LibraryView: View {
             }
         } else if library.total == 0 {
             emptyLibrary
+        } else if phoneLayout {
+            phoneGrid
         } else if library.grouping == .description {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -869,7 +824,7 @@ struct LibraryView: View {
                         }
                     }.padding(12)
                 }
-                .phoneLibraryScrollTracking(enabled: phoneLayout, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
+                .phoneLibraryScrollTracking(enabled: phoneLayout, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: {})
                 .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
                 .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToGroupedWork(proxy) }
                 .onChange(of: phoneGroupedWorkIDs, initial: true) { _, _ in scrollPhoneToGroupedWork(proxy) }
@@ -877,10 +832,7 @@ struct LibraryView: View {
         } else if library.isGrouped {
             lineageList
         } else if library.layout == .list {
-            // A table on the iPhone's width shows its first column only (the check, screen check 2026-11-13).
-            if phoneLayout { phoneList } else { alignedList }
-        } else if phoneLayout {
-            phoneGrid
+            alignedList
         } else {
             thumbGrid
         }
@@ -888,8 +840,8 @@ struct LibraryView: View {
 
     // MARK: iPhone (2026-11-13, "写真アプリのように全件スクロール表示")
 
-    /// Square tiles, three to a row with 2pt between, newest first; the whole timeline scrolls and the next works are
-    /// read as the end comes near (`LibraryModel.continuous`). A tap opens the work's page, or in selecting toggles
+    /// Square tiles, three to a row with 2pt between, the newest series first; the whole library scrolls and the next
+    /// series are read as the end comes near (`LibraryModel.continuous`). A tap opens the work's page, or in selecting toggles
     /// its selection; a long press gives the card's menu.
     private var phoneGrid: some View {
         ScrollViewReader { proxy in
@@ -903,7 +855,7 @@ struct LibraryView: View {
                     } footer: { moreWorksFooter }
                 }
             }
-            .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
+            .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: {})
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
             .onChange(of: library.workIDsRevision, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
@@ -925,7 +877,7 @@ struct LibraryView: View {
                     } footer: { moreWorksFooter }
                 }
             }
-            .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
+            .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: {})
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
             .onChange(of: library.workIDsRevision, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
@@ -1228,12 +1180,11 @@ struct LibraryView: View {
     }
 
     private var emptyLibrary: some View {
-        let emptyLineage = phoneLayout && !hasFilters && !library.isTrash && library.grouping == .lineage && library.layout == .grid
-        return ContentUnavailableView {
-            Label(emptyLineage ? display.label("表示できる系譜がありません", "No lineages to show") : display.localized(hasFilters ? "一致する作品がありません" : library.isTrash ? "ごみ箱は空です" : "ライブラリに作品がありません"),
+        ContentUnavailableView {
+            Label(display.localized(hasFilters ? "一致する作品がありません" : library.isTrash ? "ごみ箱は空です" : "ライブラリに作品がありません"),
                   systemImage: library.isTrash ? "trash" : "square.grid.2x2")
         } description: {
-            Text(emptyLineage ? display.label("派生のある系譜はまだありません。", "There are no lineages with derived works yet.") : phoneLayout && !hasFilters && !library.isTrash
+            Text(phoneLayout && !hasFilters && !library.isTrash
                  ? display.label("下の欄から、最初の作品を描けます。", "Paint your first work from the box below.")
                  : display.localized(hasFilters ? "検索や印の条件を変えてください。" : library.isTrash
                                          ? "ごみ箱へ移した作品をここから戻せます。" : "制作画面で保存した作品がここに表示されます。"))
@@ -1262,7 +1213,7 @@ struct LibraryView: View {
                 }
                 .padding(.top, 10).padding(.horizontal, 12).padding(.bottom, 16)
             }
-            .phoneLibraryScrollTracking(enabled: phoneLayout, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
+            .phoneLibraryScrollTracking(enabled: phoneLayout, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: {})
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToGroupedWork(proxy) }
             .onChange(of: phoneGroupedWorkIDs, initial: true) { _, _ in scrollPhoneToGroupedWork(proxy) }
@@ -1444,18 +1395,13 @@ struct LibraryView: View {
         guard !model.isBrowsingLocked else { return }
         guard phoneLayout else { preview.show(work); return }
         phoneViewerControls = true
-        let ids = visibleIDs
-        // The continuous timeline's works are the query's first works in its order, so the viewer opens on them at
-        // once and reads the rest from there as it is sent past the last (`movePhoneViewer`), instead of reading up
-        // to 1000 ids before it opens (step 1a, A9).
-        if library.continuous && !library.isGrouped {
-            phoneOrderQuery = library.filter
-            phoneOrderOffset = ids.count
-            phoneOrderTotal = library.total
-        } else {
-            phoneOrderQuery = nil
-        }
-        phoneOrder = PhoneViewingOrder(ids: ids, currentID: work.id)
+        // The viewer opens on the listed series at once and reads the rest from there as it is sent past the last
+        // (`movePhoneViewer`; step 1a, A9).
+        let entries = library.viewingEntries
+        phoneOrderReader = PhoneViewingPageReader(starred: library.starredOnly)
+        phoneOrderOffset = entries.count
+        phoneOrderTotal = library.total
+        phoneOrder = PhoneViewingOrder(entries: entries, current: .init(series: library.seriesKeys[work.id] ?? work.id, workID: work.id))
         preview.show(work)
     }
 
@@ -1586,18 +1532,20 @@ struct LibraryView: View {
     private func movePhoneViewer(_ delta: Int) {
         Task { @MainActor in
             guard var order = phoneOrder, let current = order.currentID else { return }
+            // The work on screen; a work saved meanwhile in its series may have taken its place in the order.
+            let shown = preview.work?.id
             if delta < 0, order.ids.first == current, let wait = model.phoneDrawingWait, wait.running {
                 wait.visible = true
                 return
             }
-            if delta > 0, order.ids.last == current, let query = phoneOrderQuery, phoneOrderOffset < phoneOrderTotal {
+            if delta > 0, order.ids.last == current, let reader = phoneOrderReader, phoneOrderOffset < phoneOrderTotal {
                 do {
-                    let page = try await PhoneViewingPageReader(query: query).page(database: model.auxiliaryDatabase(), offset: phoneOrderOffset, limit: LibraryModel.continuousChunk)
-                    guard preview.work?.id == current, phoneOrderQuery == query else { return }
-                    phoneOrderOffset += page.items.count; phoneOrderTotal = page.total
-                    order.append(page.items.map(\.id))
+                    let page = try await reader.page(database: model.auxiliaryDatabase(), offset: phoneOrderOffset, limit: LibraryModel.continuousChunk)
+                    guard preview.work?.id == shown, phoneOrderReader == reader else { return }
+                    phoneOrderOffset += page.entries.count; phoneOrderTotal = page.total
+                    order.append(page.entries)
                 } catch { model.errorText = error.localizedDescription; return }
-                guard preview.work?.id == current else { return }
+                guard preview.work?.id == shown else { return }
             }
             order.move(delta)
             phoneOrder = order
@@ -1608,13 +1556,13 @@ struct LibraryView: View {
     private func movePhoneViewerToBoundary(first: Bool) {
         Task { @MainActor in
             guard var order = phoneOrder else { return }
-            if !first, let query = phoneOrderQuery {
+            if !first, let reader = phoneOrderReader {
                 while phoneOrderOffset < phoneOrderTotal {
                     do {
-                        let page = try await PhoneViewingPageReader(query: query).page(database: model.auxiliaryDatabase(), offset: phoneOrderOffset, limit: LibraryModel.continuousChunk)
-                        guard preview.work != nil, phoneOrderQuery == query, !page.items.isEmpty else { break }
-                        phoneOrderOffset += page.items.count; phoneOrderTotal = page.total
-                        order.append(page.items.map(\.id))
+                        let page = try await reader.page(database: model.auxiliaryDatabase(), offset: phoneOrderOffset, limit: LibraryModel.continuousChunk)
+                        guard preview.work != nil, phoneOrderReader == reader, !page.entries.isEmpty else { break }
+                        phoneOrderOffset += page.entries.count; phoneOrderTotal = page.total
+                        order.append(page.entries)
                     } catch { model.errorText = error.localizedDescription; return }
                 }
             }

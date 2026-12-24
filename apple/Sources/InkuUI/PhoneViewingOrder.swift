@@ -9,46 +9,62 @@ final class PhoneViewingEvents {
     var refinementWork: SavedWork?
 }
 
-/// A viewing session keeps its opening order even when the library filter changes underneath it.
+/// A viewing session keeps its opening order even when the library filter changes underneath it. It goes from series
+/// to series; each shows one work.
 struct PhoneViewingOrder: Equatable {
-    private(set) var ids: [String]
-    private(set) var currentID: String?
-
-    init(ids: [String], currentID: String) {
-        var seen = Set<String>()
-        self.ids = ids.filter { seen.insert($0).inserted }
-        if !seen.contains(currentID) { self.ids.append(currentID) }
-        self.currentID = currentID
+    struct Entry: Equatable {
+        let series: String
+        var workID: String
     }
+
+    private(set) var entries: [Entry]
+    private var currentSeries: String?
+
+    /// `current` may show another work of its series than the listing does.
+    init(entries: [Entry], current: Entry) {
+        var seen = Set<String>()
+        self.entries = entries.filter { seen.insert($0.series).inserted }
+        currentSeries = current.series
+        if let index = self.entries.firstIndex(where: { $0.series == current.series }) { self.entries[index] = current }
+        else { self.entries.append(current) }
+    }
+
+    var ids: [String] { entries.map(\.workID) }
+    var currentID: String? { entries.first { $0.series == currentSeries }?.workID }
 
     mutating func move(_ delta: Int) {
-        guard let currentID, let index = ids.firstIndex(of: currentID) else { return }
+        guard let index = entries.firstIndex(where: { $0.series == currentSeries }) else { return }
         let next = index + delta
-        guard ids.indices.contains(next) else { return }
-        self.currentID = ids[next]
+        guard entries.indices.contains(next) else { return }
+        currentSeries = entries[next].series
     }
-    mutating func first() { currentID = ids.first }
-    mutating func last() { currentID = ids.last }
-    mutating func append(_ more: [String]) {
-        var known = Set(ids)
-        ids.append(contentsOf: more.filter { known.insert($0).inserted })
+    mutating func first() { currentSeries = entries.first?.series }
+    mutating func last() { currentSeries = entries.last?.series }
+    mutating func append(_ more: [Entry]) {
+        var known = Set(entries.map(\.series))
+        entries.append(contentsOf: more.filter { known.insert($0.series).inserted })
     }
-    mutating func insertFirst(_ id: String, select: Bool) {
-        ids.removeAll { $0 == id }; ids.insert(id, at: 0)
-        if select { currentID = id }
+    /// A newly saved work: its series shows it in place, or a new series comes first.
+    mutating func insertFirst(_ entry: Entry, select: Bool) {
+        if let index = entries.firstIndex(where: { $0.series == entry.series }) { entries[index] = entry }
+        else { entries.insert(entry, at: 0) }
+        if select { currentSeries = entry.series }
     }
-    mutating func remove(_ id: String) {
-        guard let index = ids.firstIndex(of: id) else { return }
-        ids.remove(at: index)
-        if currentID == id { currentID = ids.isEmpty ? nil : ids[min(index, ids.count - 1)] }
+    mutating func remove(_ workID: String) {
+        guard let index = entries.firstIndex(where: { $0.workID == workID }) else { return }
+        let removed = entries.remove(at: index)
+        if currentSeries == removed.series {
+            currentSeries = entries.isEmpty ? nil : entries[min(index, entries.count - 1)].series
+        }
     }
 }
 
-/// The timeline continues with the filter that was active when the viewer opened.
-struct PhoneViewingPageReader {
-    let query: LibraryQuery
-    func page(database: InkuDatabase, offset: Int, limit: Int) async throws -> LibraryPage {
-        try await database.libraryPage(query: query, limit: limit, offset: offset, includeSVG: false)
+/// The series continue with the filter that was active when the viewer opened.
+struct PhoneViewingPageReader: Equatable {
+    let starred: Bool
+    func page(database: InkuDatabase, offset: Int, limit: Int) async throws -> (entries: [PhoneViewingOrder.Entry], total: Int) {
+        let page = try await database.librarySeries(starred: starred, limit: limit, offset: offset)
+        return (page.series.map { PhoneViewingOrder.Entry(series: $0.key, workID: $0.item.id) }, page.total)
     }
 }
 

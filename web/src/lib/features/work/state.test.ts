@@ -36,6 +36,7 @@ const { projectHistoryCurrentWork } = await import('../history/current-work.ts')
 
 function imageWork(apiFetch: WorkStateDeps['apiFetch'], overrides: Partial<WorkStateDeps> = {}) {
 	return createWorkState({
+		workOnCanvas: () => null,
 		apiFetch, batch: { resuming: false }, demo: { running: false, updateLiveTime: () => {} },
 		refinementSession: { gridBusy: false }, session: {},
 		describeApiError: (detail: unknown) => (detail as { code: string }).code,
@@ -397,6 +398,7 @@ test('a batch drops the old single-work failure and retains its own line failure
 	batch.input = 'drawn line\nfailed line';
 	batchSettings.maxRetries = 0;
 	work = createWorkState({
+		workOnCanvas: () => null,
 		apiFetch, batch,
 		describeApiError: () => 'schema_violation: 4 attempts',
 		session: { updateGenerationCount: () => {} },
@@ -459,6 +461,7 @@ test('a new drawing uses the changed model and clears the preceding failure with
 		})}\n`, { headers: { 'Content-Type': 'application/x-ndjson' } });
 	};
 	work = createWorkState({
+		workOnCanvas: () => null,
 		apiFetch, batch: {}, describeApiError: () => 'the previous model failed',
 		session: { updateGenerationCount: () => {} }, demo: { latestResult: null }, refinementSession: { gridBusy: false },
 		canvasViewport: { fit: () => {} }, history: () => ({}),
@@ -518,6 +521,7 @@ test('a new direct DDL result without recorded models keeps the chosen drawing m
 test('a saved sketch reaches authoring only for its description with sketching on', async () => {
 	const requests: Array<{ text: string; options: { sketch: string; sketch_text?: string } }> = [];
 	const work = createWorkState({
+		workOnCanvas: () => null,
 		apiFetch: async (path: string, init?: RequestInit) => {
 			assert.equal(path, '/api/pipeline/variations');
 			requests.push(JSON.parse(String(init?.body)));
@@ -602,6 +606,7 @@ test('New on a text batch with a resume panel asks first, and only the confirmat
 test('demo drawing sends its shared model to both stages even with a legacy stage 2 value', async () => {
 	let body: { stage1_model: string; stage2_model: string } | null = null;
 	const work = createWorkState({
+		workOnCanvas: () => null,
 		apiFetch: async (path: string, init?: RequestInit) => {
 			assert.equal(path, '/api/paint/stream');
 			body = JSON.parse(String(init?.body));

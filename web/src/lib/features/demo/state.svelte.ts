@@ -87,7 +87,8 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 	totalTokensIn = $state(0);
 	totalTokensOut = $state(0);
 	renderCount = $state(0);
-	latestResult = $state<TResult | null>(null);
+	// Raw, like the canvas's picture it is compared with.
+	latestResult = $state.raw<TResult | null>(null);
 
 	private readonly deps: DemoStateDependencies;
 	private runIdentity = 0;

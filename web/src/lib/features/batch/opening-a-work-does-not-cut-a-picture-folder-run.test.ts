@@ -88,6 +88,7 @@ function pictureServer(onFirstPoll: () => void) {
 function pictureWork(fetch: (path: string, init?: RequestInit) => Promise<Response>) {
 	let refreshed = 0;
 	const work = createWorkState({
+		workOnCanvas: () => null,
 		apiFetch: fetch,
 		batch: { resuming: false, running: false }, demo: { running: false, updateLiveTime: () => {} },
 		refinementSession: { gridBusy: false }, session: {},

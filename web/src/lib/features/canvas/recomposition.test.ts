@@ -61,7 +61,7 @@ for (const { kind, count } of [{ kind: 'layout', count: 1 }, { kind: 'layout', c
 					seeds: { composition: () => ++seed },
 					render: { canvasAspectId: () => 'square', wild: () => false, layoutWild: () => false, fanoutLimit: () => 1 },
 					catalog: { defaultId: () => 'catalog', effectiveId: () => 'catalog', available: () => [], name: (id: string) => id },
-					lineageParentId: () => 'parent-node', ensureVisibleLineageParentId: async () => 'parent-node',
+					workOnCanvas: () => null, lineageParentId: () => 'parent-node', ensureVisibleLineageParentId: async () => 'parent-node',
 					apiFetch: async (path: string) => {
 						events.push(path);
 						return new Response(JSON.stringify(path === '/api/tool-variants/plan' ? {
@@ -204,7 +204,7 @@ test('manual layout draws a saved DDL without a description and saves its chosen
 			// Both refinement paths use the work's recorded switch, here off.
 			render: { canvasAspectId: () => 'square', wild: () => false, layoutWild: () => false, fanoutLimit: () => 4 },
 			catalog: { defaultId: () => 'catalog', effectiveId: () => 'catalog', available: () => [], name: (id: string) => id },
-			lineageParentId: () => 'parent-node', ensureVisibleLineageParentId: async () => 'parent-node',
+			workOnCanvas: () => null, lineageParentId: () => 'parent-node', ensureVisibleLineageParentId: async () => 'parent-node',
 			apiFetch: async (path: string, init?: RequestInit) => {
 				requests += 1;
 				if (blocked) return new Response(JSON.stringify({
@@ -285,7 +285,6 @@ test('a saved work opened beside an unfinished draft is refined from its own wor
 			// The library's refine opens the shown work and keeps the draft in the left pane.
 			work: {
 				input: 'draft words', ddl: 'draft instructions', loading: false, thinking: 'draft thinking',
-				displayedHistoryItem: { id: 'shown-work', input: 'shown words', ddl: 'shown instructions', sketch_text: 'shown sketch', thinking: 'shown thinking' },
 				result: { svg: '<svg/>', score: { instructions: [] }, composition_seed: 7, history_id: 'shown-work', render_color_catalog_id: 'catalog' },
 				instructionLang: 'auto', sketchTextFor: () => 'draft sketch',
 				confirmFallbackRefine: async () => true, currentRefineParent: () => null,
@@ -296,6 +295,7 @@ test('a saved work opened beside an unfinished draft is refined from its own wor
 			seeds: { composition: () => 42 },
 			render: { canvasAspectId: () => 'square', wild: () => false, layoutWild: () => false, fanoutLimit: () => 1 },
 			catalog: { defaultId: () => 'catalog', effectiveId: () => 'catalog', available: () => [{ id: 'catalog' }, { id: 'other' }], name: (id: string) => id },
+			workOnCanvas: () => ({ id: 'shown-work', input: 'shown words', ddl: 'shown instructions', sketch_text: 'shown sketch', thinking: 'shown thinking' }),
 			lineageParentId: () => 'shown-node', ensureVisibleLineageParentId: async () => 'shown-node',
 			apiFetch: async (path: string, init?: RequestInit) => {
 				bodies.push({ path, payload: JSON.parse(String(init?.body)) });
@@ -341,7 +341,7 @@ test('a touch change draws four options in the chosen way, replaces them on the 
 				pipelineCompatibilityError: async () => new Error('unexpected error')
 			},
 			render: { fanoutLimit: () => 1, wild: () => false },
-			lineageParentId: () => 'shown-node', ensureVisibleLineageParentId: async () => 'shown-node',
+			workOnCanvas: () => null, lineageParentId: () => 'shown-node', ensureVisibleLineageParentId: async () => 'shown-node',
 			apiFetch: async (path: string, init?: RequestInit) => {
 				const payload = JSON.parse(String(init?.body));
 				requests.push({ path, payload });

@@ -40,7 +40,7 @@
 	import type { LineageNode } from '$lib/features/history/types';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import type { Confirmation } from '$lib/confirmation';
-	import { workOnCanvas, type HeldWork } from '$lib/features/history/canvas-work';
+	import { CanvasWork } from '$lib/features/history/canvas-work.svelte';
 	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { leaveWritingMessage, writingLostByOpening, writingLostByRun, type WritingField } from '$lib/features/work/unfinished-writing';
 	import { holeCompletionIssues } from '$lib/features/pipeline/hole-completion';
@@ -466,6 +466,7 @@
 		requestConfirmation,
 		displayLatestBatchRender,
 		loadBatchSavedWork: (id) => loadBatchSavedWork(apiFetch, id),
+		workOnCanvas: () => canvasWork.shown,
 		pushHistory,
 		imageUploadNotice: {
 			due: () => !!session.currentUser && uploadNoticeDue(String(session.currentUser.id)),
@@ -1390,8 +1391,8 @@
 		apiFetch,
 		signedIn: () => !!session.authToken,
 		browsing: history,
-		currentItem: () => work.displayedHistoryItem,
-		setCurrentItem: (item) => { work.displayedHistoryItem = item; },
+		currentItem: () => canvasWork.shown,
+		setCurrentItem: (item) => canvasWork.replace(item),
 		applyCurrentResultStarState: (item) => {
 			const historyId = work.result?.history_id ?? null;
 			if (!work.displayedHistoryItem && historyId && item.id === historyId) {
@@ -1405,11 +1406,13 @@
 		reloadLineage: (nodeId) => lineageState.load(nodeId, true),
 		// The displayed work left for the trash and its neighbour takes its place by
 		// itself. Unfinished writing is not replaced: then nothing takes the place.
+		// While a run draws over its picture, the run's end settles the canvas.
 		displayCurrentItem: (item) => {
+			if (work.runHoldsPicture) return;
 			if (writingLostByShowing(item).length > 0) work.dropDisplayedWork();
 			else loadIterationItem(item);
 		},
-		clearCurrentWork: () => work.dropDisplayedWork()
+		clearCurrentWork: () => { if (!work.runHoldsPicture) work.dropDisplayedWork(); }
 	});
 	const toggleHistoryStar = historyMutations.toggleStar;
 	const toggleHistoryForRevision = historyMutations.toggleForRevision;
@@ -1504,7 +1507,7 @@
 			fetchOffset: async (offset, fetchOptions) => {
 				const refreshed = await history.fetchOffset(offset, fetchOptions);
 				if (refreshed === 'found' || refreshed === 'missing') {
-					const id = work.displayedHistoryItem?.id;
+					const id = canvasWork.shown?.id;
 					if (id) refreshDisplayedLineageMaximum(history.items.find((item) => item.id === id));
 				}
 				return refreshed;
@@ -1619,8 +1622,11 @@
 		seeds: {
 			composition: createSafeIntegerSeed
 		},
-		lineageParentId: currentLineageParentId,
-		ensureVisibleLineageParentId,
+		workOnCanvas: () => canvasWork.shown,
+		// "Start a new root" is about the next drawing. A refinement is always of
+		// the work on the canvas, so its options are that work's children.
+		lineageParentId: () => currentLineageNodeId,
+		ensureVisibleLineageParentId: async () => await ensureVisibleLineageParentId() ?? currentLineageNodeId,
 		pushHistory,
 		resetTargetScopedState
 	});
@@ -1949,7 +1955,7 @@ function openLineageDdlEditor(node: LineageNode, opener = document.activeElement
 	ddlDialogNode = node;
 	ddlDialogInitial = node.history?.ddl ?? '';
 	dialogPlacements=new Placements();
-	if(node.history?.id && node.history.id===(work.displayedHistoryItem?.id ?? work.result?.history_id)) dialogPlacements.draft=placements.draft;
+	if(node.history?.id && node.history.id===canvasHistoryId) dialogPlacements.draft=placements.draft;
 	ddlDialogError = null;
 	ddlDialogOpen = true;
 }
@@ -1997,10 +2003,10 @@ async function refreshLineageAfterRefine(): Promise<void> {
 }
 
 function refreshDisplayedLineageMaximum(fresh: Iteration | null | undefined): void {
-	const displayed = work.displayedHistoryItem;
+	const displayed = canvasWork.shown;
 	if (displayed?.id && displayed.id === fresh?.id && fresh.lineage_max_generation != null
 		&& fresh.lineage_max_generation !== displayed.lineage_max_generation) {
-		work.displayedHistoryItem = { ...displayed, lineage_max_generation: fresh.lineage_max_generation };
+		canvasWork.replace({ ...displayed, lineage_max_generation: fresh.lineage_max_generation });
 	}
 }
 
@@ -2065,7 +2071,7 @@ function detachLineage(): void {
 }
 
 const currentLineageNodeId = $derived(work.displayedHistoryItem?.lineage_node_id ?? work.result?.lineage_node_id ?? null);
-const placementWorkKey = $derived(ddlWorkKey(work.displayedHistoryItem?.id, work.result));
+const placementWorkKey = $derived.by(() => ddlWorkKey(canvasHistoryId, work.result));
 const placements = $derived.by(() => {
 	// A draft record belongs to one work, including while switching tabs.
 	void placementWorkKey;
@@ -2154,11 +2160,11 @@ $effect(() => {
 		// By id: the state wraps a plain object in a proxy, so a work built here
 		// (a lineage node's work with its edge, step 4c) is never the same object.
 		// The signal already drops an older opening.
-		if (signal.aborted || !it.id || work.displayedHistoryItem?.id !== it.id) return;
+		if (signal.aborted || !it.id || canvasWork.shown?.id !== it.id) return;
 		const listed = history.items.find((item) => item.id === it.id);
 		if (!listed || listed === it || (listed.description_ddl == null && listed.composition_inherited == null)) return;
 		if (it.description_ddl != null || it.composition_inherited != null) return;
-		work.displayedHistoryItem = { ...it, description_ddl: listed.description_ddl, composition_inherited: listed.composition_inherited };
+		canvasWork.replace({ ...canvasWork.shown, description_ddl: listed.description_ddl, composition_inherited: listed.composition_inherited });
 	}
 
 	// A work opened from the lineage graph carries the graph's history row, which
@@ -2220,8 +2226,10 @@ $effect(() => {
 	async function fillCanvasSvg(it: Iteration, signal: AbortSignal): Promise<void> {
 		const target = it.id;
 		const svg = await ensureIterationSvg(it, signal);
-		if (signal.aborted || !svg || work.displayedHistoryItem?.id !== target || !work.result) return;
-		work.result = { ...work.result, svg };
+		if (signal.aborted || !svg || canvasWork.shown?.id !== target || !work.result) return;
+		const filled = { ...work.result, svg };
+		canvasWork.keepFor(filled);
+		work.result = filled;
 		canvasViewport.fit();
 	}
 
@@ -2488,7 +2496,8 @@ $effect(() => {
 
 async function ensureLineageParentId(): Promise<string | null> {
 	const existing = currentLineageParentId();
-	if (existing || !work.result || !work.ddl || !work.result.lineage_parent_node_id || !work.result.derivation_kind) return existing;
+	// A saved work needs no saving, also when the next drawing is detached from it.
+	if (existing || !work.result || work.result.lineage_node_id || !work.ddl || !work.result.lineage_parent_node_id || !work.result.derivation_kind) return existing;
 	const saved = await pushHistory({
 		...work.result,
 		input: trimBatchWhitespace(work.input), ddl: work.ddl, score: work.result.score, svg: work.result.svg, at: Date.now(),
@@ -2528,7 +2537,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	// the listed item when one is selected and the fresh drawing otherwise. The
 	// seal comes from the same settings the history modal uses.
 	async function downloadCurrentCard(): Promise<void> {
-		const id = work.displayedHistoryItem?.id ?? work.result?.history_id ?? null;
+		const id = canvasHistoryId;
 		if (!id) return;
 		await downloadCard(apiFetch, id, exportSettings.card);
 	}
@@ -2544,11 +2553,11 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		const { format, height } = exportSettings.clipboard;
 		let png: Promise<Blob>;
 		if (format === 'card') {
-			const id = work.displayedHistoryItem?.id ?? work.result?.history_id ?? null;
+			const id = canvasHistoryId;
 			if (!id) throw new ClipboardCopyRefused(t().clipboardNeedsSavedWork);
 			png = fetchCardPng(apiFetch, id, exportSettings.card, height);
 		} else {
-			const id = work.displayedHistoryItem?.id ?? work.result?.history_id ?? null;
+			const id = canvasHistoryId;
 			const svg = work.result?.svg;
 			if (!svg) throw new Error(t().clipboardCopyFailed);
 			const aspect = getCanvasAspectOption(effectiveCanvasAspectId());
@@ -2703,23 +2712,15 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			?? work.result?.render_hash?.slice(-4)
 			?? ''
 	).toUpperCase());
-	const liveStatusHistoryItem = $derived.by(() => {
-		if (work.displayedHistoryItem) return work.displayedHistoryItem;
-		if (work.result?.history_id) {
-			const historyId = work.result.history_id;
-			return historyItems.find((item) => item.id === historyId) ?? null;
-		}
-		return null;
+	// Also while a drawing runs over its picture: the strip and the work's tools
+	// keep naming the work the picture belongs to (author, 2026-11-05).
+	const canvasWork: CanvasWork<Iteration> = new CanvasWork<Iteration>({
+		displayed: () => work.displayedHistoryItem,
+		setDisplayed: (item) => { work.displayedHistoryItem = item; },
+		result: () => work.result,
+		listed: () => historyItems,
 	});
-	// A drawing that starts lets go of the saved work while its picture stays on
-	// the canvas. Until another result replaces that picture, the strip and the
-	// work's tools keep naming the work it belongs to (author, 2026-11-05).
-	let heldStatus = $state<HeldWork<Iteration | HistoryItem> | null>(null);
-	$effect(() => {
-		const item = liveStatusHistoryItem;
-		if (item) heldStatus = { item, result: work.result };
-	});
-	const statusHistoryItem = $derived(workOnCanvas(liveStatusHistoryItem, heldStatus, work.result));
+	const statusHistoryItem = $derived(canvasWork.shown);
 	// The one answer to which saved work the canvas shows, listed in the strip or not.
 	const canvasHistoryId: string | null = $derived(work.displayedHistoryItem?.id ?? work.result?.history_id ?? statusHistoryItem?.id ?? null);
 	// Another work came on the canvas, or none is left on it: the strip's mark follows.
@@ -3309,7 +3310,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 								lang={shownDdlLang}
 								completionWork={currentCompletionWork}
                                 {placements}
-                                historyId={work.displayedHistoryItem?.id ?? work.result?.history_id ?? undefined}
+                                historyId={canvasHistoryId ?? undefined}
                                 placementModel={work.tabModelRef('stage1')} modelLabel={work.stage1ModelLabel}
 								onReposition={async(id,node)=>{await showNewLineageChild(id,node);outputTab='canvas';}}
 								{apiFetch}
@@ -3503,8 +3504,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				onReplayCurrent={() => {
 					if (replayableStatusHistoryItem) return replayHistoryItem(replayableStatusHistoryItem, outputTab);
 				}}
-				replayDisabled={!replayableStatusHistoryItem || work.reloading}
-				currentHistoryId={work.displayedHistoryItem?.id ?? work.result?.history_id ?? null}
+				replayDisabled={!replayableStatusHistoryItem || rangeEditingLocked}
+				currentHistoryId={canvasHistoryId}
 				onDownloadCard={downloadCurrentCard}
 				onCopyToClipboard={copyCurrentWorkToClipboard}
 				bind:instructionCaptionVisible
@@ -3547,7 +3548,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				onCloseRefinement={refreshLineageAfterRefine}
 				statusDdlOrigin={work.statusDdlOrigin}
 				statusDescriptionLocked={work.descriptionLocked}
-				statusTenkei={work.displayedHistoryItem?.tenkei ?? null}
+				statusTenkei={statusHistoryItem?.tenkei ?? null}
 				{developerMode}
 				refineWildValue={effectiveRefineWild}
 				onSetRefineWild={setRefineWild}

@@ -94,7 +94,7 @@ test('the existing replay action reserves one drawing before awaiting its saved 
 		let displayedHistoryItem = { lineage_node_id: 'parent' }, result = null, pipelineView = null, input = 'source';
 		let replayAbortController, replayStopRequested, elapsedStage1Ms, elapsedStage2Ms, elapsedTotalMs;
 		let unsavedDdl = null;
-		const imageBeforeReviewDdl = () => null;
+		const imageBeforeReviewDdl = () => null, keepPicturedWork = () => () => {};
 		let tokensInStage1, tokensOutStage1, tokensInStage2, tokensOutStage2, stageLabel;
 		const hasDdlBody = () => true, submitWouldRefine = () => false, resetTargetScopedState = () => {};
 		const currentRefineParent = () => null, confirmFallbackRefine = async () => true;

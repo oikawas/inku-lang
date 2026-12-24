@@ -38,7 +38,7 @@ test('T-312/T-313: page and panel share one typed refinement session owner', () 
 	// composition; the listing's joins it once synced (step 3, seen on 5173 Build 1414).
 	// Once the listing holds the work, it joins the composition and (2026-12-10) the result log's numbers.
 	assert.match(page, /history\.syncToItem\(it, signal\)\.then\(\(\) => \{\s*adoptListedComposition\(it, signal\);\s*adoptListedNumbers\(it, signal\);\s*\}\)/);
-	assert.match(page, /work\.displayedHistoryItem = \{ \.\.\.it, description_ddl: listed\.description_ddl, composition_inherited: listed\.composition_inherited \}/);
+	assert.match(page, /canvasWork\.replace\(\{ \.\.\.canvasWork\.shown, description_ddl: listed\.description_ddl, composition_inherited: listed\.composition_inherited \}\)/);
 
 	assert.match(panel, /refinementSession:\s*RefinementSession/);
 	assert.match(panel, /<CanvasRefinementWorkspace[\s\S]*\{refinementSession\}/);

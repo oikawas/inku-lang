@@ -40,6 +40,7 @@ function pictureWork(due: boolean) {
 	const asked: Confirmation[] = [];
 	let acknowledged = 0;
 	const work = createWorkState({
+		workOnCanvas: () => null,
 		apiFetch: async () => { throw new Error('no request expected'); },
 		batch: { resuming: false, running: false }, demo: { running: false, updateLiveTime: () => {} },
 		refinementSession: { gridBusy: false }, session: {},

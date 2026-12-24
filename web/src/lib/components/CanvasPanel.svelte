@@ -833,7 +833,7 @@
 			workId={currentHistoryId}
 			title={statusWork?.title}
 			canEdit={!!currentHistoryId && !statusHistoryItem?.shared}
-			locked={interactionLocked}
+			locked={interactionLocked || generationLocked}
 			onSave={onSaveTitle}
 		/>
 		<!-- The thesis under the strip (2026-11-13): read without opening anything. -->

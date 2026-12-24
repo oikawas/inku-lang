@@ -61,6 +61,8 @@ export type RefinementCoordinatorDeps = {
 	seeds: {
 		composition: (excluded?: Set<number>) => number;
 	};
+	/** The saved work the canvas shows, opened or only still shown. */
+	workOnCanvas: () => Iteration | null;
 	lineageParentId: () => string | null;
 	ensureVisibleLineageParentId: () => Promise<string | null>;
 	pushHistory: (item: Iteration, options?: SaveHistoryOptions) => Promise<Iteration | null>;
@@ -100,7 +102,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 	}
 
 	function refinementCatalogId(): string {
-		return work.result?.render_color_catalog_id ?? work.displayedHistoryItem?.catalog_id ?? deps.catalog.defaultId();
+		return work.result?.render_color_catalog_id ?? deps.workOnCanvas()?.catalog_id ?? deps.catalog.defaultId();
 	}
 
 	// The saved work a redraw is a redraw OF. The server reads that work's own
@@ -111,14 +113,14 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 	// Null means there is no saved work yet: an unsaved result was just drawn
 	// from today's definition, so today's definition is the one it remembers.
 	function refinementWorkId(): string | null {
-		return work.result?.history_id ?? work.displayedHistoryItem?.id ?? null;
+		return work.result?.history_id ?? deps.workOnCanvas()?.id ?? null;
 	}
 
 	// The words, instructions, sketch and thinking of the work being refined.
 	// Opening a saved work for refinement keeps an unfinished draft in the left
 	// pane, so the pane is the target only for a result not yet in the history.
 	function refinementTarget(): { source: string; ddl: string; thinking: string | null; sketchText: string | null; } {
-		const shown = work.displayedHistoryItem;
+		const shown = deps.workOnCanvas();
 		if (shown?.id && shown.id === refinementWorkId()) {
 			const saved = projectHistoryCurrentWork(shown);
 			return { source: trimBatchWhitespace(saved.sourceText), ddl: saved.ddl, thinking: saved.thinking, sketchText: saved.sketchText };
@@ -303,7 +305,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 		onProgress: (progress: import('../../paintStream.ts').PaintProgressEvent | null) => void,
 		workId: string, parentNode: string): Promise<VariationCandidate> {
 		const target = refinementTarget();
-		const shown = work.displayedHistoryItem;
+		const shown = deps.workOnCanvas();
 		const recorded = shown?.draw_options ?? null;
 		const route = recorded?.route ?? drawRouteOf(shown);
 		const composition = recorded?.composition ?? compositionModeOf(shown);
@@ -672,7 +674,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 		const parentNode = await deps.ensureVisibleLineageParentId();
 		if (!parentNode || version !== targetIdentityVersion) return;
 		const parent = work.result;
-		const answer = work.displayedHistoryItem?.description_ddl?.composition?.answer;
+		const answer = deps.workOnCanvas()?.description_ddl?.composition?.answer;
 		const parentComposition = { form: answer?.form ?? null, mainLaw: answer?.main_law ?? null, thesis: answer?.thesis ?? null };
 		const stage1 = model;
 		const placement = work.drawDefaults.describe.placement;
@@ -748,7 +750,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 				const body: unknown = response.ok ? await response.json() : null;
 				const units = readUnits(body);
 				const freeLines = !!body && typeof body === 'object' && (body as { free_lines?: unknown }).free_lines === true;
-				const { record } = shownRecordOf(work.displayedHistoryItem);
+				const { record } = shownRecordOf(deps.workOnCanvas());
 				const things = (record?.answer?.things ?? []).flatMap((thing) => typeof thing.thing === 'number'
 					? [{ thing: thing.thing, role: thing.role ?? '', what: thing.what ?? '' }] : []);
 				target = { workId, units, things, freeLines };

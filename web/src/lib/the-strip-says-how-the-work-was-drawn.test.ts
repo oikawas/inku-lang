@@ -102,9 +102,16 @@ test('the work\'s actions stand over the canvas\'s top right, on the Work tab (2
 
 test('while a drawing runs, the strip keeps naming the work whose picture is on the canvas', () => {
 	const PAGE = fs.readFileSync(path.join(here, '../routes/+page.svelte'), 'utf8');
-	// Held only while the same result is on screen; a new result replaces it.
-	assert.match(PAGE, /if \(item\) heldStatus = \{ item, result: work\.result \}/);
-	assert.match(PAGE, /statusHistoryItem = \$derived\(workOnCanvas\(liveStatusHistoryItem, heldStatus, work\.result\)\)/);
+	// CanvasWork keeps it (canvas-work.test.ts runs it); the page reads that one answer everywhere.
+	assert.match(PAGE, /statusHistoryItem = \$derived\(canvasWork\.shown\)/);
+	assert.match(PAGE, /workOnCanvas: \(\) => canvasWork\.shown/);
+	assert.match(PAGE, /currentItem: \(\) => canvasWork\.shown,\s*setCurrentItem: \(item\) => canvasWork\.replace\(item\)/);
+	assert.match(PAGE, /<CanvasPanel[\s\S]*?currentHistoryId=\{canvasHistoryId\}[\s\S]*?\/>/);
+	// After "Start a new root" a refinement still has its parent, and the saved work is not saved again.
+	assert.match(PAGE, /lineageParentId: \(\) => currentLineageNodeId/);
+	assert.match(PAGE, /if \(existing \|\| !work\.result \|\| work\.result\.lineage_node_id \|\|/);
+	// The title is not opened for editing while the picture may be replaced under it.
+	assert.match(PANEL, /locked=\{interactionLocked \|\| generationLocked\}\s*onSave=\{onSaveTitle\}/);
 	// A just-saved result whose generation is not read yet is not called standalone.
 	assert.match(PANEL, /statusGenerationPending = \$derived\(!lineageHistoryItem && !!result\?\.history_id\)/);
 	assert.match(PANEL, /lineageTabText\(t\(\), !!result, statusGenerationPending/);

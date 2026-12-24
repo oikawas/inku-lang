@@ -64,6 +64,7 @@ function refinementFixture() {
 		history: { syncToItem: async () => {} }, models: { stage1: () => 'm', stage2: () => 'm', label: identity, shortLabel: identity },
 		catalog: { defaultId: () => 'default', effectiveId: () => 'default', available: () => [], name: () => 'default' },
 		render: { canvasAspectId: () => 'square', wild: () => false, layoutWild: () => false, fanoutLimit: () => 4 },
+		workOnCanvas: () => work.displayedHistoryItem,
 		seeds: { composition: () => 1 }, lineageParentId: () => 'node', ensureVisibleLineageParentId: async () => 'node',
 		pushHistory: async () => { throw new Error('must save execution'); }, resetTargetScopedState: () => {},
 	} as unknown as Parameters<typeof createRefinementCoordinator>[0]);

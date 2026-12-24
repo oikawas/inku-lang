@@ -36,6 +36,7 @@ test('the browser owns every module-scoped reactive setting', () => {
 		'features/composition-record/things.svelte.ts',
 		'features/demo/state.svelte.ts',
 		'features/history/browsing-state.svelte.ts',
+		'features/history/canvas-work.svelte.ts',
 		'features/history/lineage-state.svelte.ts',
 		'features/session/state.svelte.ts',
 		'features/settings/chatgpt.svelte.ts',

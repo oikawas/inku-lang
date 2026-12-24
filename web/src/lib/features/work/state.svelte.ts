@@ -75,6 +75,8 @@ export type WorkStateDeps = {
 	requestConfirmation: (confirmation: Confirmation) => void;
 	displayLatestBatchRender: () => void;
 	loadBatchSavedWork: (id: string) => Promise<Iteration>;
+	/** The saved work the canvas shows, also while a drawing runs over its picture. */
+	workOnCanvas: () => Iteration | null;
 	pushHistory: (item: Iteration, options?: SaveHistoryOptions) => Promise<Iteration | null>;
 	/** The warning that a picture goes to the provider, due before the first picture after a sign-in. */
 	imageUploadNotice?: { due: () => boolean; acknowledge: () => void };
@@ -380,7 +382,8 @@ export function createWorkState(deps: WorkStateDeps) {
 	// The persisted pipeline is the authority for every newly authored single
 	// work. A selected history row remains the immutable performance on screen;
 	// its id records the exact parent that a subsequent author action must fork.
-	let pipelineView = $state<PipelineView | null>(null);
+	// Raw: its result is compared with the canvas's picture, which is raw too.
+	let pipelineView = $state.raw<PipelineView | null>(null);
 	let pipelineBusy = $state(false);
 
 	function pipelineOptions(options: PaintOptions = {}, description = false): PipelineOptions {
@@ -866,10 +869,12 @@ export function createWorkState(deps: WorkStateDeps) {
 	const canSubmit = $derived(
 		inputMode === 'single' ? !!trimBatchWhitespace(pipelineDescription(input)) : inputMode === 'batch' ? batch.nonEmpty > 0 : false
 	);
-	const interpretFallbackReason = $derived(interpretReason(displayedHistoryItem, result));
+	// The badges belong to the picture, which stays while a drawing runs over it.
+	const picturedWork = $derived(displayedHistoryItem ?? deps.workOnCanvas());
+	const interpretFallbackReason = $derived(interpretReason(picturedWork, result));
 	const composeFallbackRaw = $derived(
-		displayedHistoryItem
-			? (displayedHistoryItem.compose_fallback ?? null)
+		picturedWork
+			? (picturedWork.compose_fallback ?? null)
 			: (result ? composeFallbackValue(result) : null)
 	);
 
@@ -878,7 +883,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	 *  the mark can never disagree about whether the words were lost. */
 	function currentRefineParent(): FallbackRefineParent {
 		return {
-			id: displayedHistoryItem?.id ?? result?.history_id ?? null,
+			id: picturedWork?.id ?? result?.history_id ?? null,
 			interpret_fallback: interpretFallbackReason,
 			compose_fallback: composeFallbackRaw
 		};
@@ -887,6 +892,24 @@ export function createWorkState(deps: WorkStateDeps) {
 	function nextDrawParentNodeId(): string | null {
 		return pendingCanvasAspectDerivation?.parentNodeId
 			?? (lineageDetached ? null : (displayedHistoryItem?.lineage_node_id ?? result?.lineage_node_id ?? null));
+	}
+
+	// The picture a run began over, until the run ends.
+	let runPicture: PaintResult | null = null;
+
+	/** A run lets go of the opened work while its picture stays. Called before
+	 *  that; the answer is called when the run ends. If no other picture came, the
+	 *  work is opened again, or leaves the canvas if it went to the trash meanwhile. */
+	function keepPicturedWork(): () => void {
+		const before = deps.workOnCanvas(), picture = runPicture = result;
+		return () => {
+			runPicture = null;
+			if (displayedHistoryItem || !before || !result) return;
+			const now = deps.workOnCanvas();
+			if (now ? now.id !== before.id : result !== picture) return;
+			if (now && !now.trashed) displayedHistoryItem = now;
+			else dropDisplayedWork();
+		};
 	}
 
 	/** Whether the next drawing from the input panel would hang under a parent.
@@ -1126,6 +1149,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			? { from_canvas_aspect: canvasAspectDerivation.fromAspectId, to_canvas_aspect: canvasAspectDerivation.toAspectId }
 			: {};
 
+		const settlePicture = keepPicturedWork();
 		loading = true; error = null;
 		activeRunMode = 'single';
 		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null;
@@ -1162,6 +1186,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			if (submitAbortController === abortController) submitAbortController = null;
 			submitStopRequested = false;
 			stopTimer(); loading = false; reloading = false; activeRunMode = null; stageLabel = '';
+			settlePicture();
 		}
 	}
 
@@ -1182,6 +1207,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		const batchWild = drawChoices.batch_text.wild === 'on';
 		// The batch owns its line failures; the previous single-work run is no longer current.
 		pipelineController.clear();
+		const settlePicture = keepPicturedWork();
 		loading = true; error = null;
 		activeRunMode = 'batch';
 		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null;
@@ -1238,6 +1264,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			}
 		} finally {
 			stopTimer(); loading = false; reloading = false; activeRunMode = null; stageLabel = '';
+			settlePicture();
 		}
 	}
 
@@ -1383,6 +1410,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		replayAbortController = abortController;
 		replayStopRequested = false;
 		reloading = true; reloadError = null;
+		const settlePicture = keepPicturedWork();
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		const replayInput = input;
@@ -1416,6 +1444,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			stopTimer();
 			stageLabel = '';
 			reloading = false;
+			settlePicture();
 		}
 	}
 
@@ -1560,11 +1589,14 @@ export function createWorkState(deps: WorkStateDeps) {
 				&& displayedHistoryItem?.data_warnings?.includes('pipeline_diagnostics_invalid') === true;
 		},
 		get canSubmit() { return canSubmit; },
+		/** Whether the picture on the canvas is only waiting for a run to replace it. */
+		get runHoldsPicture() { return runPicture !== null && result === runPicture; },
 		get nextDrawParentNodeId() { return nextDrawParentNodeId(); },
 		get currentInstructionText() {
 			if (displayedHistoryItem?.image_ddl || result?.image_ddl || pipelineView?.image_ddl) return '';
 			if (displayedHistoryItem?.input) return displayedHistoryItem.input;
 			if (showingDemo) return demo.generatedPrompt;
+			if (picturedWork?.input) return picturedWork.input;
 			if (inputMode === 'batch' || activeRunMode === 'batch') return batch.latestPrompt;
 			return input;
 		},
@@ -1572,7 +1604,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		get composeFallbackRaw() { return composeFallbackRaw; },
 		get composeFallbackDrawnReason() { return composeFallbackReason(composeFallbackRaw); },
 		get composeFallbackRecord() { return composeFallbackState(composeFallbackRaw); },
-		get statusDdlOrigin() { return (displayedHistoryItem?.display_label ?? null) === 'DDL'; },
+		get statusDdlOrigin() { return (picturedWork?.display_label ?? null) === 'DDL'; },
 		get stage1ModelLabel() {
 			return modelDisplayName(tabModelRef('stage1'), deps.models.available(), deps.models.stage1Provider());
 		},

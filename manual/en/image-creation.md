@@ -205,7 +205,7 @@ A work drawn with the composition and laws can be read without opening Generatio
 A work can have a title. It need not have one (2026-11-28).
 
 1. On the Work tab, press `Add a title` over the thesis line. On a work that has a title, press the title.
-2. Write the title in the line and press Enter or `Save`. It is one line of up to 100 characters, not counting the spaces around it. Escape or `Cancel` leaves it as it was.
+2. Write the title in the line and press Enter or `Save`. It is one line of up to 100 characters, not counting the spaces around it. Escape or `Cancel` leaves it as it was. If another work is shown while you type, your text stays as `Title of the previous work`, and is saved to the work you opened it for.
 3. To remove a title, save the line empty.
 
 The title also shows over the description on library cards and lineage groups. A work made by refining takes its parent's title. You cannot edit the title of someone else's work.

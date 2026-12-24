@@ -42,6 +42,7 @@
 	import type { Confirmation } from '$lib/confirmation';
 	import { CanvasWork } from '$lib/features/history/canvas-work.svelte';
 	import { askBeforeUnload } from '$lib/features/work/page-leave';
+	import { WorkTitleEdit } from '$lib/features/work-title/edit.svelte';
 	import { leaveWritingMessage, writingLostByOpening, writingLostByRun, type WritingField } from '$lib/features/work/unfinished-writing';
 	import { holeCompletionIssues } from '$lib/features/pipeline/hole-completion';
 	import { normalizeSketchGrain, sketchGrainLabel, sketchModeLabel, sketchModeOf, sketchStateNote, type SketchMode } from '$lib/sketch';
@@ -441,6 +442,7 @@
 	});
 	const lineageBrowsingState = new LineageBrowsingState();
 	const lineageState = new LineageQueryState(apiFetch, lineageBrowsingState);
+	const titleEdit = new WorkTitleEdit();
 	const work = createWorkState({
 		apiFetch,
 		describeApiError,
@@ -467,6 +469,7 @@
 		displayLatestBatchRender,
 		loadBatchSavedWork: (id) => loadBatchSavedWork(apiFetch, id),
 		workOnCanvas: () => canvasWork.shown,
+		titleWriting: () => titleEdit.writing,
 		pushHistory,
 		imageUploadNotice: {
 			due: () => !!session.currentUser && uploadNoticeDue(String(session.currentUser.id)),
@@ -1336,6 +1339,7 @@
 		if (settings.opened && settings.mode === 'model') settings.close();
 		work.resetDrawDefaultsOwner();
 		work.clearImage();
+		titleEdit.close();
 		ddlRangePreview = null;
 		userMenuOpen = false;
 		batch.clearPromptHistory();
@@ -2062,11 +2066,7 @@ async function saveLineageNote(node: LineageNode, note: string): Promise<void> {
 }
 
 function detachLineage(): void {
-	resetTargetScopedState();
-	work.pendingCanvasAspectDerivation = null;
-	work.lineageDetached = true;
-	work.displayedHistoryItem = null;
-	history.clearSelection();
+	work.detachLineage();
 	outputTab = 'canvas';
 }
 
@@ -2632,6 +2632,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		work.displayedHistoryItem = null;
 		history.clearSelection();
 		displayLatestBatchRender();
+		work.forkFromShownWork();
 	}
 
 	function statusModelName(m: string | null | undefined): string {
@@ -3212,13 +3213,13 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						diagnostics={work.pipelineDiagnostics}
 						diagnosticsUnavailable={work.pipelineDiagnosticsUnavailable}
 						busy={work.pipelineBusy}
-						reason={work.pipelineView?.view?.reason ?? null}
-						messageKey={work.pipelineView?.view?.message_key ?? null}
-						providerFailure={work.pipelineView?.view?.display_provider_failure ?? null}
+						reason={work.endedRunView?.view?.reason ?? null}
+						messageKey={work.endedRunView?.view?.message_key ?? null}
+						providerFailure={work.endedRunView?.view?.display_provider_failure ?? null}
 						interruptedSend={work.pipelineView?.next?.kind === 'cancel_interrupted_send'}
 						onCancelInterrupted={work.cancelPipelineRun}
 						usageUrl={chatgptUsageUrl}
-						completionIssues={holeCompletionIssues(work.pipelineView, t())}
+						completionIssues={holeCompletionIssues(work.endedRunView, t())}
 						onApprove={work.approvePipelinePatch}
 						onDecline={work.declinePipelinePatch}
 					/>
@@ -3439,6 +3440,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			<CanvasPanel
 				bind:this={canvasPanelHandle}
 				onSaveNote={historyMutations.saveNote}
+				{titleEdit}
 				onSaveTitle={historyMutations.saveTitle}
 				{singleUserMode}
 				{savedWorkExportActions}

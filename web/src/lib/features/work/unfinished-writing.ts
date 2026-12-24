@@ -8,9 +8,10 @@
 import type { LangPack } from '../../i18n/types.ts';
 
 /** `batch` is the batch tab's text; `picture` and `folder` are a chosen picture
- *  and a picked folder that have not been drawn yet. */
-export type WritingField = 'description' | 'instructions' | 'sourceNote' | 'batch' | 'picture' | 'folder';
-const WRITING_FIELDS = ['description', 'instructions', 'sourceNote', 'batch', 'picture', 'folder'] as const;
+ *  and a picked folder that have not been drawn yet. `title` is the title being
+ *  typed for a work: no step inside the page loses it, only leaving the page does. */
+export type WritingField = 'description' | 'instructions' | 'sourceNote' | 'batch' | 'picture' | 'folder' | 'title';
+const WRITING_FIELDS = ['description', 'instructions', 'sourceNote', 'batch', 'picture', 'folder', 'title'] as const;
 
 /** One box: its text, and the text the page put there (or saved) last. */
 export type WritingBox = {
@@ -25,7 +26,7 @@ export type WritingBox = {
 /** The question's text: which boxes hold the writing that would go. */
 export function leaveWritingMessage(lost: readonly WritingField[], labels: LangPack): string {
 	const texts: Partial<Record<WritingField, string>> = { description: labels.inputSectionLabel, instructions: labels.leaveWritingInstructions,
-		sourceNote: labels.imageProvenanceLabel, batch: labels.leaveWritingBatch };
+		sourceNote: labels.imageProvenanceLabel, batch: labels.leaveWritingBatch, title: labels.workTitleLabel };
 	const chosen: Partial<Record<WritingField, string>> = { picture: labels.leaveWritingPicture, folder: labels.leaveWritingFolder };
 	const named = (from: Partial<Record<WritingField, string>>) => lost.flatMap((field) => from[field] ?? []);
 	const written = named(texts), undrawn = named(chosen);

@@ -2,115 +2,89 @@
 	// The work's title over the thesis line (2026-11-28). A title is optional:
 	// a work the author may edit shows "Add a title" when it has none, and one
 	// they may not shows no line. Pressing it opens one line; Enter saves,
-	// Escape cancels, and saving it empty removes the title.
+	// Escape cancels, and saving it empty removes the title. A title still being
+	// typed when the picture is replaced stays, named as the previous work's,
+	// over the line of the work now shown (WorkTitleEdit).
+	import { untrack } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
-	import { HistoryMutationError } from '$lib/features/history/mutations';
-	import { titleError, MAX_WORK_TITLE_CHARS } from './title';
+	import type { WorkTitleEdit } from './edit.svelte';
+	import { MAX_WORK_TITLE_CHARS } from './title';
 
 	let {
+		edit,
 		workId,
 		title,
+		description,
 		canEdit,
 		locked = false,
 		onSave
 	}: {
+		edit: WorkTitleEdit;
 		workId: string | null;
 		title: string | null | undefined;
+		description: string | null | undefined;
 		canEdit: boolean;
 		locked?: boolean;
 		onSave: (workId: string, title: string) => Promise<string | null>;
 	} = $props();
 
-	let editing = $state(false);
-	let draft = $state('');
-	let saving = $state(false);
-	let error = $state<string | null>(null);
-	// What this line saved, until the work on screen changes: the run's result
-	// may not carry it back.
-	let saved = $state<{ id: string; title: string | null } | null>(null);
 	let input = $state<HTMLInputElement | null>(null);
 
-	const shown = $derived(saved && saved.id === workId ? saved.title : (title ?? null));
+	const shown = $derived(edit.saved && edit.saved.id === workId ? edit.saved.title : (title ?? null));
+	const forPrevious = $derived(edit.workId !== null && edit.workId !== workId);
+	const error = $derived(edit.error && { too_long: t().workTitleTooLong, control_character: t().workTitleOneLine, failed: t().workTitleFailed }[edit.error]);
 
-	$effect(() => {
-		void workId;
-		editing = false;
-		error = null;
-	});
+	// Only a change of work closes an unchanged editor, not typing the old text again.
+	$effect(() => { const now = workId; untrack(() => edit.follow(now)); });
 
 	function open() {
-		if (!canEdit || locked || !workId) return;
-		draft = shown ?? '';
-		error = null;
-		editing = true;
+		if (!canEdit || locked || !workId || !edit.open(workId, shown, description ?? '')) return;
 		queueMicrotask(() => input?.focus());
-	}
-
-	async function save() {
-		if (!workId || saving) return;
-		const local = titleError(draft);
-		if (local) {
-			error = local === 'too_long' ? t().workTitleTooLong : t().workTitleOneLine;
-			return;
-		}
-		saving = true;
-		try {
-			const id = workId;
-			const result = await onSave(id, draft);
-			saved = { id, title: result };
-			if (workId === id) editing = false;
-		} catch (failure) {
-			const detail = failure instanceof HistoryMutationError ? failure.detail : null;
-			error = detail === 'title_too_long' ? t().workTitleTooLong
-				: detail === 'title_control_character' ? t().workTitleOneLine
-				: t().workTitleFailed;
-		} finally {
-			saving = false;
-		}
 	}
 
 	function keydown(event: KeyboardEvent) {
 		if (event.isComposing) return;
 		if (event.key === 'Enter') {
 			event.preventDefault();
-			void save();
+			void edit.save(onSave);
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
-			editing = false;
-			error = null;
+			edit.close();
 		}
 	}
 </script>
 
-{#if editing}
+{#if edit.workId}
 	<div class="work-title-line editing">
-		<span class="work-title-label">{t().workTitleLabel}</span>
+		<span class="work-title-label">{forPrevious ? t().workTitlePreviousLabel : t().workTitleLabel}</span>
+		{#if forPrevious && edit.of}<span class="work-title-of">{edit.of}</span>{/if}
 		<input
 			bind:this={input}
-			bind:value={draft}
+			bind:value={edit.draft}
 			class="work-title-input"
 			type="text"
 			maxlength={MAX_WORK_TITLE_CHARS + 20}
 			placeholder={t().workTitlePlaceholder}
-			aria-label={t().workTitleLabel}
+			aria-label={forPrevious ? t().workTitlePreviousLabel : t().workTitleLabel}
 			aria-invalid={error ? 'true' : undefined}
-			disabled={saving}
+			disabled={edit.saving}
 			onkeydown={keydown}
 		/>
-		<button class="work-title-button" type="button" disabled={saving} onclick={() => void save()}>{t().workTitleSave}</button>
-		<button class="work-title-button" type="button" disabled={saving} onclick={() => { editing = false; error = null; }}>{t().workTitleCancel}</button>
+		<button class="work-title-button" type="button" disabled={edit.saving} onclick={() => void edit.save(onSave)}>{t().workTitleSave}</button>
+		<button class="work-title-button" type="button" disabled={edit.saving} onclick={() => edit.close()}>{t().workTitleCancel}</button>
 		{#if error}<span class="work-title-error" role="alert">{error}</span>{/if}
 	</div>
-{:else if shown}
+{/if}
+{#if shown && (!edit.workId || forPrevious)}
 	<div class="work-title-line">
 		<span class="work-title-label">{t().workTitleLabel}</span>
-		{#if canEdit}
+		{#if canEdit && !forPrevious}
 			<button class="work-title-text editable" type="button" title={`${shown} — ${t().workTitleEdit}`} disabled={locked} onclick={open}>{shown}</button>
 		{:else}
 			<span class="work-title-text" title={shown}>{shown}</span>
 		{/if}
 	</div>
-{:else if canEdit && workId}
+{:else if canEdit && workId && !edit.workId}
 	<div class="work-title-line">
 		<button class="work-title-add" type="button" disabled={locked} onclick={open}>{t().workTitleAdd}</button>
 	</div>
@@ -120,6 +94,7 @@
 	.work-title-line { display: flex; align-items: baseline; gap: 10px; flex-shrink: 0; padding: 6px 16px 6px 32px; border-bottom: 1px solid var(--border); background: var(--bg); min-width: 0; }
 	.work-title-line.editing { align-items: center; }
 	.work-title-label { flex: 0 0 auto; color: var(--fg3); font-size: var(--ui-font-size-11); line-height: 1.5; }
+	.work-title-of { flex: 0 1 auto; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg2); font-size: var(--ui-font-size-12); }
 	.work-title-text { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-size: var(--ui-font-size-14); font-weight: 600; line-height: 1.5; text-align: left; }
 	button.work-title-text { padding: 0; border: 0; background: none; cursor: text; font: inherit; font-size: var(--ui-font-size-14); font-weight: 600; }
 	button.work-title-text:hover:not(:disabled) { text-decoration: underline; text-decoration-color: var(--border2); }

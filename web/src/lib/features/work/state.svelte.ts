@@ -3,7 +3,7 @@ import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 import { hasDdlBody } from '$lib/ddl-source';
 import { randomId } from '$lib/randomId';
 import type { Confirmation } from '$lib/confirmation';
-import { leaveWritingMessage, unfinishedWriting, writingLostByNew, writingLostByRun, type StartedRun, type WritingField } from '$lib/features/work/unfinished-writing';
+import { leaveWritingMessage, unfinishedWriting, writingLostByNew, writingLostByRun, type StartedRun, type WritingBox, type WritingField } from '$lib/features/work/unfinished-writing';
 import { limitNotesToShow } from '$lib/limitNotes';
 import { t, getLang } from '$lib/i18n/index.svelte';
 import { describeDrawingApiErrorDetail } from '$lib/apiError';
@@ -78,6 +78,8 @@ export type WorkStateDeps = {
 	loadBatchSavedWork: (id: string) => Promise<Iteration>;
 	/** The saved work the canvas shows, also while a drawing runs over its picture. */
 	workOnCanvas: () => Iteration | null;
+	/** The work title being typed, which outlives a change of the picture. */
+	titleWriting?: () => WritingBox;
 	pushHistory: (item: Iteration, options?: SaveHistoryOptions) => Promise<Iteration | null>;
 	/** The warning that a picture goes to the provider, due before the first picture after a sign-in. */
 	imageUploadNotice?: { due: () => boolean; acknowledge: () => void };
@@ -242,10 +244,10 @@ export function createWorkState(deps: WorkStateDeps) {
 	}
 
 	/** Runs `run` once the author let go of the unsaved writing it would replace. */
-	function afterLeavingWriting(lost: readonly WritingField[], run: () => void, cancelRun?: () => void): void {
+	function afterLeavingWriting(lost: readonly WritingField[], run: () => void, also: readonly string[] = []): void {
 		if (lost.length === 0) { run(); return; }
-		deps.requestConfirmation({ heading: t().leaveWritingNewHeading, message: leaveWritingMessage(lost, t()),
-			runLabel: t().leaveWritingNewRun, cancelLabel: t().leaveWritingStay, destructive: true, run, cancelRun });
+		deps.requestConfirmation({ heading: t().leaveWritingNewHeading, message: [leaveWritingMessage(lost, t()), ...also].join('\n'),
+			runLabel: t().leaveWritingNewRun, cancelLabel: t().leaveWritingStay, destructive: true, run });
 	}
 
 	/** The same for a run the author starts. */
@@ -261,6 +263,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			batch: { text: deps.batch.unsavedInput ?? null, settled: null, drawing: deps.batch.running },
 			picture: { text: imageFile && !imageDrawn ? imageFile.name : null, settled: null, drawing: imageRunActive },
 			folder: { text: imageFolder.pending.length > 0 ? imageFolder.folderName || '/' : null, settled: null, drawing: imageFolder.running },
+			title: deps.titleWriting?.(),
 		});
 	}
 
@@ -385,6 +388,9 @@ export function createWorkState(deps: WorkStateDeps) {
 	// its id records the exact parent that a subsequent author action must fork.
 	// Raw: its result is compared with the canvas's picture, which is raw too.
 	let pipelineView = $state.raw<PipelineView | null>(null);
+	// A run that ended without a picture, after its work was opened again: only
+	// its reason is still shown, until the pipeline shows anything else.
+	let endedRun = $state.raw<PipelineView | null>(null);
 	let pipelineBusy = $state(false);
 
 	function pipelineOptions(options: PaintOptions = {}, description = false): PipelineOptions {
@@ -450,6 +456,7 @@ export function createWorkState(deps: WorkStateDeps) {
 
 	function adoptPipelineView(view: PipelineView | null): void {
 		pipelineView = view;
+		endedRun = null;
 		activeRunAttempt = view?.provider_attempt ?? null;
 		activeRunProgress = view?.progress ? { event: 'progress', ...view.progress } : null;
 		if (!view) return;
@@ -597,28 +604,32 @@ export function createWorkState(deps: WorkStateDeps) {
 	}
 
 	function requestSubmitImage(): void {
-		afterImageUploadNotice(confirmSubmitImage);
+		if (!instructionsWouldGo() || loading || reloading) {
+			afterImageUploadNotice(() => { void submitImage(); });
+			return;
+		}
+		// One question for one press: the upload warning, if it is due, is part of it.
+		const notice = deps.imageUploadNotice?.due() ? deps.imageUploadNotice : null;
+		confirmDdlOverwrite(() => { notice?.acknowledge(); void submitImage(); }, () => { void replay(); },
+			notice ? { heading: t().imageUploadNoticeHeading, before: [t().imageUploadNoticeMessage] } : {});
+	}
+
+	/** Asks before a run replaces the edited instructions, with the way to draw from them instead. */
+	function confirmDdlOverwrite(run: () => void, drawThem: () => void, around: { heading?: string; before?: string[]; after?: string[] } = {}): void {
+		deps.requestConfirmation({
+			heading: around.heading ?? t().confirmDdlOverwriteHeading,
+			message: [...(around.before ?? []), t().confirmDdlOverwriteMessage, ...(around.after ?? [])].join('\n'),
+			runLabel: t().confirmDdlOverwriteRun,
+			destructive: true,
+			run,
+			secondaryLabel: t().ddlPaintButton,
+			secondaryRun: drawThem,
+		});
 	}
 
 	/** Edited, or sent and not saved: drawing from the description or the picture replaces them. */
 	function instructionsWouldGo(): boolean {
 		return (ddl !== null && ddlGeneratedBaseline !== null && ddl !== ddlGeneratedBaseline) || currentUnfinishedWriting().includes('instructions');
-	}
-
-	function confirmSubmitImage(): void {
-		if (instructionsWouldGo() && !loading && !reloading) {
-			deps.requestConfirmation({
-				heading: t().confirmDdlOverwriteHeading,
-				message: t().confirmDdlOverwriteMessage,
-				runLabel: t().confirmDdlOverwriteRun,
-				destructive: true,
-				run: () => { void submitImage(); },
-				secondaryLabel: t().ddlPaintButton,
-				secondaryRun: () => { void replay(); },
-			});
-			return;
-		}
-		void submitImage();
 	}
 
 	// ── Picture batch ───────────────────────────────────────
@@ -674,6 +685,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		if (followsImageBatch()) {
 			await deps.history().fetchOffset(0, { anchorId: historyId });
 			displayedHistoryItem = deps.history().items.find((item) => item.id === historyId) ?? null;
+			forkFromShownWork();
 		} else {
 			await deps.history().refreshAfterServerSave();
 		}
@@ -824,6 +836,28 @@ export function createWorkState(deps: WorkStateDeps) {
 		pipelineController.clear();
 	}
 
+	/** A saved work came on the canvas by itself: the next drawing forks it, and
+	 *  not the one the author opened before. */
+	function forkFromShownWork(): void {
+		// A run in flight belongs to its own work; selecting would let go of it.
+		if (pipelineBusy) return;
+		const id = displayedHistoryItem?.id ?? result?.history_id;
+		if (!id) return;
+		lineageDetached = false;
+		void selectHistoryAuthority(id, displayedHistoryItem?.pipeline_variation_id).catch((cause) => console.warn('failed to select the shown work', cause));
+	}
+
+	/** The next drawing is a new work, though the picture stays. The Server makes
+	 *  a fork a child of what it forks, so the work is let go of there too. */
+	function detachLineage(): void {
+		resetTargetScopedState();
+		pendingCanvasAspectDerivation = null;
+		lineageDetached = true;
+		displayedHistoryItem = null;
+		deps.history().clearSelection();
+		pipelineController.clear();
+	}
+
 	async function authorDescription(text: string, options: PaintOptions = {}, signal?: AbortSignal): Promise<PipelineView> {
 		// An edited sketch for this very description is drawn as it stands.
 		const mode = options.sketchMode ?? currentOptions().sketch;
@@ -839,7 +873,9 @@ export function createWorkState(deps: WorkStateDeps) {
 	// itself is not touched; its description, as it stands, starts again.
 	async function forkPipelineDescription(): Promise<void> {
 		if (pipelineBusy || !descriptionLocked) return;
-		startRun('fork', () => { void submit({ fork: true }); });
+		const lost = writingLostByRun(currentUnfinishedWriting(), 'fork');
+		const fallback = lost.length ? fallbackQuestion() : null;
+		afterLeavingWriting(lost, () => { fallback?.accept(); void submit({ fork: true }); }, fallback?.text);
 	}
 
 	async function approvePipelinePatch(): Promise<void> {
@@ -904,11 +940,13 @@ export function createWorkState(deps: WorkStateDeps) {
 	 *  went to the trash meanwhile. `sent` keeps in the box the instructions the
 	 *  run was drawn from, as an edit of the work's; otherwise the box takes the
 	 *  work's saved ones, whatever the run wrote there.
-	 *  - stopped: nothing of the run stays, and the next drawing forks the work.
-	 *  - failed: the run stays shown, for its reason.
-	 *  - left: the run ended without a drawing and without an error (it waits for
-	 *    the author's answer, for one). The boxes are the run's, so the work is
-	 *    not opened over them. */
+	 *  - stopped: nothing of the run stays.
+	 *  - failed: only the reason stays shown.
+	 *  - left: the run wrote instructions and drew nothing. They wait for the
+	 *    author's answer, or are to be mended or drawn again, so the work is not
+	 *    opened over them.
+	 *  After the first two the next drawing forks the work, or is the new root
+	 *  the author asked for before the run. */
 	function keepPicturedWork(sent = false): (end: 'stopped' | 'failed' | 'left') => void {
 		const before = deps.workOnCanvas(), picture = runPicture = result;
 		const written = ddl;
@@ -919,10 +957,14 @@ export function createWorkState(deps: WorkStateDeps) {
 			if (now ? now.id !== before.id : result !== picture) return;
 			if (!now || now.trashed) { dropDisplayedWork(); return; }
 			if (end === 'left') return;
-			// First the work's own pipeline: it clears the stopped run's view.
-			if (end === 'stopped' && now.id) {
-				void selectHistoryAuthority(now.id, now.pipeline_variation_id).catch((cause) => console.warn('failed to select the reopened work', cause));
+			const ended = end === 'failed' ? pipelineView : null;
+			// First the pipeline: it clears the run's view.
+			if (lineageDetached) pipelineController.clear();
+			else {
+				displayedHistoryItem = now;
+				forkFromShownWork();
 			}
+			endedRun = ended;
 			const saved = projectHistoryCurrentWork(now);
 			ddl = sent ? written : saved.ddl;
 			ddlGeneratedBaseline = saved.ddl;
@@ -930,8 +972,12 @@ export function createWorkState(deps: WorkStateDeps) {
 			thinking = saved.thinking;
 			stage1UserPrompt = saved.sourceText;
 			showSavedWorkNumbers(saved.result);
-			displayedHistoryItem = now;
 		};
+	}
+
+	/** After an error: a picture that belongs to no saved work leaves the canvas. */
+	function dropUnsavedPicture(): void {
+		if (!displayedHistoryItem && !deps.workOnCanvas()) result = null;
 	}
 
 	/** Whether the next drawing from the input panel would hang under a parent.
@@ -956,6 +1002,14 @@ export function createWorkState(deps: WorkStateDeps) {
 				cancelRun: () => resolve(false)
 			});
 		});
+	}
+
+	/** The same question as a part of one asked first, so that one press asks
+	 *  once. Null when it is not due, or cannot be remembered as answered. */
+	function fallbackQuestion(): { text: string[]; accept: () => void } | null {
+		const parent = currentRefineParent();
+		if (!parent?.id || !submitWouldRefine() || !needsFallbackRefineConfirm(parent, fallbackRefineAsked)) return null;
+		return { text: [t().confirmRefineFromFallbackMessage], accept: () => rememberFallbackRefineConfirm(parent, fallbackRefineAsked) };
 	}
 
 	// ── Running-indicator state ─────────────────────────────
@@ -1107,15 +1161,8 @@ export function createWorkState(deps: WorkStateDeps) {
 			return;
 		}
 		if (inputMode === 'single' && instructionsWouldGo() && !loading && !reloading) {
-			deps.requestConfirmation({
-				heading: t().confirmDdlOverwriteHeading,
-				message: t().confirmDdlOverwriteMessage,
-				runLabel: t().confirmDdlOverwriteRun,
-				destructive: true,
-				run: () => { void submit(); },
-				secondaryLabel: t().ddlPaintButton,
-				secondaryRun: () => { void replay(); },
-			});
+			const fallback = fallbackQuestion();
+			confirmDdlOverwrite(() => { fallback?.accept(); void submit(); }, () => { fallback?.accept(); void replay(); }, { after: fallback?.text });
 			return;
 		}
 		void submit();
@@ -1156,7 +1203,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		submitStopRequested = false;
 		const canvasAspectDerivation = pendingCanvasAspectDerivation;
 		const submitParentNodeId = nextDrawParentNodeId();
-		const submitSource = displayedHistoryItem?.source_text ?? displayedHistoryItem?.input ?? input;
+		const parentWork = displayedHistoryItem ?? deps.workOnCanvas();
+		const submitSource = parentWork?.source_text ?? parentWork?.input ?? input;
 		const submitTextChanged = trimBatchWhitespace(input) !== trimBatchWhitespace(submitSource);
 		// Sketching (Stage 0.5). The grain edge fires only when the grain differs from
 		// the parent's, exactly as description_edit fires only when the text does;
@@ -1172,6 +1220,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			: {};
 
 		const settlePicture = keepPicturedWork();
+		let failed = false;
 		loading = true; error = null;
 		activeRunMode = 'single';
 		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null;
@@ -1201,15 +1250,15 @@ export function createWorkState(deps: WorkStateDeps) {
 		} catch (cause) {
 			if (!(submitStopRequested || abortController.signal.aborted)) {
 				error = cause instanceof PipelineApiError ? describeDrawingApiErrorDetail(cause.detail, cause.status, t(), describeApiError) : cause instanceof Error ? cause.message : String(cause);
-				// The work the author opened meanwhile keeps its picture.
-				if (pipelineController.lastRunWasShown) result = null;
+				failed = true;
 			}
 		} finally {
 			if (submitAbortController === abortController) submitAbortController = null;
 			const stopped = submitStopRequested || abortController.signal.aborted;
 			submitStopRequested = false;
 			stopTimer(); loading = false; reloading = false; activeRunMode = null; stageLabel = '';
-			settlePicture(stopped ? 'stopped' : 'left');
+			settlePicture(stopped ? 'stopped' : pipelineView?.document ? 'left' : 'failed');
+			if (failed && pipelineController.lastRunWasShown) dropUnsavedPicture();
 		}
 	}
 
@@ -1231,6 +1280,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		// The batch owns its line failures; the previous single-work run is no longer current.
 		pipelineController.clear();
 		const settlePicture = keepPicturedWork();
+		let failed = false;
 		loading = true; error = null;
 		activeRunMode = 'batch';
 		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null;
@@ -1265,10 +1315,11 @@ export function createWorkState(deps: WorkStateDeps) {
 					sketchMode: batchSketchMode, route: batchRoute, compositionMode: batchComposition, kotei: batchKotei, placement: batchPlacement,
 				}),
 				onLatestResult: (painted) => {
-					thinking = painted.thinking;
 					if (inputMode === 'batch' && batch.autoFollowLatest && !currentUnfinishedWriting().includes('instructions')) {
+						thinking = painted.thinking;
 						displayedHistoryItem = savedWork;
 						displayLatestBatchRender();
+						forkFromShownWork();
 					}
 				},
 				onPaintComplete: () => { elapsedTotalMs = Date.now() - _timerStart; },
@@ -1283,12 +1334,13 @@ export function createWorkState(deps: WorkStateDeps) {
 		} catch (cause) {
 			if (!batch.interrupted) {
 				error = cause instanceof PipelineApiError ? describeDrawingApiErrorDetail(cause.detail, cause.status, t(), describeApiError) : cause instanceof Error ? cause.message : String(cause);
-				result = null;
+				failed = true;
 			}
 		} finally {
 			stopTimer(); loading = false; reloading = false; activeRunMode = null; stageLabel = '';
 			// The lines are works of their own, so the canvas goes back however it ended.
 			settlePicture('stopped');
+			if (failed) dropUnsavedPicture();
 		}
 	}
 
@@ -1471,7 +1523,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			stopTimer();
 			stageLabel = '';
 			reloading = false;
-			settlePicture(stopped ? 'stopped' : failed ? 'failed' : 'left');
+			settlePicture(stopped ? 'stopped' : failed || !pipelineView?.document ? 'failed' : 'left');
 		}
 	}
 
@@ -1523,11 +1575,14 @@ export function createWorkState(deps: WorkStateDeps) {
 			input: source, ddl: ddl ?? '', score: fitted.score, svg: fitted.svg, at: Date.now(),
 			elapsed_ms: 0, tokens_in: null, tokens_out: null,
 		} as Iteration, {
-			sourceText: source, countGeneration: true,
+			sourceText: source, countGeneration: true, selectSaved: true,
 			lineageParentNodeId: parentNodeId, derivationKind: 'canvas_fit', derivationMetadata,
 		});
 		if (saved?.lineage_node_id && result === fitted) {
 			result = { ...fitted, history_id: saved.id, history_at: saved.at, lineage_node_id: saved.lineage_node_id, description_hash: saved.description_hash };
+			// The canvas shows the child now: it is the work named, and the next parent.
+			displayedHistoryItem = deps.history().items.find((item) => item.id === saved.id) ?? saved;
+			forkFromShownWork();
 		}
 	}
 
@@ -1607,6 +1662,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		get limitNotesShown() { return limitNotesToShow(result); },
 		get singleRunning() { return (activeRunMode === 'single' && loading) || reloading; },
 		get pipelineView() { return pipelineView; },
+		/** The run whose end is explained to the author, also after its work was opened again. */
+		get endedRunView() { return endedRun ?? pipelineView; },
 		get pipelineBusy() { return pipelineBusy; },
 		get descriptionLocked() { return descriptionLocked; },
 		get pipelinePatch() { return pipelinePatch(pipelineView); },
@@ -1754,6 +1811,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		selectHistoryAuthority,
 		showSavedWorkNumbers,
 		beginNewAuthoring,
+		forkFromShownWork,
+		detachLineage,
 		forkPipelineDescription,
 		approvePipelinePatch,
 		declinePipelinePatch,

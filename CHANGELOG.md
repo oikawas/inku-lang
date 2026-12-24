@@ -8,6 +8,12 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: fixed what happens to the opened work around a drawing.
+  - When a description could not be read or a drawing failed, the page now returns to the work and its instructions, and keeps the reason. Instructions that wait for approval or need mending stay in the box as before.
+  - A title being typed was lost when a drawing finished or another work was opened. It now stays as `Title of the previous work` and is saved to its own work.
+  - The next drawing's parent could differ from the work on the canvas (after a batch, after saving a work fitted to another paper, after `Start a new root`).
+  - Two questions in a row before one drawing are now one.
+
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.

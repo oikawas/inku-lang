@@ -341,7 +341,7 @@
 			<div class="input-label-text">
 				<div class="input-heading">
 					<span class="input-heading-word"><InkuIcon name="tab-describe" />{t().inputSectionLabel}</span>
-					{#if descriptionLocked}
+					{#if descriptionLocked && input.trim()}
 						<!-- A label, not a control: it says why the box below does not take input. -->
 						<span class="description-lock-mark"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>{t().descriptionLockedMark}</span>
 					{/if}
@@ -366,7 +366,8 @@
 			></textarea>
 		</div>
 		{#if descriptionLocked}
-			<p class="description-lock">{t().pipelineDescriptionLocked}</p>
+			<!-- A work painted from instructions has no description to hold. -->
+			<p class="description-lock">{input.trim() ? t().pipelineDescriptionLocked : t().pipelineDescriptionAbsent}</p>
 		{/if}
 		<div class="input-meta-row">
 			<span class="input-comment-hint">{t().inputCommentHint}</span>
@@ -391,7 +392,7 @@
 			/>
 			</div>
 		{:else}
-			{#if descriptionLocked}
+			{#if descriptionLocked && input.trim()}
 				<!-- Drawing a held work from its description is the fork, named as such,
 				     never a plain "draw" that throws the edited DDL away. -->
 				<Tooltip placement="top" text={t().tooltipForkDescription}>
@@ -402,7 +403,7 @@
 					<PaintButton onclick={onSubmit} disabled={!canSubmit || generationDisabled}>{t().submitBtn}</PaintButton>
 				</Tooltip>
 			{/if}
-			{#if nextDrawParentNodeId !== null}<p class="description-parent-note">{t().nextDrawChildNotice}</p>{/if}
+			{#if nextDrawParentNodeId !== null && !(descriptionLocked && !input.trim())}<p class="description-parent-note">{t().nextDrawChildNotice}</p>{/if}
 			{@render modelReadinessStatus()}
 		{/if}
 		{#if error}<p class="error-text">{error}</p>{/if}

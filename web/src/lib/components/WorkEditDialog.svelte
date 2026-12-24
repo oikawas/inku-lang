@@ -11,6 +11,8 @@
 	import { normalizeSketchState, sketchStateNote, type SketchMode } from '$lib/sketch';
 	import type { LineageNode } from '$lib/features/history/types';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
+	import type { Confirmation } from '$lib/confirmation';
+	import { holdsUnsavedWriting } from '$lib/features/work/unfinished-writing';
 	import { restoreWorkActionFocus } from './WorkActionMenu.svelte';
 
 	type Props = {
@@ -25,15 +27,17 @@
 		tokensOut: number | null;
 		attempt?: ProviderAttemptCount | null;
 		progress?: import('$lib/paintStream').PaintProgressEvent | null;
+		onRequestConfirmation: (confirmation: Confirmation) => void;
 		onClose: () => void;
 		/** Both answer false when the author declined to go on, so the dialog stays open. */
 		onDrawDescription: (node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string) => Promise<boolean>;
 		onDrawSketchGrain: (node: LineageNode, mode: SketchMode, signal?: AbortSignal, wild?: boolean, model?: string) => Promise<boolean>;
 	};
 
-	let { node, mode, isJapanese, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, tokensIn, tokensOut, attempt = null, progress = null, onClose, onDrawDescription, onDrawSketchGrain }: Props = $props();
+	let { node, mode, isJapanese, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, tokensIn, tokensOut, attempt = null, progress = null, onRequestConfirmation, onClose, onDrawDescription, onDrawSketchGrain }: Props = $props();
 	let selectedModel = $state('');
 	let draft = $state('');
+	let openedDraft = '';
 	let wildOverride = $state(false);
 	let sketchMode = $state<SketchMode>('on');
 	let drawing = $state(false);
@@ -50,13 +54,14 @@
 		dialogEl?.showModal();
 	});
 
-	onDestroy(() => { controller?.abort(); dialogEl?.close(); });
+	let leaving = false;
+	onDestroy(() => { leaving = true; controller?.abort(); dialogEl?.close(); });
 
 	$effect(() => {
 		const nextKey = `${node.id}:${mode}`;
 		if (nextKey === initializedKey) return;
 		initializedKey = nextKey;
-		draft = mode === 'description' ? (node.history?.source_text ?? node.history?.input ?? '') : '';
+		draft = openedDraft = mode === 'description' ? (node.history?.source_text ?? node.history?.input ?? '') : '';
 		wildOverride = node.history?.draw_options?.wild === 'on';
 		// Offer the other side of what the work was drawn with.
 		sketchMode = node.history?.sketch_text ? 'off' : 'on';
@@ -79,6 +84,24 @@
 		});
 	}
 
+	/** The author's own ways out: a description changed here asks first. */
+	function requestClose(): void {
+		if (drawing) return;
+		if (!holdsUnsavedWriting({ text: draft, settled: openedDraft })) { close(); return; }
+		onRequestConfirmation({
+			heading: t().leaveWritingCloseHeading, message: t().leaveWritingMessage([t().inputSectionLabel]),
+			runLabel: t().leaveWritingCloseRun, cancelLabel: t().leaveWritingStay, destructive: true, run: close,
+		});
+	}
+
+	/** A browser closes the window by itself on a second Escape with nothing
+	 *  pressed in between, without asking `cancel`: bring it back and ask. */
+	function closedByBrowser(): void {
+		if (leaving || !dialogEl || dialogEl.open) return;
+		dialogEl.showModal();
+		requestClose();
+	}
+
 	async function draw(): Promise<void> {
 		if (drawing || (mode === 'description' && !trimBatchWhitespace(draft))) return;
 		drawing = true;
@@ -99,14 +122,15 @@
 </script>
 
 <dialog bind:this={dialogEl} class="work-edit-dialog" aria-labelledby="work-edit-title"
-	oncancel={(event) => { event.preventDefault(); close(); }}
+	oncancel={(event) => { if (event.cancelable) { event.preventDefault(); requestClose(); } }}
+	onclose={closedByBrowser}
 	onkeydown={(event) => event.stopPropagation()}>
 	<header>
 		<div>
 			<h2 id="work-edit-title">{mode === 'description' ? t().workEditDescriptionTitle : t().workEditSketchTitle}</h2>
 			<p>{mode === 'description' ? t().workEditDescriptionHelp : t().workEditSketchHelp}</p>
 		</div>
-		<button type="button" disabled={drawing} aria-label={t().closeLabel} onclick={close}><InkuIcon name="btn-close" /></button>
+		<button type="button" disabled={drawing} aria-label={t().closeLabel} onclick={requestClose}><InkuIcon name="btn-close" /></button>
 	</header>
 	<div class="work-edit-body">
 		{#if mode === 'description'}
@@ -129,7 +153,7 @@
 			{#if mode !== 'description'}
 				<span class="sketch-current">{t().workEditParentGrain}: {node.history?.sketch_text ? (isJapanese ? 'あり' : 'With sketch') : (sketchStateNote(normalizeSketchState(node.history?.sketch_state), isJapanese) || (isJapanese ? 'なし' : 'None'))}</span>
 			{/if}
-			<button type="button" onclick={close}>{t().pipelineCancel}</button>
+			<button type="button" onclick={requestClose}>{t().pipelineCancel}</button>
 			<button type="button" class="work-edit-draw" disabled={mode === 'description' && !trimBatchWhitespace(draft)} onclick={draw}>{t().submitBtn}</button>
 		{/if}
 	</footer>

@@ -15,6 +15,7 @@
 	import type { SheetVariant } from '$lib/contactSheet';
 	import { svgImage } from '$lib/svgImage';
 	import type { SvgProfile } from '$lib/features/export/download';
+	import { offeredLastExport, readLastExport, rememberLastExport, type LastExport } from '$lib/features/export/last-export';
 	import { exportFallbackReason, exportSaveFailure, type ExportSaveActionResult, type ExportSaveResult } from '$lib/features/export/save-result';
 	import {
 		snapshotSavedWorkExport,
@@ -112,6 +113,9 @@
 	// The one export menu now: what the canvas's own menu said (the SVG
 	// profile table, each entry's line under it) is said here.
 	let svgHelpOpen = $state(false);
+	type ExportSection = 'png' | 'svg' | 'more';
+	let openSection = $state<ExportSection | null>(null);
+	let lastExport = $state<LastExport | null>(null);
 	let cardRunning = $state(false);
 	const single = $derived((snapshot?.ids.length ?? 0) === 1);
 	const transition = $derived((snapshot?.ids.length ?? 0) > 1);
@@ -139,6 +143,7 @@
 	$effect(() => {
 		if (!floating || !open || !menuEl) return;
 		void svgHelpOpen; // the help table widens the menu
+		void openSection; // and an opened form lengthens it
 		placeFloatingMenu();
 		// The pane scrolls under a fixed menu, so the menu follows its trigger.
 		window.addEventListener('resize', placeFloatingMenu);
@@ -170,6 +175,8 @@
 		error = null;
 		fallbackReason = null;
 		snapshot = next;
+		openSection = null;
+		lastExport = readLastExport();
 		open = true;
 		void tick().then(() => menuEl?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus());
 	}
@@ -244,6 +251,7 @@
 			if (!(await onValidateSnapshot(target))) throw new Error(t().savedWorkExportUnavailable);
 			const result = await onDownloadAnimation(target, settings, directory);
 			saved(result);
+			if (single) remember({ form: 'animation' });
 			const outcome = result && !Array.isArray(result) ? result as import('$lib/features/export/save-target').SaveOutcome : null;
 			const warnings = animationWarnings(outcome);
 			const notices = [];
@@ -265,6 +273,48 @@
 		} finally {
 			cardRunning = false;
 		}
+	}
+
+	function remember(last: LastExport): void {
+		rememberLastExport(last);
+		lastExport = last;
+	}
+
+	function lastExportName(last: LastExport): string {
+		const labels = t();
+		switch (last.form) {
+			case 'png': {
+				// A size saved without a name of its own is already called "PNG 2160px".
+				const name = pngTemplates.find((template) => template.id === last.template)?.name ?? '';
+				return name.startsWith('PNG') ? name : `PNG ${name}`;
+			}
+			case 'svg': return `SVG ${{ display: labels.svgExportDisplayName, editable: labels.svgExportEditableName, compat: labels.svgExportCompatName, live: labels.svgExportLiveName }[last.profile]}`;
+			case 'card': return labels.historyCardExport;
+			case 'animation': return labels.savedWorkExportLayerAnimation;
+			case 'ddl': return labels.savedWorkExportDdl;
+			case 'wav': return labels.onpuExportWav;
+			case 'workpack': return labels.savedWorkExportWorkPack;
+		}
+	}
+
+	/** One work in one form, remembered once it has been saved. */
+	async function exportAs(form: LastExport): Promise<void> {
+		// Its window asks for the settings, and remembers the form when it saves.
+		if (form.form === 'animation') { openAnimation(); return; }
+		const done = await run((target) => {
+			switch (form.form) {
+				case 'png': {
+					const template = pngTemplates.find((entry) => entry.id === form.template);
+					return template && onDownloadPNG?.(template.y_px, target);
+				}
+				case 'svg': return onDownloadSVG?.(form.profile, target);
+				case 'card': return runCard(target);
+				case 'ddl': return onDownloadDdl?.(target);
+				case 'wav': return exportWav(target);
+				case 'workpack': return onDownloadWorkPack?.(target);
+			}
+		});
+		if (done) remember(form);
 	}
 
 	function openAnimation(): void {
@@ -294,7 +344,7 @@
 		</button>
 	</Tooltip>
 	{#if open && snapshot}
-		<div bind:this={menuEl} class="saved-work-export-menu" class:wide={svgHelpOpen} class:floating style={floating ? floatingStyle : null} role="menu" tabindex="-1" onkeydown={onMenuKeydown}>
+		<div bind:this={menuEl} class="saved-work-export-menu" class:wide={openSection === 'svg' && svgHelpOpen} class:floating style={floating ? floatingStyle : null} role="menu" tabindex="-1" onkeydown={onMenuKeydown}>
 			<div class="saved-work-export-scope">
 				<strong>{scopeLabel(snapshot)}</strong>
 				{#if transition && snapshot.kind !== 'lineage-path'}<span>{t().savedWorkExportOldestFirst}</span>{/if}
@@ -318,59 +368,83 @@
 					['compat', t().svgExportCompatName, t().svgExportCompatSub],
 					['live', t().svgExportLiveName, t().svgExportLiveSub],
 				] as const}
-				<div class="saved-work-export-group">
-					<div class="saved-work-export-heading saved-work-export-svg-head">
-						<span>{t().svgExportHelpTitle}</span>
-						<button type="button" class="saved-work-export-help" aria-label={t().svgExportHelpAria} aria-expanded={svgHelpOpen} onclick={(event) => { event.stopPropagation(); svgHelpOpen = !svgHelpOpen; }}>?</button>
+				{@const last = offeredLastExport(lastExport, { templates: pngTemplates, card: !!onDownloadCard, ddl: !!onDownloadDdl, workpack: !!onDownloadWorkPack })}
+				{#if last}
+					<div class="saved-work-export-group">
+						<button type="button" role="menuitem" disabled={busy} onclick={() => exportAs(last)}>
+							<span class="saved-work-export-name">{t().savedWorkExportSameAsLast(lastExportName(last))}</span>
+						</button>
 					</div>
-					{#if svgHelpOpen}
-						<div class="saved-work-export-help-table">
-							<table>
-								<thead>
-									<tr><th>{t().svgExportTableFormat}</th><th>{t().svgExportTableUse}</th><th>{t().svgExportTableFeature}</th></tr>
-								</thead>
-								<tbody>
-									<tr><td>{t().svgExportDisplayName}</td><td>{t().svgExportDisplayUse}</td><td>{t().svgExportDisplayFeature}</td></tr>
-									<tr><td>{t().svgExportEditableName}</td><td>{t().svgExportEditableUse}</td><td>{t().svgExportEditableFeature}</td></tr>
-									<tr><td>{t().svgExportCompatName}</td><td>{t().svgExportCompatUse}</td><td>{t().svgExportCompatFeature}</td></tr>
-									<tr><td>{t().svgExportLiveName}</td><td>{t().svgExportLiveUse}</td><td>{t().svgExportLiveFeature}</td></tr>
-								</tbody>
-							</table>
+				{/if}
+				<!-- A form whose choices are few opens in place, one at a time, so the
+				     menu's first step is five forms and not every size and profile. -->
+				{#snippet section(id: ExportSection, name: string, sub: string)}
+					<button type="button" role="menuitem" class="saved-work-export-section" disabled={busy} aria-expanded={openSection === id} onclick={() => (openSection = openSection === id ? null : id)}>
+						<span class="saved-work-export-name">{name}</span>
+						<span class="saved-work-export-sub">{sub}</span>
+					</button>
+				{/snippet}
+				<div class="saved-work-export-group">
+					{@render section('png', 'PNG', t().savedWorkExportPngSub)}
+					{#if openSection === 'png'}
+						<div class="saved-work-export-choices" role="group" aria-label="PNG">
+							{#each pngTemplates as template (template.id)}
+								<button type="button" role="menuitem" disabled={busy} onclick={() => exportAs({ form: 'png', template: template.id })}>
+									<span class="saved-work-export-name">{template.name}</span>
+									<span class="saved-work-export-sub">{pngTemplateDescription(template, t().pngYAxisDescription)}</span>
+								</button>
+							{/each}
 						</div>
 					{/if}
-					{#each svgProfiles as [profile, name, sub] (profile)}
-						<button type="button" role="menuitem" disabled={busy} onclick={() => void run((target) => onDownloadSVG?.(profile, target))}>
-							<span class="saved-work-export-name">{name}</span>
-							<span class="saved-work-export-sub">{sub}</span>
-						</button>
-					{/each}
-				</div>
-				<div class="saved-work-export-group">
-					<div class="saved-work-export-heading">PNG</div>
-					{#each pngTemplates as template (template.id)}
-						<button type="button" role="menuitem" disabled={busy} onclick={() => void run((target) => onDownloadPNG?.(template.y_px, target))}>
-							<span class="saved-work-export-name">{template.name}</span>
-							<span class="saved-work-export-sub">{pngTemplateDescription(template, t().pngYAxisDescription)}</span>
-						</button>
-					{/each}
-				</div>
-				{#if onDownloadCard}
-					<div class="saved-work-export-group">
-						<button type="button" role="menuitem" disabled={busy} onclick={() => void run(runCard)}>
+					{@render section('svg', 'SVG', t().savedWorkExportSvgSub)}
+					{#if openSection === 'svg'}
+						<div class="saved-work-export-choices" role="group" aria-label="SVG">
+							<div class="saved-work-export-heading saved-work-export-svg-head">
+								<span>{t().svgExportHelpTitle}</span>
+								<button type="button" class="saved-work-export-help" aria-label={t().svgExportHelpAria} aria-expanded={svgHelpOpen} onclick={(event) => { event.stopPropagation(); svgHelpOpen = !svgHelpOpen; }}>?</button>
+							</div>
+							{#if svgHelpOpen}
+								<div class="saved-work-export-help-table">
+									<table>
+										<thead>
+											<tr><th>{t().svgExportTableFormat}</th><th>{t().svgExportTableUse}</th><th>{t().svgExportTableFeature}</th></tr>
+										</thead>
+										<tbody>
+											<tr><td>{t().svgExportDisplayName}</td><td>{t().svgExportDisplayUse}</td><td>{t().svgExportDisplayFeature}</td></tr>
+											<tr><td>{t().svgExportEditableName}</td><td>{t().svgExportEditableUse}</td><td>{t().svgExportEditableFeature}</td></tr>
+											<tr><td>{t().svgExportCompatName}</td><td>{t().svgExportCompatUse}</td><td>{t().svgExportCompatFeature}</td></tr>
+											<tr><td>{t().svgExportLiveName}</td><td>{t().svgExportLiveUse}</td><td>{t().svgExportLiveFeature}</td></tr>
+										</tbody>
+									</table>
+								</div>
+							{/if}
+							{#each svgProfiles as [profile, name, sub] (profile)}
+								<button type="button" role="menuitem" disabled={busy} onclick={() => exportAs({ form: 'svg', profile })}>
+									<span class="saved-work-export-name">{name}</span>
+									<span class="saved-work-export-sub">{sub}</span>
+								</button>
+							{/each}
+						</div>
+					{/if}
+					{#if onDownloadCard}
+						<button type="button" role="menuitem" disabled={busy} onclick={() => exportAs({ form: 'card' })}>
 							<span class="saved-work-export-name">{cardRunning ? t().cardExportBusy : t().historyCardExport}</span>
 							<span class="saved-work-export-sub">{t().tooltipCanvasDownloadCard}</span>
 						</button>
-					</div>
-				{/if}
-				{#if onDownloadDdl}
-					<div class="saved-work-export-group">
-						<button type="button" role="menuitem" disabled={busy} onclick={() => void run((target) => onDownloadDdl?.(target))}>{t().savedWorkExportDdl}</button>
-					</div>
-				{/if}
-				<div class="saved-work-export-group">
-					<button type="button" role="menuitem" disabled={busy} onclick={() => void run(exportWav)}>{busy ? t().onpuPreparing : t().onpuExportWav}</button>
+					{/if}
+					<button type="button" role="menuitem" disabled={busy} onclick={() => exportAs({ form: 'animation' })}>
+						<span class="saved-work-export-name">{t().savedWorkExportLayerAnimation}</span>
+					</button>
+					{@render section('more', t().savedWorkExportMore, t().savedWorkExportMoreSub)}
+					{#if openSection === 'more'}
+						<div class="saved-work-export-choices" role="group" aria-label={t().savedWorkExportMore}>
+							{#if onDownloadDdl}<button type="button" role="menuitem" disabled={busy} onclick={() => exportAs({ form: 'ddl' })}>{t().savedWorkExportDdl}</button>{/if}
+							<button type="button" role="menuitem" disabled={busy} onclick={() => exportAs({ form: 'wav' })}>{busy ? t().onpuPreparing : t().onpuExportWav}</button>
+							{#if onDownloadWorkPack}<button type="button" role="menuitem" disabled={busy} onclick={() => exportAs({ form: 'workpack' })}>{t().savedWorkExportWorkPack}</button>{/if}
+						</div>
+					{/if}
 				</div>
-			{/if}
+			{:else}
 			<div class="saved-work-export-group">
 				{#if onDownloadWorkPack}<button type="button" role="menuitem" disabled={busy} onclick={() => void run(onDownloadWorkPack)}>{t().savedWorkExportWorkPack}</button>{/if}
 				<button type="button" role="menuitem" disabled={busy} onclick={openAnimation}>{single ? t().savedWorkExportLayerAnimation : t().savedWorkExportTransitionAnimation}</button>
@@ -379,6 +453,7 @@
 					<button type="button" role="menuitem" disabled={busy} onclick={() => void run((target) => onDownloadContactSheet(target, 'ai'))}>{t().savedWorkExportAiContactSheet}</button>
 				{/if}
 			</div>
+			{/if}
 			{#if error && !fallbackReason}<p class="saved-work-export-error" role="alert">{error}</p>{/if}
 		</div>
 	{/if}
@@ -419,6 +494,12 @@
 	.saved-work-export-menu.wide { width: min(480px, calc(100vw - 32px)); }
 	.saved-work-export-menu.floating { position: fixed; }
 	.saved-work-export-group button { display: grid; gap: 1px; }
+	.saved-work-export-group .saved-work-export-section { grid-template-columns: minmax(0, 1fr) auto; }
+	.saved-work-export-section .saved-work-export-sub { grid-row: 2; }
+	/* Points down while closed and up while open. */
+	.saved-work-export-section::after { content: ''; grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 6px; height: 6px; margin: -3px 3px 0 8px; border: solid var(--fg3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+	.saved-work-export-section[aria-expanded='true']::after { margin-top: 3px; transform: rotate(225deg); }
+	.saved-work-export-choices { padding: 2px 0 6px 12px; background: var(--bg2); }
 	.saved-work-export-name { font-weight: 500; }
 	.saved-work-export-sub { color: var(--fg3); font-size: var(--ui-font-size-11); }
 	.saved-work-export-svg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 12px; letter-spacing: 0; }

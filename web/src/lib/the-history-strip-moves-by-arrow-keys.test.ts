@@ -19,8 +19,8 @@ test('the strip sends ← newer and → older, and the page opens them through t
 	const call = page.slice(page.indexOf('<HistoryStrip'), page.indexOf('/>', page.indexOf('<HistoryStrip')));
 	assert.match(call, /onNewerWork=\{gotoNext\}/);
 	assert.match(call, /onOlderWork=\{gotoPrev\}/);
-	assert.match(page, /async function gotoNext\(\) \{\s*const item = await history\.move\('newer'\);/);
-	assert.match(page, /async function gotoPrev\(\) \{\s*const item = await history\.move\('older'\);/);
+	assert.match(page, /async function gotoNext\(\) \{[^}]*const item = await history\.move\('newer'\);/);
+	assert.match(page, /async function gotoPrev\(\) \{[^}]*const item = await history\.move\('older'\);/);
 });
 
 test('the focus follows the opened work, which may sit on another page', () => {

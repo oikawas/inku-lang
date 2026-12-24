@@ -62,7 +62,11 @@
 		onSetStage2Model(model);
 	}
 
-
+	/** Pressing the model already chosen settles on it, as in the color catalog window. */
+	function choose(provider: Provider, model: string): void {
+		if (!modelSelected(provider, model)) selectGenerationModel(provider, model);
+		else if (catalogReady) onConfirm();
+	}
 </script>
 
 		{#if allowVisionSelection && !visionOnlySelection}
@@ -92,7 +96,7 @@
 									class:unselectable={isModelUnselectable(model)}
 									disabled={isModelUnselectable(model)}
 									aria-pressed={modelSelected(provider.id, model.id)}
-									onclick={() => selectGenerationModel(provider.id, model.id)}
+									onclick={() => choose(provider.id, model.id)}
 								>
 									<div class="model-button-heading">
 										<strong>{model.id}</strong>

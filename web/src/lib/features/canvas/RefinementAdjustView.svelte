@@ -14,7 +14,6 @@
 		isJapanese: boolean;
 		resultAvailable: boolean;
 		artworkUrl: string | null;
-		seedSummary: string;
 		canvasAspectWidth: number;
 		canvasAspectHeight: number;
 		refinementSession: RefinementSession;
@@ -31,7 +30,6 @@
 		isJapanese,
 		resultAvailable,
 		artworkUrl,
-		seedSummary,
 		canvasAspectWidth,
 		canvasAspectHeight,
 		refinementSession,
@@ -55,7 +53,6 @@
 			<div class="refine-target-card">
 				<div class="comparison-label">{t().refineTargetTitle}</div>
 				<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight};">{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}</div>
-				{#if resultAvailable}<div class="model-target-meta">{seedSummary}</div>{/if}
 			</div>
 			<div class="refine-target-controls">
 				<section class="refine-action-section">
@@ -74,9 +71,10 @@
 				</section>
 				<section class="refine-action-section">
 					<div class="refine-actions refine-paint-actions">
+						<div class="refine-option-counts">
 						<Tooltip text={t().tooltipRefineSingle}>
 							<div class="refine-action-wrap">
-								<PaintButton
+								<PaintButton outline
 								onclick={() => onGenerateVariationCandidates(activeKind, 1)}
 								disabled={!resultAvailable || refinementSession.busy || refinementSession.gridBusy}
 								>
@@ -94,6 +92,7 @@
 								</PaintButton>
 							</div>
 						</Tooltip>
+						</div>
 						{#if costLabel}
 							<div class="refine-cost-indicator" aria-live="polite">
 								<svg viewBox="0 0 24 24" aria-hidden="true">

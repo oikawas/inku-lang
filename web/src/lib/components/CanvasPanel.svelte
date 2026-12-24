@@ -26,8 +26,8 @@
 	import CanvasRefinementWorkspace from '$lib/features/canvas/CanvasRefinementWorkspace.svelte';
 	import type { LineageGraph, LineageNode } from '$lib/features/history/types';
 	import type { HistoryMutations } from '$lib/features/history/mutations';
-	import { normalizeSketchState, sketchStateNote, sketchStateShort, type SketchMode } from '$lib/sketch';
-	import { catalogModeText, drawOptionRows, INPUT_PANEL_ORDER } from '$lib/features/draw-options';
+	import { normalizeSketchState, sketchModeOf, sketchStateNote, sketchStateShort, type SketchMode } from '$lib/sketch';
+	import { catalogModeText, drawOptionRows, stripOptionText, INPUT_PANEL_ORDER } from '$lib/features/draw-options';
 	import type { LineageBrowsingState } from '$lib/features/history/lineage-state.svelte';
 	import type LineagePanelComponent from './LineagePanel.svelte';
 	import type { Confirmation } from '$lib/confirmation';
@@ -187,8 +187,9 @@
 		lineageLoading: boolean;
 		lineageError: string | null;
 		isJapanese: boolean;
-		onOpenLineageNode: (node: LineageNode) => void | Promise<void>;
-		onOpenLineageNodeInCanvas: (node: LineageNode) => void | Promise<void>;
+		/** Both answer false when the author chose to stay with unsaved writing. */
+		onOpenLineageNode: (node: LineageNode) => Promise<boolean>;
+		onOpenLineageNodeInCanvas: (node: LineageNode) => Promise<boolean>;
 		onResolveCurrentLineageNode: () => Promise<LineageNode | null>;
 		onFocusLatestRefinementChild: (parentNodeId: string, knownChildNodeIds: Set<string>) => boolean | Promise<boolean>;
 		onToggleLineageStar: (node: LineageNode, event?: Event) => void | Promise<void>;
@@ -487,7 +488,7 @@
 	// How the work on screen was drawn and what its sketch did, from the saved
 	// work when there is one, as the generation information reads them.
 	async function openLineageRefinement(node: LineageNode, view: RefinementView): Promise<void> {
-		await onOpenLineageNode(node);
+		if (!(await onOpenLineageNode(node))) return;
 		onSetRefineWild(null);
 		refineView = view;
 		refineReturnTab = 'lineage';
@@ -700,13 +701,6 @@
 		presentationMode = false;
 	}
 
-	const seedSummary = $derived(
-		result
-			? t().canvasSeedSummary
-				.replace('{render}', result.render_seed == null ? '-' : String(result.render_seed))
-				.replace('{composition}', result.composition_seed == null ? t().seedBaseLabel : String(result.composition_seed))
-			: ''
-	);
 	// Since v1.98, identify works drawn with fallback DDL after Stage 1 failed.
 	const interpretFallbackReason = $derived(interpretReason(statusHistoryItem, result));
 	// Stage 2's counterpart. A saved work reads its column; a work still on the
@@ -795,9 +789,10 @@
 							{:else if option.key === 'canvas_aspect' && stripOptions?.canvas_aspect}
 								<strong title={statusCanvasName}>{statusCanvasName}</strong>
 							{:else if option.key === 'sketch' && stripOptions?.sketch}
-								<strong title={`${sketchStateNote(statusSketchState, isJapanese) || sketchStateShort(statusSketchState, isJapanese)} — ${option.text}`}>{sketchStateShort(statusSketchState, isJapanese)} ({option.text})</strong>
+								{@const sketch = sketchStateShort(statusSketchState, isJapanese, sketchModeOf(stripOptions.sketch))}
+								<strong title={sketchStateNote(statusSketchState, isJapanese) || sketch}>{sketch}</strong>
 							{:else}
-								<strong title={option.text}>{option.text}</strong>
+								<strong title={`${option.label} — ${option.text}`}>{stripOptionText(option.key, stripOptions, t()) ?? option.text}</strong>
 							{/if}
 						</span>
 					{/each}
@@ -967,7 +962,6 @@
 					{isJapanese}
 					resultAvailable={!!result}
 					{artworkUrl}
-					{seedSummary}
 					{canvasAspectWidth}
 					{canvasAspectHeight}
 					{refinementSession}
@@ -1091,6 +1085,7 @@
 
 {#if directEditNode && directEditMode}
 	<WorkEditDialog
+		{onRequestConfirmation}
 		node={directEditNode}
 		mode={directEditMode}
 		{isJapanese}

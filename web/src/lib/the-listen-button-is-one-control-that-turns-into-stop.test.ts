@@ -72,8 +72,8 @@ test('L-4: Listen and saved-work WAV export are available in release builds', ()
 	const exportMenu = read('./components/SavedWorkExportMenu.svelte');
 	assert.doesNotMatch(PANEL + exportMenu, /onpuListenEnabled|VITE_ONPU_LISTEN|import\.meta\.env\.DEV/);
 	assert.match(PANEL, /\{listenControl\}/);
-	assert.match(exportMenu, /onclick=\{\(\) => void run\(exportWav\)\}/);
-	assert.match(exportMenu, /\{#if single\}[\s\S]*?run\(exportWav\)/);
+	assert.match(exportMenu, /onclick=\{\(\) => exportAs\(\{ form: 'wav' \}\)\}/);
+	assert.match(exportMenu, /case 'wav': return exportWav\(target\)/);
 });
 
 test('the info panel shows the runtime Onpu version with a missing-value fallback', () => {

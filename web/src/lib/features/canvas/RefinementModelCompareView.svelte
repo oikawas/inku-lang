@@ -15,7 +15,6 @@
 		isJapanese: boolean;
 		resultAvailable: boolean;
 		artworkUrl: string | null;
-		seedSummary: string;
 		canvasAspectWidth: number;
 		canvasAspectHeight: number;
 		refinementSession: RefinementSession;
@@ -34,7 +33,6 @@
 		isJapanese,
 		resultAvailable,
 		artworkUrl,
-		seedSummary,
 		canvasAspectWidth,
 		canvasAspectHeight,
 		refinementSession,
@@ -82,7 +80,7 @@
 			<div class="refine-target-card">
 				<div class="comparison-label">{t().modelCompareTargetTitle}</div>
 				<div class="comparison-art" style="aspect-ratio: {canvasAspectWidth} / {canvasAspectHeight};">{#if artworkUrl}<img class="canvas-art" src={artworkUrl} alt="" />{/if}</div>
-				<div class="model-target-meta">{modelInspection.targetModel}{#if resultAvailable}<br />{seedSummary}{/if}</div>
+				<div class="model-target-meta">{modelInspection.targetModel}</div>
 			</div>
 			<div class="refine-target-controls">
 				<div class="refine-actions refine-paint-actions">

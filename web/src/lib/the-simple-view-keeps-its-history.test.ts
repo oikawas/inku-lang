@@ -181,7 +181,7 @@ test('T-7: the canvas card door is inside the export menu, with the other two', 
 	assert.match(source, /<SavedWorkExportMenu \{\.\.\.savedWorkExport\} variant="canvas" \/>/);
 	const menu = read(EXPORT_MENU);
 	assert.match(menu, /onDownloadCard\?\.\(/, 'the card left the export menu');
-	assert.match(menu, /onDownloadSVG\?\.\(profile, target\)/, 'SVG left the export menu');
+	assert.match(menu, /onDownloadSVG\?\.\(form\.profile, target\)/, 'SVG left the export menu');
 	assert.match(menu, /onDownloadPNG\?\.\(/, 'PNG left the export menu');
 	// One button opens all three, and no UI mode takes the button away.
 	assert.match(source, /class="canvas-icon-btn canvas-export-btn"/);

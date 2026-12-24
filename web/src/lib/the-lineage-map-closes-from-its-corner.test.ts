@@ -54,7 +54,7 @@ test('Esc closes the map last, one layer per press', () => {
 test('a double-click opens the work on the canvas and closes the map; a single click does not', () => {
 	assert.match(PANEL, /ondblclick=\{\(\) => openNodeInCanvas\(node\)\}/);
 	const open = PANEL.slice(PANEL.indexOf('function openNodeInCanvas'), PANEL.indexOf('\n\t}', PANEL.indexOf('function openNodeInCanvas')));
-	assert.match(open, /if \(browsingState\.overviewOpen\) closeOverview\(\);\s*void onOpenNodeInCanvas\(node\);/);
+	assert.match(open, /rememberScroll\(\);\s*if \(await onOpenNodeInCanvas\(node\)\) browsingState\.overviewOpen = false;/);
 	const select = PANEL.slice(PANEL.indexOf('async function openNode('), PANEL.indexOf('\n\t}', PANEL.indexOf('async function openNode(')));
 	assert.doesNotMatch(select, /closeOverview/);
 });

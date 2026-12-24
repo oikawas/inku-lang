@@ -80,15 +80,17 @@ export function sketchStateNote(state: SketchState | null, isJapanese: boolean):
 }
 
 /** The sketch of the work on screen in a word or two, for the strip above the
- *  canvas; `sketchStateNote` says it in full. A missing record is not Off.
- *  The words follow the switch's 通す (2026-10-27), not あり／なし. */
-export function sketchStateShort(state: SketchState | null, isJapanese: boolean): string {
-	if (state === 'fine' || state === 'coarse' || state === 'supplemented') return isJapanese ? '通した' : 'On';
-	if (state === 'not_needed') return isJapanese ? '通した（補いなし）' : 'On, nothing added';
-	if (state === 'fallback') return isJapanese ? '届かず' : 'No answer';
-	if (state === 'off') return isJapanese ? '通さない' : 'Off';
-	if (state === 'not_applicable') return isJapanese ? '対象外' : 'Not applicable';
-	return isJapanese ? '記録なし' : 'Not recorded';
+ *  canvas, readable without the row's name; `sketchStateNote` says it in full.
+ *  A missing record is not "none": the choice alone is then what is known. */
+export function sketchStateShort(state: SketchState | null, isJapanese: boolean, chosen: SketchMode | null = null): string {
+	if (state === 'fine' || state === 'coarse' || state === 'supplemented') return isJapanese ? '写生あり' : 'Sketch from life';
+	if (state === 'not_needed') return isJapanese ? '写生あり（補いなし）' : 'Sketch from life, nothing added';
+	if (state === 'fallback') return isJapanese ? '写生は届かず' : 'Sketch from life, no answer';
+	if (state === 'off') return isJapanese ? '写生なし' : 'No sketch from life';
+	if (state === 'not_applicable') return isJapanese ? '写生の対象外' : 'Sketch from life not applicable';
+	if (chosen === 'off') return sketchStateShort('off', isJapanese);
+	if (chosen === 'on') return isJapanese ? '写生あり（結果の記録なし）' : 'Sketch from life, outcome not recorded';
+	return isJapanese ? '写生の記録なし' : 'Sketch from life not recorded';
 }
 
 // Works saved before v2.10 have no grain recorded.

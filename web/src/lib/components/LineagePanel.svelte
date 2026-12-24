@@ -39,8 +39,9 @@
 		focusRequest?: number;
 		error: string | null;
 		isJapanese: boolean;
-		onOpenNode: (node: LineageNode) => void | Promise<void>;
-		onOpenNodeInCanvas: (node: LineageNode) => void | Promise<void>;
+		onOpenNode: (node: LineageNode) => void | Promise<unknown>;
+		/** False when the author chose to stay with unsaved writing. */
+		onOpenNodeInCanvas: (node: LineageNode) => Promise<boolean>;
 		onToggleStar: (node: LineageNode, event?: Event) => void | Promise<void>;
 		onToggleForRevision: (node: LineageNode, event?: Event) => void | Promise<void>;
 		onOpenRefinement: (node: LineageNode, view: RefinementView) => void | Promise<void>;
@@ -538,11 +539,12 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 		return true;
 	}
 	// Opening a work on the canvas leaves the lineage tab, so the map closes
-	// with it, remembering its scroll the way its close button does.
-	function openNodeInCanvas(node: LineageNode): void {
+	// with it, remembering its scroll the way its close button does. It stays
+	// when the author stays with unsaved writing.
+	async function openNodeInCanvas(node: LineageNode): Promise<void> {
 		if (!node.history) return;
-		if (browsingState.overviewOpen) closeOverview();
-		void onOpenNodeInCanvas(node);
+		rememberScroll();
+		if (await onOpenNodeInCanvas(node)) browsingState.overviewOpen = false;
 	}
 	function rememberScroll(): void {
 		if (!lineageScrollEl) return;
@@ -1004,11 +1006,11 @@ $effect(() => {
 {/if}
 
 {#if activeEditNode}
-	<WorkEditDialog node={activeEditNode} mode="description" {isJapanese} {stageLabel} {refinementInitialModel} {refinementModelLabel} {onChooseRefinementModel} tokensIn={runTokensIn} tokensOut={runTokensOut} attempt={runAttempt} progress={runProgress} onClose={() => (activeEditNode = null)} onDrawDescription={onDrawDescription} {onDrawSketchGrain} />
+	<WorkEditDialog node={activeEditNode} mode="description" {isJapanese} {stageLabel} {refinementInitialModel} {refinementModelLabel} {onChooseRefinementModel} tokensIn={runTokensIn} tokensOut={runTokensOut} attempt={runAttempt} progress={runProgress} {onRequestConfirmation} onClose={() => (activeEditNode = null)} onDrawDescription={onDrawDescription} {onDrawSketchGrain} />
 {/if}
 
 {#if activeSketchNode}
-	<WorkEditDialog node={activeSketchNode} mode="sketch-grain" {isJapanese} {stageLabel} {refinementInitialModel} {refinementModelLabel} {onChooseRefinementModel} tokensIn={runTokensIn} tokensOut={runTokensOut} attempt={runAttempt} progress={runProgress} onClose={() => (activeSketchNode = null)} onDrawDescription={onDrawDescription} {onDrawSketchGrain} />
+	<WorkEditDialog node={activeSketchNode} mode="sketch-grain" {isJapanese} {stageLabel} {refinementInitialModel} {refinementModelLabel} {onChooseRefinementModel} tokensIn={runTokensIn} tokensOut={runTokensOut} attempt={runAttempt} progress={runProgress} {onRequestConfirmation} onClose={() => (activeSketchNode = null)} onDrawDescription={onDrawDescription} {onDrawSketchGrain} />
 {/if}
 
 {#if okugakiOpen}

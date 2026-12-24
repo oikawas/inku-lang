@@ -77,8 +77,8 @@ test('the written label stays as title and aria-label, the glyph being hidden', 
 });
 
 test('the values stay words, so the state is not carried by colour', () => {
-	assert.match(PANEL, /sketchStateShort\(statusSketchState, isJapanese\)\} \(\{option\.text\}\)/);
-	assert.match(PANEL, /<strong title=\{option\.text\}>\{option\.text\}<\/strong>/);
+	assert.match(PANEL, /\{sketch\}<\/strong>/);
+	assert.match(PANEL, /\{stripOptionText\(option\.key, stripOptions, t\(\)\) \?\? option\.text\}<\/strong>/);
 });
 
 test('the glyph is snapped to the device pixels by an action on the svg itself', () => {

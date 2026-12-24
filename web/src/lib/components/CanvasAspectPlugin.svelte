@@ -19,6 +19,15 @@
 
 	let { selected, options, open = false, showValue = false, row = false, onToggle, onSelect }: Props = $props();
 	let trigger = $state<HTMLButtonElement | null>(null);
+	/** Escape closes the list alone: caught before the page's own Escape, which
+	 *  closes the window the list was opened from. */
+	function closeOnEscape(event: KeyboardEvent): void {
+		if (!open || event.key !== 'Escape' || event.isComposing) return;
+		event.preventDefault();
+		event.stopPropagation();
+		onToggle();
+		trigger?.focus();
+	}
 	function overlay(node: HTMLElement) {
 		if (!row) return;
 		const portal = placeIn(node, document.body);
@@ -38,6 +47,8 @@
 	const isJa = $derived(getLang() === 'ja');
 	const selectedLabel = $derived(options.find((option) => option.id === selected)?.label ?? '');
 </script>
+
+<svelte:window onkeydowncapture={closeOnEscape} />
 
 <div class="canvas-aspect-plugin" class:row>
 	{#if row}<span class="aspect-label"><InkuIcon name="canvas" dim />{t().canvasAspectButton}</span><span class="aspect-value">{selectedLabel}</span>{/if}

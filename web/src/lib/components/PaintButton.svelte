@@ -2,14 +2,16 @@
 	import InkuIcon from './InkuIcon.svelte';
 	type Props = {
 		disabled?: boolean;
+		/** A lesser choice beside the main one: the frame alone. */
+		outline?: boolean;
 		onclick: () => void | Promise<void>;
 		children: import('svelte').Snippet;
 	};
 
-	let { disabled = false, onclick, children }: Props = $props();
+	let { disabled = false, outline = false, onclick, children }: Props = $props();
 </script>
 
-<button class="paint-btn block" {onclick} {disabled}>
+<button class="paint-btn block" class:outline {onclick} {disabled}>
 	<InkuIcon name="btn-paint" />
 	<span>{@render children()}</span>
 </button>
@@ -45,6 +47,8 @@
 		margin-top: 8px;
 	}
 	.paint-btn:hover:not(:disabled) { background: var(--action-hover); }
+	.paint-btn.outline { border: 1px solid var(--border2); background: var(--panel); color: var(--fg); }
+	.paint-btn.outline:hover:not(:disabled) { background: var(--bg2); }
 	.paint-btn:disabled {
 		background: var(--action-disabled-bg);
 		color: var(--action-disabled-fg);

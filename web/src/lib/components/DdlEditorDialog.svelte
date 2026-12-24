@@ -12,6 +12,8 @@
 	import type { RangeEditorStatus } from '$lib/features/ddl-editor/codemirror-ranges';
 	import type { CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
+	import type { Confirmation } from '$lib/confirmation';
+	import { editorCloseQuestion } from '$lib/features/work/unfinished-writing';
 	import { clearDdlDraft, openingDdl, readDdlDraft, writeDdlDraft } from '$lib/features/ddl-editor/ddl-draft';
 
 	type Props = {
@@ -42,6 +44,8 @@
 		draftKey?: string | null;
 		/** Imported plugin definitions travel only with a new work. */
 		onDraw: (ddl: string, signal?: AbortSignal, importedPlugins?: ImportedPlugin[]) => void | Promise<void>;
+		/** The page's one question window: closing asks there when the edits would go. */
+		onRequestConfirmation: (confirmation: Confirmation) => void;
 		onClose: () => void;
 	};
 
@@ -49,7 +53,7 @@
 		open, mode, isJapanese, initialDdl, savedDdl = null, discardDisabled = false, onConfirmDiscard, returnFocusTo = null, drawing,
 		stage2ModelLabel,
 		runTokensIn, runTokensOut, runAttempt = null, runProgress = null, error, previewForWord, previewForPlugin,
-		pluginEntries = [], placements, completionWork = null, apiFetch, artworkUrl = null, draftKey = null, onDraw, onClose,
+		pluginEntries = [], placements, completionWork = null, apiFetch, artworkUrl = null, draftKey = null, onDraw, onRequestConfirmation, onClose,
 	}: Props = $props();
 
 	let value = $state('');
@@ -60,11 +64,14 @@
 	let importInput = $state<HTMLInputElement>();
 	let rangeStatus = $state<RangeEditorStatus>({ preview: null, invalid: false, composing: false });
 	// The draft this dialog opened with, and the text Save last kept.
+	let openedValue = '';
 	let openedFromDraft = $state(false);
 	let savedDraft = $state<string | null>(null);
+	let draftRefused = $state(false);
 
 	function saveDraft(): void {
 		savedDraft = writeDdlDraft(draftKey, value) ? value : null;
+		draftRefused = savedDraft === null;
 	}
 	function forgetDraft(): void {
 		clearDdlDraft(draftKey);
@@ -113,9 +120,10 @@
 		if (open && !lastOpen) {
 			fallbackFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 			const opening = openingDdl(initialDdl, readDdlDraft(draftKey));
-			value = opening.ddl;
+			value = openedValue = opening.ddl;
 			openedFromDraft = opening.fromDraft;
 			savedDraft = null;
+			draftRefused = false;
 			importedPlugins = [];
 			importedNames = [];
 			importedEdits = null;
@@ -137,7 +145,20 @@
 	});
 
 	function requestClose(): void {
-		if (!drawing) onClose();
+		if (drawing) return;
+		const question = editorCloseQuestion({ value, opened: openedValue, draft: readDdlDraft(draftKey), canKeepDraft: !!draftKey });
+		if (question === 'none') { onClose(); return; }
+		const target = editor;
+		onRequestConfirmation({
+			heading: t().leaveWritingCloseHeading, message: t().leaveWritingMessage([t().leaveWritingInstructions]),
+			runLabel: t().leaveWritingCloseRun, destructive: true, run: onClose, cancelLabel: t().leaveWritingStay,
+			cancelRun: () => { if (open && editor === target) target?.focus(); },
+			...(question === 'discard-or-draft' ? {
+				secondaryLabel: t().leaveWritingKeepDraft, secondaryPlain: true,
+				// A browser that would not keep the draft leaves the editor open.
+				secondaryRun: () => { saveDraft(); if (savedDraft !== null) onClose(); else draftRefused = true; },
+			} : {}),
+		});
 	}
 
 	function canDiscardEdits(): boolean {
@@ -232,6 +253,7 @@
 			</div>
 			<footer class="ddled-foot">
 				{#if error}<div class="ddled-error" role="alert">{error}</div>{/if}
+				{#if draftRefused}<div class="ddled-error" role="alert">{t().ddlDraftRefused}</div>{/if}
 				{#if drawing}
 					<RunStatus variant="inline" label={t().stageImageGenerating} stage2Model={stage2ModelLabel} {elapsedMs} tokensIn={runTokensIn} tokensOut={runTokensOut} attempt={runAttempt} progress={runProgress} onStop={stopDraw} />
 				{:else}

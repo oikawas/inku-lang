@@ -40,6 +40,7 @@
 	import type { LineageNode } from '$lib/features/history/types';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import type { Confirmation } from '$lib/confirmation';
+	import { leaveWritingMessage, writingLostByOpening } from '$lib/features/work/unfinished-writing';
 	import { holeCompletionIssues } from '$lib/features/pipeline/hole-completion';
 	import { normalizeSketchGrain, sketchGrainLabel, sketchModeLabel, sketchModeOf, sketchStateNote, type SketchMode } from '$lib/sketch';
 	import { readingStateNote } from '$lib/draw-route';
@@ -1700,19 +1701,21 @@ function lineageNodeWork(node: LineageNode): NonNullable<LineageNode['history']>
 	return { ...history, derivation_kind: edge.derivation_kind, derivation_metadata: edge.metadata ?? {} } as NonNullable<LineageNode['history']>;
 }
 
-async function openLineageNode(node: LineageNode): Promise<void> {
-	if (!node.history) return;
+async function openLineageNode(node: LineageNode): Promise<boolean> {
+	if (!node.history || !(await leaveWriting(node.history))) return false;
 	loadIterationItem(lineageNodeWork(node));
 	outputTab = 'lineage';
 	work.lineageDetached = false;
 	await lineageState.load(node.id, true);
+	return true;
 }
 
 // In the Lineage tab, double-click opens the work in Canvas; single-click only selects it.
-async function openLineageNodeInCanvas(node: LineageNode): Promise<void> {
-	if (!node.history) return;
+async function openLineageNodeInCanvas(node: LineageNode): Promise<boolean> {
+	if (!node.history || !(await leaveWriting(node.history))) return false;
 	loadIterationItem(lineageNodeWork(node));
 	outputTab = 'canvas';
+	return true;
 }
 
 async function toggleLineageStar(node: LineageNode, event?: Event): Promise<void> {
@@ -2159,11 +2162,12 @@ $effect(() => {
 			if (work.inputMode !== 'batch') work.inputMode = imageWork ? 'image' : 'single';
 			if (imageWork && work.inputMode === 'image') {
 				work.clearImage();
-				work.imageProvenance = it.image_provenance ?? '';
+				work.showImageProvenance(it.image_provenance ?? '');
 			}
 			work.input = projection.sourceText;
 			work.ddl = projection.ddl;
 			work.ddlGeneratedBaseline = projection.ddl;
+			work.settleWriting();
 			work.thinking = projection.thinking;
 			work.stage1UserPrompt = projection.sourceText;
 			work.adoptSketch(projection.sketchText, projection.sketchGrain, projection.sourceText, projection.sketchState);
@@ -2202,8 +2206,41 @@ $effect(() => {
 	});
 
 
+	// ── Leaving unsaved writing ─────────────────────────────
+	// Asked where the author opens another work, before the selection moves, so
+	// that staying leaves the work, the selection and the writing as they are.
+	// loadIterationItem does not ask: a run's result, a sign-in and a deleted
+	// work's neighbour also go through it.
+	/** True to go on. `item` is the work to be opened, when it is known already. */
+	function leaveWriting(item?: Iteration): Promise<boolean> {
+		if (demoRunning) return Promise.resolve(true);
+		const lost = writingLostByOpening(work.unfinishedWriting, {
+			imageWork: item ? !!item.image_ddl || item.image_provenance != null : null,
+			batch: work.inputMode === 'batch',
+		});
+		if (lost.length === 0) return Promise.resolve(true);
+		return new Promise((resolve) => {
+			requestConfirmation({
+				heading: t().leaveWritingOpenHeading, message: leaveWritingMessage(lost, t()),
+				runLabel: t().leaveWritingOpenRun, cancelLabel: t().leaveWritingStay, destructive: true,
+				run: () => resolve(true), cancelRun: () => resolve(false),
+			});
+		});
+	}
+
+	/** The same for a step through the listing; a step with nowhere to go asks nothing. */
+	async function leaveForPlace(destination: Iteration | 'elsewhere' | null): Promise<boolean> {
+		if (!destination) return false;
+		return leaveWriting(destination === 'elsewhere' ? undefined : destination);
+	}
+
+	async function openStripWork(item: Iteration): Promise<void> {
+		if (await leaveWriting(item)) loadIterationItem(item);
+	}
+
 	/** One work older. */
 	async function gotoPrev() {
+		if (!(await leaveForPlace(history.destination('work', 'older')))) return;
 		const item = await history.move('older');
 		if (!item) return;
 		// Read after the await, not before it. Read before, a tab the user chose
@@ -2215,6 +2252,7 @@ $effect(() => {
 
 	/** One work newer. */
 	async function gotoNext() {
+		if (!(await leaveForPlace(history.destination('work', 'newer')))) return;
 		const item = await history.move('newer');
 		if (!item) return;
 		const preservedTab = outputTab;
@@ -2223,36 +2261,43 @@ $effect(() => {
 	}
 
 	async function gotoLatest() {
+		if (!(await leaveForPlace(history.destination('work', 'latest')))) return;
 		const item = await history.move('latest');
 		if (item) loadIterationItem(item);
 	}
 
 	async function gotoOldest() {
+		if (!(await leaveForPlace(history.destination('page', 'oldest')))) return;
 		const item = await history.movePage('oldest');
 		if (item) loadIterationItem(item);
 	}
 
 	async function gotoHistoryNewerPage(): Promise<void> {
+		if (!(await leaveForPlace(history.destination('page', 'newer')))) return;
 		const item = await history.movePage('newer');
 		if (item) loadIterationItem(item);
 	}
 
 	async function gotoHistoryOlderPage(): Promise<void> {
+		if (!(await leaveForPlace(history.destination('page', 'older')))) return;
 		const item = await history.movePage('older');
 		if (item) loadIterationItem(item);
 	}
 
 	async function gotoHistoryLatestPage(): Promise<void> {
+		if (!(await leaveForPlace(history.destination('page', 'latest')))) return;
 		const item = await history.movePage('latest');
 		if (item) loadIterationItem(item);
 	}
 
 	async function gotoHistoryOldestPage(): Promise<void> {
+		if (!(await leaveForPlace(history.destination('page', 'oldest')))) return;
 		const item = await history.movePage('oldest');
 		if (item) loadIterationItem(item);
 	}
 
 	async function jumpToHistoryPage(page: number): Promise<void> {
+		if (page === historyPage + 1 || !(await leaveWriting())) return;
 		const item = await history.jumpToPage(page);
 		if (item) loadIterationItem(item);
 	}
@@ -2668,6 +2713,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 
 	async function openLibraryWork(item: Iteration, destination: 'canvas' | 'lineage' | 'refine'): Promise<void> {
 		if (demoRunning || item.trashed) return;
+		// Refining keeps the authoring boxes as they are.
+		if (destination !== 'refine' && !(await leaveWriting(item))) return;
 		loadIterationItem(item, { preserveAuthoring: destination === 'refine' });
 		outputTab = destination === 'lineage' ? 'lineage' : 'canvas';
 		historyManager.open = false;
@@ -3463,7 +3510,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onLatestPage={gotoHistoryLatestPage}
 			onOldestPage={gotoHistoryOldestPage}
 			onJumpPage={jumpToHistoryPage}
-			onLoadItem={loadIterationItem}
+			onLoadItem={openStripWork}
 			onNewerWork={gotoNext}
 			onOlderWork={gotoPrev}
 			onToggleStar={toggleHistoryStar}
@@ -3525,6 +3572,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			savedDdl={ddlDialogNode?.history?.ddl ?? null}
 			discardDisabled={rangeEditingLocked}
 			onConfirmDiscard={confirmDiscardEdits}
+			onRequestConfirmation={requestConfirmation}
 			completionWork={dialogCompletionWork} placements={dialogPlacements}
 			{apiFetch}
 			artworkUrl={ddlDialogNode?.history?.id ? `/api/history/${encodeURIComponent(ddlDialogNode.history.id)}/svg` : null}

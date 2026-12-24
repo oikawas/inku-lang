@@ -125,8 +125,11 @@
 			<dl class="keeps"><dt>{t().compositionKeepsTerm}</dt><dd>{keeps}</dd><dt>{t().compositionRedecidesTerm}</dt><dd>{redecides}</dd></dl>
 			<RefinementModelSelection bind:model={selectedModel} label={refinementModelLabel} disabled={busy} onChoose={onChooseRefinementModel} />
 			<div class="refine-actions refine-paint-actions">
-				<PaintButton onclick={() => onGenerateCandidates(change, 1, selectedModel)} disabled={!resultAvailable || busy || refinementSession.hasUnsaved || !oneAllowed}>{t().refineSingleButton}</PaintButton>
+				<!-- Four is the usual choice; where only one can be drawn, one wears the paint. -->
+				<div class="refine-option-counts">
+				<PaintButton outline={fourAllowed} onclick={() => onGenerateCandidates(change, 1, selectedModel)} disabled={!resultAvailable || busy || refinementSession.hasUnsaved || !oneAllowed}>{t().refineSingleButton}</PaintButton>
 				<PaintButton onclick={() => onGenerateCandidates(change, 4, selectedModel)} disabled={!resultAvailable || busy || refinementSession.hasUnsaved || !fourAllowed}>{t().variationGridDefault}</PaintButton>
+				</div>
 				{#if busy}<RunStatus label={t().refineGeneratingTask(refinementSession.gridTaskLabel)}
 					stage1Model={refinementModelLabel(selectedModel)} stage2Model={refinementModelLabel(selectedModel)}
 					progressDone={refinementSession.gridDone} progressTotal={refinementSession.gridTotal}

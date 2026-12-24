@@ -10,7 +10,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { workRouteLabel } from './draw-route.ts';
-import { drawOptionRows, INPUT_PANEL_ORDER } from './features/draw-options.ts';
+import { drawOptionRows, INPUT_PANEL_ORDER, stripOptionText } from './features/draw-options.ts';
 import { ja } from './i18n/ja.ts';
 import { en } from './i18n/en.ts';
 import { lineageTabText } from './features/canvas/lineage-tab-label.ts';
@@ -36,9 +36,8 @@ test('the saved-work strip retains sketch results and readable condition names',
 	assert.match(PANEL, /\.render-meta-model-line \{ display: flex/);
 	assert.match(PANEL, /statusCatalogName/);
 	assert.match(PANEL, /statusCanvasName/);
-	assert.match(PANEL, /sketchStateShort\(statusSketchState, isJapanese\)/);
+	assert.match(PANEL, /sketchStateShort\(statusSketchState, isJapanese, sketchModeOf\(stripOptions\.sketch\)\)/);
 	assert.match(PANEL, /sketchStateNote\(statusSketchState, isJapanese\)/);
-	assert.match(PANEL, /sketchStateShort\(statusSketchState, isJapanese\)\} \({option.text}\)/);
 });
 
 test('the strip shares the tabs\' row, and only the tabs look pressable (2026-11-05)', () => {
@@ -151,12 +150,28 @@ test('the route names the work on screen, a picture going through neither', () =
 });
 
 test('the sketch says what it did, and a missing record is not Off', () => {
-	// The words follow the input's switch (2026-10-27): 通した／通さない.
-	assert.equal(sketchStateShort('fine', true), '通した');
-	assert.equal(sketchStateShort('supplemented', true), '通した');
-	assert.equal(sketchStateShort('not_needed', true), '通した（補いなし）');
-	assert.equal(sketchStateShort('fallback', true), '届かず');
-	assert.equal(sketchStateShort('off', true), '通さない');
-	assert.equal(sketchStateShort(null, true), '記録なし');
+	// Each reads without its row's name (2026-12-24).
+	assert.equal(sketchStateShort('fine', true), '写生あり');
+	assert.equal(sketchStateShort('supplemented', true), '写生あり');
+	assert.equal(sketchStateShort('not_needed', true), '写生あり（補いなし）');
+	assert.equal(sketchStateShort('fallback', true), '写生は届かず');
+	assert.equal(sketchStateShort('off', true), '写生なし');
+	assert.equal(sketchStateShort(null, true), '写生の記録なし');
 	assert.notEqual(sketchStateShort(null, false), sketchStateShort('off', false));
+	// Without the outcome, the recorded choice is what is known.
+	assert.equal(sketchStateShort(null, true, 'off'), '写生なし');
+	assert.equal(sketchStateShort(null, true, 'on'), '写生あり（結果の記録なし）');
+});
+
+test('a strip value reads alone, and the records elsewhere keep On and Off (2026-12-24)', () => {
+	const on = { composition: 'on', wild: 'on', placement: 'words' } as const, off = { composition: 'off', wild: 'off', placement: 'numbers' } as const;
+	const texts = (options: typeof on | typeof off, labels: typeof ja) =>
+		(['composition', 'wild', 'placement'] as const).map((key) => stripOptionText(key, options, labels));
+	// The option lifts the stroke limit: on means there is none.
+	assert.deepEqual(texts(on, ja), ['構図あり', '制限なし', '位置は言葉と数']);
+	assert.deepEqual(texts(off, ja), ['構図なし', '制限あり', '位置は数だけ']);
+	assert.deepEqual(texts(on, en), ['With composition', 'No stroke limit', 'Placed by words and coordinates']);
+	// Unrecorded stays the row's own N/A, whatever the option.
+	for (const key of INPUT_PANEL_ORDER) assert.equal(stripOptionText(key, null, ja), null, key);
+	assert.equal(drawOptionRows(off, ja, { order: ['wild'] })[0].text, ja.drawDefaultsOff);
 });

@@ -25,5 +25,5 @@ test('the dynamic lineage panel releases draw controllers and its copy timer', (
 	assert.match(source, /<WorkEditDialog node=\{activeSketchNode\} mode="sketch-grain"/);
 	const dialog = read('WorkEditDialog.svelte');
 	assert.match(dialog, /import \{[^}]*onDestroy[^}]*\} from 'svelte';/);
-	assert.match(dialog, /onDestroy\(\(\) => \{ controller\?\.abort\(\);/);
+	assert.match(dialog, /onDestroy\(\(\) => \{ leaving = true; controller\?\.abort\(\);/);
 });

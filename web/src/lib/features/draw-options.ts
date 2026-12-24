@@ -99,6 +99,19 @@ export function catalogFallbackRecord(options: RecordedDrawOptions | null | unde
 	return note ? `${id ? catalogName(id) : labels.drawOptionsUnavailable} — ${note}` : null;
 }
 
+/** A value the strip above the canvas can say by itself: "Off" beside an icon
+ *  names nothing. Null where the row's own text already reads alone, "N/A"
+ *  included. The sketch has its own words (`sketchStateShort`). */
+export function stripOptionText(key: typeof DRAW_OPTIONS[number], options: RecordedDrawOptions | null | undefined,
+	labels: import('../i18n/types.ts').LangPack): string | null {
+	const value = options?.[key];
+	if (key === 'composition') return value === 'on' ? labels.stripCompositionOn : value === 'off' ? labels.stripCompositionOff : null;
+	// The option lifts the limit: on means there is none.
+	if (key === 'wild') return value === 'on' ? labels.stripStrokeUnlimited : value === 'off' ? labels.stripStrokeLimited : null;
+	if (key === 'placement') return value === 'words' ? labels.stripPlacement(labels.placementWords) : value === 'numbers' ? labels.stripPlacement(labels.placementNumbers) : null;
+	return null;
+}
+
 export function drawOptionRows<K extends typeof DRAW_OPTIONS[number] = typeof DRAW_OPTIONS[number]>(
 	options: RecordedDrawOptions | null | undefined, labels: import('../i18n/types.ts').LangPack,
 	view: { image?: boolean; names?: DrawOptionNames; order?: readonly K[] } = {}) {

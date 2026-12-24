@@ -3,6 +3,7 @@ import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 import { hasDdlBody } from '$lib/ddl-source';
 import { randomId } from '$lib/randomId';
 import type { Confirmation } from '$lib/confirmation';
+import { leaveWritingMessage, unfinishedWriting, writingLostByNew, type WritingField } from '$lib/features/work/unfinished-writing';
 import { limitNotesToShow } from '$lib/limitNotes';
 import { t, getLang } from '$lib/i18n/index.svelte';
 import { describeDrawingApiErrorDetail } from '$lib/apiError';
@@ -161,7 +162,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		imageFile = null;
 		uploadedImage = null;
 		imageFileName = '';
-		imageProvenance = '';
+		imageProvenance = settledProvenance = '';
 		imageProvenanceTyped = false;
 		imageUploading = false;
 		imageUploadConsumed = false;
@@ -192,10 +193,37 @@ export function createWorkState(deps: WorkStateDeps) {
 		const text = await provenanceOfFile(file);
 		// A note the author typed and then emptied is filled again.
 		if (ordinal !== imageUploadOrdinal || (imageProvenanceTyped && imageProvenance.trim())) return;
-		imageProvenance = text;
+		imageProvenance = settledProvenance = text;
 	}
 
 	let input = $state(DEFAULT_INPUT);
+
+	// What the page last put in each box, or saved from it: anything else there is
+	// the author's own unsaved writing (unfinished-writing.ts). `unsavedDdl` is an
+	// edit that was sent and drew no work, whose text the run made the baseline.
+	let settledInput = $state(DEFAULT_INPUT);
+	let settledProvenance = $state('');
+	let unsavedDdl = $state<string | null>(null);
+
+	/** The description and the instructions on screen are a saved work's. */
+	function settleWriting(): void {
+		settledInput = input;
+		unsavedDdl = null;
+	}
+
+	/** A run's view repeats the text the author sent. Until it is saved, that
+	 *  text stays the author's unsaved writing; any other text is the page's. */
+	function settledBy(view: PipelineView, shown: string, box: string, settled: string): string {
+		return view.result?.history_id || shown.trim() !== box.trim() ? shown : settled;
+	}
+
+	function currentUnfinishedWriting(): WritingField[] {
+		return unfinishedWriting({
+			description: { text: input, settled: settledInput, drawing: loading && activeRunMode === 'single' && !imageRunActive },
+			instructions: { text: ddl === imageBeforeReviewDdl() ? null : ddl, settled: ddlGeneratedBaseline, drawing: reloading, unsaved: unsavedDdl !== null && ddl === unsavedDdl },
+			sourceNote: { text: imageProvenance, settled: settledProvenance, drawing: imageRunActive },
+		});
+	}
 
 	const instructionLang: InstructionLang = 'auto';
 
@@ -373,16 +401,21 @@ export function createWorkState(deps: WorkStateDeps) {
 		if (!view) return;
 		followRunProgress(view);
 		if (view.image_ddl || view.image_provenance != null) {
-			imageProvenance = view.image_provenance ?? '';
-			input = '';
+			const provenance = view.image_provenance ?? '';
+			settledProvenance = settledBy(view, provenance, imageProvenance, settledProvenance);
+			imageProvenance = provenance;
+			input = settledInput = '';
 			stage1UserPrompt = '';
 		} else {
+			settledInput = settledBy(view, view.description, input, settledInput);
 			input = view.description;
 			stage1UserPrompt = view.description;
 		}
 		if (view.document) {
 			ddl = view.document.source;
 			ddlGeneratedBaseline = view.document.source;
+			if (view.result?.history_id) unsavedDdl = null;
+			else if (unsavedDdl !== null) unsavedDdl = view.document.source;
 		}
 		if (!view.result) return;
 		const painted = view.result;
@@ -443,7 +476,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		imageRunActive = true;
 		activeRunMode = 'single';
 		error = null;
-		ddl = null; ddlGeneratedBaseline = null; thinking = null; result = null;
+		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null; result = null;
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		resetTargetScopedState();
@@ -1022,7 +1055,7 @@ export function createWorkState(deps: WorkStateDeps) {
 
 		loading = true; error = null;
 		activeRunMode = 'single';
-		ddl = null; ddlGeneratedBaseline = null; thinking = null;
+		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null;
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		elapsedStage1Ms = null; elapsedStage2Ms = null; elapsedTotalMs = 0;
@@ -1078,7 +1111,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		pipelineController.clear();
 		loading = true; error = null;
 		activeRunMode = 'batch';
-		ddl = null; ddlGeneratedBaseline = null; thinking = null;
+		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null;
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		elapsedStage1Ms = null; elapsedStage2Ms = null; elapsedTotalMs = 0;
@@ -1280,6 +1313,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		const replayInput = input;
+		if (ddl !== ddlGeneratedBaseline && ddl !== imageBeforeReviewDdl()) unsavedDdl = ddl;
 		elapsedStage1Ms = null; elapsedStage2Ms = null; elapsedTotalMs = 0;
 		tokensInStage1 = null; tokensOutStage1 = null; tokensInStage2 = null; tokensOutStage2 = null;
 		stageLabel = t().stageStructuring('');
@@ -1368,11 +1402,18 @@ export function createWorkState(deps: WorkStateDeps) {
 	}
 
 	/** New work. Clearing a text batch also drops its resume panel for good in
-	 *  this browser, so that one asks first (author, 2026-11-05). */
+	 *  this browser, so that one asks first (author, 2026-11-05). Otherwise it
+	 *  asks only when the author's unsaved writing would go. */
 	function clearInput() {
 		if (inputMode === 'batch' && imageFolder.source !== 'image' && (batch.resume || batch.interrupted)) {
 			deps.requestConfirmation({ heading: t().clearInputBtn, message: t().batchClearResumeConfirm, runLabel: t().clearInputBtn,
 				destructive: true, run: clearInputNow });
+			return;
+		}
+		const lost = writingLostByNew(currentUnfinishedWriting(), inputMode);
+		if (lost.length > 0) {
+			deps.requestConfirmation({ heading: t().leaveWritingNewHeading, message: leaveWritingMessage(lost, t()),
+				runLabel: t().leaveWritingNewRun, cancelLabel: t().leaveWritingStay, destructive: true, run: clearInputNow });
 			return;
 		}
 		clearInputNow();
@@ -1380,7 +1421,7 @@ export function createWorkState(deps: WorkStateDeps) {
 
 	function clearInputNow() {
 		drawChoices[activeDrawTab()] = copyDrawOptions(drawDefaults[activeDrawTab()]);
-		if (inputMode === 'single') input = '';
+		if (inputMode === 'single') input = settledInput = '';
 		if (inputMode === 'batch') {
 			if (imageFolder.source === 'image') imageFolder.clearInput();
 			else batch.clearInput();
@@ -1398,6 +1439,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		pendingCanvasAspectDerivation = null;
 		ddl = null;
 		ddlGeneratedBaseline = null;
+		unsavedDdl = null;
 		thinking = null;
 		result = null;
 		stage1UserPrompt = '';
@@ -1455,6 +1497,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		set inputMode(value) { inputMode = value; },
 		get imageProvenance() { return imageProvenance; },
 		set imageProvenance(value) { imageProvenance = value; },
+		/** The source note of an opened work, which is not the author's writing here. */
+		showImageProvenance: (text: string) => { imageProvenance = settledProvenance = text; },
 		get uploadedImage() { return uploadedImage; },
 		get imageFileName() { return imageFileName; },
 		get imageUploading() { return imageUploading; },
@@ -1480,6 +1524,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		runImageFolder,
 		clearImage,
 		noteImageProvenanceTyped: () => { imageProvenanceTyped = true; },
+		get unfinishedWriting() { return currentUnfinishedWriting(); },
+		settleWriting,
 		get input() { return input; },
 		set input(value) { input = value; },
 		get stage1UserPrompt() { return stage1UserPrompt; },

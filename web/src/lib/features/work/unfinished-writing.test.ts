@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { ja } from '../../i18n/ja.ts';
+import { editorCloseQuestion, holdsUnsavedWriting, leaveWritingMessage, unfinishedWriting, writingLostByNew, writingLostByOpening } from './unfinished-writing.ts';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const PAGE = read('../../../routes/+page.svelte');
+
+for (const [name, box, expected] of [
+	['the text the page put there', { text: '月', settled: '月' }, false],
+	['a rewritten text', { text: '月と舟', settled: '月' }, true],
+	['a first text in an empty box', { text: '月', settled: '' }, true],
+	['only the spaces around it changed', { text: '\n 月 \n', settled: '月' }, false],
+	['an emptied box', { text: '  ', settled: '月' }, false],
+	['no box at all', { text: null, settled: null }, false],
+	['a text being drawn', { text: '月と舟', settled: '月', drawing: true }, false],
+	['a sent text no work was saved from', { text: '月と舟', settled: '月と舟', unsaved: true }, true],
+] as const) test(`unsaved writing: ${name}`, () => assert.equal(holdsUnsavedWriting(box), expected));
+
+test('opening a work loses the description and the instructions, and the source note only to a picture work', () => {
+	const kept = { text: 'a', settled: 'a' }, written = { text: 'b', settled: 'a' };
+	assert.deepEqual(unfinishedWriting({ description: kept, instructions: written, sourceNote: kept }), ['instructions']);
+	const all = ['description', 'instructions', 'sourceNote'] as const;
+	assert.deepEqual(writingLostByOpening(all, { imageWork: false, batch: false }), ['description', 'instructions']);
+	assert.deepEqual(writingLostByOpening(all, { imageWork: true, batch: false }), [...all]);
+	assert.deepEqual(writingLostByOpening(all, { imageWork: null, batch: false }), [...all], 'the work is not known yet');
+	assert.deepEqual(writingLostByOpening(all, { imageWork: true, batch: true }), ['description', 'instructions'], 'the batch tab stays');
+	assert.deepEqual(writingLostByNew(all, 'single'), ['description', 'instructions']);
+	assert.deepEqual(writingLostByNew(all, 'image'), ['instructions', 'sourceNote']);
+	assert.deepEqual(writingLostByNew(all, 'batch'), ['instructions']);
+	assert.equal(leaveWritingMessage(['description', 'instructions'], ja), '記述・指示書の書きかけは、まだ保存していません。');
+});
+
+test('closing the instruction editor offers the draft where one can be kept', () => {
+	const editor = { value: 'edited', opened: 'saved', draft: null, canKeepDraft: true };
+	assert.equal(editorCloseQuestion(editor), 'discard-or-draft');
+	assert.equal(editorCloseQuestion({ ...editor, canKeepDraft: false }), 'discard');
+	assert.equal(editorCloseQuestion({ ...editor, value: ' saved\n' }), 'none');
+	assert.equal(editorCloseQuestion({ ...editor, draft: 'edited' }), 'none', 'the draft already holds it');
+	assert.equal(editorCloseQuestion({ ...editor, draft: 'older' }), 'discard-or-draft');
+	assert.equal(editorCloseQuestion({ ...editor, value: '', opened: '' }), 'none');
+	const dialog = read('../../components/DdlEditorDialog.svelte');
+	// ×, Cancel, the backdrop and Escape are one way out.
+	assert.equal((dialog.match(/onclick=\{requestClose\}/g) ?? []).length, 3);
+	assert.equal((dialog.match(/onClose\(\)/g) ?? []).length, 2, 'closed only by requestClose: unasked, or with the draft saved');
+	const edit = read('../../components/WorkEditDialog.svelte');
+	assert.doesNotMatch(edit, /onclick=\{close\}/);
+	assert.match(edit, /oncancel=\{\(event\) => \{ if \(event\.cancelable\) \{ event\.preventDefault\(\); requestClose\(\); \} \}\}\s*onclose=\{closedByBrowser\}/);
+});
+
+test('every way the author opens another work asks first, and only the automatic ones do not', () => {
+	// Each function that shows a work, and whether it asks before it does.
+	const functions = [...PAGE.matchAll(/^\t?(?:async )?function (\w+)\([^\n]*\{\n([\s\S]*?)^\t?\}$/gm)];
+	const opening = functions.filter(([, , body]) => /loadIterationItem\(/.test(body));
+	const asked = opening.filter(([, , body]) => {
+		const ask = body.search(/await leave(?:Writing|ForPlace)\(/);
+		return ask >= 0 && ask < body.search(/loadIterationItem\(|history\.(?:move|movePage|jumpToPage)\(/);
+	}).map(([, name]) => name).sort();
+	assert.deepEqual(asked, ['gotoHistoryLatestPage', 'gotoHistoryNewerPage', 'gotoHistoryOldestPage', 'gotoHistoryOlderPage', 'gotoLatest', 'gotoNext', 'gotoOldest', 'gotoPrev', 'jumpToHistoryPage', 'openLibraryWork', 'openLineageNode', 'openLineageNodeInCanvas', 'openStripWork'].sort());
+	const unasked = opening.map(([, name]) => name).filter((name) => !asked.includes(name)).sort();
+	// Sign-in, the child a run saved, and the child a refinement saved.
+	assert.deepEqual(unasked, ['focusLatestRefinementChild', 'loadIteration', 'showNewLineageChild']);
+	// No component is handed the bare opener.
+	assert.doesNotMatch(PAGE, /=\{(?:\([^)]*\) => (?:void )?)?loadIteration(?:Item)?\b/);
+	assert.match(PAGE, /destination !== 'refine' && !\(await leaveWriting\(item\)\)/, 'refining keeps the boxes');
+});
+
+test('staying keeps the lineage map and starts no refinement', () => {
+	assert.match(read('../../components/CanvasPanel.svelte'), /if \(!\(await onOpenLineageNode\(node\)\)\) return;\n\t\tonSetRefineWild/);
+	assert.match(read('../../components/LineagePanel.svelte'), /if \(await onOpenNodeInCanvas\(node\)\) browsingState\.overviewOpen = false;/);
+});

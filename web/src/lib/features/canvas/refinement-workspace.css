@@ -139,6 +139,12 @@
 	.refine-action-wrap .tooltip-wrap,
 	.refine-action-wrap .paint-btn { width: 100%; }
 	.refine-action-wrap .paint-btn { margin-top: 0; min-height: 34px; font-size: var(--ui-font-size-12); letter-spacing: 0.03em; }
+	/* One or four options: the same row, the same width. */
+	.refine-option-counts { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; min-width: 0; }
+	.refine-option-counts .refine-action-wrap { width: 100%; }
+	.refine-option-counts .paint-btn { margin-top: 0; min-height: 34px; padding: 8px 6px; font-size: var(--ui-font-size-12); letter-spacing: 0.03em; }
+	/* As tall as the framed one beside it. */
+	.refine-option-counts .paint-btn:not(.outline) { border: 1px solid transparent; }
 	.refine-save-actions {
 		margin-bottom: 12px;
 		display: flex;
@@ -157,6 +163,9 @@
 		min-height: 0;
 	}
 
+	.refine-preview-back, .refine-discard-btn { border: 1px solid var(--border2); border-radius: var(--r); background: var(--panel); color: var(--fg); cursor: pointer; }
+	.refine-preview-back:hover, .refine-discard-btn:hover:not(:disabled) { background: var(--bg2); }
+	.refine-discard-btn:disabled { color: var(--fg3); cursor: not-allowed; }
 	.refine-save-btn { border: 1px solid var(--action-bg); border-radius: var(--r); background: var(--action-bg); color: var(--action-fg); cursor: pointer; }
 	.refine-save-btn:hover:not(:disabled) { background: var(--action-hover); }
 	.refine-save-btn:disabled { border-color: var(--border); background: var(--bg2); color: var(--fg3); cursor: not-allowed; }
@@ -368,6 +377,16 @@
 	/* A pressed option beside the target, the same size. */
 	.compare-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; min-height: 0; max-height: calc(100vh - 200px); overflow: auto; }
 	.compare-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--panel); }
+	/* The same height on both sides, so the two pictures start on one line. */
+	.compare-side-head { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+	.compare-side-head .comparison-label { margin: 0; }
+	.compare-step { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--border2); border-radius: var(--r); background: var(--panel); color: var(--fg2); cursor: pointer; }
+	.compare-step:hover:not(:disabled) { background: var(--bg2); }
+	.compare-step:disabled { opacity: .4; cursor: not-allowed; }
+	.compare-pick { margin-left: auto; min-height: 32px; padding: 0 14px; border: 1px solid var(--accent); border-radius: var(--r); background: var(--panel); color: var(--fg); font: inherit; font-size: var(--ui-font-size-12); cursor: pointer; white-space: nowrap; }
+	.compare-pick:hover:not(:disabled) { background: var(--bg2); }
+	.compare-pick.selected, .compare-pick.selected:hover:not(:disabled) { background: var(--accent); color: var(--accent-fg); }
+	.compare-pick:disabled { border-color: var(--border); background: var(--bg2); color: var(--fg3); cursor: default; }
 	/* Short enough that the names and the thesis below stay in the dialog. */
 	.compare-art { display: block; width: 100%; max-height: calc(100vh - 360px); padding: 0; border: 0; background: var(--bg2); }
 	.compare-detail { color: var(--fg2); font-size: var(--ui-font-size-12); overflow-wrap: anywhere; }

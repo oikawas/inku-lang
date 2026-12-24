@@ -22,6 +22,12 @@
 		imageInput = false,
 	}: Props = $props();
 
+	/** Pressing the catalog already chosen settles on it. */
+	function choose(id: string): void {
+		if (id === selectedCatalog) onConfirm();
+		else onSelectCatalog(id);
+	}
+
 	function isLightColor(hex: string): boolean {
 		const value = hex.replace('#', '');
 		const r = parseInt(value.slice(0, 2), 16);
@@ -42,12 +48,12 @@
 	}
 </script>
 
-<div class="modal-backdrop" onclick={onConfirm} aria-hidden="true"></div>
+<div class="modal-backdrop" onclick={onCancel} aria-hidden="true"></div>
 <div class="catalog-modal" role="dialog" aria-modal="true" tabindex="-1">
 	<div class="catalog-modal-head">
 		<div class="catalog-modal-title">{t().colorCatalogTitle}</div>
-		<!-- Same handler as the backdrop, so the two dismissal paths agree. -->
-		<button class="catalog-close" onclick={onConfirm} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
+		<!-- As the backdrop, Escape and Cancel: leaving is not a choice. -->
+		<button class="catalog-close" onclick={onCancel} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 	</div>
 	<div class="catalog-body">
 		<div class="catalog-scroll">
@@ -56,7 +62,7 @@
 			<button
 				class="catalog-item"
 				class:active={autoActive}
-				onclick={() => onSelectCatalog(AUTO_CATALOG_ID)}
+				onclick={() => choose(AUTO_CATALOG_ID)}
 				aria-pressed={autoActive}
 			>
 				<div class="catalog-info">
@@ -72,7 +78,7 @@
 				<button
 					class="catalog-item"
 					class:active
-					onclick={() => onSelectCatalog(cat.id)}
+					onclick={() => choose(cat.id)}
 					aria-pressed={active}
 				>
 					<div class="catalog-info">

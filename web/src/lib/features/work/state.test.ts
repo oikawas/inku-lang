@@ -693,3 +693,62 @@ test('a saved notation change survives a late work opening, applies to a child a
 	await assert.rejects(work.authorDescription('plan', { route: 'stages' }));
 	assert.equal('placement' in requests.at(-1)!.options, false);
 });
+
+test('only the author\'s own unsaved writing counts as unfinished', async () => {
+	let answer = () => failureResponse('月と舟');
+	const work = imageWork(async () => answer(), { ensureVisibleLineageParentId: async () => null } as unknown as Partial<WorkStateDeps>);
+	const opened = (text: string, ddl: string) => { work.input = text; work.ddl = ddl; work.ddlGeneratedBaseline = ddl; work.settleWriting(); };
+	assert.deepEqual(work.unfinishedWriting, [], 'the text the page starts with is not the author\'s');
+	opened('月', '白い円');
+	assert.deepEqual(work.unfinishedWriting, []);
+	work.input = '月と舟';
+	assert.deepEqual(work.unfinishedWriting, ['description']);
+	// Sent, but no work was saved from it: still only here.
+	await work.submit();
+	assert.equal(work.input, '月と舟');
+	assert.deepEqual(work.unfinishedWriting, ['description']);
+	// Saved: nothing of it would be lost.
+	const saved = { ...failedView('月と舟'), phase: { tag: 'ready' }, document: { source: '青い円' }, result: { history_id: 'saved' } } as unknown as PipelineView;
+	const listed = imageWork(async () => Response.json(saved), { ensureVisibleLineageParentId: async () => null,
+		history: () => ({ clearSelection: () => {}, fetchOffset: async () => 'found', items: [] }) } as unknown as Partial<WorkStateDeps>);
+	listed.input = '月と舟';
+	await listed.submit();
+	assert.equal(listed.error, null);
+	assert.deepEqual(listed.unfinishedWriting, []);
+	listed.ddl = '赤い円';
+	assert.deepEqual(listed.unfinishedWriting, ['instructions']);
+	// The next opened work is not asked about a second time.
+	opened('花', '黄の円');
+	assert.deepEqual(work.unfinishedWriting, []);
+	work.inputMode = 'image';
+	work.showImageProvenance('図録');
+	assert.deepEqual(work.unfinishedWriting, []);
+	work.imageProvenance = '図録 12 頁';
+	assert.deepEqual(work.unfinishedWriting, ['sourceNote']);
+});
+
+test('New asks once about unsaved writing, and staying keeps everything', () => {
+	const asked: { heading: string; run: () => void; cancelRun?: () => void }[] = [];
+	const work = imageWork(async () => { throw new Error('no request expected'); },
+		{ requestConfirmation: (confirmation) => { asked.push(confirmation); } });
+	work.input = '月と舟';
+	work.clearInput();
+	assert.equal(asked.length, 1);
+	assert.equal(work.input, '月と舟', 'nothing is cleared before the answer');
+	asked[0].run();
+	assert.equal(work.input, '');
+	work.clearInput();
+	assert.equal(asked.length, 1, 'an empty box is not asked about');
+	// The resume panel's own question is the only one on its tab.
+	const batch = { resuming: false, resume: { runId: 'stopped' }, interrupted: false, clearInput: () => {} };
+	const both = imageWork(async () => { throw new Error('no request expected'); },
+		{ batch, requestConfirmation: (confirmation: { heading: string; run: () => void }) => { asked.push(confirmation); } } as unknown as Partial<WorkStateDeps>);
+	both.ddl = '赤い円'; both.ddlGeneratedBaseline = '白い円';
+	both.inputMode = 'batch';
+	both.imageFolder.setSource('text');
+	both.clearInput();
+	assert.equal(asked.length, 2);
+	asked[1].run();
+	assert.equal(asked.length, 2);
+	assert.equal(both.ddl, null);
+});

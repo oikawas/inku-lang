@@ -20,11 +20,11 @@ const read = (name: string) => fs.readFileSync(path.join(here, name), 'utf8');
 
 test('the catalog modal offers the choice, above the catalogs', () => {
 	const source = read('ColorCatalogModal.svelte');
-	assert.match(source, /onSelectCatalog\(AUTO_CATALOG_ID\)/);
+	assert.match(source, /choose\(AUTO_CATALOG_ID\)/);
 	assert.match(source, /t\(\)\.colorCatalogAuto/);
 	// Above: the button comes before the loop over the real catalogs.
 	assert.ok(
-		source.indexOf('onSelectCatalog(AUTO_CATALOG_ID)') < source.indexOf('{#each catalogs as cat'),
+		source.indexOf('choose(AUTO_CATALOG_ID)') < source.indexOf('{#each catalogs as cat'),
 		'the choice must sit above the catalog list'
 	);
 });

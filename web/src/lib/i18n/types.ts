@@ -115,6 +115,7 @@ export interface LangPack {
 	drawingOpenConnection: string;
 	chatgptStatus: (code: string) => string;
 	pipelineDescriptionLocked: string;
+	pipelineDescriptionAbsent: string;
 	pipelineForkDescription: string;
 	descriptionLockedMark: string;
 	descriptionLockedShort: string;
@@ -535,6 +536,7 @@ export interface LangPack {
 	ddlImportMigrated: (count: number) => string;
 	ddlSaveDraft: string;
 	ddlDraftSaved: string;
+	ddlDraftRefused: string;
 	ddlDraftLoaded: string;
 	ddlImportInvalid: string;
 	ddlImportRequiresV2: string;
@@ -657,6 +659,12 @@ export interface LangPack {
 	refineCloseNeedsDecision: string;
 	refineCloseWhileDrawing: string;
 	refinePreviewBack: string;
+	refinePickOption: string;
+	refinePickOptionNumber: (n: number) => string;
+	refineOptionPicked: string;
+	refineOptionSaved: string;
+	refinePreviousOption: string;
+	refineNextOption: string;
 	refineSingleButton: string;
 	tooltipRefineSingle: string;
 	refineCostLayout: string;
@@ -745,7 +753,6 @@ export interface LangPack {
 	modelCompareSelectedCount: (selected: number, max: number) => string;
 	modelCompareTargetModel: string;
 	modelCompareTargetTitle: string;
-	canvasSeedSummary: string;
 	seedBaseLabel: string;
 	refineTargetTitle: string;
 	refineGeneratingTask: (task: string) => string;
@@ -862,6 +869,11 @@ export interface LangPack {
 	svgExportLiveUse: string;
 	svgExportLiveFeature: string;
 	pngYAxisDescription: (px: number) => string;
+	savedWorkExportSameAsLast: (name: string) => string;
+	savedWorkExportPngSub: string;
+	savedWorkExportSvgSub: string;
+	savedWorkExportMore: string;
+	savedWorkExportMoreSub: string;
 	savedWorkExportCurrentScope: string;
 	savedWorkExportSelectionScope: (count: number) => string;
 	savedWorkExportLineagePathScope: (count: number) => string;
@@ -1022,6 +1034,11 @@ export interface LangPack {
 	provenanceHintPlacement: string;
 	drawDefaultsKotei: string;
 	drawDefaultsOff: string;
+	stripCompositionOn: string;
+	stripCompositionOff: string;
+	stripStrokeLimited: string;
+	stripStrokeUnlimited: string;
+	stripPlacement: (text: string) => string;
 	drawOptionsUnavailable: string;
 	drawDefaultsOn: string;
 	drawDefaultsFixed: string;
@@ -1695,6 +1712,16 @@ export interface LangPack {
 	confirmCancel: string;
 	confirmRun: string;
 	confirmOk: string;
+	leaveWritingOpenHeading: string;
+	leaveWritingOpenRun: string;
+	leaveWritingNewHeading: string;
+	leaveWritingNewRun: string;
+	leaveWritingCloseHeading: string;
+	leaveWritingCloseRun: string;
+	leaveWritingKeepDraft: string;
+	leaveWritingStay: string;
+	leaveWritingInstructions: string;
+	leaveWritingMessage: (names: string[]) => string;
 	confirmDdlOverwriteHeading: string;
 	confirmDdlOverwriteMessage: string;
 	confirmDdlOverwriteRun: string;

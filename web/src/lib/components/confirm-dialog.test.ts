@@ -127,7 +127,7 @@ test('a drawing refused at the confirmation leaves the description window and it
 });
 
 test('the second confirmation button closes and runs only its own action', async () => {
-	assert.match(DIALOG, /<button class="paint-action" onclick=\{\(\) => answer\(onSecondary\)\}/);
+	assert.match(DIALOG, /<button class=\{action\.secondaryPlain \? 'confirm-btn' : 'paint-action'\} onclick=\{\(\) => answer\(onSecondary\)\}/);
 	assert.match(PAGE, /onSecondary=\{runSecondaryConfirmation\}/);
 	assert.match(DIALOG, /onclick=\{\(\) => answer\(onCancel\)\}/);
 	assert.match(DIALOG, /onclick=\{\(\) => answer\(onRun\)\}/);

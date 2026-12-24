@@ -15,6 +15,10 @@
 	let firstButton = $state<HTMLButtonElement>();
 	let opener: HTMLElement | null = null;
 	let pressedOutside = false;
+	// The second press of a double-click lands outside a window its first press
+	// opened (a lineage card), and is not an answer to a question nobody has read.
+	const DOUBLE_PRESS_MS = 500;
+	let openedAt = 0;
 	// One question takes one answer, however many ways of closing report it.
 	let answered = false;
 
@@ -28,7 +32,10 @@
 	$effect(() => {
 		void action;
 		answered = false;
-		if (dialog && !dialog.open) dialog.showModal();
+		if (dialog && !dialog.open) {
+			dialog.showModal();
+			openedAt = performance.now();
+		}
 		firstButton?.focus();
 	});
 
@@ -70,7 +77,7 @@
 	aria-describedby="confirm-message"
 	oncancel={(event) => { event.preventDefault(); dismiss(); }}
 	onclose={() => { if (!dialog?.open) dismiss(); }}
-	onpointerdown={(event) => { pressedOutside = event.target === dialog; }}
+	onpointerdown={(event) => { pressedOutside = event.target === dialog && performance.now() - openedAt > DOUBLE_PRESS_MS; }}
 	onclick={(event) => { if (pressedOutside && event.target === dialog) dismiss(); }}
 >
 	<div class="confirm-box">
@@ -80,11 +87,11 @@
 			{#if action.hideCancel}
 				<button class="confirm-btn" bind:this={firstButton} onclick={() => answer(onRun)}>{action.runLabel ?? t().confirmOk}</button>
 			{:else}
-				<button class="ghost-btn" bind:this={firstButton} onclick={() => answer(onCancel)}>{t().confirmCancel}</button>
+				<button class="ghost-btn" bind:this={firstButton} onclick={() => answer(onCancel)}>{action.cancelLabel ?? t().confirmCancel}</button>
 				<button class={action.destructive ? 'danger-btn' : 'confirm-btn'} onclick={() => answer(onRun)}>{action.runLabel ?? (action.destructive ? t().deleteButton : t().confirmRun)}</button>
 			{/if}
 			{#if action.secondaryRun}
-				<button class="paint-action" onclick={() => answer(onSecondary)}>{action.secondaryLabel ?? t().confirmRun}</button>
+				<button class={action.secondaryPlain ? 'confirm-btn' : 'paint-action'} onclick={() => answer(onSecondary)}>{action.secondaryLabel ?? t().confirmRun}</button>
 			{/if}
 		</div>
 	</div>

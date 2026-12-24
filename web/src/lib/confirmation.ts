@@ -7,8 +7,12 @@ export type Confirmation = {
 	run: () => void;
 	destructive?: boolean;
 	runLabel?: string;
+	/** Names the way back when "Cancel" does not say what stays. */
+	cancelLabel?: string;
 	secondaryLabel?: string;
 	secondaryRun?: () => void;
+	/** The second action draws nothing, so it does not wear the paint shell. */
+	secondaryPlain?: boolean;
 	/** A notice with one way out: its only button, and Escape does the same. */
 	hideCancel?: boolean;
 	/** Settles whatever waits for the answer when the author says no. */

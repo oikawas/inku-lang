@@ -419,6 +419,15 @@ export class HistoryBrowsingState {
 		return cleared;
 	}
 
+	/** Where a press of the button goes: the work, when the page in hand holds
+	 *  it, or 'elsewhere'; null when the press goes nowhere. */
+	destination(kind: 'work' | 'page', button: HistoryPageButton): HistoryItem | 'elsewhere' | null {
+		const target = kind === 'page' || button === 'oldest'
+			? historyPageTarget(this.navState, button) : historyNavTarget(this.navState, button);
+		if (!target) return null;
+		return (target.offset === this.offset ? this.items[this.indexOf(target)] : undefined) ?? 'elsewhere';
+	}
+
 	async move(button: HistoryNavButton): Promise<HistoryItem | null> {
 		const target = historyNavTarget(this.navState, button);
 		if (!target) return null;

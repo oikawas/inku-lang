@@ -25,7 +25,6 @@
 		isJapanese: boolean;
 		resultAvailable: boolean;
 		artworkUrl: string | null;
-		seedSummary: string;
 		canvasAspectWidth: number;
 		canvasAspectHeight: number;
 		refinementSession: RefinementSession;
@@ -66,7 +65,6 @@
 		isJapanese,
 		resultAvailable,
 		artworkUrl,
-		seedSummary,
 		canvasAspectWidth,
 		canvasAspectHeight,
 		refinementSession,
@@ -144,7 +142,6 @@
 			{isJapanese}
 			{resultAvailable}
 			{artworkUrl}
-			{seedSummary}
 			{canvasAspectWidth}
 			{canvasAspectHeight}
 			{refinementSession}
@@ -160,7 +157,6 @@
 			{isJapanese}
 			{resultAvailable}
 			{artworkUrl}
-			{seedSummary}
 			{canvasAspectWidth}
 			{canvasAspectHeight}
 			{refinementSession}
@@ -176,7 +172,6 @@
 			{isJapanese}
 			{resultAvailable}
 			{artworkUrl}
-			{seedSummary}
 			{canvasAspectWidth}
 			{canvasAspectHeight}
 			{refinementSession}
@@ -189,7 +184,6 @@
 			{isJapanese}
 			{resultAvailable}
 			{artworkUrl}
-			{seedSummary}
 			{canvasAspectWidth}
 			{canvasAspectHeight}
 			{refinementSession}
@@ -211,7 +205,6 @@
 			{isJapanese}
 			{resultAvailable}
 			{artworkUrl}
-			{seedSummary}
 			{canvasAspectWidth}
 			{canvasAspectHeight}
 			{refinementSession}

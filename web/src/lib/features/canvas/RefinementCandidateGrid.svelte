@@ -13,11 +13,13 @@
 
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { svgImage } from '$lib/svgImage';
 	import type { RefinementSession } from '$lib/features/canvas/refinement-session.svelte';
 	import CompositionChips from '$lib/features/composition-record/CompositionChips.svelte';
 	import { candidateComposition } from '$lib/features/composition-record/record';
+	import { candidateSeedLine } from './candidate-seeds';
 	import { recompositionLines } from './recomposition';
 
 	type Props = {
@@ -45,8 +47,27 @@
 	// repeat the target's.
 	const named = $derived(!!target?.composition);
 	const unnamed: CompositionSummary = { state: 'none', thesis: null, form: null, mainLaw: null, reason: null };
+	const pressedIndex = $derived(pressed ? refinementSession.candidates.indexOf(pressed) : -1);
+
+	function step(by: -1 | 1): void {
+		const next = refinementSession.candidates[pressedIndex + by];
+		if (next) refinementSession.preview(next.id);
+	}
+
+	// The arrows go through the options while one is compared. The key stops
+	// here, at the ends too, so the picture strip and the canvas behind stay put.
+	function stepByKey(event: KeyboardEvent): void {
+		if (!comparing || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+		if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+		if (event.target instanceof Element && event.target.closest('input, textarea, select, dialog[open], [role="menu"], [data-settings-nested-dialog], .settings-modal')) return;
+		event.preventDefault();
+		event.stopPropagation();
+		step(event.key === 'ArrowLeft' ? -1 : 1);
+	}
 	const summaryOf = (result: { description_ddl?: unknown }): CompositionSummary => named ? candidateComposition(result) : unnamed;
 </script>
+
+<svelte:window onkeydowncapture={stepByKey} />
 
 	<div class="refine-workspace">
 		<!-- Above the options: a dozen of them push anything below out of the dialog. -->
@@ -75,7 +96,7 @@
 					<!-- The target and the pressed option side by side, the same size, each with its record. -->
 					<div class="compare-grid">
 						<div class="compare-side">
-							<div class="comparison-label">{t().refineCompareTarget}</div>
+							<div class="compare-side-head"><span class="comparison-label">{t().refineCompareTarget}</span></div>
 							<div class="compare-art" style="aspect-ratio: {target.aspectWidth} / {target.aspectHeight}">{#if target.artworkUrl}<img src={target.artworkUrl} alt="" />{/if}</div>
 							{#if target.composition}
 								<CompositionChips summary={target.composition} {isJapanese} />
@@ -84,7 +105,12 @@
 							{/if}
 						</div>
 						<div class="compare-side">
-							<div class="comparison-label">{t().refineCompareOption(refinementSession.candidates.indexOf(pressed) + 1)}</div>
+							<div class="compare-side-head">
+								<span class="comparison-label">{t().refineCompareOption(pressedIndex + 1)}</span>
+								<button class="compare-step" type="button" disabled={pressedIndex <= 0} aria-label={t().refinePreviousOption} onclick={() => step(-1)}><InkuIcon name="nav-arrow-left" /></button>
+								<button class="compare-step" type="button" disabled={pressedIndex >= refinementSession.candidates.length - 1} aria-label={t().refineNextOption} onclick={() => step(1)}><InkuIcon name="nav-arrow-right" /></button>
+								<button class="compare-pick" class:selected={pressed.selected && !pressed.saved} type="button" aria-pressed={pressed.selected} disabled={pressed.saved || refinementSession.gridBusy} onclick={() => refinementSession.toggleCandidate(pressed.id)}>{pressed.saved ? t().refineOptionSaved : pressed.selected ? t().refineOptionPicked : t().refinePickOption}</button>
+							</div>
 							<button class="compare-art compare-option" style="aspect-ratio: {target.aspectWidth} / {target.aspectHeight}" type="button" onclick={() => refinementSession.preview(null)}>
 								<img use:svgImage={pressed.result.svg} alt="" />
 							</button>
@@ -101,6 +127,7 @@
 					<div class="variation-grid" style="--variation-cols: {Math.max(1, Math.min(maxColumns, shown.length))};">
 						{#each shown as candidate (candidate.id)}
 							{@const summary = summaryOf(candidate.result)}
+							{@const seeds = candidateSeedLine(candidate.result, refinementSession.candidates, t().seedBaseLabel)}
 							<div class="variation-card-wrap">
 								<!-- Pressed, it sits beside the target; a second press returns to all of them. -->
 								<button class="variation-card" class:selected={candidate.selected} class:saved={candidate.saved} onclick={() => refinementSession.preview(refinementSession.previewId === candidate.id ? null : candidate.id)} type="button">
@@ -114,7 +141,7 @@
 										{#each candidate.details ?? [] as line}
 											<span class="recomposition-detail">{line}</span>
 										{/each}
-										<span>r {candidate.result.render_seed ?? "-"} / v {candidate.result.composition_seed ?? t().seedBaseLabel}{candidate.result.interpretation_seed ? ` / i ${candidate.result.interpretation_seed.slice(0, 8)}` : ""}</span>
+										{#if seeds}<span>{seeds}</span>{/if}
 									</span>
 								</button>
 							{#if refinementSession.gridIncludesReading}
@@ -130,8 +157,9 @@
 									class:selected={candidate.selected}
 									class:saved={candidate.saved}
 								disabled={candidate.saved}
-								title={candidate.saved ? (isJapanese ? '保存済み' : 'Saved') : undefined}
-								aria-label={candidate.saved ? (isJapanese ? '保存済み' : 'Saved') : undefined}
+								title={candidate.saved ? t().refineOptionSaved : undefined}
+								aria-label={candidate.saved ? t().refineOptionSaved : t().refinePickOptionNumber(refinementSession.candidates.indexOf(candidate) + 1)}
+								aria-pressed={candidate.saved ? undefined : candidate.selected}
 								onclick={() => refinementSession.toggleCandidate(candidate.id)}
 								type="button"
 								>{candidate.saved ? "✔" : candidate.selected ? "✓" : "+"}</button>

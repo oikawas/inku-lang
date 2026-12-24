@@ -5,8 +5,6 @@ import Observation
 @MainActor @Observable
 final class PhoneViewingEvents {
     var savedWork: SavedWork?
-    var selectSavedWork = false
-    var refinementWork: SavedWork?
 }
 
 /// A viewing session keeps its opening order even when the library filter changes underneath it. It goes from series

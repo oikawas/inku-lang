@@ -33,7 +33,11 @@ func runSharedSavedVariantChecks(casesURL: URL, folder: URL) async throws {
             let request = args.merging(["mode": .string(mode)]) { _, new in new }
             let result = try ask("tool_plan", request)
             try require(try result == ask("tool_plan", request), "fixed-seed tool plan is unstable")
-            try require(result["tool_labels"].array?.compactMap { $0["value"].string } == conditions["tools"].array?.compactMap(\.string), "tool vocabulary")
+            let actualTools = result["tool_labels"].array?.compactMap { $0["value"].string }
+            // SPEC §13.4: the six retired Score weights remain readable for saved works.
+            let expectedTools = (conditions["tools"].array?.compactMap(\.string) ?? [])
+                + ["rotring", "crayon", "brush_thin", "brush_thick", "burin", "drypoint"]
+            try require(actualTools == expectedTools, "tool vocabulary: actual \(actualTools ?? []), expected \(expectedTools)")
             let sentences = result["sentences"].array ?? []
             try require(.array(sentences.map { $0["index"] }) == row["sentences"], "changeable sentence indices")
             var drawn: [String: ExactJSON] = [:]

@@ -26,7 +26,7 @@ func runPluginChecks() async throws {
     try await model.updateHostSettings(settings)
 
     model.newWork()
-    model.inputMode = "ddl"; model.ddlText = "中心に円を置く。"
+    model.inputMode = "ddl"; model.ddlText = "画面の横0.5、縦0.5の位置に円を置く。"
     let next = try model.requestForCurrentInput()
     guard try ExactJSON(data: next.configuration)["definitions"].array?.isEmpty == true else {
         throw CheckFailure.message("Disabled plugin leaked into a fresh request")
@@ -53,7 +53,7 @@ private func checkDescriptionForkPluginPreferences(folder: URL) async throws {
     try await model.updateHostSettings(HostSettings(providers: [provider],
         models: ModelSelection(stage1Model: "check:model", stage2Model: "check:model")))
     try? await model.selectSharedDrawingModel("check:model")
-    model.inputMode = "description"; model.drawRoute = "stages"; model.sketchMode = "off"
+    model.inputMode = "description"; model.catalogMode = "fixed"; model.drawRoute = "stages"; model.sketchMode = "off"
     model.language = "ja"; model.catalogID = "default"; model.canvasID = "square"; model.seedText = "42"
     model.descriptionText = "若葉を中心に置く"
     await model.generate()
@@ -88,7 +88,7 @@ private actor PluginForkProvider: ProviderTransport {
                  onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
         let input = try ExactJSON(data: action)
         return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": input["identity"],
-                                 "response": .string(#"{"normalized_ddl":"｛若葉｝を中心に置く。"}"#),
+                                 "response": .string(#"{"normalized_ddl":"｛若葉｝を画面の横0.5、縦0.5の位置に置く。"}"#),
                                  "elapsed_ms": .string("1")]).data
     }
 }

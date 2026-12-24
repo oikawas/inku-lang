@@ -35,8 +35,8 @@ func runAppParityContractChecks(fixtureDirectory: URL? = nil) async throws {
     }
     model.seedText = "42"
     model.catalogMode = "fixed"
-    let source = "place one green square at center."
-    guard await model.drawNewDDL(source), let parent = model.selectedWork, parent.stage2Model == "fixture:beta" else {
+    let source = "place one green square at horizontal 0.5, vertical 0.5."
+    guard await model.drawNewDDL(source), let parent = model.selectedWork, parent.stage1Model == nil, parent.stage2Model == nil else {
         throw CheckFailure.message("Direct DDL fixture failed: \(model.errorText ?? model.status)")
     }
     let editor = DdlEditingSession(work: parent)
@@ -46,8 +46,8 @@ func runAppParityContractChecks(fixtureDirectory: URL? = nil) async throws {
     let committed = await editor.commit(to: model)
     guard editor.draft == parent.ddl, permitted, committed,
           let child = model.selectedWork, child.id != parent.id, child.ddl == parent.ddl, child.renderWild == parent.renderWild,
-          child.stage2Model == "fixture:alpha" else {
-        throw CheckFailure.message("Unchanged DDL redraw did not preserve its instructions and recorded wild or use the next model: \(model.errorText ?? model.status)")
+          child.stage1Model == nil, child.stage2Model == nil else {
+        throw CheckFailure.message("Unchanged DDL redraw did not preserve its instructions, recorded wild, or absent models: \(model.errorText ?? model.status)")
     }
     let database = try InkuDatabase(url: databaseURL)
     let storedParent = try await database.work(id: parent.id)
@@ -70,7 +70,7 @@ func runAppParityContractChecks(fixtureDirectory: URL? = nil) async throws {
         throw CheckFailure.message("New DDL did not use the tab's wild setting: \(model.errorText ?? model.status)")
     }
     model.wild = false
-    let editedSource = "place one red circle at center."
+    let editedSource = "place one red circle at horizontal 0.5, vertical 0.5."
     guard await model.drawEditedDDL(work: wildParent, source: editedSource),
           model.selectedWork?.renderWild == true else {
         throw CheckFailure.message("Edited DDL did not use its parent's recorded wild: \(model.errorText ?? model.status)")

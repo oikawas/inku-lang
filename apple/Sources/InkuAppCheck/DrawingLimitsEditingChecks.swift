@@ -14,7 +14,7 @@ func runDrawingLimitsEditingChecks() async throws {
     let app = AppModel(databaseURL: url, transport: transport)
     await app.initialize()
     app.inputMode = "ddl"
-    app.ddlText = "place one green square at center."
+    app.ddlText = "place one green square at horizontal 0.5, vertical 0.5."
     app.seedText = "42"
     await app.generate()
     guard app.errorText == nil, let work = app.selectedWork, let definition = app.drawingLimitDefinition else {

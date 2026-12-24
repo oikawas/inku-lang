@@ -178,7 +178,7 @@ func runFanoutDemoParityChecks() async throws {
           try await database.loadExecution(id: firstTouchSaved.id) == firstTouchSaved,
           try await database.work(id: parent.id) == parent,
           layout.work.id == parent.id, touch.work.id == parent.id, await transport.calls == 0 else {
-        throw CheckFailure.message("Touch retry duplicated a save, lost its immutable parent or called a provider")
+        throw CheckFailure.message("Touch retry duplicated a save, lost its immutable parent or called a provider: candidates=\(touch.candidates.count), failures=\(touch.failures), committed=\(touch.committedWorks.count), rows=\(try await database.list().count), provider=\(await transport.calls)")
     }
     for saved in layout.committedWorks + touch.committedWorks {
         guard let node = saved.lineageNodeID, let edge = try await database.edge(childNodeID: node),

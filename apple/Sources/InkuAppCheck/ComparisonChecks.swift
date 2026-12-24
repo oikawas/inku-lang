@@ -14,7 +14,7 @@ func runComparisonChecks() async throws {
     await model.initialize()
     model.selectDrawRoute("stages"); model.sketchMode = "off"
     model.inputMode = "ddl"
-    model.ddlText = "place one green square at center."
+    model.ddlText = "place one green square at horizontal 0.5, vertical 0.5."
     model.seedText = "42"
     await model.generate()
     guard model.errorText == nil, let original = model.selectedWork else { throw CheckFailure.message("Comparison source generation failed") }
@@ -58,7 +58,7 @@ func runComparisonChecks() async throws {
     // Failure: retained-DDL derivations falsely converted an unchanged description source into a user DDL lock.
     model.newWork()
     model.selectDrawRoute("stages"); model.sketchMode = "off"
-    model.inputMode = "description"
+    model.inputMode = "description"; model.catalogMode = "fixed"
     model.descriptionText = "a red circle"
     // Drawing and comparison take only registered models.
     let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
@@ -102,7 +102,7 @@ func runComparisonChecks() async throws {
         throw CheckFailure.message("Stopped comparison mixed results or changed history")
     }
     // Failure: a retained variation left its standalone candidate ID attached to the editor.
-    model.ddlText = "place one blue circle at center."
+    model.ddlText = "place one blue circle at horizontal 0.5, vertical 0.5."
     await model.commitDDL()
     guard model.errorText == nil, let edited = model.selectedWork, edited.id != variation.id,
           edited.ddl == model.ddlText, model.sourceLocked,
@@ -144,6 +144,6 @@ private actor ComparisonProvider: ProviderTransport {
             try await Task.sleep(for: .milliseconds(300))
         }
         return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": input["identity"],
-            "response": .string(#"{"normalized_ddl":"place one red circle at center."}"#), "elapsed_ms": .string("1")]).data
+            "response": .string(#"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#), "elapsed_ms": .string("1")]).data
     }
 }

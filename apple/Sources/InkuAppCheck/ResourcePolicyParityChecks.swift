@@ -26,7 +26,7 @@ func runResourcePolicyParityChecks(fixtureDirectory: URL? = nil) async throws {
     app.seedText = "42"
     app.catalogMode = "fixed"
     app.inputMode = "ddl"
-    app.ddlText = "place one green square at center."
+    app.ddlText = "place one green square at horizontal 0.5, vertical 0.5."
     let implicit = try app.requestForCurrentInput()
     guard await app.drawNewDDL(app.ddlText), let first = app.selectedWork else {
         throw CheckFailure.message("Implicit default policy did not produce a work: \(app.errorText ?? app.status)")

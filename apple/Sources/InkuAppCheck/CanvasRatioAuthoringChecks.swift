@@ -19,7 +19,7 @@ func runCanvasRatioAuthoringChecks() async throws {
     let host = PipelineHost(database: db, transport: transport)
     guard let square = app.canvases.first(where: { $0.widthRatio == $0.heightRatio }),
           let paper = app.canvases.first(where: { $0.widthRatio != $0.heightRatio }),
-          app.saijiki.count == 17,
+          app.saijiki.count == 14,
           !app.saijiki.contains(where: { $0.id == "gamen" }), app.saijiki.last?.id == "aida",
           let grounds = app.saijiki.first(where: { $0.id == "ji" }), grounds.words.count == 8,
           let ratioWord = grounds.words.last, ratioWord.id == "ji:画面比", ratioWord.referenceOnly,
@@ -37,7 +37,7 @@ func runCanvasRatioAuthoringChecks() async throws {
     let answers = CanvasFitAnswers()
     app.canvasFitChoiceHandler = { question in answers.questions.append(question); return answers.choice }
     app.canvasID = square.id
-    let body = "Paper.\nPlace one red circle at center."
+    let body = "Paper.\nPlace one red circle at horizontal 0.5, vertical 0.5."
     let declared = "Aspect ratio 3:2.\n" + body
     app.descriptionText = "KEEP_DESCRIPTION"
     app.ddlText = "KEEP_DDL"
@@ -154,7 +154,7 @@ func runCanvasRatioAuthoringChecks() async throws {
           await transport.calls == 0 else {
         throw CheckFailure.message("Canvas fit: legacy/no-ratio edit gained a declaration, asked, or called a provider")
     }
-    print("Canvas fit PASS: new-root declaration and authored ratio; editable/new cancellation keeps drafts and history; contain versus draw-to-paper; saved fit_render child has core Score/metadata, same DDL/version/seeds/authority/laws and unchanged parent; saved child replays; same_ratio/no_recorded_ratio; legacy edits do not declare; reference-only ratio last in grounds, 17 categories; provider=0. Isolated SQLite only.")
+    print("Canvas fit PASS: new-root declaration and authored ratio; editable/new cancellation keeps drafts and history; contain versus draw-to-paper; saved fit_render child has core Score/metadata, same DDL/version/seeds/authority/laws and unchanged parent; saved child replays; same_ratio/no_recorded_ratio; legacy edits do not declare; reference-only ratio last in grounds, 14 categories; provider=0. Isolated SQLite only.")
 }
 
 @MainActor private final class CanvasFitAnswers {

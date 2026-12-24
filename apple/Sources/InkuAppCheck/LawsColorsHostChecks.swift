@@ -20,7 +20,7 @@ import InkuUI
     let models = ModelSelection(stage1Model: "laws-check:pinned", stage2Model: "laws-check:pinned")
     try await app.updateHostSettings(HostSettings(providers: [service], models: models))
     try? await app.selectSharedDrawingModel("laws-check:pinned")
-    app.inputMode = "description"; app.language = "ja"; app.seedText = "7"
+    app.inputMode = "description"; app.catalogMode = "fixed"; app.language = "ja"; app.seedText = "7"
     let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
     let credentials = LawsColorsEmptyCredentials()
     var report: [String] = []
@@ -61,7 +61,7 @@ import InkuUI
     let lawsPrompt = savedPrompts.first { $0["action"].string == "choose_laws" }
     let colorsPrompt = savedPrompts.first { $0["action"].string == "choose_colors" }
     let metrics = try await host.savedProviderMetrics(workID: refusedID)
-    guard presentation.promptStages == ["sketch", "stage1", "composition", "laws", "colors", "stage2"],
+    guard presentation.promptStages == ["sketch", "stage1", "placement", "composition", "laws", "colors", "stage2"],
           lawsPrompt?["prompt"]["message"].string == sent[2]["payload"]["prompt"]["message"].string,
           lawsPrompt?["prompt"]["system"].string == sent[2]["payload"]["prompt"]["system"].string,
           colorsPrompt?["prompt"]["message"].string == colorsMessage,
@@ -156,7 +156,7 @@ import InkuUI
     try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "laws-check:pinned", stage2Model: "laws-check:pinned")))
     // The drawing model is the saved draw default, not the provider settings alone.
     try? await app.selectSharedDrawingModel("laws-check:pinned")
-    app.inputMode = "description"; app.descriptionText = "円がひとつ浮かび、下に点が散らばる"
+    app.inputMode = "description"; app.catalogMode = "fixed"; app.descriptionText = "円がひとつ浮かび、下に点が散らばる"
     app.language = "ja"; app.seedText = "7"; app.sketchMode = "off"
     let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
     let host = PipelineHost(database: database, transport: provider, credentials: LawsColorsEmptyCredentials())
@@ -230,10 +230,12 @@ actor LawsColorsCheckProvider: ObservedProviderTransport {
             "response": .string(answer.text), "elapsed_ms": .string("10")]).data
     }
     private static func layer(_ action: String, _ shape: String, _ count: Int, _ position: String, _ size: String, _ color: String) -> ExactJSON {
-        var fields = Dictionary(uniqueKeysWithValues: ["angle", "bleeding", "continuity", "line_up_direction", "motion_amplitude", "motion_quality", "proportion", "thinness"].map { ($0, ExactJSON.string("unspecified")) })
-        fields.merge(["action": .string(action), "shape": .string(shape), "count": .integer(count), "position": .string(position),
-            "size": .string(size), "color": .string(color), "handling": .string("dense"), "tool": .string("pen"),
+        var fields = Dictionary(uniqueKeysWithValues: ["bleeding", "continuity", "motion_amplitude", "motion_quality", "thinness"].map { ($0, ExactJSON.string("unspecified")) })
+        fields.merge(["action": .string(action), "shape": .string(shape), "count": .integer(count),
+            "color": .string(color), "handling": .string("dense"), "tool": .string("pen"),
             "surface": .string(shape == "point" ? "empty" : "flat")]) { _, value in value }
+        if size == "large" { fields["size"] = .object(["kind": .string("side"), "side": .number("0.36")]) }
+        if size == "small" { fields["size"] = .object(["kind": .string("diameter"), "diameter": .number("0.12")]) }
         return .object(fields)
     }
     private static let plan: ExactJSON = .object(["ground": .string("paper"), "background": .string("white"), "plugins": .array([]),

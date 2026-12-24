@@ -24,6 +24,7 @@ func runServerHostParityChecks() async throws {
     let service = ProviderSettings(id: "check", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
                                    models: [ProviderModelSettings(id: "pinned", label: "pinned")])
     try await app.updateHostSettings(HostSettings(providers: [service], models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:pinned")))
+    try await app.selectSharedDrawingModel("check:pinned")
     app.inputMode = "description"; app.descriptionText = "A red circle above black dots scattered at the bottom"
     app.seedText = "42"; app.sketchMode = "off"; app.catalogMode = "auto"
     var modes: [String: (host: String?, candidate: String?)] = [:]
@@ -66,9 +67,10 @@ func runServerHostParityChecks() async throws {
     guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { throw CheckFailure.message("Image fixture encoder") }
     CGImageDestinationAddImage(destination, image, nil)
     guard CGImageDestinationFinalize(destination) else { throw CheckFailure.message("Image fixture encode") }
-    app.catalogMode = "auto"
+    app.activeDrawTab = "image"; app.selectImageVisionModel("vision:model"); app.catalogMode = "auto"
     let imageRequest = try app.requestForImage(ImageInput.prepare(data as Data), provenance: "")
     guard try ExactJSON(data: imageRequest.configuration).object?["catalog_seed"] == nil else { throw CheckFailure.message("Image has catalog seed") }
+    app.activeDrawTab = "describe"
 
     // Failure (D16): a failed drawing shows the native wording ("サービスが要求を拒否しました", "試行N") instead of
     // Web's pipelineAttentionText; the native diagnosis must stay as details.

@@ -100,13 +100,7 @@ public final class CompositionFormModel {
         let fanoutLimit: Int
         do { fanoutLimit = try RefinementFanout.validatedLimit(app.display.preferences.refinementFanoutLimit) }
         catch { errorText = error.localizedDescription; return }
-        let form = selectedForm
-        let selectedModel = modelReference
-        let choice = change
-        guard (choice != .authorThesis || (count == 1 && !authorThesis.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && authorThesis.count <= 400)),
-              (choice != .proposedTheses || count == 4) else { return }
-        let authored = authorThesis.trimmingCharacters(in: .whitespacesAndNewlines)
-        let law = selectedMainLaw
+        guard allows(count) else { return }
         let labels = (1...count).map(String.init)
         let run = UUID()
         runID = run
@@ -116,43 +110,7 @@ public final class CompositionFormModel {
         laneLabels = labels
         laneStates = labels.map { _ in .waiting }
         let succeeded = await app.performComparison(status: "候補を生成中", restoreDisplayStatus: true) { token in
-            var requests: [GenerationRequest] = []
-            var runLabels = labels
-            var proposals: [String] = []
-            var digest: String?
-            if choice == .proposedTheses {
-                let context = try await app.savedConfiguration(workID: work.id)
-                guard let bytes = context.descriptionDDL else { throw HostError("not_a_read_and_draw_work") }
-                let reading = try ExactJSON(data: bytes)
-                let language = ["ja", "en"].contains(work.instructionLangResolved ?? "") ? work.instructionLangResolved! : "ja"
-                var ask: ExactJSON = .object(["description": .string(work.effectiveSourceText), "language": .string(language)])
-                if reading["reading"].object != nil { ask["reading"] = reading["reading"] }
-                if let thesis = self.currentThesis, !thesis.isEmpty { ask["current_thesis"] = .string(thesis) }
-                let prototype = try await app.makeRefinementRequest(work: work, kind: CompositionForm.derivationKind,
-                    modelReference: selectedModel, compositionForm: form)
-                self.status = "命題の案を作成中"
-                let pending = Task { @MainActor in try await app.proposeCompositionTheses(ask: ask, request: prototype, token: token) }
-                self.proposalTask = pending
-                defer { self.proposalTask = nil }
-                let proposed = try await pending.value
-                guard proposed.theses.count == 4 else { throw HostError("invalid_answer") }
-                proposals = proposed.theses; digest = proposed.digest
-                runLabels = proposals.enumerated().map { index, thesis in
-                    let text = thesis.trimmingCharacters(in: .whitespacesAndNewlines)
-                    return "\(index + 1). " + String(text.prefix(14)) + (text.count > 14 ? "…" : "")
-                }
-                self.laneLabels = runLabels
-            }
-            for index in labels.indices {
-                let chosenForm = choice == .form ? form : choice == .mainLaw ? self.currentForm : nil
-                let chosenLaw = choice == .mainLaw ? law : nil
-                let thesis = choice == .authorThesis ? authored : choice == .proposedTheses ? proposals[index] : nil
-                requests.append(try await app.makeRefinementRequest(work: work, kind: CompositionForm.derivationKind,
-                    modelReference: selectedModel, compositionForm: chosenForm, compositionMainLaw: chosenLaw,
-                    compositionThesis: thesis, thesisSource: thesis == nil ? nil : choice == .authorThesis ? "author" : "proposed",
-                    thesisPromptDigest: digest))
-            }
-            let pinned = try await app.pinPersonalPlanRequests(requests)
+            let (pinned, runLabels) = try await self.candidateRequests(count: count, work: work, app: app, token: token)
             try await RefinementFanout.run(count: labels.count, limit: fanoutLimit, onStart: { index in
                 self.laneStates[index] = .running
                 self.status = "候補 \(index + 1)/\(labels.count)"
@@ -179,6 +137,56 @@ public final class CompositionFormModel {
             if !succeeded { errorText = app.errorText }
         } else { status = "停止しました。保存されていない候補を破棄しました。" }
         finish()
+    }
+
+    /// Whether the chosen change can be drawn `count` times: a written thesis once, proposed ones four times.
+    func allows(_ count: Int) -> Bool {
+        (change != .authorThesis || (count == 1 && !authorThesis.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && authorThesis.count <= 400))
+            && (change != .proposedTheses || count == 4)
+    }
+
+    /// The requests of `count` candidates and what each is called; proposed theses are asked for first. The iPhone's
+    /// series draws them in its own run.
+    func candidateRequests(count: Int, work: SavedWork, app: AppModel, token: UUID) async throws -> (requests: [GenerationRequest], labels: [String]) {
+        let form = selectedForm, selectedModel = modelReference, choice = change, law = selectedMainLaw
+        let authored = authorThesis.trimmingCharacters(in: .whitespacesAndNewlines)
+        var requests: [GenerationRequest] = []
+        var runLabels = (1...count).map(String.init)
+        var proposals: [String] = []
+        var digest: String?
+        if choice == .proposedTheses {
+            let context = try await app.savedConfiguration(workID: work.id)
+            guard let bytes = context.descriptionDDL else { throw HostError("not_a_read_and_draw_work") }
+            let reading = try ExactJSON(data: bytes)
+            let language = ["ja", "en"].contains(work.instructionLangResolved ?? "") ? work.instructionLangResolved! : "ja"
+            var ask: ExactJSON = .object(["description": .string(work.effectiveSourceText), "language": .string(language)])
+            if reading["reading"].object != nil { ask["reading"] = reading["reading"] }
+            if let thesis = currentThesis, !thesis.isEmpty { ask["current_thesis"] = .string(thesis) }
+            let prototype = try await app.makeRefinementRequest(work: work, kind: CompositionForm.derivationKind,
+                modelReference: selectedModel, compositionForm: form)
+            status = "命題の案を作成中"
+            let pending = Task { @MainActor in try await app.proposeCompositionTheses(ask: ask, request: prototype, token: token) }
+            proposalTask = pending
+            defer { proposalTask = nil }
+            let proposed = try await withTaskCancellationHandler { try await pending.value } onCancel: { pending.cancel() }
+            guard proposed.theses.count == 4 else { throw HostError("invalid_answer") }
+            proposals = proposed.theses; digest = proposed.digest
+            runLabels = proposals.enumerated().map { index, thesis in
+                let text = thesis.trimmingCharacters(in: .whitespacesAndNewlines)
+                return "\(index + 1). " + String(text.prefix(14)) + (text.count > 14 ? "…" : "")
+            }
+            laneLabels = runLabels
+        }
+        for index in runLabels.indices {
+            let chosenForm = choice == .form ? form : choice == .mainLaw ? currentForm : nil
+            let chosenLaw = choice == .mainLaw ? law : nil
+            let thesis = choice == .authorThesis ? authored : choice == .proposedTheses ? proposals[index] : nil
+            requests.append(try await app.makeRefinementRequest(work: work, kind: CompositionForm.derivationKind,
+                modelReference: selectedModel, compositionForm: chosenForm, compositionMainLaw: chosenLaw,
+                compositionThesis: thesis, thesisSource: thesis == nil ? nil : choice == .authorThesis ? "author" : "proposed",
+                thesisPromptDigest: digest))
+        }
+        return (try await app.pinPersonalPlanRequests(requests), runLabels)
     }
 
     @discardableResult public func saveSelected(app: AppModel) async -> Bool {

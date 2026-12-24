@@ -87,15 +87,21 @@ struct PhoneBackEdge: View {
 struct PhoneRunBandView: View {
     let model: AppModel
     let status: String
+    /// What to show instead of every band, for a screen that already says one of them.
+    var bands: [PhoneRunBand]? = nil
     let onOpen: (PhoneRunBand) -> Void
     private var display: DisplaySettings { model.display }
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(model.phoneBands, id: \.self) { band in
+            ForEach(bands ?? model.phoneBands, id: \.self) { band in
                 switch band {
                 case .drawing, .otherRun:
                     PhoneRunStatusRow(model: model, status: status) { onOpen(band) }
+                case .refining:
+                    PhoneRunStatusRow(model: model, status: model.phoneSeriesRun.progressText(display: display)) { onOpen(band) }
+                case .refinementFailed(let reason):
+                    row(reason, action: display.label("見る", "View"), band, onDismiss: { model.phoneSeriesRun.dismissProblem() })
                 case .completed:
                     PhoneDrawingCompletionRow(display: display) { onOpen(band) }
                 case .review:

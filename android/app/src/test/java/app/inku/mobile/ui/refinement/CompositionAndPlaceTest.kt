@@ -24,6 +24,24 @@ class CompositionAndPlaceTest {
         assertEquals("B10", full.getString("main_law"))
     }
 
+    /** A thesis adds its own key; without one the bytes are those sent before there was any. */
+    @Test
+    fun aThesisIsAddedToTheRequestAndNothingElseChanges() {
+        for ((form, law) in listOf(null to null, "bands" to null, null to "B10", "bands" to "B10")) {
+            val before = JSONObject().put("mode", "on").apply {
+                form?.let { put("form", it) }
+                law?.let { put("main_law", it) }
+            }.toString()
+            for (none in listOf(null, " ")) {
+                assertEquals(before, buildCompositionRequestJson(enabled = true, form = form, mainLaw = law, thesis = none))
+            }
+        }
+        assertNull(buildCompositionRequestJson(enabled = false, form = null, mainLaw = null, thesis = "妹を左上に置く。"))
+        val thesis = JSONObject(buildCompositionRequestJson(enabled = true, form = null, mainLaw = null, thesis = " 妹を左上に置く。 ")!!)
+        assertEquals(setOf("mode", "thesis"), thesis.keys().asSequence().toSet())
+        assertEquals("妹を左上に置く。", thesis.getString("thesis"))
+    }
+
     @Test
     fun parsePlaceBoxesResponseReadsUnitsAndRefusals() {
         val ok = parsePlaceBoxesResponse(

@@ -3,6 +3,7 @@ package app.inku.mobile.data
 import app.inku.mobile.data.db.deletePermanently
 import app.inku.mobile.data.db.insert
 import app.inku.mobile.ui.export.PngExportSize
+import app.inku.mobile.ui.sourceTextOf
 import app.inku.mobile.ui.trimDescription
 import app.inku.mobile.ui.i18n.inkuError
 import android.content.Context
@@ -60,9 +61,16 @@ import app.inku.mobile.data.refinement.SeriesEdge
 import app.inku.mobile.data.refinement.SeriesHistory
 import app.inku.mobile.data.refinement.SeriesLook
 import app.inku.mobile.data.refinement.SeriesOptions
+import app.inku.mobile.data.refinement.SeriesReading
 import app.inku.mobile.data.refinement.ToolChangeOption
 import app.inku.mobile.data.refinement.ToolChangePlanner
 import app.inku.mobile.data.refinement.sentPromptsFromHistoryRecord
+import app.inku.mobile.data.refinement.DESCRIPTION_EDIT_KIND
+import app.inku.mobile.data.refinement.seriesCompositionEdge
+import app.inku.mobile.data.refinement.seriesReadingPlan
+import app.inku.mobile.data.refinement.seriesReadingRequest
+import app.inku.mobile.data.refinement.seriesWordsRequest
+import app.inku.mobile.data.refinement.settings
 import app.inku.mobile.llm.DefaultModelDownloads
 import app.inku.mobile.llm.CameraDescriptionRequest
 import app.inku.mobile.llm.CameraDescriptionResult
@@ -1821,6 +1829,70 @@ class InkuRepository(
         val (stage1, stage2) = if (plan.route == RefinementRoute.RenderFromScore) retainedModels(parent) else stage1ModelId to stage2ModelId
         return saveRefinementCandidate(result, plan, seriesNode(parent), elapsedMs, null, stage1, stage2,
             trimDescription(parent.sourceText ?: parent.originalInput))
+    }
+
+    /** The composition [workId] shows, its own or the one it keeps from an ancestor; null when there is none. */
+    internal suspend fun seriesCompositionOf(workId: String): JSONObject? = compositionRecordOf(savedVariantParent(workId)).source?.optJSONObject("answer")
+
+    /** Whether [workId] kept the reading that other theses are asked for with. */
+    internal suspend fun canProposeSeriesTheses(workId: String): Boolean = savedContextOf(workId)?.optJSONObject("description_ddl") != null
+
+    /** Four theses for [workId]'s description, unlike the one it has. */
+    internal suspend fun proposeSeriesTheses(workId: String, modelId: String): app.inku.mobile.pipeline.ProposedTheses {
+        val item = seriesReadingParent(workId)
+        val ask = app.inku.mobile.pipeline.CompositionTheses.ask(sourceTextOf(item), item.instructionLangResolved, savedContextOf(workId),
+            seriesCompositionOf(workId)?.opt("thesis") as? String)
+        return pipeline.proposeCompositionTheses(ask, modelId)
+    }
+
+    /**
+     * Draws [workId]'s description again with [modelId]. It does not go
+     * through [refinementRequest]: the studio's model comparison leaves out
+     * the composition, the review and the sketch, and stays as it is.
+     */
+    internal suspend fun renderSeriesReading(
+        workId: String,
+        reading: SeriesReading,
+        modelId: String,
+        placement: app.inku.mobile.pipeline.PositionNotation,
+    ): Pair<RefinementPlan, PaintResult> {
+        val item = seriesReadingParent(workId)
+        val edge = if (reading is SeriesReading.Composition) {
+            seriesCompositionEdge(item, seriesCompositionOf(workId), reading.settings(modelId), descriptionLocked = false)
+        } else emptyMap()
+        val request = seriesReadingRequest(item, sourceTextOf(item), savedContextOf(workId), reading, modelId, placement)
+        return seriesReadingPlan(item, request, reading, edge) to pipeline.paint(request)
+    }
+
+    /** Draws and saves [workId]'s words as [text], as the next work of its series. */
+    internal suspend fun paintSeriesWords(workId: String, text: String, defaults: app.inku.mobile.pipeline.PaintRequest): HistoryItemEntity {
+        val item = seriesReadingParent(workId)
+        val request = seriesWordsRequest(item, trimDescription(text), defaults)
+        return paint(
+            description = request.description,
+            catalogId = request.colorCatalogId,
+            canvasAspect = request.canvasAspect,
+            stage1ModelId = request.stage1Model,
+            stage2ModelId = request.stage2Model,
+            autoRepair = request.autoRepair,
+            lineage = LineageDeclaration(seriesNode(item), DESCRIPTION_EDIT_KIND, mapOf("edited_from_history_id" to item.id)),
+            instructionLang = request.instructionLang,
+            uiLang = request.uiLang,
+            sketch = request.sketch,
+            parentHistoryId = request.parentHistoryId,
+            renderWild = request.renderWild,
+            readAndDraw = request.readAndDraw,
+            descriptionComposition = request.descriptionComposition,
+            descriptionReview = request.descriptionReview,
+            kotei = request.kotei,
+            placement = request.placement,
+        )
+    }
+
+    /** A work whose words may be read again: its instructions do not stand in their place. */
+    private suspend fun seriesReadingParent(workId: String): HistoryItemEntity = savedVariantParent(workId).also {
+        if (isDescriptionLocked(it)) inkuError { strings -> strings.pipelineDdlAuthority }
+        if (sourceTextOf(it).isEmpty()) inkuError { strings -> strings.refinementNeedsDescription }
     }
 
     private fun seriesNode(item: HistoryItemEntity): String = requireNotNull(item.lineageNodeId) { "saved_work_has_no_lineage_node" }

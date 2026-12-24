@@ -13,9 +13,11 @@ import app.inku.mobile.data.refinement.SeriesColors
 import app.inku.mobile.data.refinement.SeriesEdge
 import app.inku.mobile.data.refinement.SeriesHistory
 import app.inku.mobile.data.refinement.SeriesLook
+import app.inku.mobile.data.refinement.SeriesReading
 import app.inku.mobile.pipeline.NativePipelineBridge
 import app.inku.mobile.pipeline.PaintRequest
 import app.inku.mobile.pipeline.PaintResult
+import app.inku.mobile.pipeline.PositionNotation
 import app.inku.mobile.ui.i18n.InkuFailure
 import app.inku.mobile.ui.i18n.InkuStringsJa
 import app.inku.mobile.ui.phone.PhoneRunTest.Disk
@@ -51,6 +53,10 @@ class PhoneSeriesRunTest {
         override suspend fun colors(workId: String, seriesKey: String, count: Int) = error("the test gives its own options")
         override suspend fun touches(workId: String, seriesKey: String, count: Int, japanese: Boolean) =
             PhoneSeriesPlan(emptyList(), PhoneSeriesNotice.Nothing)
+        override suspend fun composition(workId: String) = error("the test gives its own options")
+        override suspend fun theses(workId: String, modelId: String) = error("the test gives its own options")
+        override suspend fun read(workId: String, reading: SeriesReading, modelId: String, placement: PositionNotation) = error("the test gives its own options")
+        override suspend fun words(workId: String, text: String, defaults: PaintRequest) = error("the test gives its own options")
         override suspend fun save(parentId: String, candidate: PhoneCandidate, elapsedMs: Long): String {
             asked++
             saving?.await()

@@ -80,15 +80,16 @@ class AndroidWorkPipeline(
     private val failureDetails = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** The photo and review drawing of a run written from an image, while it runs. */
     private val images = PipelineImageStore()
+    private val providerEffect = SingleAttemptModelEffectProvider(
+        modelProvider,
+        onFailure = { actionId, _, detail, _ ->
+            if (detail != null) failureDetails[actionId] = detail else failureDetails.remove(actionId)
+        },
+        images = images,
+    )
     private val host = SharedPipelineHost(
         binding = binding,
-        providerEffect = SingleAttemptModelEffectProvider(
-            modelProvider,
-            onFailure = { actionId, _, detail, _ ->
-                if (detail != null) failureDetails[actionId] = detail else failureDetails.remove(actionId)
-            },
-            images = images,
-        ),
+        providerEffect = providerEffect,
         images = images,
         imageReview = ImageReviewPort { snapshotBytes, hostContextJson, maxSvgBytes ->
             imageReviewDrawing(snapshotBytes, hostContextJson, maxSvgBytes)
@@ -165,6 +166,19 @@ class AndroidWorkPipeline(
             .forEach { input.put(it, context.get(it)) }
         return JSONObject(NativePipelineBridge.pluginCalls(input.toString().toByteArray()).decodeToString())
     }
+
+    /** Four theses for the description of [ask], written by [modelId] over the connection a drawing uses. */
+    internal suspend fun proposeCompositionTheses(ask: JSONObject, modelId: String): ProposedTheses =
+        CompositionTheses.propose(ask) { action ->
+            val models = pinModelSession(PipelineModelSelection(modelId, modelId, stage1MaxTokens = CompositionTheses.MAX_TOKENS))
+            val answer = JSONObject(providerEffect.perform(action.toString(), models))
+            if (answer.optString("tag") != "normalized_ddl_generated") {
+                val detail = failureDetails.remove(action.getJSONObject("identity").getString("action_id"))
+                val failure = answer.optString("failure")
+                throw InkuFailure { it.refinementFailed + it.pipelineFailureCause(failure, 1, detail) }
+            }
+            answer.getString("response")
+        }
 
     suspend fun paint(request: PaintRequest): PaintResult {
         val run = prepare(request, descriptionFlow = true)
@@ -1182,9 +1196,10 @@ class AndroidWorkPipeline(
                 route = "read_and_draw".takeIf { descriptionFlow && request.readAndDraw },
                 sourceLabelsJson = if (descriptionFlow && request.readAndDraw) binding.descriptionSourceLabels(text) else null,
                 compositionJson = buildCompositionRequestJson(
-                    enabled = descriptionFlow && request.readAndDraw && (request.descriptionComposition || request.compositionForm != null || request.compositionMainLaw != null),
+                    enabled = descriptionFlow && request.readAndDraw && (request.descriptionComposition || request.compositionForm != null || request.compositionMainLaw != null || request.compositionThesis != null),
                     form = request.compositionForm,
                     mainLaw = request.compositionMainLaw,
+                    thesis = request.compositionThesis,
                 ),
                 kotei = kotei,
                 parentHistoryId = request.parentHistoryId,
@@ -1588,10 +1603,12 @@ internal fun buildCompositionRequestJson(
     enabled: Boolean,
     form: String?,
     mainLaw: String?,
+    thesis: String? = null,
 ): String? {
     if (!enabled) return null
     return JSONObject().put("mode", "on").apply {
         form?.trim()?.takeIf { it.isNotEmpty() }?.let { put("form", it) }
         mainLaw?.trim()?.takeIf { it.isNotEmpty() }?.let { put("main_law", it) }
+        thesis?.trim()?.takeIf { it.isNotEmpty() }?.let { put("thesis", it) }
     }.toString()
 }

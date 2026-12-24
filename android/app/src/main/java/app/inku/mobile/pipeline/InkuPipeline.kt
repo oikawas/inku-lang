@@ -80,6 +80,8 @@ data class PaintRequest(
     val placement: PositionNotation = PositionNotation.Words,
     val compositionForm: String? = null,
     val compositionMainLaw: String? = null,
+    /** The thesis the picture is composed to; the form and the laws are decided again to fit it. */
+    val compositionThesis: String? = null,
     val descriptionReview: Boolean = false,
     val workColorSnapshot: WorkColorSnapshot? = null,
     val renderWild: Boolean? = null,

@@ -21,8 +21,12 @@ internal fun interface PhoneRefineWindow {
     fun Show(session: PhoneSession, state: InkuUiState, viewModel: InkuViewModel, choice: PhoneRefineChoice)
 }
 
-/** Stage E2 puts its three windows here. The menu offers no kind without one. */
-internal val phoneRefineWindows: Map<PhoneRefineKind, PhoneRefineWindow> = emptyMap()
+/** The menu offers no kind without a window. */
+internal val phoneRefineWindows: Map<PhoneRefineKind, PhoneRefineWindow> = mapOf(
+    PhoneRefineKind.Composition to PhoneRefineWindow { session, state, _, choice -> PhoneCompositionSheet(session, state, choice) },
+    PhoneRefineKind.Words to PhoneRefineWindow { session, state, _, choice -> PhoneEditWordsSheet(session, state, choice) },
+    PhoneRefineKind.Models to PhoneRefineWindow { session, state, _, choice -> PhoneModelsSheet(session, state, choice) },
+)
 
 /** Reading the words again needs words, and instructions that do not stand in their place ([locked]). */
 internal fun phoneRefineKinds(work: HistoryItemEntity, locked: Boolean, offered: Set<PhoneRefineKind> = phoneRefineWindows.keys): List<PhoneRefineKind> =

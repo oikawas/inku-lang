@@ -3,6 +3,7 @@ package app.inku.mobile.ui.phone
 import android.app.Application
 import app.inku.mobile.data.InkuRepository
 import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.data.db.ManagedHistoryRead
 import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.data.db.RoomSharedPipelineStore
 import app.inku.mobile.data.model.CanvasAspects
@@ -84,6 +85,10 @@ class PhoneRunTest {
         var saveFails = false
         /** Stands still between a photo's instructions and their picture. */
         var cutBeforeDrawing = false
+        /** Answers in place of [model]; null leaves the send to it. */
+        var answers: suspend (ModelRequest) -> String? = { null }
+        /** The saved work a child is drawn from. */
+        var history: suspend (String) -> ManagedHistoryRead? = { null }
         override val progress = MutableStateFlow<RunProgress?>(null)
         override val attempt = MutableStateFlow<ProviderAttempt?>(null)
         override val material = MutableStateFlow<DrawingMaterial?>(null)
@@ -94,6 +99,7 @@ class PhoneRunTest {
                 val action = request.pipelineAction.orEmpty()
                 asked += action
                 yield()
+                answers(request)?.let { return ModelResponse(it, request.modelId) }
                 if (model == Model.Waits) awaitCancellation()
                 if (model == Model.Fails) error("no connection")
                 val answer = when (action) {
@@ -128,7 +134,7 @@ class PhoneRunTest {
             }
             override suspend fun claimMigrationSend(ownerId: String, executionId: String, sequence: String, expectedState: ByteArray, nextState: ByteArray, parentId: String) = false
             override suspend fun load(ownerId: String, executionId: String) = disk.executions[executionId]?.copyOf()
-        }, { null }, plugins = { PluginInstallation.bundled(false) }, imageReviewPng = { _, _, _ -> "a review drawing".encodeToByteArray() },
+        }, { history(it) }, plugins = { PluginInstallation.bundled(false) }, imageReviewPng = { _, _, _ -> "a review drawing".encodeToByteArray() },
             onProviderAttempt = { _, value -> attempt.value = value },
             onRunProgress = { _, value -> if (value != null) progress.value = value },
             saveSafePerformance = { save(it) },
@@ -217,6 +223,7 @@ class PhoneRunTest {
             model = Model.Draws
             direct = null
             saveFails = false
+            answers = { null }
             val before = disk.works.size
             session.drawing.draw("a red circle")
             assertTrue(messages.toString(), session.drawing.state.value.running)

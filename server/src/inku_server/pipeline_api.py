@@ -604,6 +604,32 @@ class PipelineService:
                     self._rerun.discard(key)
             return result
 
+    def variation_in_use(self, owner: str, variation_id: str) -> bool:
+        """Whether a run that is going on needs the variation: its own, or a
+        fork's that has not made its first commit, which names its parent.
+
+        Takes no lock: the caller holds the database's write lock, which a
+        thread that holds the service lock may be waiting for.
+        """
+        if self._starting:
+            return True
+        for key, run in list(self._runs.items()):
+            if key[0] != owner:
+                continue
+            snapshot = run._snapshot or {}
+            if snapshot.get("variation_id") == variation_id:
+                job = self._jobs.get(key)
+                try:
+                    if (job is not None and not job.done()) or run.busy:
+                        return True
+                except CandidateHostError:
+                    # A snapshot the core cannot read back never runs again.
+                    continue
+            elif (run.context.get("parent") == {"kind": "variation", "id": variation_id}
+                  and (snapshot.get("authority") or {}).get("revision", "0") == "0"):
+                return True
+        return False
+
     def discard_execution(self, owner: str, execution_id: str, revision: str | None = None) -> dict:
         record = self.store.read_execution(owner, execution_id)
         if record is None:

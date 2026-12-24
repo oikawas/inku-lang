@@ -2153,7 +2153,9 @@ def delete_items(user_id: str, ids: list[str], *, require_trashed: bool = False)
 
 
 def _drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, str]]) -> int:
-    return _variation_authority.drop_drafts_left_by_deleted_works(session, saved_from)
+    from .pipeline_runtime import variation_in_use
+
+    return _variation_authority.drop_drafts_left_by_deleted_works(session, saved_from, variation_in_use)
 
 
 def delete_all_trashed_items(user_id: str) -> int:

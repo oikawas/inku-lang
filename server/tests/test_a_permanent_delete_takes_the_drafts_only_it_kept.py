@@ -101,3 +101,51 @@ def test_a_draft_goes_only_when_nothing_else_reaches_it(fresh_db) -> None:
         assert session.query(ProviderObservationRow).filter_by(owner_id=owner).count() == 0
         assert session.query(VariationAuthorityActionRow).filter_by(owner_id=owner).count() == 0
         assert [row.history_id for row in session.query(PipelineHistoryLinkRow)] == [shared_twin]
+
+
+@pytest.mark.parametrize("order", [("a", "b", "c"), ("c", "b", "a"), ("abc",)], ids=["parent first", "child first", "together"])
+def test_a_line_of_drafts_goes_with_its_last_work_in_any_order(fresh_db, monkeypatch, order) -> None:
+    """A draft that only its fork kept goes when the fork does, up the line."""
+    owner = db.add_user("line", "line@example.test", "password-1", ["admins"], None)["id"]
+    works = {name: _work(owner, at) for at, name in enumerate("abc", 1)}
+    going = _work(owner, 9)
+    with db.SessionLocal() as session:
+        # `open` was never saved: its page still has the run to go on with.
+        _draft(session, owner, "open", "1")
+        _draft(session, owner, "going", "1")
+        _saved(session, owner, going, "going", "1")
+        for name, parent in (("a", "open"), ("b", "a"), ("c", "b")):
+            _draft(session, owner, name, "1", parent=parent)
+            _saved(session, owner, works[name], name, "1")
+        for name in ("open", "a"):
+            session.add(PipelineCandidateExecutionRow(
+                owner_id=owner, execution_id=f"run-{name}", variation_id=name, sequence="1",
+                state_bytes=b"x", state_digest="s", created_at=1, updated_at=1,
+            ))
+        session.commit()
+    # A run that has not committed yet will name this one as its parent.
+    monkeypatch.setattr("inku_server.pipeline_runtime.variation_in_use", lambda _owner, variation: variation == "going")
+
+    for names in order:
+        assert db.delete_items(owner, [works[name] for name in names]) == len(names)
+    assert db.delete_items(owner, [going]) == 1
+
+    with db.SessionLocal() as session:
+        assert {row.variation_id for row in session.query(VariationAuthorityRow).filter_by(owner_id=owner)} == {"open", "going"}
+        assert [row.variation_id for row in session.query(PipelineCandidateExecutionRow).filter_by(owner_id=owner)] == ["open"]
+
+
+def test_a_variation_a_run_needs_is_in_use() -> None:
+    from types import SimpleNamespace
+
+    from inku_server.pipeline_api import PipelineService
+
+    def run(variation, revision, *, busy=False, parent=None):
+        return SimpleNamespace(_snapshot={"variation_id": variation, "authority": {"revision": revision}}, busy=busy,
+                               context={"parent": parent and {"kind": "variation", "id": parent}})
+
+    service = SimpleNamespace(_starting=0, _jobs={}, _runs={
+        ("me", "1"): run("drawing", "1", busy=True), ("me", "2"): run("drawn", "1", parent="old"),
+        ("me", "3"): run("new", "0", parent="source"), ("you", "4"): run("yours", "1", busy=True)})
+    used = {name for name in ("drawing", "drawn", "old", "source", "yours") if PipelineService.variation_in_use(service, "me", name)}
+    assert used == {"drawing", "source"}

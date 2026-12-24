@@ -8,7 +8,7 @@
 	}
 	.settings-feature-root .export-template-list {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 96px auto;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 136px auto;
 		column-gap: 10px;
 		margin: 2px 0 10px;
 	}
@@ -30,7 +30,7 @@
 		padding: 8px 0;
 		border-top: 1px solid var(--border);
 	}
-	.settings-feature-root .export-template-row label {
+	.settings-feature-root .export-template-row :is(label, .export-template-cell) {
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
@@ -39,7 +39,7 @@
 		font-size: var(--ui-font-size-12);
 	}
 	.settings-feature-root .export-template-caption { display: none; }
-	.settings-feature-root .export-template-row input {
+	.settings-feature-root .export-template-row label input {
 		min-width: 0;
 		padding: 5px 7px;
 		border: 1px solid var(--border2);
@@ -48,10 +48,6 @@
 		color: var(--fg);
 		font-size: var(--ui-font-size-12);
 		font-family: inherit;
-	}
-	.settings-feature-root .export-template-row input[type="number"] {
-		text-align: right;
-		font-variant-numeric: tabular-nums;
 	}
 	.settings-feature-root .export-template-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; white-space: nowrap; }
 	.settings-feature-root .export-template-state {
@@ -66,7 +62,7 @@
 	@container (max-width: 560px) {
 		.settings-feature-root .export-template-list { display: flex; flex-direction: column; }
 		.settings-feature-root .export-template-head { display: none; }
-		.settings-feature-root .export-template-row { grid-template-columns: minmax(0, 1fr) 96px; row-gap: 8px; column-gap: 10px; padding: 10px 0; }
+		.settings-feature-root .export-template-row { grid-template-columns: minmax(0, 1fr) 136px; row-gap: 8px; column-gap: 10px; padding: 10px 0; }
 		.settings-feature-root .export-template-caption { display: inline; }
 		.settings-feature-root .export-template-row label:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
 		.settings-feature-root .export-template-actions { grid-column: 1 / -1; flex-wrap: wrap; }
@@ -128,8 +124,10 @@
 	.settings-feature-root .export-mode-segments button:hover:not(.selected) { color: var(--fg); }
 	.settings-feature-root .export-mode-segments button.selected { background: var(--bg3); color: var(--fg); font-weight: 600; }
 	.settings-feature-root .export-mode-segments button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-	.settings-feature-root .export-pane { display: flex; flex-direction: column; gap: 10px; }
-	.settings-feature-root .export-subgroup { margin-top: 2px; }
+	.settings-feature-root .export-pane { display: flex; flex-direction: column; gap: 8px; }
+	.settings-feature-root .export-pane > .popover-group-label { margin-bottom: 4px; }
+	.settings-feature-root .export-pane > .settings-field + .settings-field { margin-top: 4px; }
+	.settings-feature-root .export-subgroup { margin-top: 10px; }
 	/* A box that follows another (the watermark's parts follow 付ける) is
 	   dimmed with its words while it cannot be ticked, as the Appearance
 	   page's .unavailable box. */
@@ -145,11 +143,4 @@
 		color: var(--fg);
 		font-size: var(--ui-font-size-12);
 		font-family: inherit;
-	}
-	/* Notes under a description share the description's colour
-	   (.db-test-result, --fg2), one step smaller. */
-	.settings-feature-root .export-scope-note {
-		color: var(--fg2);
-		font-size: var(--ui-font-size-12);
-		line-height: 1.45;
 	}

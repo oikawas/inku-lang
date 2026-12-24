@@ -42,6 +42,7 @@ test('the browser owns every module-scoped reactive setting', () => {
 		'features/settings/chatgpt.svelte.ts',
 		'features/settings/model-administration.svelte.ts',
 		'features/settings/navigation-state.svelte.ts',
+		'features/settings/output-folder-draft.svelte.ts',
 		'features/settings/server-administration.svelte.ts',
 		'features/settings/user-administration.svelte.ts',
 		'features/work-title/edit.svelte.ts',

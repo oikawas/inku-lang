@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-24 — Reorganized Web settings
+
+The settings described in "Creating Images" (sections 14, 16 and 18) and the settings table in "Server Configuration" now follow the Web's four groups and fourteen pages. They say where the batch retry count, the source-note choices for images, and `Clipboard` went, and which settings are saved when chosen and which wait for `Save`.
+
 ## 2026-12-24 — Adding the Android app page
 
 Added [Using the Android app](android-app.md). It follows the new screens in the order you use them: the library, creating, watching the drawing, viewing a work, instructions and the saijiki, refining, exhibiting and sharing, the trash, and settings. What Android does not offer is listed as what to do on Mac, iPad, or the Web. It also covers moving things in the picture with your finger.

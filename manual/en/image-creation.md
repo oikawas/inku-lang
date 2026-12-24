@@ -44,7 +44,7 @@ The rail's `Help` opens, in a new tab and in the display language, the guide fro
 
 The UI language and the description language are separate. Ordinary painting detects the description language from the entered text, including English text in the Japanese UI and Japanese text in the English UI. Only text with no usable language signal falls back to the UI language. Ordinary Web input always uses automatic detection and has no language selector; explicit API language settings are separate.
 
-`UI mode`, under `Display and operation` in Settings, chooses how much of the screen is shown.
+`UI mode`, under `Display` in Settings, chooses how much of the screen is shown.
 
 | UI mode | Contents |
 |---|---|
@@ -70,7 +70,7 @@ Before drawing, a notice appears if the chosen model is unavailable or its conne
 
 The new password must be at least eight characters. **It does not change unless the current password is right.**
 
-**⚠ If you have forgotten it and cannot sign in, this screen is out of reach.** The way back is `inku-admin reset-password` on the server, described in 2.2 of Server Configuration. An administrator can change another person's password from `User management` in the settings, which does not ask for the current one.
+**⚠ If you have forgotten it and cannot sign in, this screen is out of reach.** The way back is `inku-admin reset-password` on the server, described in 2.2 of Server Configuration. An administrator can change another person's password from `Users` in the settings, which does not ask for the current one.
 
 ## 2. Paint the First Work
 
@@ -210,7 +210,7 @@ A work can have a title. It need not have one (2026-11-28).
 
 The title also shows over the description on library cards and lineage groups. A work made by refining takes its parent's title. You cannot edit the title of someone else's work.
 
-A new work drawn from a description can be titled automatically. In Settings, under `Drawing defaults`, set `Title new works automatically` to `On` (it is `Off` by default). The title is then written from the description before the work is drawn. This calls the drawing model once, and it is counted in the tokens sent. When no title can be written, the work is drawn without one. Refining, drawing from the instructions and drawing from an image never add a title automatically.
+A new work drawn from a description can be titled automatically. In Settings, under `Drawing defaults`, tick `Title new works automatically` (it is off by default). The title is then written from the description before the work is drawn. This calls the drawing model once, and it is counted in the tokens sent. When no title can be written, the work is drawn without one. Refining, drawing from the instructions and drawing from an image never add a title automatically.
 
 The title and thesis lines can be put away together by the button at the right end of the Work tab's condition strip, past the creation time (2026-12-08). It has the history strip's open / close icon; resting the pointer on it shows `Collapse the title and thesis` (`Show the title and thesis` while they are away). Putting them away gives the canvas their room. When a narrow screen moves the conditions to a row of their own, the button stays at the right end of the tabs' row. This browser remembers the choice: they stay away after a reload and when another work is opened.
 The left panel keeps its input tabs fixed and scrolls description or picture input and conditions separately from the displayed work's record. Batch has no lower record. The drawing action and progress stay between them in every tab. The lower panel has one scroll, with the instruction heading and actions staying at its top and bottom. When there is a parent, a line below the button says the drawing will be its child and points to New to start a new work.
@@ -487,7 +487,7 @@ Choosing, saving, and discarding options work as in 8.2: choose the ones to keep
 
 Open the provenance drawer at the bottom of the work tab to see the record of the selected work. Its tabs are `Details`, `Prompts`, and `JSON`. The lineage tab has the same provenance button in the same place (bottom right, from 2026-11-15); it shows the record of the work chosen there. The drawer stays open when you switch tabs.
 
-`Details` has the following sections; sections such as Sketch and Origin depend on the work's records. The follow-selection setting in `Display and operation` is enabled by default: with the drawer open, selecting another work in the history strip or on a lineage card switches its information to that work. For a work painted from an image (§15), `Details` begins with an `Image · Source note` section showing the source note written when it was painted.
+`Details` has the following sections; sections such as Sketch and Origin depend on the work's records. The follow-selection setting in `Display` is enabled by default: with the drawer open, selecting another work in the history strip or on a lineage card switches its information to that work. For a work painted from an image (§15), `Details` begins with an `Image · Source note` section showing the source note written when it was painted.
 
 | Section | Main contents |
 |---|---|
@@ -508,7 +508,7 @@ The Score version in the information dialog is the newest version this app can r
 
 **The weight of a drawing is printed as three quantities.** `SVG size` is the amount of data, `SVG objects` is how many shapes the SVG holds (containers and notes — svg, defs, title, desc, metadata — are not shapes), and `SVG points` is how many points those shapes are drawn from. **None of the three stands in for the others**: at the same size, few objects with many points is a drawing of fine lines, and many objects with few points is a drawing of many forms.
 
-`Prompts` shows the system prompts and input in the order a work calls them. A new work whose color catalog was chosen from its description shows the color reading and catalog choice first. A work drawn from a picture shows its catalog choice, writing and review. Inputs show the text sent, not the picture. The system prompts differ with the plugins, sketch and retries. Stages that called no model and works drawn before recording began say so. `JSON` shows the JSON Score. It shows up to 2,000 lines at once and folds the rest behind `Show all` (from 2026-11-28). Change the number in `Settings` → `Display and operation` → `Provenance JSON lines shown`; it is saved in this browser. The copy button always copies the whole JSON.
+`Prompts` shows the system prompts and input in the order a work calls them. A new work whose color catalog was chosen from its description shows the color reading and catalog choice first. A work drawn from a picture shows its catalog choice, writing and review. Inputs show the text sent, not the picture. The system prompts differ with the plugins, sketch and retries. Stages that called no model and works drawn before recording began say so. `JSON` shows the JSON Score. It shows up to 2,000 lines at once and folds the rest behind `Show all` (from 2026-11-28). Change the number in `Settings` → `Display` → `Provenance JSON lines shown`; it is saved in this browser. The copy button always copies the whole JSON.
 
 Under each stage's system prompt appears its `Prompt digest`, a fingerprint of what was sent to that stage (its instructions, input, answer shape, saijiki and so on); equal values mean it was sent under the same conditions. After a redraw it can differ from the moment the work was saved, because it is the record of that draft's last run. The three prompt digests that works from before 2026-09-14 carried under Identity in `Details` are no longer recorded for new works, so they are no longer shown; the values remain on the saved works.
 
@@ -569,7 +569,7 @@ Each lineage initially shows 200 works. `Show more` adds 200 at a time.
 
 `By description` puts the works of the same description in one group. A leading number (`#1 `, `1. `, `01 ` and the like) and a bracketed note (`[Kinkai Wakashū…]` and the like) make no difference; `(AI)` does. Inside a group the works stand in columns by form, oldest first, and the works without a composition record stand in the last column, `No composition record`. A child that shows its parent's composition stands in its parent's column, marked like `Touches child`. Each card shows its main law's name. Works drawn from a picture are left out. In `Thumbnails`, only descriptions drawn two or more times are listed, plus the selected work's. No shares or ranks are shown.
 
-**What is printed under each thumbnail is chosen under `Display and operation` in `Settings`** (`Facts under the history thumbnails`). Choose **up to three** of generation, model, engine version and file size; **choose none and the strip shows only the pictures**. A fourth choice is refused rather than allowed to evict an existing one, and the limit is shown. **File size is the size the server reports for the stored work.**
+**What is printed under each thumbnail is chosen under `Display` in `Settings`** (`Facts under the history thumbnails`). Choose **up to three** of generation, model, engine version and file size; **choose none and the strip shows only the pictures**. A fourth choice is refused rather than allowed to evict an existing one, and the limit is shown. **File size is the size the server reports for the stored work.**
 
 - Search descriptions, DDL, instructions and completion models, color catalogs, whole hashes, hash beginnings or last four characters, and the beginning, end or whole of work IDs (UUIDs). Find the UUID under `Identity` in Provenance. Searches are case-insensitive
 - The `#` buttons copy the work's UUID (so do the `#` at the bottom right of the canvas and the one in the preview). The `ID` row of the preview shows the UUID's first eight characters. To name a work to an AI or to inku-cli, pass this UUID rather than a hash: a hash can coincide with another work of the same drawing, and it is rewritten when the hash scheme changes
@@ -625,7 +625,7 @@ Only a saved work is exported. A picture that is not saved (one drawn by the dem
 
 `DDL (with plugin definitions)` under `More` in `Export` (shown when one work is the target) saves the work's DDL, with the definitions and notes selected by its saved locks, as `inku.ddl-export.v2` JSON (`inku-ddl.json`), for carrying it to another environment (the same form as the CLI's `ddl-export`).
 
-Choose the download folder under `Settings` → `Export` → `File saving` → `Save location` → `Choose folder`. This requires a supporting browser and a page opened over HTTPS or on localhost. On HTTP at a LAN IP address, the button is hidden and the page says “This browser cannot choose a folder. Exports go to the browser default.” To set up HTTPS, see [Server Configuration §11](server-configuration.md#11-reverse-proxy-and-cookies). The browser's default folder is also used when you have not chosen a folder or writing is denied. Each browser or device needs its own folder choice.
+Choose the download folder under `Settings` → `Export` → `Save location` → `Choose folder`. This requires a supporting browser and a page opened over HTTPS or on localhost. On HTTP at a LAN IP address, the button is hidden and the page says “This browser cannot choose a folder. Exports go to the browser default.” To set up HTTPS, see [Server Configuration §11](server-configuration.md#11-reverse-proxy-and-cookies). The browser's default folder is also used when you have not chosen a folder or writing is denied. Each browser or device needs its own folder choice.
 
 ### 14.1 Contact Sheets
 
@@ -686,7 +686,7 @@ All the frames of one export together may hold up to 150 million pixels (from 20
 
 ### 14.4 Copy to the Clipboard
 
-`Copy to clipboard` on the Work tab's canvas copies the displayed work as an image. Under `Settings` → `Export` → `Clipboard`, choose `Format` (`Picture only` / `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in this browser. `Card` uses the seal set for the share card under `Export` and can copy saved works only. A notice appears when the browser does not allow image copying over a non-https connection.
+`Copy to clipboard` on the Work tab's canvas copies the displayed work as an image. Under `Settings` → `Export` → `Clipboard`, choose `Format` (`Picture only` / `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in this browser. `Card` uses the seal set under `Share card` in `Export` and can copy saved works only. A notice appears when the browser does not allow image copying over a non-https connection.
 
 ## 15. Paint from an Image
 
@@ -743,7 +743,7 @@ A batch stopped with `Stop` can continue through `Resume the interrupted batch` 
 
 When a stopped batch or one that reached the end still has failed lines, `Retry failed works` appears. It redraws only the failed lines, with their original text, line numbers and drawing conditions, leaving out lines that succeeded, were interrupted or never ran. Lines that succeed leave the error list, and the remaining errors can be tried again. When the previous batch's full text cannot be confirmed, the button is unavailable and says so.
 
-Set `Retry rounds` under `Batch retry` in the settings to 1–5 (this count is kept in this browser, not in the account) and the failed lines alone are painted again after the first pass. Zero means no retry. A run that was stopped is not retried.
+Set `Retry rounds`, under `Batch: descriptions` in `Settings` → `Drawing defaults`, to 1–5 (this count is kept in this browser, not in the account) and the failed lines alone are painted again after the first pass. Zero means no retry. A run that was stopped is not retried.
 
 ### 16.1 A folder of pictures
 
@@ -775,23 +775,26 @@ Even with automatic saving disabled, the current work can be saved to history ex
 
 ## 18. Settings
 
-Open it from `Settings` in the app rail. Settings are grouped as `Display and operation`, `Making`, `Image`, `Export`, `Connections and administration`, and `Extensions and details`, with a separate `Sign in with ChatGPT` category where personal connections are enabled. In the list on the left, each category name is a small heading with its pages indented below it. `Display and operation`, `Image` and `Sign in with ChatGPT` each hold one page of the same name, so they show only a dividing rule instead of the heading. The pages and controls visible depend on your role.
+Open it from `Settings` in the app rail. The pages are in four groups: `Viewing`, `Making`, `Connections and administration`, and `Extensions and details`. In the list on the left, each group name is a small heading with its pages indented below it. The pages and controls visible depend on your role and on `Display mode`; a group with no visible page has no heading.
 
-| Category | Pages and contents |
+| Group | Pages and contents |
 |---|---|
-| Display and operation | `Display and operation`. Text size, caption position, UI mode, facts under history thumbnails, mascot, and related controls |
-| Making | `Drawing defaults`, `Batch retry` and `Demo` |
-| Image | `Image`. Whether the Image tab's source note gets the file name and the Exif shooting details |
-| Sign in with ChatGPT | When signed in and the feature is enabled, its dedicated page shows one connection with one action for its state. Ending it is `Sign out`, confirmed with `Sign out` again (`Keep` cancels). Publish models in your personal `Models` settings |
-| Export | `File saving` (save location, PNG export templates, animation, and the share card's seal) and `Clipboard` |
-| Connections and administration | Administrators manage shared `Models`, `User management`, `DB settings`, and `Log retention`. Leaders can also manage users within their scope. Where Sign in with ChatGPT is enabled, members can open their own `Models` settings. Administrators' `Detailed` mode also shows `Other (server)` and `Limits` |
-| Extensions and details | `Detailed` shows `Plugins` and `Unread-word ledger` |
+| Viewing | `Display` (text size, caption position, UI mode, facts under history thumbnails, mascot, and related controls) and `Exhibit` (the title and description, music, and viewing style of the exhibition) |
+| Making | `Drawing defaults` (also what goes into an image's source note, under `Picture`, and the retry count, under `Batch: descriptions`), `Demo`, and `Export` (six tabs: `Save location`, `PNG`, `Animation`, `Share card`, `Watermark`, and `Clipboard`) |
+| Connections and administration | Administrators manage shared `Models`, `Users`, `DB settings`, and `Log retention`. Leaders can also manage users within their scope. Where Sign in with ChatGPT is enabled, members can open `ChatGPT` and their own `Models` settings. Administrators' `Detailed` mode also shows `Other (server)` and `Limits` |
+| Extensions and details | `Detailed` shows `Plugins` and `Unread words` |
 
-`Drawing defaults` sets, per input tab (Describe, Image, the description batch and the picture folder), the drawing, sketch, composition and laws, stroke limit, color catalog, canvas and model that appear at first. On the Web, each change is saved immediately (your own setting; Image and the picture folder have no drawing, sketch, composition or stroke-limit fields). When saving fails, `Could not save defaults.` appears under the fields of that tab, with `Save again` under it. In Describe and the description batch, New restores the defaults. Choosing another picture or folder keeps the current conditions. Opening a work also uses these for the drawing, color catalog, canvas and model the work did not record. Until you save them once, they are the shipped defaults with the drawing model, image-reading model and color catalog you chose yourself in an earlier version laid over them.
+`Drawing defaults` sets, per input tab (Describe, Image, the description batch and the picture folder), the drawing, sketch, composition and laws, stroke limit, color catalog, canvas and model that appear at first. On the Web, each change is saved immediately (your own setting, except for the two below, which stay in this browser; Image and the picture folder have no drawing, sketch, composition or stroke-limit fields). When saving fails, `Could not save defaults.` appears under the fields of that tab, with `Save again` under it. In Describe and the description batch, New restores the defaults. Choosing another picture or folder keeps the current conditions. Opening a work also uses these for the drawing, color catalog, canvas and model the work did not record. Until you save them once, they are the shipped defaults with the drawing model, image-reading model and color catalog you chose yourself in an earlier version laid over them.
+
+The `Picture` box also chooses what goes into the source note when you choose an image (its file name and the Exif shooting details). The `Batch: descriptions` box also sets `Retry rounds` for lines that fail (§16). As the note beside them says, these two are kept in this browser, not in the account.
+
+The `ChatGPT` page (titled `Sign in with ChatGPT`) shows one connection with one action for its state. Ending it is `Sign out`, confirmed with `Sign out` again (`Keep` cancels). Publish models in your personal `Models` settings.
+
+Choices and checkboxes are saved when you choose them. A field you type in is saved only when you press `Save` beside it.
 
 Choose `Position notation` only here. For `In words`, select `Words and coordinates` (default) or `Coordinates only` separately for Describe and description batches. Children drawn from the input panel use the current tab’s setting. `With a plan` is unaffected, and it is not used when you paint from an image (§15). Work information and lineage conditions show the choice only when recorded.
 
-`Process words` (Describe and the description batch; `Off` by default), when `On`, gives the AI that writes the instructions in `In words` the three process words for how a thing is made (scraped, reserved, restated) and when to use them. `With a plan` does not use them. The switch is not among the input fields. A work drawn from a description shows its record as `Process words` under `Writing the instructions` in the generation info (`On` when they took effect, `Off` for a work drawn `With a plan`, `N/A` for a work from before the record). Opening a work keeps the next work's process words at the default. Redrawing from a work carries that work's record (`Off` for a work without one). The macOS, iPhone and Android apps have the same `Process words` under Describe and the description batch in their drawing defaults (a switch on iPhone and Android; the iPhone has it under Describe only). The record shows under Interpretation in the macOS and iPad generation information; Android's generation information does not show it, but the work and its work pack keep it.
+`Process words` (Describe and the description batch; off by default), when ticked, gives the AI that writes the instructions in `In words` the three process words for how a thing is made (scraped, reserved, restated) and when to use them. `With a plan` does not use them. The switch is not among the input fields. A work drawn from a description shows its record as `Process words` under `Writing the instructions` in the generation info (`On` when they took effect, `Off` for a work drawn `With a plan`, `N/A` for a work from before the record). Opening a work keeps the next work's process words at the default. Redrawing from a work carries that work's record (`Off` for a work without one). The macOS, iPhone and Android apps have the same `Process words` under Describe and the description batch in their drawing defaults (a switch on iPhone and Android; the iPhone has it under Describe only). The record shows under Interpretation in the macOS and iPad generation information; Android's generation information does not show it, but the work and its work pack keep it.
 
 On the Web, a successful save shows no notice; a failed one is shown just below the fields for the tab you changed, as described above.
 
@@ -801,11 +804,11 @@ Each drawing-model button shows the model ID and its `Fast & cheap` and `Drawing
 
 Administrators' `Models` settings manage shared connections and publication. Where Sign in with ChatGPT is enabled, connect through the separate `Sign in with ChatGPT` page and publish models in your personal `Models` settings, independently of API key connections. Published Sign in with ChatGPT models become drawing candidates for LLM use, and colophon and Image tab candidates for Vision use. See the [Sign in with ChatGPT guide](../../docs/guide/chatgpt-plan.md).
 
-The settings dialog has `Standard` and `Detailed` modes, switched through `Display mode` at upper right. `Standard` shows everyday settings; **`Plugins`, `Limits`, `Unread-word ledger`, and `Other (server)` appear only in `Detailed`.** The choice remains in this browser.
+The settings dialog has `Standard` and `Detailed` modes, switched through `Display mode` at upper right. `Standard` shows everyday settings; **`Plugins`, `Limits`, `Unread words`, and `Other (server)` appear only in `Detailed`.** The choice remains in this browser.
 
-`Text size` in `Display and operation` has five values: 90%, 100%, 110%, 120%, and 130%. Moving it changes the screen immediately; confirming the control saves it on the account. `Return to standard` restores 100%. If saving fails, the current size remains visible and `Retry` saves it again. The left panel width and history-strip height also follow the text size. It does not change the work SVG, PNG output, or export dimensions.
+`Text size` in `Display` has five values: 90%, 100%, 110%, 120%, and 130%. Moving it changes the screen immediately; confirming the control saves it on the account. `Return to standard` restores 100%. If saving fails, the current size remains visible and `Retry` saves it again. The left panel width and history-strip height also follow the text size. It does not change the work SVG, PNG output, or export dimensions.
 
-`User management` provides search, permission and no-group filters, then selection and editing of users. `Add user` opens the add form explicitly. Edit only the selected member, set permissions and groups, then use `Save changes`. While edits are unsaved, it does not refresh the list or select another user; a failed save keeps both input and error. Administrators and leaders use it within their respective permission scopes in the Web UI.
+`Users` provides search, permission and no-group filters, then selection and editing of users. `Add user` opens the add form explicitly. Edit only the selected member, set permissions and groups, then use `Save changes`. While edits are unsaved, it does not refresh the list or select another user; a failed save keeps both input and error. Administrators and leaders use it within their respective permission scopes in the Web UI.
 
 When a leader changes a user's password, enter that user's current password. An administrator resetting another user's password does not need it.
 
@@ -815,7 +818,7 @@ When a leader changes a user's password, enter that user's current password. An 
 
 The nine values were introduced in v2.13.28 as three families: what the machine can draw, where counting by eye stops, and guards against typing mistakes. They remain for saved-format compatibility; the older thresholds and representative counts do not redefine the current meaning of a count.
 
-The `Unread-word ledger` collects words whose direct counterpart could not be confirmed when the description was interpreted into DDL. Nothing is promoted from this ledger into the dictionary automatically. Administrators can also see the ledger for everyone.
+The `Unread words` collects words whose direct counterpart could not be confirmed when the description was interpreted into DDL. Nothing is promoted from this ledger into the dictionary automatically. Administrators can also see the ledger for everyone.
 
 ## 19. Paint from the CLI
 

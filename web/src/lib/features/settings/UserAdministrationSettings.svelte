@@ -426,31 +426,12 @@
 	.user-administration-settings {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-	}
-	.popover-group {
-		border: 1px solid var(--border);
-		border-radius: var(--r);
-		padding: 12px;
-		background: var(--panel);
+		gap: 18px;
 	}
 	.user-own-note {
 		font-size: var(--ui-font-size-10);
 		color: var(--fg3);
 		align-self: center;
-	}
-	.popover-group-label {
-		font-size: var(--ui-font-size-10); color: var(--fg3); text-transform: uppercase; letter-spacing: 0.08em;
-		font-weight: 500; margin-bottom: 7px;
-	}
-	.db-test-result { color: var(--fg2); font-size: var(--ui-font-size-12); }
-	.inline-message {
-		padding: 7px 9px;
-		border: 1px solid var(--border);
-		border-radius: var(--r);
-		background: var(--panel);
-		color: var(--fg2);
-		font-size: var(--ui-font-size-12);
 	}
 	.plugin-add { display: flex; gap: 8px; align-items: center; max-width: 520px; }
 	.plugin-add input, .login-grid input, .group-edit-input {
@@ -502,7 +483,7 @@
 	.user-list-panel {
 		min-width: 0;
 	}
-	.user-list-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, .6fr); gap: 8px; }
+	.user-list-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, .6fr); align-items: end; gap: 8px; }
 	.user-list-toolbar input, .user-list-toolbar select { min-width: 0; min-height: 34px; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--border2); border-radius: var(--r); background: var(--panel); color: var(--fg); font: inherit; font-size: var(--ui-font-size-13); }
 	.user-list-toolbar label { display: grid; gap: 3px; color: var(--fg3); font-size: var(--ui-font-size-12); }
 	.user-editor-column { display: grid; align-content: start; gap: 10px; min-width: 0; }

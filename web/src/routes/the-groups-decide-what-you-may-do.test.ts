@@ -53,9 +53,10 @@ test('the users group opens none of them, and neither does a leader', () => {
 
 	// And the settings owner reaches this module rather than keeping its own copy: the
 	// two checks above would pass over a decision nothing calls.
-	const owner = readFileSync(join(ROUTES_DIR, '..', 'lib', 'features', 'settings', 'navigation-state.svelte.ts'), 'utf8');
-	assert.match(owner, /from '\$lib\/permissionGroups'/);
-	assert.match(owner, /canAccessSettingsTabFor\(tab, currentUser, deps\.chatgptAvailable\?\.\(\) === true\)/);
+	const settings = (name: string) => readFileSync(join(ROUTES_DIR, '..', 'lib', 'features', 'settings', name), 'utf8');
+	assert.match(settings('navigation-state.svelte.ts'), /settingsTabShown\(tab, deps\.currentUser\(\), deps\.chatgptAvailable\?\.\(\) === true, settingsDetail\)/);
+	assert.match(settings('settings-pages.ts'), /import \{ canAccessSettingsTab \} from '\.\.\/\.\.\/permissionGroups';/);
+	assert.match(settings('settings-pages.ts'), /return canAccessSettingsTab\(tab, actor, chatgptAvailable\) && settingsTabShownAtDetail\(tab, detail\);/);
 });
 
 test('a leader opens the users tab, and a plain member does not', () => {

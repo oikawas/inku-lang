@@ -1,6 +1,6 @@
 // Run with: npm run test:unit  (node:test, no test dependency)
 //
-// The settings dialog's sixteen tabs, its page heading and its five common
+// The settings dialog's fourteen pages, its page heading and its five common
 // buttons carry a decorative icon at the left of their word (the author,
 // 2026-12-06, the icon design data settings-v1). There is no component renderer
 // here, so this reads the sources, as the input panel's icon test does.
@@ -10,6 +10,7 @@ import test from 'node:test';
 import { INKU_HEADING_ICON_SHAPES, INKU_ICON_SHAPES } from './icons/inkuIconShapes';
 import { en } from './i18n/en';
 import { ja } from './i18n/ja';
+import { SETTINGS_GROUPS } from './features/settings/settings-pages';
 
 const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -17,40 +18,36 @@ const MODAL = read('./components/SettingsModal.svelte');
 const CSS = read('./features/settings/settings-modal.css');
 const ICON = read('./components/InkuIcon.svelte');
 
-// [the tab's click, its word in the nav, its icon, the page heading's case that names the same icon]
-const TABS: [string, string, string, RegExp][] = [
-	["selectAppearanceSection('display')", 'settingsNavDisplayOperation', 'set-display', /: \{ icon: 'set-display', title: strings\.settingsCategoryDisplayOperation,/],
-	["onSelectSettingsTab('draw_defaults')", 'settingsNavDrawDefaults', 'btn-change', /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle,/],
-	["selectAppearanceSection('making')", 'settingsBatchRetryLabel', 'set-batch-retry', /\? \{ icon: 'set-batch-retry', title: strings\.settingsCategoryMaking,/],
-	["onSelectSettingsTab('demo')", 'modeDemo', 'set-demo', /case 'demo': return \{ icon: 'set-demo', title: strings\.modeDemo,/],
-	["onSelectSettingsTab('image')", 'imageTab', 'tab-image', /case 'image': return \{ icon: 'tab-image', title: strings\.imageTab,/],
-	["onSelectSettingsTab('chatgpt')", 'settingsNavChatgpt', 'set-chatgpt', /case 'chatgpt': return \{ icon: 'set-chatgpt', title: strings\.chatgptPlanLabel,/],
-	["selectExportSection('files')", 'settingsTabFileSaving', 'set-file-save', /: \{ icon: 'set-file-save', title: strings\.settingsTabFileSaving,/],
-	["selectExportSection('clipboard')", 'settingsTabClipboard', 'set-clipboard', /\? \{ icon: 'set-clipboard', title: strings\.settingsTabClipboard,/],
-	["onSelectSettingsTab('models')", 'settingsTabModels', 'drawing-model', /case 'models': return \{ icon: 'drawing-model', title: strings\.settingsTabModels,/],
-	["onSelectSettingsTab('users')", 'settingsNavUsers', 'set-users', /case 'users': return \{ icon: 'set-users', title: strings\.settingsTabUsers,/],
-	["onSelectSettingsTab('db')", 'settingsTabDb', 'set-db', /case 'db': return \{ icon: 'set-db', title: strings\.settingsTabDb,/],
-	["onSelectSettingsTab('server_misc')", 'settingsTabServerMisc', 'set-server', /case 'server_misc': return \{ icon: 'set-server', title: strings\.settingsTabServerMisc,/],
-	["onSelectSettingsTab('logs')", 'settingsTabLogs', 'set-logs', /case 'logs': return \{ icon: 'set-logs', title: strings\.settingsTabLogs,/],
-	["onSelectSettingsTab('limits')", 'settingsTabLimits', 'set-limits', /case 'limits': return \{ icon: 'set-limits', title: strings\.settingsTabLimits,/],
-	["onSelectSettingsTab('plugins')", 'settingsTabPlugins', 'set-plugins', /case 'plugins': return \{ icon: 'set-plugins', title: strings\.settingsTabPlugins,/],
-	["onSelectSettingsTab('unread')", 'settingsNavUnreadWords', 'set-unread', /case 'unread': return \{ icon: 'set-unread', title: strings\.settingsTabUnreadWords,/]
+// [the page, its word, its icon]
+const TABS: [string, string, string][] = [
+	['misc', 'settingsNavDisplayOperation', 'set-display'],
+	['museum', 'settingsTabMuseum', 'btn-exhibit'],
+	['draw_defaults', 'settingsNavDrawDefaults', 'btn-change'],
+	['demo', 'modeDemo', 'set-demo'],
+	['export', 'settingsTabExport', 'set-file-save'],
+	['chatgpt', 'settingsNavChatgpt', 'set-chatgpt'],
+	['models', 'settingsTabModels', 'drawing-model'],
+	['users', 'settingsNavUsers', 'set-users'],
+	['db', 'settingsTabDb', 'set-db'],
+	['server_misc', 'settingsTabServerMisc', 'set-server'],
+	['logs', 'settingsTabLogs', 'set-logs'],
+	['limits', 'settingsTabLimits', 'set-limits'],
+	['plugins', 'settingsTabPlugins', 'set-plugins'],
+	['unread', 'settingsNavUnreadWords', 'set-unread']
 ];
+const PAGES = SETTINGS_GROUPS.flatMap((group) => group.pages);
 
-test('the sixteen original tabs and their headings carry the tab\'s icon before the word', () => {
-	assert.equal(TABS.length, 16);
-	const nav = MODAL.slice(MODAL.indexOf('<nav class="settings-category-nav"'), MODAL.indexOf('</nav>'));
-	for (const [click, word, icon, heading] of TABS) {
-		assert.ok(icon in INKU_ICON_SHAPES, `${icon} is in the table`);
-		assert.match(nav, new RegExp(`class="has-icon" onclick=\\{\\(\\) => ${escape(click)}\\}><InkuIcon name="${icon}" />\\{t\\(\\)\\.${word}\\}</button>`), `${click} -> ${icon}`);
-		assert.match(MODAL, heading, `the heading of ${click} -> ${icon}`);
+test('the fourteen pages and their headings carry the tab\'s icon before the word', () => {
+	assert.deepEqual(PAGES.map((page) => [page.tab, page.name, page.icon]), TABS);
+	for (const page of PAGES) {
+		assert.ok(page.icon in INKU_ICON_SHAPES, `${page.icon} is in the table`);
+		// btn-exhibit has no 22 x 22 heading shape, so the page heading of the exhibit stays without one.
+		assert.equal(page.headingIcon, page.tab === 'museum' ? undefined : page.icon, page.tab);
 	}
-	assert.equal((nav.match(/<InkuIcon /g) ?? []).length, 17);
-	assert.equal((nav.match(/<button /g) ?? []).length, 17);
-	assert.ok(nav.includes(`onSelectSettingsTab('museum')}><InkuIcon name="btn-exhibit" />{t().settingsTabMuseum}</button>`));
-	// btn-exhibit has no 22 x 22 heading shape, so the page heading of the exhibit stays without one.
-	assert.ok(MODAL.includes("case 'museum': return { title: strings.settingsTabMuseum, hint: strings.settingsMuseumHint }"));
-	assert.match(MODAL, /<h2 id="settings-page-title">\{#if settingsPage\.icon\}<InkuIcon name=\{settingsPage\.icon\} heading \/>\{\/if\}\{settingsPage\.title\}<\/h2>/);
+	const nav = MODAL.slice(MODAL.indexOf('<nav class="settings-category-nav"'), MODAL.indexOf('</nav>'));
+	assert.match(nav, /class="has-icon" onclick=\{\(\) => onSelectSettingsTab\(page\.tab\)\}><InkuIcon name=\{page\.icon\} \/>\{t\(\)\[page\.name\]\}<\/button>/);
+	assert.equal((nav.match(/<button /g) ?? []).length, 1);
+	assert.match(MODAL, /<h2 id="settings-page-title">\{#if settingsPage\.headingIcon\}<InkuIcon name=\{settingsPage\.headingIcon\} heading \/>\{\/if\}\{t\(\)\[settingsPage\.title \?\? settingsPage\.name\]\}<\/h2>/);
 	// Tabs line up as the lineage tab's buttons do; the 16px icon is inside the 14px word's 1.4 line.
 	assert.match(CSS, /\.settings-category button\.has-icon \{ display: inline-flex; align-items: center; gap: 5px; \}/);
 	assert.match(CSS, /\.settings-category button \{[^}]*min-height: 38px;[^}]*font-size: var\(--ui-font-size-14\); line-height: 1\.4;/);
@@ -64,9 +61,11 @@ test('the sixteen original tabs and their headings carry the tab\'s icon before 
 });
 
 test('the page heading draws the 22 x 22 heading shape, one to one at 22px, and the 16px icons stay as they were', () => {
-	// The heading table holds the sixteen names of settings-v2 heading_icons (the sixteen tabs' icons)
-	// and the app rail's inku logo (2026-12-07-rail-v1), which is drawn at 22px only.
-	assert.deepEqual(Object.keys(INKU_HEADING_ICON_SHAPES).sort(), [...TABS.map(([, , icon]) => icon), 'rail-logo-inku'].sort());
+	// The heading table holds the sixteen names of settings-v2 heading_icons and the app rail's inku
+	// logo (2026-12-07-rail-v1), which is drawn at 22px only. Three of the sixteen belonged to the
+	// pages that are now parts of others; macOS still draws them.
+	assert.deepEqual(Object.keys(INKU_HEADING_ICON_SHAPES).sort(),
+		[...PAGES.flatMap((page) => page.headingIcon ?? []), 'set-batch-retry', 'tab-image', 'set-clipboard', 'rail-logo-inku'].sort());
 	for (const [name, inner] of Object.entries(INKU_HEADING_ICON_SHAPES)) {
 		assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 		if (name !== 'rail-logo-inku') assert.ok(name in INKU_ICON_SHAPES, `${name} also has a 16 shape`);
@@ -78,33 +77,23 @@ test('the page heading draws the 22 x 22 heading shape, one to one at 22px, and 
 	assert.equal((ICON.match(/<svg /g) ?? []).length, 1);
 	// A heading takes any name of the heading table; the settings page still takes only a name in both tables.
 	assert.match(ICON, /\| \{ name: InkuHeadingIconName; dim\?: boolean; rail\?: false; heading: true \}/);
-	assert.match(MODAL, /\{ icon\?: InkuIconName & InkuHeadingIconName; title: string; hint: string \}/);
+	assert.match(read('./features/settings/settings-pages.ts'), /headingIcon\?: InkuIconName & InkuHeadingIconName;/);
 });
 
-test('five tabs take a shorter nav word, and their page title keeps its own key', () => {
-	// "描くときのデフォルト" and "ChatGPT でサインイン" wrapped to two lines beside the icon in the
-	// 173px tab (5173, Build 1580), and so did four English words; the author shortened the nav
-	// words only (2026-12-06). The page title and every other place keep the longer key.
-	const nav = MODAL.slice(MODAL.indexOf('<nav class="settings-category-nav"'), MODAL.indexOf('</nav>'));
-	// [the nav key, Japanese, English, the title key, its Japanese, its English, the heading's case]
-	const SHORT: [keyof typeof ja, string, string, keyof typeof ja, string, string, RegExp][] = [
-		['settingsNavDisplayOperation', '表示と操作', 'Display', 'settingsCategoryDisplayOperation', '表示と操作', 'Display and operation', /: \{ icon: 'set-display', title: strings\.settingsCategoryDisplayOperation,/],
-		['settingsNavDrawDefaults', '描画デフォルト', 'Drawing defaults', 'drawDefaultsTitle', '描くときのデフォルト', 'Drawing defaults', /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle,/],
-		['settingsNavChatgpt', 'ChatGPT', 'ChatGPT', 'chatgptPlanLabel', 'ChatGPT でサインイン', 'Sign in with ChatGPT', /case 'chatgpt': return \{ icon: 'set-chatgpt', title: strings\.chatgptPlanLabel,/],
-		['settingsNavUsers', 'ユーザー管理', 'Users', 'settingsTabUsers', 'ユーザー管理', 'User management', /case 'users': return \{ icon: 'set-users', title: strings\.settingsTabUsers,/],
-		['settingsNavUnreadWords', '未読語台帳', 'Unread words', 'settingsTabUnreadWords', '未読語台帳', 'Unread-word ledger', /case 'unread': return \{ icon: 'set-unread', title: strings\.settingsTabUnreadWords,/]
-	];
-	for (const [navKey, navJa, navEn, titleKey, titleJa, titleEn, heading] of SHORT) {
-		assert.equal(ja[navKey], navJa, `ja ${navKey}`);
-		assert.equal(en[navKey], navEn, `en ${navKey}`);
-		assert.equal(ja[titleKey], titleJa, `ja ${titleKey}`);
-		assert.equal(en[titleKey], titleEn, `en ${titleKey}`);
-		assert.equal((nav.match(new RegExp(`t\\(\\)\\.${navKey}\\b`, 'g')) ?? []).length, 1, `the nav reads ${navKey}`);
-		assert.doesNotMatch(nav, new RegExp(`\\.${titleKey}\\b`), `the nav no longer reads ${titleKey}`);
-		assert.match(MODAL, heading, `the title reads ${titleKey}`);
-		// The nav key is read by the nav alone.
-		assert.equal((MODAL.match(new RegExp(`\\.${navKey}\\b`, 'g')) ?? []).length, 1, `${navKey} only in the nav`);
+test('a page is titled with its nav word, short enough for one line, and only ChatGPT keeps its official name', () => {
+	// The author shortened five nav words so that they stay on one line beside the icon (2026-12-06),
+	// and then gave the pages the same words (2026-12-24).
+	const words: Record<string, [string, string]> = {
+		misc: ['表示と操作', 'Display'], draw_defaults: ['描画デフォルト', 'Drawing defaults'], export: ['書き出し', 'Export'],
+		chatgpt: ['ChatGPT', 'ChatGPT'], users: ['ユーザー管理', 'Users'], unread: ['未読語台帳', 'Unread words']
+	};
+	for (const page of PAGES) {
+		if (words[page.tab]) assert.deepEqual([ja[page.name], en[page.name]], words[page.tab], page.tab);
+		assert.equal(page.title, page.tab === 'chatgpt' ? 'chatgptPlanLabel' : undefined, page.tab);
 	}
+	assert.deepEqual([ja.chatgptPlanLabel, en.chatgptPlanLabel], ['ChatGPT でサインイン', 'Sign in with ChatGPT']);
+	// The help names the page by this key.
+	assert.deepEqual([ja.drawDefaultsTitle, en.drawDefaultsTitle], words.draw_defaults);
 });
 
 test('the nav tabs lift their icon by 0.09em of the word, and nothing else in the dialog is lifted', () => {

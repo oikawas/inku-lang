@@ -46,8 +46,10 @@ test('account-specific styles move with the view without becoming global', () =>
 		assert.match(VIEW, new RegExp(selector.replace('.', '\\.') + '\\s*\\{'), selector);
 		assert.doesNotMatch(MODAL, new RegExp(selector.replace('.', '\\.') + '\\s*\\{'), selector);
 	}
-	for (const primitive of ['.popover-group', '.popover-group-label', '.inline-message', '.db-test-result', '.primary-inline']) {
-		assert.match(VIEW, new RegExp(primitive.replace('.', '\\.') + '\\s*\\{'), primitive);
+	const shared = read('./settings-modal.css');
+	for (const primitive of ['.popover-group', '.popover-group-label', '.inline-message', '.db-test-result']) {
+		assert.match(shared, new RegExp(primitive.replace('.', '\\.') + '\\s*\\{'), primitive);
+		assert.doesNotMatch(VIEW, new RegExp('^\\t\\' + primitive + '\\s*\\{', 'm'), primitive);
 	}
 	assert.doesNotMatch(VIEW, /:global\(/);
 });

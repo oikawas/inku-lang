@@ -45,7 +45,7 @@ test('the focused view receives only database slices and named capabilities', ()
 });
 
 test('database-specific styles move while shared grid support remains available', () => {
-	for (const selector of ['.db-backup-field', '.db-backup-time', '.db-backup-list-wrap', '.db-backup-list']) {
+	for (const selector of ['.db-backup-time-fields', '.db-backup-time', '.db-backup-list-wrap', '.db-backup-list']) {
 		assert.match(VIEW, new RegExp(selector.replace('.', '\\.') + '\\s*\\{'), selector);
 		assert.doesNotMatch(MODAL, new RegExp(selector.replace('.', '\\.') + '\\s*\\{'), selector);
 	}

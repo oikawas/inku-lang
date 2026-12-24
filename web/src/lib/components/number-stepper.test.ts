@@ -32,7 +32,14 @@ test('the shared stepper owns the compact box and grouped text field', () => {
 test('database, limits, and retry count all use the one shared number box', () => {
 	assert.equal((DATABASE.match(/<NumberStepper/g) ?? []).length, 5);
 	assert.equal((LIMITS.match(/<NumberStepper/g) ?? []).length, 1);
-	// The batch retry count and the JSON tab's line limit (11-28 review E4).
-	assert.equal((APPEARANCE.match(/<NumberStepper/g) ?? []).length, 2);
+	// The JSON tab's line limit; the batch retry count is on the drawing defaults page.
+	assert.equal((APPEARANCE.match(/<NumberStepper/g) ?? []).length, 1);
+	assert.equal((read('../features/settings/BatchRetrySettings.svelte').match(/<NumberStepper/g) ?? []).length, 1);
+	// No page of the settings keeps a bare number box, but for the model page's: a blank there means "no limit" or "not measured".
+	for (const name of ['ServerRuntimeSettings', 'ExportSettings', 'ClipboardExportSettings']) {
+		assert.match(read(`../features/settings/${name}.svelte`), /<NumberStepper/, name);
+		assert.doesNotMatch(read(`../features/settings/${name}.svelte`), /type="number"/, name);
+	}
+	assert.doesNotMatch(read('./SettingsModal.svelte'), /type="number"/);
 	assert.match(DATABASE, /\.db-backup-time-fields :global\(\.number-stepper\) \{ flex: 0 1 136px; \}/);
 });

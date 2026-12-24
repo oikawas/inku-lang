@@ -148,7 +148,7 @@ test('both settings default on, and a damaged stored value falls back to the def
 	assert.deepEqual(parseImageProvenanceOptions('{"includeFileName":"no"}'), ALL);
 });
 
-test('a chosen image fills the note unless the author typed one, and the settings page is a browser-only tab', () => {
+test('a chosen image fills the note unless the author typed one, and its choices sit in the picture box of the drawing defaults', () => {
 	const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 	const state = read('../work/state.svelte.ts');
 	assert.match(state, /void fillImageProvenance\(file, ordinal\);/);
@@ -156,6 +156,6 @@ test('a chosen image fills the note unless the author typed one, and the setting
 	assert.match(state, /imageProvenanceTyped = false;/);
 	assert.match(read('../../components/InputPanel.svelte'), /oninput=\{\(\) => onImageProvenanceInput\?\.\(\)\}/);
 	const navigation = read('../settings/navigation-state.svelte.ts');
-	assert.match(navigation, /const BROWSER_ONLY_SETTINGS_TABS: readonly SettingsTab\[\] = \['image', 'draw_defaults', 'museum'\];/);
-	assert.match(read('../../components/SettingsModal.svelte'), /\{:else if settingsTab === 'image'\}\s*<ImageSettings \/>/);
+	assert.match(navigation, /const BROWSER_ONLY_SETTINGS_TABS: readonly SettingsTab\[\] = \['draw_defaults', 'museum', 'unread'\];/);
+	assert.match(read('../settings/DrawDefaultsSettings.svelte'), /\{#if tab === 'image'\}<ImageProvenanceSettings \/>/);
 });

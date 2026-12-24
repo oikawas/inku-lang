@@ -21,6 +21,8 @@ export function tooltipLayer(control: HTMLElement, bubble: HTMLElement, options:
 	gap?: number;
 	/** Off for a control whose bubble is for the pointer only. */
 	onFocus?: boolean;
+	/** A press on the control shows the bubble instead of putting it away. */
+	pressKeeps?: () => boolean;
 }): { textChanged: () => void; hide: () => void; destroy: () => void } {
 	let pointed = false;
 	let frame = 0;
@@ -104,6 +106,7 @@ export function tooltipLayer(control: HTMLElement, bubble: HTMLElement, options:
 	};
 	// A word that is only explained does nothing when pressed, so it keeps its bubble.
 	const press = (event: MouseEvent) => {
+		if (options.pressKeeps?.()) return show();
 		if (event.target instanceof Element && event.target.closest(PRESSABLE)) hide();
 	};
 

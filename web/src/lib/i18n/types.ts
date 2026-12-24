@@ -22,7 +22,6 @@ export interface LangPack {
 	imageProvenanceCamera: string;
 	imageProvenanceLens: string;
 	imageProvenanceExposure: string;
-	settingsImageHint: string;
 	settingsImageProvenanceDescription: string;
 	settingsImageProvenanceFileName: string;
 	settingsImageProvenanceExif: string;
@@ -1007,7 +1006,6 @@ export interface LangPack {
 	settingsTabModels: string;
 	settingsTabDb: string;
 	settingsTabPlugins: string;
-	settingsTabUsers: string;
 	settingsTabExport: string;
 	settingsTabFileSaving: string;
 	settingsTabClipboard: string;
@@ -1053,7 +1051,6 @@ export interface LangPack {
 	drawDefaultsCanvas: string;
 	drawDefaultsVision: string;
 	drawDefaultsModel: string;
-	drawDefaultsAutoSaveHint: string;
 	drawDefaultsSaveFailed: string;
 	drawDefaultsSaveRetry: string;
 	drawDefaultsHint: string;
@@ -1122,10 +1119,7 @@ export interface LangPack {
 	settingsRenderLimitGroupTooltips: Record<string, string>;
 	settingsRenderLimitLabels: Record<string, string>;
 	settingsRenderLimitHints: Record<string, string>;
-	settingsTabUnreadWords: string;
-	settingsUnreadWordsTitle: string;
 	settingsUnreadWordsDescription: string;
-	settingsUnreadWordsPurposeLabel: string;
 	settingsUnreadWordsPurposeTooltip: string;
 	settingsUnreadWordsScope: string;
 	settingsUnreadWordsMine: string;
@@ -1387,6 +1381,7 @@ export interface LangPack {
 	settingsCardExportTitle: string;
 	settingsCardExportDescription: string;
 	settingsCategoryDisplayOperation: string;
+	settingsCategoryDisplay: string;
 	settingsCategoryMaking: string;
 	settingsCategoryAdministration: string;
 	settingsCategoryExtensions: string;

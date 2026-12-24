@@ -20,30 +20,35 @@
 </script>
 
 <div class="popover-group export-pane">
-	<div class="popover-group-label">{t().clipboardFormatLabel}</div>
-	<div class="settings-radio-set" role="group" aria-label={t().clipboardFormatLabel}>
-		<label class="setting-toggle">
-			<input type="radio" name="clipboard-format" value="image" checked={exportSettings.clipboard.format === 'image'} onchange={() => setFormat('image')} />
-			<span>{t().clipboardFormatImage}</span>
-		</label>
-		<label class="setting-toggle">
-			<input type="radio" name="clipboard-format" value="card" checked={exportSettings.clipboard.format === 'card'} onchange={() => setFormat('card')} />
-			<span>{t().clipboardFormatCard}</span>
-		</label>
+	<div class="popover-group-label">{t().settingsTabClipboard}</div>
+	<div class="db-test-result">{t().settingsClipboardHint}</div>
+	<div class="export-scope-note">{t().settingsExportBrowserScope}</div>
+	<div class="settings-field">
+		<span id="clipboard-format-label">{t().clipboardFormatLabel}</span>
+		<div class="settings-radio-set" role="radiogroup" aria-labelledby="clipboard-format-label">
+			<label class="setting-toggle">
+				<input type="radio" name="clipboard-format" value="image" checked={exportSettings.clipboard.format === 'image'} onchange={() => setFormat('image')} />
+				<span>{t().clipboardFormatImage}</span>
+			</label>
+			<label class="setting-toggle">
+				<input type="radio" name="clipboard-format" value="card" checked={exportSettings.clipboard.format === 'card'} onchange={() => setFormat('card')} />
+				<span>{t().clipboardFormatCard}</span>
+			</label>
+		</div>
+		{#if exportSettings.clipboard.format === 'card'}
+			<div class="export-scope-note">{t().clipboardFormatCardNote}</div>
+		{/if}
 	</div>
-	{#if exportSettings.clipboard.format === 'card'}
-		<div class="export-scope-note">{t().clipboardFormatCardNote}</div>
-	{/if}
-</div>
-<div class="popover-group export-pane">
-	<div class="popover-group-label">{t().clipboardHeightLabel}</div>
-	<div class="db-test-result">{t().clipboardHeightDescription}</div>
-	<NumberStepper
-		label={t().clipboardHeightLabel}
-		min={CLIPBOARD_HEIGHT_MIN}
-		max={CLIPBOARD_HEIGHT_MAX}
-		step={64}
-		value={exportSettings.clipboard.height}
-		onChange={setHeight}
-	/>
+	<div class="settings-field">
+		<span>{t().clipboardHeightLabel}</span>
+		<div class="export-scope-note">{t().clipboardHeightDescription}</div>
+		<NumberStepper
+			label={t().clipboardHeightLabel}
+			min={CLIPBOARD_HEIGHT_MIN}
+			max={CLIPBOARD_HEIGHT_MAX}
+			step={64}
+			value={exportSettings.clipboard.height}
+			onChange={setHeight}
+		/>
+	</div>
 </div>

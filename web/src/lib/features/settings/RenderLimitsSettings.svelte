@@ -2,7 +2,7 @@
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import NumberStepper from '$lib/components/NumberStepper.svelte';
-	import Tooltip from '$lib/components/Tooltip.svelte';
+	import InfoMark from '$lib/components/InfoMark.svelte';
 	import { formatGroupedNumber } from '$lib/groupedNumber';
 	import { markWeight } from '$lib/markWeight';
 	import type { SettingsStatus } from './state.svelte';
@@ -127,9 +127,7 @@
 						<div class="limits-group-label">
 							<span>{renderLimitGroupLabel(groupName)}</span>
 							{#if renderLimitGroupTooltip(groupName)}
-								<Tooltip placement="bottom-right" wide text={renderLimitGroupTooltip(groupName)}>
-									<span class="settings-info-mark" aria-hidden="true">i</span>
-								</Tooltip>
+								<InfoMark text={renderLimitGroupTooltip(groupName)} />
 							{/if}
 						</div>
 						{#if renderLimitGroupSummary(groupName)}
@@ -214,20 +212,6 @@
 <style>
 	.limits-panel { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 	.limits-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 24px; }
-	.settings-info-mark {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 13px;
-		height: 13px;
-		border: 1px solid var(--border2);
-		border-radius: 50%;
-		color: var(--fg3);
-		font-size: var(--ui-font-size-9);
-		font-weight: 600;
-		text-transform: none;
-		letter-spacing: 0;
-	}
 	.limits-intro, .limits-rounding { color: var(--fg2); font-size: var(--ui-font-size-12); line-height: 1.5; }
 	.limits-intro { margin-bottom: 20px; }
 	.limits-rounding { margin-top: 18px; }

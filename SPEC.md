@@ -1322,9 +1322,9 @@ Pass the saved Score JSON in `saved_score` to replay that Score using instructio
 
 UniFFI's `prepare_raster_fonts(font_files)` reads only the supplied font files and refuses an unreadable file with `font_file_unreadable`. The `RasterFonts` it returns prepares each scene with `prepare_scene(svg)` using only those fonts, so multiple frames reuse the same fonts. The default `prepare_raster_scene` does not load fonts.
 
-The input side identifies the conditions for the next drawing, while the work side identifies the displayed work's conditions. Reading a Library preview alone does not change the next-drawing conditions, and differing values are not an error. Settings are grouped as Display and operation, Making, Export, Connections and administration, and Extensions and details without changing existing permission visibility or persistence. Body text and descriptions use 14px; supporting information and small buttons use 12px. Selection is shown with checks or a displayed label as well as borders. Small actions have keyboard focus, and closing the edited-work, export, or settings modal restores focus to its entry point.
+The input side identifies the conditions for the next drawing, while the work side identifies the displayed work's conditions. Reading a Library preview alone does not change the next-drawing conditions, and differing values are not an error. Settings hold fourteen pages in four groups (2026-12-24): Viewing (Display, Exhibit), Making (Drawing defaults, Demo, Export), Connections and administration (ChatGPT, Models, Users, DB settings, Other (server), Log retention, Limits), and Extensions and details (Plugins, Unread words). Permission visibility and stored forms are unchanged, and a group with no visible page shows no heading. A page is titled with its navigation name, except that ChatGPT is titled Sign in with ChatGPT. The batch retry count is in Drawing defaults under Batch: descriptions, the source-note choices for pictures are there under Picture, and Clipboard is the sixth tab of Export. A remembered page with an old name opens the page and tab that hold its contents now. Controls that are chosen save at once; typed fields, and fields that take effect together, wait for Save. A setting kept only in this browser says so beside it. On/off settings use a checkbox, two or three choices use radio buttons, four or more use a select, and numbers use a field with − and +, except where a blank means no limit or not set. Body text and descriptions use 14px; supporting information and small buttons use 12px. Selection is shown with checks or a displayed label as well as borders. Small actions have keyboard focus, and closing the edited-work, export, or settings modal restores focus to its entry point.
 
-Display and operation includes a text-size slider with five steps: 90%, 100%, 110%, 120%, and 130%, with 100% as the default. Changes appear immediately and are saved to the account when the adjustment is committed. A reset returns to the default. If saving fails, the displayed size remains available with an error and retry action. Missing or invalid values use the default; preferences and pending save responses do not carry over to another account. The pixel sizes above describe the 100% setting. Fixed UI font sizes use shared CSS size definitions and one scale, while relative sizes follow the same root font size. The left panel width follows the text scale, capped at 42% of the viewport on narrow screens. The retained history-strip height is kept separately for each text size and field set. Work SVGs, pictures, and export dimensions are unchanged.
+The Display page includes a text-size slider with five steps: 90%, 100%, 110%, 120%, and 130%, with 100% as the default. Changes appear immediately and are saved to the account when the adjustment is committed. A reset returns to the default. If saving fails, the displayed size remains available with an error and retry action. Missing or invalid values use the default; preferences and pending save responses do not carry over to another account. The pixel sizes above describe the 100% setting. Fixed UI font sizes use shared CSS size definitions and one scale, while relative sizes follow the same root font size. The left panel width follows the text scale, capped at 42% of the viewport on narrow screens. The retained history-strip height is kept separately for each text size and field set. Work SVGs, pictures, and export dimensions are unchanged.
 
 The left panel keeps the input tabs fixed, and scrolls description or picture input and conditions separately from the displayed work's record. Batch has no lower record. The upper region grows to its content, leaving at least 140px for a record when one is present; the drawing action, progress and stop stay between them in every tab. When the next drawing has a parent, a line below the action says it will be drawn as a child and points to New for starting a new work. The parent is the work on the canvas, also when nobody opened it: a batch's latest work, or the child saved from fitting a work to another paper. A drawing after `Start a new root` has no parent (2026-12-24). A held work without a description shows, in place of that line, that it has none and points to New.
 
@@ -1374,9 +1374,9 @@ is the screen where people select and delete, and without the mark another membe
 there looking exactly like their own. **Recipients can be picked by name among the members of
 your own organisation group**; a member who cannot fetch candidates types an id directly (the
 full roster is not opened)
-- Settings modal: Display and operation, Making, Export, Connections and
-  administration, Extensions and details; contents follow permissions and the
-  Standard/Detailed selection
+- Settings modal: fourteen pages in four groups (Viewing, Making, Connections and
+  administration, Extensions and details); the pages shown follow permissions and
+  the Standard/Detailed selection
 - Confirmation window (2026-12-24): one shared window with a heading, a message
   and buttons, in front of every other window; the browser's own confirm is
   used only for reloading the page or closing the tab. Opening it focuses `Cancel`, and closing it returns the focus. Escape and
@@ -1479,7 +1479,7 @@ the picture, so the drawing options record (`draw_options`) does not hold it. Th
 read titles. In the input panel, the current color catalog and its change
 control share a row, with long names truncated with an ellipsis and the full name retained in the title.
 
-The Display and operation category of the settings modal carries the choice of **which facts the history strip prints**.  Up
+The Display page of the settings modal carries the choice of **which facts the history strip prints**.  Up
 to **three** of generation, model, engine version and file size are chosen, and they
 are printed in the declared order rather than the order they were picked.
 **Choosing none is a stored answer, not a return to the default**, so **an account
@@ -1502,7 +1502,7 @@ Horizontal/Vertical controls in both views. Vertical text reads top to bottom
 and right to left, preserving line breaks and emphasis. Long vertical headnotes
 scroll within their frame. The defaults are horizontal and left; text without
 Japanese stays horizontal without changing the saved preference. Headnote
-position in Settings > Display and operation selects left or right for vertical placement and
+position in Settings > Display selects left or right for vertical placement and
 horizontal text alignment. Captions display the original
 user-facing instruction text, not the internally augmented prompt of the sends that write the instructions; this
 keeps emotion-hint or system prompt material out of presentation captions.
@@ -1526,7 +1526,7 @@ no `PNG 4320px` (author's decision, 2026-10-06). The PNG choices in the shared E
 are generated from these templates, and export width is computed from
 the target work's canvas aspect ratio.
 
-`Copy to clipboard` on the Work tab's canvas copies the displayed work as a picture. Under `Settings` → `Clipboard` the user chooses `Format` (`Picture only` or `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in the browser (`localStorage`). The card uses the share card's settings and can be copied for a saved work only. When the page is not on a secure (https) connection the browser may refuse, and a notice says so.
+`Copy to clipboard` on the Work tab's canvas copies the displayed work as a picture. Under `Settings` → `Export` → `Clipboard` the user chooses `Format` (`Picture only` or `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in the browser (`localStorage`). The card uses the share card's settings and can be copied for a saved work only. When the page is not on a secure (https) connection the browser may refuse, and a notice says so.
 
 Share cards are composed by the shared core (`core/crates/inku-app-logic` `saved_work` action `card_svg`) as a 1080px-wide sheet with 32px margins on `#fcfbf8` above a warm lower plate (`#f4f0e8` separated by a 1px `#e6e0d5` rule) and rasterized everywhere with the bundled variable `NotoSerifJP-Variable.ttf` so every surface produces the same sheet. The headnote (`19.5px` weight 400) and bottom-right seal (`inku_card_seal`, pairing the official 5×5 15-tile inku mosaic logo with `inku`) are on by default; optional title (`23px` weight 600), date, and model (`12.5px` weight 400) default to off and can be opted into per host (Server `POST /api/history/export-card` `include_title` / `include_date` / `include_model`, Web `Settings` → `Export` → `Share card`, CLI `export-card --include-title` / `--include-date` / `--include-model`, Apple `ExportSettingsView` and `ExportView`, Android `composeShareCardSvg`). Visible corner watermarks are omitted on share cards so they never overlap `inku_card_seal`.
 

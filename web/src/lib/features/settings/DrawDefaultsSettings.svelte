@@ -6,6 +6,10 @@
 	import { loadModelReferences } from '$lib/modelReferences';
 	import { modelDisplayName, qualifiedModelRef, splitModelReference, type Provider, type ProviderGroup } from '$lib/models';
 	import ModelSelectionSettings from './ModelSelectionSettings.svelte';
+	import BatchRetrySettings from './BatchRetrySettings.svelte';
+	import ImageProvenanceSettings from './ImageProvenanceSettings.svelte';
+	import './export-settings.css';
+	import './appearance-settings.css';
 	import { autoTitleSettings } from '$lib/features/work-title/auto-title-settings.svelte';
 
 	type Props = {
@@ -26,6 +30,9 @@
 	let pickerProvider = $state<Provider>('');
 	let pickerModel = $state('');
 	const tabs: DrawTab[] = ['describe', 'image', 'batch_text', 'batch_image'];
+	const switches = $derived([
+		['sketch', t().sketchLabel], ['composition', t().drawDefaultsComposition], ['kotei', t().drawDefaultsKotei], ['wild', t().wildButton]
+	] as const);
 	const tabName = (tab: DrawTab) => tab === 'describe' ? t().drawDefaultsDescribe : tab === 'image' ? t().drawDefaultsImage
 		: tab === 'batch_text' ? t().drawDefaultsBatchText : t().drawDefaultsBatchImage;
 	async function save(tab: DrawTab) {
@@ -77,30 +84,41 @@
 	}
 </script>
 
-<div class="db-test-result">{t().drawDefaultsAutoSaveHint}</div>
-
 {#each tabs as tab (tab)}
 	{@const image = isImageTab(tab)}
 	<div class="popover-group draw-defaults-tab" data-draw-tab={tab}>
 		<div class="popover-group-label">{tabName(tab)}</div>
 		<div class="db-test-result">{tab === 'describe' ? t().drawDefaultsHintDescribe : tab === 'image' ? t().drawDefaultsHintImage
 			: tab === 'batch_text' ? t().drawDefaultsHintBatchText : t().drawDefaultsHintBatchImage}</div>
-		<div class="db-backup-grid" onchange={() => void save(tab)}>
+		<div class="draw-defaults-fields" onchange={() => void save(tab)}>
 			{#if !image}
-			<label data-draw-option="route"><span>{t().drawDefaultsRoute}</span><select bind:value={draft[tab].route}><option value="read_and_draw">{t().drawDefaultsRead}</option><option value="stages">{t().drawDefaultsStages}</option></select></label>
-			<label data-draw-option="sketch"><span>{t().sketchLabel}</span><select bind:value={draft[tab].sketch}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
-			<label data-draw-option="composition"><span>{t().drawDefaultsComposition}</span><select bind:value={draft[tab].composition}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
-			<label data-draw-option="placement">
-				<span>{t().drawDefaultsPlacement}</span>
-				<select bind:value={draft[tab].placement} aria-describedby={`placement-hint-${tab}`}>
-					<option value="words">{t().placementWords}</option>
-					<option value="numbers">{t().placementNumbers}</option>
-				</select>
-			</label>
-			<div class="db-test-result" id={`placement-hint-${tab}`}>{t().drawDefaultsPlacementHint}</div>
-			<label data-draw-option="kotei"><span>{t().drawDefaultsKotei}</span><select bind:value={draft[tab].kotei}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
-			<label data-draw-option="wild"><span>{t().wildButton}</span><select bind:value={draft[tab].wild}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
+			<div class="db-backup-grid">
+				<div class="settings-field" data-draw-option="route">
+					<span id={`route-label-${tab}`}>{t().drawDefaultsRoute}</span>
+					<div class="settings-radio-set" role="radiogroup" aria-labelledby={`route-label-${tab}`}>
+						<label class="setting-toggle"><input type="radio" name={`route-${tab}`} value="read_and_draw" bind:group={draft[tab].route} /><span>{t().drawDefaultsRead}</span></label>
+						<label class="setting-toggle"><input type="radio" name={`route-${tab}`} value="stages" bind:group={draft[tab].route} /><span>{t().drawDefaultsStages}</span></label>
+					</div>
+				</div>
+				<div class="settings-field" data-draw-option="placement">
+					<span id={`placement-label-${tab}`}>{t().drawDefaultsPlacement}</span>
+					<div class="settings-radio-set" role="radiogroup" aria-labelledby={`placement-label-${tab}`} aria-describedby={`placement-hint-${tab}`}>
+						<label class="setting-toggle"><input type="radio" name={`placement-${tab}`} value="words" bind:group={draft[tab].placement} /><span>{t().placementWords}</span></label>
+						<label class="setting-toggle"><input type="radio" name={`placement-${tab}`} value="numbers" bind:group={draft[tab].placement} /><span>{t().placementNumbers}</span></label>
+					</div>
+					<div class="export-scope-note" id={`placement-hint-${tab}`}>{t().drawDefaultsPlacementHint}</div>
+				</div>
+			</div>
+			<div class="settings-radio-set">
+				{#each switches as [key, word] (key)}
+					<label class="setting-toggle" data-draw-option={key}>
+						<input type="checkbox" checked={draft[tab][key] === 'on'} onchange={(event) => (draft[tab][key] = event.currentTarget.checked ? 'on' : 'off')} />
+						<span>{word}</span>
+					</label>
+				{/each}
+			</div>
 			{/if}
+			<div class="db-backup-grid">
 			<label data-draw-option="catalog"><span>{t().colorCatalogButton}</span><select value={draft[tab].catalog.mode === 'auto' ? 'auto' : draft[tab].catalog.id} onchange={(event) => chooseCatalog(tab, event.currentTarget.value)}><option value="auto">{t().colorCatalogAuto}</option>{#each catalogs as catalog (catalog.id)}<option value={catalog.id}>{catalog.name}</option>{/each}</select></label>
 			<label data-draw-option="canvas_aspect"><span>{t().drawDefaultsCanvas}</span><select bind:value={draft[tab].canvas_aspect}>{#if image}<option value="image">{t().imageCanvasAspect}</option>{/if}{#each canvases as canvas (canvas.id)}<option value={canvas.id}>{canvas.label}</option>{/each}</select></label>
 			<div class="draw-defaults-model" data-draw-option="models">
@@ -111,6 +129,7 @@
 				</div>
 			</div>
 		</div>
+		</div>
 		{#if message?.tab === tab}
 			<div class="settings-inline-actions">
 				<div class="inline-message error-text" role="alert">{t().drawDefaultsSaveFailed}</div>
@@ -119,6 +138,7 @@
 				{/if}
 			</div>
 		{/if}
+		{#if tab === 'image'}<ImageProvenanceSettings />{:else if tab === 'batch_text'}<BatchRetrySettings />{/if}
 	</div>
 {/each}
 
@@ -127,9 +147,10 @@
 <div class="popover-group" data-setting="auto_title">
 	<div class="popover-group-label">{t().workTitleLabel}</div>
 	<div class="db-test-result">{t().autoTitleHint}</div>
-	<div class="db-backup-grid">
-		<label data-draw-option="auto_title"><span>{t().autoTitleLabel}</span><select value={autoTitleSettings.enabled ? 'on' : 'off'} onchange={(event) => autoTitleSettings.setEnabled(event.currentTarget.value === 'on')}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
-	</div>
+	<label class="setting-toggle" data-draw-option="auto_title">
+		<input type="checkbox" checked={autoTitleSettings.enabled} onchange={(event) => autoTitleSettings.setEnabled(event.currentTarget.checked)} />
+		<span>{t().autoTitleLabel}</span>
+	</label>
 </div>
 
 {#if pickerTab}

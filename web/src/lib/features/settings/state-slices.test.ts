@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { resolveSettingsTab } from './settings-pages';
 
 const read = (path: string): string => {
 	try { return readFileSync(new URL(path, import.meta.url), 'utf8'); }
@@ -45,7 +46,7 @@ test('T-1001/T-1003: each Settings responsibility has one focused owner', () => 
 test('I-245: limits is a persisted content tab through the existing guarded path', () => {
 	const navigation = read('./navigation-state.svelte.ts');
 
-	assert.match(navigation, /function isSettingsContentTab[\s\S]*tab === 'limits'/);
+	assert.deepEqual(resolveSettingsTab('limits'), { tab: 'limits' });
 	assert.match(navigation, /function selectSettingsTab[\s\S]*updateUserSettingsTab\(tab\)/);
-	assert.match(navigation, /function openSettings[\s\S]*isSettingsContentTab\(saved\)[\s\S]*canAccessSettingsTab\(candidate\)/);
+	assert.match(navigation, /function openSettings[\s\S]*resolveSettingsTab\([\s\S]*settings_tab\)[\s\S]*canAccessSettingsTab\(asked\.tab\)/);
 });

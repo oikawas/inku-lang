@@ -41,15 +41,19 @@ test('the focused view receives three status slices and named capabilities', () 
 });
 
 test('server-runtime-specific styles move without globalizing shared primitives', () => {
-	for (const selector of ['.server-path-row', '.server-path-input-row', '.info-dot', '.info-tooltip']) {
+	for (const selector of ['.server-path-row', '.server-path-input-row', '.info-row']) {
 		assert.match(VIEW, new RegExp(selector.replace('.', '\\.') + '\\s*\\{'), selector);
 		assert.doesNotMatch(MODAL, new RegExp(selector.replace('.', '\\.') + '\\s*\\{'), selector);
 	}
 	for (const shared of ['.popover-group', '.settings-readonly-grid', '.inline-message']) {
-		assert.match(VIEW, new RegExp(shared.replace('.', '\\.') + '\\s*\\{'), shared);
+		// One copy: a second one here won or lost by the order the sheets happened to load in.
+		assert.doesNotMatch(VIEW, new RegExp('^\\t\\' + shared + '\\s*\\{', 'm'), shared);
 		assert.match(SHARED_STYLES, new RegExp(shared.replace('.', '\\.') + '\\s*\\{'), shared);
 	}
 	assert.match(VIEW, /\.settings-readonly-grid \.nowrap-label/);
+	// Every further explanation is the one mark the keyboard reaches, outside the label it explains.
+	assert.equal((VIEW.match(/<InfoMark text=/g) ?? []).length, 7);
+	for (const label of VIEW.match(/<label[\s\S]*?<\/label>/g) ?? []) assert.doesNotMatch(label, /InfoMark|NumberStepper/);
 	assert.doesNotMatch(MODAL, /\.settings-readonly-grid \.nowrap-label/);
 	assert.equal((VIEW.match(/:global\(/g) ?? []).length, 0);
 	assert.doesNotMatch(VIEW, /^[\t ]*(?:\/\/|\/\*|\*|<!--).*[぀-ヿ㐀-鿿]/m);

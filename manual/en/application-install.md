@@ -186,7 +186,7 @@ systemctl status inku-server.service --no-pager
 1. Open `http://<server>:5173/`.
 2. Sign in as the bootstrap admin.
 3. Open `Models` under `Connections and administration` in Settings and check provider connections, API keys, and models visible to members.
-4. Create users and groups in `User management`.
+4. Create users and groups in `Users`.
 5. Choose the drawing model for both stages in `LLM` on the separate `Model selection` screen.
 6. Paint short Japanese and English descriptions and verify automatic language detection, history saving, and SVG/PNG export.
 
@@ -220,7 +220,7 @@ Check in the Web UI:
 - Choose a save location in `Export`, then export SVG, PNG, contact sheets, and animation. The location remains only in the browser that chose it; without one, exports use the browser default download location.
 - As an administrator, switch Settings between `Standard` and `Detailed`, then open and save `Limits` and `Other (server)` in Detailed mode
 - Review backup status in `DB settings` and retention settings in `Log retention`
-- Change text size in `Display and operation` and confirm that it takes effect immediately
+- Change text size in `Display` and confirm that it takes effect immediately
 
 ## 13. Upgrade Procedure
 

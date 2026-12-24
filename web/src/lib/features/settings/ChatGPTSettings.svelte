@@ -55,7 +55,6 @@
 </script>
 
 <section class="chatgpt-connection" aria-busy={connection.busy}>
-	<p>{t().chatgptPlanNotice}</p>
 	{#if connection.state?.local_helper}<p>{t().chatgptLocalHelperHint}</p>{/if}
 	{#if view?.status}<p role="status">{t().chatgptStatus(view.status)}</p>{/if}
 	{#if view?.label}<p><strong>{view.label}</strong></p>{/if}

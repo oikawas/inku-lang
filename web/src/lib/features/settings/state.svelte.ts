@@ -146,6 +146,7 @@ export function createSettingsController<TActor extends SettingsActor>(
 		get mode() { return navigation.mode; },
 		get tab() { return navigation.tab; },
 		get detail() { return navigation.detail; },
+		get exportSection() { return navigation.exportSection; },
 		get status() { return serverAdministration.status; },
 		get statusError() { return serverAdministration.statusError; },
 		get statusLoading() { return serverAdministration.statusLoading; },

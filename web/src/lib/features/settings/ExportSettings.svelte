@@ -3,16 +3,22 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { downloadFolderSettings } from '$lib/features/export/download-folder.svelte';
 	import { exportSettings } from '$lib/features/export/settings.svelte';
+	import NumberStepper from '$lib/components/NumberStepper.svelte';
+	import ClipboardExportSettings from './ClipboardExportSettings.svelte';
 	import AnimationExportFields from '$lib/features/export/AnimationExportFields.svelte';
 	import { isAutoPngDescription, type ExportTemplate } from '$lib/exportTemplates';
 	import type { AnimationExportSettings } from '$lib/animationExport';
 	import type { CardExportSettings } from '$lib/cardExport';
+	import { untrack } from 'svelte';
+	import type { ExportSection } from './settings-pages';
 	import './export-settings.css';
 
-	type ExportSection = 'destination' | 'png' | 'animation' | 'card' | 'watermark';
+	const PNG_HEIGHT_MIN = 64;
+	const PNG_HEIGHT_MAX = 12000;
 	type TemplateDraft = Pick<ExportTemplate, 'name' | 'description' | 'y_px'>;
 
 	type Props = {
+		initialSection?: ExportSection;
 		pngAlphaWhite: boolean;
 		exportTemplates: ExportTemplate[];
 		exportTemplateStatus: string | null;
@@ -26,13 +32,14 @@
 	};
 
 	let {
+		initialSection = 'destination',
 		pngAlphaWhite = $bindable(), exportTemplates, exportTemplateStatus,
 		animationExportSettings = $bindable(), cardExportSettings = $bindable(),
 		onChooseDownloadFolder, onClearDownloadFolder, onAddExportTemplate,
 		onUpdateExportTemplate, onRemoveExportTemplate
 	}: Props = $props();
 
-	let activeSection = $state<ExportSection>('destination');
+	let activeSection = $state<ExportSection>(untrack(() => initialSection));
 	let animationMode = $state<'layer' | 'transition'>('layer');
 	let templateDrafts = $state<Record<string, Partial<TemplateDraft>>>({});
 	let templatesSaving = $state(false);
@@ -64,7 +71,7 @@
 	function templateValidation(template: ExportTemplate): string | null {
 		const draft = draftFor(template);
 		if (!draft.name.trim()) return t().settingsExportTemplateNameRequired;
-		if (!Number.isInteger(draft.y_px) || draft.y_px < 64 || draft.y_px > 12000) {
+		if (!Number.isInteger(draft.y_px) || draft.y_px < PNG_HEIGHT_MIN || draft.y_px > PNG_HEIGHT_MAX) {
 			return t().settingsExportTemplateHeightRange;
 		}
 		return null;
@@ -96,12 +103,13 @@
 	}
 </script>
 
-			<nav class="export-section-tabs" aria-label={t().settingsExportLabel}>
+			<nav class="export-section-tabs" aria-label={t().settingsTabExport}>
 				<button type="button" aria-pressed={activeSection === 'destination'} class:active={activeSection === 'destination'} onclick={() => (activeSection = 'destination')}>{t().settingsExportNavDestination}</button>
 				<button type="button" aria-pressed={activeSection === 'png'} class:active={activeSection === 'png'} onclick={() => (activeSection = 'png')}>{t().settingsExportNavPng}</button>
 				<button type="button" aria-pressed={activeSection === 'animation'} class:active={activeSection === 'animation'} onclick={() => (activeSection = 'animation')}>{t().settingsExportNavAnimation}</button>
 				<button type="button" aria-pressed={activeSection === 'card'} class:active={activeSection === 'card'} onclick={() => (activeSection = 'card')}>{t().settingsExportNavCard}</button>
 				<button type="button" aria-pressed={activeSection === 'watermark'} class:active={activeSection === 'watermark'} onclick={() => (activeSection = 'watermark')}>{t().settingsExportNavWatermark}</button>
+				<button type="button" aria-pressed={activeSection === 'clipboard'} class:active={activeSection === 'clipboard'} onclick={() => (activeSection = 'clipboard')}>{t().settingsTabClipboard}</button>
 			</nav>
 
 			{#if activeSection === 'destination'}
@@ -170,18 +178,16 @@
 									oninput={(e) => updateTemplateDraft(template, { description: (e.currentTarget as HTMLInputElement).value })}
 								/>
 								</label>
-								<label><span class="export-template-caption">{t().settingsExportTemplateHeight}</span>
-								<input
+								<div class="export-template-cell"><span class="export-template-caption">{t().settingsExportTemplateHeight}</span>
+								<NumberStepper
 									disabled={templatesSaving}
 									value={draft.y_px}
-									type="number"
-									min="64"
-									max="12000"
-									step="1"
-									aria-label={t().settingsExportTemplateHeight}
-									oninput={(e) => updateTemplateDraft(template, { y_px: Number((e.currentTarget as HTMLInputElement).value) })}
+									min={PNG_HEIGHT_MIN}
+									max={PNG_HEIGHT_MAX}
+									label={t().settingsExportTemplateHeight}
+									onChange={(value) => updateTemplateDraft(template, { y_px: value })}
 								/>
-								</label>
+								</div>
 								<div class="export-template-actions">
 									{#if templateIsDirty(template)}
 										<button class="ghost-btn primary-inline has-icon" disabled={Boolean(validation) || templatesSaving} onclick={() => void saveTemplate(template)}><InkuIcon name="btn-save" />{t().settingsExportTemplateSave}</button>
@@ -315,4 +321,7 @@
 					/>
 				</label>
 			</div>
+			{/if}
+			{#if activeSection === 'clipboard'}
+				<ClipboardExportSettings />
 			{/if}

@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { settingsTabShown, visibleSettingsGroups } from './features/settings/settings-pages.ts';
 import { ADMIN_ONLY_SETTINGS_TABS, canAccessSettingsTab } from './permissionGroups.ts';
 import {
 	DETAILED_ONLY_SETTINGS_TABS,
@@ -45,7 +46,7 @@ const SETTINGS = read('./features/settings/navigation-state.svelte.ts');
  */
 const STANDARD_HIDES = ['plugins', 'server_misc', 'limits', 'unread'];
 
-/** Every tab the settings bar can carry, in the order it draws them. */
+/** Every tab the settings bar can carry. */
 const ALL_TABS = [
 	'models',
 	'plugins',
@@ -56,7 +57,11 @@ const ALL_TABS = [
 	'limits',
 	'unread',
 	'export',
-	'misc'
+	'misc',
+	'museum',
+	'draw_defaults',
+	'demo',
+	'chatgpt'
 ];
 
 /**
@@ -110,13 +115,13 @@ test('T-47  the detailed mode hides none of them', () => {
 // ------------------------------------------------------------------- T-48
 
 test('T-48  the Settings owner asks both permission and detail gates with personal plan availability', () => {
-	assert.match(SETTINGS, /from '\$lib\/settingsDetail'/);
 	// Personal plan availability reaches the permission gate. The detail gate
 	// still composes with it, so showing more tabs cannot grant administration.
-	assert.match(
-		SETTINGS,
-		/canAccessSettingsTabFor\(tab, currentUser, deps\.chatgptAvailable\?\.\(\) === true\) && settingsTabShownAtDetail\(tab, settingsDetail\)/
-	);
+	assert.match(SETTINGS, /settingsTabShown\(tab, deps\.currentUser\(\), deps\.chatgptAvailable\?\.\(\) === true, settingsDetail\)/);
+	const member = { id: 'member-1', permission_groups: ['users' as const] };
+	assert.equal(settingsTabShown('models', member, true, 'standard'), true);
+	assert.equal(settingsTabShown('models', member, false, 'detailed'), false);
+	assert.equal(settingsTabShown('server_misc', member, true, 'detailed'), false);
 	assert.equal(canAccessSettingsTab('server_misc', { permission_groups: ['users'] }), false);
 	assert.equal(canAccessSettingsTab('server_misc', { id: 'member-1', permission_groups: ['users'] }, true), false);
 });
@@ -124,24 +129,22 @@ test('T-48  the Settings owner asks both permission and detail gates with person
 // ------------------------------------------------------------------- T-49
 
 test('T-49  the bar hides exactly the tabs the guard refuses', () => {
-	// A name can be asked twice: the extensions category is shown when either of
-	// its two tabs is, and each button then asks for its own.
-	const guarded = [...new Set([...BAR.matchAll(/showsTab\('([a-z_]+)'\)/g)].map((match) => match[1]))];
-	// Both directions again, this time between the bar and the list: a fifth
-	// button wrapped in the guard, or one of the four left unwrapped, fails.
-	assert.deepEqual([...guarded].sort(), [...DETAILED_ONLY_SETTINGS_TABS].sort());
-	assert.deepEqual([...guarded].sort(), [...STANDARD_HIDES].sort());
-	for (const tab of guarded) {
-		assert.match(BAR, new RegExp(`showsTab\\('${tab}'\\)\\}\\s*\\n\\s*<button[^>]*settingsTab === '${tab}'`));
+	const admin = { id: 'admin-1', permission_groups: ['admins' as const] };
+	const bar = (detail: 'standard' | 'detailed') => visibleSettingsGroups(admin, true, detail).flatMap((group) => group.pages.map((page) => page.tab as string));
+	// Both directions again, this time between the bar and the list.
+	assert.deepEqual(bar('detailed').sort(), [...ALL_TABS].sort());
+	assert.deepEqual(bar('detailed').filter((tab) => !bar('standard').includes(tab)).sort(), [...STANDARD_HIDES].sort());
+	for (const detail of ['standard', 'detailed'] as const) for (const tab of ALL_TABS) {
+		assert.equal(bar(detail).includes(tab), settingsTabShown(tab, admin, true, detail), `${tab} / ${detail}`);
 	}
 });
 
 test('T-49  and it asks that question from the same module the page does', () => {
 	// Not a copy of the four names: a bar with its own list would drift the
 	// first time the list changed, and both ends would still be green.
-	assert.match(MODAL, /from '\$lib\/settingsDetail'/);
-	assert.match(MODAL, /settingsTabShownAtDetail\(tab, settingsDetail\)/);
-	assert.doesNotMatch(BAR, /'server_misc', 'limits'/);
+	assert.match(MODAL, /const groups = \$derived\(visibleSettingsGroups\(currentUser, chatgptAvailable, settingsDetail\)\);/);
+	assert.match(BAR, /\{#each groups as group[\s\S]*\{#each group\.pages as page/);
+	assert.doesNotMatch(BAR, /'(?:server_misc|limits|plugins|unread)'/);
 });
 
 // ------------------------------------------------------------------- T-50

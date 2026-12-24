@@ -40,7 +40,7 @@
 		height: min(760px, 88vh);
 	}
 	.settings-feature-root .settings-workspace {
-		display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 0; flex: 1;
+		display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 0; flex: 1;
 	}
 	.settings-feature-root .settings-category-nav {
 		overflow-y: auto; padding: 18px 12px; border-right: 1px solid var(--border); background: var(--bg);
@@ -54,8 +54,6 @@
 		color: var(--fg3); font-size: var(--ui-font-size-11); font-weight: 600; letter-spacing: .08em;
 	}
 	.settings-feature-root .settings-category-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
-	/* A category whose one tab carries its name shows only the rule, not the name twice. */
-	.settings-feature-root .settings-category.untitled::before { content: ''; height: 1px; margin: 0 2px 6px; background: var(--border); }
 	.settings-feature-root .settings-category button {
 		width: calc(100% - 10px); margin-left: 10px; min-height: 38px; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--r); background: transparent;
 		color: var(--fg2); cursor: pointer; font-family: inherit; font-size: var(--ui-font-size-14); line-height: 1.4; text-align: left;
@@ -118,8 +116,7 @@
 		.settings-feature-root .settings-category-nav { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--border); }
 		.settings-feature-root .settings-category { min-width: max-content; }
 		.settings-feature-root .settings-category + .settings-category { margin-top: 0; }
-		.settings-feature-root .settings-category-label,
-		.settings-feature-root .settings-category.untitled::before { display: none; }
+		.settings-feature-root .settings-category-label { display: none; }
 		.settings-feature-root .settings-category { display: flex; }
 		.settings-feature-root .settings-category button { width: auto; margin-left: 0; white-space: nowrap; }
 		.settings-feature-root .settings-page-heading { padding: 16px; }
@@ -132,8 +129,6 @@
 		padding: 18px;
 		background: var(--panel);
 	}
-	.settings-feature-root .generation-label { display: flex; align-items: center; gap: 5px; }
-	.settings-feature-root .settings-info-mark { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border: 1px solid var(--border2); border-radius: 50%; color: var(--fg3); font-size: var(--ui-font-size-9); font-weight: 600; text-transform: none; letter-spacing: 0; }
 	.settings-feature-root .popover-group-label {
 		font-size: var(--ui-font-size-14); color: var(--fg); line-height: 1.5;
 		font-weight: 600; margin-bottom: 12px;
@@ -192,9 +187,9 @@
 		gap: 14px;
 		margin-top: 14px;
 	}
-	.settings-feature-root .db-backup-grid label { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: var(--ui-font-size-13); }
-	.settings-feature-root .db-backup-grid label > input,
-	.settings-feature-root .db-backup-grid label > select { width: 100%; }
+	.settings-feature-root .db-backup-grid > label { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: var(--ui-font-size-13); }
+	.settings-feature-root .db-backup-grid > label > input,
+	.settings-feature-root .db-backup-grid > label > select { width: 100%; }
 	.settings-feature-root .download-folder-row {
 		display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 		font-size: var(--btn-sm-font-size);
@@ -236,4 +231,25 @@
 		color: var(--fg2);
 		cursor: pointer;
 		min-height: 32px;
+	}
+	/* The words above a control stand 8px from it. A pane that spaces its own
+	   children (.export-pane) keeps the same 8px by its gap. */
+	.settings-feature-root .popover-group:not(.export-pane) > :is(.db-test-result, .export-scope-note) + * { margin-top: 8px; }
+	.settings-feature-root .popover-group:not(.export-pane) > :is(.settings-field, .db-backup-grid, .settings-readonly-grid) + * { margin-top: 10px; }
+	/* One named control: its name, the control, and a note under it. The name
+	   and the control are not one <label>, since a stepper and a set of choices
+	   hold several controls. */
+	.settings-feature-root .settings-field {
+		display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0;
+		color: var(--fg); font-size: var(--ui-font-size-13);
+	}
+	.settings-feature-root .settings-field > .settings-radio-set { margin: 0; gap: 0 24px; }
+	/* A part of a box that has its own title. */
+	.settings-feature-root .settings-subgroup { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+	/* Notes under a description share the description's colour
+	   (.db-test-result, --fg2), one step smaller. */
+	.settings-feature-root .export-scope-note {
+		color: var(--fg2);
+		font-size: var(--ui-font-size-12);
+		line-height: 1.45;
 	}

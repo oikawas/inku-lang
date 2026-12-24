@@ -83,7 +83,7 @@ paintとbatchは同じ旗を受け取ります（画像から描く旗と `--ful
 
 | 旗 | 内容 |
 |---|---|
-| `--defaults {none,web}` | `none`（既定）は書いた旗だけを送ります。`web` は設定の「描くときのデフォルト」（入力タブごと。paintは `describe`、batchは `batch_text`、`--image` は `image`）を `GET /api/auth/me` で読み、**書かなかった旗だけ**を埋めます。埋めるのは `route`・`composition`・`sketch`・`kotei`・`placement`・`wild`・色カタログ（idとmode）・`canvas_aspect`・モデル（保存したCLIのモデルより優先）です。書いた旗は常に勝ちます。`--route stages` なら `--placement`・`--composition`・`--kotei` は埋めず、親（`--parent`）があれば `--kotei` を埋めません。`draw_defaults` を返さない旧Serverは、黙って `none` にせず断って止めます。`--input-mode ddl` とは併用できません |
+| `--defaults {none,web}` | `none`（既定）は書いた旗だけを送ります。`web` は設定の「描画デフォルト」（入力タブごと。paintは `describe`、batchは `batch_text`、`--image` は `image`）を `GET /api/auth/me` で読み、**書かなかった旗だけ**を埋めます。埋めるのは `route`・`composition`・`sketch`・`kotei`・`placement`・`wild`・色カタログ（idとmode）・`canvas_aspect`・モデル（保存したCLIのモデルより優先）です。書いた旗は常に勝ちます。`--route stages` なら `--placement`・`--composition`・`--kotei` は埋めず、親（`--parent`）があれば `--kotei` を埋めません。`draw_defaults` を返さない旧Serverは、黙って `none` にせず断って止めます。`--input-mode ddl` とは併用できません |
 | `--like WORK_ID` | `--defaults` と同じ埋め方で、保存済み作品に記録された選択を使います（Webで作品を開くときと同じ）。`POST /api/auth/me/draw-options/for-tab` が返す値に従い、`wild` と `kotei` は作品の記録でなくタブの既定になります。`--defaults web` とは併用できません。記録は `history show WORK_ID --part draw-options` で読めます |
 
 ### 入力と出力

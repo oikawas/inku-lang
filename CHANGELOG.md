@@ -27,6 +27,13 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On the Android work page, long-press a thing in the picture to hold it and move it with your finger. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things. **Keep this** then saves the result as one new work in the same series, without an LLM. **Cancel** or the phone's back returns to the saved picture. The original does not change. The new work can be refined by its colors and touch only.
 
+- The Web settings now have fourteen pages in four groups: Viewing, Making, Connections and administration, and Extensions and details. Your settings keep their values.
+  - **Batch retry** moved to **Drawing defaults** under **Batch: descriptions**, and the source-note choices of the old image page to the same page under **Picture**. **File saving** is now **Export**, with **Clipboard** as its sixth tab. If the page you last had open has moved, its new place opens.
+  - Each page is titled with its name in the list. Settings kept only in this browser say so beside them.
+  - Choices and checkboxes are saved when you choose them. The output folder under **Other (server)** is no longer saved by leaving the field; it is saved once, when you press **Save**.
+  - On/off settings are checkboxes and numbers have − and + buttons. The "i" notes open from the keyboard, even with tooltips hidden.
+  - Opening **Unread words** no longer sends a save that the server refuses.
+
 - Added shared core rules for choosing color and touch options on phones and linking words in a description to sections of the instructions.
 
 - On Mac, iPhone and iPad, Change the layout now keeps the work’s own color catalog and any color arrangement changed on it. It used to draw with the catalog chosen for the next drawing.

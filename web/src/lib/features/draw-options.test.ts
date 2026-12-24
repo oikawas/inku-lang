@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { settingsPageOf } from './settings/settings-pages.ts';
 import { ja } from '../i18n/ja.ts';
 import { en } from '../i18n/en.ts';
 import { DRAW_OPTIONS, TEXT_ONLY_OPTIONS, catalogFallbackNote, catalogFallbackRecord, copyDrawOptions, drawOptionRows, stripCatalogMode, type DrawOptions, type RecordedDrawOptions } from './draw-options.ts';
@@ -28,7 +29,8 @@ for (const key of coreKeys) {
 	test(`${key} is shown on the strip, set in Settings, reset by New and adopted through the core`, () => {
 		const rows = drawOptionRows(record, ja);
 		assert.notEqual(rows.find((row) => row.key === key)?.text, ja.drawOptionsUnavailable);
-		assert.ok(settings.includes(`data-draw-option="${key}"`));
+		// The four on/off choices are one list of ticks.
+		assert.ok(settings.includes(`data-draw-option="${key}"`) || new RegExp(`const switches = [^;]*\\['${key}',`).test(settings));
 		assert.deepEqual(copyDrawOptions(sample)[key as keyof DrawOptions], sample[key as keyof DrawOptions]);
 	});
 }
@@ -92,25 +94,27 @@ test('the old browser stroke-limit default is only removed, never saved', () => 
 test('settings expose a separate page and use the existing model picker', () => {
 	const modal = readFileSync(new URL('../components/SettingsModal.svelte', import.meta.url), 'utf8');
 	const nav = readFileSync(new URL('./settings/navigation-state.svelte.ts', import.meta.url), 'utf8');
-	assert.match(modal, /onSelectSettingsTab\('draw_defaults'\)/);
+	assert.deepEqual(settingsPageOf('draw_defaults'), { tab: 'draw_defaults', icon: 'btn-change', headingIcon: 'btn-change', name: 'settingsNavDrawDefaults', hint: 'drawDefaultsHint' });
 	assert.match(modal, /settingsTab === 'draw_defaults'[^]*<DrawDefaultsSettings/);
-	assert.match(modal, /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle, hint: strings\.drawDefaultsHint \}/);
 	assert.match(nav, /BROWSER_ONLY_SETTINGS_TABS[^]*'draw_defaults'/);
 	assert.match(settings, /<ModelSelectionSettings/);
 	assert.match(modal, /<DrawDefaultsSettings[^>]*providerGroups=\{drawingProviderGroups\}/);
 	assert.match(page, /drawingProviderGroups=\{availableModelCatalog\}/);
-	assert.doesNotMatch(settings, /<input/);
-	assert.match(settings, /\{#if !image\}[^]*data-draw-option="route"[^]*data-draw-option="wild"[^]*\{\/if\}/);
+	// Ticks and pairs of choices only: nothing on the page is typed, so nothing waits for a Save.
+	assert.deepEqual([...new Set([...settings.matchAll(/<input type="(\w+)"/g)].map((match) => match[1]))].sort(), ['checkbox', 'radio']);
+	assert.equal((settings.match(/<input/g) ?? []).length, (settings.match(/<input type="(?:checkbox|radio)"/g) ?? []).length);
+	assert.match(settings, /\{#if !image\}[^]*data-draw-option="route"[^]*data-draw-option="placement"[^]*\{#each switches[^]*\{\/if\}/);
 	assert.match(settings, /<option value="auto">\{t\(\)\.colorCatalogAuto\}<\/option>/);
 });
 
 test('drawing defaults explain autosave and offer retry only for a failed save', () => {
-	assert.equal(settings.match(/drawDefaultsAutoSaveHint\b/g)?.length, 1);
-	assert.match(settings, /class="db-test-result">\{t\(\)\.drawDefaultsAutoSaveHint\}<\/div>\s*\{#each tabs/);
+	// Said once, under the page's title.
+	assert.match(ja.drawDefaultsHint, /変えるとすぐ保存し/);
+	assert.match(en.drawDefaultsHint, /saved right away/);
 	assert.match(settings, /pendingTab = tab;\s*message = null;/);
 	assert.match(settings, /try \{ await onSave\(copyDrawDefaults\(draft\)\); \}\s*catch \{\s*if \(pendingTab === null\) message = \{ tab: savingTab, kind: 'save' \};/);
 	assert.equal(settings.match(/kind: 'model' \}/g)?.length, 2);
-	assert.match(settings, /class="db-backup-grid"[^]*\n\t\t<\/div>\s*\{#if message\?\.tab === tab\}[^]*role="alert"[^]*drawDefaultsSaveFailed[^]*\{#if message.kind === 'save'\}\s*<button[^>]*onclick=\{\(\) => void save\(tab\)\}[^>]*><InkuIcon name="btn-save" \/>\{t\(\)\.drawDefaultsSaveRetry\}/);
+	assert.match(settings, /class="draw-defaults-fields" onchange=\{\(\) => void save\(tab\)\}[^]*\n\t\t<\/div>\s*\{#if message\?\.tab === tab\}[^]*role="alert"[^]*drawDefaultsSaveFailed[^]*\{#if message.kind === 'save'\}\s*<button[^>]*onclick=\{\(\) => void save\(tab\)\}[^>]*><InkuIcon name="btn-save" \/>\{t\(\)\.drawDefaultsSaveRetry\}/);
 	assert.equal(settings.match(/drawDefaultsSaveFailed\b/g)?.length, 1);
 	assert.equal(settings.match(/drawDefaultsSaveRetry\b/g)?.length, 1);
 	assert.doesNotMatch(settings, /drawDefaultsSaved\b/);

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
+	import './export-settings.css';
 	import NumberStepper from '$lib/components/NumberStepper.svelte';
 	import type { SettingsStatus } from './state.svelte';
 	import type { DbBackupEntry } from './server-administration.svelte';
@@ -134,9 +135,11 @@
 <div class="database-administration-settings">
 	<div class="popover-group">
 		<div class="popover-group-label">{t().settingsDbMaintenance}</div>
-		<label for="execution-retention">{t().settingsDbRetention}</label>
-		<input id="execution-retention" type="text" inputmode="numeric" bind:value={retention} disabled={!isAdmin || maintenanceBusy} />
-		<div class="db-backup-hint">{t().settingsDbRetentionHint}</div>
+		<div class="settings-field">
+			<label for="execution-retention">{t().settingsDbRetention}</label>
+			<input id="execution-retention" class="retention-days" type="text" inputmode="numeric" bind:value={retention} disabled={!isAdmin || maintenanceBusy} />
+			<div class="export-scope-note">{t().settingsDbRetentionHint}</div>
+		</div>
 		<div class="settings-inline-actions">
 			<button class="ghost-btn has-icon" onclick={askSaveRetention} disabled={!isAdmin || maintenanceBusy}><InkuIcon name="btn-save" />{t().settingsDbRetentionSave}</button>
 			<button class="ghost-btn" onclick={askVacuum} disabled={!isAdmin || maintenanceBusy}>{t().settingsDbVacuum}</button>
@@ -172,7 +175,7 @@
 				<div class="inline-message">{t().settingsDbBackupUnsupported}</div>
 			{/if}
 			<div class="db-backup-grid">
-				<div class="db-backup-field">
+				<div class="settings-field">
 					<span>{t().settingsDbBackupInterval}</span>
 					<NumberStepper
 						label={t().settingsDbBackupInterval}
@@ -183,7 +186,7 @@
 						onChange={(value) => saveDbBackupSettings({ intervalDays: value })}
 					/>
 				</div>
-				<div class="db-backup-field">
+				<div class="settings-field">
 					<span>{t().settingsDbBackupMaxGenerations}</span>
 					<NumberStepper
 						label={t().settingsDbBackupMaxGenerations}
@@ -194,7 +197,7 @@
 						onChange={(value) => saveDbBackupSettings({ maxGenerations: value })}
 					/>
 				</div>
-				<div class="db-backup-field db-backup-time">
+				<div class="settings-field db-backup-time">
 					<span>{t().settingsDbBackupTime}</span>
 					<div class="db-backup-time-fields">
 						<NumberStepper
@@ -218,11 +221,14 @@
 					</div>
 				</div>
 			</div>
-			<div class="db-backup-hint">{t().settingsDbBackupTimeHint}</div>
-			<label><input type="checkbox" checked={status.db_backup.cleanup_unlinked_drafts} disabled={!isAdmin || !status.db_backup.supported} onchange={(event) => saveDbBackupSettings({ cleanup: event.currentTarget.checked })} /> {t().settingsDbCleanupEnabled}</label>
+			<div class="export-scope-note">{t().settingsDbBackupTimeHint}</div>
+			<label class="setting-toggle"><input type="checkbox" checked={status.db_backup.cleanup_unlinked_drafts} disabled={!isAdmin || !status.db_backup.supported} onchange={(event) => saveDbBackupSettings({ cleanup: event.currentTarget.checked })} /><span>{t().settingsDbCleanupEnabled}</span></label>
+			<div class="settings-field">
+			<span>{t().settingsDbCleanupGrace}</span>
 			<NumberStepper label={t().settingsDbCleanupGrace} min={1} max={365} value={status.db_backup.cleanup_grace_days} disabled={!isAdmin || !status.db_backup.supported} onChange={(value) => saveDbBackupSettings({ graceDays: value })} />
+			</div>
 			{#if status.db_backup.last_cleanup}
-				<div class="db-backup-hint">{t().settingsDbCleanupResult(formatTimestamp(status.db_backup.last_cleanup.at), status.db_backup.last_cleanup.deleted, status.db_backup.last_cleanup.kept, status.db_backup.last_cleanup.backup, status.db_backup.last_cleanup.skipped)}</div>
+				<div class="export-scope-note">{t().settingsDbCleanupResult(formatTimestamp(status.db_backup.last_cleanup.at), status.db_backup.last_cleanup.deleted, status.db_backup.last_cleanup.kept, status.db_backup.last_cleanup.backup, status.db_backup.last_cleanup.skipped)}</div>
 			{/if}
 			<div class="settings-readonly-grid compact">
 				<span>{t().settingsDbBackupLastAuto}</span><strong>{formatTimestamp(status.db_backup.last_auto_backup_at)}</strong>
@@ -262,7 +268,7 @@
 						</tbody>
 					</table>
 				</div>
-				<div class="db-backup-hint">
+				<div class="export-scope-note">
 					{t().settingsDbBackupListTotal(status.db_backup.backups_total_count, formatBytes(status.db_backup.backups_total_size_bytes))}
 					{#if status.db_backup.backups_total_count > status.db_backup.backups.length}
 						{t().settingsDbBackupListTruncated(status.db_backup.backups.length)}
@@ -283,70 +289,20 @@
 </div>
 
 <style>
+	.retention-days { width: 136px; padding: 5px 7px; border: 1px solid var(--border2); border-radius: var(--r); background: var(--panel); color: var(--fg); font: inherit; font-size: var(--ui-font-size-12); }
 	.database-administration-settings {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 18px;
 	}
-	.popover-group {
-		border: 1px solid var(--border);
-		border-radius: var(--r);
-		padding: 12px;
-		background: var(--panel);
-	}
-	.popover-group-label {
-		font-size: var(--ui-font-size-10); color: var(--fg3); text-transform: uppercase; letter-spacing: 0.08em;
-		font-weight: 500; margin-bottom: 7px;
-	}
-	.inline-message {
-		padding: 7px 9px;
-		border: 1px solid var(--border);
-		border-radius: var(--r);
-		background: var(--panel);
-		color: var(--fg2);
-		font-size: var(--ui-font-size-12);
-	}
-	.db-test-result { color: var(--fg2); font-size: var(--ui-font-size-12); }
-	.settings-readonly-grid {
-		display: grid;
-		grid-template-columns: max-content minmax(0, 1fr);
-		gap: 7px 12px;
-		align-items: baseline;
-		margin-bottom: 9px;
-		font-size: var(--ui-font-size-12);
-	}
-	.settings-readonly-grid span { color: var(--fg3); }
-	.settings-readonly-grid strong { color: var(--fg); font-weight: 500; min-width: 0; word-break: break-word; }
-	.settings-readonly-grid code {
-		min-width: 0;
-		padding: 2px 4px;
-		border-radius: var(--r);
-		background: var(--bg);
-		color: var(--fg2);
-		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: var(--ui-font-size-11);
-		word-break: break-all;
-	}
-	.settings-readonly-grid.compact {
-		margin-top: 10px;
-		margin-bottom: 0;
-	}
-	.db-backup-grid {
+	.database-administration-settings .db-backup-grid {
 		display: grid;
 		/* The time takes two number fields, so it claims two of these tracks. */
 		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-		gap: 10px;
-		margin-top: 10px;
+		gap: 14px;
+		margin-bottom: 8px;
 	}
-	.db-backup-field {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		color: var(--fg3);
-		font-size: var(--ui-font-size-12);
-		font-weight: 500;
-	}
-	.db-backup-time { grid-column: span 2; }
+	.database-administration-settings .db-backup-time { grid-column: span 2; }
 	.db-backup-time-fields {
 		display: flex;
 		align-items: center;
@@ -361,12 +317,6 @@
 		letter-spacing: 0;
 		text-transform: none;
 	}
-	.db-backup-hint {
-		margin-top: 6px;
-		color: var(--fg3);
-		font-size: var(--ui-font-size-10);
-		line-height: 1.5;
-	}
 	.db-backup-list-label {
 		margin-top: 14px;
 	}
@@ -378,6 +328,7 @@
 		border-radius: var(--r);
 		background: var(--bg);
 	}
+	.db-backup-list-wrap + .export-scope-note { margin-top: 6px; }
 	.db-backup-list {
 		width: 100%;
 		min-width: 460px;
@@ -409,16 +360,8 @@
 	.db-backup-actions { display: flex; gap: 6px; }
 	.db-backup-actions .ghost-btn { min-height: 26px; padding: 2px 10px; }
 	.db-backup-actions .danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 48%, var(--border2)); }
-	.settings-inline-actions { display: flex; align-items: center; gap: 10px; }
-	.primary-inline {
-		border-color: var(--accent);
-		background: var(--accent-light);
-		color: var(--accent);
-	}
 	@media (max-width: 560px) {
-		.db-backup-time { grid-column: auto; }
+		.database-administration-settings .db-backup-time { grid-column: auto; }
 		.db-backup-time-fields { flex-wrap: wrap; }
-		.settings-readonly-grid { grid-template-columns: 1fr; gap: 3px; }
-		.settings-readonly-grid strong, .settings-readonly-grid code { margin-bottom: 7px; }
 	}
 </style>

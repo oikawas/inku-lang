@@ -225,7 +225,8 @@ const allowed = [];
 // (`webCopy("…")`), so Web need not name them itself.
 const READ_BY_MACOS = new Set([
 	'chatgptRefreshModels', 'compositionFormDescriptions', 'compositionFormNames',
-	'ddlUnknownNameUnregistered', 'settingsPluginDrawnHint', 'settingsRenderLimitsTitle', 'tooltipInputLang',
+	'ddlUnknownNameUnregistered', 'drawDefaultsTitle', 'settingsCategoryDisplayOperation', 'settingsMakingHint',
+	'settingsPluginDrawnHint', 'settingsRenderLimitsTitle', 'settingsTabFileSaving', 'tooltipInputLang',
 ]);
 {
 	const product = walk(SRC)

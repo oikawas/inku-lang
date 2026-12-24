@@ -8,10 +8,13 @@
 		placement?: TooltipPlacement;
 		wide?: boolean;
 		disabled?: boolean;
+		/** The words are the whole of the control: a press keeps them open, and
+		 * turning the tooltips off leaves them. */
+		explains?: boolean;
 		children: import('svelte').Snippet;
 	};
 
-	let { text, placement = 'top', wide = false, disabled = false, children }: Props = $props();
+	let { text, placement = 'top', wide = false, disabled = false, explains = false, children }: Props = $props();
 
 	let wrapEl: HTMLSpanElement | undefined = $state();
 	let bubbleEl: HTMLSpanElement | undefined = $state();
@@ -19,7 +22,7 @@
 
 	$effect(() => {
 		if (!wrapEl || !bubbleEl) return;
-		const made = tooltipLayer(wrapEl, bubbleEl, { placement: () => placement, enabled: () => !disabled });
+		const made = tooltipLayer(wrapEl, bubbleEl, { placement: () => placement, enabled: () => !disabled, pressKeeps: () => explains });
 		layer = made;
 		return made.destroy;
 	});
@@ -38,7 +41,7 @@
 
 <span class="tooltip-wrap" bind:this={wrapEl}>
 	{@render children()}
-	<span bind:this={bubbleEl} class="tooltip-bubble" class:wide popover="manual" role="tooltip">{text}</span>
+	<span bind:this={bubbleEl} class="tooltip-bubble" class:wide class:explains popover="manual" role="tooltip">{text}</span>
 </span>
 
 <style>
@@ -80,6 +83,8 @@
 		white-space: pre-line;
 	}
 	.tooltip-bubble:popover-open { animation: tooltip-in 0.12s ease; }
+	/* Against the page's rule for html[data-tooltips='off']. */
+	.tooltip-bubble.explains:popover-open { display: block !important; }
 	@keyframes tooltip-in { from { opacity: 0; } }
 
 	/* The arrow stands on the edge facing the control, at the control's middle. */

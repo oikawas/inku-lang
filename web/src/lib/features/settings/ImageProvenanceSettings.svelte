@@ -12,9 +12,10 @@
 	}
 </script>
 
-<div class="popover-group export-pane">
-	<div class="popover-group-label">{t().imageProvenanceLabel}</div>
+<div class="settings-subgroup export-pane" data-setting="image_provenance">
+	<div class="settings-radio-title">{t().imageProvenanceLabel}</div>
 	<div class="db-test-result">{t().settingsImageProvenanceDescription}</div>
+	<div class="export-scope-note">{t().settingsExportBrowserScope}</div>
 	<label class="setting-toggle">
 		<input type="checkbox" checked={imageProvenanceSettings.options.includeFileName} onchange={(event) => setIncludeFileName(event.currentTarget.checked)} />
 		<span>{t().settingsImageProvenanceFileName}</span>

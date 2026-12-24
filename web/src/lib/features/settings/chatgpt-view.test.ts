@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { compile, parse } from 'svelte/compiler';
 import { render } from 'svelte/server';
+import { SETTINGS_GROUPS } from './settings-pages';
 
 test('ChatGPT has its own category and never includes the appearance settings body', async () => {
 	const source = readFileSync(new URL('../../components/SettingsModal.svelte', import.meta.url), 'utf8');
@@ -26,7 +27,7 @@ test('ChatGPT has its own category and never includes the appearance settings bo
 	for (const node of components.filter((n) => n.start >= start && n.end <= end).sort((a, b) => b.start - a.start)) {
 		fragment = fragment.slice(0, node.start - start) + `<span data-view="${node.name}"></span>` + fragment.slice(node.end - start);
 	}
-	const harness = `<script lang="ts">let { settingsTab } = $props(); const reaches = () => true; const appearanceSection = 'display'; const exportSection = 'files';</script>${fragment}`;
+	const harness = `<script lang="ts">let { settingsTab } = $props(); const reaches = () => true;</script>${fragment}`;
 	const code = compile(harness, { generate: 'server', filename: 'settings-body.svelte' }).js.code
 		.replace(/(['"])svelte\/internal\/server\1/g, JSON.stringify(import.meta.resolve('svelte/internal/server')));
 	const component = (await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))).default;
@@ -36,7 +37,7 @@ test('ChatGPT has its own category and never includes the appearance settings bo
 	const appearance = render(component, { props: { settingsTab: 'misc' } }).body;
 	assert.match(appearance, /data-view="AppearanceSettings"/);
 	assert.doesNotMatch(appearance, /data-view="ChatGPTSettings"/);
-	const category = source.slice(source.indexOf("{#if reaches('chatgpt')}"), source.indexOf("{/if}", source.indexOf("{#if reaches('chatgpt')}")));
-	// Its one tab carries the category name, so the category shows only its rule.
-	assert.match(category, /<section class="settings-category untitled">/);
+	// Its page is in the connections group, right before the models it brings.
+	const connections = SETTINGS_GROUPS.find((group) => group.label === 'settingsCategoryAdministration')!;
+	assert.deepEqual(connections.pages.slice(0, 2).map((page) => page.tab), ['chatgpt', 'models']);
 });

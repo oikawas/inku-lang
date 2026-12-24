@@ -7,7 +7,7 @@
 ChatGPT のプランで描くには、セットアップの「[ChatGPT で描くときは .env に足す](#setup-3)」の 2 行を足して起動しておく。サインインは、Web の inku を開いたこの PC のブラウザで行う。
 
 1. 左のレールの{{ui:web:settingsButton}}を押す。
-2. 設定の左の並びで{{ui:web:settingsNavChatgpt}}を押し、{{ui:web:chatgptSignIn}}を押す。
+2. 設定の左の並びの{{ui:web:settingsCategoryAdministration}}にある{{ui:web:settingsNavChatgpt}}を押し、{{ui:web:chatgptSignIn}}を押す。
 3. ブラウザの新しいタブに ChatGPT のサインインの画面が開く。サインインして、利用に同意する。
 4. {{ui:"ChatGPTの認証が完了しました"}}と出たら、そのタブを閉じて inku のタブへ戻る。{{ui:"接続済み"}}と出れば、接続は済んでいる。
 5. {{ui:web:chatgptOpenModelSettings}}を押し、一覧の{{ui:web:chatgptPlanLabel}}を選ぶ。

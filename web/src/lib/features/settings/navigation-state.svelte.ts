@@ -1,12 +1,13 @@
+import { defaultSettingsTab as defaultSettingsTabFor } from '$lib/permissionGroups';
+import { normalizeSettingsDetail, type SettingsDetailLevel } from '$lib/settingsDetail';
 import {
-	canAccessSettingsTab as canAccessSettingsTabFor,
-	defaultSettingsTab as defaultSettingsTabFor
-} from '$lib/permissionGroups';
-import {
-	normalizeSettingsDetail,
-	settingsTabShownAtDetail,
-	type SettingsDetailLevel
-} from '$lib/settingsDetail';
+	resolveSettingsTab,
+	settingsPageOf,
+	settingsTabShown,
+	type ExportSection,
+	type MovedSettingsTab,
+	type SettingsTab
+} from './settings-pages';
 import type { ApiFetch } from '$lib/transport/api-fetch';
 
 // The detail level is a preference for this browser screen, not member data;
@@ -14,28 +15,12 @@ import type { ApiFetch } from '$lib/transport/api-fetch';
 const SETTINGS_DETAIL_KEY = 'inku-settings-detail';
 
 export type SettingsMode = 'model' | 'settings';
-export type SettingsTab =
-	| 'connection'
-	| 'models'
-	| 'chatgpt'
-	| 'db'
-	| 'plugins'
-	| 'users'
-	| 'unread'
-	| 'export'
-	| 'image'
-	| 'museum'
-	| 'draw_defaults'
-	| 'demo'
-	| 'misc'
-	| 'server_misc'
-	| 'logs'
-	| 'limits';
+export type { SettingsTab };
 
 // Tabs the Server keeps no name for: they are browser-only pages, so opening
 // one is not written back as the account's remembered tab (the Server would
 // refuse the name with 400).
-const BROWSER_ONLY_SETTINGS_TABS: readonly SettingsTab[] = ['image', 'draw_defaults', 'museum'];
+const BROWSER_ONLY_SETTINGS_TABS: readonly SettingsTab[] = ['draw_defaults', 'museum', 'unread'];
 
 export type SettingsActor = {
 	id?: string;
@@ -62,18 +47,16 @@ export type SettingsNavigation = {
 	readonly mode: SettingsMode;
 	readonly tab: SettingsTab;
 	readonly detail: SettingsDetailLevel;
+	/** The tab the Export page opens on. */
+	readonly exportSection: ExportSection;
 	restoreDetail: () => void;
 	setDetail: (detail: SettingsDetailLevel) => void;
-	openSettings: (tab?: SettingsTab | null) => void;
+	openSettings: (tab?: SettingsTab | MovedSettingsTab | null) => void;
 	openModelSelection: () => void;
 	finishModelSelection: () => void;
 	close: () => void;
 	selectTab: (tab: SettingsTab) => void;
 };
-
-function isSettingsContentTab(tab: string | null | undefined): tab is Exclude<SettingsTab, 'connection'> {
-	return tab === 'museum' || tab === 'chatgpt' || tab === 'models' || tab === 'db' || tab === 'plugins' || tab === 'users' || tab === 'unread' || tab === 'export' || tab === 'image' || tab === 'draw_defaults' || tab === 'demo' || tab === 'misc' || tab === 'server_misc' || tab === 'logs' || tab === 'limits';
-}
 
 export function createSettingsNavigation<TActor extends SettingsActor>(
 	deps: NavigationDeps<TActor>
@@ -82,11 +65,9 @@ export function createSettingsNavigation<TActor extends SettingsActor>(
 	let settingsMode = $state<SettingsMode>('settings');
 	let settingsTab = $state<SettingsTab>('connection');
 	let settingsDetail = $state<SettingsDetailLevel>('standard');
-	// Both gates must pass: membership controls authority, while detail controls
-	// which authorized tabs the reader asked the dialog to show.
+	let exportSection = $state<ExportSection>('destination');
 	function canAccessSettingsTab(tab: SettingsTab): boolean {
-		const currentUser = deps.currentUser();
-		return canAccessSettingsTabFor(tab, currentUser, deps.chatgptAvailable?.() === true) && settingsTabShownAtDetail(tab, settingsDetail);
+		return settingsTabShown(tab, deps.currentUser(), deps.chatgptAvailable?.() === true, settingsDetail);
 	}
 
 	function defaultSettingsTab(): SettingsTab {
@@ -98,7 +79,7 @@ export function createSettingsNavigation<TActor extends SettingsActor>(
 
 	async function updateUserSettingsTab(tab: SettingsTab): Promise<void> {
 		const currentUser = deps.currentUser();
-		if (!currentUser || !isSettingsContentTab(tab) || BROWSER_ONLY_SETTINGS_TABS.includes(tab)) return;
+		if (!currentUser || !settingsPageOf(tab) || BROWSER_ONLY_SETTINGS_TABS.includes(tab)) return;
 		const token = deps.beginSettingsUpdate();
 		try {
 			const response = await deps.apiFetch('/api/auth/me/settings', {
@@ -119,6 +100,7 @@ export function createSettingsNavigation<TActor extends SettingsActor>(
 	function selectSettingsTab(tab: SettingsTab): void {
 		if (!canAccessSettingsTab(tab)) return;
 		settingsTab = tab;
+		exportSection = 'destination';
 		void updateUserSettingsTab(tab);
 		deps.loadTab(tab);
 	}
@@ -134,12 +116,14 @@ export function createSettingsNavigation<TActor extends SettingsActor>(
 		settingsDetail = normalizeSettingsDetail(localStorage.getItem(SETTINGS_DETAIL_KEY));
 	}
 
-	function openSettings(tab: SettingsTab | null = null): void {
+	function openSettings(tab: SettingsTab | MovedSettingsTab | null = null): void {
 		settingsMode = 'settings';
-		const saved = deps.currentUser()?.settings_tab;
-		const candidate = tab ?? (isSettingsContentTab(saved) ? saved : defaultSettingsTab());
-		const nextTab = canAccessSettingsTab(candidate) ? candidate : defaultSettingsTab();
+		// A page that is now a part of another opens the page that holds it.
+		const asked = resolveSettingsTab(tab ?? deps.currentUser()?.settings_tab);
+		const reached = asked && canAccessSettingsTab(asked.tab) ? asked : null;
+		const nextTab = reached?.tab ?? defaultSettingsTab();
 		settingsTab = nextTab;
+		exportSection = reached?.exportSection ?? 'destination';
 		settingsOpen = true;
 		deps.loadTab(nextTab);
 	}
@@ -165,6 +149,7 @@ export function createSettingsNavigation<TActor extends SettingsActor>(
 		get mode() { return settingsMode; },
 		get tab() { return settingsTab; },
 		get detail() { return settingsDetail; },
+		get exportSection() { return exportSection; },
 		restoreDetail,
 		setDetail: setSettingsDetail,
 		openSettings,

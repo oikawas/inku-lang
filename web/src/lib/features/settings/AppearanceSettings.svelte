@@ -2,7 +2,6 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { getMascot, setMascot } from '$lib/mascot.svelte';
 	import NumberStepper from '$lib/components/NumberStepper.svelte';
-	import { batchSettings, BATCH_RETRY_MAX, BATCH_RETRY_MIN } from '$lib/features/batch/settings.svelte';
 	import { captionSettings } from '$lib/features/canvas/caption-settings.svelte';
 	import { generationInfoSettings } from '$lib/features/canvas/generation-info-settings.svelte';
 	import { scoreJsonSettings } from '$lib/features/canvas/score-json-settings.svelte';
@@ -17,7 +16,6 @@
 	import './appearance-settings.css';
 
 	type Props = {
-		section?: 'display' | 'making';
 		uiMode: UiMode;
 		uiCustom: UiCustomVisibility;
 		uiModeSaving: boolean;
@@ -31,7 +29,6 @@
 	};
 
 	let {
-		section = 'display',
 		uiMode, uiCustom, uiModeSaving, uiModeSaveError,
 		historyStripFields, historyStripFieldsSaving, historyStripFieldsSaveError,
 		onToggleHistoryStripField,
@@ -50,22 +47,6 @@
 	}
 </script>
 
-			{#if section === 'making'}
-			<div class="popover-group">
-				<div class="popover-group-label">{t().settingsBatchRetryLabel}</div>
-				<div class="db-test-result">{t().settingsBatchRetryDescription}</div>
-				<div class="batch-retry-field">
-					<span>{t().settingsBatchRetryCount}</span>
-					<NumberStepper
-						label={t().settingsBatchRetryCount}
-						min={BATCH_RETRY_MIN}
-						max={BATCH_RETRY_MAX}
-						value={batchSettings.maxRetries}
-						onChange={(value) => batchSettings.setMaxRetries(value)}
-					/>
-				</div>
-			</div>
-			{:else}
 			<div class="popover-group text-size-settings">
 				<div class="popover-group-label">{t().settingsTextSizeLabel}</div>
 				<div id="text-size-description" class="db-test-result">{t().settingsTextSizeDescription}</div>
@@ -205,6 +186,7 @@
 			<div class="popover-group">
 				<div class="popover-group-label">{t().scoreJsonLimitLabel}</div>
 				<div class="db-test-result">{t().scoreJsonLimitDescription}</div>
+				<div class="export-scope-note">{t().settingsExportBrowserScope}</div>
 				<NumberStepper
 					label={t().scoreJsonLimitLabel}
 					min={SCORE_JSON_LINE_LIMIT_MIN}
@@ -216,6 +198,7 @@
 			</div>
 			<div class="popover-group">
 				<div class="popover-group-label">{t().settingsMascotLabel}</div>
+				<div class="export-scope-note">{t().settingsExportBrowserScope}</div>
 				<div class="settings-radio-set">
 					<label class="setting-toggle">
 						<input
@@ -239,4 +222,3 @@
 					</label>
 				</div>
 			</div>
-			{/if}

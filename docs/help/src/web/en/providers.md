@@ -7,7 +7,7 @@ To paint, set up one LLM connection: either your ChatGPT plan or an API key.
 To paint with your ChatGPT plan, add the two lines of "[To paint with ChatGPT, add to .env](#setup-3)" in the setup and start inku. Sign in with the browser on this PC, where you opened inku on the Web.
 
 1. Press {{ui:web:settingsButton}} in the rail on the left.
-2. In the list on the left of the settings, press {{ui:web:settingsNavChatgpt}}, then press {{ui:web:chatgptSignIn}}.
+2. In the list on the left of the settings, under {{ui:web:settingsCategoryAdministration}}, press {{ui:web:settingsNavChatgpt}}, then press {{ui:web:chatgptSignIn}}.
 3. ChatGPT's sign-in opens in a new browser tab. Sign in and agree to the use.
 4. When {{ui:"ChatGPT authorization completed"}} appears, close that tab and return to the inku tab. Once it says {{ui:"Connected"}}, the connection is done.
 5. Press {{ui:web:chatgptOpenModelSettings}} and choose {{ui:web:chatgptPlanLabel}} in the list.

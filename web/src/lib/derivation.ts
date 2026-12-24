@@ -51,8 +51,8 @@ const JA: Record<string, string> = {
 
 const EN: Record<string, string> = {
 	touch_change: 'Touch',
-	layout_change: 'Layout',
-	catalog_change: 'Color',
+	layout_change: 'Placement',
+	catalog_change: 'Color catalog',
 	color_arrangement_change: 'Color arrangement',
 	ground_change: 'Ground',
 	tool_change: 'Touches',

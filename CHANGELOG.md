@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Signing out now also stops, on the server, the drawings running under that login. They used to go on, and could use the LLM and save works. Drawings running under your logins in other browsers or on other devices go on. As before, drawings that use Sign in with ChatGPT stop whichever login started them.
 
+- On the Web, the lineage labels Layout and Color are now **Placement** and **Color catalog**, as in the Refine menu. When the search field in the history strip is narrow, it says “Search” instead of cutting its hint short.
+
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.

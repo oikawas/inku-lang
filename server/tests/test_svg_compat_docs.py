@@ -14,10 +14,9 @@ def test_t327_user_facing_compat_copy_names_the_portable_subset_without_overclai
     spec_ja = (ROOT / "SPEC.ja.md").read_text(encoding="utf-8")
     spec_en = (ROOT / "SPEC.md").read_text(encoding="utf-8")
 
-    assert "定義済みportable subset" in ja
-    assert "defined portable subset" in en
-    assert "filter-free flat vector fallback" in ja
-    assert "filter-free flat vector fallback" in en
+    # The Web says it in plain words: no filters, flat shapes, and what is given up for that.
+    assert "フィルターを使わない平らな図形だけにし、多くのソフトで開けるようにする。一部の表現は簡単になることがある。" in ja
+    assert "as flat vector shapes without filters, so that most software can open it. Some effects may be simplified." in en
     assert "filter-free flat vector fallback" in cli
     assert "filter-free flat vector fallback" in " ".join(cli_readme.split())
     assert "定義済みportable subset" in spec_ja

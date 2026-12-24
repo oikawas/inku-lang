@@ -256,6 +256,8 @@ The instructions box on the Describe tab also lets you edit the whole text direc
 
 `Discard edits` in the box and `Instruction editor` asks for confirmation. Press `Discard` to return to the saved instructions the target work was drawn from. Opening the editor from the box still returns to that work's instructions, rather than the box's draft. The box returns its draft; the editor returns only its own text and leaves the box's draft unchanged. Returning never draws. The button is disabled when the text matches, while read-only or while drawing, and is absent from `New instructions`. Cancel leaves the text unchanged. After discarding, ⌘Z (Ctrl+Z) in that editor restores the text from before the discard.
 
+If you changed the description, the instructions box or an image's source note and then open another work or press `New`, you are asked whether to discard your changes. `Keep writing` leaves the work and your text as they were. Closing the `Change the description` window asks in the same way. Closing the instruction editor also offers `Save a draft and close`.
+
 There are two entrances to the instruction dialog. Both use the same dialog and editor. The text shows line numbers, syntax color, line and character counts. The dialog does not offer the painting model or `Lift the stroke limit`. The painting model comes from the next work's conditions on the left (the current input tab), so choose it there before opening the dialog. Editing the instructions of a work draws with `Lift the stroke limit` as recorded on that work (off when nothing is recorded); `New instructions` uses the value in the next work's conditions. While painting, the text, Saijiki, condition changes and close control are unavailable. A failed or stopped painting keeps the text.
 
 | Action | Contents |
@@ -297,11 +299,11 @@ Call a word in braces, such as `{green leaves}`. While editing, the shared core 
 
 A work whose instructions (DDL) were edited follows its DDL, not its description. Drawing it again from the description would lose the edits, so **its description is held**.
 
-- The Describe tab heading shows `Held (DDL edited)` and the description cannot be changed. In place of `Paint`, `Start a new work from this description` appears: it draws the description as it stands as a new work (this work stays as it is, and the description can be changed in the new work).
+- The Describe tab heading shows `Held (instructions edited)` and the description cannot be changed. In place of `Paint`, `Paint again from this description` appears: it uses the description as it stands and paints a child of the displayed work, without carrying the instruction edits over. This work stays as it is, and the description can be changed in the new work. A work without a description says so and points to `New`.
 - In the work's edit menu, `Change the description`, `Redraw with or without sketch from life` and `Change the model` are shown but not offered, with the reason.
 - A child made by layout or color (or by touch, before it was removed) carries the DDL and is held as well. A child made by reading the description again is not.
 - A work painted from an image (§15) also follows its DDL, not a description, and is held in the same way.
-- The history strip shows a lock mark, and a lineage card shows `Held (DDL edited)`.
+- The history strip shows a lock mark, and a lineage card shows `Held (instructions edited)`.
 
 ### Check placement phrases
 
@@ -326,6 +328,8 @@ Turn on **Show placements** to see crosses for points, frames for ranges and lin
 | Canvas | The aspect ratio |
 
 The drawing model is used for every stage that writes the instructions and for completion. Models measured separately for writing the instructions and for completion are ordered by the lower of the two ratings. The model for Vision, which reads images, is chosen separately. The Image tab (§15) paints with this Vision model.
+
+In the color catalog window, pressing the selected catalog again or `Done` confirms it. The × and a press outside cancel and restore the choice from before the window opened. In the model window, pressing the selected model again also confirms it.
 
 The color catalog list includes `From the description`. Choose it and the server reads each description and picks a catalog for every painting. When it cannot read the description, the painting uses `inku Default`. On the Image tab the same choice reads `Choose from image automatically`, and the model reads the image to choose the catalog. A work painted with `inku Default` because the automatic choice failed shows its color catalog in `Conditions of the displayed work` as `inku Default (auto failed, default)`, and the color catalog row of its generation info reads `inku Default — automatic selection from the description failed, so the default was used` (`inku Default — automatic selection from the image failed, so the default was used` for a work drawn from a picture). A work whose automatic choice picked `inku Default` does not show it.
 
@@ -357,7 +361,7 @@ Coordinates stay normalized to 0.0–1.0 whatever the canvas. **A mark's size is
 
 **Drawn on a paper of another ratio than its declaration, the app asks before drawing**: from `Draw` in the DDL tab, from an instruction edit, and from a new DDL. `Fit it in` places the composition, keeping its ratio, in a frame in the middle of the paper, and the ground and background fill the margins; marks reaching out of the frame are drawn to the paper's edges. `Draw to this paper` spreads it to the paper's ratio as before. Cancelling draws nothing. An older work without a declaration is taken to have the ratio of the paper it was drawn on, and a work with no such record is not asked about. A work fitted without an edit is drawn from its saved Score in the frame and kept in the lineage as a `Fit` child.
 
-The conditions of the displayed work and the conditions for the next work are separate. `Conditions of the displayed work` (above the canvas, on the row of the Work and Lineage tabs) records how the work on screen was painted, in the top-to-bottom order of the next work's conditions on the left: canvas, model, color catalog, drawing, sketch, `Composition, laws and colors` (one item) and stroke limit, then size and creation time. The lineage generation stands under the heading. A condition the work did not record (a work from before that record) reads `N/A`. A work whose automatic color catalog choice failed shows its catalog as `inku Default (auto failed, default)`. A work drawn from a picture shows no drawing, sketch or composition row. The Android app has the same strip above the canvas from 2026-12-07 (the work's first row keeps only the star, the hash, 2D/3D and full screen; the drawing route is on the strip). While a drawing runs, the strip keeps showing the previous work whose picture stays on the canvas, and switches to the new work when it is done. Right after, until the new work's lineage generation is read, the lineage reads `…`.
+The conditions of the displayed work and the conditions for the next work are separate. `Conditions of the displayed work` (above the canvas, on the row of the Work and Lineage tabs) records how the work on screen was painted, in the top-to-bottom order of the next work's conditions on the left: canvas, model, color catalog, drawing, sketch, `Composition, laws and colors` (one item) and stroke limit, then size and creation time. Each value reads by itself, such as `No sketch from life`, `With composition` or `Stroke limit` (`No stroke limit` means it was lifted). The lineage generation stands under the heading. A condition the work did not record (a work from before that record) reads `N/A`. A work whose automatic color catalog choice failed shows its catalog as `inku Default (auto failed, default)`. A work drawn from a picture shows no drawing, sketch or composition row. The Android app has the same strip above the canvas from 2026-12-07 (the work's first row keeps only the star, the hash, 2D/3D and full screen; the drawing route is on the strip). While a drawing runs, the strip keeps showing the previous work whose picture stays on the canvas, and switches to the new work when it is done. Right after, until the new work's lineage generation is read, the lineage reads `…`.
 
 `Conditions for the next work` controls what comes next. Opening a work copies its record into the conditions of the tab it opens in (Describe or Image). An on/off choice the work did not record (sketch, composition, stroke limit) becomes off; any other (drawing, color catalog, canvas, model) becomes that tab's default. Opening a work while a description batch runs leaves the batch's conditions alone.
 
@@ -371,7 +375,7 @@ The 3D view opens in `Solids`. In the viewer's `View` option, `Glass` shows each
 
 ### 7.2 Listen to the Onpu
 
-On the Web, choose “Onpu (looping WAV)” in a saved work's export menu to save one turn. The 48 kHz, 24-bit stereo file carries a loop marker. Changing works cancels the export.
+On the Web, choose “Onpu (looping WAV)” under “More” in a saved work's export menu to save one turn. The 48 kHz, 24-bit stereo file carries a loop marker. Changing works cancels the export.
 
 `Listen` at the lower right of the work plays a sound (the Onpu) made from a saved work. The picture does not change.
 
@@ -408,7 +412,7 @@ The third choice of `What to change` is `Thesis` (2026-11-14). `Write the thesis
 
 Below the target on the left, the current work's form, main law and thesis appear as `Now`. Each of the seven forms has a small figure. On the option cards of `Change the composition and laws` and `Change the model`, chips for the option's form and main law appear beside its number, with its thesis (up to two lines) below. A chip that differs from the target's changes color, and hovering it names the target's value. Hovering a card shows the full thesis, the reason and the instructions. An option that fell back without a composition shows a `No composition` chip.
 
-In every refinement, pressing an option sets the target and the option side by side at the same size. Under the option are its catalog or model name and, in the refinements that read the description again, the chips, thesis and reason. Press it again, or `Back to all options`, to return to the grid.
+In every refinement, pressing an option sets the target and the option side by side at the same size. Under the option are its catalog or model name and, in the refinements that read the description again, the chips, thesis and reason. While they are side by side, `Pick this option` selects it; a picked option reads `Picked` and a saved one `Saved`. The arrow buttons or the left and right arrow keys move to the next option. Press it again, or `Back to all options`, to return to the grid.
 
 In Lineage, the `Derived by` row of a work's `Details` names both forms for a child whose form was changed, as in `Composition and laws (Form: Bands → Grid)`, and both laws for a child whose main law was changed, as in `Composition and laws (Main law: Golden section → Progression)`. In the generation info, a form or main law the author chose is followed by `(chosen by the author)`.
 
@@ -603,7 +607,7 @@ Choose `Export work pack` from the shared `Export` menu to save the displayed wo
 
 Choose **Import work pack** in the Web Library header. Select the file, review the counts of works, skipped works and refinement records and the first few titles, then choose **Import**. Wait for any drawing to finish before importing. The imported works can use the refinement records included in the pack. An imported work can also be redrawn, and the redraw is saved as its child.
 
-Open `Export` at the bottom of the Work tab, check that the target is `Displayed work`, then choose an SVG format or PNG size. When exporting from the Library or Lineage, check the selected count or path from the origin shown in the menu. The `?` by the menu's SVG heading opens the same explanation as the table below.
+Open `Export` at the bottom of the Work tab, and check that the target is `Displayed work`. Press `PNG` or `SVG` to open its sizes or formats in place, then choose one. The instructions, the onpu and the work pack are under `More`. After an export, the menu starts with `Same as last time: …`, which repeats that format in one press (this browser remembers it). When exporting from the Library or Lineage, check the selected count or path from the origin shown in the menu. The `?` by the menu's SVG heading opens the same explanation as the table below.
 
 Only a saved work is exported. A picture that is not saved (one drawn by the demo with saving off, for instance) is saved first, then exported. In the simple UI the `Export` button exports the `Share card` alone, directly.
 
@@ -617,7 +621,7 @@ Only a saved work is exported. A picture that is not saved (one drawn by the dem
 
 `Editable`, `Compat`, and `Live` are drawn again from the Score, and **a redraw uses the performance that was saved** (both the render seed and the composition seed the saved work carries). **The only difference from the stored SVG is how far the drawing engine has moved on** -- inku keeps no past version, so a redraw after the engine advances is never byte-identical.
 
-`DDL (with plugin definitions)` in `Export` (shown when one work is the target) saves the work's DDL, with the definitions and notes selected by its saved locks, as `inku.ddl-export.v2` JSON (`inku-ddl.json`), for carrying it to another environment (the same form as the CLI's `ddl-export`).
+`DDL (with plugin definitions)` under `More` in `Export` (shown when one work is the target) saves the work's DDL, with the definitions and notes selected by its saved locks, as `inku.ddl-export.v2` JSON (`inku-ddl.json`), for carrying it to another environment (the same form as the CLI's `ddl-export`).
 
 Choose the download folder under `Settings` → `Export` → `File saving` → `Save location` → `Choose folder`. This requires a supporting browser and a page opened over HTTPS or on localhost. On HTTP at a LAN IP address, the button is hidden and the page says “This browser cannot choose a folder. Exports go to the browser default.” To set up HTTPS, see [Server Configuration §11](server-configuration.md#11-reverse-proxy-and-cookies). The browser's default folder is also used when you have not chosen a folder or writing is denied. Each browser or device needs its own folder choice.
 

@@ -244,8 +244,10 @@ export class PipelineController {
 			await this.api.command(active, { tag: 'cancel' });
 			return;
 		}
-		this.requestOrdinal += 1;
+		const ordinal = ++this.requestOrdinal;
 		const next = await this.api.command(active, { tag: 'cancel' });
+		// A work was opened, or opened again, before the answer: it stays shown.
+		if (ordinal !== this.requestOrdinal) return;
 		this.legacyHistoryId = null;
 		this.setView(next);
 	}

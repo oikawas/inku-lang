@@ -28,6 +28,7 @@ import { canvasRatioLabel, canvasRatioOfAspect, sameCanvasRatio, type CanvasRati
 import { readDeclaredCanvasRatio } from '$lib/canvas-ratio-api';
 import { instructionLangOf, resolveInstructionLang } from '$lib/instructionLang';
 import type { HistoryItem } from '$lib/historyManagerState.svelte';
+import { projectHistoryCurrentWork } from '$lib/features/history/current-work';
 import type { ReplayComparison } from '$lib/features/history/replay';
 import type { SessionState } from '$lib/features/session/state.svelte';
 import { BatchState } from '$lib/features/batch/state.svelte';
@@ -898,17 +899,38 @@ export function createWorkState(deps: WorkStateDeps) {
 	let runPicture: PaintResult | null = null;
 
 	/** A run lets go of the opened work while its picture stays. Called before
-	 *  that; the answer is called when the run ends. If no other picture came, the
-	 *  work is opened again, or leaves the canvas if it went to the trash meanwhile. */
-	function keepPicturedWork(): () => void {
+	 *  that; the answer is called when the run ends, with how it ended. If no
+	 *  other picture came, the work is opened again, or leaves the canvas if it
+	 *  went to the trash meanwhile. `sent` keeps in the box the instructions the
+	 *  run was drawn from, as an edit of the work's; otherwise the box takes the
+	 *  work's saved ones, whatever the run wrote there.
+	 *  - stopped: nothing of the run stays, and the next drawing forks the work.
+	 *  - failed: the run stays shown, for its reason.
+	 *  - left: the run ended without a drawing and without an error (it waits for
+	 *    the author's answer, for one). The boxes are the run's, so the work is
+	 *    not opened over them. */
+	function keepPicturedWork(sent = false): (end: 'stopped' | 'failed' | 'left') => void {
 		const before = deps.workOnCanvas(), picture = runPicture = result;
-		return () => {
+		const written = ddl;
+		return (end) => {
 			runPicture = null;
 			if (displayedHistoryItem || !before || !result) return;
 			const now = deps.workOnCanvas();
 			if (now ? now.id !== before.id : result !== picture) return;
-			if (now && !now.trashed) displayedHistoryItem = now;
-			else dropDisplayedWork();
+			if (!now || now.trashed) { dropDisplayedWork(); return; }
+			if (end === 'left') return;
+			// First the work's own pipeline: it clears the stopped run's view.
+			if (end === 'stopped' && now.id) {
+				void selectHistoryAuthority(now.id, now.pipeline_variation_id).catch((cause) => console.warn('failed to select the reopened work', cause));
+			}
+			const saved = projectHistoryCurrentWork(now);
+			ddl = sent ? written : saved.ddl;
+			ddlGeneratedBaseline = saved.ddl;
+			unsavedDdl = null;
+			thinking = saved.thinking;
+			stage1UserPrompt = saved.sourceText;
+			showSavedWorkNumbers(saved.result);
+			displayedHistoryItem = now;
 		};
 	}
 
@@ -1184,9 +1206,10 @@ export function createWorkState(deps: WorkStateDeps) {
 			}
 		} finally {
 			if (submitAbortController === abortController) submitAbortController = null;
+			const stopped = submitStopRequested || abortController.signal.aborted;
 			submitStopRequested = false;
 			stopTimer(); loading = false; reloading = false; activeRunMode = null; stageLabel = '';
-			settlePicture();
+			settlePicture(stopped ? 'stopped' : 'left');
 		}
 	}
 
@@ -1264,7 +1287,8 @@ export function createWorkState(deps: WorkStateDeps) {
 			}
 		} finally {
 			stopTimer(); loading = false; reloading = false; activeRunMode = null; stageLabel = '';
-			settlePicture();
+			// The lines are works of their own, so the canvas goes back however it ended.
+			settlePicture('stopped');
 		}
 	}
 
@@ -1410,7 +1434,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		replayAbortController = abortController;
 		replayStopRequested = false;
 		reloading = true; reloadError = null;
-		const settlePicture = keepPicturedWork();
+		const settlePicture = keepPicturedWork(true);
+		let failed = false;
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		const replayInput = input;
@@ -1436,15 +1461,17 @@ export function createWorkState(deps: WorkStateDeps) {
 			}
 		} catch (e) {
 			if (!replayStopRequested && !abortController.signal.aborted) {
+				failed = true;
 				reloadError = e instanceof Error ? e.message : String(e);
 			}
 		} finally {
 			if (replayAbortController === abortController) replayAbortController = null;
+			const stopped = replayStopRequested || abortController.signal.aborted;
 			replayStopRequested = false;
 			stopTimer();
 			stageLabel = '';
 			reloading = false;
-			settlePicture();
+			settlePicture(stopped ? 'stopped' : failed ? 'failed' : 'left');
 		}
 	}
 

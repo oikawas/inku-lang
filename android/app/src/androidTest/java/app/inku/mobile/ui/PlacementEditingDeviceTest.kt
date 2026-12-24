@@ -65,7 +65,7 @@ class PlacementEditingDeviceTest {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 InkuViewModel(context.applicationContext as Application, repositoryOverride = repository) as T
         })[InkuViewModel::class.java]
-        ui.setContent { InkuApp(vm) }
+        ui.setContent { InkuApp(vm, legacy = true) }
         ui.waitForIdle()
         ui.runOnIdle { vm.selectHistory(item(3)) }
         selected(3)

@@ -156,10 +156,18 @@ class WordingLintTest {
             .toList()
     }
 
+    /** Every screen of `ui/phone/` (2026-12-24): a new page is scanned without being named here. */
+    private fun phoneScreens(): List<String> {
+        val root = sourceRoot()
+        val files = File(root, "ui/phone").walkTopDown().filter { it.extension == "kt" }.map { it.relativeTo(root).path }.toList()
+        assertTrue("the phone's screens were not found", files.size > 10)
+        return files
+    }
+
     /** T1: no wording is written into the sources any more. */
     @Test
     fun testNoJapaneseWordingIsLeftInTheScannedFiles() {
-        val found = SCANNED.flatMap { relative -> offenders(relative).map { "$relative: $it" } }
+        val found = (SCANNED + phoneScreens()).flatMap { relative -> offenders(relative).map { "$relative: $it" } }
         assertEquals("wording still written into the sources:\n" + found.joinToString("\n"), 0, found.size)
     }
 

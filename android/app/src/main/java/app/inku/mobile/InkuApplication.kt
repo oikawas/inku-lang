@@ -39,6 +39,8 @@ class InkuApplication : Application() {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val activityForeground = kotlinx.coroutines.flow.MutableStateFlow(false)
     internal val pendingWorkPackUri = kotlinx.coroutines.flow.MutableStateFlow<android.net.Uri?>(null)
+    /** The work a notification named ([MainActivity.EXTRA_WORK_ID]), until a screen opens it. */
+    internal val pendingWorkId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val chatGptPlan by lazy {
         app.inku.mobile.llm.ChatGptPlanManager(app.inku.mobile.llm.AndroidChatGptCredentialStore(this), applicationScope,
             foreground = activityForeground,

@@ -483,6 +483,10 @@ data class InkuUiState(
     val imageTabCatalogId: String = "default",
     val imageTabModelId: String = "",
     val imageTabLoading: Boolean = false,
+    /** A drawing or a refinement of the phone screens runs (`PhoneSession.begin`). */
+    val phoneRunning: Boolean = false,
+    /** The work the exhibit shows; its Onpu goes on while no other screen is told of the work. */
+    val phoneExhibitId: String? = null,
 ) {
     /**
      * Whether any operation is running.
@@ -494,7 +498,19 @@ data class InkuUiState(
      * DDL editor's draw; `refinementBusy` covers the lineage's refinement and
      * the model and language comparisons.
      */
-    val isRunning: Boolean get() = isDrawing || refinementBusy || replayBusy || replaySaving
+    val isRunning: Boolean get() = isDrawing || refinementBusy || replayBusy || replaySaving || phoneRunning
+}
+
+/** The state with the phone's run begun, or null while any operation runs. */
+internal fun InkuUiState.withPhoneRun(): InkuUiState? = if (isRunning) null else copy(phoneRunning = true)
+
+/** Whether the Onpu of [target] stops: the app left the front, a run began, or the work left the screen. */
+internal fun InkuUiState.stopsOnpu(target: String, foreground: Boolean): Boolean {
+    if (!foreground || isRunning) return true
+    if (phoneExhibitId == target) return false
+    val shown = if (canvasPresentationMode) presentationHistory ?: selectedHistory else selectedHistory
+    return refinementPreviewId != null || shown?.id != target || shown.trashed ||
+        (tab != AppTab.Compose && !canvasPresentationMode)
 }
 
 /**
@@ -820,6 +836,72 @@ class InkuViewModel @JvmOverloads constructor(
         emptyList(),
     )
 
+    /** What the phone screens ask of this model; everything else they own themselves. */
+    private val phoneHost = object : app.inku.mobile.ui.phone.PhoneHost {
+        override fun beginRun(): Boolean {
+            while (true) {
+                val current = localState.value
+                val next = current.withPhoneRun() ?: return false
+                if (localState.compareAndSet(current, next)) return true
+            }
+        }
+
+        override fun endRun() = localState.update { it.copy(phoneRunning = false) }
+
+        override fun showMessage(text: String) = localState.update { it.copy(message = text) }
+
+        override fun clearNotices() = localState.update {
+            it.copy(message = null, workNotice = null, homeNotice = null,
+                cameraCaptureState = if (it.cameraCaptureState is CameraCaptureState.Failed) CameraCaptureState.Idle else it.cameraCaptureState)
+        }
+
+        override fun takePhoto() {
+            phonePhotoWanted = true
+            requestCameraCaptureDirect()
+        }
+
+        override fun enterExhibit(workId: String) {
+            if (localState.value.isRunning) {
+                localState.update { it.copy(message = strings().tooltipCanvasListenDrawing) }
+                return
+            }
+            stopOnpuImmediately()
+            localState.update { it.copy(phoneExhibitId = workId, message = null) }
+            playOnpu(workId, announced = false)
+        }
+
+        override fun toggleExhibitSound() {
+            val current = localState.value
+            val workId = current.phoneExhibitId ?: return
+            when {
+                current.onpuPlaying -> onpuPlayer.fadeOut()
+                current.onpuPreparing -> stopOnpuImmediately()
+                current.isRunning -> localState.update { it.copy(message = strings().tooltipCanvasListenDrawing) }
+                else -> playOnpu(workId, announced = false)
+            }
+        }
+
+        override fun leaveExhibit() {
+            if (localState.value.phoneExhibitId == null) return
+            localState.update { it.copy(phoneExhibitId = null) }
+            stopOnpuImmediately()
+        }
+    }
+
+    /** The next picture of the system camera goes to [phone], not to the image tab. */
+    private var phonePhotoWanted = false
+
+    /** The phone screens' session: their pages, drawing, review and refinement. */
+    internal val phone = app.inku.mobile.ui.phone.PhoneSession(
+        scope = guardedScope,
+        repository = repository,
+        application = application,
+        ui = state,
+        works = historyItems,
+        trashed = trashedItems,
+        host = phoneHost,
+    )
+
     /** The model call the running drawing waits on; the running row shows it. */
     val providerAttempt: StateFlow<ProviderAttempt?> = repository.providerAttempt
     val runProgress = repository.runProgress
@@ -831,12 +913,7 @@ class InkuViewModel @JvmOverloads constructor(
                 combine(localState, applicationInstance.activityForeground) { state, foreground -> state to foreground }
                     .collect { (state, foreground) ->
                         val target = onpuWorkId ?: return@collect
-                        val shown = if (state.canvasPresentationMode) state.presentationHistory ?: state.selectedHistory else state.selectedHistory
-                        if (!foreground || state.isRunning ||
-                            state.refinementPreviewId != null || shown?.id != target || shown.trashed ||
-                            (state.tab != AppTab.Compose && !state.canvasPresentationMode)) {
-                            stopOnpuImmediately()
-                        }
+                        if (state.stopsOnpu(target, foreground)) stopOnpuImmediately()
                     }
             }
         }
@@ -855,10 +932,11 @@ class InkuViewModel @JvmOverloads constructor(
                     // presenting that as the drawing to resume closed the
                     // refinement under the run that was still going.
                     if (view != null && view.phaseTag != "cancelled" &&
-                        !promptEditedByUser && !localState.value.isDrawing &&
+                        !promptEditedByUser && !localState.value.isDrawing && !localState.value.phoneRunning &&
                         !localState.value.refinementOpen && !localState.value.refinementBusy
                     ) {
-                        presentPipelineView(view)
+                        // The band offers it; no screen moves.
+                        phone.review.present(view)
                     }
                 }
                 .onFailure { error -> localState.value = localState.value.copy(message = messageFor(error, strings(), strings().restoreDrawingFailed)) }
@@ -1516,6 +1594,11 @@ class InkuViewModel @JvmOverloads constructor(
         val imageDefaults = localState.value.drawDefaults.image
         val provenanceOptions = localState.value.imageProvenanceOptions
         val fileNameLabel = strings().imageProvenanceFileName
+        if (phonePhotoWanted) {
+            phonePhotoWanted = false
+            handPhotoToPhone(file, provenanceOptions, fileNameLabel)
+            return
+        }
         localState.value = localState.value.copy(
             tab = AppTab.Compose,
             composeMode = ComposeMode.Image,
@@ -1548,6 +1631,26 @@ class InkuViewModel @JvmOverloads constructor(
                 )
             } finally {
                 // Original photo is never retained for new captures.
+                cameraFiles.delete(file)
+            }
+        }
+    }
+
+    private fun handPhotoToPhone(file: java.io.File, options: ImageProvenanceOptions, fileNameLabel: String) {
+        guardedScope.launch {
+            try {
+                val photo = withContext(Dispatchers.IO) {
+                    app.inku.mobile.ui.phone.PhonePhoto(
+                        image = ImageDdlInputs.prepare(file),
+                        provenance = imageProvenanceOf(file, fileName = null, options = options, fileNameLabel = fileNameLabel),
+                    )
+                }
+                phone.drawing.draw(photo)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                localState.update { it.copy(message = strings().cameraDecodeFailed) }
+            } finally {
                 cameraFiles.delete(file)
             }
         }
@@ -1827,6 +1930,7 @@ class InkuViewModel @JvmOverloads constructor(
     fun closeSettings() {
         repository.chatGptPlan.cancelAuthorization()
         localState.value = localState.value.copy(tab = localState.value.settingsReturnTab, settingsPane = SettingsPane.Home)
+        phone.navigation.closeSettings()
     }
 
     fun openWorkActions(item: HistoryItemEntity) {
@@ -2672,14 +2776,18 @@ class InkuViewModel @JvmOverloads constructor(
             localState.update { it.copy(message = reason) }
             return
         }
-        val id = requireNotNull(work).id
+        playOnpu(requireNotNull(work).id, announced = true)
+    }
+
+    /** [announced]: the studio says on screen that the Onpu is prepared and playing; the exhibit shows it itself. */
+    private fun playOnpu(id: String, announced: Boolean) {
         onpuWorkId = id
-        localState.update { it.copy(onpuPreparing = true, message = strings().onpuPreparing) }
+        localState.update { it.copy(onpuPreparing = true, message = if (announced) strings().onpuPreparing else it.message) }
         onpuJob = viewModelScope.launch {
             try {
                 val bytes = withContext(Dispatchers.IO) { repository.onpuForWork(id) }
                 if (onpuWorkId != id) return@launch
-                localState.update { it.copy(onpuPreparing = false, onpuPlaying = true, message = strings().onpuPlaying) }
+                localState.update { it.copy(onpuPreparing = false, onpuPlaying = true, message = if (announced) strings().onpuPlaying else it.message) }
                 onpuPlayer.play(bytes)
             } catch (cancelled: CancellationException) {
                 throw cancelled

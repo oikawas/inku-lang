@@ -134,7 +134,7 @@ class ToolChangeDeviceTest {
             override fun <T : ViewModel> create(modelClass: Class<T>): T = InkuViewModel(application, repo) as T
         }
         vm = ViewModelProvider(createdStore, factory)[InkuViewModel::class.java]
-        ui.setContent { InkuApp(requireNotNull(vm)) }
+        ui.setContent { InkuApp(requireNotNull(vm), legacy = true) }
         ui.runOnIdle { requireNotNull(vm).openWorkActions(parent) }
         await { it.workActionsTarget?.id == parent.id }
         ui.onNodeWithTag(TOOL_CHANGE_ENTRY_TAG).performClick()

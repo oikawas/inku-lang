@@ -31,6 +31,10 @@ object NativePipelineBridge : SharedPipelineBinding {
     /** The core's saved-work grouping by description (`description_groups`), shared with Server, Web and Swift. */
     external fun descriptionGroups(inputBytes: ByteArray): ByteArray
     external override fun savedVariants(inputBytes: ByteArray): ByteArray
+    /** The frames of a work being put together (`line_animation`): `{"frames"}`, or `{"error", "message"}`. */
+    external fun lineAnimation(inputBytes: ByteArray): ByteArray
+    /** The core's request for other theses and its reading of the answer (`composition_theses`). */
+    external fun compositionTheses(inputBytes: ByteArray): ByteArray
     external override fun providerWire(inputBytes: ByteArray): ByteArray
     external override fun imageInputPolicy(): String
     external override fun imageCanvas(inputBytes: ByteArray): ByteArray

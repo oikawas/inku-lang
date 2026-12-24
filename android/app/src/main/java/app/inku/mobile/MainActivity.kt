@@ -31,6 +31,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** The id of the work a notification opens. */
+        internal const val EXTRA_WORK_ID = "app.inku.mobile.WORK_ID"
+    }
+
     override fun onStart() {
         super.onStart()
         (application as InkuApplication).activityForeground.value = true
@@ -44,6 +49,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleIncomingWorkPack(intent)
+        handleIncomingWork(intent)
         setContent {
             val application = application as InkuApplication
             DatabaseStartupGate(
@@ -57,6 +63,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIncomingWorkPack(intent)
+        handleIncomingWork(intent)
+    }
+
+    /** The extra goes once read, so that an activity made again does not open the work a second time. */
+    private fun handleIncomingWork(intent: Intent?) {
+        val workId = intent?.getStringExtra(EXTRA_WORK_ID)?.takeIf(String::isNotBlank) ?: return
+        intent.removeExtra(EXTRA_WORK_ID)
+        (application as InkuApplication).pendingWorkId.value = workId
     }
 
     private fun handleIncomingWorkPack(intent: Intent?) {

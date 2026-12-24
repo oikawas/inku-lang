@@ -366,14 +366,14 @@ internal data class SaijikiGroup(val key: String, val bundle: String, val label:
 internal data class SaijikiGroupBundle(val key: String, val label: String, val groups: List<SaijikiGroup>)
 internal data class DdlVocabularyToken(val word: String, val group: SaijikiGroup, val color: Color)
 private data class ModelChoice(val id: String, val label: String, val providerName: String)
-private data class ModelOptionChoice(
+internal data class ModelOptionChoice(
     val rawId: String,
     val qualifiedId: String,
     val label: String,
     val notes: String? = null,
 )
 
-private object HistoryThumbnailCache {
+internal object HistoryThumbnailCache {
     private const val THUMBNAIL_PX = 384
     private const val MAX_CACHE_KB = 24 * 1024
     private val cache = object : LruCache<String, ImageBitmap>(MAX_CACHE_KB) {
@@ -409,7 +409,7 @@ private object HistoryThumbnailCache {
     }
 }
 
-private object ArtworkBitmapCache {
+internal object ArtworkBitmapCache {
     private const val MAX_RENDER_PX = 2048
     private const val CANDIDATE_PX = 512
     val renderer = AndroidDisplayRenderer()
@@ -616,8 +616,9 @@ internal fun SaijikiCategoryHeading(
     }
 }
 
+/** [legacy]: the screens before the phone's, which only the instrumented tests still open. */
 @Composable
-fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
+fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.viewModel(), legacy: Boolean = false) {
     val state by viewModel.state.collectAsState()
     val compositionRanges = remember {
         CompositionRangeTable.load { app.inku.mobile.pipeline.NativePipelineBridge.compositionRanges() }
@@ -691,7 +692,7 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         // The library screen is the root. Back leaves the app from here.
         else -> null
     }
-    BackHandler(enabled = backTarget != null) { backTarget?.invoke() }
+    if (legacy) BackHandler(enabled = backTarget != null) { backTarget?.invoke() }
 
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(state.quickDrawHapticSerial) {
@@ -702,11 +703,13 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
     val darkTheme = resolveDarkTheme(state.uiTheme, isSystemInDarkTheme())
     val colorScheme = remember(darkTheme) { inkuColorScheme(darkTheme) }
     val extendedColors = remember(darkTheme) { inkuExtendedColors(darkTheme) }
+    val phonePages by viewModel.phone.navigation.state.collectAsState()
+    val phoneShowsPicture = !legacy && phonePages.path.lastOrNull()?.onBlack == true
     val hostView = androidx.compose.ui.platform.LocalView.current
     if (!hostView.isInEditMode) {
         SideEffect {
             val window = (hostView.context as? Activity)?.window ?: return@SideEffect
-            val lightBars = !darkTheme && !state.canvasPresentationMode
+            val lightBars = !darkTheme && !state.canvasPresentationMode && !phoneShowsPicture
             val insetsController = WindowCompat.getInsetsController(window, hostView)
             insetsController.isAppearanceLightStatusBars = lightBars
             insetsController.isAppearanceLightNavigationBars = lightBars
@@ -728,6 +731,10 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
     ) {
     val typography = remember(state.uiTextScale) { inkuTypography(state.uiTextScale) }
     MaterialTheme(colorScheme = colorScheme, typography = typography) {
+        if (!legacy) {
+            app.inku.mobile.ui.phone.PhoneRoot(state, viewModel)
+            return@MaterialTheme
+        }
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
         ) { padding ->
@@ -1477,7 +1484,7 @@ internal fun rememberDdlVocabularyTokens(lang: UiLanguage): List<DdlVocabularyTo
 }
 
 @Composable
-private fun DdlSelectedVocabularyHeader(selectedWord: DdlVocabularyToken?) {
+internal fun DdlSelectedVocabularyHeader(selectedWord: DdlVocabularyToken?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1676,7 +1683,7 @@ private fun DdlVocabularyBar(
     }
 }
 
-private fun previewForSaijikiWord(group: SaijikiGroup, word: String, uiLanguage: UiLanguage, ddlLanguage: String, generated: Map<String, PreviewEntry>): SaijikiPreview {
+internal fun previewForSaijikiWord(group: SaijikiGroup, word: String, uiLanguage: UiLanguage, ddlLanguage: String, generated: Map<String, PreviewEntry>): SaijikiPreview {
     val category = SaijikiGenerated.CATEGORIES.firstOrNull { it.key == group.key }
     val index = category?.wordsJa?.indexOf(word)?.takeIf { it >= 0 }
         ?: category?.wordsEn?.indexOf(word)?.takeIf { it >= 0 } ?: -1
@@ -1685,7 +1692,7 @@ private fun previewForSaijikiWord(group: SaijikiGroup, word: String, uiLanguage:
 }
 
 @Composable
-private fun DdlVocabularyPill(token: DdlVocabularyToken, selected: Boolean = false, onClick: () -> Unit) {
+internal fun DdlVocabularyPill(token: DdlVocabularyToken, selected: Boolean = false, onClick: () -> Unit) {
     val background = if (selected) token.color else token.color.copy(alpha = 0.84f)
     val foreground = if (isLightColor(background)) PillInkOnLight else PillInkOnDark
     Text(
@@ -2011,7 +2018,7 @@ private fun WebStyleModelStageEditor(
  * they are in both. A service with nothing to choose is left out, as on the
  * iPhone (`BatchModelPickerView.groups`).
  */
-private fun drawDefaultModelGroups(
+internal fun drawDefaultModelGroups(
     state: InkuUiState,
     purpose: String,
     strings: InkuStrings,
@@ -2040,7 +2047,7 @@ private fun drawDefaultModelGroups(
  * person chose before laid over it. The studio's model is that earlier choice;
  * no vision model is kept apart on Android, so an image tab gets the release's.
  */
-private fun coreDrawDefaultModel(state: InkuUiState, purpose: app.inku.mobile.ui.settings.DrawDefaultPurpose): String? =
+internal fun coreDrawDefaultModel(state: InkuUiState, purpose: app.inku.mobile.ui.settings.DrawDefaultPurpose): String? =
     runCatching {
         val legacy = JSONObject()
         state.selectedModelId.takeIf { it.isNotBlank() }?.let { selected ->
@@ -5483,7 +5490,7 @@ private fun LineageNodeCard(
 }
 
 @Composable
-private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+internal fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier, runBars: Boolean = true) {
     var developerTaps by remember { mutableIntStateOf(0) }
     var developerRevealed by remember { mutableStateOf(false) }
     var developerNotice by remember { mutableStateOf<String?>(null) }
@@ -5536,10 +5543,10 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
                 SettingsPane.Version -> VersionInfoPanel(viewModel, Modifier.fillMaxSize())
             }
         }
-        if (state.quickDrawCompletionId != null) {
+        if (runBars && state.quickDrawCompletionId != null) {
             DrawingCompletionBar(onOpen = viewModel::openCompletedQuickDrawWork)
         }
-        if (state.isRunning) {
+        if (runBars && state.isRunning) {
             Surface(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
                 color = MaterialTheme.colorScheme.surface,
@@ -7436,7 +7443,7 @@ private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
 }
 
 @Composable
-private fun SettingCheckRow(
+internal fun SettingCheckRow(
     checked: Boolean,
     text: String,
     /** A decorative Inku icon before [text] (Web's icon beside a setting's words). */
@@ -7540,13 +7547,13 @@ private fun modelChoicesFor(state: InkuUiState, includeChatGpt: Boolean = true):
  * `provider_groups` order (a signed-in service such as Sign in with ChatGPT
  * first of all, 2026-11-14).
  */
-private fun routingForState(state: InkuUiState): app.inku.mobile.llm.ModelRouting {
+internal fun routingForState(state: InkuUiState): app.inku.mobile.llm.ModelRouting {
     val available = state.providerModelCandidates + ("local-litert-lm" to state.modelAssets.map { it.modelId })
     return app.inku.mobile.llm.ModelRouting(state.providerSettings, available, state.modelCatalogObservations,
         state.modelPurposes, state.chatGptPlan)
 }
 
-private fun routingChoices(state: InkuUiState, operation: String, stage: String, effect: String? = null): Map<String, List<JSONObject>> {
+internal fun routingChoices(state: InkuUiState, operation: String, stage: String, effect: String? = null): Map<String, List<JSONObject>> {
     val groups = routingForState(state).choices(operation, stage, effect).getJSONObject("groups")
     return groups.keys().asSequence().associateWith { provider ->
         val rows = groups.getJSONObject(provider).getJSONArray("models")
@@ -7574,7 +7581,7 @@ private fun buildModelChoices(state: InkuUiState, includeChatGpt: Boolean): List
 }
 
 /** A service's name on screen: a sign-in service's from the core, in the screen's language. */
-private fun providerGroupLabel(provider: app.inku.mobile.data.db.ProviderSettingEntity, language: UiLanguage): String =
+internal fun providerGroupLabel(provider: app.inku.mobile.data.db.ProviderSettingEntity, language: UiLanguage): String =
     if (app.inku.mobile.data.SignInServices.isSignIn(provider.providerId)) {
         app.inku.mobile.data.SignInServices.label(provider.providerId, language.code)
     } else provider.displayName
@@ -7600,7 +7607,7 @@ private fun servedPurposes(state: InkuUiState, providerId: String, modelId: Stri
 internal fun visionModelIds(state: InkuUiState): Set<String> =
     visionModelChoicesFor(state).mapTo(linkedSetOf()) { it.id }
 
-private fun modelProviderGroupsFor(state: InkuUiState): List<app.inku.mobile.data.db.ProviderSettingEntity> {
+internal fun modelProviderGroupsFor(state: InkuUiState): List<app.inku.mobile.data.db.ProviderSettingEntity> {
     val local = state.providerSettings.filter { it.isDefaultLocal }
     val remote = state.providerSettings.filter { it.isEnabled && !it.isDefaultLocal }
     // The on-device models before the services; a signed-in service before both (core `provider_groups`).
@@ -7628,7 +7635,7 @@ private fun modelOptionsForProvider(state: InkuUiState, providerId: String, stri
     }
 }
 
-private fun providerOfModelId(modelId: String, state: InkuUiState): String {
+internal fun providerOfModelId(modelId: String, state: InkuUiState): String {
     val rows = providerReferenceRows(state)
     return app.inku.mobile.data.catalogRequest("resolve_display", JSONObject().put("providers", rows)
         .put("ref", modelId).put("default_provider", "local-litert-lm")).getString("provider")
@@ -7790,7 +7797,7 @@ private fun modelStatusColor(state: String?): Color = when {
 }
 
 @Composable
-private fun SwatchStrip(colors: List<String>) {
+internal fun SwatchStrip(colors: List<String>) {
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
         colors.forEach { hex ->
             Box(
@@ -8850,7 +8857,7 @@ internal fun historyTitle(item: HistoryListItem): String {
 }
 
 @Composable
-private fun CompactLabel(text: String, icon: String? = null) {
+internal fun CompactLabel(text: String, icon: String? = null) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     if (icon == null) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = color)
@@ -9254,7 +9261,7 @@ private fun DenseSingleLineInput(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WrapRow(
+internal fun WrapRow(
     modifier: Modifier = Modifier,
     horizontal: androidx.compose.ui.unit.Dp = Dimens.spaceM,
     vertical: androidx.compose.ui.unit.Dp = Dimens.spaceM,
@@ -9552,7 +9559,7 @@ private fun PresentationControlButton(
 }
 
 @Composable
-private fun ChipButton(text: String, selected: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, icon: String? = null, onClick: () -> Unit) {
+internal fun ChipButton(text: String, selected: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, icon: String? = null, onClick: () -> Unit) {
     // The modifier goes on the button itself. A `testTag` on a Box around one of
     // these is not in the merged semantics tree at all -- the button merges its
     // descendants and the bare wrapper is dropped, so the tag can never be found.
@@ -9782,7 +9789,7 @@ private fun SecondaryActionButton(text: String, onClick: () -> Unit, enabled: Bo
 }
 
 @Composable
-private fun PrimarySmallButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, icon: String? = null) {
+internal fun PrimarySmallButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, icon: String? = null) {
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -9793,7 +9800,7 @@ private fun PrimarySmallButton(text: String, onClick: () -> Unit, enabled: Boole
 }
 
 @Composable
-private fun SecondarySmallButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, icon: String? = null) {
+internal fun SecondarySmallButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, icon: String? = null) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
@@ -10141,7 +10148,7 @@ internal fun HistoryArtworkPreview(item: HistoryListItem, modifier: Modifier = M
 
 /** The saved thumbnail of one work, by the three values the cache needs. */
 @Composable
-private fun ArtworkThumbnail(
+internal fun ArtworkThumbnail(
     id: String,
     renderHash: String?,
     thumbnailPath: String?,
@@ -10168,7 +10175,7 @@ private fun ArtworkThumbnail(
     }
 }
 
-private fun parseColor(value: String): Color {
+internal fun parseColor(value: String): Color {
     return Color(android.graphics.Color.parseColor(value))
 }
 
@@ -10198,11 +10205,11 @@ private fun firstSvgFillColor(svgText: String): Color? {
     return runCatching { parseColor(fill) }.getOrNull()
 }
 
-private fun canvasAspectRatio(id: String): Float {
+internal fun canvasAspectRatio(id: String): Float {
     return CanvasAspects.ratioFor(id).toFloat().takeIf { it > 0f } ?: 1f
 }
 
-private fun svgAspectRatio(svgText: String): Float? {
+internal fun svgAspectRatio(svgText: String): Float? {
     SvgViewBoxRegex.find(svgText)?.let { match ->
         val width = match.groupValues.getOrNull(1)?.toFloatOrNull()
         val height = match.groupValues.getOrNull(2)?.toFloatOrNull()

@@ -144,7 +144,7 @@ class ComparisonScreenTest {
         }
         viewModel = ViewModelProvider(created, factory)[InkuViewModel::class.java]
         composeTestRule.setContent {
-            InkuApp(vm())
+            InkuApp(vm(), legacy = true)
         }
     }
 

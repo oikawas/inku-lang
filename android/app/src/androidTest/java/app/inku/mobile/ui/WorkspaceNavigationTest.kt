@@ -71,7 +71,7 @@ class WorkspaceNavigationTest {
                     InkuViewModel(context.applicationContext as Application, repository) as T
             })[InkuViewModel::class.java]
         }
-        compose.setContent { InkuApp(vm) }
+        compose.setContent { InkuApp(vm, legacy = true) }
     }
 
     @After fun tearDown() = runBlocking {

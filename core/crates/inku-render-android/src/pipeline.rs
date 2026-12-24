@@ -278,6 +278,28 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_modelC
     unary_bytes(env, input, inku_app_logic::model_catalog)
 }
 
+/// The frames of a saved work being put together, one for each Score instruction (`line_animation`).
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_lineAnimation(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    input: JByteArray<'_>,
+) -> jbyteArray {
+    unary_bytes(env, input, inku_app_logic::line_animation)
+}
+
+/// The composition's theses to choose from (`composition_theses`).
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_compositionTheses(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    input: JByteArray<'_>,
+) -> jbyteArray {
+    unary_bytes(env, input, inku_app_logic::composition_theses)
+}
+
 const LINEAGE_GENERATIONS: fn(Vec<u8>) -> Vec<u8> = inku_app_logic::lineage_generations;
 
 const SAVED_WORK: fn(Vec<u8>) -> Vec<u8> = inku_app_logic::saved_work;

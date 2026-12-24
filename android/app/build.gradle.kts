@@ -189,6 +189,7 @@ tasks.withType<Test>().configureEach {
         "inku.pngCaptureDateCases" to "png-capture-date.json",
         "inku.cardSvgCases" to "card-svg-cases.json",
         "inku.cardHeadnoteWrapCases" to "card-headnote-wrap.json",
+        "inku.phoneSeriesChoices" to "phone-series-choices.json",
     ).map { (property, name) -> property to rootProject.file("../fixtures/$name") }
     sharedFixtures.forEach { (property, file) -> systemProperty(property, file.absolutePath) }
     inputs.files(sharedFixtures.map { it.second })

@@ -209,7 +209,7 @@ class RefinementScreenTest {
         viewModel = ViewModelProvider(created, factory)[InkuViewModel::class.java]
         composeTestRule.setContent {
             if (fullApp) {
-                InkuApp(vm())
+                InkuApp(vm(), legacy = true)
             } else {
                 val state by vm().state.collectAsState()
                 LineageScreen(state, vm())
@@ -546,7 +546,7 @@ class RefinementScreenTest {
         }
         viewModel = ViewModelProvider(created, factory)[InkuViewModel::class.java]
         composeTestRule.setContent {
-            InkuApp(vm())
+            InkuApp(vm(), legacy = true)
         }
         composeTestRule.runOnIdle {
             vm().selectHistory(parent)

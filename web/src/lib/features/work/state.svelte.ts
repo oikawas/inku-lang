@@ -542,7 +542,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			if (ordinal === imageUploadOrdinal) uploadedImage = image;
 		} catch (cause) {
 			if (ordinal === imageUploadOrdinal) error = cause instanceof PipelineApiError
-				? describeApiError(cause.detail, cause.status) : String(cause);
+				? describeApiError(cause.detail, cause.status) : cause instanceof Error ? cause.message : String(cause);
 		} finally {
 			if (ordinal === imageUploadOrdinal) imageUploading = false;
 		}
@@ -777,7 +777,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		let lease: Awaited<ReturnType<typeof startBatchLease>> = null;
 		const runId = randomId();
 		try {
-			if (!(await refreshImageBatchResume(!fromStart, true))) throw new Error('The previous image batch may still be running.');
+			if (!(await refreshImageBatchResume(!fromStart, true))) throw new Error(t().imageFolderPreviousRunning);
 			const choices = copyDrawOptions(drawChoices.batch_image);
 			const total = fromStart ? imageFolder.pictures.length : imageFolder.pending.length;
 			if (total === 0) return;
@@ -789,7 +789,7 @@ export function createWorkState(deps: WorkStateDeps) {
 				paintPicture: async (file, signal) => {
 					if (lease) {
 						try { await lease.refresh(); }
-						catch (cause) { throw new ConnectionFailure('unreachable', String(cause), { cause }); }
+						catch (cause) { throw new ConnectionFailure('unreachable', cause instanceof Error ? cause.message : String(cause), { cause }); }
 					}
 					await paintPictureFile(file, signal, choices, lease ? runId : undefined, lease?.lease);
 				},

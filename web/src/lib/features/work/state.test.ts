@@ -291,6 +291,12 @@ test('image authoring keeps provenance out of description and reuploads consumed
 	assert.equal(work.imageProvenance, '');
 });
 
+test('a failed image upload says what went wrong without the name of the exception', async () => {
+	const work = imageWork(async () => { throw new Error('The network is away'); });
+	await work.selectImage(new File(['x'], 'a.png', { type: 'image/png' }));
+	assert.equal(work.error, 'The network is away');
+});
+
 test('a chosen image fills an empty or untouched source note, and keeps one the author typed', async () => {
 	let uploads = 0;
 	const work = imageWork(async () => Response.json(uploaded(`image-${++uploads}`)));

@@ -11,13 +11,22 @@ let transport: Transport | undefined;
 let language: () => string = () => 'en';
 let scheduled = false;
 let generation = 0;
-const keyOf = (query: ReferenceQuery, lang = language()) => JSON.stringify([query.action, query.ref, query.provider ?? '', query.default_provider ?? '', lang]);
+// How often a name the screen shows was asked for in vain, and how often it is asked at most.
+const failures = new Map<string, number>();
+const MAX_TRIES = 4;
+let retryDelay = 2000;
+/** For tests: how long to wait before a lost answer is asked for again. */
+export function setModelReferenceRetryDelay(milliseconds: number): void { retryDelay = milliseconds; }
+const screenLanguage = () => language() === 'ja' ? 'ja' : 'en';
+// Only the names shown on screen differ by language; a split or qualified reference does not.
+const keyOf = (query: ReferenceQuery, lang = screenLanguage()) => JSON.stringify([query.action, query.ref, query.provider ?? '', query.default_provider ?? '',
+	query.action === 'split_ref' || query.action === 'qualify_ref' ? '' : lang]);
 
 export function configureModelReferences(fetcher: Transport, lang?: () => string): void {
 	transport = fetcher;
 	if (lang) language = lang;
 }
-export function clearModelReferences(): void { generation++; answers.clear(); waiting.clear(); }
+export function clearModelReferences(): void { generation++; answers.clear(); waiting.clear(); failures.clear(); }
 export function disableModelReferences(): void { clearModelReferences(); transport = undefined; }
 export function clearChatGPTReferences(): void {
 	generation++;
@@ -32,7 +41,7 @@ export function clearChatGPTReferences(): void {
 
 async function requestBatch(queries: ReferenceQuery[], version: number): Promise<void> {
 	if (!transport) throw new Error('model reference transport unavailable');
-	const lang = language() === 'ja' ? 'ja' : 'en';
+	const lang = screenLanguage();
 	for (let index = 0; index < queries.length; index += 256) {
 		const batch = queries.slice(index, index + 256);
 		const response = await transport('/api/model-references', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ queries: batch, language: lang }) });
@@ -40,7 +49,7 @@ async function requestBatch(queries: ReferenceQuery[], version: number): Promise
 		const data = await response.json() as { results: ReferenceResult[] };
 		if (!Array.isArray(data.results) || data.results.length !== batch.length || data.results.some((result) => result.outcome !== 'ok')) throw new Error('invalid model reference response');
 		if (version !== generation) return;
-		for (let i = 0; i < batch.length; i++) answers.set(keyOf(batch[i], language()), data.results[i]);
+		for (let i = 0; i < batch.length; i++) answers.set(keyOf(batch[i], lang), data.results[i]);
 	}
 }
 
@@ -49,7 +58,7 @@ async function requestBatch(queries: ReferenceQuery[], version: number): Promise
 export async function refreshModelReferences(queries: ReferenceQuery[], current: () => boolean): Promise<void> {
 	if (!transport) throw new Error('model reference transport unavailable');
 	const version = generation;
-	const lang = language() === 'ja' ? 'ja' : 'en';
+	const lang = screenLanguage();
 	const unique = new Map(queries.map(query => [keyOf(query, lang), query]));
 	for (const key of answers.keys()) {
 		const [action, ref, provider, default_provider, answerLang] = JSON.parse(key) as string[];
@@ -78,18 +87,60 @@ export async function loadModelReferences(queries: ReferenceQuery[]): Promise<vo
 	} while (version !== generation);
 }
 
+/** Ask for the names the screen is showing without one. A name that is not answered for would stay
+ * on screen as the bare reference ("chatgpt:gpt-…"), so an answer that is lost is asked for again,
+ * and one reference the Server refuses does not take the others' names with it. */
+async function answerScreen(batch: [string, ReferenceQuery][], lang: 'ja' | 'en'): Promise<void> {
+	const version = generation;
+	let results: ReferenceResult[] | null = null;
+	try {
+		const response = await transport?.('/api/model-references', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ queries: batch.map(([, query]) => query), language: lang }) });
+		const data = response?.ok ? await response.json() as { results: ReferenceResult[] } : null;
+		if (Array.isArray(data?.results) && data.results.length === batch.length) results = data.results;
+	} catch { /* asked again below */ }
+	if (!transport) return;
+	// The registration changed while the answer was on its way: that answer may be stale.
+	if (version !== generation) {
+		for (const [key, query] of batch) if (!answers.has(key)) waiting.set(key, query);
+		schedule();
+		return;
+	}
+	if (results) {
+		batch.forEach(([key], i) => {
+			failures.delete(key);
+			if (results[i].outcome === 'ok') answers.set(key, results[i]);
+		});
+		return;
+	}
+	const tries = (failures.get(batch[0][0]) ?? 0) + 1;
+	for (const [key] of batch) failures.set(key, tries);
+	if (tries >= MAX_TRIES) return;
+	const timer = setTimeout(() => {
+		if (!transport || version !== generation) return;
+		for (const [key, query] of batch) if (!answers.has(key)) waiting.set(key, query);
+		schedule();
+	}, retryDelay * tries);
+	(timer as { unref?: () => void }).unref?.();
+}
+
+function schedule(): void {
+	if (scheduled || waiting.size === 0) return;
+	scheduled = true;
+	queueMicrotask(() => {
+		scheduled = false;
+		const lang = screenLanguage();
+		const all = [...waiting.entries()]; waiting.clear();
+		// A name asked for in the other language is no longer on screen.
+		const current = all.filter(([key, query]) => key === keyOf(query, lang));
+		for (let index = 0; index < current.length; index += 256) void answerScreen(current.slice(index, index + 256), lang);
+	});
+}
+
 export function modelReference(query: ReferenceQuery): ReferenceResult | undefined {
 	const key = keyOf(query);
 	const result = answers.get(key);
 	if (result || !transport) return result;
 	waiting.set(key, query);
-	if (!scheduled) {
-		scheduled = true;
-		queueMicrotask(() => {
-			scheduled = false;
-			const batch = [...waiting.values()]; waiting.clear();
-			void requestBatch(batch, generation).catch(() => {});
-		});
-	}
+	schedule();
 	return undefined;
 }

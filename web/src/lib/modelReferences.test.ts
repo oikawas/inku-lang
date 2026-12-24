@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clearChatGPTReferences, clearModelReferences, configureModelReferences, disableModelReferences, loadModelReferences, modelReference } from './modelReferences';
+import { clearChatGPTReferences, clearModelReferences, configureModelReferences, disableModelReferences, loadModelReferences, modelReference, setModelReferenceRetryDelay } from './modelReferences';
 
 test('reference requests use server answers and preserve the query order', async () => {
 	clearModelReferences();
@@ -71,4 +71,66 @@ test('signed-out lookups do not send a reference request', async () => {
 	assert.equal(modelReference({action:'split_ref',ref:'private:model'}), undefined);
 	await Promise.resolve();
 	assert.equal(calls, 0);
+});
+
+const settle = (milliseconds = 0) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+const named = (query: { ref: string }) => ({ outcome: 'ok', provider: 'chatgpt', model: query.ref.replace('chatgpt:', ''), display_name: `SIWC / ${query.ref.replace('chatgpt:', '')}` });
+
+test('a name the screen shows is asked for again when its answer is lost', async () => {
+	clearModelReferences();
+	setModelReferenceRetryDelay(1);
+	let calls = 0;
+	configureModelReferences(async (_path, init) => ++calls < 3 ? new Response('', { status: 503 })
+		: Response.json({ results: JSON.parse(String(init?.body)).queries.map(named) }), () => 'en');
+	const query = { action: 'resolve_display', ref: 'chatgpt:gpt-6.3-astra' } as const;
+	assert.equal(modelReference(query), undefined);
+	await settle(40);
+	assert.equal(calls, 3);
+	assert.equal(modelReference(query)?.display_name, 'SIWC / gpt-6.3-astra');
+	setModelReferenceRetryDelay(2000);
+});
+
+test('a name asked for while the sign-in changes is asked for again', async () => {
+	clearModelReferences();
+	let calls = 0;
+	configureModelReferences(async (_path, init) => {
+		if (++calls === 1) clearChatGPTReferences();
+		return Response.json({ results: JSON.parse(String(init?.body)).queries.map(named) });
+	}, () => 'en');
+	const query = { action: 'resolve_display', ref: 'chatgpt:gpt-6.3-astra' } as const;
+	assert.equal(modelReference(query), undefined);
+	await settle(5);
+	assert.equal(calls, 2);
+	assert.equal(modelReference(query)?.display_name, 'SIWC / gpt-6.3-astra');
+});
+
+test('one refused reference does not take the other names with it, and is not asked for in a loop', async () => {
+	clearModelReferences();
+	let calls = 0;
+	configureModelReferences(async (_path, init) => {
+		calls++;
+		return Response.json({ results: JSON.parse(String(init?.body)).queries.map((query: { ref: string }) => query.ref === 'gone' ? { outcome: 'refused' } : named(query)) });
+	}, () => 'en');
+	const query = { action: 'resolve_display', ref: 'chatgpt:gpt-6.3-astra' } as const;
+	modelReference({ action: 'resolve_display', ref: 'gone' });
+	modelReference(query);
+	await settle(5);
+	assert.equal(calls, 1);
+	assert.equal(modelReference(query)?.display_name, 'SIWC / gpt-6.3-astra');
+});
+
+test('switching the screen language during a request files the answer under the language it was asked in', async () => {
+	clearModelReferences();
+	let lang = 'ja';
+	configureModelReferences(async (_path, init) => {
+		const body = JSON.parse(String(init?.body));
+		lang = 'en';
+		return Response.json({ results: body.queries.map((query: { ref: string }) => ({ ...named(query), provider_label: body.language })) });
+	}, () => lang);
+	const query = { action: 'resolve_display', ref: 'chatgpt:gpt-6.3-astra' } as const;
+	await loadModelReferences([query]);
+	assert.equal(modelReference(query), undefined);
+	await settle(5);
+	assert.equal(modelReference(query)?.provider_label, 'en');
+	configureModelReferences(async () => Response.json({ results: [] }), () => 'en');
 });

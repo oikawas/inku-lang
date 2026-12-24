@@ -131,7 +131,7 @@ composition / color catalog と食い違って見える（→ §8）。
 | 日本語（正本） | 英語 | 用法 | 退けた訳・注 |
 |---|---|---|---|
 | 履歴 | **history** | 名詞 | — |
-| スター（作品の印） | **Starred** | スター付き作品の絞り込みの札。iPhone の「すべて｜スター」は **All｜Starred** | — |
+| スター（作品の印） | **Starred** | スター付き作品の絞り込みの札 | — |
 | ごみ箱 | **trash** | 名詞 | — |
 | 生成情報 | **provenance** | 名詞。モデル・seed・版数のドロワー | ~~Generation Info~~ |
 | 画像（Vision入力タブ） | **Image** | Visionが実際に読む画像ファイル。画像からDDLを書く入力タブ | ~~Picture~~（描いた作品と混同する） |

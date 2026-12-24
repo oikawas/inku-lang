@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-24 — Rewriting the iPhone app page
+
+[Using the iPhone app](iphone-app.md) now follows the new screens in the order you use them: creating, watching the drawing, viewing a work, instructions and the saijiki, refining, exhibiting and sharing, the trash, and settings. What the iPhone does not offer is listed as what to do on Mac, iPad, or the Web.
+
 ## 2026-12-22 — Technical pen
 
 Added the Saijiki v5 technical pen, its `technical-pen` spelling and the incompatible bleeding diagnostic to the DDL guide, and updated the tools and free-line explanation in Creating Images.

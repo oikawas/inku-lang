@@ -281,7 +281,7 @@ step 5aで消した物：`--saved-context-upgrade-dry-run`、`--saved-variants-i
 
 ### iPadとiPhoneのアプリ
 
-iOS のアプリ（target `InkuIOS`、bundle ID `app.inku.ios`、iOS 18 以降）は、iPad と iPhone に入ります。iPad は Mac と同じ画面とメニューを 1 枚の窓で開きます。iPhone はライブラリをホームとして開き、言葉や撮影した写真から描けます。ホームから見る画面を開き、作品をめくる、3D に切り替える、共有する、作品パックを取り込むといった操作ができます。操作の手順は [iPhone アプリの使い方](../manual/ja/iphone-app.md)、実装の詳細は [Swift 仕様](SWIFT_SPEC.ja.md) を参照してください。
+iOS のアプリ（target `InkuIOS`、bundle ID `app.inku.ios`、iOS 18 以降）は、iPad と iPhone に入ります。iPad は Mac と同じ画面とメニューを 1 枚の窓で開きます。iPhone は作品の一覧を開き、言葉や撮影した写真から描けます。描かれる様子を見る、指示書と歳時記を読む、作品から推敲で枝分かれさせる、曲を流す、共有するといった操作ができます。指示書の編集や検索、書き出しなどは Mac と iPad で行います。操作の手順は [iPhone アプリの使い方](../manual/ja/iphone-app.md)、実装の詳細は [Swift 仕様](SWIFT_SPEC.ja.md) を参照してください。
 
 product repository root から次を実行すると、署名せずに iOS シミュレータ向けに build します。Apple account、Team、証明書は使いません。先に上の `rustup target add` で iOS の target を入れておいてください。
 

@@ -59,7 +59,7 @@ Long-press a picture to branch from that work.
 - **Change the colors** and **Change the touches** draw three works right away. Choose them again for three that have not appeared yet.
 - **Change the composition** draws one or four works with the form, main law, or thesis you choose.
 - **Change the words** draws one work from your edited words.
-- **Change the model** draws one work with each of up to four models.
+- **Change the model** draws one work with each of up to four models. Models of a connection without its API key are not listed.
 
 Composition, words, and model take longer because a model draws the work again. They do not appear for works whose description cannot be read again. Each work is saved as soon as it is drawn, and drawing continues if you leave the screen. Works already drawn stay if you stop partway.
 

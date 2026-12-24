@@ -70,6 +70,14 @@ import XCTest
 
     // MARK: Models and composition
 
+    func testOnlyConnectionsThatCanDrawOfferModels() async throws {
+        let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"))
+        let open = ProviderSettings(id: "open", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false, models: [])
+        let keyless = ProviderSettings(id: "keyless-\(UUID())", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: true, models: [])
+        let usable = await app.phoneUsableProviders([keyless, open])
+        XCTAssertEqual(usable.map(\.id), ["open"])
+    }
+
     func testModelsAreDrawnTogetherAndSavedInTheSeries() async throws {
         let (app, provider, work, series) = try await drawn()
         let comparison = await picked(["a", "b", "c", "d", "e"], app, work)

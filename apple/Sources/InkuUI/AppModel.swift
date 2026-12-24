@@ -3024,6 +3024,16 @@ public final class AppModel {
         return (!settings.providers.isEmpty, missing, chatGPT, signedIn, SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts))
     }
 
+    /// The iPhone offers no model of a connection that needs an API key and has none.
+    func phoneUsableProviders(_ providers: [ProviderSettings]) async -> [ProviderSettings] {
+        var usable: [ProviderSettings] = []
+        for provider in providers {
+            if provider.requiresAPIKey, (try? await credentials.isConfigured(for: provider.credentialID)) == false { continue }
+            usable.append(provider)
+        }
+        return usable
+    }
+
     static func shouldAdoptPhoneChatGPTDefault(available: Bool, keyMissing: Bool, candidateInCatalog: Bool) -> Bool {
         (!available || keyMissing) && candidateInCatalog
     }

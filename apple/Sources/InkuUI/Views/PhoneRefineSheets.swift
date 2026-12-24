@@ -264,6 +264,8 @@ private struct PhoneModelsSheet: View {
     let model: AppModel
     let series: String
     @State private var comparison: ComparisonModel
+    /// The connections that can draw now; nil until the keys are read.
+    @State private var providers: [ProviderSettings]?
     @Environment(\.dismiss) private var dismiss
     private var display: DisplaySettings { model.display }
 
@@ -274,11 +276,11 @@ private struct PhoneModelsSheet: View {
 
     var body: some View {
         PhoneRefineFrame(model: model, title: display.label("モデルを変える", "Change the model"), error: comparison.errorText) {
-            if comparison.contextAvailable && comparison.modelProviders.isEmpty {
+            if comparison.contextAvailable && providers?.isEmpty == true {
                 Text(display.localized("選べるモデルがありません。設定 → モデル設定 で使用するモデルを選択してください。"))
                     .inkuFont(14).foregroundStyle(.secondary)
             }
-            ForEach(comparison.modelProviders) { provider in
+            ForEach(providers ?? []) { provider in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(display.providerName(provider)).inkuFont(12).foregroundStyle(.secondary)
                     ForEach(SettingsModel.batchModels(for: provider, facts: model.routingFacts)) { entry in row(entry, provider: provider) }
@@ -294,7 +296,12 @@ private struct PhoneModelsSheet: View {
         }
         .task {
             await comparison.initialize(app: model)
-            for reference in display.preferences.comparisonModels ?? [] { comparison.selectModel(reference, selected: true) }
+            let usable = await model.phoneUsableProviders(comparison.modelProviders)
+            providers = usable
+            // A saved choice of a connection left out would be drawn unseen.
+            for reference in display.preferences.comparisonModels ?? [] where usable.contains(where: { reference.hasPrefix($0.id + ":") }) {
+                comparison.selectModel(reference, selected: true)
+            }
         }
     }
 

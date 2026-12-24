@@ -8,20 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The Web app now behaves better when several people share a browser, and when the server cannot be reached.
-  - Another user who signs in on the same browser no longer sees your batch failure list, picture-folder history, export folder or watermark author name. Please set the export folder and the author name again. The failure list from before the update is removed, and picture folders that cannot be shown to be yours do not appear.
-  - After your session ends, the text in the **Change the description** window and the conditions for the next drawing come back when you sign in again as the same user.
-  - You are told when the demo settings or the models to compare could not be saved.
-  - You are told when a stop did not reach the server, and can stop again.
-  - When signing out did not reach the server, the sign-in screen says so and lets you sign out again.
-- The English wording of the Web has been revised:
-  - The mark on works you mean to come back to is now **To refine** (formerly Revision). You set it with **Mark to refine**.
-  - In the Refine menu, Another composition is now **Change the placement**, and Another catalog is **Change the color catalog**.
-  - Buttons that draw now say **Paint**, and the origin of a lineage, headnotes, sketch from life and recipients of a share are each called by one name throughout. Counts agree with their nouns ("1 work").
-- Long tooltips on the Web are shorter. The details are in [Creating Images](manual/en/image-creation.md).
-- Fixed on the Web:
-  - A failed image upload no longer starts its message with "Error: ".
-  - A model could keep showing as `chatgpt:…` instead of `SIWC / …` when its name did not arrive. The name is now asked for again.
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.
@@ -1186,6 +1172,23 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.661 (2026-12-25 / Build 1753)
+
+- The Web app now behaves better when several people share a browser, and when the server cannot be reached.
+  - Another user who signs in on the same browser no longer sees your batch failure list, picture-folder history, export folder or watermark author name. Please set the export folder and the author name again. The failure list from before the update is removed, and picture folders that cannot be shown to be yours do not appear.
+  - After your session ends, the text in the **Change the description** window and the conditions for the next drawing come back when you sign in again as the same user.
+  - You are told when the demo settings or the models to compare could not be saved.
+  - You are told when a stop did not reach the server, and can stop again.
+  - When signing out did not reach the server, the sign-in screen says so and lets you sign out again.
+- The English wording of the Web has been revised:
+  - The mark on works you mean to come back to is now **To refine** (formerly Revision). You set it with **Mark to refine**.
+  - In the Refine menu, Another composition is now **Change the placement**, and Another catalog is **Change the color catalog**.
+  - Buttons that draw now say **Paint**, and the origin of a lineage, headnotes, sketch from life and recipients of a share are each called by one name throughout. Counts agree with their nouns ("1 work").
+- Long tooltips on the Web are shorter. The details are in [Creating Images](manual/en/image-creation.md).
+- Fixed on the Web:
+  - A failed image upload no longer starts its message with "Error: ".
+  - A model could keep showing as `chatgpt:…` instead of `SIWC / …` when its name did not arrive. The name is now asked for again.
 
 ## v2.15.660 (2026-12-24 / Build 1752)
 

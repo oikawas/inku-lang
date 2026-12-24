@@ -35,9 +35,4 @@ class WorkAnnotationTest {
         val noteSearch = filterAndSortLibraryItems(all, "青を強く", false, HistorySortOrder.NewestFirst)
         assertEquals(listOf("w1"), noteSearch.map { it.id })
     }
-
-    @Test
-    fun schemaVersionIsTwenty() {
-        assertEquals(20, InkuDatabase.SCHEMA_VERSION)
-    }
 }

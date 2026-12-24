@@ -13,7 +13,7 @@ import pytest
 
 from inku_cli import cli
 
-from fake_pipeline import CATALOGS, IMAGE, FakePipeline  # noqa: E402  (shared with the execution tests)
+from fake_pipeline import IMAGE, FakePipeline  # noqa: E402  (shared with the execution tests)
 
 
 @pytest.fixture

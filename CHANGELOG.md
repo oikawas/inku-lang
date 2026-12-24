@@ -8,7 +8,13 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Added server APIs that move things in a picture (`POST /api/history/{item_id}/grab`) and save the result as a new work (`POST /api/history/{item_id}/grab/save`). They do not use an LLM.
+- On the Web canvas, you can take hold of a thing in the picture of your own saved work and move it.
+  - Start with the hand button at the lower left, or with **Move a thing** in the **Refine** menu or a lineage card's menu, and pull the thing. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things.
+  - **Choose from a list** moves a thing to one of nine places without touching the picture. It works with the keyboard alone.
+  - **Keep this** saves the result as one new work in the same series. The original does not change, and no LLM is used. **Cancel** or Esc returns to the saved picture, asking first if anything was moved.
+  - One work takes up to 32 moves. Moving the same thing again and again counts as one.
+  - Works fitted onto another paper, and older works that lack the record of how they were made, cannot be changed this way.
+  - The server APIs are `POST /api/history/{item_id}/grab` (move) and `POST /api/history/{item_id}/grab/save` (keep).
 
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.

@@ -96,7 +96,8 @@
 | LLM を呼びます | Uses an LLM | 描く前の知らせ | 件数は対象の句の数 |
 | 推敲 | **refinement** / **refine** | 名詞／動詞 | ~~revision~~（事務的）、~~iteration~~（工学的） |
 | 推敲（作品の印と、その絞り込み） | **To refine** | 印と絞り込みの札。付ける操作は **Mark to refine**、外す操作は **Remove the To refine mark**（2026-12-24 作者裁定）。「推敲する」は **Refine** のまま。識別子 `for_revision` は変えない | ~~Revision~~（2026-12-24 まで） |
-| 配置を変える | **Change the placement** | **lint 固定**。推敲のメニューの項目は **Change the + 名詞** で統一（2026-12-24 作者裁定）。例外は、メニューの中の道具の名（Instruction editor）と、有無を選ぶ Redraw with or without sketch from life。言葉でタッチを変える〈Another performance〉と読み取りを変える〈Another reading〉は 2026-10-14 に削除した | ~~Another composition~~（2026-12-24 まで。「構図と法則を変える」Change the composition and laws と区別が付かない） |
+| 配置を変える | **Change the placement** | **lint 固定**。推敲のメニューの項目は **Change the + 名詞** で統一（2026-12-24 作者裁定）。例外は、メニューの中の道具の名（Instruction editor）と、有無を選ぶ Redraw with or without sketch from life、手で動かす Move a thing。言葉でタッチを変える〈Another performance〉と読み取りを変える〈Another reading〉は 2026-10-14 に削除した | ~~Another composition~~（2026-12-24 まで。「構図と法則を変える」Change the composition and laws と区別が付かない） |
+| 物を動かす | **Move a thing** | 絵の中の物を掴んで引く操作（推敲のメニューとキャンバスのボタン）。Web・iPhone・Android で同じ語。帯の語は 重なる物も **With overlaps** ／ これだけ **Only this** ／ この形を残す **Keep this** ／ やめる **Cancel** | 配置を変える（Change the placement）は決め方を選んで描き直す操作で、別の物 |
 | 原理に沿う | **By principle** | 配置を変えるときの選び。作者裁定（2026-10-05）、**lint 固定** | 指示書から分かることだけで解き直す |
 | 偶然に委ねる | **By chance** | 配置を変えるときの選び。作者裁定（2026-10-05）、**lint 固定** | 層の種類が許す範囲からseedで選ぶ |
 | 色カタログを変える | **Change the color catalog** | **lint 固定**（2026-12-24 作者裁定） | ~~Another catalog~~（2026-12-24 まで） |

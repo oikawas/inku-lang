@@ -68,7 +68,8 @@
 		if (dragging && held) return { box: pieceOf(held).box, way: total, rest: false };
 		const other = pointed ?? (chosen?.id === held?.unit.id ? null : chosen);
 		if (other?.alone && other.id !== held?.unit.id) return { box: box(other), way: STILL, rest: false };
-		if (!held) return null;
+		// Put down: only while the band asks what moves together with it.
+		if (!held || (!pointed && !session.settling && !session.showsScope)) return null;
 		return { box: pieceOf(held).box, way: total, rest: !pointed && !session.settling };
 	});
 	const shift = (way: GrabWay) => `translate(${way.dx * 100}%, ${way.dy * 100}%)`;
@@ -143,7 +144,7 @@
 		border-radius: calc(8 * var(--px));
 		box-shadow: 0 0 0 var(--px) #fffc, 0 0 calc(10 * var(--px)) var(--grab-glow);
 	}
-	/* The thing moved last, which the band's choices act on. */
+	/* The thing moved last, which the band's two choices act on. */
 	.grab-frame.rest > div { border-width: var(--px); border-style: dashed; box-shadow: none; opacity: 0.75; }
 	.back .moving { transition: transform 0.2s ease-out; }
 	@media (prefers-reduced-motion: reduce) {

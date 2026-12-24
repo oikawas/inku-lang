@@ -776,6 +776,8 @@
 		else if (outputTab === 'canvas' && grab.open) {
 			// The page closed something of its own with this press.
 			if (event.defaultPrevented || (event.target instanceof Element && event.target.closest('dialog[open]'))) return;
+			// Not the browser's as well: it would close the question this press opens.
+			event.preventDefault();
 			if (grab.cancelPull()) return;
 			if (grab.listOpen) grabBand?.closeList();
 			else void quitGrab();

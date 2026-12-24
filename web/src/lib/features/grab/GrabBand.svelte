@@ -79,7 +79,7 @@
 	{/if}
 	<div class="grab-row">
 		<p class="grab-said" class:notice={!!session.notice} role="status">{said}</p>
-		{#if session.showsScope}
+		{#if session.showsScope && (!session.listOpen || chosen?.id === session.held?.unit.id)}
 			<div class="grab-scope" role="group" aria-label={session.held ? unitName(session.held.unit) : undefined}>
 				{#each scopes as [together, word] (together)}
 					<button type="button" class:selected={session.held?.together === together} aria-pressed={session.held?.together === together}
@@ -99,9 +99,11 @@
 </div>
 
 <style>
-	.grab-band { flex: 0 0 auto; display: grid; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--border); background: var(--bg); outline: none; }
+	.grab-band { container: grab-band / inline-size; flex: 0 0 auto; display: grid; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--border); background: var(--bg); outline: none; }
 	.grab-band:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-	.grab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+	/* As high as the two choices, so the picture stays where it is when they come: they do while a thing is pulled. */
+	.grab-band { --choices: 36px; }
+	.grab-row { min-height: var(--choices); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 	/* One line at most widths, two at the most: the row does not grow while a thing is moved. */
 	.grab-said { flex: 1 1 200px; min-width: 0; margin: 0; color: var(--fg2); font-size: var(--ui-font-size-12); line-height: 1.5; overflow-wrap: anywhere;
 		display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
@@ -125,11 +127,16 @@
 	/* A hand's own size where a finger presses. */
 	@media (pointer: coarse) {
 		.grab-buttons button, .grab-scope button { min-height: 40px; }
+		.grab-band { --choices: 46px; }
 	}
-	@media (max-width: 520px) {
-		.grab-band { padding-inline: 10px; }
-		.grab-said { flex-basis: 100%; }
+	/* The band can be narrow in a wide window: the words and the two choices, then the buttons. */
+	@container grab-band (max-width: 760px) {
+		.grab-said { flex: 1 1 100px; min-height: var(--choices); align-content: center; }
 		.grab-buttons { width: 100%; margin-left: 0; }
 		.grab-buttons button { flex: 1 1 auto; padding-inline: 6px; }
+	}
+	@container grab-band (max-width: 520px) {
+		.grab-list { max-height: min(220px, 26vh); }
+		.grab-things { max-height: 100px; }
 	}
 </style>

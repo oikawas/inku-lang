@@ -339,3 +339,123 @@ fn tiles_match_the_whole() {
         assert!(difference.passes(), "{id}: {difference:?}");
     }
 }
+
+/// A work split into three pictures around held things (`LayerPart`), each drawn by
+/// Skia on nothing and laid over each other, against the work drawn whole.
+#[test]
+fn three_layers_make_the_whole_picture() {
+    use inku_pipeline::core_boundary::{ClipPolicy, render_saved_score_layer};
+    use inku_render::render::{LayerPart, render};
+    use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
+    use serde_json::json;
+
+    let dot = |x: f64, y: f64, width: f64, height: f64, color: &str, weight: &str| {
+        json!({"primitive": "ellipse", "center": [x, y], "size": [width, height],
+            "filled": true, "color": color, "weight": weight})
+    };
+    let line = |from: [f64; 2], to: [f64; 2], color: &str, weight: &str| json!({"primitive": "line", "from": from, "to": to, "color": color, "weight": weight});
+    // A flower over its shadow with snow on it, an umbrella whose cloth is held
+    // between its shadow and its bones, and a print under its plate tone.
+    let mut camellia = vec![
+        dot(0.52, 0.62, 0.4, 0.2, "gray", "watercolor"),
+        dot(0.5, 0.5, 0.35, 0.35, "red", "gouache"),
+        dot(0.5, 0.5, 0.1, 0.1, "yellow", "pencil"),
+    ];
+    camellia.extend((0..12).map(|i| {
+        let (x, y) = (0.1 + f64::from(i) * 0.07, 0.2 + f64::from(i * 5 % 7) * 0.08);
+        dot(x, y, 0.03, 0.03, "white", "gouache")
+    }));
+    let mut umbrella = vec![
+        dot(0.5, 0.8, 0.5, 0.1, "gray", "watercolor"),
+        json!({"primitive": "triangle", "position": [0.2, 0.2], "size": [0.6, 0.3],
+            "filled": true, "color": "red", "weight": "watercolor"}),
+    ];
+    umbrella
+        .extend([0.25, 0.4, 0.6, 0.75].map(|x| line([0.5, 0.2], [x, 0.5], "black", "brush_thin")));
+    let print = vec![
+        line([0.1, 0.3], [0.9, 0.35], "black", "burin"),
+        dot(0.5, 0.5, 0.3, 0.2, "black", "burin"),
+        line([0.1, 0.5], [0.9, 0.6], "black", "drypoint"),
+    ];
+    let dimensions = [
+        "logical_objects",
+        "primitive_marks",
+        "object_templates",
+        "maximum_per_template_primitive_marks",
+        "maximum_resolved_count",
+        "template_nodes",
+        "anchor_instances",
+        "transform_instances",
+        "placement_instances",
+        "fill_instances",
+    ];
+    let maximum: serde_json::Map<_, _> = dimensions
+        .map(|name| (name.to_owned(), json!(400)))
+        .into_iter()
+        .collect();
+    let budget = json!({"maximum": maximum});
+    let hard =
+        serde_json::from_value(json!({"identity": "test", "budget": budget.clone()})).unwrap();
+    let operational = serde_json::from_value(budget).unwrap();
+    let clip: ClipPolicy = serde_json::from_value(json!({"tolerance_pixels": 0.1,
+        "max_nodes": "1000", "max_path_elements": "1000", "max_flattened_points": "1000",
+        "max_work": "1000", "max_output_vertices": "1000"}))
+    .unwrap();
+    for (name, background, instructions, held) in [
+        ("camellia", "blue", camellia, vec![0, 1, 2]),
+        ("umbrella", "white", umbrella, vec![1]),
+        ("print", "white", print, vec![1]),
+    ] {
+        let request = RenderRequest {
+            score: serde_json::from_value(json!({"version": "0.25.0",
+                "background": background, "instructions": instructions}))
+            .unwrap(),
+            options: RenderOptions {
+                resolved_color_map: Default::default(),
+                catalog_id: None,
+                canvas: CanvasSize::new(1000.0, 1000.0),
+                canvas_aspect_id: "square".to_owned(),
+                svg_profile: SvgProfile::Display,
+                render_seed: Some(7),
+                composition_seed: Some(7),
+                wild: false,
+                error_policy: Default::default(),
+            },
+        };
+        let svg = render(request.clone()).unwrap().svg;
+        let one = whole(&svg, 1000, 1000);
+        let mut stack = vec![0u8; one.pixels.len()];
+        for part in [LayerPart::Below, LayerPart::Held, LayerPart::Above] {
+            let layer = render_saved_score_layer(
+                request.clone(),
+                &hard,
+                operational,
+                clip,
+                None,
+                &[],
+                &held,
+                part,
+            )
+            .unwrap()
+            .unwrap();
+            let layer = whole(&layer.svg, 1000, 1000);
+            for (under, over) in stack.chunks_exact_mut(4).zip(layer.pixels.chunks_exact(4)) {
+                let through = 255 - u32::from(over[3]);
+                for (under, over) in under.iter_mut().zip(over) {
+                    let kept = (u32::from(*under) * through + 127) / 255;
+                    *under = (u32::from(*over) + kept).min(255) as u8;
+                }
+            }
+        }
+        let stack = RasterOutput {
+            pixels: stack,
+            ..one.clone()
+        };
+        let difference = difference(1000, 1000, &over_white(&stack), &over_white(&one));
+        eprintln!("{name}: {difference:?}");
+        assert_eq!(svg.contains("layer_15_plate_tone"), name == "print");
+        assert!(difference.passes(), "{name}: {difference:?}");
+        // Stricter than Chrome's yardstick: both pictures are Skia's.
+        assert!(difference.worst_block < 2.0, "{name}: {difference:?}");
+    }
+}

@@ -892,6 +892,34 @@ pub fn render_saved_score_hiding(
     .map_err(BoundaryError::Render)
 }
 
+/// Replay one part of a saved Score's picture, split at the instructions in
+/// `held`, or `None` when the part draws nothing. `hidden` and `max_svg_bytes`
+/// are as in [`render_saved_score_hiding`].
+#[allow(clippy::too_many_arguments)]
+pub fn render_saved_score_layer(
+    request: RenderRequest,
+    hard_policy: &HardResourcePolicy,
+    operational_budget: OperationalResourceBudget,
+    clip: ClipPolicy,
+    max_svg_bytes: Option<usize>,
+    hidden: &[usize],
+    held: &[usize],
+    part: inku_render::render::LayerPart,
+) -> Result<Option<RenderOutput>, BoundaryError> {
+    let clip = clip.resolved()?;
+    inku_render::render::render_layer_with_resources(
+        request,
+        hard_policy,
+        operational_budget,
+        clip,
+        max_svg_bytes,
+        hidden,
+        held,
+        part,
+    )
+    .map_err(BoundaryError::Render)
+}
+
 fn render_saved_score_impl(
     request: RenderRequest,
     hard_policy: &HardResourcePolicy,

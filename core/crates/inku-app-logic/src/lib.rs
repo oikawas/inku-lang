@@ -906,6 +906,108 @@ pub fn render_saved_svg_limited(input_bytes: Vec<u8>, max_svg_bytes: u64) -> Nat
     }
 }
 
+const SAVED_LAYERS_SCHEMA_ID: &str = "inku.saved-layers.v1";
+
+/// A saved work's picture in three parts (`inku.saved-layers.v1`): what is
+/// painted before the held things, the held things, and what is painted after.
+/// A part that draws nothing is `None`. On a refusal every part is.
+#[derive(Debug)]
+pub struct NativeSavedLayers {
+    pub json_bytes: Vec<u8>,
+    pub below: Option<String>,
+    pub held: Option<String>,
+    pub above: Option<String>,
+}
+
+impl NativeSavedLayers {
+    fn refused(json_bytes: Vec<u8>) -> Self {
+        Self {
+            json_bytes,
+            below: None,
+            held: None,
+            above: None,
+        }
+    }
+}
+
+/// `render` is [`render_saved_svg_limited`]'s input, and `held` names
+/// instructions of its Score.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SavedLayersInput {
+    render: SavedRenderInput,
+    held: Vec<usize>,
+}
+
+/// Replay a saved Score as three pictures split at the held instructions, so a
+/// host can move the held ones without drawing again. The background is in
+/// `below` only. `max_svg_bytes` bounds each picture, and a refusal is as in
+/// [`render_saved_svg_limited`].
+pub fn render_saved_layers(input_bytes: Vec<u8>, max_svg_bytes: u64) -> NativeSavedLayers {
+    fn render(input_bytes: &[u8], limit: usize) -> Result<[Option<String>; 3], Vec<u8>> {
+        use inku_render::render::LayerPart;
+        let invalid = |message: &str| saved_render_refusal("invalid_saved_performance", message);
+        if input_bytes.len() > MAX_SAVED_RENDER_INPUT_BYTES {
+            return Err(invalid("input is larger than 16 MiB"));
+        }
+        let input: SavedLayersInput =
+            serde_json::from_slice(input_bytes).map_err(|error| invalid(&error.to_string()))?;
+        let (hard_policy, operational_budget, clip) = (
+            input.render.hard_policy.clone(),
+            input.render.operational_budget,
+            input.render.clip,
+        );
+        let (request, notes) = input.render.read().map_err(|error| invalid(&error))?;
+        let count = request.score.instructions.len();
+        if input.held.iter().any(|index| *index >= count) {
+            return Err(invalid("a held instruction is not in the Score"));
+        }
+        let hidden = notes.hidden();
+        let layer = |part| {
+            inku_pipeline::core_boundary::render_saved_score_layer(
+                request.clone(),
+                &hard_policy,
+                operational_budget,
+                clip,
+                Some(limit),
+                &hidden,
+                &input.held,
+                part,
+            )
+            .transpose()
+            .map(|output| inku_pipeline::core_boundary::finish_limited_render(output, limit))
+            .transpose()
+            .map(|output| output.map(|output| output.svg))
+            .map_err(|error| limited_render_refusal(&error))
+        };
+        Ok([
+            layer(LayerPart::Below)?,
+            layer(LayerPart::Held)?,
+            layer(LayerPart::Above)?,
+        ])
+    }
+    let limit = match native_svg_limit(max_svg_bytes) {
+        Ok(limit) => limit,
+        Err(refusal) => return NativeSavedLayers::refused(refusal.json_bytes),
+    };
+    match catch_unwind(AssertUnwindSafe(|| render(&input_bytes, limit))) {
+        Ok(Ok([below, held, above])) => NativeSavedLayers {
+            json_bytes: serde_json::to_vec(
+                &serde_json::json!({"schema": SAVED_LAYERS_SCHEMA_ID, "outcome": "ok"}),
+            )
+            .expect("two strings serialize"),
+            below,
+            held,
+            above,
+        },
+        Ok(Err(refusal)) => NativeSavedLayers::refused(refusal),
+        Err(_) => NativeSavedLayers::refused(saved_render_refusal(
+            "internal_invariant",
+            "the core panicked",
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1009,6 +1111,57 @@ mod tests {
         assert_eq!(svg.as_deref(), old_value["svg"].as_str());
         separated["svg"] = serde_json::json!(svg.unwrap());
         assert_eq!(separated, old_value);
+    }
+
+    #[test]
+    fn saved_layers_split_the_picture_and_refuse_as_a_saved_render_does() {
+        let mut render: serde_json::Value = serde_json::from_slice(&small_saved_input()).unwrap();
+        let circle =
+            |x: f64| serde_json::json!({"primitive": "circle", "center": [x, 0.5], "radius": 0.05});
+        render["request"]["score"]["instructions"] =
+            serde_json::json!([circle(0.2), circle(0.5), circle(0.8)]);
+        let ask = |held: &[usize], limit: u64| {
+            let input = serde_json::json!({"render": render, "held": held});
+            render_saved_layers(serde_json::to_vec(&input).unwrap(), limit)
+        };
+        let layers = ask(&[1], 32 << 20);
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&layers.json_bytes).unwrap(),
+            serde_json::json!({"schema": "inku.saved-layers.v1", "outcome": "ok"})
+        );
+        // The marks of the three, in order, are the whole picture's marks.
+        let marks = |svg: &Option<String>| {
+            let (_, content) = svg
+                .as_deref()
+                .unwrap()
+                .split_once("<g id=\"layer_10_content\"")
+                .unwrap();
+            let (_, marks) = content.split_once('>').unwrap();
+            marks.strip_suffix("</g></svg>").unwrap().to_owned()
+        };
+        let whole = render_saved_svg_limited(serde_json::to_vec(&render).unwrap(), 32 << 20).svg;
+        let parts = [&layers.below, &layers.held, &layers.above].map(marks);
+        assert!(parts.iter().all(|part| !part.is_empty()));
+        assert_eq!(parts.concat(), marks(&whole));
+        let background = |svg: &Option<String>| svg.as_deref().unwrap().matches("<rect").count();
+        assert_eq!(background(&layers.below), background(&whole));
+        assert_eq!(background(&layers.held), 0);
+        assert_eq!(background(&layers.above), 0);
+        // Nothing is painted after the last instruction.
+        assert!(ask(&[2], 32 << 20).above.is_none());
+        for (refused, code) in [
+            (ask(&[1], 0), "invalid_svg_limit"),
+            (ask(&[1], 10), "svg_output_too_large"),
+            (ask(&[3], 32 << 20), "invalid_saved_performance"),
+            (
+                render_saved_layers(b"{".to_vec(), 32 << 20),
+                "invalid_saved_performance",
+            ),
+        ] {
+            let answer: serde_json::Value = serde_json::from_slice(&refused.json_bytes).unwrap();
+            assert_eq!(answer["error"], code);
+            assert!(refused.below.is_none() && refused.held.is_none() && refused.above.is_none());
+        }
     }
 
     #[test]

@@ -1286,6 +1286,7 @@ pub fn render_with_resources(
         OutputAllowance::default(),
         None,
         &[],
+        None,
     )
 }
 
@@ -1306,6 +1307,7 @@ pub fn render_with_resources_and_svg_limit(
         OutputAllowance::default().with_minimum_base(max_svg_bytes),
         None,
         &[],
+        None,
     )
 }
 
@@ -1336,7 +1338,64 @@ pub fn render_with_resources_hiding(
         allowance,
         None,
         hidden,
+        None,
     )
+}
+
+/// One of the three pictures a work is split into while things of it are held:
+/// what is painted before the first held mark, the held marks, and the rest.
+/// Laid over each other in this order they make the whole picture.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LayerPart {
+    /// The background, the ground, and the marks painted before the first held one.
+    Below,
+    /// The held marks alone, on nothing.
+    Held,
+    /// The other marks painted after the first held one, the plate tone and the
+    /// presence layer, on nothing.
+    Above,
+}
+
+/// The instructions held and the part of the picture asked for.
+#[derive(Clone, Copy)]
+struct Layer<'a> {
+    held: &'a [usize],
+    part: LayerPart,
+}
+
+/// Render one part of a saved Score's picture, split at the instructions in
+/// `held`. `hidden` is as in [`render_with_resources_hiding`]: those are in no part.
+///
+/// The parts follow the order the marks are painted in, in which carving comes
+/// last. Every instruction counts as it does in the whole picture (the colours
+/// mixed, the oil paint's passes, the reserves), so a part shows its marks as the
+/// whole does. `None` when the part draws nothing; `Below` always draws.
+#[allow(clippy::too_many_arguments)]
+pub fn render_layer_with_resources(
+    request: RenderRequest,
+    hard_policy: &inku_score::HardResourcePolicy,
+    operational_budget: inku_score::OperationalResourceBudget,
+    clip_policy: CompatFillClipPolicy,
+    max_svg_bytes: Option<usize>,
+    hidden: &[usize],
+    held: &[usize],
+    part: LayerPart,
+) -> Result<Option<RenderOutput>, RenderError> {
+    let allowance = match max_svg_bytes {
+        Some(maximum) => OutputAllowance::default().with_minimum_base(maximum),
+        None => OutputAllowance::default(),
+    };
+    render_with_resources_and_allowance(
+        request,
+        hard_policy,
+        operational_budget,
+        clip_policy,
+        allowance,
+        None,
+        hidden,
+        Some(Layer { held, part }),
+    )
+    .map(|output| (!output.svg.is_empty()).then_some(output))
 }
 
 /// Render the full resolved Score while revealing only the first source instructions.
@@ -1355,9 +1414,11 @@ pub fn render_instruction_prefix_with_resources(
         OutputAllowance::default(),
         Some(instruction_limit),
         &[],
+        None,
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_with_resources_and_allowance(
     request: RenderRequest,
     hard_policy: &inku_score::HardResourcePolicy,
@@ -1366,6 +1427,7 @@ fn render_with_resources_and_allowance(
     allowance: OutputAllowance,
     instruction_limit: Option<usize>,
     hidden: &[usize],
+    layer: Option<Layer<'_>>,
 ) -> Result<RenderOutput, RenderError> {
     let mut request = request;
     let version_warning = settle_version(&mut request.score);
@@ -1386,6 +1448,7 @@ fn render_with_resources_and_allowance(
             allowance,
             instruction_limit,
             hidden,
+            layer,
             &mut digests,
         )?;
         let mut changed = false;
@@ -1441,6 +1504,7 @@ fn render_impl(
         allowance,
         instruction_limit,
         &[],
+        None,
         &mut ScoreDigests::default(),
     )
 }
@@ -1474,6 +1538,8 @@ struct ScoreDigests {
     templates: std::collections::BTreeMap<usize, (inku_score::FinalizedScore, String)>,
 }
 
+/// With `layer`, only that part is drawn; its SVG is empty when it draws nothing.
+#[allow(clippy::too_many_arguments)]
 fn render_attempt(
     mut request: RenderRequest,
     resources: Option<(
@@ -1485,6 +1551,7 @@ fn render_attempt(
     mut allowance: OutputAllowance,
     instruction_limit: Option<usize>,
     hidden: &[usize],
+    layer: Option<Layer<'_>>,
     digests: &mut ScoreDigests,
 ) -> Result<RenderOutput, RenderError> {
     let reveal = Reveal {
@@ -1621,6 +1688,42 @@ fn render_attempt(
     // Carve marks remove paint, so they follow every additive mark. The sort is
     // stable, so each part keeps its performed order.
     ordered.sort_by_key(|(_, (instruction, _))| instruction.mode_ == InstructionMode::Carve);
+    // A reserve cuts the marks of every part, so the reserves are gathered by
+    // what the whole picture shows and the marks by what this part does.
+    let whole = reveal;
+    let outside: Vec<usize>;
+    let reveal = match layer {
+        None => reveal,
+        Some(layer) => {
+            let originals = || {
+                ordered
+                    .iter()
+                    .map(|(_, (_, performed))| performed.original_instruction_index)
+            };
+            let first = originals()
+                .position(|index| layer.held.contains(&index))
+                .unwrap_or(ordered.len());
+            outside = originals()
+                .enumerate()
+                .filter(|(at, index)| {
+                    let part = match layer.held.contains(index) {
+                        true => LayerPart::Held,
+                        false if *at < first => LayerPart::Below,
+                        false => LayerPart::Above,
+                    };
+                    part != layer.part
+                })
+                .map(|(_, index)| index)
+                .chain(hidden.iter().copied())
+                .collect();
+            Reveal {
+                limit: instruction_limit,
+                hidden: &outside,
+            }
+        }
+    };
+    let draws_paper = layer.is_none_or(|layer| layer.part == LayerPart::Below);
+    let draws_top = layer.is_none_or(|layer| layer.part == LayerPart::Above);
     let placement_seed = request
         .options
         .composition_seed
@@ -1765,7 +1868,7 @@ fn render_attempt(
         let mut owners = Vec::new();
         for (performed_index, (instruction, performed)) in ordered.iter() {
             if process_of(*performed_index, instruction) != Some(Process::Reserved)
-                || !reveal.shows(performed.original_instruction_index)
+                || !whole.shows(performed.original_instruction_index)
             {
                 continue;
             }
@@ -2540,6 +2643,7 @@ fn render_attempt(
             .as_ref()
             .is_some_and(|ground| ground.material == crate::types::GroundMaterial::Mezzotint))
         && is_print
+        && draws_top
         && let Some(seed) = request.options.render_seed
     {
         // The plate covers a fitted frame's paper (render engine 93).
@@ -2565,13 +2669,20 @@ fn render_attempt(
         }
         content.push(plate_tone);
     }
-    let presence = if instruction_limit == Some(0) {
+    let presence = if instruction_limit == Some(0) || !draws_top {
         None
     } else {
         render_presence_layer(&performance.score, request.options.canvas, &assignment)
     };
+    if !draws_paper && presence.is_none() && content.children().is_empty() {
+        return Ok(RenderOutput {
+            svg: String::new(),
+            metadata: build_render_metadata(&request.score, profile),
+        });
+    }
     let ground = ground
         .as_ref()
+        .filter(|_| draws_paper)
         .and_then(|ground| render_ground(ground, paper, &background, request.options.render_seed));
     // The ground's group and definitions are moved into the document, not copied.
     let (ground_definitions, ground_group) = match ground {
@@ -2608,9 +2719,11 @@ fn render_attempt(
         ));
         document.push(metadata);
         let mut artboard = Element::new("g").attr("id", "inku_artboard");
-        let mut background_layer = Element::new("g").attr("id", "layer_00_background");
-        background_layer.push(background_rect(paper, &background));
-        artboard.push(background_layer);
+        if draws_paper {
+            let mut background_layer = Element::new("g").attr("id", "layer_00_background");
+            background_layer.push(background_rect(paper, &background));
+            artboard.push(background_layer);
+        }
         if let Some(group) = ground_group {
             artboard.push(group);
         }
@@ -2622,7 +2735,9 @@ fn render_attempt(
         artboard.push(on_paper(presence_content, request.options.canvas));
         document.push(artboard);
     } else {
-        document.push(background_rect(paper, &background));
+        if draws_paper {
+            document.push(background_rect(paper, &background));
+        }
         if let Some(group) = ground_group {
             document.push(group);
         }
@@ -2759,6 +2874,74 @@ mod tests {
                 Err(RenderError::InvalidCanvas)
             ));
         }
+    }
+
+    /// The parts are split in painting order, in which a carve is last whatever
+    /// its place in the Score, and a reserve cuts the marks of every part.
+    #[test]
+    fn layers_split_in_painting_order_and_keep_the_reserves() {
+        let square = |x: f64, extra: serde_json::Value| {
+            let mut mark = serde_json::json!({"primitive": "square", "position": [x, 0.4],
+                "size": [0.2, 0.2], "filled": true, "color": "red"});
+            mark.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            mark
+        };
+        let plain = serde_json::json!({});
+        let request = RenderRequest {
+            score: serde_json::from_value(serde_json::json!({"version": "0.25.0", "instructions": [
+                square(0.1, serde_json::json!({"mode": "carve"})),
+                square(0.1, plain.clone()),
+                square(0.4, plain.clone()),
+                square(0.7, plain),
+                {"primitive": "circle", "center": [0.5, 0.5], "radius": 0.05, "process": "reserved"}
+            ]}))
+            .unwrap(),
+            options: RenderOptions {
+                resolved_color_map: Default::default(),
+                catalog_id: None,
+                canvas: CanvasSize::new(1000.0, 1000.0),
+                canvas_aspect_id: "square".into(),
+                svg_profile: SvgProfile::Editable,
+                render_seed: Some(17),
+                composition_seed: Some(37),
+                wild: false,
+                error_policy: inku_score::ScoreErrorPolicy::OmitAndContinue,
+            },
+        };
+        let part = |held: &[usize], part| {
+            render_attempt(
+                request.clone(),
+                None,
+                &[],
+                OutputAllowance::default(),
+                None,
+                &[],
+                Some(Layer { held, part }),
+                &mut ScoreDigests::default(),
+            )
+            .unwrap()
+            .svg
+        };
+        let shown = |svg: &str| {
+            (0..5)
+                .filter(|index| svg.contains(&format!("id=\"instruction_{index:03}_square_")))
+                .collect::<Vec<_>>()
+        };
+        let whole = render_impl(request.clone(), None, &[], OutputAllowance::default(), None)
+            .unwrap()
+            .svg;
+        assert_eq!(shown(&whole), [0, 1, 2, 3], "{whole}");
+        assert_eq!(shown(&part(&[2], LayerPart::Below)), [1]);
+        let held = part(&[2], LayerPart::Held);
+        assert_eq!(shown(&held), [2]);
+        assert!(held.contains(&format!("url(#{RESERVE_MASK_ID})")));
+        assert!(!held.contains("layer_00_background"));
+        assert_eq!(shown(&part(&[2], LayerPart::Above)), [0, 3]);
+        // A held reserve paints nothing, and still cuts the marks under it.
+        assert!(part(&[4], LayerPart::Held).is_empty());
+        assert!(part(&[4], LayerPart::Below).contains(&format!("url(#{RESERVE_MASK_ID})")));
     }
 
     #[test]

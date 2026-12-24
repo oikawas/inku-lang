@@ -51,6 +51,23 @@ impl From<inku_app_logic::NativeSvgOutput> for NativeSvgOutput {
     }
 }
 #[derive(uniffi::Record)]
+pub struct NativeSavedLayers {
+    pub json_bytes: Vec<u8>,
+    pub below: Option<String>,
+    pub held: Option<String>,
+    pub above: Option<String>,
+}
+impl From<inku_app_logic::NativeSavedLayers> for NativeSavedLayers {
+    fn from(value: inku_app_logic::NativeSavedLayers) -> Self {
+        Self {
+            json_bytes: value.json_bytes,
+            below: value.below,
+            held: value.held,
+            above: value.above,
+        }
+    }
+}
+#[derive(uniffi::Record)]
 pub struct WorkpackLineOutput {
     pub line: Option<Vec<u8>>,
     pub error: Option<Vec<u8>>,
@@ -245,6 +262,10 @@ pub fn resolve_palette(input_bytes: Vec<u8>) -> Vec<u8> {
 #[uniffi::export]
 pub fn render_saved_svg_limited(input_bytes: Vec<u8>, max_svg_bytes: u64) -> NativeSvgOutput {
     inku_app_logic::render_saved_svg_limited(input_bytes, max_svg_bytes).into()
+}
+#[uniffi::export]
+pub fn render_saved_layers(input_bytes: Vec<u8>, max_svg_bytes: u64) -> NativeSavedLayers {
+    inku_app_logic::render_saved_layers(input_bytes, max_svg_bytes).into()
 }
 
 macro_rules! bytes_exports { ($($name:ident),* $(,)?) => { $(#[uniffi::export] pub fn $name(input_bytes: Vec<u8>) -> Vec<u8> { inku_app_logic::$name(input_bytes) })* }; }

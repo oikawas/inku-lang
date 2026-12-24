@@ -81,6 +81,11 @@ struct PhoneHomeView: View {
             }
         }
         .onChange(of: ready ? model.phoneWorkToView : nil, initial: true) { _, id in if let id { view(id) } }
+        .onChange(of: ready ? model.phoneSeriesToView : nil, initial: true) { _, series in
+            guard let series else { return }
+            model.phoneSeriesToView = nil
+            path.open(.series(key: series.series, workID: series.workID))
+        }
         .onChange(of: model.restorationRevision) { _, _ in
             closeWait(); path = PhoneRoutePath(); order = nil; trashed = nil
         }
@@ -337,10 +342,8 @@ struct PhoneHomeView: View {
     }
 
     private func seriesPage(_ key: String, _ workID: String, onBack: @escaping () -> Void) -> some View {
-        VStack(spacing: 0) {
-            PhoneSeriesView(model: model, seriesKey: key, currentWorkID: workID, onOpen: openFromSeries, onClose: onBack)
-            PhoneRunBandView(model: model, status: runStatus, onOpen: openBand)
-        }
+        PhoneSeriesView(model: model, seriesKey: key, currentWorkID: workID, runStatus: runStatus, onOpen: openFromSeries,
+                        onBand: openBand, onClose: onBack)
     }
 
     private func openSeries(of work: SavedWork) {

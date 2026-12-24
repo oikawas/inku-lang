@@ -50,7 +50,7 @@ class PhoneSession internal constructor(
     private val host: PhoneHost,
     internal val runner: PhoneRunner = RepositoryPhoneRunner(repository),
     internal val refiner: PhoneRefiner = RepositoryPhoneRefiner(repository),
-    internal val grabs: PhoneGrabStore = NoPhoneGrabStore,
+    internal val grabs: PhoneGrabStore = RepositoryPhoneGrabStore(repository),
 ) {
     val library = PhoneLibrary(this, works, trashed)
     val navigation = PhoneNavigation(listed = { library.listed() }, act = ::actOn)

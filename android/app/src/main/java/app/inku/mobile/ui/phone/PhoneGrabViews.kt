@@ -106,8 +106,8 @@ internal fun PhoneGrabLayers(grab: PhoneGrab, zoom: PhoneZoom) {
     val returned = grab.returned
     val back = remember(returned) { Animatable(if (returned == null) 0f else 1f) }
     LaunchedEffect(back) { back.animateTo(0f, tween(FADE_MILLIS)) }
-    fun moved(rest: PhoneGrabMove?) = Modifier.fillMaxSize().graphicsLayer {
-        val move = rest ?: grab.move
+    fun moved(rest: PhoneGrabMove?, drawnAt: PhoneGrabMove = PhoneGrabMove()) = Modifier.fillMaxSize().graphicsLayer {
+        val move = (rest ?: grab.move) - drawnAt
         val way = if (rest == null && returned != null) back.value else 0f
         translationX = ((move.dx + way * (returned?.way?.dx ?: 0.0)) * size.width).toFloat()
         translationY = ((move.dy + way * (returned?.way?.dy ?: 0.0)) * size.height).toFloat()
@@ -119,7 +119,7 @@ internal fun PhoneGrabLayers(grab: PhoneGrab, zoom: PhoneZoom) {
         if (picture != null) Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }.background(PhoneWorkTokens.page), Alignment.Center) {
             Box(paper) {
                 picture.below?.let { Part(it) }
-                Box(moved(picture.rest)) {
+                Box(moved(picture.rest, picture.drawnAt)) {
                     if (grab.canHold && picture.rest == null) picture.glow?.let {
                         Part(it.rim, PhoneGrabTokens.rim)
                         Part(it.color, accent)

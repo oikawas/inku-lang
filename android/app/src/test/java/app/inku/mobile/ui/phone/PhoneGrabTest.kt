@@ -224,18 +224,20 @@ class PhoneGrabTest {
     }
 
     @Test
-    fun theSameThingKeepsItsPicturesAndItsOneMove() = grab {
+    fun theSameThingKeepsItsOneMoveAndIsDrawnAgainWhereItWasLet() = grab {
         hold(0.2, 0.1, 0.0)
         grab.drawing?.join()
         assertNotNull(grab.picture?.glow)
-        assertEquals(listOf(listOf(0, 1)), board.drawn)
+        assertMove(0.1, 0.0, grab.picture!!.drawnAt)
         hold(0.2, 0.1, 0.1)
-        assertEquals(listOf(listOf(0, 1)), board.drawn)
+        grab.drawing?.join()
         assertMove(0.2, 0.1, grab.move)
+        assertMove(0.2, 0.1, grab.picture!!.drawnAt)
+        assertEquals(setOf(listOf(0, 1)), board.drawn.toSet())
 
         hold(0.6, 0.0, 0.1)
         grab.drawing?.join()
-        assertEquals(listOf(listOf(0, 1), listOf(2)), board.drawn)
+        assertEquals(listOf(2), board.drawn.last())
         assertFalse("nothing comes along with it", grab.showsScope)
         keep()
         assertEquals(listOf(listOf(Move(listOf(0, 1), 0.2, 0.1), Move(listOf(2), 0.0, 0.1))), board.saved)

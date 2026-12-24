@@ -600,3 +600,9 @@ class PhoneRunTest {
         }
     }
 }
+
+/** No work can be moved. */
+internal object NoPhoneGrabStore : PhoneGrabStore {
+    override suspend fun open(workId: String): PhoneGrabDraft = throw app.inku.mobile.pipeline.GrabRefused("grab_unavailable")
+    override suspend fun save(draft: PhoneGrabDraft): app.inku.mobile.data.db.HistoryItemEntity = throw app.inku.mobile.pipeline.GrabRefused("grab_unavailable")
+}

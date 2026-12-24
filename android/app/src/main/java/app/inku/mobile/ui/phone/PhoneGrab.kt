@@ -9,7 +9,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntSize
+import app.inku.mobile.data.InkuRepository
 import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.pipeline.GrabDraft
 import app.inku.mobile.pipeline.GrabFound
 import app.inku.mobile.pipeline.GrabLayers
 import app.inku.mobile.pipeline.GrabPiece
@@ -26,6 +28,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,10 +50,17 @@ internal interface PhoneGrabStore {
     suspend fun save(draft: PhoneGrabDraft): HistoryItemEntity
 }
 
-/** No work can be moved. */
-internal object NoPhoneGrabStore : PhoneGrabStore {
-    override suspend fun open(workId: String): PhoneGrabDraft = throw GrabRefused("grab_unavailable")
-    override suspend fun save(draft: PhoneGrabDraft): HistoryItemEntity = throw GrabRefused("grab_unavailable")
+internal class RepositoryPhoneGrabStore(private val repository: InkuRepository) : PhoneGrabStore {
+    override suspend fun open(workId: String): PhoneGrabDraft = Draft(repository.grabDraft(workId))
+    override suspend fun save(draft: PhoneGrabDraft): HistoryItemEntity = repository.saveGrab((draft as Draft).draft)
+
+    private inner class Draft(val draft: GrabDraft) : PhoneGrabDraft {
+        override val moveCount: Int get() = draft.moveCount
+        override suspend fun units(point: Pair<Double, Double>?, reach: Double?) = repository.grabUnits(draft, point, reach)
+        override suspend fun layers(instructions: List<Int>) = repository.grabLayers(draft, instructions)
+        override suspend fun shifted(lines: List<Int>, to: GrabTo) =
+            repository.shiftGrab(draft, lines, to).let { PhoneGrabMoved(Draft(it.draft), it.dx, it.dy) }
+    }
 }
 
 /** The pictures of a hold: first the coarse one where there is one, then the fine one. */
@@ -125,8 +136,12 @@ internal class PhoneGrab(private val session: PhoneSession, private val painter:
         val piece: GrabPiece get() = if (together) unit.together else unit.alone
     }
 
-    /** [rest]: where the held thing stays while the pictures of another hold are drawn; null follows the finger. */
-    data class Picture(val below: ImageBitmap?, val held: ImageBitmap, val above: ImageBitmap?, val glow: PhoneGrabGlow?, val rest: PhoneGrabMove? = null)
+    /**
+     * [drawnAt]: the move [held] was drawn with. [rest]: where the held thing stays
+     * while the pictures of another hold are drawn; null follows the finger.
+     */
+    data class Picture(val below: ImageBitmap?, val held: ImageBitmap, val above: ImageBitmap?, val glow: PhoneGrabGlow?,
+        val drawnAt: PhoneGrabMove = PhoneGrabMove(), val rest: PhoneGrabMove? = null)
 
     /** A thing going back by itself, from [way] off its place. */
     class Return(val way: PhoneGrabMove)
@@ -217,7 +232,7 @@ internal class PhoneGrab(private val session: PhoneSession, private val painter:
             }
             refusal = null
             message = null
-            if (held?.unit?.id != unit.id) take(Held(unit, draft))
+            if (held?.unit?.id != unit.id) take(Held(unit, draft), draft)
             session.haptic()
             mine.start = move
             follow()
@@ -270,6 +285,8 @@ internal class PhoneGrab(private val session: PhoneSession, private val painter:
                 if (this.epoch != epoch) return
                 current = draft
                 this.move = move
+                // What the paper's edge cut off is whole again, or cut off now.
+                paint(draft, held.piece, move)
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
                 if (this.epoch != epoch) return
@@ -296,7 +313,7 @@ internal class PhoneGrab(private val session: PhoneSession, private val painter:
                 val (draft, move) = shift(next, move)
                 if (this.epoch != epoch) return@enqueue
                 message = null
-                take(next)
+                take(next, draft, move)
                 current = draft
                 this.move = move
             } catch (error: Exception) {
@@ -393,9 +410,10 @@ internal class PhoneGrab(private val session: PhoneSession, private val painter:
             try {
                 val moved = next.base.shifted(next.piece.lines, GrabTo.Place(at, next.unit.alone.lines))
                 if (this.epoch != epoch) return@enqueue
-                if (same == null) take(next)
+                val to = PhoneGrabMove(moved.dx, moved.dy)
+                if (same == null) take(next, moved.draft, to) else paint(moved.draft, next.piece, to)
                 current = moved.draft
-                move = PhoneGrabMove(moved.dx, moved.dy)
+                move = to
                 phase = Phase.Placed
                 done = true
             } catch (error: Exception) {
@@ -455,15 +473,20 @@ internal class PhoneGrab(private val session: PhoneSession, private val painter:
 
     // The pictures
 
-    private fun take(next: Held) {
+    /** [draft] already has [next] moved by [at]. */
+    private fun take(next: Held, draft: PhoneGrabDraft, at: PhoneGrabMove = PhoneGrabMove()) {
         picture?.let { if (it.rest == null) picture = it.copy(rest = move) }
         if (held?.unit?.id != next.unit.id) move = PhoneGrabMove()
         returned = null
         held = next
+        paint(draft, next.piece, at)
+    }
+
+    private fun paint(draft: PhoneGrabDraft, piece: GrabPiece, at: PhoneGrabMove) {
         drawing?.cancel()
         drawing = session.scope.launch {
             try {
-                draw(next.base.layers(next.piece.instructions))
+                draw(draft.layers(piece.instructions), at)
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
                 message = said(error)
@@ -481,18 +504,20 @@ internal class PhoneGrab(private val session: PhoneSession, private val painter:
     }
 
     /** The three replace the picture together, then each its own finer one. */
-    private suspend fun draw(layers: GrabLayers) = coroutineScope {
+    private suspend fun draw(layers: GrabLayers, at: PhoneGrabMove) = coroutineScope {
         val parts = listOf(layers.below, layers.held, layers.above)
         val images = arrayOfNulls<ImageBitmap>(parts.size)
         var glow: PhoneGrabGlow? = null
+        // The same thing is already on the page: a coarse picture would only blur it.
+        val fineOnly = picture?.rest == null && picture != null
         parts.forEachIndexed { index, svg ->
             if (svg != null) launch {
-                painter.frames(svg, pixels).collect { image ->
+                painter.frames(svg, pixels).let { if (fineOnly) flowOf(it.last()) else it }.collect { image ->
                     if (index == 1) glow = painter.glow(image, pixels, zoom.scale)
                     images[index] = image
                     val held = images[1]
                     if (held != null && parts.indices.all { parts[it] == null || images[it] != null })
-                        picture = Picture(images[0], held, images[2], glow)
+                        picture = Picture(images[0], held, images[2], glow, at)
                 }
             }
         }

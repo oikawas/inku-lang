@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web exhibitions now offer Quiet, Beat and Festival. Switch percussion balance and movement without losing your place, and export a film in the selected style.
+
 - In the iPhone instruction editor, the saijiki preview grows to show examples and scrolls within the panel for longer descriptions.
 
 - Android handles works without recorded models when saving and displaying them, and uses the model selected on screen when a refinement of such a work needs a model.

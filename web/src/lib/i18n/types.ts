@@ -1364,6 +1364,10 @@ export interface LangPack {
 	settingsMuseumStandard: string;
 	settingsMuseumChamber: string;
 	settingsMuseumPainting: string;
+	settingsMuseumStyle: string;
+	settingsMuseumQuiet: string;
+	settingsMuseumBeat: string;
+	settingsMuseumFestival: string;
 	settingsMuseumIntro: string;
 	settingsNavDrawDefaults: string;
 	settingsNavChatgpt: string;

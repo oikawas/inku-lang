@@ -280,6 +280,77 @@ async function started(h: Harness, workId: string): Promise<{ context: FakeConte
 	return { context, worker };
 }
 
+test('exhibition swaps the mix on the same clock after a late seek, including the loop seam', async () => {
+	const h=harness();
+	const {worker,context}=await started(h,'art');
+	for(let i=0;i<5;i++) worker.reply(worker.chunk(worker.gen,1,(CYCLE-48000+i*CHUNK_FRAMES)%CYCLE));
+	context.currentTime=.8;
+	const change=h.player.switchMix('second',new AbortController().signal);
+	const next=h.workers[1];
+	next.reply(next.chunk(next.gen,2));
+	assert.deepEqual(next.sent.at(-1),{type:'seek',gen:next.gen,target:CYCLE-10560});
+	context.currentTime=1.05;
+	next.reply(next.chunk(next.gen,2,CYCLE-10560));
+	assert.equal(worker.terminated,false);
+	assert.equal(next.sent.at(-1)?.type,'ack');
+	next.reply(next.chunk(next.gen,2,13440));
+	assert.equal(await change,true);
+	assert.equal(h.contexts.length,1);
+	assert.equal(h.fetched.length,1);
+	assert.equal(worker.terminated,true);
+	assert.equal(h.player.scoreText,'second');
+	assert.ok(context.gains[1].gain.events.includes('ramp 0@1.560'));
+	assert.ok(context.gains[2].gain.events.includes('ramp 1@1.560'));
+	assert.ok(Math.abs(context.sources.at(-1)!.startedAt!-1.38)<1e-8);
+	context.currentTime=1.48;
+	assert.equal(Math.round(h.player.position()!*CYCLE),18240);
+	h.player.dispose();
+	assert.ok(next.terminated);
+});
+
+test('a paused exhibition can change mixes twice without unfreezing or replaying the intro', async () => {
+	const h=harness({refuse48k:true,deviceRate:44100});
+	const {worker,context}=await started(h,'art');
+	for(let i=0;i<4;i++) worker.reply(worker.chunk(worker.gen,1,i*CHUNK_FRAMES));
+	context.currentTime=.15;
+	h.player.pause();
+	h.timers.at(-1)!();
+	const before=h.player.position();
+	for(const mode of ['second','third']){
+		const change=h.player.switchMix(mode,new AbortController().signal);
+		const next=h.workers.at(-1)!;
+		next.reply(next.chunk(next.gen,2));
+		if(next.sent.at(-1)?.type==='ack') next.reply(next.chunk(next.gen,2,CHUNK_FRAMES));
+		assert.equal(await change,true);
+		assert.equal(h.player.position(),before);
+		assert.equal(h.player.snapshot.status,'paused');
+		assert.equal(context.state,'suspended');
+	}
+	h.player.resume();
+	assert.equal(h.player.snapshot.status,'playing');
+	h.player.dispose();
+});
+
+test('aborting or failing a mix change keeps the original playing', async () => {
+	const h=harness();
+	const {worker,context}=await started(h,'art');
+	worker.reply(worker.chunk(worker.gen,1));
+	const original=h.player.scoreText;
+	for(const reason of ['abort','error']){
+		const controller=new AbortController();
+		const change=h.player.switchMix('alternate',controller.signal);
+		const next=h.workers.at(-1)!;
+		if(reason==='abort') controller.abort();
+		else next.onerror?.(new Error('unavailable'));
+		assert.equal(await change,false);
+		assert.ok(next.terminated);
+		assert.equal(worker.terminated,false);
+		assert.equal(h.player.scoreText,original);
+		assert.equal(context.audible().length,1);
+	}
+	h.player.dispose();
+});
+
 test('P-1: Listen loads, plays, and Stop fades to idle', async () => {
 	const h = harness();
 	const seen: string[] = [];

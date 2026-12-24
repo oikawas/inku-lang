@@ -2,7 +2,7 @@
 
 ## 2026-12-24 — Rewriting the iPhone app page
 
-[Using the iPhone app](iphone-app.md) now follows the new screens in the order you use them: creating, watching the drawing, viewing a work, instructions and the saijiki, refining, exhibiting and sharing, the trash, and settings. What the iPhone does not offer is listed as what to do on Mac, iPad, or the Web.
+[Using the iPhone app](iphone-app.md) now follows the new screens in the order you use them: creating, watching the drawing, viewing a work, instructions and the saijiki, refining, exhibiting and sharing, the trash, and settings. What the iPhone does not offer is listed as what to do on Mac, iPad, or the Web. It also explains how to move things in a picture with your finger.
 
 ## 2026-12-22 — Technical pen
 

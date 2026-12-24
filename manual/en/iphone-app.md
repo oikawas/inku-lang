@@ -44,6 +44,29 @@ The whole description appears under the picture.
 
 **Refine** and the exhibit are unavailable while drawing.
 
+## Move things in the picture
+
+On the page of a work you can move the things in its picture with your finger. The original does not change, and no LLM is used.
+
+1. Long-press a thing in the picture. It lights up, together with whatever moves with it.
+2. Without lifting your finger, move it, then let go where you want it. It stops at the edge of the paper.
+3. To move something else as well, long-press that too.
+4. Tap **Keep this** to save everything you moved as one new work in the same series. Tap **Cancel** or the back button to return to the saved picture.
+
+When something overlaps the thing, such as its shadow, choose **With overlaps** or **Only this** under the picture. It starts with **With overlaps**. The choice applies to the thing you held last.
+
+Nothing is saved until you keep it. Going to another page, such as the instructions, returns to the saved picture. A work you keep can be refined only with **Change the colors** and **Change the touches**.
+
+If nothing lights up when you long-press, it is for one of these reasons.
+
+- There is nothing to move there. Backgrounds, things that spread over the whole paper, and things whose instructions give no position in numbers cannot be moved.
+- A drawing is in progress, or the picture is shown alone. Hold the iPhone upright and long-press where the words are also visible.
+- The work was fitted onto a different canvas, or it is an old work without the conditions it was drawn with.
+
+If you see **It can’t go there.**, the thing goes back to where it was before that move. Try another spot.
+
+With VoiceOver, choose **Move a thing** from the picture's actions. Choose a thing, then one of nine places, and **Keep this** and **Cancel** appear under the picture.
+
 ## Instructions and the saijiki
 
 Tap **Instructions** to read the work's instructions on the full screen. Tap a colored word to see its illustration and explanation.
@@ -100,7 +123,7 @@ Works you already have are skipped, and their stars and comments are kept. **Exp
 
 These are not available on iPhone. Use a Mac, an iPad, or the Web, and see [Creating Images](./image-creation.md).
 
-- Editing instructions, changing the layout, and refining the ground or the sketch from life
+- Editing instructions, **Another composition**, and refining the ground or the sketch from life
 - Searching works, filters other than the star, and the lineage map
 - Provenance, comments, work titles, headnotes, and 3D
 - Exporting SVG, PNG, or animations

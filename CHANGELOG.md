@@ -10,7 +10,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On Mac, iPhone and iPad, Change the layout now keeps the work’s own color catalog and any color arrangement changed on it. It used to draw with the catalog chosen for the next drawing.
 
-- On the iPhone work page, long-press a thing in the picture to hold it and move it with your finger. Choose whether what overlaps it moves too, then **Keep this** saves the result as a new work in the same series, without an LLM. The original does not change.
+- On the iPhone work page, long-press a thing in the picture to hold it and move it with your finger. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things. **Keep this** then saves the result as one new work in the same series, without an LLM. The original does not change. The new work can be refined by its colors and touches only.
 
 - Both modes of Change the touches now offer up to four distinct options even when a tool cannot be applied, for example when a dense mark rules out the technical pen.
 
@@ -24,7 +24,7 @@ This file records changes chronologically. If a historical note conflicts with t
   - **Exhibit** fills the screen with the picture and plays its music. It replaces 3D and the Listen button.
   - **Undo** appears right after a move to the trash. **Data** in Settings can put everything back or empty the trash.
   - An iPhone that has not saved drawing defaults starts with **In words**. Saved settings do not change.
-  - Editing instructions, changing the layout, search, provenance, comments, and exporting SVG, PNG or animations are no longer on iPhone. Use a Mac, an iPad, or the Web. The iPhone instruction editor entries below record the app before this change.
+  - Editing instructions, **Another composition**, search, provenance, comments, and exporting SVG, PNG or animations are no longer on iPhone. Use a Mac, an iPad, or the Web. The iPhone instruction editor entries below record the app before this change.
 
 - On an upright iPad, the library’s heading and tool rows wrap within the screen, so no control is cut off at the sides.
 

@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 test('leaving the color catalog window is a cancel, and a second press on a catalog settles on it', () => {
 	const source = read('./ColorCatalogModal.svelte');
 	assert.match(source, /class="modal-backdrop" onclick=\{onCancel\}/);
-	assert.match(source, /class="catalog-close" onclick=\{onCancel\}/);
+	assert.match(source, /class="close-btn" onclick=\{onCancel\}/);
 	assert.match(source, /if \(id === selectedCatalog\) onConfirm\(\);\s*else onSelectCatalog\(id\);/);
 	assert.equal((source.match(/onclick=\{\(\) => choose\(/g) ?? []).length, 2);
 });

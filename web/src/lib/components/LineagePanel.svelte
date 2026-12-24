@@ -887,7 +887,7 @@ $effect(() => {
 				aria-pressed={!!node.history.for_revision}
 				onpointerdown={(event) => event.stopPropagation()}
 				onclick={(event) => { event.stopPropagation(); void onToggleForRevision(node, event); }}
-			>⚑</button>
+			><InkuIcon name={node.history.for_revision ? 'btn-flag-filled' : 'btn-flag'} /></button>
 		</Tooltip>
 	{/if}
 	<span class="identity-marks">
@@ -957,7 +957,7 @@ $effect(() => {
 				<h2 id="lineage-details-title">{isJapanese ? '作品の詳細' : 'Work details'}</h2>
 				<p>{operationLabel(detailEdge?.derivation_kind)}</p>
 			</div>
-			<button type="button" class="lineage-details-close" aria-label={isJapanese ? '閉じる' : 'Close'} onclick={closeNodeDetails}><InkuIcon name="btn-close" /></button>
+			<button type="button" class="close-btn" aria-label={isJapanese ? '閉じる' : 'Close'} onclick={closeNodeDetails}><InkuIcon name="btn-close" /></button>
 		</header>
 		<div class="lineage-details-body">
 			<dl class="lineage-details-grid">
@@ -1016,7 +1016,7 @@ $effect(() => {
 {#if okugakiOpen}
 	<div class="okugaki-backdrop" role="presentation">
 		<div class="okugaki-dialog" role="dialog" aria-modal="true" aria-labelledby="okugaki-title" tabindex="-1">
-			<header><div><h2 id="okugaki-title">{t().okugakiTitle}</h2><p>{t().okugakiDescription}</p></div><button type="button" disabled={okugakiGenerating} aria-label={t().closeLabel} onclick={() => (okugakiOpen = false)}><InkuIcon name="btn-close" /></button></header>
+			<header><div><h2 id="okugaki-title">{t().okugakiTitle}</h2><p>{t().okugakiDescription}</p></div><button type="button" class="close-btn" disabled={okugakiGenerating} aria-label={t().closeLabel} onclick={() => (okugakiOpen = false)}><InkuIcon name="btn-close" /></button></header>
 			<div class="okugaki-controls">
 				<p>{t().okugakiBranchConfirm.replace('{count}', groupDigits(ancestorIds.size))}</p>
 				<ModelCardPicker label={t().okugakiModel} selectedModel={selectedOkugakiModel} providerGroups={visionProviderGroups} purpose="vision" disabled={okugakiGenerating} onSelect={(provider: Provider, model: string) => void selectOkugakiModel(provider, model)} />
@@ -1056,7 +1056,7 @@ $effect(() => {
 	.overview-zoom, .orientation-toggle { padding-right: 8px; border-right: 1px solid var(--border); }
 	.orientation-toggle button.active { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
 	.overview-zoom span { min-width: 42px; color: var(--fg2); font-size: var(--ui-font-size-12); text-align: center; }
-	header button, .branch-toggle { border: 1px solid var(--border2); background: var(--panel); color: var(--fg); border-radius: var(--btn-sm-radius); padding: var(--btn-sm-padding); font-family: inherit; font-size: var(--btn-sm-font-size); cursor: pointer; }
+	header button:where(:not(.close-btn)), .branch-toggle { border: 1px solid var(--border2); background: var(--panel); color: var(--fg); border-radius: var(--btn-sm-radius); padding: var(--btn-sm-padding); font-family: inherit; font-size: var(--btn-sm-font-size); cursor: pointer; }
 	/* Dimensions follow the header button tokens; only color is overridden here. */
 	.has-icon { display: inline-flex; align-items: center; gap: 5px; }
 	.detach-btn { background: var(--ddl-btn-bg); border-color: var(--ddl-btn-border); color: var(--ddl-btn-fg); font-weight: 600; box-shadow: var(--ddl-btn-shadow); white-space: nowrap; }
@@ -1095,13 +1095,13 @@ $effect(() => {
 	.card-star.starred { color: var(--star-fg); background: var(--star-bg); border-color: var(--star-border); }
 	/* The revision mark rides beside the star in the same shell: the two are
 	   separate columns and a work can carry either, both or neither. */
-	.card-mark { flex: 0 0 auto; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border2); border-radius: 50%; padding: 0; background: var(--panel); color: var(--fg2); font-size: var(--ui-font-size-16); line-height: 1; font-family: inherit; cursor: pointer; }
+	.card-mark { flex: 0 0 auto; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border2); border-radius: 50%; padding: 0; background: var(--panel); color: var(--fg2); line-height: 1; cursor: pointer; }
 	.card-mark.marked { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--panel)); border-color: color-mix(in srgb, var(--danger) 48%, var(--border2)); }
 	.card-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); margin: 0; }
 	.okugaki-backdrop { position: fixed; inset: 0; z-index: 1450; display: grid; place-items: center; padding: 24px; background: #0009; }
 	.okugaki-dialog { box-sizing: border-box; width: min(760px, 96vw); max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; border: 1px solid var(--border2); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 80px #000a; }
-	.okugaki-dialog > header { padding: 18px 20px 14px; margin: 0; border-bottom: 1px solid var(--border); }
-	.okugaki-dialog > header button, .okugaki-record-head button { border: 0; background: transparent; color: var(--fg2); font-size: 1.2rem; cursor: pointer; }
+	.okugaki-dialog > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 20px 14px; margin: 0; border-bottom: 1px solid var(--border); }
+	.okugaki-record-head button { border: 0; background: transparent; color: var(--fg2); font-size: 1.2rem; cursor: pointer; }
 	.okugaki-controls { display: grid; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
 	.okugaki-generate { justify-self: start; border: 1px solid var(--accent); border-radius: 7px; padding: 9px 14px; background: var(--accent); color: var(--accent-fg); cursor: pointer; }
 	.okugaki-progress { display: flex; align-items: center; gap: 8px; color: var(--fg2); font-size: var(--ui-font-size-12); }
@@ -1142,10 +1142,6 @@ $effect(() => {
 	.lineage-details-dialog > header { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 0; border-bottom: 1px solid var(--border); padding: 18px 20px 14px; }
 	.lineage-details-dialog > header h2 { margin: 0 0 4px; font-size: var(--ui-font-size-16); }
 	.lineage-details-dialog > header p { margin: 0; color: var(--fg2); font-size: var(--ui-font-size-12); }
-	.lineage-details-close { flex: 0 0 auto; border: 0; background: transparent; color: var(--fg2); font-size: var(--ui-font-size-20); cursor: pointer; }
-	/* The close × is the 16px btn-close icon; a zero-width space in ::after keeps the line height the × character gave the button. */
-	.lineage-details-close, .okugaki-dialog > header button { display: inline-flex; align-items: center; justify-content: center; }
-	.lineage-details-close::after, .okugaki-dialog > header button::after { content: '\200b'; }
 	.lineage-details-body { min-height: 0; overflow-y: auto; padding: 16px 20px 20px; }
 	.lineage-details-grid { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: var(--ui-font-size-13); }
 	.lineage-details-grid dt { color: var(--fg2); }

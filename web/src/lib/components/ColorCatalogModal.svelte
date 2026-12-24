@@ -53,7 +53,7 @@
 	<div class="catalog-modal-head">
 		<div class="catalog-modal-title">{t().colorCatalogTitle}</div>
 		<!-- As the backdrop, Escape and Cancel: leaving is not a choice. -->
-		<button class="catalog-close" onclick={onCancel} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
+		<button class="close-btn" onclick={onCancel} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 	</div>
 	<div class="catalog-body">
 		<div class="catalog-scroll">
@@ -129,11 +129,6 @@
 		padding: 14px 18px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0;
 	}
 	.catalog-modal-title { font-size: var(--ui-font-size-15); font-weight: 300; letter-spacing: 0.05em; }
-	.catalog-close {
-		width: 24px; height: 24px; border: none; background: none;
-		color: var(--fg3); font-size: var(--ui-font-size-18); cursor: pointer; line-height: 1;
-		display: inline-flex; align-items: center; justify-content: center;
-	}
 	.catalog-body { flex: 1; min-height: 0; }
 	.catalog-scroll { height: 100%; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 	.catalog-item {

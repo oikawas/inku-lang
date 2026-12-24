@@ -45,9 +45,10 @@ test('the sixteen original tabs and their headings carry the tab\'s icon before 
 		assert.match(nav, new RegExp(`class="has-icon" onclick=\\{\\(\\) => ${escape(click)}\\}><InkuIcon name="${icon}" />\\{t\\(\\)\\.${word}\\}</button>`), `${click} -> ${icon}`);
 		assert.match(MODAL, heading, `the heading of ${click} -> ${icon}`);
 	}
-	assert.equal((nav.match(/<InkuIcon /g) ?? []).length, 16);
+	assert.equal((nav.match(/<InkuIcon /g) ?? []).length, 17);
 	assert.equal((nav.match(/<button /g) ?? []).length, 17);
-	assert.ok(nav.includes("onSelectSettingsTab('museum')}>{t().settingsTabMuseum}</button>"));
+	assert.ok(nav.includes(`onSelectSettingsTab('museum')}><InkuIcon name="btn-exhibit" />{t().settingsTabMuseum}</button>`));
+	// btn-exhibit has no 22 x 22 heading shape, so the page heading of the exhibit stays without one.
 	assert.ok(MODAL.includes("case 'museum': return { title: strings.settingsTabMuseum, hint: strings.settingsMuseumHint }"));
 	assert.match(MODAL, /<h2 id="settings-page-title">\{#if settingsPage\.icon\}<InkuIcon name=\{settingsPage\.icon\} heading \/>\{\/if\}\{settingsPage\.title\}<\/h2>/);
 	// Tabs line up as the lineage tab's buttons do; the 16px icon is inside the 14px word's 1.4 line.
@@ -73,10 +74,10 @@ test('the page heading draws the 22 x 22 heading shape, one to one at 22px, and 
 	assert.ok(!('rail-logo-inku' in INKU_ICON_SHAPES));
 	// One svg serves both, so the 16px icons render exactly as before: viewBox 0 0 16 16, stroke-width 1.4,
 	// the 16 table. A heading takes viewBox 0 0 22 22, stroke-width 2 and the heading table.
-	assert.match(ICON, /<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox=\{heading \? '0 0 22 22' : '0 0 16 16'\} fill="none" stroke="currentColor" stroke-width=\{heading \? '2' : '1\.4'\} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">\{@html heading \? INKU_HEADING_ICON_SHAPES\[name as InkuHeadingIconName\] : INKU_ICON_SHAPES\[name as InkuIconName\]\}<\/svg>/);
+	assert.match(ICON, /<svg class="inku-icon" class:dim class:heading class:rail use:snapToDevicePixel viewBox=\{heading \? '0 0 22 22' : '0 0 16 16'\} fill="none" stroke="currentColor" stroke-width=\{heading \? '2' : '1\.4'\} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">\{@html heading \? INKU_HEADING_ICON_SHAPES\[name as InkuHeadingIconName\] : INKU_ICON_SHAPES\[name as InkuIconName\]\}<\/svg>/);
 	assert.equal((ICON.match(/<svg /g) ?? []).length, 1);
 	// A heading takes any name of the heading table; the settings page still takes only a name in both tables.
-	assert.match(ICON, /\| \{ name: InkuHeadingIconName; dim\?: boolean; heading: true \}/);
+	assert.match(ICON, /\| \{ name: InkuHeadingIconName; dim\?: boolean; rail\?: false; heading: true \}/);
 	assert.match(MODAL, /\{ icon\?: InkuIconName & InkuHeadingIconName; title: string; hint: string \}/);
 });
 

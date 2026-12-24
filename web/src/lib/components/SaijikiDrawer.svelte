@@ -89,7 +89,7 @@
 				<div class="saijiki-title">{t().saijikiTitle}</div>
 				<div class="saijiki-hint">{t().saijikiHint}</div>
 			</div>
-			<button class="saijiki-close" onclick={onClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
+			<button class="close-btn" onclick={onClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 		</div>
 		<div class="saijiki-body">
 			<div class="saijiki-preview" class:empty={!activePreview}>
@@ -195,11 +195,6 @@
 		font-size: var(--ui-font-size-17); font-weight: 300; letter-spacing: 0.06em; color: var(--fg);
 	}
 	.saijiki-hint { font-size: var(--ui-font-size-10); color: var(--fg3); margin-top: 3px; line-height: 1.5; }
-	.saijiki-close {
-		width: 24px; height: 24px; border: none; background: none;
-		color: var(--fg3); font-size: var(--ui-font-size-16); cursor: pointer; flex-shrink: 0; margin-top: 2px;
-		display: inline-flex; align-items: center; justify-content: center;
-	}
 	.saijiki-body { flex: 1; overflow-y: auto; padding: 8px 0; }
 
 	/* One height from the start, the picture's and the longest built-in word's lines:

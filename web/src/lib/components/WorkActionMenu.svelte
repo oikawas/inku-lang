@@ -151,15 +151,15 @@
 					{#if selected && (selected.state==='placed'||selected.state==='unrecorded')}
 						<div class="work-action-group-label">{selected.label}</div>
 						{#if selected.state==='unrecorded' || selected.flags.includes('reference_moved')}
-							<button type="button" role="menuitem" onclick={()=>choosePlacement('bind',selected!.index)}>{t().placementBind}</button>
+							<button type="button" role="menuitem" onclick={()=>choosePlacement('bind',selected!.index)}><span class="work-action-no-icon"></span><span class="work-action-label">{t().placementBind}</span></button>
 						{/if}
-						<button type="button" role="menuitem" onclick={()=>choosePlacement('again',selected!.index)}>{t().placementAgain} {@render llmMark()}</button>
+						<button type="button" role="menuitem" onclick={()=>choosePlacement('again',selected!.index)}><InkuIcon name="btn-placement" /><span class="work-action-label">{t().placementAgain}</span>{@render llmMark()}</button>
 					{/if}
 					<div class="work-action-group-label">{t().placementAll}</div>
 					{#if placements.rows.some(p=>p.flags.includes('off_law'))}
-						<button type="button" role="menuitem" onclick={()=>choosePlacement('refit',-1)}>{t().placementFit}</button>
+						<button type="button" role="menuitem" onclick={()=>choosePlacement('refit',-1)}><span class="work-action-no-icon"></span><span class="work-action-label">{t().placementFit}</span></button>
 					{/if}
-					<button type="button" role="menuitem" onclick={()=>choosePlacement('again',-1)}>{t().placementAgain} {@render llmMark()}</button>
+					<button type="button" role="menuitem" onclick={()=>choosePlacement('again',-1)}><InkuIcon name="btn-placement" /><span class="work-action-label">{t().placementAgain}</span>{@render llmMark()}</button>
 				</div>
 			{/if}
 			<!-- Lightest first: the saved Score redrawn without the LLM, then the
@@ -210,6 +210,8 @@
 	.work-action-dropdown button:hover { background: var(--bg2); }
 	/* Icon at the left, the word beside it (flex: 1), the LLM mark at the right edge; every word starts at the same place with or without a mark. */
 	.work-action-dropdown button[role='menuitem'] { display: flex; align-items: center; gap: 6px; }
+	/* An item with no icon keeps the icon's room, so its word lines up with the others. */
+	.work-action-no-icon { flex: none; width: calc(16px * var(--ui-text-scale)); }
 	.work-action-label { flex: 1; min-width: 0; }
 	.work-action-dropdown button:has(.work-action-llm) .work-action-llm { margin-left: 6px; }
 	/* One line each: the menu widens to its longest item with its mark rather

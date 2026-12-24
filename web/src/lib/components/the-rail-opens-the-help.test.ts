@@ -35,7 +35,7 @@ test('the rail has a Help link with its icon, aria-label and Tooltip, opening a 
 		block[1],
 		/<a class="rail-action" href=\{helpUrl\(getLang\(\)\)\} target="_blank" rel="noopener" aria-label=\{t\(\)\.tooltipAppRailHelp\}>/
 	);
-	assert.match(block[1], /<span class="rail-icon"><InkuIcon name="rail-help" \/><\/span>/);
+	assert.match(block[1], /<span class="rail-icon"><InkuIcon name="rail-help" rail \/><\/span>/);
 	assert.match(block[1], /\{#if expanded\}<span class="rail-label">\{t\(\)\.railHelpLabel\}<\/span>\{\/if\}/);
 	assert.match(RAIL, /a\.rail-action \{\s*text-decoration: none;\s*\}/);
 });

@@ -287,7 +287,7 @@
 			{/if}
 			<!-- onClose, not a bare `settingsOpen = false`: in model mode the close has to
 			     roll back the pending picker selection, the way the backdrop and Esc do. -->
-			<button class="catalog-close" onclick={onClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
+			<button class="close-btn" onclick={onClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 		</div>
 	</div>
 
@@ -303,7 +303,7 @@
 			<nav class="settings-category-nav" aria-label={t().settingsTitle}>
 				<section class="settings-category untitled">
 					<button aria-current={settingsTab === 'misc' && appearanceSection === 'display' ? 'page' : undefined} class:active={settingsTab === 'misc' && appearanceSection === 'display'} class="has-icon" onclick={() => selectAppearanceSection('display')}><InkuIcon name="set-display" />{t().settingsNavDisplayOperation}</button>
-					<button aria-current={settingsTab === 'museum' ? 'page' : undefined} class:active={settingsTab === 'museum'} onclick={() => onSelectSettingsTab('museum')}>{t().settingsTabMuseum}</button>
+					<button aria-current={settingsTab === 'museum' ? 'page' : undefined} class:active={settingsTab === 'museum'} class="has-icon" onclick={() => onSelectSettingsTab('museum')}><InkuIcon name="btn-exhibit" />{t().settingsTabMuseum}</button>
 				</section>
 				<section class="settings-category">
 					<div class="settings-category-label">{t().settingsCategoryMaking}</div>

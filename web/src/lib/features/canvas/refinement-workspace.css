@@ -13,7 +13,6 @@
 	.refine-shell.menu-modal { position: fixed; z-index: 1400; inset: 24px; align-self: auto; width: auto; height: auto; max-height: none; overflow: hidden; border: 1px solid var(--border2); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 80px rgba(0, 0, 0, .55); }
 	.refine-modal-header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
 	.refine-modal-header h2 { margin: 0; color: var(--fg); font-size: 1rem; }
-	.refine-modal-header button { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border2); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 1.25rem; line-height: 1; cursor: pointer; }
 	.refine-shell .refine-panel {
 		align-self: auto;
 		width: 100%;

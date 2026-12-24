@@ -138,7 +138,7 @@
 			<h2 id="work-edit-title">{mode === 'description' ? t().workEditDescriptionTitle : t().workEditSketchTitle}</h2>
 			<p>{mode === 'description' ? t().workEditDescriptionHelp : t().workEditSketchHelp}</p>
 		</div>
-		<button type="button" disabled={drawing} aria-label={t().closeLabel} onclick={requestClose}><InkuIcon name="btn-close" /></button>
+		<button type="button" class="close-btn" disabled={drawing} aria-label={t().closeLabel} onclick={requestClose}><InkuIcon name="btn-close" /></button>
 	</header>
 	<div class="work-edit-body">
 		{#if mode === 'description'}
@@ -174,10 +174,6 @@
 	.work-edit-dialog > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 20px 14px; margin: 0; border-bottom: 1px solid var(--border); }
 	.work-edit-dialog > header h2 { margin: 0 0 4px; font-size: 1.05rem; }
 	.work-edit-dialog > header p { margin: 0; color: var(--fg2); font-size: var(--ui-font-size-12); }
-	.work-edit-dialog > header button { border: 0; background: transparent; color: var(--fg2); font-size: 1.35rem; cursor: pointer; }
-	/* The close × is the 16px btn-close icon; a zero-width space in ::after keeps the line height the × character gave the button. */
-	.work-edit-dialog > header button { display: inline-flex; align-items: center; justify-content: center; }
-	.work-edit-dialog > header button::after { content: '\200b'; }
 	.work-edit-body { min-height: 0; overflow-y: auto; display: grid; gap: 8px; padding: 18px 20px; }
 	.work-edit-body label { color: var(--fg2); font-size: var(--ui-font-size-12); font-weight: 700; }
 	.work-edit-body textarea { box-sizing: border-box; width: 100%; min-height: 180px; resize: vertical; border: 1px solid var(--border2); border-radius: 8px; padding: 12px 14px; background: var(--bg); color: var(--fg); font: inherit; line-height: 1.65; }

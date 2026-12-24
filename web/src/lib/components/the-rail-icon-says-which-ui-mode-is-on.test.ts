@@ -63,7 +63,7 @@ function solidBars(mode: string): number {
 test('T-53  the icon is drawn from the mode that is on', () => {
 	// Not a static name: the mode picks the icon, so a rail that had gone back
 	// to one picture for all three would fail here.
-	assert.match(RAIL, /<span class="rail-icon"><InkuIcon name=\{UI_MODE_ICON\[uiMode\]\} \/><\/span>/);
+	assert.match(RAIL, /<span class="rail-icon"><InkuIcon name=\{UI_MODE_ICON\[uiMode\]\} rail \/><\/span>/);
 	// And that lookup can only ever be one of the three, so every value it
 	// produces has an icon.
 	for (const mode of [...MODES, 'nonsense', null, undefined]) {

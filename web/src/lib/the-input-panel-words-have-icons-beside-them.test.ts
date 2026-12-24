@@ -55,18 +55,22 @@ const NAMES = [
 	'saijiki-futosa', 'saijiki-ookisa', 'saijiki-kotei', 'saijiki-aida',
 	// Onpu playback controls (2026-12-13-extra-v7).
 	'btn-onpu-play', 'btn-onpu-pause', 'btn-onpu-forward-10', 'btn-onpu-last-10',
-	'btn-placement', 'btn-caption-horizontal', 'btn-caption-vertical', 'btn-exhibit'
+	'btn-placement', 'btn-caption-horizontal', 'btn-caption-vertical', 'btn-exhibit',
+	// the revision mark and the delete that cannot be undone (the author, 2026-12-24)
+	'btn-flag', 'btn-flag-filled', 'btn-delete-permanent'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 130);
+	assert.equal(NAMES.length, 133);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });
 
 test('the icon is decorative, 16 x 16, and drawn in the repository\'s inline svg form', () => {
-	assert.match(ICON, /<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox=\{heading \? '0 0 22 22' : '0 0 16 16'\} fill="none" stroke="currentColor" stroke-width=\{heading \? '2' : '1\.4'\} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">/);
+	assert.match(ICON, /<svg class="inku-icon" class:dim class:heading class:rail use:snapToDevicePixel viewBox=\{heading \? '0 0 22 22' : '0 0 16 16'\} fill="none" stroke="currentColor" stroke-width=\{heading \? '2' : '1\.4'\} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">/);
 	assert.match(ICON, /\.inku-icon \{[^}]*flex: none; width: calc\(16px \* var\(--ui-text-scale\)\); height: calc\(16px \* var\(--ui-text-scale\)\);/);
+	// The app rail's buttons alone take 20px (the author, 2026-12-24).
+	assert.match(ICON, /\.inku-icon\.rail \{ width: calc\(20px \* var\(--ui-text-scale\)\); height: calc\(20px \* var\(--ui-text-scale\)\); \}/);
 	// Thin words (fg3 alone) take the status line's halfway colour; theme tokens only.
 	assert.match(ICON, /\.inku-icon\.dim \{ color: color-mix\(in srgb, var\(--fg2\) 50%, var\(--fg3\)\); \}/);
 	assert.doesNotMatch(ICON.slice(ICON.indexOf('<style>')), /#[0-9a-fA-F]{3,8}\b|rgb\(/);
@@ -106,10 +110,10 @@ const PLACES: [string, RegExp][] = [
 	['./components/WorkActionMenu.svelte', /<InkuIcon name="btn-refine" \/><span>\{t\(\)\.workActionRefine\}<\/span>/],
 	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-history" \/><span>\{t\(\)\.historyTitle\} /],
 	['./components/HistoryStrip.svelte', /<InkuIcon name=\{historyStarredOnly \? 'btn-star-filled' : 'btn-star'\} \/>\{t\(\)\.historyStarredOnly\}/],
-	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-refine" \/>\{t\(\)\.historyForRevisionOnly\}/],
+	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-flag" \/>\{t\(\)\.historyForRevisionOnly\}/],
 	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-share" \/>\{t\(\)\.historyForShareOnly\}/],
 	['./components/HistoryManager.svelte', /<InkuIcon name=\{historyManagerStarredOnly \? 'btn-star-filled' : 'btn-star'\} \/><span class="bar-word">\{t\(\)\.historyStarredOnly\}<\/span>/],
-	['./components/HistoryManager.svelte', /<InkuIcon name="btn-refine" \/><span class="bar-word">\{t\(\)\.historyForRevisionOnly\}<\/span>/],
+	['./components/HistoryManager.svelte', /<InkuIcon name="btn-flag" \/><span class="bar-word">\{t\(\)\.historyForRevisionOnly\}<\/span>/],
 	['./components/HistoryManager.svelte', /<InkuIcon name="btn-share" \/><span class="bar-word">\{t\(\)\.historyForShareOnly\}<\/span>/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-vertical" \/>\{isJapanese \? '縦' : 'Vertical'\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-horizontal" \/>\{isJapanese \? '横' : 'Horizontal'\}/],
@@ -373,20 +377,56 @@ test('every close button draws btn-close, and keeps its name', () => {
 		for (const button of buttons) assert.match(button, /aria-label=\{/, `${file}: ${button}`);
 		assert.doesNotMatch(src, /aria-label=\{[^}]*(?:closeLabel|appInfoClose|'閉じる')[^}]*\}[^>]*>(?:×|&times;)<\/button>/, file);
 	}
+	// one size and look for all but the round ones that float over a picture
+	for (const [file] of marks) {
+		for (const button of read(file).split('<button').slice(1).map((rest) => rest.slice(0, rest.indexOf('</button>')))) {
+			if (/\}>\s*<InkuIcon name="btn-close" \/>\s*$/.test(button)) assert.match(button, /class="(?:close-btn|overview-close-btn|presentation-icon-btn)"/, `${file}: ${button}`);
+		}
+	}
 	// the okugaki dialog's × had no name; it takes the shared one
 	assert.match(read('./components/LineagePanel.svelte'), /disabled=\{okugakiGenerating\} aria-label=\{t\(\)\.closeLabel\} onclick=\{\(\) => \(okugakiOpen = false\)\}><InkuIcon name="btn-close" \/><\/button>/);
 });
 
-// extra-v4, second part (the author, 2026-12-07): the permanent delete, the presentation arrows
-// and the library's page buttons.
-test('every permanent delete button shows btn-delete-all before its word, and the bulk trash stays', () => {
+// The delete that cannot be undone has a shape of its own (the author, 2026-12-24), so that it is
+// not taken for the move to the trash, nor the other way round.
+test('every permanent delete button shows btn-delete-permanent before its word, and every move to the trash btn-delete-all', () => {
 	const manager = read('./components/HistoryManager.svelte');
 	const buttons = manager.match(/<button class="danger-btn[^"]*"[^\n]*?<\/button>/g) ?? [];
 	assert.equal(buttons.length, 3);
-	for (const button of buttons) assert.match(button, /^<button class="danger-btn has-icon"[^\n]*><InkuIcon name="btn-delete-all" \/>(?:<span class="bar-word">)?\{t\(\)\.historyPermanentDelete\}(?:<\/span>)?<\/button>$/, button);
+	for (const button of buttons) assert.match(button, /^<button class="danger-btn has-icon"[^\n]*><InkuIcon name="btn-delete-permanent" \/>(?:<span class="bar-word">)?\{t\(\)\.historyPermanentDelete\}(?:<\/span>)?<\/button>$/, button);
 	assert.match(manager, /\.danger-btn\.has-icon \{ display: inline-flex; align-items: center; justify-content: center; gap: 5px; \}/);
 	assert.doesNotMatch(read('./components/LineagePanel.svelte'), /historyPermanentDelete/);
 	assert.match(manager, /class="ghost-btn bulk-trash"/);
+	const handlers = (name: string) => manager.split('<button').slice(1).map((rest) => rest.slice(0, rest.indexOf('</button>'))).filter((button) => button.includes(`${name}(`));
+	assert.equal(handlers('onAskPermanentDelete').length, 3);
+	for (const button of handlers('onAskPermanentDelete')) assert.match(button, /name="btn-delete-permanent"/);
+	assert.equal(handlers('onAskTrash').length, 3);
+	for (const button of handlers('onAskTrash')) assert.match(button, /<InkuIcon name="btn-delete-all" \/>\s*$/);
+	assert.notEqual(INKU_ICON_SHAPES['btn-delete-permanent'], INKU_ICON_SHAPES['btn-delete-all']);
+});
+
+test('the revision mark is a flag, filled on a marked work, and Refine keeps its own icon', () => {
+	const places: [string, string, number][] = [
+		['./features/canvas/CanvasArtworkWorkspace.svelte', 'onToggleForRevision(', 1],
+		['./components/LineagePanel.svelte', 'onToggleForRevision(', 1],
+		['./components/HistoryManager.svelte', 'orRevision(it, event)', 3]
+	];
+	for (const [file, handler, count] of places) {
+		const src = read(file);
+		const buttons = src.split('<button').slice(1).map((rest) => rest.slice(0, rest.indexOf('</button>'))).filter((button) => button.includes(handler));
+		assert.equal(buttons.length, count, file);
+		for (const button of buttons) {
+			// The class, the name read aloud and the shape follow the same value.
+			const marked = button.match(/class:marked=\{!!([\w.?]+for_revision)\}/)?.[1];
+			assert.ok(marked, file);
+			assert.ok(button.includes(`<InkuIcon name={${marked} ? 'btn-flag-filled' : 'btn-flag'} />`), file);
+			assert.ok(button.includes(`aria-label={${marked} ? t().forRevisionOn : t().forRevisionOff}`), file);
+		}
+		assert.doesNotMatch(src, /⚑/, file);
+	}
+	assert.equal(INKU_ICON_SHAPES['btn-flag-filled'], INKU_ICON_SHAPES['btn-flag'].replace(/ \/>$/, ' fill="currentColor" />'));
+	// The gem is the Refine action alone, never the mark.
+	for (const file of ['./components/HistoryStrip.svelte', './components/HistoryManager.svelte']) assert.doesNotMatch(read(file), /btn-refine/, file);
 });
 
 test('the presentation arrows draw the chevron icons and keep their names', () => {

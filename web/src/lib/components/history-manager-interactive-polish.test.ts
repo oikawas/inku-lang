@@ -72,7 +72,8 @@ test('list, thumbnail and preview `#` buttons copy the work UUID with the canvas
 	assert.match(previewHash, /class:marked=\{copiedHistoryId === previewItem\.id\}/);
 	assert.match(previewHash, /aria-label=\{t\(\)\.historyIdCopyTitle\}/);
 	assert.doesNotMatch(previewHash, /<button[^>]*\stitle=/);
-	assert.match(MANAGER, /\.history-preview-copy\.marked \{ border-color: var\(--accent\); background: var\(--accent-light\); color: var\(--accent\); \}/);
+	assert.match(previewHash, /class="hash-chip hash-icon"/);
+	assert.match(previewHash, />#<\/button>/);
 	// The card does not paint-contain, which clipped the `#` tooltip.
 	assert.match(MANAGER, /\.manager-thumb-wrap \{[^}]*contain: layout;/);
 	assert.doesNotMatch(MANAGER, /contain: layout paint/);

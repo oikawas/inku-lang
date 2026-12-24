@@ -1140,7 +1140,7 @@
 					aria-pressed={historyManagerForRevisionOnly}
 					aria-label={t().historyForRevisionOnly}
 					onclick={() => onSetForRevisionOnly(!historyManagerForRevisionOnly)}
-				><InkuIcon name="btn-refine" /><span class="bar-word">{t().historyForRevisionOnly}</span></button>
+				><InkuIcon name="btn-flag" /><span class="bar-word">{t().historyForRevisionOnly}</span></button>
 			</Tooltip>
 			{#if !singleUserMode}
 			<Tooltip placement="bottom-right" text={t().tooltipHistoryForShareOnly}>
@@ -1196,7 +1196,7 @@
 					<button class="ghost-btn" onclick={() => onRestore(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}>{t().historyRestoreSelected}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryPermanentDelete}>
-					<button class="danger-btn has-icon" aria-label={t().historyPermanentDelete} onclick={() => onAskPermanentDelete(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}><InkuIcon name="btn-delete-all" /><span class="bar-word">{t().historyPermanentDelete}</span></button>
+					<button class="danger-btn has-icon" aria-label={t().historyPermanentDelete} onclick={() => onAskPermanentDelete(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}><InkuIcon name="btn-delete-permanent" /><span class="bar-word">{t().historyPermanentDelete}</span></button>
 				</Tooltip>
 			{/if}
 			{#if historyManagerView === 'active'}
@@ -1292,13 +1292,11 @@
 									<Tooltip placement="top" text={copiedHistoryId === previewItem.id ? t().historyHashCopied : t().historyIdCopyTitle}>
 										<button
 											type="button"
-											class="history-preview-copy"
+											class="hash-chip hash-icon"
 											class:marked={copiedHistoryId === previewItem.id}
 											aria-label={t().historyIdCopyTitle}
 											onclick={(event) => previewItem && copyWorkId(previewItem, event)}
-										>
-											<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M13 7V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13H7"/></svg>
-										</button>
+										>#</button>
 									</Tooltip>
 								</dd>
 							</div>
@@ -1432,14 +1430,14 @@
 													<button class="hash-row-star" class:starred={!!it.starred} aria-label={it.starred ? t().starOn : t().starOff} onclick={(event) => toggleLineageMemberStar(it, event)}><InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} /></button>
 												</Tooltip>
 												<Tooltip placement="top" text={it.for_revision ? t().forRevisionOn : t().forRevisionOff}>
-													<button class="hash-row-mark" class:marked={!!it.for_revision} aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff} onclick={(event) => toggleLineageMemberForRevision(it, event)}>⚑</button>
+													<button class="hash-row-mark" class:marked={!!it.for_revision} aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff} onclick={(event) => toggleLineageMemberForRevision(it, event)}><InkuIcon name={it.for_revision ? 'btn-flag-filled' : 'btn-flag'} /></button>
 												</Tooltip>
 												{#if historyManagerView === 'active'}
 													{#if historyManagerTab === 'list' && onShareItem && !it.shared}<button class="ghost-btn" type="button" onclick={() => onShareItem?.(it)}>{isJapanese ? '共有設定' : 'Share settings'}</button>{/if}
-													<button class="ghost-btn icon-trash-btn" title={t().historyTrashItemTitle} onclick={() => it.id && onAskTrash([it.id])} aria-label={t().deleteButton}>⌫</button>
+													<button class="ghost-btn icon-trash-btn" title={t().historyTrashItemTitle} onclick={() => it.id && onAskTrash([it.id])} aria-label={t().deleteButton}><InkuIcon name="btn-delete-all" /></button>
 												{:else}
 													<button class="ghost-btn" title={t().historyRestoreTitle} onclick={() => it.id && onRestore([it.id])}>{t().historyRestore}</button>
-													<button class="danger-btn has-icon" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}><InkuIcon name="btn-delete-all" />{t().historyPermanentDelete}</button>
+													<button class="danger-btn has-icon" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}><InkuIcon name="btn-delete-permanent" />{t().historyPermanentDelete}</button>
 												{/if}
 											</div>
 										</div>
@@ -1510,7 +1508,7 @@
 										class:marked={!!it.for_revision}
 										onclick={(event) => onToggleForRevision(it, event)}
 										aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff}
-									>⚑</button>
+									><InkuIcon name={it.for_revision ? 'btn-flag-filled' : 'btn-flag'} /></button>
 								</Tooltip>
 								{#if it.id}
 									<Tooltip placement="top" text={copiedHistoryId === it.id ? t().historyHashCopied : t().historyIdCopyTitle}>
@@ -1536,7 +1534,7 @@
 		<div class="history-table-wrap">
 			<table class="history-table">
 				<colgroup>
-					<col class="history-table-select" /><col class="history-table-image" /><col class="history-table-description" /><col class="history-table-created" /><col class="history-table-model" /><col class="history-table-catalog" /><col class="history-table-size" /><col class="history-table-hash" /><col class="history-table-actions" />
+					<col class="history-table-select" /><col class="history-table-image" /><col class="history-table-description" /><col class="history-table-created" /><col class="history-table-model" /><col class="history-table-catalog" /><col class="history-table-size" /><col class="history-table-hash" /><col class="history-table-actions" class:trash={historyManagerView === 'trash'} />
 				</colgroup>
 				<thead>
 					<tr><th></th><th>{t().historyImageHeader}</th><th>{t().historyDescriptionHeader}</th><th>{t().historyCreatedAtHeader}</th><th>{t().historyModelHeader}</th><th>{t().historyCatalogHeader}</th><th>{t().historySvgSizeHeader}</th><th>{t().historyIdHeader}</th><th>{t().historyActionHeader}</th></tr>
@@ -1597,24 +1595,16 @@
 										class:marked={!!it.for_revision}
 										onclick={(event) => onToggleForRevision(it, event)}
 										aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff}
-									>⚑</button>
+									><InkuIcon name={it.for_revision ? 'btn-flag-filled' : 'btn-flag'} /></button>
 								</Tooltip>
 								{#if historyManagerView === 'active' && onShareItem && !it.shared}
 									<button class="ghost-btn" onclick={() => onShareItem?.(it)} title={isJapanese ? 'この作品の共有設定' : 'Share settings for this work'}>{isJapanese ? '共有設定' : 'Share settings'}</button>
 								{/if}
 								{#if historyManagerView === 'active'}
-									<button class="ghost-btn icon-trash-btn" onclick={() => it.id && onAskTrash([it.id])} title={t().historyTrashItemTitle} aria-label={t().deleteButton}>
-										<svg viewBox="2 2 20 20" aria-hidden="true">
-											<path d="M3 6h18" />
-											<path d="M8 6V4h8v2" />
-											<path d="M6 6l1 15h10l1-15" />
-											<path d="M10 10v7" />
-											<path d="M14 10v7" />
-										</svg>
-									</button>
+									<button class="ghost-btn icon-trash-btn" onclick={() => it.id && onAskTrash([it.id])} title={t().historyTrashItemTitle} aria-label={t().deleteButton}><InkuIcon name="btn-delete-all" /></button>
 								{:else}
 									<button class="ghost-btn" title={t().historyRestoreTitle} onclick={() => it.id && onRestore([it.id])}>{t().historyRestore}</button>
-									<button class="danger-btn has-icon" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}><InkuIcon name="btn-delete-all" />{t().historyPermanentDelete}</button>
+									<button class="danger-btn has-icon" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}><InkuIcon name="btn-delete-permanent" />{t().historyPermanentDelete}</button>
 								{/if}
 							</td>
 						</tr>
@@ -1967,10 +1957,6 @@
 	.history-preview-note label { color: var(--fg2); font-size: var(--ui-font-size-12); }
 	.history-preview-note textarea { box-sizing: border-box; width: 100%; min-height: 4.5em; resize: vertical; border: 1px solid var(--border2); border-radius: 5px; padding: 5px 6px; background: var(--bg); color: var(--fg); font: inherit; line-height: 1.35; }
 	.history-preview-note-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-	/* The same hover and copied colours as the `#` chip (.hash-chip). */
-	.history-preview-copy { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--border2); border-radius: var(--btn-sm-radius); background: var(--panel); color: var(--fg); cursor: copy; }
-	.history-preview-copy:hover { border-color: var(--accent); color: var(--fg); }
-	.history-preview-copy.marked { border-color: var(--accent); background: var(--accent-light); color: var(--accent); }
 	.history-manager-pager {
 		min-width: 0;
 		display: flex;
@@ -2167,7 +2153,6 @@
 		border-radius: var(--btn-sm-radius);
 		background: var(--panel);
 		color: var(--fg3);
-		font-size: var(--ui-font-size-18);
 		line-height: 1;
 		cursor: pointer;
 		display: inline-flex;
@@ -2294,6 +2279,8 @@
 	.history-table-size { width: 74px; }
 	.history-table-hash { width: 72px; min-width: 72px; }
 	.history-table-actions { width: 142px; }
+	/* The trash holds two worded buttons beside the flag. */
+	.history-table-actions.trash { width: 232px; }
 	.table-description { vertical-align: top !important; }
 	.table-model { vertical-align: top !important; overflow-wrap: anywhere; }
 	.history-model-detail + .history-model-detail { margin-top: 3px; }
@@ -2303,6 +2290,8 @@
 	:global(.history-description) { color: var(--fg2); font-size: var(--ui-font-size-14); line-height: 1.4; }
 	.table-svg-size { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 	.table-actions { white-space: nowrap; }
+	/* Icons and words stand on one line's middle, not on each its own baseline. */
+	.table-actions > button, .table-actions > :global(.tooltip-wrap) { vertical-align: middle; }
 	/* --action-* is the theme-aware primary pair; var(--fg) with a hardcoded
 	   white label collapses to white-on-white in the dark theme. */
 	.bulk-trash { min-width: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
@@ -2316,15 +2305,6 @@
 		align-items: center;
 		justify-content: center;
 		color: var(--fg2);
-	}
-	.icon-trash-btn svg {
-		width: 16px;
-		height: 16px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.7;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 	.icon-trash-btn:hover { color: var(--fg); }
 	.danger-btn {

@@ -3788,7 +3788,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				<img class="app-info-icon" src="/favicon-192.png" alt="" aria-hidden="true" />
 				<div id="app-info-title" class="app-info-title">{t().appInfoTitle}</div>
 			</div>
-			<button class="app-info-close" onclick={() => (appInfoOpen = false)} aria-label={t().appInfoClose}><InkuIcon name="btn-close" /></button>
+			<button class="close-btn" onclick={() => (appInfoOpen = false)} aria-label={t().appInfoClose}><InkuIcon name="btn-close" /></button>
 		</div>
 		<div class="app-info-body">
 			<dl class="app-info-meta">
@@ -4193,6 +4193,24 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	:global(.ghost-btn.has-icon) { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 	:global(.ghost-btn:hover:not(:disabled)) { background: var(--bg2); }
 	:global(.ghost-btn:disabled) { opacity: 0.55; cursor: not-allowed; }
+	/* The × at the corner of a dialog or a drawer, the same everywhere. The ones that float
+	   over a picture (the lineage map, the presentation) are round and have their own. */
+	:global(.close-btn) {
+		flex: 0 0 auto;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 30px;
+		height: 30px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--r);
+		background: transparent;
+		color: var(--fg2);
+		cursor: pointer;
+	}
+	:global(.close-btn:hover:not(:disabled)) { background: var(--bg2); color: var(--fg); }
+	:global(.close-btn:disabled) { opacity: 0.55; cursor: not-allowed; }
 	:global(.ghost-btn.ghost-active) {
 		background: var(--action-bg);
 		color: var(--action-fg);
@@ -4525,20 +4543,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		font-size: var(--ui-font-size-24);
 		font-weight: 300;
 		letter-spacing: 0;
-	}
-	.app-info-close {
-		width: 26px;
-		height: 26px;
-		border: 0;
-		background: transparent;
-		color: var(--fg3);
-		font-size: var(--ui-font-size-18);
-		line-height: 1;
-		cursor: pointer;
-		font-family: inherit;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
 	}
 	.app-info-body {
 		display: flex;

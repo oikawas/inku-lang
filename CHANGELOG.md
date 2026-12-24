@@ -8,6 +8,14 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web icons and buttons now follow one set of shapes.
+  - Every button on the left rail, the languages included, is a square of the same size with a larger icon. An open menu and the open settings have a blue frame and ground.
+  - The revision mark and its filter share a flag icon, filled on a marked work. **Refine** keeps its icon.
+  - **Permanently delete**, which cannot be undone, is a trash can with a ×. Every button that moves a work to the trash shows the same plain trash can.
+  - The button that copies a work's ID is `#` in the Library preview too.
+  - The × that closes a dialog has one size and look. In the colophon dialog it stood below the description and is now at the top right.
+  - **Exhibit** in the settings and **Reposition** in the Refine menu have icons. The heading "All phrases" in that menu is now "Placement phrases (all)".
+
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.

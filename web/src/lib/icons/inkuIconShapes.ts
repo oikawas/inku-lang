@@ -1,5 +1,7 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1, 2026-12-07-rail-v2, 2026-12-07-extra-v4, 2026-12-07-extra-v5, 2026-12-09-extra-v6, 2026-12-10-saijiki-v2 and 2026-12-10-rail-v4, 2026-12-19-extra-v8, 2026-12-19-extra-v9, 2026-12-20-extra-v10; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1, 2026-12-07-rail-v2, 2026-12-07-extra-v4, 2026-12-07-extra-v5, 2026-12-09-extra-v6, 2026-12-10-saijiki-v2 and 2026-12-10-rail-v4, 2026-12-19-extra-v8, 2026-12-19-extra-v9, 2026-12-20-extra-v10; copied by a script, not typed),
+// except btn-flag, btn-flag-filled and btn-delete-permanent, which were drawn for the Web and chosen by the
+// author from three and two candidates on 2026-12-24. Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -37,6 +39,8 @@ export const INKU_ICON_SHAPES = {
 	"btn-history": "<path d=\"M3 8a5 5 0 1 0 1.4-3.5L3 6\" /><path d=\"M3 3.2V6h2.8\" /><path d=\"M8 5.4V8l1.9 1.2\" />",
 	"btn-star": "<path d=\"M8 3.1l1.55 3.14 3.46.5-2.5 2.44.59 3.45L8 11l-3.1 1.63.59-3.45-2.5-2.44 3.46-.5Z\" />",
 	"btn-star-filled": "<path d=\"M8 3.1l1.55 3.14 3.46.5-2.5 2.44.59 3.45L8 11l-3.1 1.63.59-3.45-2.5-2.44 3.46-.5Z\" fill=\"currentColor\" />",
+	"btn-flag": "<path d=\"M4.4 2.6v10.8\" /><path d=\"M4.4 3.2h8.2l-2.1 2.8 2.1 2.8H4.4\" />",
+	"btn-flag-filled": "<path d=\"M4.4 2.6v10.8\" /><path d=\"M4.4 3.2h8.2l-2.1 2.8 2.1 2.8H4.4\" fill=\"currentColor\" />",
 	"btn-share": "<circle cx=\"11.5\" cy=\"4.2\" r=\"1.5\" /><circle cx=\"4.5\" cy=\"8\" r=\"1.5\" /><circle cx=\"11.5\" cy=\"11.8\" r=\"1.5\" /><path d=\"M5.9 7.2l4.2-2.2M5.9 8.8l4.2 2.2\" />",
 	"btn-lineage-vertical": "<circle cx=\"8\" cy=\"4.2\" r=\"1.4\" /><circle cx=\"4.5\" cy=\"11.8\" r=\"1.4\" /><circle cx=\"11.5\" cy=\"11.8\" r=\"1.4\" /><path d=\"M8 5.6V8M4.5 10.4V9a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v1.4\" />",
 	"btn-lineage-horizontal": "<circle cx=\"4.2\" cy=\"8\" r=\"1.4\" /><circle cx=\"11.8\" cy=\"4.5\" r=\"1.4\" /><circle cx=\"11.8\" cy=\"11.5\" r=\"1.4\" /><path d=\"M5.6 8H8M10.4 4.5H9a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h1.4\" />",
@@ -98,6 +102,7 @@ export const INKU_ICON_SHAPES = {
 	"nav-chevron-right": "<path d=\"M5.8 3.2L10.6 8l-4.8 4.8\" stroke-width=\"1.8\" />",
 	"btn-select-all": "<rect x=\"2.8\" y=\"4.8\" width=\"8.2\" height=\"8.2\" rx=\"1.2\" /><path d=\"M5.2 9l1.3 1.3 2.5-2.6\" /><path d=\"M5.5 4.8V3.8a1 1 0 0 1 1-1h5.7a1 1 0 0 1 1 1v5.7a1 1 0 0 1-1 1h-1.2\" opacity=\"0.6\" />",
 	"btn-delete-all": "<path d=\"M3 4.8h10M6 4.8V3.6a.8.8 0 0 1 .8-.8h2.4a.8.8 0 0 1 .8.8v1.2\" /><path d=\"M4.3 4.8l.6 7.5a1 1 0 0 0 1 .9h4.2a1 1 0 0 0 1-.9l.6-7.5\" /><path d=\"M6.8 7.4v3.4M9.2 7.4v3.4\" />",
+	"btn-delete-permanent": "<path d=\"M2.4 4.8h9.4M5.2 4.8V3.6a.8.8 0 0 1 .8-.8h2.2a.8.8 0 0 1 .8.8v1.2\" /><path d=\"M3.6 4.8l.6 7.5a1 1 0 0 0 1 .9h2.2M10.6 4.8l-.2 2.6\" /><path d=\"M9.8 9.8l3.6 3.6M13.4 9.8l-3.6 3.6\" />",
 	"nav-arrow-left": "<path d=\"M12.5 8h-9M7.2 4.3L3.5 8l3.7 3.7\" />",
 	"nav-arrow-right": "<path d=\"M3.5 8h9M8.8 4.3L12.5 8l-3.7 3.7\" />",
 	"tab-work": "<rect x=\"2.5\" y=\"2.8\" width=\"11\" height=\"10.4\" rx=\"1.4\" /><rect x=\"4.8\" y=\"5\" width=\"6.4\" height=\"6\" rx=\"0.6\" opacity=\"0.65\" />",

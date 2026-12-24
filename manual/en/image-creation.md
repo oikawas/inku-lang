@@ -572,7 +572,7 @@ Each lineage initially shows 200 works. `Show more` adds 200 at a time.
 **What is printed under each thumbnail is chosen under `Display and operation` in `Settings`** (`Facts under the history thumbnails`). Choose **up to three** of generation, model, engine version and file size; **choose none and the strip shows only the pictures**. A fourth choice is refused rather than allowed to evict an existing one, and the limit is shown. **File size is the size the server reports for the stored work.**
 
 - Search descriptions, DDL, instructions and completion models, color catalogs, whole hashes, hash beginnings or last four characters, and the beginning, end or whole of work IDs (UUIDs). Find the UUID under `Identity` in Provenance. Searches are case-insensitive
-- The `#` buttons copy the work's UUID (so does the `#` at the bottom right of the canvas). The `ID` row of the preview shows the UUID's first eight characters. To name a work to an AI or to inku-cli, pass this UUID rather than a hash: a hash can coincide with another work of the same drawing, and it is rewritten when the hash scheme changes
+- The `#` buttons copy the work's UUID (so do the `#` at the bottom right of the canvas and the one in the preview). The `ID` row of the preview shows the UUID's first eight characters. To name a work to an AI or to inku-cli, pass this UUID rather than a hash: a hash can coincide with another work of the same drawing, and it is rewritten when the hash scheme changes
 - The `Starred`, `Revision`, and `Shared` filters. Used together, only works matching every one of them remain
 - `Clear filters` removes the filters, the language and the search together. When nothing matches, it also appears under the notice. The history strip's conditions stay
 - On a narrow screen, button words give way to icons. Point at one to see its name
@@ -587,7 +587,7 @@ Each lineage initially shows 200 works. `Show more` adds 200 at a time.
 
 `By lineage` groups only on stored lineage nodes and edges. Deleted tombstones are not counted in ordinary history.
 
-The revision mark is a second mark, independent of the star. Use it for works you mean to return to.
+The revision mark is a second mark, independent of the star. Use it for works you mean to return to. The flag button sets and clears it, and the flag is filled on a marked work. The filter button with the same flag shows only marked works.
 
 In multi-user mode, the share mark is a third one. Raise it with `Share with group` at the bottom of the canvas on the Work tab. **Once it is up, the members of your own organisation group can read that work.** Use `Stop group sharing` to lower it. An administrator may aim it at another organisation group instead.
 

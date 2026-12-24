@@ -95,7 +95,7 @@
 					aria-pressed={expanded}
 					aria-label={expanded ? t().railCollapseLabel : t().railExpandLabel}
 				>
-					<InkuIcon name={expanded ? 'rail-collapse' : 'rail-expand'} />
+					<InkuIcon name={expanded ? 'rail-collapse' : 'rail-expand'} rail />
 				</button>
 			</Tooltip>
 		</div>
@@ -124,7 +124,7 @@
 					aria-label={`${singleUserMode ? t().profileButton : t().tooltipAppRailUser} (${currentUser.email || currentUser.username})`}
 					onclick={onToggleUserMenu}
 				>
-					<span class="rail-icon"><InkuIcon name="rail-user" /></span>
+					<span class="rail-icon"><InkuIcon name="rail-user" rail /></span>
 					{#if expanded}<span class="rail-label">{currentUser.username}</span>{/if}
 				</button>
 			</Tooltip>
@@ -141,7 +141,7 @@
 		<div class="rail-menu-wrap" bind:this={uiModeWrapEl}>
 			<Tooltip placement="right" text={t().uiModeLabel} disabled={uiModeOpen}>
 				<button class="rail-action" class:active={uiModeOpen} type="button" aria-haspopup="menu" aria-expanded={uiModeOpen} aria-label={t().uiModeLabel} onclick={() => (uiModeOpen = !uiModeOpen)}>
-					<span class="rail-icon"><InkuIcon name={UI_MODE_ICON[uiMode]} /></span>
+					<span class="rail-icon"><InkuIcon name={UI_MODE_ICON[uiMode]} rail /></span>
 					{#if expanded}<span class="rail-label">{uiModeLabel}</span>{/if}
 				</button>
 			</Tooltip>
@@ -166,7 +166,7 @@
 				disabled={tooltipsSaving}
 				onclick={onToggleTooltips}
 			>
-				<span class="rail-icon"><InkuIcon name={tooltipsEnabled ? 'rail-tooltips-on' : 'rail-tooltips-off'} /></span>
+				<span class="rail-icon"><InkuIcon name={tooltipsEnabled ? 'rail-tooltips-on' : 'rail-tooltips-off'} rail /></span>
 				{#if expanded}<span class="rail-label">{tooltipsEnabled ? t().tooltipsHide : t().tooltipsShow}</span>{/if}
 			</button>
 		</Tooltip>
@@ -176,14 +176,14 @@
 		     and the settings, in the order of the rail's icon design (2026-12-10-rail-v3). -->
 		<Tooltip placement="right" text={t().tooltipAppRailHelp}>
 			<a class="rail-action" href={helpUrl(getLang())} target="_blank" rel="noopener" aria-label={t().tooltipAppRailHelp}>
-				<span class="rail-icon"><InkuIcon name="rail-help" /></span>
+				<span class="rail-icon"><InkuIcon name="rail-help" rail /></span>
 				{#if expanded}<span class="rail-label">{t().railHelpLabel}</span>{/if}
 			</a>
 		</Tooltip>
 
 		<Tooltip placement="right" text={t().tooltipAppRailSettings}>
 			<button class="rail-action" class:active={settingsOpen} aria-label={t().tooltipAppRailSettings} onclick={onOpenSettings}>
-				<span class="rail-icon"><InkuIcon name="rail-settings" /></span>
+				<span class="rail-icon"><InkuIcon name="rail-settings" rail /></span>
 				{#if expanded}<span class="rail-label">{t().settingsButton}</span>{/if}
 			</button>
 		</Tooltip>
@@ -191,7 +191,7 @@
 		{#if showAuxiliary}
 		<Tooltip placement="right" text={t().tooltipAppRailTheme}>
 			<button class="rail-action" aria-label={t().tooltipAppRailTheme} onclick={onToggleTheme} disabled={themeSaving}>
-				<span class="rail-icon"><InkuIcon name={darkMode ? 'rail-theme-light' : 'rail-theme-dark'} /></span>
+				<span class="rail-icon"><InkuIcon name={darkMode ? 'rail-theme-light' : 'rail-theme-dark'} rail /></span>
 				{#if expanded}<span class="rail-label">{darkMode ? t().themeLight : t().themeDark}</span>{/if}
 			</button>
 		</Tooltip>
@@ -263,12 +263,12 @@
 		border: 1px solid var(--border2);
 		border-radius: var(--r);
 		background: var(--panel);
-		color: var(--fg2);
+		color: var(--fg);
 		cursor: pointer;
 	}
 	.rail-toggle:hover {
 		background: var(--bg2);
-		color: var(--fg);
+		border-color: var(--fg3);
 	}
 	/* Match rail-toggle's container so the artwork-information entry looks actionable. */
 	.rail-logo {
@@ -335,45 +335,60 @@
 	.rail-menu-wrap {
 		position: relative;
 	}
+	/* The button's frame runs the whole row when the rail is open. */
+	.rail-menu-wrap > :global(.tooltip-wrap) {
+		display: flex;
+	}
+	/* The same 30px square as the toggle and the logo; open, the square becomes the row
+	   and the icon stays where it was. */
 	.rail-action {
-		width: 100%;
-		min-height: 30px;
+		width: 30px;
+		height: 30px;
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 4px;
-		border: 1px solid transparent;
+		gap: 6px;
+		padding: 0;
+		border: 1px solid var(--border2);
 		border-radius: var(--r);
-		background: transparent;
-		color: var(--fg2);
+		background: var(--panel);
+		color: var(--fg);
 		font-family: inherit;
 		font-size: var(--ui-font-size-11);
 		cursor: pointer;
 		text-align: left;
 	}
+	.app-rail.expanded .rail-action {
+		width: 100%;
+		padding-right: 8px;
+	}
 	a.rail-action {
 		text-decoration: none;
 	}
-	.rail-action:hover,
-	.rail-action.active {
-		background: var(--panel);
-		border-color: var(--border2);
-		color: var(--fg);
+	.rail-action:hover:not(:disabled) {
+		background: var(--bg2);
+		border-color: var(--fg3);
+	}
+	.rail-action:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+	/* What it opens is on the screen. Every button has a frame, so this one is coloured. */
+	.rail-action.active,
+	.rail-action.active:hover:not(:disabled) {
+		border-color: var(--accent);
+		background: var(--accent-light);
 	}
 	.ui-mode-menu button.selected { color: var(--fg); font-weight: 600; }
 	.ui-mode-menu button.selected::before { content: '✓'; margin-right: 6px; }
 
+	/* 28px inside the 1px border, as the logo's mark: the 20px icon stands at the square's centre. */
 	.rail-icon {
-		width: 22px;
-		height: 22px;
+		width: 28px;
+		height: 28px;
 		flex-shrink: 0;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		border: 1px solid var(--border2);
-		border-radius: 50%;
-		background: var(--panel);
-		color: var(--fg2);
 	}
 	.rail-label {
 		min-width: 0;
@@ -418,22 +433,32 @@
 	.rail-lang {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: 6px;
 	}
 	.rail-lang.expanded {
 		flex-direction: row;
 	}
 	.rail-lang button {
-		flex: 1;
-		min-width: 0;
-		padding: 4px 5px;
+		width: 30px;
+		height: 30px;
+		padding: 0;
 		border: 1px solid var(--border2);
 		border-radius: var(--r);
 		background: var(--panel);
-		color: var(--fg2);
-		font-size: var(--ui-font-size-10);
+		color: var(--fg);
+		font-size: var(--ui-font-size-11);
 		cursor: pointer;
 		font-family: inherit;
+	}
+	.rail-lang.expanded > :global(.tooltip-wrap) {
+		flex: 1;
+	}
+	.rail-lang.expanded button {
+		width: 100%;
+	}
+	.rail-lang button:hover:not(.active) {
+		background: var(--bg2);
+		border-color: var(--fg3);
 	}
 	.rail-lang button.active {
 		background: var(--fg);

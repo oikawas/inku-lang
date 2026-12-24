@@ -1417,6 +1417,17 @@ full roster is not opened)
   the demo or on the sign-in screen. The reload the app itself makes after
   restoring a backup, and opening the Mac helper for the ChatGPT connection, do not
   bring it. The confirmation before a restore says that unsaved writing is lost
+- The rail's look (2026-12-24 author): every button, the logo and the languages included,
+  is a 30px square with a 20px icon (the logo's is 22px). Expanding the rail stretches the
+  square to the row and leaves the icon in place. An open menu and the open settings take
+  the accent colour for frame and ground. Round buttons float over a picture; square ones
+  operate the app
+- Close × (2026-12-24): 30px without a frame on every dialog and drawer. The ones that
+  float over a picture, on the lineage map and in the presentation, stay round
+- Revision mark and deletion icons (2026-12-24 author): the revision mark is a flag,
+  filled on a marked work and outlined on others, and the filter for it shows the same
+  flag; the gem is the Refine action alone. Moving to the trash is a trash can everywhere,
+  and the permanent delete a trash can with a × at its lower right
 - Tooltips (2026-12-24): never cut by a panel or the window's edge, and in front of
   the open window. They appear under the pointer and on keyboard focus, and go
   when the button is pressed, on scrolling, and when the button moves or goes away.

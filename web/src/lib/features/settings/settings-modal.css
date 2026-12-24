@@ -23,11 +23,6 @@
 	.settings-feature-root .detail-switch.detail-on { color: var(--accent); }
 	.settings-feature-root .detail-switch.detail-on .switch-track { background: var(--accent); }
 	.settings-feature-root .detail-switch.detail-on .switch-knob { transform: translateX(18px); }
-	.settings-feature-root .catalog-close {
-		width: 32px; height: 32px; border: none; border-radius: var(--r); background: none;
-		color: var(--fg3); font-size: var(--ui-font-size-18); cursor: pointer; line-height: 1;
-		display: inline-flex; align-items: center; justify-content: center;
-	}
 	.settings-feature-root .settings-modal {
 		position: fixed;
 		inset: 0;
@@ -108,7 +103,6 @@
 	.settings-feature-root input:focus-visible,
 	.settings-feature-root select:focus-visible,
 	.settings-feature-root textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-	.settings-feature-root .catalog-close:hover { color: var(--fg); background: var(--bg); }
 	.settings-feature-root .ghost-btn { min-height: 32px; font-size: var(--btn-sm-font-size); padding: var(--btn-sm-padding); border-radius: var(--btn-sm-radius); }
 	.settings-feature-root input:not([type='checkbox']):not([type='radio']),
 	.settings-feature-root select,

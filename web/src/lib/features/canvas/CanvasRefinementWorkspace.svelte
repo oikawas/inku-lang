@@ -127,7 +127,7 @@
 			<h2 id="lineage-refine-dialog-title">{dialogTitle}</h2>
 			<!-- Running work and unsaved options keep the dialog open. -->
 			{#if !refinementSession.closeBlocked}
-				<button type="button" aria-label={isJapanese ? '閉じる' : 'Close'} onclick={onClose}><InkuIcon name="btn-close" /></button>
+				<button type="button" class="close-btn" aria-label={isJapanese ? '閉じる' : 'Close'} onclick={onClose}><InkuIcon name="btn-close" /></button>
 			{/if}
 		</div>
 	{/if}

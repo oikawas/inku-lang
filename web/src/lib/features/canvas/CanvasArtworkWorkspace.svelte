@@ -312,7 +312,7 @@
 								event.stopPropagation();
 								onToggleForRevision(statusHistoryItem, event);
 							}}
-						>⚑</button>
+						><InkuIcon name={statusHistoryItem?.for_revision ? 'btn-flag-filled' : 'btn-flag'} /></button>
 					</Tooltip>
 					{#if !singleUserMode && shareTarget.supported && onToggleForShare}
 						<Tooltip placement="top-right" text={shareTarget.marked ? t().shareTargetOn : t().shareTargetOff}>
@@ -608,16 +608,13 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
-	/* Three of these are glyphs rather than drawn paths: the star and the
-	   flag are the marks the history manager already uses for the same two
-	   flags, and the hash is the character the value itself starts with. */
-	.canvas-star-btn, .canvas-revision-btn, .canvas-hash-btn {
+	/* A character and not an icon: the one the value itself starts with. */
+	.canvas-hash-btn {
 		font-family: inherit;
+		font-weight: 600;
 		font-size: var(--ui-font-size-15);
 		line-height: 1;
 	}
-	.canvas-revision-btn { font-size: var(--ui-font-size-18); }
-	.canvas-hash-btn { font-weight: 600; }
 	/* `marked` is a flag standing on the work, not a pressed button: it has to
 	   read as on while the pointer is somewhere else entirely. */
 	.canvas-star-btn.marked {

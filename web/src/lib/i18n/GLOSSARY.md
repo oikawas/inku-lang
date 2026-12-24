@@ -246,6 +246,7 @@ grep -rhE -o "getLang\(\) === 'ja' \? '[^']*'" web/src | LC_ALL=C sort | md5
 | 日本語 | English | 用法 | 注 |
 |---|---|---|---|
 | 置きを見せる | Show placements | 絵の表示 | — |
+| 位置の句（すべて） | Placement phrases (all) | 推敲のメニューで、位置の句の全部を対象にする群の見出し | — |
 | 結び直す | Bind again | 今の組を採用 | — |
 | 置き直す／置き直し | Reposition | 推敲の操作と系譜の辺 | — |
 | 法則に合わせ直す | Refit to the law | 送信なし | — |

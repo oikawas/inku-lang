@@ -277,7 +277,7 @@
 							class:ghost-active={historyForRevisionOnly}
 							aria-pressed={historyForRevisionOnly}
 							onclick={() => onSetForRevisionOnly(!historyForRevisionOnly)}
-						><InkuIcon name="btn-refine" />{t().historyForRevisionOnly}</button>
+						><InkuIcon name="btn-flag" />{t().historyForRevisionOnly}</button>
 						{#if !singleUserMode}
 							<button
 								class="ghost-btn history-filter-btn"

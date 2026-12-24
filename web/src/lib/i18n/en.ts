@@ -185,7 +185,7 @@ export const en: LangPack = {
 	placementBind: 'Bind again',
 	placementAgain: 'Reposition',
 	placementFit: 'Refit to the law',
-	placementAll: 'All phrases',
+	placementAll: 'Placement phrases (all)',
 	placementRejected: 'The model returned no usable positions. No child work was saved.',
 	placementFailed: 'Could not update the placement.',
 	placementLlm: 'Uses an LLM',

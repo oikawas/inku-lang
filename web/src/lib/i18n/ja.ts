@@ -185,7 +185,7 @@ export const ja: LangPack = {
 	placementBind: '結び直す',
 	placementAgain: '置き直す',
 	placementFit: '法則に合わせ直す',
-	placementAll: 'すべての句',
+	placementAll: '位置の句（すべて）',
 	placementRejected: '置き手が使える位置を一つも返さなかったため、子の作品を作りませんでした。',
 	placementFailed: '置きを更新できませんでした。',
 	placementLlm: 'LLM を呼びます',

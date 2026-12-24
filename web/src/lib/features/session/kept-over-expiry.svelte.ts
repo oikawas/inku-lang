@@ -4,17 +4,18 @@
  * the author's own sign-out, drops it.
  */
 export class KeptOverExpiry<T> {
-	private held = $state.raw<{ owner: string; value: T } | null>(null);
+	private held = $state.raw<{ owner: string; value: T; writing: boolean } | null>(null);
 
-	/** Something waits for its author to sign in again. */
+	/** Writing waits for its author to sign in again. What is not writing comes back unannounced. */
 	get waiting(): boolean {
-		return this.held !== null;
+		return this.held?.writing === true;
 	}
 
-	/** Null when nothing is unfinished. What still waits to be put back for the same author stays. */
-	keep(owner: string, value: T | null): void {
-		if (value !== null) this.held = { owner, value };
-		else if (this.held?.owner !== owner) this.held = null;
+	/** Null when nothing is unfinished. Writing that still waits to be put back for
+	 *  the same author stays, unless there is newer writing. */
+	keep(owner: string, value: T | null, writing = true): void {
+		if (this.held?.owner !== owner) this.held = null;
+		if (value !== null && (writing || !this.held?.writing)) this.held = { owner, value, writing };
 	}
 
 	/** What waits for the account that signed in. For any other account it is dropped. */

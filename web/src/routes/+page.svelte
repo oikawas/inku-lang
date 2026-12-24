@@ -29,6 +29,8 @@
 	import AuthPanel from '$lib/components/AuthPanel.svelte';
 	import { SettingSaveNotice, type SavedSetting } from '$lib/features/session/setting-save-notice';
 	import { CopyOutcome } from '$lib/copy-outcome.svelte';
+	import { DESCRIPTION_WINDOW, type DescriptionEdit, type DescriptionWindow } from '$lib/features/work/description-window';
+	import WorkEditDialog from '$lib/components/WorkEditDialog.svelte';
 	import { KeptOverExpiry } from '$lib/features/session/kept-over-expiry.svelte';
 	import type { KeptWriting } from '$lib/features/work/state.svelte';
 	import type { DdlEditorEdit } from '$lib/features/ddl-editor/ddl-draft';
@@ -455,6 +457,10 @@
 	const lineageState = new LineageQueryState(apiFetch, lineageBrowsingState);
 	const titleEdit = new WorkTitleEdit();
 	const keptWriting = new KeptOverExpiry<KeptPageWriting>();
+	const descriptionWindow: DescriptionWindow = { toKeep: null };
+	setContext(DESCRIPTION_WINDOW, descriptionWindow);
+	/** The window put back after the author signed in again; otherwise its own panel shows it. */
+	let restoredDescription = $state.raw<DescriptionEdit | null>(null);
 	const work = createWorkState({
 		apiFetch,
 		describeApiError,
@@ -1374,6 +1380,7 @@
 		ddlDialogOpen = false;
 		ddlDialogNode = null;
 		ddlDialogInitial = '';
+		restoredDescription = null;
 		titleEdit.close();
 		ddlRangePreview = null;
 		userMenuOpen = false;
@@ -1397,16 +1404,20 @@
 		writing: KeptWriting;
 		title: ReturnType<WorkTitleEdit['toKeep']>;
 		editor: { edit: DdlEditorEdit; mode: 'new' | 'edit'; node: LineageNode | null; initial: string; placements: Placements } | null;
+		description: DescriptionEdit | null;
 	};
 
 	/** The session ended by itself: the author's writing waits in this page's memory for them. */
 	function keepWritingOverExpiry(userId: string): void {
 		const writing = work.writingToKeep();
 		const edit = ddlDialogOpen ? ddlDialogComponent?.editToKeep() ?? null : null;
-		keptWriting.keep(userId, writing.fields.length === 0 && !edit ? null : {
-			writing, title: titleEdit.toKeep(),
+		const description = descriptionWindow.toKeep?.() ?? null;
+		const written = writing.fields.length > 0 || !!edit || !!description;
+		// The choices for the next drawing come back too, but are not called writing.
+		keptWriting.keep(userId, !written && !writing.choices ? null : {
+			writing, description, title: titleEdit.toKeep(),
 			editor: edit && { edit, mode: ddlDialogMode, node: ddlDialogNode, initial: ddlDialogInitial, placements: dialogPlacements },
-		});
+		}, written);
 	}
 
 	/** Its author signed in again: the writing goes back in place, over the work it
@@ -1434,6 +1445,7 @@
 			ddlDialogError = null;
 			ddlDialogOpen = true;
 		}
+		restoredDescription = kept.description;
 		keptWriting.drop();
 	}
 
@@ -3712,6 +3724,27 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		onInsertWord={insertDdlWordFromDrawer}
 	/>
 {/await}
+
+{#if restoredDescription}
+	<WorkEditDialog
+		node={restoredDescription.node}
+		mode="description"
+		restored={restoredDescription}
+		isJapanese={getLang() === 'ja'}
+		stageLabel={work.stageLabel}
+		refinementInitialModel={() => work.tabModelRef('stage1')}
+		refinementModelLabel={statusModelName}
+		onChooseRefinementModel={openRefinementModelSelection}
+		tokensIn={work.activeRunTokensIn}
+		tokensOut={work.activeRunTokensOut}
+		attempt={work.activeRunAttempt}
+		progress={work.activeRunProgress}
+		onRequestConfirmation={requestConfirmation}
+		onClose={() => (restoredDescription = null)}
+		onDrawDescription={drawLineageDescriptionEdit}
+		onDrawSketchGrain={drawLineageSketchGrain}
+	/>
+{/if}
 
 {#if ddlDialogOpen}
 	{#await import('$lib/components/DdlEditorDialog.svelte') then { default: DdlEditorDialog }}

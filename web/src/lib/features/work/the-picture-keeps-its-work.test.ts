@@ -861,7 +861,7 @@ async function signedIn(run: (page: Expiry) => Promise<void>): Promise<void> {
 			work.result = projectHistoryCurrentWork(item).result;
 			void work.selectHistoryAuthority(item.id!, 'variation');
 		};
-		Object.assign(scope, { work, session, batch, titleEdit: title, keptWriting: kept, apiFetch, accountEpoch: 0, historyItems: [newest], ddlDialogOpen: false,
+		Object.assign(scope, { work, session, batch, titleEdit: title, keptWriting: kept, apiFetch, accountEpoch: 0, historyItems: [newest], ddlDialogOpen: false, descriptionWindow: { toKeep: null },
 			loadIteration: () => show(newest), loadIterationItem: show, tick: async () => flush(),
 			loadBatchSavedWork: (_fetch: unknown, id: string) => apiFetch(`/api/history?anchor_id=${id}`).then(async (response) => {
 				const found = (await response.json() as { items: Item[] }).items.find((item) => item.id === id);
@@ -1013,6 +1013,58 @@ test('the edit in the open editor window comes back with it, or as a new work on
 		assert.equal(scope.ddlDialogRestored, edit);
 		assert.deepEqual([scope.ddlDialogMode, scope.ddlDialogNode], there ? ['edit', node] : ['new', null]);
 		assert.equal(scope.dialogPlacements, placements);
+	});
+});
+
+test('the choices for the next drawing come back over the opened work, and are not called writing', async () => {
+	await signedIn(async ({ work, kept, login, expire, scope }) => {
+		// The opened work's own choices arrive after its opening, as on the page.
+		const show = scope.loadIterationItem as (item: Item) => void;
+		let arrive = () => {};
+		scope.loadIterationItem = (item: Item) => {
+			show(item);
+			const sequence = work.beginWorkOptions('describe'), options = { ...work.drawDefaults.describe, wild: 'off' as const };
+			arrive = () => work.adoptWorkOptions(sequence, 'describe', options);
+		};
+		work.drawOptions.canvas_aspect = '16:9';
+		work.drawOptions.wild = 'on';
+		work.drawOptions.catalog = { id: 'sumi', mode: 'fixed' };
+		work.drawOptions.models = { stage1: 'openai:chosen' };
+		work.pendingCanvasAspectDerivation = { parentNodeId: 'opened-node', fromAspectId: 'square', toAspectId: '16:9' };
+		await expire();
+		assert.equal(kept.waiting, false, 'nothing to warn about');
+		work.setDrawDefaults('author', { ...work.drawDefaults, describe: { ...work.drawDefaults.describe, placement: 'numbers' } });
+		await login('author');
+		arrive();
+		assert.equal(work.displayedHistoryItem?.id, 'opened');
+		assert.deepEqual([work.drawOptions.canvas_aspect, work.drawOptions.wild, work.drawOptions.catalog.id, work.tabModelRef('stage1')], ['16:9', 'on', 'sumi', 'openai:chosen']);
+		assert.equal(work.drawOptions.placement, 'numbers', 'only the settings choose this one');
+		assert.equal(work.pendingCanvasAspectDerivation?.toAspectId, '16:9');
+		assert.deepEqual(work.unfinishedWriting, []);
+		await expire();
+		await login('someone-else');
+		assert.equal(work.displayedHistoryItem?.id, 'newest');
+	});
+});
+
+test('a changed description in its own window comes back in that window', async () => {
+	const edit = { node: { id: 'opened-node', history: opened }, text: '円を三つ', opened: '円', wild: true, model: 'openai:chosen' };
+	for (const there of [true, false]) await signedIn(async ({ kept, scope, login, expire, gone }) => {
+		Object.assign(scope, { restoredDescription: null, descriptionWindow: { toKeep: () => edit } });
+		await expire();
+		assert.equal(kept.waiting, true);
+		assert.equal(scope.restoredDescription, null);
+		if (!there) gone.add('opened');
+		await login('author');
+		assert.equal(scope.restoredDescription, edit);
+		assert.equal(kept.waiting, false);
+	});
+	await signedIn(async ({ kept, scope, login, expire }) => {
+		Object.assign(scope, { restoredDescription: null, descriptionWindow: { toKeep: () => edit } });
+		await expire();
+		await login('someone-else');
+		assert.equal(scope.restoredDescription, null);
+		assert.equal(kept.waiting, false);
 	});
 });
 

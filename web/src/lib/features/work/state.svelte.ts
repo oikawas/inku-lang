@@ -98,6 +98,10 @@ export type KeptWriting = {
 	picture: { file: File; drawn: boolean } | null;
 	folder: File[] | null;
 	batch: string | null;
+	/** The choices for the next drawing, per tab, as the author changed them and as the page had set them. */
+	choices: { chosen: DrawDefaults; settled: DrawDefaults } | null;
+	/** The paper chosen for a drawing from the opened work. */
+	paper: { parentNodeId: string; fromAspectId: CanvasAspectId; toAspectId: CanvasAspectId } | null;
 };
 
 export function createWorkState(deps: WorkStateDeps) {
@@ -121,6 +125,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		catalog: { id: 'default', mode: 'fixed' }, canvas_aspect: image ? 'image' : 'square', models: {} });
 	let drawDefaults = $state<DrawDefaults>({ describe: initialOptions(false), image: initialOptions(true), batch_text: initialOptions(false), batch_image: initialOptions(true) });
 	let drawChoices = $state<DrawDefaults>({ describe: initialOptions(false), image: initialOptions(true), batch_text: initialOptions(false), batch_image: initialOptions(true) });
+	// The choices as the page last set them; what differs is the author's.
+	let settledChoices: DrawDefaults = copyDrawDefaults(drawChoices);
 	let defaultsOwner: string | null = null;
 	function activeDrawTab(): DrawTab {
 		return inputMode === 'single' ? 'describe' : inputMode === 'image' ? 'image'
@@ -143,10 +149,11 @@ export function createWorkState(deps: WorkStateDeps) {
 		drawDefaults = copyDrawDefaults(defaults);
 		if (defaultsOwner !== owner) {
 			drawChoices = copyDrawDefaults(defaults);
+			settledChoices = copyDrawDefaults(defaults);
 			defaultsOwner = owner;
 		} else {
 			for (const tab of Object.keys(drawDefaults) as DrawTab[]) {
-				drawChoices[tab].placement = drawDefaults[tab].placement;
+				drawChoices[tab].placement = settledChoices[tab].placement = drawDefaults[tab].placement;
 			}
 		}
 	}
@@ -161,6 +168,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			drawChoices[tab] = copyDrawOptions(options);
 			// A settings save may have completed while the work was opening.
 			drawChoices[tab].placement = drawDefaults[tab].placement;
+			settledChoices[tab] = copyDrawOptions(drawChoices[tab]);
 		}
 	}
 	let imageUploadOrdinal = 0;
@@ -740,7 +748,10 @@ export function createWorkState(deps: WorkStateDeps) {
 			if (!record.batchKeys || record.batchKeys.length !== found.total) return false;
 			if (reconcile && imageFolder.record) {
 				const saved = (found.conditions as unknown as { draw_options?: DrawOptions } | undefined)?.draw_options;
-				if (saved) drawChoices.batch_image = copyDrawOptions(saved);
+				if (saved) {
+					drawChoices.batch_image = copyDrawOptions(saved);
+					settledChoices.batch_image = copyDrawOptions(saved);
+				}
 				const lines: number[] = [];
 				for (let offset = 0; ; offset += 100) {
 					const params = new URLSearchParams({ offset: String(offset), limit: '100', include_svg: 'false', batch_run_id: record.batchRunId });
@@ -1703,6 +1714,9 @@ export function createWorkState(deps: WorkStateDeps) {
 			picture: imageFile && (has('sourceNote') || has('picture')) ? { file: imageFile, drawn: imageDrawn } : null,
 			folder: has('folder') ? [...imageFolder.pictures] : null,
 			batch: has('batch') ? deps.batch.input : null,
+			choices: JSON.stringify(drawChoices) === JSON.stringify(settledChoices) ? null
+				: { chosen: copyDrawDefaults(drawChoices), settled: settledChoices },
+			paper: pendingCanvasAspectDerivation && { ...pendingCanvasAspectDerivation },
 		};
 	}
 
@@ -1740,6 +1754,16 @@ export function createWorkState(deps: WorkStateDeps) {
 			void refreshImageBatchResume();
 		}
 		if (kept.batch !== null) deps.batch.input = kept.batch;
+		if (kept.choices) {
+			// The opened work's own choices may still be on their way.
+			adoptSequence += 1;
+			drawChoices = copyDrawDefaults(kept.choices.chosen);
+			settledChoices = copyDrawDefaults(kept.choices.settled);
+			for (const tab of Object.keys(drawDefaults) as DrawTab[]) {
+				drawChoices[tab].placement = settledChoices[tab].placement = drawDefaults[tab].placement;
+			}
+		}
+		if (opened && kept.paper) pendingCanvasAspectDerivation = kept.paper;
 	}
 
 	/** Nobody is signed in: nothing written or shown here is left for the next account. */
@@ -1762,6 +1786,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	function clearInputNow() {
 		runBoxes = null;
 		drawChoices[activeDrawTab()] = copyDrawOptions(drawDefaults[activeDrawTab()]);
+		settledChoices[activeDrawTab()] = copyDrawOptions(drawDefaults[activeDrawTab()]);
 		if (inputMode === 'single') input = settledInput = '';
 		if (inputMode === 'batch') {
 			if (imageFolder.source === 'image') imageFolder.clearInput();

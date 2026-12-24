@@ -139,12 +139,7 @@ internal fun PhoneWorkPage(session: PhoneSession, state: InkuUiState, viewModel:
             }
             val landscape = maxWidth > maxHeight
             val alone = landscape || pages.cover == PhoneCover.Picture
-            LaunchedEffect(landscape) {
-                if (landscape) {
-                    listed = false
-                    grab.back()
-                }
-            }
+            LaunchedEffect(landscape) { if (landscape) listed = false }
             val canGrab = !alone && allowed.canWrite && work != null
             val ratio = if (grab.isOpen) grab.ratio else viewed?.takeIf { it.work != null }?.ratio ?: item?.let { workViewerCanvasRatio(it.canvasAspect) } ?: 1f
             val pictureHeight = phonePictureHeight(maxWidth.value, maxHeight.value, ratio).dp
@@ -175,7 +170,7 @@ internal fun PhoneWorkPage(session: PhoneSession, state: InkuUiState, viewModel:
                         viewed?.let { grab.look(it.ratio, zoom) }
                         listed = true
                     })
-                // Also when the phone turned while a picture is saved: the band says how it ended.
+                // Also when the phone turns while a picture is being moved: the band is its only way out.
                 if (grab.showsBand) PhoneGrabBand(grab, allowed.canWrite)
                 if (!alone) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)

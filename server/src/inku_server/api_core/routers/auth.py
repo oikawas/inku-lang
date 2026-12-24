@@ -156,11 +156,13 @@ def api_auth_logout(response: Response, token: str = Depends(_session_token)) ->
         from ...chatgpt_runtime import cancel_owner
         attempts.stop(actor["id"])
         cancel_owner(actor["id"])
-    _db.delete_session(token)
+    ended = _db.delete_session(token)
     _clear_session_cookie(response)
     # After the session is gone: no later request can start work under it, and
-    # one already past authentication is caught when it starts.
-    login = _login_of(token)
+    # one already past authentication is caught when it starts. Only for a
+    # session that was there, so that a caller without one cannot fill the
+    # record of the logins that ended.
+    login = _login_of(token) if ended else None
     if login is not None:
         from ...pipeline_runtime import stop_login
         try:

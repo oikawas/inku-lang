@@ -33,8 +33,9 @@ class _Recorder:
     def start_new(self, authoring: dict) -> None:
         self.authoring = authoring
 
-    def command(self, payload: dict, *, context_updates: dict | None = None) -> None:
+    def command(self, payload: dict, *, context_updates: dict | None = None, unwanted=None) -> dict:
         self.commands.append((payload, context_updates))
+        return {}
 
     def view(self) -> dict:
         return {"execution_id": "execution-1", "variation_id": "variation-1", "busy": False}

@@ -70,7 +70,7 @@ def stopped_by_sign_out(stop: threading.Event) -> Iterator[None]:
         yield
     finally:
         with _lock:
-            waiting = _stops[login]
+            waiting = _stops.get(login, set())
             waiting.discard(stop)
             if not waiting:
-                del _stops[login]
+                _stops.pop(login, None)

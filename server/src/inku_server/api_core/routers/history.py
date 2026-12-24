@@ -1118,7 +1118,7 @@ class CompositionThesesResponse(BaseModel):
     summary="Propose four theses for a work's composition",
     dependencies=[Depends(_request_login_bound)],
     responses={
-        409: {"description": "The work's description is fixed by its DDL (description_locked), or the session signed out while the model was being asked (stopped)."},
+        409: {"description": "The work's description is fixed by its DDL (description_locked), or the send was stopped (stopped): the session signed out, another session of the account signed out while the model was being asked through Sign in with ChatGPT, or the Server is shutting down."},
         422: {"description": "The work is not a read-and-draw work, or the model cannot be used; detail names why."},
         502: {"description": "The model failed or answered twice what the check refused; detail names why."},
     },

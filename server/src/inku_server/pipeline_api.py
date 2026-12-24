@@ -819,11 +819,10 @@ class PipelineService:
         old_options = source_work["host_options"]
         old_source = previous["document"]["source"] if previous["document"] is not None else None
         if draft is None and _edit_decision(run.config, config, old_options, selected_options, old_source, body.source) == "commit":
-            run.command({
+            self._command_for_request((owner, execution_id), run, {
                 "tag": "commit_user_ddl", "expected_revision": body.expected_revision,
                 "source": body.source,
-            }, context_updates={"host_options": selected_options})
-            self._work_for_request((owner, execution_id), run)
+            }, {"host_options": selected_options})
             return run.view()
         # A changed performance configuration is a new edition, just like a
         # DDL fork from saved history. The original source and authority stay
@@ -881,13 +880,24 @@ class PipelineService:
         is scheduled, and the caller cancels the run once it lets the lock go.
         """
         run.login = request_login.current()
+        if request_login.signed_out(run.login):
+            return False
+        # A sign-out from here on finds the run: stop_login needs the lock.
         self._schedule(key, run)
-        return not request_login.signed_out(run.login)
+        return True
 
-    def _work_for_request(self, key: tuple[str, str], run: CandidateExecution) -> None:
+    def _command_for_request(self, key: tuple[str, str], run: CandidateExecution, payload: dict,
+                             context_updates: dict | None) -> None:
+        """Give the run an author action and put it to work for the login that asked."""
+        login = request_login.current()
+        if run.command(payload, context_updates=context_updates,
+                       unwanted=lambda: request_login.signed_out(login)) is None:
+            # Refused before it changed anything, as any request of that login is now.
+            raise HTTPException(401, "invalid session")
         with self._lock:
             wanted = self._put_to_work(key, run)
-        if not wanted:
+        # A run the action left waiting for its author has nothing to stop.
+        if not wanted and run.busy:
             self._cancel_signed_out(key, run)
 
     def stop_login(self, login: str) -> None:
@@ -905,16 +915,21 @@ class PipelineService:
                 try:
                     if not run.busy:
                         continue
-                except CandidateHostError:
-                    # Its snapshot cannot be read back; _reserve_run retires it.
-                    continue
+                except Exception:
+                    # A run that cannot be read back is stopped all the same,
+                    # and must not keep the others from being stopped.
+                    _logger.exception("pipeline_sign_out_unreadable execution_id=%s", key[1])
                 self._forget_work(key)
                 stopping.append((key, run))
         # A drawing holds its run's lock until it ends, so each run is
         # cancelled on a thread of its own and no one waits here.
         for key, run in stopping:
-            threading.Thread(target=self._cancel_signed_out, args=(key, run),
-                             name="inku-sign-out", daemon=True).start()
+            try:
+                threading.Thread(target=self._cancel_signed_out, args=(key, run),
+                                 name="inku-sign-out", daemon=True).start()
+            except RuntimeError:
+                # No thread to be had: the run's own job reads the cancel event.
+                _logger.exception("pipeline_sign_out_cancel_failed execution_id=%s", key[1])
 
     def _forget_work(self, key: tuple[str, str]) -> None:
         """Set the run's cancel event, which ends its send and lets no other begin."""
@@ -932,6 +947,9 @@ class PipelineService:
         self._forget_work(key)
         try:
             run.cancel_if_busy()
+            # A run stopped before its job began has no job to let go of the picture.
+            if not run.busy:
+                run.image_data.clear()
         except Exception:
             _logger.exception("pipeline_sign_out_cancel_failed execution_id=%s", key[1])
 
@@ -1082,29 +1100,30 @@ class PipelineService:
         candidate = self._host(owner, saved["snapshot"]["config"], _context_with_result_svg(saved["context"], saved["rendered"]))
         candidate.restore(saved["snapshot"], rendered=saved["rendered"])
         candidate.context["execution_id"] = execution_id
+        image_missing = bool(candidate.view()["next"].get("missing_image_sha256"))
         with self._lock:
             run = self._runs.get(key)
-            if run is None:
-                # A discard can commit while the saved snapshot is being
-                # restored outside the lock. Do not put it back into memory.
-                if self.store.read_execution(owner, execution_id) is None:
-                    raise HTTPException(404, "variation_not_found")
-                if request_login.signed_out(request_login.current()):
-                    # Whoever reads the run next resumes it; a login that has
-                    # signed out must not.
-                    raise HTTPException(401, "invalid session")
-                self._reserve_run()
-                run = candidate
-                self._runs[key] = run
-                registered = True
-            else:
+            if run is not None:
                 self._runs.move_to_end(key)
-                registered = False
-        if registered:
-            if run.view()["next"].get("missing_image_sha256"):
-                self._stop_missing_image(run)
-            self._work_for_request(key, run)
-        return run
+                return run
+            # A discard can commit while the saved snapshot is being
+            # restored outside the lock. Do not put it back into memory.
+            if self.store.read_execution(owner, execution_id) is None:
+                raise HTTPException(404, "variation_not_found")
+            self._reserve_run()
+            self._runs[key] = candidate
+            if image_missing:
+                wanted = not request_login.signed_out(request_login.current())
+            else:
+                wanted = self._put_to_work(key, candidate)
+            if not wanted:
+                # The login signed out while it read the run, which it did not
+                # start: leave the run as it was saved, for its next reader.
+                del self._runs[key]
+                raise HTTPException(401, "invalid session")
+        if image_missing:
+            self._stop_missing_image(candidate)
+        return candidate
 
     @staticmethod
     def _draft(owner: str, token: str) -> dict:
@@ -1375,8 +1394,7 @@ class PipelineService:
             if login == run.login and request_login.signed_out(login):
                 self._cancel_signed_out(key, run)
         else:
-            run.command(payload, context_updates=context_updates)
-            self._work_for_request(key, run)
+            self._command_for_request(key, run, payload, context_updates)
             return run.view()
         with self._lock:
             self._schedule(key, run)

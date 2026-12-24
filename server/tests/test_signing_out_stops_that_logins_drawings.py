@@ -14,11 +14,13 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 import pytest
 
 from inku_server import db, pipeline_runtime, request_login
 from inku_server.api import app
+from inku_server.chatgpt_runtime import execution_cancel
 
 _managed_pipeline = runpy.run_path(str(Path(__file__).with_name("test_pipeline_api.py")))["_managed_pipeline"]
 
@@ -87,9 +89,12 @@ def test_only_the_login_that_signed_out_is_stopped(host, caplog):
     kept = _start(staying)
     run = host.service._runs[(host.user["id"], stopped["execution_id"])]
 
-    # A drawing holds its run's lock until it ends; the answer comes without it.
+    # A drawing holds its run's lock until it ends; the answer comes without it,
+    # and the send that is out is already told to stop.
     with run._lock:
         assert leaving.post("/api/auth/logout").json() == {"ok": True}
+        assert execution_cancel(host.user["id"], stopped["execution_id"]).is_set()
+        assert not execution_cancel(host.user["id"], kept["execution_id"]).is_set()
         assert run.view()["busy"]
     assert leaving.get("/api/auth/me").status_code == 401
 
@@ -150,6 +155,141 @@ def test_a_start_still_preparing_when_its_login_signs_out_sends_nothing(host, mo
 
     assert view["phase"]["tag"] == "cancelled" and not view["busy"]
     assert not host.sending.is_set() and not host.service._jobs
+
+
+def test_a_picture_is_let_go_when_its_start_is_stopped(host, monkeypatch):
+    client = host.login()
+    make = host.service._host
+
+    def with_a_picture(*args):
+        assert client.post("/api/auth/logout").status_code == 200
+        run = make(*args)
+        run.image_data["digest"] = "data:image/jpeg;base64,"
+        return run
+
+    monkeypatch.setattr(host.service, "_host", with_a_picture)
+    view = _start(client)
+
+    assert view["phase"]["tag"] == "cancelled"
+    assert host.service._runs[(host.user["id"], view["execution_id"])].image_data == {}
+
+
+def test_a_bearer_login_is_stopped_too(host):
+    watching = host.login()
+    client = TestClient(app, headers={"Authorization": f"Bearer {db.create_session(host.user['id'])}"})
+    started = _start(client)
+    assert host.sending.wait(5)
+
+    assert client.post("/api/auth/logout").json() == {"ok": True}
+
+    _until(watching, started, "cancelled")
+
+
+def test_a_last_drawing_under_way_is_finished_and_saved(host):
+    client = host.login()
+    host.answer.set()
+    started = _start(client)
+    _until(client, started, "score_ready")
+    save = host.service.project_result
+
+    def signed_out_first(*args):
+        assert client.post("/api/auth/logout").status_code == 200
+        return save(*args)
+
+    host.service.project_result = signed_out_first
+    drawn = client.post(f"/api/pipeline/executions/{started['execution_id']}/commands", json={"tag": "perform"})
+
+    assert drawn.json()["phase"]["tag"] == "completed"
+    assert host.saved == [started["variation_id"]]
+
+
+@pytest.mark.parametrize("asking", ["read_back", "edit"])
+def test_a_run_waiting_for_its_author_is_left_for_another_login(host, monkeypatch, asking):
+    leaving, staying = host.login(), host.login()
+    host.answer.set()
+    started = _start(leaving)
+    revision = _until(leaving, started, "score_ready")["authority"]["revision"]
+    key = (host.user["id"], started["execution_id"])
+    commands = f"/api/pipeline/executions/{started['execution_id']}/commands"
+    edit = {"tag": "commit_user_ddl", "expected_revision": revision, "source": "place one red circle."}
+    # The sign-out lands inside the request, past its authentication.
+    owner_of_the_step, step = host.service, "_reserve_run"
+    if asking == "read_back":
+        host.service._jobs.pop(key).result(5)
+        del host.service._runs[key]
+    else:
+        owner_of_the_step, step = host.service._runs[key], "command"
+    taken = getattr(owner_of_the_step, step)
+
+    def signed_out_first(*args, **kwargs):
+        monkeypatch.setattr(owner_of_the_step, step, taken)
+        request_login.sign_out(db._hash_token(leaving.cookies["inku_session"]))
+        return taken(*args, **kwargs)
+
+    monkeypatch.setattr(owner_of_the_step, step, signed_out_first)
+    assert leaving.post(commands, json=edit).status_code == 401
+    assert leaving.post("/api/auth/logout").status_code == 200
+
+    view = staying.get(f"/api/pipeline/variations/{started['variation_id']}").json()
+    assert (view["phase"]["tag"], view["authority"]["revision"]) == ("score_ready", revision)
+    assert staying.post(commands, json={"tag": "perform"}).json()["phase"]["tag"] == "completed"
+    assert host.saved == [started["variation_id"]]
+
+
+def test_a_stop_that_fails_does_not_fail_the_sign_out(host, monkeypatch):
+    def broken(_login):
+        raise RuntimeError("no stop")
+
+    monkeypatch.setattr(host.service, "stop_login", broken)
+    client = host.login()
+
+    assert client.post("/api/auth/logout").json() == {"ok": True}
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_one_run_that_cannot_be_read_does_not_keep_the_others_going(host):
+    client, watching = host.login(), host.login()
+    started = _start(client)
+    assert host.sending.wait(5)
+
+    class Unreadable:
+        login = host.service._runs[(host.user["id"], started["execution_id"])].login
+
+        @property
+        def busy(self):
+            raise RuntimeError("unreadable")
+
+        def cancel_if_busy(self):
+            raise RuntimeError("unreadable")
+
+    key = (host.user["id"], "unreadable")
+    host.service._runs[key] = Unreadable()
+    host.service._runs.move_to_end(key, last=False)
+    try:
+        assert client.post("/api/auth/logout").json() == {"ok": True}
+        _until(watching, started, "cancelled")
+    finally:
+        del host.service._runs[key]
+
+
+def test_a_token_without_a_session_is_not_remembered():
+    token = uuid.uuid4().hex
+
+    assert TestClient(app).post("/api/auth/logout", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+    assert not request_login.signed_out(db._hash_token(token))
+
+
+def test_every_route_that_starts_a_drawing_or_asks_a_model_knows_its_login():
+    bound = {
+        ctx.path: "_request_login_bound" in {dependency.call.__name__ for dependency in ctx.dependant.dependencies}
+        for ctx in iter_route_contexts(app.routes) if isinstance(ctx.original_route, APIRoute)
+    }
+    pipeline = {path for path in bound if path.startswith("/api/pipeline/")}
+    assert pipeline
+    others = {"/api/paint", "/api/paint/stream", "/api/interpret", "/api/compose", "/api/composition/theses"}
+
+    assert [path for path in sorted(pipeline | others) if not bound[path]] == []
 
 
 def test_single_user_mode_has_no_login_to_end(host, monkeypatch):

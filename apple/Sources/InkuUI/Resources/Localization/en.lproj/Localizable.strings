@@ -1218,7 +1218,6 @@
 "描いている間は撮影できません。描き終わるか、停止してから押してください。" = "You can't take a photo while a drawing is running. Wait until it finishes, or stop it, then try again.";
 "保存していない候補を表示している間は撮影できません。" = "You can't take a photo while an unsaved candidate is shown.";
 "「描くときのデフォルト」の「画像」で、画像を読むモデルを選んでください。" = "Choose the model that reads images under Image in Drawing defaults.";
-"詳しく描く" = "Draw in detail";
 "確かめることがあります。" = "There is something to review.";
 "保存していない候補があります。" = "There is an unsaved candidate.";
 "アプリを離れている間に、描画が止まりました。" = "Drawing stopped while the app was away.";

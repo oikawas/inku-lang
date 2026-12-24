@@ -10,6 +10,26 @@ enum PhoneDrawingNotice {
     private static var requested = false
     #endif
 
+    /// Shows a finished work whose notification was pressed. One pressed before the screen is there waits for it.
+    static var onOpen: ((String) -> Void)? { didSet { deliver() } }
+    private static var pressed: String?
+
+    static func workID(notification identifier: String) -> String? {
+        identifier.hasPrefix("drawing-") ? String(identifier.dropFirst("drawing-".count)) : nil
+    }
+
+    static func open(notification identifier: String) {
+        guard let id = workID(notification: identifier) else { return }
+        pressed = id
+        deliver()
+    }
+
+    private static func deliver() {
+        guard let onOpen, let id = pressed else { return }
+        pressed = nil
+        onOpen(id)
+    }
+
     static var isOutsideApp: Bool {
         #if os(iOS)
         UIApplication.shared.applicationState == .background

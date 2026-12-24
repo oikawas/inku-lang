@@ -10,11 +10,14 @@ struct PhoneInstructionsView: View {
     let model: AppModel
     let work: SavedWork
     var section: String? = nil
+    /// Opens the saijiki as the caller's page; without it, it opens over this one.
+    var onSaijiki: (() -> Void)? = nil
     let onClose: () -> Void
     @State private var content = PhoneInstructionText()
     @State private var word: PhoneSaijikiWord?
     @State private var saijikiShown = false
     @State private var markedSection: Int?
+    @State private var openedAtSection = false
     private var display: DisplaySettings { model.display }
 
     private struct Source: Equatable {
@@ -26,7 +29,7 @@ struct PhoneInstructionsView: View {
     var body: some View {
         VStack(spacing: 0) {
             PhoneReadingBar(title: display.localized("指示書"), display: display, onClose: onClose) {
-                Button { saijikiShown = true } label: { Image(systemName: "book").inkuPhoneTarget() }
+                Button { if let onSaijiki { onSaijiki() } else { saijikiShown = true } } label: { Image(systemName: "book").inkuPhoneTarget() }
                     .accessibilityLabel(display.localized("歳時記を開く"))
             }
             ScrollViewReader { reader in
@@ -54,7 +57,9 @@ struct PhoneInstructionsView: View {
         let ddl = work.ddl ?? ""
         let table = SaijikiWordTable(saijiki: model.saijiki)
         content = PhoneInstructionText(ddl: ddl, highlighter: model.ddlHighlighter, table: table)
-        if let heading = content.heading(section) {
+        // Back from a page over this one, the text stays where it was read.
+        if !openedAtSection, let heading = content.heading(section) {
+            openedAtSection = true
             markedSection = heading.section
             // The rows above a far heading are only measured on the way there, so the second jump lands on it.
             for _ in 0..<2 {

@@ -349,32 +349,24 @@ public struct ContentView: View {
         }
     }
 
-    /// The iPhone (ios-app step 7): the workspace, the library and the settings in tabs. Choosing a tab is opening the
-    /// library or the settings here, so every command and guard that reads those states works as on the Mac.
+    /// The iPhone: the library, with the settings and the workspace over it. Each is opened by the states the Mac uses, so
+    /// every command and guard that reads them works as there.
     private var phoneShell: some View {
-        PhoneShellView(model: model, tab: phoneTab, runStatus: automation.running ? automation.status : model.status, onHome: openLibrary) {
+        PhoneShellView(model: model, tab: phoneTab, ready: phoneWorkspaceInitialized, runStatus: automation.running ? automation.status : model.status, onHome: openLibrary) {
             creationView(phone: true)
         } library: {
-            LibraryView(model: model, preview: libraryPreview, onWorkAction: openWorkAction,
-                        writingLocked: model.isBusy || automation.isOccupied,
-                        onSelectionExport: openSelectionExport, onImportWorkPack: chooseWorkPack, phoneLayout: true,
-                        onPhoneCreate: { showCreation(tab: "artwork") }, onPhoneCamera: { cameraRequest += 1 },
-                        onPhoneDrawSettings: { openSettings($0) }, onPhoneDrawDetails: {
-                            model.descriptionText = model.phoneDrawText
-                            automation.selectInputTab("description", app: model)
-                            showCreation(tab: "artwork")
-                        },
-                        onPhoneSettings: { openSettings(nil) },
-                        // 2026-12-09 A1: the Mac's ⌘N (`performCommand(.newWork)`, with its batch confirmation).
-                        onPhoneNewWork: { performCommand(.newWork) }, phoneNewWorkEnabled: canUseWork,
-                        phoneRunStatus: automation.running ? automation.status : model.status, phoneScrollToTopRevision: workPackRevision,
-                        phoneSavedWork: phoneViewingEvents.savedWork,
-                        phoneRefinementResult: phoneRefinementResult ?? phoneViewingEvents.refinementWork,
-                        onPhoneViewerAction: { work, action in
-                            phoneRefinementResult = nil; phoneViewingEvents.refinementWork = nil
-                            phoneViewingEvents.selectSavedWork = true; phoneViewerRefinement = true
-                            openWorkAction(work, action)
-                        })
+            PhoneHomeView(model: model, preview: libraryPreview, ready: phoneWorkspaceInitialized,
+                          writingLocked: model.isBusy || automation.isOccupied,
+                          runStatus: automation.running ? automation.status : model.status,
+                          savedWork: phoneViewingEvents.savedWork,
+                          refinementResult: phoneRefinementResult ?? phoneViewingEvents.refinementWork,
+                          scrollToTopRevision: workPackRevision,
+                          onCamera: { cameraRequest += 1 }, onSettings: { openSettings($0) },
+                          onWorkAction: { work, action in
+                              phoneRefinementResult = nil; phoneViewingEvents.refinementWork = nil
+                              phoneViewingEvents.selectSavedWork = true; phoneViewerRefinement = true
+                              openWorkAction(work, action)
+                          }, onLineageExport: openLineageExport)
                 .disabled(importing)
                 .background(InkuColor.bg)
         } settings: {
@@ -389,7 +381,7 @@ public struct ContentView: View {
     }
 
     private var phoneTab: Binding<Int> {
-        Binding(get: { ui.settingsOpen ? PhoneShellTab.settings : ui.libraryOpen ? PhoneShellTab.library : PhoneShellTab.creation },
+        Binding(get: { ui.settingsOpen ? PhoneShellTab.settings : ui.libraryOpen || !phoneHomeStarted ? PhoneShellTab.library : PhoneShellTab.creation },
                 set: { tab in
             switch tab {
             case PhoneShellTab.library: if !ui.libraryOpen || ui.settingsOpen { openLibrary() }
@@ -778,7 +770,7 @@ public struct ContentView: View {
     }
 
     private func refinementCommitted(_ work: SavedWork) {
-        if phoneViewerRefinement, phoneLayout, ui.libraryOpen, libraryPreview.work != nil {
+        if phoneViewerRefinement, phoneLayout, ui.libraryOpen {
             phoneViewerRefinement = false
             phoneRefinementResult = work
             return

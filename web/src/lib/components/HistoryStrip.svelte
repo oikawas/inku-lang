@@ -10,6 +10,7 @@
 	import { textSizeSettings } from '$lib/features/appearance/text-size.svelte';
 	import { groupDigits } from '$lib/formatNumber';
 	import Tooltip from '$lib/components/Tooltip.svelte';
+	import { tooltipLayer } from '$lib/tooltipLayer';
 	import LibraryModelFilterSelect from '$lib/components/LibraryModelFilterSelect.svelte';
 	import type { LibraryModelFilter } from '$lib/features/library/model-filter';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
@@ -129,6 +130,12 @@
 		filtered,
 		onSearch
 	}: Props = $props();
+
+	/** What a picture is of, over it while the pointer is there. The work's own facts
+	 *  and no help text, so turning the tooltips off leaves it. */
+	function workTooltip(bubble: HTMLElement) {
+		return tooltipLayer(bubble.parentElement!, bubble, { placement: () => 'top', gap: 6, onFocus: false });
+	}
 
 	// Kept in this browser (2026-12-08): see features/canvas/panel-folds.ts.
 	const historyCollapsed = $derived(panelFoldSettings.historyCollapsed);
@@ -322,7 +329,7 @@
 						aria-label={it.image_provenance ?? it.source_text ?? it.input}
 						tabindex={interactionLocked ? -1 : 0}
 					>
-						<div class="thumb-tooltip">
+						<div class="thumb-tooltip" popover="manual" use:workTooltip>
 							<div class="tooltip-title">#{historyIndexLabel(i)}</div>
 							<div class="tooltip-row tooltip-description"><span>{it.image_provenance != null ? t().imageProvenanceLabel : t().inputSectionLabel}</span><strong>{it.image_provenance ?? it.source_text ?? it.input}</strong></div>
 							<div class="tooltip-row"><span>{t().historyModelInterpretation}</span><strong>{historyModelStage1Full(it)}</strong></div>
@@ -349,15 +356,16 @@
 							<!-- Held by its edited DDL: a mark, not a control. -->
 							<span class="thumb-held-badge" title={t().descriptionLockedMark} aria-label={t().descriptionLockedMark}><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
 						{/if}
-						<button
-							class="thumb-star"
-							class:starred={!!it.starred}
-							onclick={(event) => onToggleStar(it, event)}
-							title={it.starred ? t().starOn : t().starOff}
-							aria-label={it.starred ? t().starOn : t().starOff}
-						>
-							<InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} />
-						</button>
+						<Tooltip placement="right" text={it.starred ? t().starOn : t().starOff}>
+							<button
+								class="thumb-star"
+								class:starred={!!it.starred}
+								onclick={(event) => onToggleStar(it, event)}
+								aria-label={it.starred ? t().starOn : t().starOff}
+							>
+								<InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} />
+							</button>
+						</Tooltip>
 						<!-- Nothing at all when nothing was chosen: an empty row
 						     would still take its height and leave a gap under
 						     every picture. -->
@@ -534,7 +542,6 @@
 		position: relative;
 		transition: border-color 0.1s;
 	}
-	.thumb:hover { overflow: visible; z-index: 2000; }
 	.thumb.current { border-color: var(--accent); }
 	.history-strip.locked .thumb {
 		opacity: 0.58;
@@ -552,11 +559,9 @@
 	:global([data-theme="dark"]) .history-strip.locked .thumb::after {
 		background: rgba(20, 20, 20, 0.22);
 	}
+	/* The star's Tooltip wrapper stands in the corner; the star fills it. */
+	.thumb > :global(.tooltip-wrap) { position: absolute; top: 3px; right: 3px; z-index: 20; }
 	.thumb-star {
-		position: absolute;
-		top: 3px;
-		right: 3px;
-		z-index: 20;
 		width: 18px;
 		height: 18px;
 		border: 1px solid var(--thumb-plate-border);
@@ -570,47 +575,48 @@
 		justify-content: center;
 	}
 	.thumb-star.starred { color: var(--star-fg); background: var(--star-bg); border-color: var(--star-border); }
+	/* A grid of names and values, the name column as wide as the longest name. The
+	   display is set only while it is open: closed, the browser hides it. */
 	.thumb-tooltip {
-		position: absolute;
-		bottom: calc(100% + 6px);
-		left: 50%;
-		transform: translateX(-50%) translateY(4px);
-		opacity: 0;
-		pointer-events: none;
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		box-sizing: border-box;
+		width: max-content;
+		max-width: min(360px, calc(100vw - 24px));
+		height: auto;
+		overflow: visible;
+		padding: 8px 10px;
+		border: none;
+		border-radius: var(--r);
 		background: var(--tooltip-bg);
 		color: var(--tooltip-fg);
 		font-size: var(--ui-font-size-11);
-		border-radius: var(--r);
-		padding: 8px 10px;
-		white-space: nowrap;
-		text-align: left;
-		width: max-content;
-		max-width: min(360px, calc(100vw - 24px));
-		z-index: 3000;
 		line-height: 1.7;
-		transition: opacity 0.15s, transform 0.15s;
+		text-align: left;
+		white-space: nowrap;
 		box-shadow: 0 4px 18px rgba(0,0,0,0.18);
+		pointer-events: none;
 	}
-	.thumb:hover .thumb-tooltip {
-		opacity: 1;
-		transform: translateX(-50%) translateY(0);
-	}
-	.tooltip-title { font-weight: 500; margin-bottom: 3px; }
-	.tooltip-row {
+	.thumb-tooltip:popover-open {
 		display: grid;
-		grid-template-columns: 54px minmax(0, 1fr);
-		gap: 8px;
-		align-items: baseline;
+		grid-template-columns: max-content minmax(0, 1fr);
+		column-gap: 8px;
+		align-items: start;
+		animation: thumb-tooltip-in 0.15s ease;
 	}
+	@keyframes thumb-tooltip-in { from { opacity: 0; } }
+	.tooltip-title { grid-column: 1 / -1; font-weight: 500; margin-bottom: 3px; }
+	.tooltip-row { display: contents; }
 	.tooltip-row span { color: var(--tooltip-muted); }
+	/* A long value (a model's full name) goes on to the next line in its own column. */
 	.tooltip-row strong {
 		font-weight: 500;
 		color: var(--tooltip-fg);
-		overflow: hidden;
-		text-overflow: ellipsis;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
-	.tooltip-description { align-items: start; white-space: normal; }
-	.tooltip-description strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow-wrap: anywhere; }
+	.tooltip-description strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 	.thumb-meta {
 		padding: 3px 5px;
 		border-top: 1px solid var(--border);

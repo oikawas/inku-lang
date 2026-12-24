@@ -8,6 +8,7 @@
 	import { saveBlob } from '$lib/features/export/save-target';
 	import { downloadFolderSettings } from '$lib/features/export/download-folder.svelte';
 	import { t } from '$lib/i18n/index.svelte';
+	import Tooltip from '$lib/components/Tooltip.svelte';
 	import AnimationExportModal from '$lib/components/AnimationExportModal.svelte';
 	import { pngTemplateDescription, type ExportTemplate } from '$lib/exportTemplates';
 	import { animationWarnings, type AnimationExportSettings } from '$lib/animationExport';
@@ -277,20 +278,21 @@
 }} />
 
 <div bind:this={wrapperEl} class:canvas={variant === 'canvas'} class="saved-work-export">
-	<button
-		bind:this={triggerEl}
-		type="button"
-		class="saved-work-export-trigger"
-		disabled={!scope || busy}
-		aria-haspopup="menu"
-		aria-expanded={open}
-		aria-label={t().exportLabel}
-		title={t().exportLabel}
-		onclick={openMenu}
-	>
-		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18h14" /></svg>
-		{#if variant === 'panel'}<span>{t().exportLabel} ▾</span>{/if}
-	</button>
+	<Tooltip placement={variant === 'canvas' ? 'top-left' : 'bottom'} text={t().exportLabel} disabled={open}>
+		<button
+			bind:this={triggerEl}
+			type="button"
+			class="saved-work-export-trigger"
+			disabled={!scope || busy}
+			aria-haspopup="menu"
+			aria-expanded={open}
+			aria-label={t().exportLabel}
+			onclick={openMenu}
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18h14" /></svg>
+			{#if variant === 'panel'}<span>{t().exportLabel} ▾</span>{/if}
+		</button>
+	</Tooltip>
 	{#if open && snapshot}
 		<div bind:this={menuEl} class="saved-work-export-menu" class:wide={svgHelpOpen} class:floating style={floating ? floatingStyle : null} role="menu" tabindex="-1" onkeydown={onMenuKeydown}>
 			<div class="saved-work-export-scope">

@@ -485,14 +485,14 @@
 </div>
 			<div class="zoom-controls">
 				<Tooltip text={t().tooltipCanvasZoomOut}>
-					<button onclick={() => activeZoom.setZoom(activeZoom.zoom - 0.25)}>−</button>
+					<button aria-label={t().tooltipCanvasZoomOut} onclick={() => activeZoom.setZoom(activeZoom.zoom - 0.25)}>−</button>
 				</Tooltip>
 				<span class="zoom-pct">{Math.round(activeZoom.zoom * 100)}%</span>
 				<Tooltip text={t().tooltipCanvasZoomIn}>
-					<button onclick={() => activeZoom.setZoom(activeZoom.zoom + 0.25)}>＋</button>
+					<button aria-label={t().tooltipCanvasZoomIn} onclick={() => activeZoom.setZoom(activeZoom.zoom + 0.25)}>＋</button>
 				</Tooltip>
 				<Tooltip text={t().tooltipCanvasZoomReset}>
-					<button class="zoom-reset" onclick={() => activeZoom.fit()}>⊙</button>
+					<button class="zoom-reset" aria-label={t().tooltipCanvasZoomReset} onclick={() => activeZoom.fit()}>⊙</button>
 				</Tooltip>
 			</div>
 
@@ -560,8 +560,7 @@
 	.canvas-corner-controls {
 		position: absolute;
 		bottom: 14px;
-		/* A Tooltip cannot escape its parent's stacking context. Keep the whole
-		   button row above the caption so its bubbles do not pass behind it. */
+		/* Above the caption, which reaches into both corners of a narrow canvas. */
 		z-index: 13;
 		display: flex;
 		flex-wrap: wrap;

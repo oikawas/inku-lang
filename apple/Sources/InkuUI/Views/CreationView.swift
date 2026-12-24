@@ -1543,6 +1543,8 @@ struct CreationView: View {
 /// Web `flex-wrap: wrap` for a row of small buttons.
 struct WrappingHStack: Layout {
     var spacing: CGFloat = 6
+    /// An item wider than the whole row is offered the row's width, so a wrapping row inside this one wraps too.
+    var fitsItems = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
@@ -1556,7 +1558,7 @@ struct WrappingHStack: Layout {
         for row in arrange(width: bounds.width, subviews: subviews) {
             var x = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = itemSize(subviews[index], width: bounds.width)
                 subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }
@@ -1564,12 +1566,17 @@ struct WrappingHStack: Layout {
         }
     }
 
+    private func itemSize(_ item: LayoutSubview, width: CGFloat) -> CGSize {
+        let size = item.sizeThatFits(.unspecified)
+        return fitsItems && size.width > width ? item.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
+    }
+
     private struct Row { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
     private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
         var rows: [Row] = []
         var current = Row()
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = itemSize(subviews[index], width: width)
             let needed = current.indices.isEmpty ? size.width : current.width + spacing + size.width
             if needed > width, !current.indices.isEmpty {
                 rows.append(current); current = Row()

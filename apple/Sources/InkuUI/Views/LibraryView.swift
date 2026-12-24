@@ -88,13 +88,24 @@ struct LibraryView: View {
     private var head: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) { headLeft; Spacer(minLength: 8); headActions }
-            VStack(alignment: .leading, spacing: 7) { headLeft; HStack { Spacer(minLength: 0); headActions } }
+            VStack(alignment: .leading, spacing: 7) {
+                ViewThatFits(in: .horizontal) { headLeft; headLeft(wraps: true) }
+                ViewThatFits(in: .horizontal) { HStack { Spacer(minLength: 0); headActions }; headActions(wraps: true) }
+            }
         }
         .disabled(library.mutating || model.isBrowsingLocked)
     }
 
-    private var headLeft: some View {
-        HStack(spacing: 8) {
+    /// One row, or as many as the width needs (an upright iPad) when `wraps`.
+    private func row(spacing: CGFloat, wraps: Bool) -> AnyLayout {
+        wraps ? AnyLayout(WrappingHStack(spacing: spacing, fitsItems: true)) : AnyLayout(HStackLayout(spacing: spacing))
+    }
+
+    private var headLeft: some View { headLeft(wraps: false) }
+
+    private func headLeft(wraps: Bool) -> some View {
+        let layout = row(spacing: 8, wraps: wraps)
+        return layout {
             Text(display.webCopy("historyLibraryTitle", fallback: "ライブラリ"))
                 .inkuFont(15, weight: .light).tracking(0.75).fixedSize()
             controlGroup(display.webCopy("historyDisplayFormat", fallback: "表示形式")) {
@@ -153,9 +164,12 @@ struct LibraryView: View {
         return library.total == 0 ? "0 / 0" : "\(library.shownFrom)-\(library.shownTo) / \(library.total)"
     }
 
-    private var headActions: some View {
-        HStack(spacing: 8) {
-            pager
+    private var headActions: some View { headActions(wraps: false) }
+
+    private func headActions(wraps: Bool) -> some View {
+        let layout = row(spacing: 8, wraps: wraps)
+        return layout {
+            LibraryPager(library: library, display: display, wraps: wraps)
             if let onClose {
                 Button(display.webCopy("historyLibraryReturn", fallback: "制作に戻る")) { onClose() }
                     .buttonStyle(LibraryGhostButtonStyle())
@@ -164,21 +178,25 @@ struct LibraryView: View {
         }
     }
 
-    private var pager: some View { LibraryPager(library: library, display: display) }
-
     // MARK: Tools (Web .history-tools)
 
     private var tools: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) { toolGroup; Spacer(minLength: 8); searchField }
-            VStack(alignment: .leading, spacing: 7) { toolGroup; searchField }
+            VStack(alignment: .leading, spacing: 7) {
+                ViewThatFits(in: .horizontal) { toolGroup; toolGroup(wraps: true) }
+                searchField
+            }
         }
         .disabled(library.mutating || model.isBrowsingLocked)
     }
 
-    private var toolGroup: some View {
+    private var toolGroup: some View { toolGroup(wraps: false) }
+
+    private func toolGroup(wraps: Bool) -> some View {
         @Bindable var library = library
-        return HStack(spacing: 8) {
+        let layout = row(spacing: 8, wraps: wraps), filters = row(spacing: 4, wraps: wraps)
+        return layout {
             LibraryDisabledWhileLoading(library: library, disabled: visibleIDs.isEmpty) {
                 Button { library.selectVisible() } label: {
                     InkuIconLabel(icon: .btnSelectAll, title: LibrarySelectionPresentation(display: display, selectedIDs: library.selectedIDs).selectTitle)
@@ -190,7 +208,7 @@ struct LibraryView: View {
                 .buttonStyle(LibraryGhostButtonStyle())
                 .disabled(LibrarySelectionPresentation(display: display, selectedIDs: library.selectedIDs).clearDisabled)
                 .inkuTooltip(display.tooltip("すべてのページで作品の選択を解除します", serverKey: "tooltipHistoryClearSelection"), placement: .bottom)
-            HStack(spacing: 4) {
+            filters {
                 Text(display.webCopy("historyFilterLabel", fallback: "絞り込み")).inkuFont(12).foregroundStyle(.tertiary).fixedSize()
                 filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
                              isOn: $library.starredOnly,
@@ -987,9 +1005,11 @@ private struct LibraryTableRow: Identifiable {
 private struct LibraryPager: View {
     let library: LibraryModel
     let display: DisplaySettings
+    var wraps = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        let layout = wraps ? AnyLayout(WrappingHStack(spacing: 6, fitsItems: true)) : AnyLayout(HStackLayout(spacing: 6))
+        layout {
             if !library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button {
                     library.query = ""

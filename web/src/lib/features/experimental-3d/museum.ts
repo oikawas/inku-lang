@@ -1,4 +1,5 @@
 import { scoreMarks } from './painting';
+import { accentMotion, type MuseumStyle } from './museumStyle';
 import { base } from '$app/paths';
 import { ONPU_WEB_BUILD } from '../onpu/build.generated';
 import type { PaintResult } from '../run/current-work';
@@ -135,7 +136,7 @@ export async function chamber(work:PaintResult,viewer:string,text:string,signal:
 	}
 }
 
-async function choreography(text: string, score: string, signal: AbortSignal) {
+async function choreography(text: string, score: string, signal: AbortSignal, style: MuseumStyle) {
 	const {api,write}=await engine(signal);
 	const music = write(text), drawing = write(score);
 	if (!api.museum_prepare(...music,...drawing)) throw Error('different score');
@@ -171,20 +172,24 @@ async function choreography(text: string, score: string, signal: AbortSignal) {
 				if(dialogue) api.museum_dialogue!(frame,offset);
 				if(counter) api.museum_counterpoint!(frame,offset+96);
 			}
+			accentMotion(data,n,style);
 			return data;
 		}};
 	};
 }
 
-export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, signal: AbortSignal, prepared?: Scene) {
+export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, signal: AbortSignal, prepared?: Scene, style: MuseumStyle='quiet') {
 	const version = JSON.parse(music).provenance.render_engine_version;
 	const [scene, original, pose] = await Promise.all([
 		prepared ?? geometry(snapshot(work), viewer, signal), image(work.svg),
-		choreography(music, JSON.stringify(work.score), signal)
+		choreography(music, JSON.stringify(work.score), signal, style)
 	]);
 	if (!samePerformanceEngine(scene.engineVersion,version))
 		throw Error('different render version');
 	const sheets = await surface(scene, signal);
 	signal.throwIfAborted();
-	return relief(canvas, original, scene.background, scene.canvas, sheets, pose);
+	const view=relief(canvas, original, scene.background, scene.canvas, sheets, pose);
+	return {...view, async prepareMix(text:string, next:MuseumStyle) {
+		return view.prepareMotion(await choreography(text,JSON.stringify(work.score),signal,next));
+	}};
 }

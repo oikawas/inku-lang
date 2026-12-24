@@ -18,6 +18,8 @@ This file records changes chronologically. If a historical note conflicts with t
   - An iPhone that has not saved drawing defaults starts with **In words**. Saved settings do not change.
   - Editing instructions, changing the layout, search, provenance, comments, and exporting SVG, PNG or animations are no longer on iPhone. Use a Mac, an iPad, or the Web. The iPhone instruction editor entries below record the app before this change.
 
+- Web exhibitions now offer Quiet, Beat and Festival. Switch percussion balance and movement without losing your place, and export a film in the selected style.
+
 - In the iPhone instruction editor, the saijiki preview grows to show examples and scrolls within the panel for longer descriptions.
 
 - Android handles works without recorded models when saving and displaying them, and uses the model selected on screen when a refinement of such a work needs a model.

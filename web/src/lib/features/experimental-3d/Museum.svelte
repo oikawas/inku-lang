@@ -7,6 +7,10 @@
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
 	import { readMuseumIntro, readMusic } from './museumIntro';
+	import { readStyle, setStyle, exhibitionMix, type MuseumStyle } from './museumStyle';
+	let style = $state<MuseumStyle>('quiet');
+	let switching = $state(false), switchFailed = $state(false);
+	let originalScore = '';
 	import { historyListDescription } from '../../historyManagerPresentation';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
@@ -44,6 +48,8 @@
 		scene=undefined;
 		if(owned && player.snapshot.workId===workId) player.endExhibition();
 		owned=false;
+		originalScore='';
+		switching=switchFailed=false;
 		URL.revokeObjectURL(original);
 		original='';
 		dialog?.close();
@@ -75,7 +81,7 @@
 		const signal=abort!.signal;
 		const timer=setTimeout(()=>{if(!signal.aborted && preparing) finish();},30000);
 		try {
-			const next=await prepareMuseum(canvas,result,viewerUrl,text,signal,prepared);
+			const next=await prepareMuseum(canvas,result,viewerUrl,text,signal,prepared,style);
 			if(signal.aborted) {next.dispose();return;}
 			scene=next;
 			ready=true;
@@ -88,31 +94,63 @@
 			if(!signal.aborted) preparing=false;
 		}
 	}
+	async function changeStyle(select:HTMLSelectElement){
+		const next=select.value as MuseumStyle;
+		const signal=abort!.signal;
+		if(switching || next===style) return;
+		switching=true;
+		switchFailed=false;
+		try {
+			const text=exhibitionMix(originalScore,next);
+			const apply=await scene?.prepareMix(text,next);
+			signal.throwIfAborted();
+			if(player.snapshot.workId!==workId || !await player.switchMix(text,signal)) throw Error('mix unavailable');
+			signal.throwIfAborted();
+			apply?.();
+			style=next;
+			setStyle(next);
+			owned=true;
+		} catch {
+			if(!signal.aborted){select.value=style; switchFailed=true;}
+		} finally {
+			if(!signal.aborted) switching=false;
+		}
+	}
 	function start(){
 		caption=intro && words;
 		stage='show';
 		preparing=true;
 		const music=readMusic();
-		const preview=music!=='off';
+		style=readStyle();
+		const mode=style;
+		const preview=music!=='off' || mode!=='quiet';
 		standard=false;
 		if(!preview && player.snapshot.workId===workId && ['playing','paused'].includes(player.snapshot.status)){
 			if(player.snapshot.status==='paused') player.resume();
+			originalScore=player.scoreText;
 			void prepare(player.scoreText);
 		} else {
 			owned=true;
 			const signal=abort!.signal;
 			let prepared:Scene|undefined;
-			player.play(workId,async text=>{void prepare(text,prepared);},preview?async text=>{
+			player.play(workId,async text=>{
+				if(!preview) originalScore=text;
+				void prepare(text,prepared);
+			},preview?async text=>{
+				originalScore=text;
+				if(music==='off') return exhibitionMix(text,mode);
 				try {
 					const song=await chamber(result,viewerUrl,text,signal,music==='painting');
 					signal.throwIfAborted();
 					prepared=song.scene;
 					standard=song.text===text;
-					return song.text;
+					originalScore=song.text;
+					return exhibitionMix(song.text,mode);
 				} catch {
 					signal.throwIfAborted();
 					standard=true;
-					return text;
+					originalScore=text;
+					return exhibitionMix(text,mode);
 				}
 			}:undefined);
 		}
@@ -205,10 +243,21 @@
 				</select>
 			</label>
 		{/if}
-		{#if stage==='show' && ready && (status==='playing'||status==='paused') && player.snapshot.workId===workId}
+		{#if stage==='show' && (status==='playing'||status==='paused') && player.snapshot.workId===workId}
+			<label>{tr('鑑賞スタイル','Viewing style')}
+				<select value={style} disabled={switching || preparing} onchange={e=>changeStyle(e.currentTarget)}>
+					<option value="quiet">{tr('静かに','Quiet')}</option>
+					<option value="beat">{tr('ビート','Beat')}</option>
+					<option value="festival">{tr('祝祭','Festival')}</option>
+				</select>
+			</label>
+			{#if switching}<small role="status">{tr('切り替え中…','Switching…')}</small>
+			{:else if switchFailed}<small role="status">{tr('切り替えられませんでした','Could not switch styles')}</small>{/if}
+		{/if}
+		{#if stage==='show' && ready && !switching && (status==='playing'||status==='paused') && player.snapshot.workId===workId}
 			<MoviePanel {ja} pause={()=>player.pause()} source={()=>({
 				work:result,viewer:viewerUrl,music:player.scoreText,cycle:player.snapshot.cycleLength,
-				title,description,sky:background
+				title,description,sky:background,style
 			})}/>
 		{/if}
 		<button onclick={finish}>{tr('終了','Exit')}</button>

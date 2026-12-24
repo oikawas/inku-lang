@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte';
 	import { readMuseumIntro, setMuseumIntro, readMusic, setMusic } from '$lib/features/experimental-3d/museumIntro';
+	import { readStyle, setStyle } from '$lib/features/experimental-3d/museumStyle';
 	import type { MeterSwitches } from '$lib/verseForm';
 	import { onMount, tick } from 'svelte';
 	import type { Snippet } from 'svelte';
@@ -523,6 +524,14 @@
 							<option value="off">{t().settingsMuseumStandard}</option>
 							<option value="on">{t().settingsMuseumChamber}</option>
 							<option value="painting">{t().settingsMuseumPainting}</option>
+						</select>
+					</label>
+					<label class="setting-toggle">
+						<span>{t().settingsMuseumStyle}</span>
+						<select value={readStyle()} onchange={e=>setStyle(e.currentTarget.value)}>
+							<option value="quiet">{t().settingsMuseumQuiet}</option>
+							<option value="beat">{t().settingsMuseumBeat}</option>
+							<option value="festival">{t().settingsMuseumFestival}</option>
 						</select>
 					</label>
 				</div>

@@ -5347,6 +5347,10 @@ On the Web, Settings → Exhibit → Exhibition music offers Standard (default),
 
 Chamber and Compose from the painting start from the beginning on entry to the exhibition. Film export uses the same score. Without usable shapes or notes the exhibition uses the standard score. Ordinary listening, WAV export from a saved work and existing scores are unchanged.
 
+On the Web, Settings → Exhibit → Viewing style is saved in the browser independently of Exhibition music. Quiet (default) retains the original mix and movement. Beat brings drums, wood strikes and repeating parts forward and gives shapes a shorter, sharper response. Festival emphasizes percussion further, highlights metallic and plucked sounds, widens the stereo image and increases movement. Both new styles start the next exhibition from the beginning and carry over to film export. Neither adds instruments or notes absent from the score. When percussion and repeating parts are both absent, the mix highlights existing plucked and keyboard attacks.
+
+During an exhibition, use Viewing style beside Backdrop to switch mid-performance. The current mix keeps playing while the next one is prepared. The two mixes crossfade for about 0.18 seconds at the same playback position. Switching while paused leaves playback paused. Settings shares this choice. Film export uses the selected style from the beginning.
+
 On the Web, the saved-work export menu saves one steady Onpu cycle as 48 kHz, 24-bit stereo PCM WAV. Its `smpl` chunk marks a forward loop from the first through the last frame. A Worker makes the sound with the shared core. `inku-cli onpu --work <id> --out onpu.json` saves the Server's Onpu JSON bytes. On HTTP 429 the CLI reports `Retry-After` and exits.
 
 **The picture stays a still image. Onpu (音譜) is a performance in sound, separate from the picture** (the author's ruling of 2026-12-11). Design principle 5, "the output is a still image", is unchanged. Onpu does not move the work's picture and adds nothing to it.

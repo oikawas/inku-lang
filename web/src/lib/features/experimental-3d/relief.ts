@@ -226,7 +226,8 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const finishInfo=loc('finishInfo'), grain=loc('grain'), note=loc('note'), borrowed=loc('borrowed');
 		const touch=loc('touch'), screen=loc('screen');
 		const sources=[...new Set(sheets.map(m=>m.source).filter(id=>id>=0))];
-		const {pose,finishes,notes,light,dialogue,counter}=prepare(sources);
+		let motion=prepare(sources);
+		const {finishes}=motion;
 		const empty=new Float32Array(8);
 		const short=Math.min(w,h);
 		const layers=sheets.map(({tile,source,x,y,w,h,mesh},i)=>{
@@ -252,7 +253,12 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const wakes=new Float32Array(16);
 		let lastFrame=-1, lastSky:Sky|undefined;
 		return {
+			prepareMotion(next:Motion) {
+				const prepared=next(sources);
+				return ()=>{motion=prepared; lastFrame=-1;};
+			},
 			draw(frame:number,background:Sky,time:number,output?:readonly [number,number]) {
+				const {pose,notes,light,dialogue,counter}=motion;
 				const density=Math.min(devicePixelRatio,2,2560/Math.max(1,canvas.clientWidth,canvas.clientHeight));
 				const [width,height]=output??[Math.round(canvas.clientWidth*density),Math.round(canvas.clientHeight*density)];
 				if(!width || !height) return;

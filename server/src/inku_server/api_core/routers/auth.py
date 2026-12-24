@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from ...security import SlidingWindowRateLimiter
 from ... import db as _db
-from ..deps import _SESSION_COOKIE_NAME, _SINGLE_USER_TOKEN, _admin_user, _current_user, _session_token
+from ..deps import _SESSION_COOKIE_NAME, _SINGLE_USER_TOKEN, _admin_user, _current_user, _login_of, _session_token
 from ..models import UserAccountItem
+
+
+_logger = logging.getLogger(__name__)
 
 
 router = APIRouter()
@@ -137,9 +141,12 @@ def api_auth_login(body: LoginBody, response: Response, request: Request) -> Log
 def api_auth_logout(response: Response, token: str = Depends(_session_token)) -> dict[str, bool]:
     """End the current session and clear its session cookie.
 
-    Also stops the signed-in user's pending ChatGPT connection attempts and cancels their
-    ChatGPT work. An unknown or expired token is accepted. Returns 401 when no session token is sent,
-    and `{"ok": true}` otherwise.
+    Also cancels the drawings this session started that are still running, without waiting for
+    them to stop. Drawings of the account's other sessions go on, except that the signed-in
+    user's pending ChatGPT connection attempts are stopped and their ChatGPT work is cancelled
+    whichever session started it. In single-user mode without a Bearer token there is no session
+    to end, so only the ChatGPT work stops. An unknown or expired token is accepted. Returns 401
+    when no session token is sent, and `{"ok": true}` otherwise.
     """
     actor = _db.get_session_user(token)
     if actor is None and token == _SINGLE_USER_TOKEN:
@@ -151,4 +158,13 @@ def api_auth_logout(response: Response, token: str = Depends(_session_token)) ->
         cancel_owner(actor["id"])
     _db.delete_session(token)
     _clear_session_cookie(response)
+    # After the session is gone: no later request can start work under it, and
+    # one already past authentication is caught when it starts.
+    login = _login_of(token)
+    if login is not None:
+        from ...pipeline_runtime import stop_login
+        try:
+            stop_login(login)
+        except Exception:
+            _logger.exception("could not stop the drawings of a login that signed out")
     return {"ok": True}

@@ -36,7 +36,7 @@ from ...persistence.description_lock import DESCRIPTION_READING_KINDS
 from ...persistence.history import WRITABLE_DERIVATION_KINDS
 from ...persistence.schema import LineageNodeRow
 from ...persistence.variation_authority import LAWS_RECORD_KEYS
-from ..deps import _current_user, _model_filter
+from ..deps import _current_user, _model_filter, _request_login_bound
 from ...persistence.model_filter import ModelFilter
 from ..state import _render_capacity
 from ..thumbnails import submit_thumbnail_build
@@ -1116,8 +1116,9 @@ class CompositionThesesResponse(BaseModel):
     "/api/composition/theses",
     response_model=CompositionThesesResponse,
     summary="Propose four theses for a work's composition",
+    dependencies=[Depends(_request_login_bound)],
     responses={
-        409: {"description": "The work's description is fixed by its DDL (description_locked)."},
+        409: {"description": "The work's description is fixed by its DDL (description_locked), or the session signed out while the model was being asked (stopped)."},
         422: {"description": "The work is not a read-and-draw work, or the model cannot be used; detail names why."},
         502: {"description": "The model failed or answered twice what the check refused; detail names why."},
     },

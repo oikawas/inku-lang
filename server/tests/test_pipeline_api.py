@@ -1175,7 +1175,7 @@ def test_cancelled_provider_finishes_the_real_execution_without_failure(monkeypa
         engine.dispose()
 
 
-def test_logout_only_cancels_chatgpt_runs():
+def test_cancel_owner_only_cancels_chatgpt_runs():
     from inku_server.chatgpt_runtime import begin_execution, cancel_owner, execution_cancel, retire_execution
 
     begin_execution("owner", "api", chatgpt=False)
@@ -1189,7 +1189,7 @@ def test_logout_only_cancels_chatgpt_runs():
         retire_execution("owner", "chatgpt")
 
 
-def test_logout_does_not_stop_api_drain():
+def test_cancel_owner_does_not_stop_api_drain():
     from inku_server.chatgpt_runtime import begin_execution, cancel_owner, retire_execution
 
     class Run:
@@ -1208,7 +1208,7 @@ def test_logout_does_not_stop_api_drain():
             self.calls += 1
             self.busy = False
         def cancel_if_busy(self):
-            pytest.fail("logout cancelled a non-ChatGPT run")
+            pytest.fail("cancel_owner cancelled a non-ChatGPT run")
 
     run = Run()
     service = PipelineService(None, None, config_for=None, provider_for=None, render_for=None,

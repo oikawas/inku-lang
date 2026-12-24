@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Req
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from . import request_login
 from .error_detail import DESCRIPTION_ONLY_LABELS_DETAIL, detail_code
 from .description_labels import pipeline_description, source_labels
 from .description_whitespace import trim_description_whitespace
@@ -776,7 +777,9 @@ class PipelineService:
                 self._starting -= 1
                 reserved = False
                 self._runs[key] = run
-                self._schedule(key, run)
+                wanted = self._put_to_work(key, run)
+            if not wanted:
+                self._cancel_signed_out(key, run)
         finally:
             if reserved:
                 with self._lock:
@@ -820,8 +823,7 @@ class PipelineService:
                 "tag": "commit_user_ddl", "expected_revision": body.expected_revision,
                 "source": body.source,
             }, context_updates={"host_options": selected_options})
-            with self._lock:
-                self._schedule((owner, execution_id), run)
+            self._work_for_request((owner, execution_id), run)
             return run.view()
         # A changed performance configuration is a new edition, just like a
         # DDL fork from saved history. The original source and authority stay
@@ -872,7 +874,73 @@ class PipelineService:
                         len(self._runs), self._starting, self.max_retained_runs)
         raise HTTPException(429, {"code": "pipeline_capacity_reached", "message": "All authoring workers are busy."})
 
+    def _put_to_work(self, key: tuple[str, str], run: CandidateExecution) -> bool:
+        """Schedule the run for the login that asked, with the lock held.
+
+        False when that login has signed out since its request came in: nothing
+        is scheduled, and the caller cancels the run once it lets the lock go.
+        """
+        run.login = request_login.current()
+        self._schedule(key, run)
+        return not request_login.signed_out(run.login)
+
+    def _work_for_request(self, key: tuple[str, str], run: CandidateExecution) -> None:
+        with self._lock:
+            wanted = self._put_to_work(key, run)
+        if not wanted:
+            self._cancel_signed_out(key, run)
+
+    def stop_login(self, login: str) -> None:
+        """Cancel the runs still working for a login that has signed out, without waiting for them.
+
+        Call it after `request_login.sign_out`: a run is then either here to be
+        found, or sees the sign-out when it is put to work. A run waiting for
+        its author does nothing by itself and is left as it is.
+        """
+        stopping = []
+        with self._lock:
+            for key, run in self._runs.items():
+                if run.login != login:
+                    continue
+                try:
+                    if not run.busy:
+                        continue
+                except CandidateHostError:
+                    # Its snapshot cannot be read back; _reserve_run retires it.
+                    continue
+                self._forget_work(key)
+                stopping.append((key, run))
+        # A drawing holds its run's lock until it ends, so each run is
+        # cancelled on a thread of its own and no one waits here.
+        for key, run in stopping:
+            threading.Thread(target=self._cancel_signed_out, args=(key, run),
+                             name="inku-sign-out", daemon=True).start()
+
+    def _forget_work(self, key: tuple[str, str]) -> None:
+        """Set the run's cancel event, which ends its send and lets no other begin."""
+        from .chatgpt_runtime import cancel_execution
+        # Forget a pending resume before the cancel event is set, so a
+        # resumed job cannot replace the event this cancel sets.
+        with self._lock:
+            self._rerun.discard(key)
+        cancel_execution(*key)
+
+    def _cancel_signed_out(self, key: tuple[str, str], run: CandidateExecution) -> None:
+        if not request_login.signed_out(run.login):
+            # Another login has put the run to work since; it is theirs now.
+            return
+        self._forget_work(key)
+        try:
+            run.cancel_if_busy()
+        except Exception:
+            _logger.exception("pipeline_sign_out_cancel_failed execution_id=%s", key[1])
+
     def _schedule(self, key, run) -> None:
+        if request_login.signed_out(run.login):
+            # Its login has signed out: the run is being cancelled, and a new
+            # job would begin with a cancel event nobody has set.
+            self._rerun.discard(key)
+            return
         current = self._jobs.get(key)
         if current is not None and not current.done():
             # The job may already have read the run as idle and be returning,
@@ -1021,6 +1089,10 @@ class PipelineService:
                 # restored outside the lock. Do not put it back into memory.
                 if self.store.read_execution(owner, execution_id) is None:
                     raise HTTPException(404, "variation_not_found")
+                if request_login.signed_out(request_login.current()):
+                    # Whoever reads the run next resumes it; a login that has
+                    # signed out must not.
+                    raise HTTPException(401, "invalid session")
                 self._reserve_run()
                 run = candidate
                 self._runs[key] = run
@@ -1031,8 +1103,7 @@ class PipelineService:
         if registered:
             if run.view()["next"].get("missing_image_sha256"):
                 self._stop_missing_image(run)
-            with self._lock:
-                self._schedule(key, run)
+            self._work_for_request(key, run)
         return run
 
     @staticmethod
@@ -1272,12 +1343,7 @@ class PipelineService:
 
     def _command(self, owner: str, execution_id: str, payload: dict) -> dict:
         if payload.get("tag") == "cancel":
-            from .chatgpt_runtime import cancel_execution
-            # Forget a pending resume before the cancel event is set, so a
-            # resumed job cannot replace the event this cancel sets.
-            with self._lock:
-                self._rerun.discard((owner, execution_id))
-            cancel_execution(owner, execution_id)
+            self._forget_work((owner, execution_id))
         run = self.execution(owner, execution_id)
         if payload.get("tag") == "perform":
             payload = self._render_payload(run, payload)
@@ -1298,9 +1364,22 @@ class PipelineService:
             sketch = run.context.get("sketch_request") or {"mode": "off"}
             if sketch["mode"] != "off":
                 payload["sketch"] = sketch
-        run.command(payload, context_updates=context_updates)
+        key = (owner, execution_id)
+        if payload.get("tag") == "cancel":
+            run.command(payload)
+        elif payload.get("tag") == "render":
+            # The render is done, and saved, when the command returns. A login
+            # that signs out while it waits for a render slot draws nothing.
+            login = request_login.current()
+            run.command(payload, unwanted=lambda: request_login.signed_out(login))
+            if login == run.login and request_login.signed_out(login):
+                self._cancel_signed_out(key, run)
+        else:
+            run.command(payload, context_updates=context_updates)
+            self._work_for_request(key, run)
+            return run.view()
         with self._lock:
-            self._schedule((owner, execution_id), run)
+            self._schedule(key, run)
         return run.view()
 
     def legacy(self, owner: str, history_id: str) -> dict:

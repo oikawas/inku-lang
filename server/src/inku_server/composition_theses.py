@@ -55,7 +55,8 @@ def propose_theses(owner: str, item: dict, model: str) -> dict:
     with the digest of the request whose answer gave them."""
     from .pipeline_api import saved_work_parent
     from .pipeline_runtime import get_service
-    from .chatgpt_runtime import retire_execution
+    from .chatgpt_runtime import execution_cancel, retire_execution
+    from .request_login import stopped_by_sign_out
 
     description = trim_description_whitespace(pipeline_description(item.get("source_text") or item.get("input") or ""))
     record = item.get("description_ddl") or {}
@@ -88,9 +89,12 @@ def propose_theses(owner: str, item: dict, model: str) -> dict:
         retry_ask = {key: value for key, value in ask.items() if key != "action"}
         for attempt in (1, 2):
             try:
-                text, failure = send_typed(owner, context, request, execution_id=execution_id,
-                                           prompt_id=THESES_PROMPT_ID, action_id=f"{execution_id}-{attempt}",
-                                           language=language)
+                # The provider ends its send on this event, and starts none after it.
+                stop = execution_cancel(owner, execution_id)
+                with stopped_by_sign_out(stop):
+                    text, failure = send_typed(owner, context, request, execution_id=execution_id,
+                                               prompt_id=THESES_PROMPT_ID, action_id=f"{execution_id}-{attempt}",
+                                               language=language, stop=stop)
             except SendStopped as error:
                 raise ThesesRefused(409, "stopped") from error
             if failure is not None:

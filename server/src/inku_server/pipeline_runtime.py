@@ -73,6 +73,18 @@ def get_service():
         return _service
 
 
+def stop_login(login: str) -> None:
+    """Stop the work that a login which has signed out left running."""
+    from . import request_login
+
+    request_login.sign_out(login)
+    # Read without the lock, which is held while a first request builds the
+    # service; a run that request goes on to start sees the sign-out itself.
+    service = _service
+    if service is not None:
+        service.stop_login(login)
+
+
 def shutdown() -> None:
     global _service
     with _lock:

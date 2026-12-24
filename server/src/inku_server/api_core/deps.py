@@ -6,6 +6,7 @@ import logging
 import secrets
 from fastapi import Cookie, Depends, Header, HTTPException, Query
 from .. import db as _db
+from .. import request_login as _request_login
 from ..persistence.model_filter import ModelFilter
 
 
@@ -24,7 +25,7 @@ _SESSION_COOKIE_NAME = "inku_session"
 _SINGLE_USER_TOKEN = "single-user:" + secrets.token_urlsafe(32)
 
 
-def _session_token(
+def _sent_token(
     authorization: str | None = Header(
         default=None,
         description="`Bearer <token>`, where the token is the session that POST /api/auth/login sets as its cookie. Takes precedence over the cookie.",
@@ -34,7 +35,7 @@ def _session_token(
         alias=_SESSION_COOKIE_NAME,
         description="The session cookie set by POST /api/auth/login, read when no Bearer token is sent. A server in single-user mode ignores it.",
     ),
-) -> str:
+) -> str | None:
     if authorization and authorization.startswith("Bearer "):
         return authorization.removeprefix("Bearer ").strip()
     if _db.single_user_mode_enabled():
@@ -44,9 +45,13 @@ def _session_token(
         # a database with no administrator has nobody to hand it to, and
         # _current_user turns that back into the 401 this line used to raise.
         return _SINGLE_USER_TOKEN
-    if session_cookie:
-        return session_cookie
-    raise HTTPException(status_code=401, detail="authentication required")
+    return session_cookie or None
+
+
+def _session_token(token: str | None = Depends(_sent_token)) -> str:
+    if token is None:
+        raise HTTPException(status_code=401, detail="authentication required")
+    return token
 
 
 def _current_user(token: str = Depends(_session_token)) -> dict:
@@ -56,6 +61,25 @@ def _current_user(token: str = Depends(_session_token)) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="invalid session")
     return user
+
+
+def _login_of(token: str | None) -> str | None:
+    """The name `request_login` knows a session by; None for the single-user stand-in.
+
+    Every window of a single-user Server shares that token and it never ends,
+    so work started under it belongs to no login that could sign out.
+    """
+    return None if token is None or token == _SINGLE_USER_TOKEN else _db._hash_token(token)
+
+
+async def _request_login_bound(token: str | None = Depends(_sent_token)) -> None:
+    """Let the work a route starts know which login asked for it.
+
+    It admits nobody: `_current_user` still decides who may use the route.
+    Async on purpose: a sync dependency runs in a worker thread with its own
+    copy of the context, and what it set there would never reach the route.
+    """
+    _request_login.bind(_login_of(token))
 
 
 def _user_manager(actor: dict = Depends(_current_user)) -> dict:

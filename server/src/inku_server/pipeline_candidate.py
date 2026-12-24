@@ -318,6 +318,9 @@ class CandidateExecution:
         self._attempt_began: tuple[dict, int] | None = None
         # Pixel bytes never enter context, snapshots, transcripts or history.
         self.image_data: dict[str, str] = {}
+        # The login whose request last put this run to work (request_login.py).
+        # Beside the context, not in it: the context is saved.
+        self.login: str | None = None
         self.transcript = transcript
         self.last_output: dict | None = None
 
@@ -339,8 +342,13 @@ class CandidateExecution:
                 "authoring": authoring,
             })
 
-    def command(self, payload: dict, *, context_updates: dict | None = None) -> dict:
-        """Forward only author actions; expected revisions remain Rust inputs."""
+    def command(self, payload: dict, *, context_updates: dict | None = None,
+                unwanted: Callable[[], bool] | None = None) -> dict | None:
+        """Forward only author actions; expected revisions remain Rust inputs.
+
+        `unwanted` is asked once the run is held, after any wait for a render
+        slot: when it answers true nothing is done, and None is returned.
+        """
         allowed = {"commit_user_ddl", "generate_from_description", "complete_holes",
                    "approve_patch", "decline_patch", "cancel"}
         if self.allow_render:
@@ -360,6 +368,8 @@ class CandidateExecution:
                 raise CandidateHostError("execution_not_started")
             if self._pending_host_failure is not None:
                 raise CandidateHostError(self._pending_host_failure)
+            if unwanted is not None and unwanted():
+                return None
             previous_context = dict(self.context)
             if payload["tag"] == "cancel" and self.context.get("send_mark"):
                 self.context = {**self.context}

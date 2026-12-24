@@ -609,6 +609,7 @@ def test_theses_are_proposed_under_the_works_connection_and_asked_again_once(hos
     from inku_server import pipeline_runtime
     from inku_server.api_core.deps import _current_user
     from inku_server.api_core.routers.history import router as history_router
+    from inku_server import db, request_login
     from inku_server.typed_send import TYPED_SEND_ACTION
 
     client, service, _, _ = host
@@ -649,6 +650,22 @@ def test_theses_are_proposed_under_the_works_connection_and_asked_again_once(hos
     assert body["prompt_digest"] == asked[1]["prompt_digest"]
     missing = client.post("/api/composition/theses", json={"history_id": "nothing", "model": "openai:fixture-text"})
     assert missing.status_code == 404
+
+    # The login signs out while the model is asked: the send ends and no other begins.
+    client.cookies.set("inku_session", "leaving")
+    sends = []
+
+    def signed_out(owner, context, images=()):
+        def perform(action):
+            sends.append(action)
+            request_login.sign_out(db._hash_token("leaving"))
+            return None
+        return perform
+
+    service.provider_with_context = signed_out
+    stopped = client.post("/api/composition/theses", json={"history_id": history_id, "model": "openai:fixture-text"})
+    assert (stopped.status_code, stopped.json()["detail"]) == (409, {"code": "stopped"})
+    assert len(sends) == 1
 
 
 def test_model_candidate_saves_its_execution_with_its_composition(host, composed, monkeypatch):

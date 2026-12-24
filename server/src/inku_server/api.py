@@ -14,7 +14,7 @@ import anyio.to_thread
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware import gzip as _gzip
 from .compression import FlushingGZipMiddleware
@@ -34,7 +34,7 @@ from .api_core.state import _render_slots
 from .api_core.thumbnails import shutdown_bake_pool
 from .pipeline_api import pipeline_router, register_pipeline_errors
 from .pipeline_runtime import get_binding as _pipeline_binding, get_service as _pipeline_service, shutdown as _shutdown_pipeline
-from .api_core.deps import _current_user
+from .api_core.deps import _current_user, _request_login_bound
 from .api_core.routers import public, auth, me, plugins, settings, users, history, lineage, render, feedback, description, chatgpt
 
 
@@ -359,7 +359,8 @@ app.include_router(users.router, tags=["Users and groups"])
 app.include_router(history.router, tags=["History"])
 app.include_router(lineage.router, tags=["Lineage"])
 app.include_router(render.router, tags=["Drawing"])
-app.include_router(pipeline_router(_pipeline_service, _current_user, binding_for=_pipeline_binding), tags=["Pipeline"])
+app.include_router(pipeline_router(_pipeline_service, _current_user, binding_for=_pipeline_binding),
+                   tags=["Pipeline"], dependencies=[Depends(_request_login_bound)])
 app.include_router(feedback.router, tags=["Unread words"])
 app.include_router(description.router, tags=["Descriptions"])
 

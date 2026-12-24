@@ -24,7 +24,7 @@ from ...saved_variants import SavedVariantRefused, ask as _variants
 from ...color_catalogs import get_color_catalog, render_color_map_for_catalog
 from ...schema import Score
 from ..common import DESCRIPTION_LOCKED_DETAIL, _resolve_instruction_lang, _unexpected_http_error
-from ..deps import _current_user
+from ..deps import _current_user, _request_login_bound
 from ..models import CompositionRanges, JsonSeed, ProviderStageUsage, RecompositionResult
 from ..rendering import (
     COLOR_CATALOG_ID_HEADER,
@@ -46,7 +46,7 @@ from ..rendering import (
 
 _logger = logging.getLogger(__name__)
 
-router = APIRouter(dependencies=[Depends(_current_user)])
+router = APIRouter(dependencies=[Depends(_current_user), Depends(_request_login_bound)])
 
 
 class DdlExportMigrationRequest(BaseModel):

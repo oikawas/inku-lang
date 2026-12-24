@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Fixed thumbnails not appearing for works in the library trash.
-
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.
@@ -1174,7 +1172,11 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.657 (2026-12-24 / Build 1749)
+
 - Web: when a drawing started over an opened saved work, its picture stayed but the Current mark, its number and the Refine menu disappeared, and after stopping the page still said to save the work first. The mark and the menu now stay with the work until another picture replaces it, and stopping returns to that work. The instruction box, emptied by a drawing from the description or by a batch, returns to the work's instructions too. If the work goes to the trash while the drawing runs, its picture leaves the canvas once the drawing is stopped. Also fixed: the caption of a demo picture after the demo ended was not the demo's instruction, and the instructions from before the review could be missing right after drawing from a picture.
+
+- Fixed thumbnails not appearing for works in the library trash.
 
 ## v2.15.656 (2026-12-24 / Build 1748)
 

@@ -18,8 +18,6 @@ This file records changes chronologically. If a historical note conflicts with t
   - An iPhone that has not saved drawing defaults starts with **In words**. Saved settings do not change.
   - Editing instructions, changing the layout, search, provenance, comments, and exporting SVG, PNG or animations are no longer on iPhone. Use a Mac, an iPad, or the Web. The iPhone instruction editor entries below record the app before this change.
 
-- Web exhibitions now offer Quiet, Beat and Festival. Switch percussion balance and movement without losing your place, and export a film in the selected style.
-
 - In the iPhone instruction editor, the saijiki preview grows to show examples and scrolls within the panel for longer descriptions.
 
 - Android handles works without recorded models when saving and displaying them, and uses the model selected on screen when a refinement of such a work needs a model.
@@ -1142,6 +1140,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.651 (2026-12-24 / Build 1743)
+
+- Web exhibitions now offer Quiet, Beat and Festival. Switch percussion balance and movement without losing your place, and export a film in the selected style.
 
 ## v2.15.650 (2026-12-23 / Build 1742)
 

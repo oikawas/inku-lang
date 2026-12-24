@@ -508,21 +508,12 @@ struct CreationView: View {
                     .simultaneousGesture(phoneSwipe, including: showsLineage ? .subviews : .all)
                 if !showsLineage {
                     phoneWorkRow
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            leftPanelContent(width: max(0, geometry.size.width - 32))
-                                .padding(.vertical, 14).padding(.horizontal, 16)
-                        }
-                        .scrollDismissesKeyboard(.interactively)
-                        .background(InkuColor.bg)
-                        // A photo from the tab bar's camera: its run row (and stop) sits under the photo, below the
-                        // panel's first screen, so the panel goes down to it once it shows.
-                        .onChange(of: model.singleRunStatusVisible(in: "image")) { _, visible in
-                            guard visible, ui.scrollToImageRun else { return }
-                            ui.scrollToImageRun = false
-                            withAnimation { proxy.scrollTo(Self.imageRunStatusID, anchor: .bottom) }
-                        }
+                    ScrollView {
+                        leftPanelContent(width: max(0, geometry.size.width - 32))
+                            .padding(.vertical, 14).padding(.horizontal, 16)
                     }
+                    .scrollDismissesKeyboard(.interactively)
+                    .background(InkuColor.bg)
                 }
             }
             .onAppear { rightPanelWidth = geometry.size.width; rightPanelHeight = geometry.size.height }
@@ -1052,7 +1043,6 @@ struct CreationView: View {
                     model.providerProgress.flatMap { $0.outcome == .running ? display.localized($0.stageTitleKey) : nil }
                     ?? display.webCopy("imageWritingDdl", "画像から指示書を書いています…")
                 runStatus(label: label, onStop: { Task { await model.cancel() } }, stopping: false)
-                    .id(Self.imageRunStatusID)
             } else {
                 Button {
                     InkuEditorComposition.commitAll()
@@ -1061,8 +1051,6 @@ struct CreationView: View {
                 } label: { InkuPaintLabel(title: display.webCopy("generateButton", "描画する")) }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
             }
     }
-
-    static let imageRunStatusID = "image-run-status"
 
     private var imageVisionRow: some View {
         let reference = model.imageVisionModel

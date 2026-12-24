@@ -14,6 +14,7 @@ struct PhoneShellView<Creation: View, Library: View, Settings: View>: View {
     @ViewBuilder let creation: () -> Creation
     @ViewBuilder let library: () -> Library
     @ViewBuilder let settings: () -> Settings
+    @State private var reviewOutcome: PhoneReviewSheet.Outcome?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -36,24 +37,10 @@ struct PhoneShellView<Creation: View, Library: View, Settings: View>: View {
                 .tabItem { Label(model.display.webCopy("historyLibraryTitle", "ライブラリ"), systemImage: "square.grid.3x3") }.tag(PhoneShellTab.library)
             settings()
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    VStack(spacing: 0) {
-                        if let id = model.phoneCompletionID {
-                            PhoneDrawingCompletionRow(display: model.display) {
-                                model.updatePhoneCompletion(.opened(id))
-                                tab = PhoneShellTab.library
-                                model.phoneWorkToView = id
-                            }
-                        }
-                        if model.phoneProgressIsActive {
-                            PhoneRunStatusRow(model: model, status: runStatus) {
-                                if let wait = model.phoneDrawingWait, wait.running {
-                                    tab = PhoneShellTab.library
-                                    wait.visible = true
-                                } else {
-                                    tab = PhoneShellTab.creation
-                                }
-                            }
-                        }
+                    PhoneRunBandView(model: model, status: runStatus) { band in
+                        // Words and a photo draw on the library's page; the review is a window over any tab.
+                        if band != .review && band != .otherRun { tab = PhoneShellTab.library }
+                        model.openPhoneBand(band) { tab = PhoneShellTab.creation }
                     }
                     .inkuPhoneFrontText(true, textScale: model.display.preferences.textScale)
                 }
@@ -64,6 +51,20 @@ struct PhoneShellView<Creation: View, Library: View, Settings: View>: View {
             if tab != PhoneShellTab.library, let wait = model.phoneDrawingWait, wait.visible {
                 wait.visible = false
             }
+        }
+        .sheet(isPresented: $model.phoneReviewShown, onDismiss: {
+            // A page or a window opened while the review closes would be dropped.
+            guard let outcome = reviewOutcome else { return }
+            reviewOutcome = nil
+            if tab != PhoneShellTab.library { tab = PhoneShellTab.library }
+            switch outcome {
+            case .work(let id): model.phoneWorkToView = id
+            case .redraw: model.retryPhoneDrawing()
+            }
+        }) {
+            PhoneReviewSheet(model: model) { reviewOutcome = $0 }
+                .environment(model.display)
+                .inkuPhoneFrontText(true, textScale: model.display.preferences.textScale)
         }
     }
 }
@@ -78,6 +79,44 @@ struct PhoneBackEdge: View {
                 if value.translation.width > 60 && abs(value.translation.height) < abs(value.translation.width) { action() }
             })
             .accessibilityHidden(true)
+    }
+}
+
+/// The band under the iPhone's screens: what is being drawn, what was drawn, and what waits for the author.
+@MainActor
+struct PhoneRunBandView: View {
+    let model: AppModel
+    let status: String
+    let onOpen: (PhoneRunBand) -> Void
+    private var display: DisplaySettings { model.display }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(model.phoneBands, id: \.self) { band in
+                switch band {
+                case .drawing, .otherRun:
+                    PhoneRunStatusRow(model: model, status: status) { onOpen(band) }
+                case .completed:
+                    PhoneDrawingCompletionRow(display: display) { onOpen(band) }
+                case .review:
+                    row(display.localized("確かめることがあります。"), action: display.label("確かめる", "Review"), band)
+                case .failed(let reason, let photo):
+                    row(reason, action: photo ? display.label("描き直す", "Draw again") : display.localized("再試行"), band,
+                        onDismiss: { model.dismissPhoneFailure() })
+                }
+            }
+        }
+    }
+
+    private func row(_ text: String, action: String, _ band: PhoneRunBand, onDismiss: (() -> Void)? = nil) -> some View {
+        HStack(spacing: 8) {
+            Text(text).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+            Button(action) { onOpen(band) }.frame(minWidth: 44, minHeight: 44)
+            if let onDismiss {
+                Button(action: onDismiss) { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44) }
+                    .buttonStyle(.plain).accessibilityLabel(display.localized("閉じる"))
+            }
+        }.inkuFont(14).padding(.horizontal, 14).background(InkuColor.bg)
     }
 }
 

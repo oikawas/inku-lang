@@ -263,6 +263,7 @@ public struct ContentView: View {
             .environment(\.inkuPhoneLayout, phone)
             .onChange(of: phone, initial: true) { _, phone in
                 phoneLayout = phone
+                model.usesDrawDefaults = phone
                 if phone && !phoneHomeStarted { phoneHomeStarted = true; ui.libraryOpen = true }
                 if phone && appInitialized { initializePhoneWorkspace() }
             }
@@ -401,13 +402,9 @@ public struct ContentView: View {
     }
 
     private var phoneCameraFlow: PhoneCameraFlow {
-        PhoneCameraFlow(model: model, automation: automation, ui: ui, request: cameraRequest, blocked: !canNavigateSections,
+        PhoneCameraFlow(model: model, automation: automation, request: cameraRequest, blocked: !canNavigateSections,
                         onOpenSettings: { section in openSettings(section) },
-                        onShowCreation: {
-                            batchWorkspace.showHistory()
-                            ui.exitCanvasFullScreen()
-                            showCreation(tab: "artwork")
-                        })
+                        onShowDrawing: { if !ui.libraryOpen || ui.settingsOpen { openLibrary() } })
     }
 
     private func creationView(phone: Bool) -> some View {
@@ -621,6 +618,8 @@ public struct ContentView: View {
         if let tab { ui.workspaceTab = tab }
     }
     private func showCompletionInCreation() {
+        // The iPhone's band leads to the review window.
+        if phoneLayout { return }
         batchWorkspace.showHistory()
         automation.selectInputTab("description", app: model)
         ui.exitCanvasFullScreen()

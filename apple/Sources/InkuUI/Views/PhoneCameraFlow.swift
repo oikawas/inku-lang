@@ -2,19 +2,18 @@ import SwiftUI
 
 /// The iPhone tab bar's camera (author 2026-11-13, "andorid版と同じく、画面下のアイコンからカメラ撮影→画像から描く"): the
 /// checks before the photo, the camera, and the drawing from the photo with the image defaults. The camera has no model
-/// choice of its own. Progress and the result show as the image tab's drawing does (the author's choice).
+/// choice of its own. Progress and the result show on the same page as a drawing from words.
 @MainActor
 struct PhoneCameraFlow: ViewModifier {
     @Bindable var model: AppModel
     let automation: AutomationModel
-    let ui: WorkspaceUIState
     /// Bumped each time the tab bar's camera is pressed.
     let request: Int
     /// Another screen holds the app (a dialog, a DDL import or the presentation).
     let blocked: Bool
     let onOpenSettings: (SettingsSection) -> Void
-    /// To the 制作 tab's work, with its input panel.
-    let onShowCreation: () -> Void
+    /// To the screen whose page shows the drawing.
+    let onShowDrawing: () -> Void
 
     private enum Notice: Identifiable {
         case refusal(CameraDrawRefusal), upload, noCamera
@@ -31,6 +30,8 @@ struct PhoneCameraFlow: ViewModifier {
     @State private var guideSheet = false
     @State private var capturing = false
     @State private var cameraAfterNotice = false
+    /// The guide opened for a photo already taken, which is drawn once a model can draw it.
+    @State private var guidesTakenPhoto = false
 
     private var display: DisplaySettings { model.display }
     private var otherRunActive: Bool { blocked || automation.isOccupied || automation.imageFolderBatch.running }
@@ -49,7 +50,12 @@ struct PhoneCameraFlow: ViewModifier {
                 }
             }
             .sheet(isPresented: $guideSheet) {
-                PhoneDrawGuideView(model: model, purpose: .camera, onReady: { Task { await afterCameraCloses(); await start() } }, onOpenSettings: onOpenSettings)
+                PhoneDrawGuideView(model: model, purpose: .camera, onReady: {
+                    Task {
+                        await afterCameraCloses()
+                        if guidesTakenPhoto { model.retryPhoneDrawing() } else { await start() }
+                    }
+                }, onOpenSettings: onOpenSettings)
                     .inkuPhoneFrontText(true, textScale: display.preferences.textScale)
             }
             .inkuCameraCapture(isPresented: $capturing) { data in Task { await draw(data) } }
@@ -77,6 +83,7 @@ struct PhoneCameraFlow: ViewModifier {
 
     /// Android's order: whether the camera may draw, then (once a launch) the upload notice, then the camera.
     private func start() async {
+        guidesTakenPhoto = false
         if let refusal = await model.cameraDrawRefusal(otherRunActive: otherRunActive) {
             showRefusal(refusal)
         } else if !model.imageWarningAcknowledged {
@@ -90,6 +97,7 @@ struct PhoneCameraFlow: ViewModifier {
     private func showRefusal(_ refusal: CameraDrawRefusal) {
         switch refusal {
         case .noModel, .modelUnavailable, .keyMissing: guideSheet = true
+        case .needsReview: model.phoneReviewShown = true
         case .busy, .previewOpen: notice = .refusal(refusal)
         }
     }
@@ -99,24 +107,17 @@ struct PhoneCameraFlow: ViewModifier {
     }
 
     /// Straight to drawing, as Android does. The camera was open a while, so the checks run again; a photo the camera
-    /// can no longer draw stays in the image tab rather than being lost.
+    /// can no longer draw is kept with the drawing (`AppModel.drawPhonePhoto`) rather than being lost.
     private func draw(_ data: Data) async {
-        onShowCreation()
-        automation.selectInputTab("image", app: model)
         do {
             let prepared = try model.preparedImage(data: data, fileName: nil)
-            if let refusal = await model.cameraDrawRefusal(otherRunActive: otherRunActive) {
-                if !model.isBusy {
-                    model.setImageInput(prepared.image, fileName: display.localized("写真"), automaticProvenance: prepared.provenance)
-                }
+            onShowDrawing()
+            if let refusal = await model.drawPhonePhoto(.init(image: prepared.image, provenance: prepared.provenance),
+                                                        otherRunActive: otherRunActive) {
                 await afterCameraCloses()
+                guidesTakenPhoto = true
                 showRefusal(refusal)
-                return
             }
-            model.prepareCameraDraw(prepared.image, provenance: prepared.provenance)
-            guard model.canGenerate else { return }
-            ui.scrollToImageRun = true
-            await model.generate()
         } catch {
             await afterCameraCloses()
             model.errorText = model.failureMessage(error)
@@ -144,15 +145,7 @@ struct PhoneCameraFlow: ViewModifier {
         case .noCamera:
             return display.localized("この機器ではカメラを使えません。")
         case .refusal(let refusal):
-            switch refusal {
-            case .busy: return display.localized("描いている間は撮影できません。描き終わるか、停止してから押してください。")
-            case .previewOpen: return display.localized("保存していない候補を表示している間は撮影できません。")
-            case .noModel: return display.localized("「描くときのデフォルト」の「画像」で、画像を読むモデルを選んでください。")
-            case .modelUnavailable:
-                return display.localized("画像を読むモデルを使えません。描くときのデフォルトで選び直してください。")
-            case .keyMissing:
-                return display.localized("画像を読むモデルの接続先に、API キーがありません。")
-            }
+            return display.cameraRefusalText(refusal)
         }
     }
 
@@ -160,7 +153,20 @@ struct PhoneCameraFlow: ViewModifier {
         switch refusal {
         case .noModel, .modelUnavailable: .drawDefaults
         case .keyMissing: .models
-        case .busy, .previewOpen: nil
+        case .busy, .previewOpen, .needsReview: nil
+        }
+    }
+}
+
+extension DisplaySettings {
+    func cameraRefusalText(_ refusal: CameraDrawRefusal) -> String {
+        switch refusal {
+        case .busy: localized("描いている間は撮影できません。描き終わるか、停止してから押してください。")
+        case .previewOpen: localized("保存していない候補を表示している間は撮影できません。")
+        case .needsReview: localized("確かめることがあります。")
+        case .noModel: localized("「描くときのデフォルト」の「画像」で、画像を読むモデルを選んでください。")
+        case .modelUnavailable: localized("画像を読むモデルを使えません。描くときのデフォルトで選び直してください。")
+        case .keyMissing: localized("画像を読むモデルの接続先に、API キーがありません。")
         }
     }
 }

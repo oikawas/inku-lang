@@ -8,9 +8,14 @@ import XCTest
 
 /// The iPhone tab bar's camera draws with the image defaults, not the image tab's choice (author 2026-11-13).
 @MainActor final class CameraDrawTests: XCTestCase {
-    private func makeApp() async throws -> (AppModel, URL) {
+    private func photoInput(_ app: AppModel) throws -> PhoneDrawingWait.Photo {
+        let prepared = try app.preparedImage(data: photo(), fileName: nil)
+        return .init(image: prepared.image, provenance: prepared.provenance)
+    }
+
+    private func makeApp(transport: (any ProviderTransport)? = nil) async throws -> (AppModel, URL) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-camera-\(UUID())")
-        let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"))
+        let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"), transport: transport)
         await app.initialize()
         let service = ProviderSettings(id: "camera", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
             models: [.init(id: "drawing"), .init(id: "default-eye", purposes: ["vision"]), .init(id: "tab-eye", purposes: ["vision"])])
@@ -35,26 +40,75 @@ import XCTest
     }
 
     func testCameraDrawsWithTheImageDefaultsNotTheTabChoice() async throws {
-        let (app, directory) = try await makeApp()
+        let transport = CameraFixture()
+        let (app, directory) = try await makeApp(transport: transport)
         defer { try? FileManager.default.removeItem(at: directory) }
         try setDefaultVision("camera:default-eye", app: app)
-        let defaults = try XCTUnwrap(app.drawDefaults["image"])
         // The image tab chose another model and paper before the camera was pressed.
         app.activeDrawTab = "image"; app.inputMode = "image"
         app.selectImageVisionModel("camera:tab-eye")
-        app.canvasID = try XCTUnwrap(app.canvases.first { $0.id != defaults.canvasAspect }?.id)
-        XCTAssertNotEqual(app.drawSelections["image"], defaults)
+        let chosen = app.drawSelections
 
-        let refusal = await app.cameraDrawRefusal(otherRunActive: false)
-        XCTAssertNil(refusal)
-        let prepared = try app.preparedImage(data: photo(), fileName: nil)
-        app.prepareCameraDraw(prepared.image, provenance: prepared.provenance)
+        let refusal = await app.drawPhonePhoto(try photoInput(app))
 
-        XCTAssertEqual(app.drawSelections["image"], defaults)
-        XCTAssertTrue(app.canGenerate)
-        let request = try app.requestForImage(try XCTUnwrap(app.imageInput), provenance: app.imageProvenance)
-        XCTAssertEqual(request.models.stage1Model, "camera:default-eye")
-        XCTAssertEqual(request.models.stage2Model, "camera:default-eye")
+        XCTAssertNil(refusal); XCTAssertNil(app.phoneDrawFailure); XCTAssertEqual(app.phoneBands, [])
+        let id = try XCTUnwrap(app.phoneDrawingWait?.completion?.id)
+        let saved = try await app.auxiliaryDatabase().work(id: id)
+        XCTAssertEqual(saved?.stage1Model, "camera:default-eye")
+        XCTAssertEqual(app.drawSelections, chosen)
+        XCTAssertNil(app.selectedWorkID, "the creation page keeps its own work")
+        let actions = app.phoneDrawingWait?.report["finished"].array?.compactMap { $0["action"].string }
+        XCTAssertEqual(actions?.contains("write_image_ddl"), true)
+        XCTAssertNotNil(app.phoneDrawingWait?.beforeReview)
+    }
+
+    // Failure: a drawing that fails or is stopped loses the only copy of the photo.
+    func testAFailedOrStoppedPhotoIsKeptAndDrawnAgain() async throws {
+        let transport = CameraFixture()
+        let (app, directory) = try await makeApp(transport: transport)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try setDefaultVision("camera:default-eye", app: app)
+        let photo = try photoInput(app)
+        app.phoneDrawText = "the next words"
+
+        await transport.set(.fails)
+        _ = await app.drawPhonePhoto(photo)
+        XCTAssertNotNil(app.phoneDrawFailure); XCTAssertNil(app.errorText)
+        XCTAssertEqual(app.phoneDrawingWait?.photo?.image.jpeg, photo.image.jpeg)
+        guard case .failed(_, photo: true)? = app.phoneBands.first else { return XCTFail("\(app.phoneBands)") }
+
+        await transport.set(.waits)
+        app.retryPhoneDrawing()
+        for _ in 0..<500 {
+            if await transport.waiting { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(app.phoneBands, [.drawing])
+        await app.stopPhoneDrawing()
+        for _ in 0..<500 where app.phoneProgressIsActive { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(app.phoneDrawingWait?.photo?.image.jpeg, photo.image.jpeg)
+        guard case .failed(_, photo: true)? = app.phoneBands.first else { return XCTFail("\(app.phoneBands)") }
+
+        await transport.set(.draws)
+        app.retryPhoneDrawing()
+        for _ in 0..<500 where app.phoneDrawingWait?.completion == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNotNil(app.phoneDrawingWait?.completion)
+        XCTAssertEqual(app.phoneDrawText, "the next words")
+        for _ in 0..<500 where app.phoneProgressIsActive { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(app.phoneBands.contains { if case .failed = $0 { true } else { false } })
+    }
+
+    func testAPhotoRefusedAfterTheShotIsKeptUntilDismissed() async throws {
+        let (app, directory) = try await makeApp()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try setDefaultVision("camera:gone-eye", app: app)
+        let refusal = await app.drawPhonePhoto(try photoInput(app))
+        XCTAssertEqual(refusal, .modelUnavailable("camera:gone-eye"))
+        XCTAssertNotNil(app.phoneDrawingWait?.photo)
+        XCTAssertEqual(app.phoneDrawingWait?.visible, false)
+        XCTAssertEqual(app.phoneBands.count, 1)
+        app.dismissPhoneFailure()
+        XCTAssertNil(app.phoneDrawingWait); XCTAssertTrue(app.phoneBands.isEmpty)
     }
 
     func testCameraRefusesBeforeThePhotoWhenTheDefaultCannotDraw() async throws {
@@ -77,5 +131,25 @@ import XCTest
         try setDefaultVision("camera:default-eye", app: app)
         let busy = await app.cameraDrawRefusal(otherRunActive: true)
         XCTAssertEqual(busy, .busy)
+    }
+}
+
+private actor CameraFixture: ProviderTransport {
+    enum Mode { case draws, fails, waits }
+    private var mode = Mode.draws
+    private(set) var waiting = false
+    func set(_ mode: Mode) { self.mode = mode }
+    func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
+                 onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
+        if mode == .fails { throw HostError("image_ddl_failed") }
+        if mode == .waits { waiting = true; try await Task.sleep(for: .seconds(60)) }
+        let value = try ExactJSON(data: action)
+        let tag: String, response: String
+        switch value["tag"].string {
+        case "select_image_catalog": tag = "image_catalog_selected"; response = #"{"catalog_id":"default"}"#
+        case "write_image_ddl": tag = "image_ddl_written"; response = #"{"ddl":"赤い円を1個置く。"}"#
+        default: tag = "image_ddl_reviewed"; response = #"{"ddl":"青い円を1個置く。"}"#
+        }
+        return ExactJSON.object(["tag": .string(tag), "identity": value["identity"], "response": .string(response), "elapsed_ms": .string("1")]).data
     }
 }

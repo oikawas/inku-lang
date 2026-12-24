@@ -87,7 +87,6 @@ struct LibraryView: View {
     @State private var previewComment = LibraryNoteEditorModel()
     /// The iPhone's 選択: a tap toggles a work's selection instead of opening it, as in Photos.
     @State private var phoneSelecting = false
-    @State private var phoneDrawSheet = false
     @State private var phoneDrawGuideSheet = false
     /// The draw sheet opens once the guide has gone: a sheet shown while another closes is dropped.
     @State private var phoneDrawAfterGuide = false
@@ -152,15 +151,15 @@ struct LibraryView: View {
             phoneDrawGuide = await model.phoneDrawGuide(purpose: .describe)
         }
         .sheet(isPresented: $phoneDrawGuideSheet, onDismiss: {
-            if phoneDrawAfterGuide { phoneDrawAfterGuide = false; phoneDrawSheet = true }
+            if phoneDrawAfterGuide { phoneDrawAfterGuide = false; model.phoneDrawSheetShown = true }
         }) {
             // The typed text stays in `model.phoneDrawText`; ready opens the draw sheet with it.
             PhoneDrawGuideView(model: model, purpose: .describe, onReady: { phoneDrawAfterGuide = true }, onOpenSettings: onPhoneDrawSettings)
                 .inkuPhoneFrontText(true, textScale: textScale)
         }
-        .sheet(isPresented: $phoneDrawSheet) {
-            PhoneDrawSheet(model: model, onDetails: { phoneDrawSheet = false; onPhoneDrawDetails() }, onDraw: {
-                phoneDrawSheet = false
+        .sheet(isPresented: Binding(get: { phoneLayout && model.phoneDrawSheetShown }, set: { model.phoneDrawSheetShown = $0 })) {
+            PhoneDrawSheet(model: model, onDetails: { model.phoneDrawSheetShown = false; onPhoneDrawDetails() }, onDraw: {
+                model.phoneDrawSheetShown = false
                 Task { await model.drawPhoneDescription() }
             })
             .inkuPhoneFrontText(true, textScale: textScale)
@@ -277,22 +276,13 @@ struct LibraryView: View {
                 if phoneLayout && phoneSearchVisible && library.query.isEmpty && !phoneSearchHasDraft { phoneSearchVisible = false }
             })
             if phoneLayout {
-                if let id = model.phoneCompletionID {
-                    PhoneDrawingCompletionRow(display: display) { viewPhoneDrawing(id) }
-                }
+                PhoneRunBandView(model: model, status: phoneRunStatus, onOpen: openPhoneBand)
                 phoneFooter
             }
         }
     }
 
-    private var phoneRunRow: some View {
-        PhoneRunStatusRow(model: model, status: phoneRunStatus, onOpen: openPhoneRun)
-    }
-
-    private func openPhoneRun() {
-        if let wait = model.phoneDrawingWait, wait.running { wait.visible = true }
-        else { onPhoneCreate() }
-    }
+    private func openPhoneBand(_ band: PhoneRunBand) { model.openPhoneBand(band, onOtherRun: onPhoneCreate) }
 
     private func closePhoneDrawingWait() {
         model.phoneDrawingWait?.visible = false
@@ -315,13 +305,11 @@ struct LibraryView: View {
                     }
                 }
             }, onRetry: {
-                closePhoneDrawingWait(); preview.close()
-                model.clearPhoneDrawFailure()
-                phoneDrawSheet = true
+                if wait.photo == nil { closePhoneDrawingWait(); preview.close() }
+                model.retryPhoneDrawing()
             }, onReview: {
                 closePhoneDrawingWait(); preview.close()
-                model.openPhonePendingReview()
-                onPhoneCreate()
+                model.phoneReviewShown = true
             }, onFinish: { work, controls, picture in
                 guard wait.visible else { return }
                 phonePictureHandoff = (work.id, picture)
@@ -331,6 +319,7 @@ struct LibraryView: View {
                     PhoneDrawingNotice.finishPicture()
                 }
             })
+            .id(ObjectIdentifier(wait))
         } else {
             phoneViewer
         }
@@ -446,7 +435,6 @@ struct LibraryView: View {
 
     @ViewBuilder private var phoneFooter: some View {
         if phoneSelecting {
-            if model.phoneProgressIsActive { phoneRunRow }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Button { library.selectVisible() } label: { InkuIconLabel(icon: .btnSelectAll, title: display.webCopy("historySelectAll", "すべて選択")) }
@@ -456,9 +444,7 @@ struct LibraryView: View {
                     selectionActions
                 }.buttonStyle(LibraryGhostButtonStyle()).padding(10)
             }.disabled(library.mutating || model.isBrowsingLocked)
-        } else if model.phoneProgressIsActive {
-            phoneRunRow
-        } else {
+        } else if !model.phoneProgressIsActive && !model.phoneNeedsReview {
             HStack(spacing: 12) {
                 Button(action: phoneDrawAction) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -482,8 +468,8 @@ struct LibraryView: View {
         facts.drawing = ["description", "image"].contains(model.activeSingleInputMode ?? "")
         facts.needsReview = model.phoneNeedsReview
         facts.candidate = model.previewWork != nil
-        facts.stoppedInBackground = model.phoneBackgroundStopped
-        facts.failed = model.phoneDrawFailure != nil || model.errorText != nil
+        // A failure and a stop in the background are in the band above the field.
+        facts.failed = model.errorText != nil
         return PhoneDrawState.resolve(facts)
     }
 
@@ -495,7 +481,7 @@ struct LibraryView: View {
         case .needsReview: return display.localized("確かめることがあります。")
         case .candidate: return display.localized("保存していない候補があります。")
         case .stoppedInBackground: return display.localized("アプリを離れている間に、描画が止まりました。")
-        case .failed: return model.phoneDrawFailure ?? model.errorText ?? ""
+        case .failed: return model.errorText ?? ""
         default: return model.phoneDrawText.isEmpty ? display.webCopy("inputSectionHint", "短い文で、表現したいものを入力。") : model.phoneDrawText
         }
     }
@@ -512,10 +498,10 @@ struct LibraryView: View {
     private func phoneDrawAction() {
         switch phoneDrawState {
         case .noConnection, .keyMissing, .signIn, .modelUnavailable: phoneDrawGuideSheet = true
-        case .needsReview: model.openPhonePendingReview(); onPhoneCreate()
+        case .needsReview: model.phoneReviewShown = true
         case .candidate: onPhoneCreate()
-        case .stoppedInBackground, .failed: model.clearPhoneDrawFailure(); phoneDrawSheet = true
-        case .empty, .editing, .stopped: phoneDrawSheet = true
+        case .stoppedInBackground, .failed: model.clearPhoneDrawFailure(); model.phoneDrawSheetShown = true
+        case .empty, .editing, .stopped: model.phoneDrawSheetShown = true
         default: break
         }
     }
@@ -1516,7 +1502,7 @@ struct LibraryView: View {
                 writingLocked: writingDisabled, sharing: phoneShareInProgress, runStatus: phoneRunStatus,
                 onClose: { preview.close() }, onMove: { movePhoneViewer($0) },
                 onFirst: { movePhoneViewerToBoundary(first: true) }, onLast: { movePhoneViewerToBoundary(first: false) },
-                onRun: openPhoneRun, onShare: sharePhoneWork, onRefine: { phoneRefineWork = $0 },
+                onBand: openPhoneBand, onShare: sharePhoneWork, onRefine: { phoneRefineWork = $0 },
                 onAction: performWorkAction,
                 onLineage: openLineage, onCreate: { work in openInCreate(work) },
                 onDelete: { work, permanent in
@@ -1524,7 +1510,6 @@ struct LibraryView: View {
                         Task { await library.restore(ids: [work.id]); await reconcilePhoneRemoval([work.id]) }
                     } else { deletion = LibraryDeletion(ids: [work.id], movesToTrash: !permanent) }
                 }, initialControls: phoneViewerControls,
-                onCompletedDrawing: model.phoneCompletionID.map { id in { viewPhoneDrawing(id) } },
                 handoffPicture: phonePictureHandoff.flatMap { $0.workID == work.id ? $0.picture : nil })
         }
     }

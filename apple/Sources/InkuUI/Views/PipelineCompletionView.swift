@@ -18,6 +18,8 @@ public struct PipelinePatchReview: Equatable {
 @MainActor
 struct PipelineCompletionView: View {
     @Bindable var model: AppModel
+    /// The iPhone's review window answers itself, to show a failure in the window; nil answers here.
+    var onAnswer: ((Bool) -> Void)? = nil
 
     var body: some View {
         if let review = model.patchReview {
@@ -46,9 +48,9 @@ struct PipelineCompletionView: View {
                     }
                 }
                 HStack {
-                    Button(model.display.webCopy("pipelineApprove", "この候補を採用する")) { Task { await model.approvePatch() } }
+                    Button(model.display.webCopy("pipelineApprove", "この候補を採用する")) { answer(true) }
                         .buttonStyle(.borderedProminent)
-                    Button(model.display.webCopy("pipelineDecline", "保存済みのDDLを保つ")) { Task { await model.declinePatch() } }
+                    Button(model.display.webCopy("pipelineDecline", "保存済みのDDLを保つ")) { answer(false) }
                         .buttonStyle(InkuGhostButtonStyle())
                 }.disabled(model.isBusy)
             }.padding(12).background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
@@ -68,6 +70,11 @@ struct PipelineCompletionView: View {
                 }
             }.padding(12).background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
         }
+    }
+
+    private func answer(_ approve: Bool) {
+        if let onAnswer { onAnswer(approve); return }
+        Task { if approve { await model.approvePatch() } else { await model.declinePatch() } }
     }
 
     private func pane(_ title: String, _ source: String) -> some View {

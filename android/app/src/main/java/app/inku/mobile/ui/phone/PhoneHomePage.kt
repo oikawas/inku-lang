@@ -36,14 +36,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -51,14 +49,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
-import app.inku.mobile.ui.export.shareWorkCardPng
 import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.i18n.PhoneHomeStrings
-import app.inku.mobile.ui.i18n.messageFor
 import app.inku.mobile.ui.i18n.phoneHomeStrings
 import app.inku.mobile.ui.icons.InkuIcon
 import app.inku.mobile.ui.theme.PhoneHomeTokens
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -159,27 +154,8 @@ private fun Library(
     grid: LazyGridState,
     foot: Int,
 ) {
-    val context = LocalContext.current
-    val words = LocalStrings.current
-    val scope = rememberCoroutineScope()
-    var sharing by remember { mutableStateOf(false) }
+    val share = rememberPhoneShare(session)
     val bottom = with(LocalDensity.current) { foot.toDp() } + PhoneHomeTokens.gridBottom
-
-    fun share(workId: String) {
-        if (sharing) return
-        sharing = true
-        scope.launch {
-            try {
-                session.repository.getHistoryById(workId)?.let { shareWorkCardPng(context, it, state.watermarkSettings) }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                session.showMessage(messageFor(error, words, words.exportFailed("PNG")))
-            } finally {
-                sharing = false
-            }
-        }
-    }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -191,14 +167,14 @@ private fun Library(
     ) {
         items(series, key = { it.key }) { one ->
             val work = one.representative
-            PhoneHomeTile(one, strings, phoneHomeActions(work.starred, running = state.isRunning, sharing = sharing), onOpen = {
+            PhoneHomeTile(one, strings, phoneHomeActions(work.starred, running = state.isRunning, sharing = share.sharing), onOpen = {
                 session.drawing.opened(work.id)
                 session.navigation.openWork(one.entry)
             }) { action ->
                 when (action) {
                     PhoneHomeAction.Kind.Star, PhoneHomeAction.Kind.Unstar -> viewModel.toggleStar(work)
                     PhoneHomeAction.Kind.Refine -> session.navigation.open(PhoneRoute.Series(one.key, work.id))
-                    PhoneHomeAction.Kind.Share -> share(work.id)
+                    PhoneHomeAction.Kind.Share -> share.share(work.id)
                     PhoneHomeAction.Kind.Trash -> session.scope.launch { session.library.trashSeries(one.key) }
                 }
             }

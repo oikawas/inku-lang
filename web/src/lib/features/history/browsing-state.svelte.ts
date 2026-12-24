@@ -44,8 +44,6 @@ export type HistoryBrowsingDependencies = {
 	visible: () => boolean;
 	navigationLocked: () => boolean;
 	currentHistoryId: () => string | null;
-	/** Whether the canvas shows a picture, saved or not. */
-	canvasOccupied: () => boolean;
 	currentItem: () => HistoryItem | null;
 	managerPageSize: () => number;
 	/** Some filters were cleared to show a work; the names say which, in request order. */
@@ -57,7 +55,6 @@ export type HistoryBrowsingDependencies = {
 export type HistoryClearedFilter = HistoryFilterName | 'search';
 
 export type FetchHistoryOptions = {
-	preserveSelection?: boolean;
 	anchorId?: string;
 	signal?: AbortSignal;
 };
@@ -106,10 +103,11 @@ export class HistoryBrowsingState {
 		});
 	}
 
-	/** Where the work on the canvas stands in a listing; -1 when it is not in it. */
-	private displayedIndex(items: HistoryItem[]): number {
+	/** The mark and the number belong to the work on the canvas and to no other:
+	 *  while the page in hand does not hold it, or nothing is shown, nothing is marked. */
+	markDisplayed(): void {
 		const id = this.deps.currentHistoryId();
-		return id ? items.findIndex((item) => item.id === id) : -1;
+		this.cursor = id ? this.items.findIndex((item) => item.id === id) : -1;
 	}
 
 	/** The strip's own four filters, as one value. */
@@ -197,7 +195,7 @@ export class HistoryBrowsingState {
 		this.items = [];
 		this.total = 0;
 		const request = this.fetchRequest + 1;
-		const loaded = await this.fetchOffset(0, { preserveSelection: true });
+		const loaded = await this.fetchOffset(0);
 		if (request === this.fetchRequest) this.searchFailed = loaded === 'failed';
 		return loaded === 'found';
 	}
@@ -227,9 +225,6 @@ export class HistoryBrowsingState {
 		// Only the current page can block navigation; superseded requests may
 		// still be settling even after their network transfer has been aborted.
 		this.fetchInFlight = 1;
-		const selectedHistoryId = options.anchorId ?? (options.preserveSelection
-			? this.items[this.cursor]?.id ?? this.deps.currentHistoryId()
-			: null);
 		try {
 			const listLimit = historyListLimit({
 				anchorId: options.anchorId ?? null,
@@ -272,19 +267,7 @@ export class HistoryBrowsingState {
 			this.items = stripItems;
 			this.total = data.total;
 			this.offset = resolvedOffset;
-			if (!options.anchorId && (this.deps.currentHistoryId() || this.deps.canvasOccupied())) {
-				// The mark and the number belong to the work on the canvas, never to
-				// whichever work took its place in this listing.
-				this.cursor = this.displayedIndex(stripItems);
-			} else if (selectedHistoryId) {
-				const selectedIndex = stripItems.findIndex((item) => item.id === selectedHistoryId);
-				if (selectedIndex >= 0) this.cursor = selectedIndex;
-				else if (options.anchorId || options.preserveSelection) this.cursor = -1;
-				else if (this.cursor >= stripItems.length) this.cursor = stripItems.length > 0 ? 0 : -1;
-			} else {
-				if (this.cursor >= stripItems.length) this.cursor = stripItems.length > 0 ? 0 : -1;
-				if (this.cursor < 0 && stripItems.length > 0) this.cursor = 0;
-			}
+			this.markDisplayed();
 			if (!this.manager.open && resolvedOffset === 0 && !this.filtered) {
 				// Seed what the strip has, but keep the manager's measured page
 				// size separate; opening the modal still fetches its own full page.
@@ -295,7 +278,7 @@ export class HistoryBrowsingState {
 					this.deps.managerPageSize()
 				);
 			}
-			return options.anchorId && !(this.cursor >= 0 && this.items[this.cursor]?.id === options.anchorId)
+			return options.anchorId && !stripItems.some((item) => item.id === options.anchorId)
 				? 'missing' : 'found';
 		} catch {
 			return requestId !== this.fetchRequest || controller.signal.aborted ? 'superseded' : 'failed';
@@ -336,7 +319,7 @@ export class HistoryBrowsingState {
 			}
 		});
 		if (requestId !== this.selectionRequest || signal?.aborted) return;
-		if (found === 'missing') this.cursor = -1;
+		if (found === 'found' || found === 'missing') this.cursor = resolveStripSelection(this.items, item);
 	}
 
 	async fetchTrashPage(): Promise<void> {
@@ -401,7 +384,7 @@ export class HistoryBrowsingState {
 		this.selectionRequest += 1;
 		this.offset = 0;
 		this.cursor = -1;
-		void this.fetchOffset(0, { preserveSelection: true });
+		void this.fetchOffset(0);
 	}
 
 	clearStarredFilter(): void {
@@ -495,19 +478,13 @@ export class HistoryBrowsingState {
 			if (!this.filtered) this.total += 1;
 			return;
 		}
-		const activeHistoryId = this.deps.currentHistoryId();
 		await this.fetchOffset(0);
-		if (!activeHistoryId) {
-			this.cursor = this.deps.canvasOccupied() || this.filtered ? -1 : 0;
-			return;
-		}
-		this.cursor = this.items.findIndex((item) => item.id === activeHistoryId);
 	}
 
-	/** Catch a paged-away strip up after a run, preserving its selected work. */
+	/** Catch a paged-away strip up after a run. */
 	async refreshAfterRun(): Promise<void> {
 		if (!this.deps.signedIn() || this.offset === 0) return;
-		await this.fetchOffset(this.offset, { preserveSelection: true });
+		await this.fetchOffset(this.offset);
 	}
 
 	async refreshExternal(force = false): Promise<void> {
@@ -541,11 +518,9 @@ export class HistoryBrowsingState {
 				newestAt: this.items[0]?.at ?? null,
 				showsTheNewestFirst: this.offset === 0 && !this.filtered
 			})) return;
-			const activeHistoryId = this.deps.currentHistoryId()
-				?? this.items[this.cursor]?.id
-				?? null;
+			const activeHistoryId = this.deps.currentHistoryId();
 			if (activeHistoryId) await this.fetchOffset(0, { anchorId: activeHistoryId });
-			else await this.fetchOffset(0, { preserveSelection: true });
+			else await this.fetchOffset(0);
 			if (
 				this.manager.open &&
 				this.manager.view === 'active' &&

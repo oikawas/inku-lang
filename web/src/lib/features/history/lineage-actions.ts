@@ -6,7 +6,7 @@ import type { FetchHistoryResult } from './browsing-state.svelte.ts';
 
 type FetchOffset = (
 	offset: number,
-	options?: { anchorId?: string; preserveSelection?: boolean; signal?: AbortSignal }
+	options?: { anchorId?: string; signal?: AbortSignal }
 ) => Promise<FetchHistoryResult>;
 
 export type FocusSavedLineageDependencies = {

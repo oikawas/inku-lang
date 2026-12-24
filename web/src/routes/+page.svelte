@@ -1370,7 +1370,6 @@
 		visible: () => document.visibilityState === 'visible',
 		navigationLocked: () => demoRunning,
 		currentHistoryId: () => work.displayedHistoryItem?.id ?? work.result?.history_id ?? null,
-		canvasOccupied: () => work.result !== null,
 		currentItem: () => work.displayedHistoryItem,
 		managerPageSize: estimatedHistoryManagerPageSize,
 		onFiltersCleared: showHistoryFiltersClearedNotice
@@ -1385,6 +1384,12 @@
 	let libraryFocusRequest = $state(0);
 	$effect(() => {
 		if (historyManager.open) libraryMounted = true;
+	});
+	// Another work came on the canvas, or none is left on it: the strip's mark follows.
+	const displayedHistoryId = $derived(work.displayedHistoryItem?.id ?? work.result?.history_id ?? null);
+	$effect(() => {
+		void displayedHistoryId;
+		untrack(() => history.markDisplayed());
 	});
 	const historyMutations = new HistoryMutations({
 		apiFetch,
@@ -1499,7 +1504,7 @@
 			composeFallbackFor: (item) => item.compose_fallback
 				?? (typeof item.compose_fallback_used === 'boolean' ? composeFallbackValue(item) : null),
 			refreshCountedUser: async () => { await session.refreshGenerationCount(); },
-			activeHistoryId: () => work.displayedHistoryItem?.id ?? work.result?.history_id ?? historyItems[historyCursor]?.id ?? null,
+			activeHistoryId: () => work.displayedHistoryItem?.id ?? work.result?.history_id ?? null,
 			currentOffset: () => historyOffset,
 			fetchOffset: async (offset, fetchOptions) => {
 				const refreshed = await history.fetchOffset(offset, fetchOptions);
@@ -2709,8 +2714,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			const historyId = work.result.history_id;
 			return historyItems.find((item) => item.id === historyId) ?? null;
 		}
-		if (work.showingDemo) return null;
-		return historyCursor >= 0 && historyItems[historyCursor] ? historyItems[historyCursor] : null;
+		return null;
 	});
 	// A drawing that starts lets go of the saved work while its picture stays on
 	// the canvas. Until another result replaces that picture, the strip and the

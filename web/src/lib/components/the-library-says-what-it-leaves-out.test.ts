@@ -37,3 +37,9 @@ test('no number is shown as the place of a work the listing does not hold', () =
 	assert.match(PAGE, /const navPos\s*= \$derived\(historyCursor < 0 \? null : historyOffset \+ historyCursor \+ 1\);/);
 	for (const path of ['./CanvasPanel.svelte', '../features/canvas/CanvasPresentationOverlay.svelte']) assert.match(read(path), /navPos === null \? '–' : groupDigits\(navPos\)/);
 });
+
+test('the strip marks by the work on the canvas, and the start opens the head of the listing itself', () => {
+	assert.match(PAGE, /void displayedHistoryId;\s*untrack\(\(\) => history\.markDisplayed\(\)\);/);
+	assert.match(PAGE, /if \(historyItems\.length > 0\) loadIteration\(0\);/);
+	assert.match(PAGE, /function loadIteration\(idx: number\) \{\s*if \(demoRunning\) return;\s*const item = history\.select\(idx\);/);
+});

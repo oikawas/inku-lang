@@ -42,7 +42,7 @@ export type SaveHistoryDependencies = {
 	refreshCountedUser: () => Promise<void>;
 	activeHistoryId: () => string | null;
 	currentOffset: () => number;
-	fetchOffset: (offset: number, options?: { anchorId?: string; preserveSelection?: boolean }) => Promise<FetchHistoryResult>;
+	fetchOffset: (offset: number, options?: { anchorId?: string }) => Promise<FetchHistoryResult>;
 	clearSelection: () => void;
 };
 
@@ -145,7 +145,7 @@ export async function saveHistoryItem(
 	const activeId = deps.activeHistoryId();
 	if (activeId) await deps.fetchOffset(0, { anchorId: activeId });
 	else {
-		await deps.fetchOffset(deps.currentOffset(), { preserveSelection: true });
+		await deps.fetchOffset(deps.currentOffset());
 		deps.clearSelection();
 	}
 	return saved;

@@ -138,7 +138,7 @@ test('T-292: old records preserve absent compose/sketch fields and reconcile the
 		activeHistoryId: () => null,
 		currentOffset: () => 24,
 		fetchOffset: async (offset, options) => {
-			order.push(`fetch:${offset}:${String(options?.preserveSelection)}`);
+			order.push(`fetch:${offset}:${String(options?.anchorId)}`);
 			return 'found';
 		},
 		clearSelection: () => order.push('clear')
@@ -147,7 +147,7 @@ test('T-292: old records preserve absent compose/sketch fields and reconcile the
 	assert.equal(result, null);
 	assert.equal('compose_fallback' in body, false);
 	assert.equal('sketch_state' in body, false);
-	assert.deepEqual(order, ['fetch:24:true', 'clear']);
+	assert.deepEqual(order, ['fetch:24:undefined', 'clear']);
 });
 
 test('a save followed by more reconciles nothing unless it fails', async () => {

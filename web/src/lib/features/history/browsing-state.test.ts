@@ -63,7 +63,6 @@ function makeState(apiFetch: (path: string, init?: RequestInit) => Promise<Respo
 		visible: true,
 		locked: false,
 		currentId: null as string | null,
-		occupied: false,
 		currentItem: null as HistoryItem | null,
 		now: 10_000,
 		starredNotices: 0,
@@ -77,7 +76,6 @@ function makeState(apiFetch: (path: string, init?: RequestInit) => Promise<Respo
 		visible: () => controls.visible,
 		navigationLocked: () => controls.locked,
 		currentHistoryId: () => controls.currentId,
-		canvasOccupied: () => controls.occupied,
 		currentItem: () => controls.currentItem,
 		managerPageSize: () => 5,
 		now: () => controls.now,
@@ -191,7 +189,7 @@ test('a superseded anchor lookup does not clear filters', async () => {
 	state.cursor = 0;
 	state.starredOnly = true;
 	const sync = state.syncToItem(work('wanted'));
-	const newer = state.fetchOffset(0, { preserveSelection: true });
+	const newer = state.fetchOffset(0);
 	requests[0].resolve(jsonResponse({ items: [], total: 0 }));
 	await sync;
 	assert.equal(state.starredOnly, true);
@@ -374,7 +372,6 @@ function filteredListing(displayed: string | null) {
 		return jsonResponse({ items: listed.slice(offset, offset + 3), total: listed.length, offset });
 	});
 	made.controls.currentId = displayed;
-	made.controls.occupied = displayed !== null;
 	return made;
 }
 const answered = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -424,14 +421,59 @@ test('clearing the conditions finds the displayed work again, or marks none', as
 	}
 });
 
-test('a picture that is not saved has no place in the strip, and an empty canvas starts at the head as before', async () => {
-	const unsaved = filteredListing(null);
-	unsaved.controls.occupied = true;
-	await unsaved.state.fetchOffset(0);
-	assert.equal(unsaved.state.cursor, -1);
-	const start = filteredListing(null).state;
-	await start.fetchOffset(0);
-	assert.equal(start.cursor, 0);
+test('an empty canvas or an unsaved picture marks no work, however the strip is read again', async () => {
+	const reads: [string, (state: Listing) => unknown][] = [
+		...NARROWINGS,
+		['clear', async (state) => { state.setStarredOnly(true); await answered(); state.clearConditions(); }],
+		['page', (state) => state.fetchOffset(3)],
+		['width', (state) => state.resize(2)],
+		['save', (state) => state.refreshAfterServerSave()],
+		['outside', (state) => state.refreshExternal(true)],
+	];
+	for (const [name, read] of reads) {
+		const { state, controls } = filteredListing(null);
+		await state.fetchOffset(0);
+		assert.equal(state.cursor, -1, name);
+		controls.now = 60_000;
+		await read(state);
+		await answered();
+		assert.ok(state.items.length > 0, name);
+		assert.equal(state.cursor, -1, name);
+		assert.equal((await state.move('older'))?.id, state.items[0]?.id, name);
+	}
+});
+
+test('the mark follows the canvas: the first work opened at start, a batch line shown after its save, then none', async () => {
+	const { state, controls } = filteredListing(null);
+	await state.fetchOffset(0);
+	assert.equal(state.cursor, -1, 'nothing is opened yet');
+	assert.equal(state.select(0)?.id, 'w-0', 'the start opens the head of the listing without a mark to go by');
+	controls.currentId = 'w-0';
+	await state.fetchOffset(0);
+	assert.equal(state.cursor, 0);
+	controls.currentId = 'w-2';
+	state.markDisplayed();
+	assert.equal(state.cursor, 2);
+	controls.currentId = null;
+	state.markDisplayed();
+	assert.equal(state.cursor, -1);
+});
+
+test('starring another thumbnail under a filter leaves the mark on the displayed work', async () => {
+	const { state } = filteredListing('w-1');
+	await state.fetchOffset(0);
+	assert.equal(await state.fetchOffset(0, { anchorId: 'w-2' }), 'found');
+	assert.equal(state.items[state.cursor]?.id, 'w-1');
+	assert.equal(await state.fetchOffset(0, { anchorId: 'gone' }), 'missing');
+	assert.equal(state.items[state.cursor]?.id, 'w-1');
+});
+
+test('an empty history marks nothing', async () => {
+	const { state } = makeState(async () => jsonResponse({ items: [], total: 0, offset: 0 }));
+	await state.fetchOffset(0);
+	assert.equal(state.cursor, -1);
+	assert.equal(state.select(0), null);
+	assert.deepEqual(state.navDisabled, { latest: true, newer: true, older: true });
 });
 
 test('a new width keeps the marked work in the strip', async () => {

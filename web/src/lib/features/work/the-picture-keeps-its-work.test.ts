@@ -1150,6 +1150,53 @@ test('a headnote or automatic title choice that was not saved stays, and says so
 	assert.deepEqual(shown, [], 'nothing waits over the sign-in screen');
 });
 
+test('demo settings that were not saved, or never read, stay and say so once; a running demo does not', async () => {
+	const { shown, server, notice, apiFetch } = saving();
+	const from = PAGE.indexOf('async function saveDemoSettings('), source = ts.transpileModule(PAGE.slice(from, PAGE.indexOf('async function completeAuthentication(', from)),
+		{ compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;
+	const change = (demo: unknown) => new Function('demo', 'settingSaveNotice', `${source}; return saveDemoSettings;`)(demo, notice) as (next: unknown) => Promise<void>;
+	const demo = new DemoState({ apiFetch, describeApiError: (_detail: unknown, status: number) => `HTTP ${status}`, signedIn: () => true, instructionLang: () => 'auto', uiLang: () => 'ja', warn() {} } as never);
+	const told = `${ja.settingSaveFailed}\n${ja.settingSaveStays(ja.settingNameDemo)}\nHTTP 503`;
+	await demo.loadSettings();
+	await change(demo)({ ...demoSettings, seed_phrase: '海' });
+	assert.deepEqual(shown.splice(0), [told], 'the settings could not be read, so none is sent');
+	notice.forget();
+	demo.settingsLoaded = true;
+	await demo.saveSettings({ ...demoSettings, seed_phrase: '山' });
+	assert.deepEqual(shown, [], 'the demo saves by itself');
+	await change(demo)({ ...demoSettings, seed_phrase: '山と' });
+	await change(demo)({ ...demoSettings, seed_phrase: '山と海' });
+	assert.deepEqual(shown.splice(0), [told], 'not at every letter');
+	assert.equal(demo.settings.seed_phrase, '山と海');
+	server.down = false;
+	await change(demo)({ ...demoSettings, seed_phrase: '川' });
+	server.down = true;
+	await change(demo)({ ...demoSettings, seed_phrase: '川と' });
+	assert.deepEqual(shown, [told]);
+});
+
+test('a model picked for comparison that was not saved stays picked and says so', async () => {
+	const { createModelInspection } = await import('../model-inspection/state.svelte.ts');
+	const { shown, server, session, notice, apiFetch } = saving();
+	let picker!: ReturnType<typeof createModelInspection>;
+	const stop = effect_root(() => {
+		picker = createModelInspection({ availableModelCatalog: () => [], result: () => null, stage1Provider: () => 'openai', stage1Model: () => 'm', stage2Provider: () => 'openai', stage2Model: () => 'm',
+			currentUser: () => session.currentUser, setCurrentUser() {}, beginSettingsUpdate: () => session.beginSettingsUpdate(), acceptSettingsUpdate: () => true, apiFetch,
+			describeApiError: (_detail, status) => `HTTP ${status}`, selectionSaved: () => notice.saved('model-compare'), selectionNotSaved: (cause) => notice.stays('model-compare', cause) });
+	});
+	try {
+		picker.toggleModel('openai:a');
+		picker.toggleModel('openai:b');
+		await turn();
+		assert.deepEqual([...picker.selectedModels], ['openai:a', 'openai:b']);
+		assert.deepEqual(shown.splice(0), [`${ja.settingSaveFailed}\n${ja.settingSaveStays(ja.settingNameModelCompare)}\nHTTP 503`]);
+		server.down = false;
+		picker.toggleModel('openai:a');
+		await turn();
+		assert.deepEqual(shown, []);
+	} finally { stop(); }
+});
+
 test('a copy button says that the copy failed, where it says that it copied', async (context) => {
 	context.mock.timers.enable({ apis: ['setTimeout'] });
 	let allowed = false;

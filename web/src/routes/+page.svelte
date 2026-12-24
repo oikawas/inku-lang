@@ -100,7 +100,7 @@
 	import { applyUserSettings, collectUserSettings } from '$lib/features/user-settings';
 	import { BatchState } from '$lib/features/batch/state.svelte';
 	import { DemoState } from '$lib/features/demo/state.svelte';
-	import { demoInstructionModelGroups } from '$lib/demo';
+	import { demoInstructionModelGroups, type DemoSettings } from '$lib/demo';
 	import { resumedComposition, resumedWild, type BatchRunConditions } from '$lib/features/batch/resume';
 	import { loadBatchSavedWork } from '$lib/features/batch/saved-work';
 	import { LEGACY_WILD_DEFAULT_KEY, recordedKotei, type DrawDefaults, type DrawOptions, type DrawTab, type RecordedDrawOptions } from '$lib/features/draw-options';
@@ -1325,6 +1325,13 @@
 		}
 	}
 
+	/** The author's own change. A running demo saves its settings too, and says nothing. */
+	async function saveDemoSettings(next: DemoSettings): Promise<void> {
+		const save = await demo.saveSettings(next);
+		if (save === 'saved') settingSaveNotice.saved('demo');
+		else if (save) settingSaveNotice.stays('demo', save.failed);
+	}
+
 	async function completeAuthentication(source: 'resume' | 'login'): Promise<void> {
 		if (source === 'login') history.clear();
 		// At once: another account's sign-in drops what was kept.
@@ -1741,6 +1748,9 @@
 		beginSettingsUpdate: () => session.beginSettingsUpdate(),
 		acceptSettingsUpdate: (token, user) => session.acceptSettingsUpdate(token, user as UserItem),
 		apiFetch,
+		describeApiError,
+		selectionSaved: () => settingSaveNotice.saved('model-compare'),
+		selectionNotSaved: (cause) => settingSaveNotice.stays('model-compare', cause),
 	});
 
 	// The "change the model" dialog: each picked model draws an option, and a
@@ -3810,7 +3820,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		drawingStage2ModelLabel={work.stage2ModelLabel}
 		saveStatus={demo.saveStatus}
 		error={demo.error}
-		onSettingsChange={(next) => demo.saveSettings(next)}
+		onSettingsChange={saveDemoSettings}
 		onSaveCurrent={saveCurrentDemoToHistory}
 		onStart={() => work.startRun('demo', () => { setDrawingModel(stage1Provider, stage1Model); void work.startDemo(); if (demo.running) settings.close(); })}
 		onStop={work.stopDemo}

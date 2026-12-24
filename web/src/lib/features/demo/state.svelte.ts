@@ -16,6 +16,10 @@ class DemoInstructionAdmissionError extends Error {}
 /** The longest wait before the demo tries a failed cycle again. */
 export const DEMO_RETRY_MAX_MS = 30_000;
 
+/** How a save of the settings ended: `failed` holds why it did not go through.
+ *  Null when nothing was decided: not sent, or a later save took its place. */
+export type DemoSettingsSave = { failed: unknown } | 'saved' | null;
+
 type DemoSavedWork = {
 	id: string;
 	at: number;
@@ -98,6 +102,8 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 	// settings at the head of every cycle; an unchanged set is not sent again
 	// (11-28 review E6: a PUT every 30 s, every second at the shortest).
 	private savedSettingsJson: string | null = null;
+	/** Why the settings could not be read. Until they are, no change of them is sent. */
+	private loadFailure: { failed: unknown } | null = null;
 	private activeRefreshAfterRun: (() => Promise<void>) | null = null;
 
 	constructor(deps: DemoStateDependencies) {
@@ -147,32 +153,35 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 			this.settings = saved;
 			this.savedSettingsJson = JSON.stringify(this.settings);
 			this.settingsLoaded = true;
+			this.loadFailure = null;
 		} catch (cause) {
 			if (revision !== this.settingsRevision) return;
 			this.resetForSignedOut();
+			this.loadFailure = { failed: cause };
 			this.warn('failed to load demo settings', cause);
 		}
 	}
 
-	async saveSettings(settings: DemoSettings): Promise<void> {
+	async saveSettings(settings: DemoSettings): Promise<DemoSettingsSave> {
 		const revision = this.settingsRevision;
 		// Only the latest save applies its answer; an earlier one answering late
 		// must not put back what the author changed since (11-28 review B7).
 		const save = ++this.settingsSave;
 		this.settings = this.normalizeSettings(settings);
-		if (!this.deps.signedIn() || !this.settingsLoaded) return;
+		if (!this.deps.signedIn()) return null;
+		if (!this.settingsLoaded) return this.loadFailure;
 		try {
 			await loadModelReferences([{action: 'split_ref', ref: settings.prompt_model || loadedSettingsDefaults()?.demo_settings.prompt_model || this.settings.prompt_model}]);
 		} catch (cause) {
 			this.warn('failed to resolve demo model', cause);
-			return;
+			return save === this.settingsSave && this.deps.signedIn() ? { failed: cause } : null;
 		}
-		if (revision !== this.settingsRevision || !this.deps.signedIn()) return;
+		if (revision !== this.settingsRevision || !this.deps.signedIn()) return null;
 		const next = this.normalizeSettings(settings);
 		this.settings = next;
-		if (!this.deps.signedIn() || !this.settingsLoaded) return;
+		if (!this.deps.signedIn() || !this.settingsLoaded) return null;
 		const nextJson = JSON.stringify(next);
-		if (nextJson === this.savedSettingsJson) return;
+		if (nextJson === this.savedSettingsJson) return null;
 		this.savedSettingsJson = nextJson;
 		try {
 			const response = await this.deps.apiFetch('/api/auth/me/demo-settings', {
@@ -180,16 +189,21 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(next),
 			});
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			if (!response.ok) {
+				const data = await response.json().catch(() => ({})) as { detail?: unknown };
+				throw new Error(this.deps.describeApiError(data.detail, response.status));
+			}
 			const saved = await response.json() as DemoSettings;
 			await loadModelReferences([{action: 'split_ref', ref: saved.prompt_model}]);
-			if (revision !== this.settingsRevision || save !== this.settingsSave || !this.deps.signedIn()) return;
+			if (revision !== this.settingsRevision || save !== this.settingsSave || !this.deps.signedIn()) return null;
 			this.settings = saved;
 			this.savedSettingsJson = JSON.stringify(this.settings);
+			return 'saved';
 		} catch (cause) {
 			// Unknown what the server holds now: the next save sends again.
 			if (save === this.settingsSave) this.savedSettingsJson = null;
 			this.warn('failed to save demo settings', cause);
+			return save === this.settingsSave && this.deps.signedIn() ? { failed: cause } : null;
 		}
 	}
 
@@ -218,6 +232,7 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 		this.settingsRevision++;
 		this.settings = { ...(loadedSettingsDefaults()?.demo_settings ?? this.settings) };
 		this.savedSettingsJson = null;
+		this.loadFailure = null;
 		this.settingsLoaded = false;
 	}
 

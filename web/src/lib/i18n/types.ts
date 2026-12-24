@@ -1090,6 +1090,8 @@ export interface LangPack {
 	settingNameTheme: string;
 	settingNameTooltips: string;
 	settingNameCaption: string;
+	settingNameDemo: string;
+	settingNameModelCompare: string;
 	historyStripFieldsLabel: string;
 	historyStripFieldsDescription: string;
 	historyStripFieldGeneration: string;

@@ -1269,6 +1269,8 @@ export const ja: LangPack = {
 	settingNameTheme: 'ダークモード / ライトモード',
 	settingNameTooltips: 'ツールチップの表示',
 	settingNameCaption: '詞書の表示',
+	settingNameDemo: 'デモの設定',
+	settingNameModelCompare: '比較する推論モデル',
 	historyStripFieldsLabel: '履歴帯に添える情報',
 	historyStripFieldsDescription: '履歴帯のサムネイルの下に出す情報です。最大3つまで選べます。選ばなければ絵だけが並びます。',
 	historyStripFieldGeneration: '世代',

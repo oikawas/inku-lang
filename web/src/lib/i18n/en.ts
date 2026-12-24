@@ -1271,6 +1271,8 @@ export const en: LangPack = {
 	settingNameTheme: 'Dark / light mode',
 	settingNameTooltips: 'Tooltips',
 	settingNameCaption: 'Caption display',
+	settingNameDemo: 'Demo settings',
+	settingNameModelCompare: 'Inference models to compare',
 	historyStripFieldsLabel: 'Facts under the history thumbnails',
 	historyStripFieldsDescription: 'What the history strip prints under each thumbnail. Choose up to three. Choose none and the strip shows only the pictures.',
 	historyStripFieldGeneration: 'Generation',

@@ -1,11 +1,12 @@
 import type { LangPack } from '../../i18n/types.ts';
 
 /** The settings an author changes outside a form that could say so itself. */
-export type SavedSetting = 'theme' | 'tooltips' | 'download-folder' | 'caption' | 'auto-title';
+export type SavedSetting = 'theme' | 'tooltips' | 'download-folder' | 'caption' | 'auto-title' | 'demo' | 'model-compare';
 
 const nameOf = (setting: SavedSetting, labels: LangPack): string => ({
 	theme: labels.settingNameTheme, tooltips: labels.settingNameTooltips, 'download-folder': labels.settingsDownloadFolderLabel,
 	caption: labels.settingNameCaption, 'auto-title': labels.autoTitleLabel,
+	demo: labels.settingNameDemo, 'model-compare': labels.settingNameModelCompare,
 })[setting];
 
 /**

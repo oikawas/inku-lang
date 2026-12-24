@@ -78,24 +78,29 @@ public struct SaijikiView: View {
                 let imageSide = min(120, max(1, height - 24))
                 SaijikiPreviewView(svg: preview.svg, imageURL: preview.imageURL, imageData: preview.imageData, renderer: model.renderer)
                     .frame(width: imageSide, height: imageSide).id(preview.id)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(preview.title).inkuFont(14, weight: .semibold)
-                        if !preview.effect.isEmpty { Text(preview.effect).inkuFont(13).foregroundStyle(.secondary) }
-                        if !preview.example.isEmpty {
-                            Text((copy?.text("saijikiPreviewExampleLabel") ?? (uiLanguage == "ja" ? "例文：" : "Example: ")) + preview.example)
-                                .inkuFont(12, design: .monospaced).foregroundStyle(.secondary)
-                        }
-                        if !preview.insertable { Text(referenceOnlyHint(selection)).inkuFont(12).foregroundStyle(.secondary) }
-                    }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                }
+                let content = phonePreviewText(for: selection)
+                SaijikiPhonePreviewTextContainer { content }
             } else {
                 Text(previewPlaceholder).inkuFont(13).foregroundStyle(.secondary)
             }
         }
-        .padding(12).frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+        .padding(12).frame(maxWidth: .infinity, minHeight: height, maxHeight: selection == nil ? height : height * 2, alignment: .topLeading)
         .background(.quaternary.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
+    }
+
+    func phonePreviewText(for selection: Selection?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let preview = preview(for: selection) {
+                Text(preview.title).inkuFont(14, weight: .semibold)
+                if !preview.effect.isEmpty { Text(preview.effect).inkuFont(13).foregroundStyle(.secondary) }
+                if !preview.example.isEmpty {
+                    Text((copy?.text("saijikiPreviewExampleLabel") ?? (uiLanguage == "ja" ? "例文：" : "Example: ")) + preview.example)
+                        .inkuFont(12, design: .monospaced).foregroundStyle(.secondary)
+                }
+                if !preview.insertable { Text(referenceOnlyHint(selection)).inkuFont(12).foregroundStyle(.secondary) }
+            }
+        }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var fullBody: some View {
@@ -395,6 +400,16 @@ public struct SaijikiView: View {
         let imageURL: URL?
         let imageData: Data?
         let insertable: Bool
+    }
+}
+
+struct SaijikiPhonePreviewTextContainer<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
     }
 }
 

@@ -57,6 +57,18 @@ struct LibrarySeriesTests {
         #expect(page.total == 2)
     }
 
+    @Test func theEdgesOfASeriesKeepTheTrashAndForgetTheDeleted() async throws {
+        let db = try await fixture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await db.setTrashed(ids: ["a2", "a3"], trashed: true)
+        try await db.permanentlyDelete(ids: ["a2"])
+        #expect(try await db.seriesWorkIDs(key: "node-a1") == ["a1"])
+        let edges = try await db.seriesEdges(key: "node-a1")
+        #expect(edges.map(\.childNodeID) == ["node-a2", "node-a3"])
+        #expect(edges.map(\.metadataJSON) == ["{}", "{\"mode\":\"a3\"}"])
+        #expect(try await db.seriesEdges(key: "node-b1").isEmpty)
+    }
+
     @Test func pagesMeetWithoutGapsAndKeepTheTotalPastTheEnd() async throws {
         let db = try InkuDatabase(url: file)
         defer { try? FileManager.default.removeItem(at: folder) }

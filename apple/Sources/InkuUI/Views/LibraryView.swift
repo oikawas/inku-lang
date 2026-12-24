@@ -108,6 +108,8 @@ struct LibraryView: View {
     /// The long-press menu's instructions (2026-12-09): the sheet the viewer's menu opens.
     @State private var phoneInstructionsWork: SavedWork?
     @State private var phoneRefineWork: SavedWork?
+    /// The series the viewer's "lineage" opened.
+    @State private var phoneSeries: PhoneViewingOrder.Entry?
     @State private var phonePendingAction: (SavedWork, String)?
     private var library: LibraryModel { model.library }
     private var display: DisplaySettings { model.display }
@@ -220,6 +222,14 @@ struct LibraryView: View {
                 .navigationTitle(display.webCopy("historyPreviewRefine", "推敲する"))
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(display.localized("閉じる")) { phoneRefineWork = nil } } }
             }.inkuPhoneFrontText(phoneLayout, textScale: textScale)
+            }
+        }
+        .sheet(isPresented: Binding(get: { phoneSeries != nil }, set: { if !$0 { closePhoneSeries() } })) {
+            if let series = phoneSeries {
+                PhoneSeriesView(model: model, seriesKey: series.series, currentWorkID: series.workID,
+                                onOpen: { showInPhoneViewer(.init(series: series.series, workID: $0.id)); phoneSeries = nil },
+                                onClose: closePhoneSeries)
+                    .environment(model.display).inkuPhoneFrontText(phoneLayout, textScale: textScale)
             }
         }
         .inkuOnEscape { onClose?() }
@@ -1504,7 +1514,7 @@ struct LibraryView: View {
                 onFirst: { movePhoneViewerToBoundary(first: true) }, onLast: { movePhoneViewerToBoundary(first: false) },
                 onBand: openPhoneBand, onShare: sharePhoneWork, onRefine: { phoneRefineWork = $0 },
                 onAction: performWorkAction,
-                onLineage: openLineage, onCreate: { work in openInCreate(work) },
+                onLineage: openPhoneSeries, onCreate: { work in openInCreate(work) },
                 onDelete: { work, permanent in
                     if work.trashed && !permanent {
                         Task { await library.restore(ids: [work.id]); await reconcilePhoneRemoval([work.id]) }
@@ -1564,6 +1574,31 @@ struct LibraryView: View {
             guard phoneOrder?.currentID == id, preview.work != nil else { return }
             preview.show(work)
         } catch { model.errorText = error.localizedDescription }
+    }
+
+    private func openPhoneSeries(_ work: SavedWork) {
+        Task {
+            do { phoneSeries = try await library.viewingEntry(workID: work.id) }
+            catch { model.errorText = error.localizedDescription }
+        }
+    }
+
+    private func showInPhoneViewer(_ entry: PhoneViewingOrder.Entry) {
+        guard var order = phoneOrder else { return }
+        order.insertFirst(entry, select: true); phoneOrder = order
+        Task { await showPhoneViewerWork(entry.workID) }
+    }
+
+    /// Back to the work the series was opened from, or to the newest one left when that one is in the trash now.
+    private func closePhoneSeries() {
+        guard let series = phoneSeries else { return }
+        phoneSeries = nil
+        Task {
+            guard let database = try? model.auxiliaryDatabase(),
+                  let ids = try? await database.seriesWorkIDs(key: series.series), !ids.contains(series.workID) else { return }
+            if let newest = ids.last { showInPhoneViewer(.init(series: series.series, workID: newest)) }
+            else { await reconcilePhoneRemoval([series.workID]) }
+        }
     }
 
     private func reconcilePhoneRemoval(_ ids: [String]) async {

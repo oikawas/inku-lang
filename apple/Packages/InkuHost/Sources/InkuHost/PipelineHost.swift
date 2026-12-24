@@ -554,38 +554,74 @@ public actor PipelineHost {
 
     /// Four validated touch assignments, built entirely from the saved parent's Score and core reading.
     public func makeToolVariantPlans(workID: String, mode: ToolChangeMode) async throws -> [ToolVariantPlan] {
-        let base = try await makeSavedScoreReplayPlan(workID: workID, derivationKind: "tool_change")
-        guard base.work.renderSeed != nil, let source = base.work.ddl else { throw HostError("saved_refinement_options_unavailable") }
-        let context = try ExactJSON(data: base.context)
-        let configuration = try context.requiredObject("config")
-        let score = try ExactJSON(data: Data(base.work.score.utf8))
-        let arguments: [String: ExactJSON] = ["config": configuration, "source": .string(source),
-            "score": score, "mode": .string(mode.rawValue)]
-        let offered = try SavedVariants.response(.object(arguments.merging([
-            "action": .string("tool_plan"), "seed": .integer(UInt64.random(in: .min ... .max))]) { _, new in new }))
-        let labels = try JSONDecoder().decode([TouchTool].self, from: offered["tool_labels"].data)
-        var plans: [ToolVariantPlan] = []
-        // Server `render.py`: the core writes the parent's laws record for the touched source; the basis stays the
-        // parent's, so a laws move stops on the new DDL.
-        var render = arguments.merging(["action": .string("tool_render")]) { _, new in new }
-        if context["laws_layers"].object != nil { render["laws_layers"] = context["laws_layers"] }
-        for entry in offered["entries"].array ?? [] {
+        let touch = try await toolVariantBase(workID: workID, mode: mode)
+        let offered = try touch.offer(seed: UInt64.random(in: .min ... .max))
+        return try (offered["entries"].array ?? []).map { entry in
             try Task.checkCancellation()
-            let written = try SavedVariants.response(.object(render.merging(["tools": entry["tools"]]) { _, new in new }))
+            return try touch.plan(entry, labels: offered["tool_labels"])
+        }
+    }
+
+    /// Up to `count` plans that give the whole work one tool, none of them in `excluding`. The core offers four tools a
+    /// seed; the seeds go up from 0, so the same exclusions always give the same tools.
+    public func makeUniformToolPlans(workID: String, excluding: Set<String>, count: Int) async throws -> [ToolVariantPlan] {
+        let touch = try await toolVariantBase(workID: workID, mode: .uniform)
+        var seen = excluding
+        var plans: [ToolVariantPlan] = []
+        for seed in UInt64(0)..<32 where plans.count < count {
+            try Task.checkCancellation()
+            let offered = try touch.offer(seed: seed)
+            let entries = offered["entries"].array ?? []
+            if entries.isEmpty { break }
+            for entry in entries where plans.count < count {
+                guard let tool = entry["tools"].object?.values.first?.string, seen.insert(tool).inserted else { continue }
+                plans.append(try touch.plan(entry, labels: offered["tool_labels"]))
+            }
+        }
+        return plans
+    }
+
+    /// The saved parent as the core's touch actions read it.
+    private struct ToolVariantBase {
+        let replay: SavedScoreReplayPlan
+        let context: ExactJSON
+        let mode: ToolChangeMode
+        let arguments: [String: ExactJSON]
+
+        func offer(seed: UInt64) throws -> ExactJSON {
+            try SavedVariants.response(.object(arguments.merging([
+                "action": .string("tool_plan"), "seed": .integer(seed)]) { _, new in new }))
+        }
+
+        func plan(_ entry: ExactJSON, labels: ExactJSON) throws -> ToolVariantPlan {
+            // Server `render.py`: the core writes the parent's laws record for the touched source; the basis stays the
+            // parent's, so a laws move stops on the new DDL.
+            var render = arguments.merging(["action": .string("tool_render"), "tools": entry["tools"]]) { _, new in new }
+            if context["laws_layers"].object != nil { render["laws_layers"] = context["laws_layers"] }
+            let written = try SavedVariants.response(.object(render))
             let metadata = try written.requiredObject("derivation_metadata")
-            let tools = try JSONDecoder().decode([String: String].self, from: metadata["tools"].data)
-            let changes = try JSONDecoder().decode([ToolChange].self, from: metadata["changes"].data)
             let ddl = try written.requiredString("ddl")
-            var request = try ExactJSON(data: base.renderRequest)
+            var request = try ExactJSON(data: replay.renderRequest)
             request["request"]["score"] = try written.requiredObject("score")
             let child = try SavedPerformance.coreContext(.object(["action": .string("derive"), "parent": .string(context.text),
                 "changes": .object(["records": .object(["laws_layers": written["laws_layers"]])])]))
-            var replay = SavedScoreReplayPlan(work: base.work, parentNode: base.parentNode, context: child.data,
+            var plan = SavedScoreReplayPlan(work: replay.work, parentNode: replay.parentNode, context: child.data,
                 renderRequest: request.data, derivationKind: "tool_change", derivationMetadata: metadata.data)
-            replay.retouchedSource = ddl
-            plans.append(ToolVariantPlan(mode: mode, tools: tools, changes: changes, source: ddl, labels: labels, replay: replay))
+            plan.retouchedSource = ddl
+            return ToolVariantPlan(mode: mode,
+                tools: try JSONDecoder().decode([String: String].self, from: metadata["tools"].data),
+                changes: try JSONDecoder().decode([ToolChange].self, from: metadata["changes"].data),
+                source: ddl, labels: try JSONDecoder().decode([TouchTool].self, from: labels.data), replay: plan)
         }
-        return plans
+    }
+
+    private func toolVariantBase(workID: String, mode: ToolChangeMode) async throws -> ToolVariantBase {
+        let base = try await makeSavedScoreReplayPlan(workID: workID, derivationKind: "tool_change")
+        guard base.work.renderSeed != nil, let source = base.work.ddl else { throw HostError("saved_refinement_options_unavailable") }
+        let context = try ExactJSON(data: base.context)
+        return ToolVariantBase(replay: base, context: context, mode: mode, arguments: [
+            "config": try context.requiredObject("config"), "source": .string(source),
+            "score": try ExactJSON(data: Data(base.work.score.utf8)), "mode": .string(mode.rawValue)])
     }
 
     public func previewToolVariant(_ plan: ToolVariantPlan) async throws -> PreparedCandidate {

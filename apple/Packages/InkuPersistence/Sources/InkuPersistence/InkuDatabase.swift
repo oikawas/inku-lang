@@ -684,6 +684,17 @@ public actor InkuDatabase {
         }
     }
 
+    /// Every edge of a series, oldest first, those of works in the trash included: what has been tried in it. A
+    /// permanent deletion empties its edge's metadata, so what that work tried is forgotten.
+    public func seriesEdges(key: String) throws -> [LineageEdge] {
+        try queue.read { db in
+            try LineageEdge.fetchAll(db, sql: """
+                SELECT e.* FROM lineage_nodes n JOIN lineage_edges e ON e.child_node_id = n.id
+                WHERE n.root_node_id = ? ORDER BY e.at ASC, e.id ASC
+                """, arguments: [key])
+        }
+    }
+
     /// The series a work belongs to, in the trash too; nil when no such work exists.
     public func seriesKey(workID: String) throws -> String? {
         try queue.read { db in

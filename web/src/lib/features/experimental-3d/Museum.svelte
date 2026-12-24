@@ -7,7 +7,8 @@
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
 	import { readMuseumIntro, readMusic } from './museumIntro';
-	import { readStyle, setStyle, exhibitionMix, type MuseumStyle } from './museumStyle';
+	import { readStyle, setStyle, exhibitionMix, keepPerformance, type MuseumStyle } from './museumStyle';
+	import { percussion } from './museumPercussion';
 	let style = $state<MuseumStyle>('quiet');
 	let switching = $state(false), switchFailed = $state(false);
 	let originalScore = '';
@@ -102,9 +103,9 @@
 		switchFailed=false;
 		try {
 			const text=exhibitionMix(originalScore,next);
-			const apply=await scene?.prepareMix(text,next);
+			const [apply,colour]=await Promise.all([scene?.prepareMix(text,next),percussion(text)]);
 			signal.throwIfAborted();
-			if(player.snapshot.workId!==workId || !await player.switchMix(text,signal)) throw Error('mix unavailable');
+			if(player.snapshot.workId!==workId || !await player.switchMix(text,signal,colour)) throw Error('mix unavailable');
 			signal.throwIfAborted();
 			apply?.();
 			style=next;
@@ -133,12 +134,15 @@
 			owned=true;
 			const signal=abort!.signal;
 			let prepared:Scene|undefined;
+			let colour:Awaited<ReturnType<typeof percussion>>;
 			player.play(workId,async text=>{
 				if(!preview) originalScore=text;
+				colour=await percussion(text);
+				if(signal.aborted) return;
 				void prepare(text,prepared);
 			},preview?async text=>{
 				originalScore=text;
-				if(music==='off') return exhibitionMix(text,mode);
+				if(music==='off' || (music==='painting' && keepPerformance(text))) return exhibitionMix(text,mode);
 				try {
 					const song=await chamber(result,viewerUrl,text,signal,music==='painting');
 					signal.throwIfAborted();
@@ -152,7 +156,7 @@
 					originalScore=text;
 					return exhibitionMix(text,mode);
 				}
-			}:undefined);
+			}:undefined,(pcm,at)=>colour?.(pcm,at));
 		}
 	}
 	function open(){

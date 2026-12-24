@@ -1,6 +1,68 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { accentMotion, exhibitionMix, readStyle, setStyle } from './museumStyle';
+import { accentMotion, exhibitionMix, keepPerformance, readStyle, setStyle } from './museumStyle';
+import { percussion } from './museumPercussion';
+import { readFileSync } from 'node:fs';
+
+test('regional performances retain the original tuning and form; tempo changes keep each bar aligned',()=>{
+	const root = new URL('../../../../../core/crates/inku-onpu/tests/fixtures/onpu/',import.meta.url);
+	const traditions = new Set();
+	for (let n=1;n<=12;n++) {
+		const text=readFileSync(new URL('w'+String(n).padStart(2,'0')+'.json',root),'utf8');
+		const original=JSON.parse(text);
+		if (keepPerformance(text)) traditions.add(original.tuning.tradition);
+		assert.equal(exhibitionMix(text,'quiet'),text);
+		for(const [mode,speed] of [['beat',1.18],['festival',1.09]] as const) {
+			const edited=JSON.parse(exhibitionMix(text,mode));
+			assert.deepEqual(edited.tuning,original.tuning);
+			assert.equal(edited.form.kind,original.form.kind);
+			assert.equal(edited.seed,original.seed);
+			const c=edited.cycle;
+			assert.equal(c.length_samples,c.beat_samples*c.beats_per_bar*c.bars);
+			assert.ok(Math.abs(edited.form.bpm_x100/288000000*original.cycle.beat_samples-speed)<.001);
+			for(const [i,l] of edited.layers.entries()) {
+				assert.ok(l.window.every((v:number)=>v<=c.length_samples));
+				for(const [j,e] of l.events.entries()) {
+					const prior=original.layers[i].events[j];
+					assert.equal(e.degree,prior.degree);
+					assert.ok(Math.abs(e.at-prior.at*c.length_samples/original.cycle.length_samples)<=.51);
+					assert.ok(e.at<c.length_samples && e.dur>0);
+				}
+			}
+		}
+	}
+	assert.deepEqual(traditions,new Set(['carnatic','japanese','hindustani']));
+});
+
+test('the opening release overlaps the entry without ducking its first attack twice',()=>{
+	const layer=(voice_id:string,at:number,dur:number)=>({voice_id,role:'Melody',origin:{rule:'exhibition.painting.v1'},
+		gain_cdb:-800,pan_milli:0,events:[{at,dur,velocity_milli:1000}]});
+	const text=JSON.stringify({cycle:{beat_samples:20000,beats_per_bar:4,bars:60,length_samples:4800000},
+		swell:[{at_milli:0},{at_milli:66}],layers:[layer('formant.solo.e',240000,80000),
+		layer('pluck.soft',320000,40000),layer('pluck.soft',400000,40000)]});
+	for(const mode of ['quiet','beat','festival'] as const) {
+		const [end,entry,later]=JSON.parse(exhibitionMix(text,mode)).layers.map((l:any)=>l.events[0]);
+		assert.ok(end.at+end.dur>entry.at);
+		assert.equal(entry.velocity_milli,730);
+		assert.equal(later.velocity_milli,1000);
+	}
+});
+
+test('percussion uses existing attacks, including tails across the seam, with a clean offline fallback',async()=>{
+	const layer={voice_id:'modal.wood',gain_cdb:-500,pan_milli:0,window:[0,96000],
+		events:[{at:95998,velocity_milli:800},{at:2,velocity_milli:0}]};
+	const text=JSON.stringify({cycle:{length_samples:96000},layers:[layer]});
+	const edit=await percussion(text,async()=>new Float32Array([.1,.2,.3,.2]));
+	const whole=new Float32Array(14),split=new Float32Array(14);
+	edit!(whole,95997);
+	edit!(split.subarray(0,6),95997);
+	edit!(split.subarray(6),0);
+	assert.deepEqual(split,whole);
+	assert.equal(whole[0],0);
+	assert.ok(whole[6]>0);
+	assert.equal(whole[10],0);
+	assert.equal(await percussion(text,async()=>{throw Error('offline');}),undefined);
+});
 
 test('viewing style is independent from the music selection and defaults to quiet', () => {
 	const old = Object.getOwnPropertyDescriptor(globalThis,'localStorage');

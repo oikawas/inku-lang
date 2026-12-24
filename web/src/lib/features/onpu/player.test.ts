@@ -331,6 +331,26 @@ test('a paused exhibition can change mixes twice without unfreezing or replaying
 	h.player.dispose();
 });
 
+test('a tempo change seeks by bar position and preserves phase while the old buffer drains',async()=>{
+	const h=harness();
+	const {worker,context}=await started(h,'art');
+	for(let i=0;i<5;i++) worker.reply(worker.chunk(worker.gen,1,CYCLE/2+i*CHUNK_FRAMES));
+	context.currentTime=.2;
+	const length=CYCLE*4/5;
+	const change=h.player.switchMix(onpuJson({cycle:{length_samples:length}}),new AbortController().signal);
+	const next=h.workers[1];
+	next.reply(next.chunk(next.gen,2));
+	const target=length/2+6912;
+	assert.deepEqual(next.sent.at(-1),{type:'seek',gen:next.gen,target});
+	next.reply(next.chunk(next.gen,2,target));
+	assert.equal(await change,true);
+	assert.equal(h.player.snapshot.cycleLength,length);
+	assert.ok(Math.abs(h.player.position()!-(.5+4800/CYCLE))<1e-7);
+	context.currentTime=.38;
+	assert.ok(Math.abs(h.player.position()!-(target+4800)/length)<1e-7);
+	h.player.dispose();
+});
+
 test('aborting or failing a mix change keeps the original playing', async () => {
 	const h=harness();
 	const {worker,context}=await started(h,'art');

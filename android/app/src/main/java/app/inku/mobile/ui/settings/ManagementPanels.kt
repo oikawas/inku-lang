@@ -267,6 +267,8 @@ internal fun DataManagementPanel(
     viewModel: InkuViewModel,
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** Something other than a run holds the works now, so they are not to be replaced. */
+    worksInUse: Boolean = false,
 ) {
     val isEn = LocalUiLanguage.current.isEnglish
     val context = LocalContext.current
@@ -357,11 +359,11 @@ internal fun DataManagementPanel(
                     }) {
                         Text(if (isEn) "Save backup…" else "バックアップを保存…")
                     }
-                    TextButton(enabled = !busy && !state.isDrawing, onClick = { restorePicker.launch(arrayOf("*/*")) }) {
+                    TextButton(enabled = !busy && !state.isRunning && !worksInUse, onClick = { restorePicker.launch(arrayOf("*/*")) }) {
                         Text(if (isEn) "Restore from file…" else "ファイルから復元…", color = MaterialTheme.colorScheme.error)
                     }
                 }
-                if (state.isDrawing) {
+                if (state.isRunning) {
                     Text(
                         if (isEn) "Restore is unavailable while drawing." else "描いている間は復元できません。",
                         style = MaterialTheme.typography.labelSmall,
@@ -386,7 +388,7 @@ internal fun DataManagementPanel(
                 )
             },
             confirmButton = {
-                TextButton(enabled = !busy && !state.isDrawing, onClick = {
+                TextButton(enabled = !busy && !state.isRunning && !worksInUse, onClick = {
                     busy = true
                     scope.launch {
                         // Once Room closes, the process must restart even if this panel is disposed.

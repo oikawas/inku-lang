@@ -8,7 +8,9 @@ import androidx.room.Transaction
 /** The series a work belongs to: its lineage's first node, or the work itself (Swift `seriesKeySQL`). */
 internal const val SERIES_KEY = "COALESCE(lineage_nodes.root_node_id, lineage_nodes.id, history_items.id)"
 internal const val SERIES_JOIN = "LEFT JOIN lineage_nodes ON lineage_nodes.id = history_items.lineage_node_id"
-private const val LISTED = "history_items.trashed = 0 AND (lineage_nodes.state IS NULL OR lineage_nodes.state <> 'lineage_only')"
+/** A work only the lineage keeps is in no list and no count, the trash's included (Swift `history_visibility = 'normal'`). */
+private const val SHOWN = "(lineage_nodes.state IS NULL OR lineage_nodes.state <> 'lineage_only')"
+private const val LISTED = "history_items.trashed = 0 AND $SHOWN"
 
 // Named so that the host SQLite tests run the same text as Room.
 internal const val HAS_LISTED_WORKS = "SELECT EXISTS (SELECT 1 FROM history_items $SERIES_JOIN WHERE $LISTED)"
@@ -19,7 +21,13 @@ internal const val LISTED_SERIES_WORK_IDS = "SELECT history_items.id FROM histor
 internal const val SERIES_EDGES = "SELECT edge.child_node_id, parent.history_id AS parent_id, edge.derivation_kind, edge.metadata_json " +
     "FROM lineage_edges AS edge LEFT JOIN lineage_nodes AS parent ON parent.id = edge.parent_node_id WHERE edge.child_node_id IN (:nodeIds)"
 internal const val SET_ALL_TRASHED = "UPDATE history_items SET trashed = :trashed, updated_at = :at WHERE id IN (:ids) AND trashed <> :trashed"
-internal const val RESTORE_ALL_TRASHED = "UPDATE history_items SET trashed = 0, updated_at = :at WHERE trashed = 1"
+internal const val TRASHED_WORK_IDS = "SELECT history_items.id FROM history_items $SERIES_JOIN WHERE history_items.trashed = 1 AND $SHOWN " +
+    "ORDER BY history_items.created_at DESC, history_items.id ASC"
+internal const val RESTORE_ALL_TRASHED = "UPDATE history_items SET trashed = 0, updated_at = :at WHERE id IN " +
+    "(SELECT history_items.id FROM history_items $SERIES_JOIN WHERE history_items.trashed = 1 AND $SHOWN)"
+/** What a pack of the whole library holds (Swift `exportableWorkIDs`). */
+internal const val LISTED_WORK_IDS = "SELECT history_items.id FROM history_items $SERIES_JOIN WHERE $LISTED " +
+    "ORDER BY history_items.created_at ASC, history_items.id ASC"
 
 /** What a work's edge says it changed; [parentId] is null when the parent was deleted for good. */
 data class PhoneSeriesEdge(
@@ -55,6 +63,15 @@ interface PhoneLibraryDao {
     @Query(SET_ALL_TRASHED)
     suspend fun setAllTrashed(ids: List<String>, trashed: Boolean, at: Long): Int
 
+    /** The works the trash shows, the newest first. */
+    @Query(TRASHED_WORK_IDS)
+    suspend fun trashedWorkIds(): List<String>
+
+    /** Every work outside the trash, the oldest first. */
+    @Query(LISTED_WORK_IDS)
+    suspend fun listedWorkIds(): List<String>
+
+    /** Brings back what [trashedWorkIds] names. */
     @Query(RESTORE_ALL_TRASHED)
     suspend fun restoreAllTrashed(at: Long): Int
 

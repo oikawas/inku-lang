@@ -176,4 +176,18 @@ class PhoneLibraryTest {
         at.library.trashWork("b1")
         assertEquals(PhoneNavigationState(), at.navigation.state.value)
     }
+
+    @Test
+    fun theTrashCountsWhatPutsBackAndEmpties() = library { at ->
+        at.rows.fixture()
+        at.rows.save("h1", 10, trashed = true, hidden = true)
+        at.read()
+        assertEquals(3, at.trashed.value.size)
+        assertEquals(2, at.library.trashCount.first())
+        assertEquals(listOf("d1", "c2"), at.library.trashedIds())
+        at.library.restoreAllTrashed()
+        at.read()
+        assertEquals(0, at.library.trashCount.first())
+        assertEquals(listOf("h1"), at.trashed.value.map { it.id })
+    }
 }

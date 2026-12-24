@@ -1,6 +1,8 @@
 package app.inku.mobile.ui.phone
 
+import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.ui.InkuUiState
+import app.inku.mobile.ui.ModelOptionChoice
 import app.inku.mobile.ui.SettingsPane
 import app.inku.mobile.ui.coreDrawDefaultModel
 import app.inku.mobile.ui.drawDefaultModelGroups
@@ -28,13 +30,18 @@ data class PhoneModelGroup(val providerId: String, val label: String, val models
  */
 internal fun phoneUsableModels(state: InkuUiState, purpose: DrawDefaultPurpose): List<PhoneModelGroup> {
     val downloaded = downloadedModels(state)
-    return drawDefaultModelGroups(state, if (purpose.isImageBased) "vision" else "llm", stringsFor(state.uiLanguage)).mapNotNull { (provider, options) ->
-        val models = options.filter { provider.isDefaultLocal || routingTarget(state, it.qualifiedId, purpose).reason == null }
-            .map { PhoneModel(it.qualifiedId, it.label, ready = !provider.isDefaultLocal || it.qualifiedId in downloaded) }
-        if (models.isEmpty()) null
-        else PhoneModelGroup(provider.providerId, providerGroupLabel(provider, state.uiLanguage), models)
+    return usableModelGroups(state, purpose).map { (provider, options) ->
+        PhoneModelGroup(provider.providerId, providerGroupLabel(provider, state.uiLanguage),
+            options.map { PhoneModel(it.qualifiedId, it.label, ready = !provider.isDefaultLocal || it.qualifiedId in downloaded) })
     }
 }
+
+/** The rows of the window that chooses a model: the same models, wherever it is opened from. */
+internal fun usableModelGroups(state: InkuUiState, purpose: DrawDefaultPurpose): List<Pair<ProviderSettingEntity, List<ModelOptionChoice>>> =
+    drawDefaultModelGroups(state, if (purpose.isImageBased) "vision" else "llm", stringsFor(state.uiLanguage))
+        .map { (provider, options) ->
+            provider to options.filter { provider.isDefaultLocal || routingTarget(state, it.qualifiedId, purpose).reason == null }
+        }.filter { it.second.isNotEmpty() }
 
 /**
  * 「描く準備」 (Swift `PhoneDrawGuide`): the model a purpose draws with, each

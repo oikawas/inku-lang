@@ -50,7 +50,9 @@ import app.inku.mobile.ui.refinement.RefinementPlaceSheet
 import app.inku.mobile.ui.refinement.RefinementTargetWorkCard
 import app.inku.mobile.ui.refinement.WorkActionsBottomSheet
 import app.inku.mobile.ui.refinement.WorkSketchBottomSheet
+import app.inku.mobile.ui.phone.usableModelGroups
 import app.inku.mobile.ui.settings.AboutInkuExtendedSections
+import app.inku.mobile.ui.settings.DrawDefaultPurpose
 import app.inku.mobile.ui.settings.DrawDefaultsSettingsPanel
 import app.inku.mobile.ui.settings.DrawingLogSettingsPanel
 import app.inku.mobile.ui.studio.ImageDrawPanel
@@ -2102,8 +2104,8 @@ internal fun drawDefaultModelName(state: InkuUiState, purpose: app.inku.mobile.u
 /**
  * The drawing defaults' model choice, in the form of the iPhone's
  * `BatchModelPickerView` (author 2026-11-27: "iphone版に寄せて"): a title and
- * close, the one purpose tab, a hint, every service's models as cards, and
- * the chosen model beside Cancel and Confirm. A card only moves the draft;
+ * close, the one purpose tab, a hint, the models of every service that can be
+ * sent to as cards, and the chosen model beside Cancel and Confirm. A card only moves the draft;
  * Confirm saves it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2118,7 +2120,7 @@ internal fun DrawDefaultModelPickerSheet(
     val strings = S
     val groups = remember(state.providerSettings, state.modelAssets, state.modelCatalog, state.modelPurposes,
         state.modelCatalogObservations, state.chatGptPlan, purpose) {
-        drawDefaultModelGroups(state, purpose, strings)
+        usableModelGroups(state, if (purpose == "vision") DrawDefaultPurpose.Image else DrawDefaultPurpose.Describe)
     }
     var draft by remember(initialModelId) { mutableStateOf(initialModelId) }
     val choices = groups.flatMap { it.second }
@@ -2182,7 +2184,7 @@ internal fun DrawDefaultModelPickerSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
             ) {
-                Text(S.modelPickerSelected(draftChoice?.label ?: draft.ifBlank { S.modelUnset }),
+                Text(S.modelPickerSelected(draftChoice?.label ?: if (draft.isBlank()) S.modelUnset else modelLabelFor(state, draft)),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismiss) { Text(S.cancel) }
@@ -5490,7 +5492,7 @@ private fun LineageNodeCard(
 }
 
 @Composable
-internal fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier, runBars: Boolean = true) {
+private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
     var developerTaps by remember { mutableIntStateOf(0) }
     var developerRevealed by remember { mutableStateOf(false) }
     var developerNotice by remember { mutableStateOf<String?>(null) }
@@ -5543,10 +5545,10 @@ internal fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifie
                 SettingsPane.Version -> VersionInfoPanel(viewModel, Modifier.fillMaxSize())
             }
         }
-        if (runBars && state.quickDrawCompletionId != null) {
+        if (state.quickDrawCompletionId != null) {
             DrawingCompletionBar(onOpen = viewModel::openCompletedQuickDrawWork)
         }
-        if (runBars && state.isRunning) {
+        if (state.isRunning) {
             Surface(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
                 color = MaterialTheme.colorScheme.surface,
@@ -5765,52 +5767,7 @@ private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
                 SecondarySmallButton(text = S.templateAdd, onClick = viewModel::addExportTemplate)
             }
         }
-        SettingsCard(
-            title = S.watermarkTitle,
-            sub = S.watermarkSubtitle,
-            status = if (state.watermarkSettings.enabled) S.watermarkStatusOn else S.watermarkStatusOff,
-        ) {
-            val wm = state.watermarkSettings
-            SettingCheckRow(
-                checked = wm.enabled,
-                text = S.watermarkEnabled,
-                onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(enabled = it)) },
-            )
-            if (wm.enabled) {
-                SettingCheckRow(
-                    checked = wm.includeRenderHash,
-                    text = S.watermarkIncludeRenderHash,
-                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeRenderHash = it)) },
-                )
-                SettingCheckRow(
-                    checked = wm.includeWorkId,
-                    text = S.watermarkIncludeWorkId,
-                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeWorkId = it)) },
-                )
-                SettingCheckRow(
-                    checked = wm.includeCreatedAt,
-                    text = S.watermarkIncludeCreatedAt,
-                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeCreatedAt = it)) },
-                )
-                SettingCheckRow(
-                    checked = wm.includeExportKind,
-                    text = S.watermarkIncludeExportKind,
-                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeExportKind = it)) },
-                )
-                SettingCheckRow(
-                    checked = wm.visible,
-                    text = S.watermarkVisible,
-                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(visible = it)) },
-                )
-                OutlinedTextField(
-                    value = wm.author,
-                    onValueChange = { viewModel.setWatermarkSettings(wm.copy(author = it.take(120))) },
-                    label = { Text(S.watermarkAuthorLabel) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
+        WatermarkSettingsCard(state, viewModel)
         SettingsCard(
             title = S.clipboardImageSize,
             sub = S.clipboardImageSizeSubtitle,
@@ -5829,6 +5786,56 @@ private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
                     onClick = { viewModel.setClipboardImageHeight(2160) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun WatermarkSettingsCard(state: InkuUiState, viewModel: InkuViewModel) {
+    SettingsCard(
+        title = S.watermarkTitle,
+        sub = S.watermarkSubtitle,
+        status = if (state.watermarkSettings.enabled) S.watermarkStatusOn else S.watermarkStatusOff,
+    ) {
+        val wm = state.watermarkSettings
+        SettingCheckRow(
+            checked = wm.enabled,
+            text = S.watermarkEnabled,
+            onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(enabled = it)) },
+        )
+        if (wm.enabled) {
+            SettingCheckRow(
+                checked = wm.includeRenderHash,
+                text = S.watermarkIncludeRenderHash,
+                onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeRenderHash = it)) },
+            )
+            SettingCheckRow(
+                checked = wm.includeWorkId,
+                text = S.watermarkIncludeWorkId,
+                onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeWorkId = it)) },
+            )
+            SettingCheckRow(
+                checked = wm.includeCreatedAt,
+                text = S.watermarkIncludeCreatedAt,
+                onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeCreatedAt = it)) },
+            )
+            SettingCheckRow(
+                checked = wm.includeExportKind,
+                text = S.watermarkIncludeExportKind,
+                onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeExportKind = it)) },
+            )
+            SettingCheckRow(
+                checked = wm.visible,
+                text = S.watermarkVisible,
+                onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(visible = it)) },
+            )
+            OutlinedTextField(
+                value = wm.author,
+                onValueChange = { viewModel.setWatermarkSettings(wm.copy(author = it.take(120))) },
+                label = { Text(S.watermarkAuthorLabel) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -6171,29 +6178,7 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
             )
         }
         val isEn = LocalUiLanguage.current.isEnglish
-        SettingsCard(S.settingsTextSizeTitle, S.settingsTextSizeSubtitle, "${(state.uiTextScale * 100).toInt()}%") {
-            val scaleIndex = UI_TEXT_SCALE_CHOICES.indexOfFirst { it == state.uiTextScale }.coerceAtLeast(0)
-            Slider(
-                value = scaleIndex.toFloat(),
-                onValueChange = { raw ->
-                    val idx = raw.roundToInt().coerceIn(0, UI_TEXT_SCALE_CHOICES.lastIndex)
-                    viewModel.setUiTextScale(UI_TEXT_SCALE_CHOICES[idx])
-                },
-                valueRange = 0f..UI_TEXT_SCALE_CHOICES.lastIndex.toFloat(),
-                steps = (UI_TEXT_SCALE_CHOICES.size - 2).coerceAtLeast(0),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            WrapRow {
-                UI_TEXT_SCALE_CHOICES.forEach { scale ->
-                    ChipButton(
-                        "${(scale * 100).toInt()}%",
-                        selected = state.uiTextScale == scale,
-                        onClick = { viewModel.setUiTextScale(scale) },
-                    )
-                }
-            }
-            Text(S.settingsTextSizeSample, style = MaterialTheme.typography.bodyLarge)
-        }
+        TextSizeSettingsCard(state, viewModel)
         SettingsCard(
             LocalStrings.current.settingsLanguageTitle,
             LocalStrings.current.settingsLanguageSubtitle,
@@ -6309,7 +6294,35 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
 }
 
 @Composable
-internal fun VersionInfoPanel(viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+internal fun TextSizeSettingsCard(state: InkuUiState, viewModel: InkuViewModel) {
+    SettingsCard(S.settingsTextSizeTitle, S.settingsTextSizeSubtitle, "${(state.uiTextScale * 100).toInt()}%") {
+        val scaleIndex = UI_TEXT_SCALE_CHOICES.indexOfFirst { it == state.uiTextScale }.coerceAtLeast(0)
+        Slider(
+            value = scaleIndex.toFloat(),
+            onValueChange = { raw ->
+                val idx = raw.roundToInt().coerceIn(0, UI_TEXT_SCALE_CHOICES.lastIndex)
+                viewModel.setUiTextScale(UI_TEXT_SCALE_CHOICES[idx])
+            },
+            valueRange = 0f..UI_TEXT_SCALE_CHOICES.lastIndex.toFloat(),
+            steps = (UI_TEXT_SCALE_CHOICES.size - 2).coerceAtLeast(0),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        WrapRow {
+            UI_TEXT_SCALE_CHOICES.forEach { scale ->
+                ChipButton(
+                    "${(scale * 100).toInt()}%",
+                    selected = state.uiTextScale == scale,
+                    onClick = { viewModel.setUiTextScale(scale) },
+                )
+            }
+        }
+        Text(S.settingsTextSizeSample, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+internal fun VersionInfoPanel(viewModel: InkuViewModel, modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = { SettingsHeader(SettingsPane.Version, viewModel) }) {
     val renderEngineIdentity = remember {
         "${NativeRenderBridge.renderEngineId()} ${NativeRenderBridge.renderEngineVersion()}"
     }
@@ -6319,7 +6332,7 @@ internal fun VersionInfoPanel(viewModel: InkuViewModel, modifier: Modifier = Mod
             .padding(horizontal = Dimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
     ) {
-        SettingsHeader(SettingsPane.Version, viewModel)
+        header()
         SettingsCard("inku Android", S.application, BuildConfig.VERSION_NAME) {
             VersionInfoRow("versionName", BuildConfig.VERSION_NAME)
             VersionInfoRow("versionCode", BuildConfig.VERSION_CODE.toString())
@@ -6368,7 +6381,8 @@ private fun VersionInfoRow(label: String, value: String, hint: String? = null) {
 }
 
 @Composable
-internal fun ChatGptSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+internal fun ChatGptSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = { SettingsHeader(SettingsPane.ChatGpt, viewModel) }) {
     val context = LocalContext.current
     val plan = state.chatGptPlan
     var confirmingSignOut by remember { mutableStateOf(false) }
@@ -6381,7 +6395,7 @@ internal fun ChatGptSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, 
         modifier = modifier.testTag("ChatGPTPlanSettings").verticalScroll(rememberScrollState()).padding(horizontal = Dimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
     ) {
-        SettingsHeader(SettingsPane.ChatGpt, viewModel)
+        header()
         SettingsCard(S.chatGptPlan, S.chatGptPlanDescription, view?.optStringOrNull("status")?.let { chatGptStatusText(it, S) }.orEmpty()) {
             label?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (plan.pending) Text(S.chatGptPending, style = MaterialTheme.typography.bodyMedium)
@@ -6540,14 +6554,16 @@ private fun ChatGptModelCard(state: InkuUiState, viewModel: InkuViewModel) {
 }
 
 @Composable
-private fun ModelSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+internal fun ModelSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier,
+    /** The phone's page has a bar of its own and passes nothing. */
+    header: @Composable () -> Unit = { SettingsHeader(state.settingsPane, viewModel) }) {
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Dimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
     ) {
-        SettingsHeader(state.settingsPane, viewModel)
+        header()
 
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceL)) {
             // A deleted built-in service stays in the table switched off (see
@@ -7701,7 +7717,7 @@ internal fun formatDuration(ms: Long): String {
 }
 
 @Composable
-private fun SettingsCard(
+internal fun SettingsCard(
     title: String,
     sub: String,
     status: String,

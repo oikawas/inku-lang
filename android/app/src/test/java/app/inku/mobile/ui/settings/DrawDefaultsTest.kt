@@ -114,4 +114,41 @@ class DrawDefaultsTest {
         assertEquals("square", resolveImageCanvasAspect(IMAGE_CANVAS_MATCH_ID, "square"))
         assertEquals("square", resolveImageCanvasAspect("square", "square"))
     }
+
+    /** The core's reviewed defaults, field by field; the model of a new device is `coreDrawDefaultModel`'s. */
+    @Test
+    fun aDeviceThatSavedNothingStartsFromTheReleasedDefaults() {
+        val tabs = org.json.JSONObject(app.inku.mobile.data.db.productFile("core/crates/inku-pipeline/data/release-defaults.json").readText()).getJSONObject("tabs")
+        val start = DrawDefaultsState.fromJson(null)
+        assertEquals(start, DrawDefaultsState.fromJson(" "))
+        for ((purpose, tab) in listOf(DrawDefaultPurpose.Describe to "describe", DrawDefaultPurpose.Image to "image",
+            DrawDefaultPurpose.BatchText to "batch_text", DrawDefaultPurpose.BatchImage to "batch_image")) {
+            val released = tabs.getJSONObject(tab)
+            val entry = start.forPurpose(purpose)
+            assertEquals(entry, DrawDefaultsState.defaultFor(purpose))
+            assertEquals("read_and_draw", released.getString("route"))
+            assertEquals(DrawRoute.ReadAndDraw, entry.drawRoute)
+            assertEquals(tab, released.getString("sketch") == "on", entry.sketchMode == SketchMode.On)
+            assertEquals(tab, released.getString("composition") == "on", entry.descriptionComposition)
+            assertEquals(tab, released.getString("kotei") == "on", entry.kotei)
+            assertEquals(tab, released.getString("wild") == "on", entry.renderWild)
+            assertEquals(tab, released.getString("placement") == "words", entry.placement == PositionNotation.Words)
+            assertEquals("auto", released.getJSONObject("catalog").getString("mode"))
+            assertEquals(CatalogSelection.AUTO_ID, entry.catalogId)
+            assertEquals(released.getString("canvas_aspect").let { if (it == "image") IMAGE_CANVAS_MATCH_ID else it }, entry.canvasAspect)
+            assertEquals("", entry.modelId)
+        }
+    }
+
+    @Test
+    fun defaultsAlreadySavedKeepTheirMeaning() {
+        val whole = DrawDefaultsState().toJson()
+        assertEquals(DrawDefaultsState(), DrawDefaultsState.fromJson(whole))
+        // An older form without these fields has always meant no composition and the default colours.
+        val part = DrawDefaultsState.fromJson("""{"describe":{"kotei":true}}""")
+        assertEquals(DrawDefaultsState().describe.copy(kotei = true), part.describe)
+        assertEquals(DrawDefaultsState().image, part.image)
+        assertEquals(DrawDefaultsState(), DrawDefaultsState.fromJson("{}"))
+        assertEquals(DrawDefaultsState(), DrawDefaultsState.fromJson("{broken"))
+    }
 }

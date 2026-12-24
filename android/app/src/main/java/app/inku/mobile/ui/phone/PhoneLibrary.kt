@@ -160,6 +160,11 @@ class PhoneLibrary internal constructor(
         mutableTrashNotice.compareAndSet(notice, null)
     }
 
+    /** How many works 「全部戻す」 and 「空にする」 act on, which [trashed] can exceed: it also holds those only the lineage keeps. */
+    val trashCount: Flow<Int> = trashed.map { if (it.isEmpty()) 0 else store.trashedIds().size }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    suspend fun trashedIds(): List<String> = store.trashedIds()
+
     suspend fun restoreAllTrashed() = write {
         store.restoreAll()
         clearTrashNotice()

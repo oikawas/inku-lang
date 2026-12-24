@@ -62,10 +62,43 @@ internal fun formatElapsedMillis(ms: Long?): String {
 }
 
 @Composable
+private fun DrawingLogHeader(viewModel: InkuViewModel, count: Int) {
+    val isEn = LocalUiLanguage.current.isEnglish
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = Dimens.spaceXs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(100),
+            color = LocalInkuColors.current.chipSurface,
+            border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+            modifier = Modifier.clickable { viewModel.setSettingsPane(SettingsPane.Home) },
+        ) {
+            Text(
+                "‹",
+                modifier = Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+            SettingsHeadingTitle(SettingsPane.DrawingLog, if (isEn) "Drawing log" else "描画ログ")
+            Text(
+                if (isEn) "Latest ${count} of up to $DRAWING_LOG_MAX_ITEMS runs" else "直近 ${count} 件（最大 ${DRAWING_LOG_MAX_ITEMS} 件）",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 internal fun DrawingLogSettingsPanel(
     state: InkuUiState,
     viewModel: InkuViewModel,
     modifier: Modifier = Modifier,
+    /** Given the number of entries. */
+    header: @Composable (Int) -> Unit = { DrawingLogHeader(viewModel, it) },
 ) {
     val isEn = LocalUiLanguage.current.isEnglish
     val history by viewModel.historyItems.collectAsState()
@@ -78,32 +111,7 @@ internal fun DrawingLogSettingsPanel(
             .padding(horizontal = Dimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = Dimens.spaceXs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(100),
-                color = LocalInkuColors.current.chipSurface,
-                border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
-                modifier = Modifier.clickable { viewModel.setSettingsPane(SettingsPane.Home) },
-            ) {
-                Text(
-                    "‹",
-                    modifier = Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                SettingsHeadingTitle(SettingsPane.DrawingLog, if (isEn) "Drawing log" else "描画ログ")
-                Text(
-                    if (isEn) "Latest ${entries.size} of up to $DRAWING_LOG_MAX_ITEMS runs" else "直近 ${entries.size} 件（最大 ${DRAWING_LOG_MAX_ITEMS} 件）",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        header(entries.size)
 
         if (entries.isEmpty()) {
             Surface(

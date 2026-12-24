@@ -68,6 +68,9 @@ internal fun DrawDefaultsSettingsPanel(
     state: InkuUiState,
     viewModel: InkuViewModel,
     modifier: Modifier = Modifier,
+    /** The phone draws one work at a time and leaves the batches' saved defaults alone. */
+    purposes: List<DrawDefaultPurpose> = DrawDefaultPurpose.entries,
+    header: @Composable () -> Unit = { DrawDefaultsHeader(viewModel) },
 ) {
     val isEn = LocalUiLanguage.current.isEnglish
     val strings = LocalStrings.current
@@ -84,42 +87,15 @@ internal fun DrawDefaultsSettingsPanel(
             .padding(horizontal = Dimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = Dimens.spaceXs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(100),
-                color = LocalInkuColors.current.chipSurface,
-                border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
-                modifier = Modifier.clickable { viewModel.setSettingsPane(SettingsPane.Home) },
-            ) {
-                Text(
-                    "‹",
-                    modifier = Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                SettingsHeadingTitle(SettingsPane.DrawDefaults, if (isEn) "Drawing defaults" else "描くときのデフォルト")
-                Text(
-                    if (isEn) "Saved immediately and applied to new works and camera shots" else "即時保存され、新規作成やカメラ撮影に反映されます",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        header()
 
-        // 4 purpose tabs
+        // One tab for each purpose
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         ) {
-            DrawDefaultPurpose.entries.forEach { tab ->
+            purposes.forEach { tab ->
                 val isSelected = purpose == tab
                 Surface(
                     shape = RoundedCornerShape(100),
@@ -301,6 +277,39 @@ internal fun DrawDefaultsSettingsPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DrawDefaultsHeader(viewModel: InkuViewModel) {
+    val isEn = LocalUiLanguage.current.isEnglish
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = Dimens.spaceXs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(100),
+            color = LocalInkuColors.current.chipSurface,
+            border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+            modifier = Modifier.clickable { viewModel.setSettingsPane(SettingsPane.Home) },
+        ) {
+            Text(
+                "‹",
+                modifier = Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+            SettingsHeadingTitle(SettingsPane.DrawDefaults, if (isEn) "Drawing defaults" else "描くときのデフォルト")
+            Text(
+                if (isEn) "Saved immediately and applied to new works and camera shots" else "即時保存され、新規作成やカメラ撮影に反映されます",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

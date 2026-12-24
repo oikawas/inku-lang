@@ -106,10 +106,29 @@ class ExtendedExportsTest {
         val source = File("src/main/java/app/inku/mobile/ui/export/ExtendedExports.kt").readText()
         val start = source.indexOf("internal suspend fun shareWorkCardPng")
         val body = source.substring(start, source.indexOf("internal suspend fun shareContactSheetPng"))
-        assertTrue(body.contains("composeShareCardSvg(item.displaySvg, shareCardHeadnote(item), seal = true)"))
+        assertTrue(body.contains("composeShareCardSvg(item, cardSettings)"))
+        val card = File("src/main/java/app/inku/mobile/ui/export/ShareCard.kt").readText()
+        assertTrue(card.contains("shareCardHeadnote(item),\n    seal = settings.seal,"))
+        assertTrue(!card.substringAfter("composeShareCardSvg(item: HistoryItemEntity").substringBefore("\n)").contains("title"))
+        // The phone's Share hands its settings over.
+        assertTrue(File("src/main/java/app/inku/mobile/ui/phone/PhoneShare.kt").readText().contains("it.shareCardSettings"))
         assertTrue(body.contains("ensureShareCardFont(context)"))
         assertTrue(body.contains("Dispatchers.IO"))
         assertTrue(!body.contains("Canvas"))
         assertTrue(body.contains("inku-card-"))
+    }
+
+    @Test
+    fun theCardStartsWithTheSealAloneAndKeepsWhatWasChosen() {
+        assertEquals(ShareCardSettings(seal = true, includeDate = false, includeModel = false), ShareCardSettings.fromJson(null))
+        assertEquals(ShareCardSettings(), ShareCardSettings.fromJson("{broken"))
+        val chosen = ShareCardSettings(seal = false, includeDate = true, includeModel = true)
+        assertEquals(chosen, ShareCardSettings.fromJson(chosen.toJson().toString()))
+        assertEquals("1970.01.02", shareCardDate(86_400_000))
+        assertEquals("", shareCardDate(0))
+        assertEquals("gpt-6.2-sol", shareCardModel("openai:first", " chatgpt:gpt-6.2-sol "))
+        assertEquals("first", shareCardModel("openai:first", ""))
+        assertEquals("vendor:unknown", shareCardModel(null, "vendor:unknown"))
+        assertEquals("", shareCardModel(null, null))
     }
 }

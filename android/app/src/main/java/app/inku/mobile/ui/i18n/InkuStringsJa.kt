@@ -141,7 +141,7 @@ object InkuStringsJa : InkuStrings {
     override val svgOutputLimitTitle = "SVGサイズ上限（MiB）"
     override val svgOutputLimitDescription = "1〜32の整数。既定・推奨は12 MiBです。生成したSVGが上限を超えた場合は失敗し、作品を自動保存しません。上限を上げるとメモリ使用量が増えることがあります。"
     override val svgOutputLimitInvalid = "1〜32の整数を入力してください。"
-    override fun svgOutputTooLarge(limitMiB: Int) = "生成したSVGが${limitMiB} MiBのサイズ上限を超えました。設定の「制限」を確認してください。作品は自動保存されません。"
+    override fun svgOutputTooLarge(limitMiB: Int) = "生成したSVGが${limitMiB} MiBのサイズ上限を超えました。作品は自動保存されません。"
     override val settingsTextSizeTitle = "文字の大きさ"
     override val settingsTextSizeSubtitle = "端末の文字設定に加えて調整します"
     override val settingsTextSizeSample = "言葉から、ひとつの作品へ。"

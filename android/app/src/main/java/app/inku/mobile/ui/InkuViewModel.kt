@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.SystemClock
+import app.inku.mobile.ui.export.SETTING_KEY_SHARE_CARD
+import app.inku.mobile.ui.export.ShareCardSettings
 import app.inku.mobile.ui.export.WatermarkSettings
 import app.inku.mobile.ui.settings.DrawDefaultEntry
 import app.inku.mobile.ui.settings.DrawDefaultPurpose
@@ -344,6 +346,7 @@ data class InkuUiState(
     val showTooltips: Boolean = true,
     val pngAlphaWhite: Boolean = false,
     val watermarkSettings: WatermarkSettings = WatermarkSettings(),
+    val shareCardSettings: ShareCardSettings = ShareCardSettings(),
     /** [SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL]: the token rows of each step in the generation information. */
     val generationInfoTokenDetail: Boolean = false,
     val maxSvgMiB: Int = app.inku.mobile.render.SvgOutputLimit.DEFAULT_MIB,
@@ -2817,6 +2820,11 @@ class InkuViewModel @JvmOverloads constructor(
     fun setWatermarkSettings(settings: WatermarkSettings) {
         localState.value = localState.value.copy(watermarkSettings = settings)
         persistSetting("watermark_settings", settings.toJson().toString())
+    }
+
+    fun setShareCardSettings(settings: ShareCardSettings) {
+        localState.value = localState.value.copy(shareCardSettings = settings)
+        persistSetting(SETTING_KEY_SHARE_CARD, settings.toJson().toString())
     }
 
     fun setGenerationInfoTokenDetail(detail: Boolean) {
@@ -5512,6 +5520,7 @@ class InkuViewModel @JvmOverloads constructor(
             imageProvenanceOptions = imageProvenanceOptions,
             pngAlphaWhite = pngAlpha,
             watermarkSettings = watermark,
+            shareCardSettings = ShareCardSettings.fromJson(settings[SETTING_KEY_SHARE_CARD]),
             generationInfoTokenDetail = tokenDetail,
             maxSvgMiB = maxSvgMiB,
             renderWild = renderWild,

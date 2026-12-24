@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import app.inku.mobile.InkuApplication
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
-import app.inku.mobile.ui.SettingsPane
 import app.inku.mobile.ui.i18n.LocalStrings
 
 /**
@@ -47,9 +46,9 @@ internal fun PhoneRoot(state: InkuUiState, viewModel: InkuViewModel) {
     PhoneNotificationQuestion(session, route)
 
     // A page of the settings is inside the settings: back goes to their list first.
-    val insideSettings = route is PhoneRoute.Settings && state.settingsPane != SettingsPane.Home
+    val settingsParent = if (route is PhoneRoute.Settings) phoneSettingsParent(phoneSettingsPane(state.settingsPane)) else null
     BackHandler(enabled = pages.canGoBack) {
-        if (insideSettings && pages.sheet == null) viewModel.setSettingsPane(SettingsPane.Home) else navigation.back()
+        if (settingsParent != null && pages.sheet == null) viewModel.setSettingsPane(settingsParent) else navigation.back()
     }
 
     var known by remember { mutableStateOf(emptyList<String>()) }

@@ -31,6 +31,9 @@ class PhoneLibraryStore internal constructor(
 
     suspend fun restore(workIds: List<String>) = dao.restoreTrashed(workIds, System.currentTimeMillis())
 
+    /** The works the trash shows; one only the lineage keeps is not among them. */
+    suspend fun trashedIds(): List<String> = dao.trashedWorkIds()
+
     suspend fun restoreAll() {
         dao.restoreAllTrashed(System.currentTimeMillis())
     }

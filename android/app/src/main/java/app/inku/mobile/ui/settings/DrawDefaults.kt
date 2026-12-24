@@ -40,6 +40,7 @@ data class DrawDefaultEntry(
     val placement: PositionNotation = PositionNotation.Words,
 )
 
+/** Its own values are what a saved default without a field has always meant; [RELEASED] is where a new device starts. */
 data class DrawDefaultsState(
     val describe: DrawDefaultEntry = DrawDefaultEntry(),
     val image: DrawDefaultEntry = DrawDefaultEntry(
@@ -74,11 +75,19 @@ data class DrawDefaultsState(
         .toString()
 
     companion object {
-        fun defaultFor(purpose: DrawDefaultPurpose): DrawDefaultEntry =
-            DrawDefaultsState().forPurpose(purpose)
+        /** The core's `release-defaults.json` without its models, which `coreDrawDefaultModel` reads. */
+        val RELEASED: DrawDefaultsState = DrawDefaultsState().let { base ->
+            val words = base.describe.copy(descriptionComposition = true, catalogId = CatalogSelection.AUTO_ID)
+            val picture = base.image.copy(catalogId = CatalogSelection.AUTO_ID)
+            DrawDefaultsState(describe = words, image = picture, batchText = words, batchImage = picture)
+        }
 
+        /** What 「既定に戻す」 writes. */
+        fun defaultFor(purpose: DrawDefaultPurpose): DrawDefaultEntry = RELEASED.forPurpose(purpose)
+
+        /** Only a device that never saved its defaults starts from [RELEASED]; whatever was saved keeps its meaning. */
         fun fromJson(raw: String?): DrawDefaultsState {
-            if (raw.isNullOrBlank()) return DrawDefaultsState()
+            if (raw.isNullOrBlank()) return RELEASED
             return runCatching {
                 val root = JSONObject(raw)
                 val defaults = DrawDefaultsState()

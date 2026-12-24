@@ -31,7 +31,7 @@ internal class PhoneShare(private val session: PhoneSession, private val scope: 
             try {
                 val work = session.repository.getHistoryById(workId)?.takeIf { !it.trashed && it.displaySvg.isNotEmpty() }
                     ?: error("the work to share is gone")
-                shareWorkCardPng(context, work, session.ui.value.watermarkSettings)
+                session.ui.value.let { shareWorkCardPng(context, work, it.watermarkSettings, it.shareCardSettings) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

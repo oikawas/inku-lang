@@ -84,6 +84,8 @@ internal class PhoneLibraryRows(private val host: HostSqlite) : PhoneLibraryDao 
         PhoneSeriesEdge(it.getString(0), if (it.isNull(1)) null else it.getString(1), it.getString(2), it.getString(3))
     }
     override suspend fun setAllTrashed(ids: List<String>, trashed: Boolean, at: Long) = write(SET_ALL_TRASHED, "ids" to ids, "trashed" to trashed, "at" to at)
+    override suspend fun trashedWorkIds() = read(TRASHED_WORK_IDS) { it.getString(0) }
+    override suspend fun listedWorkIds() = read(LISTED_WORK_IDS) { it.getString(0) }
     override suspend fun restoreAllTrashed(at: Long) = write(RESTORE_ALL_TRASHED, "at" to at)
 }
 
@@ -162,5 +164,25 @@ class PhoneLibraryDaoTest {
         assertEquals(1, rows.restoreAllTrashed(10))
         assertTrue(rows.hasListedWorks())
         assertEquals(emptyList<String>(), rows.summaries(trashed = true).map { it.id })
+    }
+
+    /** Swift `history_visibility = 'normal'`: the trash neither counts nor moves a work only the lineage keeps. */
+    @Test
+    fun theTrashLeavesTheLineagesOwnWorksAlone() = withRows { rows ->
+        rows.fixture()
+        rows.save("h1", 10, trashed = true, hidden = true)
+        assertEquals(setOf("c2", "d1", "h1"), rows.summaries(trashed = true).map { it.id }.toSet())
+        assertEquals(listOf("d1", "c2"), rows.trashedWorkIds())
+        assertEquals(2, rows.restoreAllTrashed(20))
+        assertEquals(emptyList<String>(), rows.trashedWorkIds())
+        assertEquals(listOf("h1"), rows.summaries(trashed = true).map { it.id })
+    }
+
+    @Test
+    fun aPackOfEverythingHoldsTheListedWorksTheOldestFirst() = withRows { rows ->
+        rows.fixture()
+        rows.save("h1", 2, hidden = true)
+        rows.save("b0", 7)
+        assertEquals(listOf("a1", "c1", "a2", "b0", "b1", "a3"), rows.listedWorkIds())
     }
 }

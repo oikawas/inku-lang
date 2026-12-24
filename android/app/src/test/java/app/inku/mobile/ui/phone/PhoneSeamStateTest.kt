@@ -107,4 +107,20 @@ class PhoneSeamStateTest {
         assertEquals(PhoneDrawGuide.Kind.Download, guide.problem?.kind)
         assertEquals("openai:gpt-6.1-terra", guide.shortcut?.id)
     }
+
+    /** The window of the settings and of 「描く準備」 offers what the make page offers. */
+    @Test
+    fun theWindowThatChoosesAModelLeavesOutAServiceWithoutAKey() {
+        fun shown(key: String?, purpose: DrawDefaultPurpose) =
+            usableModelGroups(state(key, "license_required", "openai:gpt-6.1-terra"), purpose).associate { (row, models) -> row.providerId to models.map { it.qualifiedId } }
+        assertEquals(mapOf("local-litert-lm" to listOf("local-litert-lm:gemma")), shown(null, DrawDefaultPurpose.Describe))
+        assertEquals(listOf("openai:gpt-6.1-terra"), shown("kept", DrawDefaultPurpose.Describe)["openai"])
+        val with = state("kept", "ready", "")
+        assertEquals(phoneUsableModels(with, DrawDefaultPurpose.Image).flatMap { group -> group.models.map { it.id } },
+            usableModelGroups(with, DrawDefaultPurpose.Image).flatMap { group -> group.second.map { it.qualifiedId } })
+        val picker = java.io.File("src/main/java/app/inku/mobile/ui/InkuApp.kt").readText().substringAfter("internal fun DrawDefaultModelPickerSheet(")
+            .substringBefore("\n@Composable")
+        assertTrue(picker.contains("usableModelGroups("))
+        assertFalse(picker.contains("drawDefaultModelGroups("))
+    }
 }

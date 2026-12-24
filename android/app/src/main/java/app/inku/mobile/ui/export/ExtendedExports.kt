@@ -59,11 +59,12 @@ internal suspend fun shareWorkCardPng(
     context: Context,
     item: HistoryItemEntity,
     watermarkSettings: WatermarkSettings = WatermarkSettings(),
+    cardSettings: ShareCardSettings = ShareCardSettings(),
 ) {
     // Everything here runs on Dispatchers.IO: the font is written out to filesDir
     // and the card is drawn off the main thread.
     val file = withContext(Dispatchers.IO) {
-        val card = composeShareCardSvg(item.displaySvg, shareCardHeadnote(item), seal = true)
+        val card = composeShareCardSvg(item, cardSettings)
         val font = ensureShareCardFont(context)
         val rawPng = rasterizeShareCard(card, listOf(font.absolutePath)).toPngBytes()
         val png = WatermarkCore.applyPng(

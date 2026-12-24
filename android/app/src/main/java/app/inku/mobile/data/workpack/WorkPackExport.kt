@@ -2,13 +2,27 @@ package app.inku.mobile.data.workpack
 
 import androidx.room.withTransaction
 import app.inku.mobile.BuildConfig
+import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.db.SavedContextStorage
 import app.inku.mobile.data.model.canvasAspectForExport
 import app.inku.mobile.pipeline.SavedWorkException
 import app.inku.mobile.pipeline.AndroidWorkPipeline
 import app.inku.mobile.pipeline.NativePipelineBridge
+import java.io.Closeable
+import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+import java.util.UUID
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
+
+/** The size the reader takes, whole. */
+internal const val WORK_PACK_LIMIT = 256L * 1024 * 1024
+
+/** The kinds in the order a pack holds them; the header counts each, and the colophons this host has none of. */
+private val WORK_PACK_KINDS = listOf("history", "lineage_node", "lineage_edge", "annotation", "refinement")
 
 internal class WorkPackExport(private val database: InkuDatabase) {
     suspend fun one(id: String): ByteArray = many(listOf(id))
@@ -22,52 +36,79 @@ internal class WorkPackExport(private val database: InkuDatabase) {
         require(items.isNotEmpty()) { "Work is unavailable" }
         validateWorkPackExportCanvases(items.map { it.canvasAspect })
 
-        val historyLines = mutableListOf<ByteArray>()
-        val nodeLines = mutableListOf<ByteArray>()
-        val edgeLines = mutableListOf<ByteArray>()
-        val annotationLines = mutableListOf<ByteArray>()
-        val refinementLines = mutableListOf<ByteArray>()
+        val lines = WORK_PACK_KINDS.associateWith { mutableListOf<ByteArray>() }
+        val emit = { kind: String, line: ByteArray -> lines.getValue(kind).add(line); Unit }
         val seenNodes = linkedSetOf<String>()
+        items.forEach { work(it, seenNodes, emit) }
+        edges(seenNodes, emit)
 
-        for (item in items) {
-            val metadata = JSONObject(item.renderMetadataJson)
-            val node = item.lineageNodeId?.let { database.lineageDao().getNodeById(it) }
-            val history = workPackHistory(item, node)
-            historyLines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", history))))
-            if (node != null && seenNodes.add(node.id)) {
-                val record = JSONObject().put("id", node.id).put("history_id", node.historyId ?: JSONObject.NULL)
-                    .put("state", node.state).put("description_hash", node.descriptionHash ?: JSONObject.NULL)
-                    .put("render_hash", node.renderHash ?: JSONObject.NULL).put("at", node.at)
-                    .put("deleted_at", node.deletedAt ?: JSONObject.NULL).put("root_node_id", node.rootNodeId ?: JSONObject.NULL)
-                nodeLines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "lineage_node").put("record", record))))
-            }
-            database.workAnnotationDao().get(item.id)?.let { annotation ->
-                val record = JSONObject()
-                    .put("history_id", annotation.historyId)
-                    .put("note", annotation.note ?: JSONObject.NULL)
-                    .put("for_revision", if (annotation.forRevision) 1 else 0)
-                val line = WorkPackEncoder.encode(JSONObject().put("kind", "annotation").put("record", record))
-                if (line != null) annotationLines.add(line)
-            }
-            val link = database.sharedPipelineDao().getHistoryLink(AndroidWorkPipeline.OWNER_ID, item.id)
-            if (link != null && database.sharedPipelineDao().getAuthority(AndroidWorkPipeline.OWNER_ID, link.variationId) != null) {
-                val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
-                    .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", item.normalizedDdl)
-                val work = JSONObject().put("id", item.id).put("catalog_mode", item.catalogMode ?: JSONObject.NULL)
-                    .put("draw_route", item.drawRoute ?: JSONObject.NULL).put("ui_lang", metadata.opt("ui_lang") ?: JSONObject.NULL)
-                val reply = exportSavedRefinement(database.openHelper.readableDatabase, link, expected, work)
-                if (reply.optString("outcome") == "ok") {
-                    val line = WorkPackEncoder.encode(JSONObject().put("kind", "refinement").put("record", reply.getJSONObject("record")))
-                    if (line != null) refinementLines.add(line)
-                } else require(reply.optString("outcome") == "omit") { "Unable to export saved context" }
-            }
+        val output = java.io.ByteArrayOutputStream()
+        for (line in listOf(workPackHeader(lines.mapValues { it.value.size })) + lines.values.flatten()) {
+            require(output.size().toLong() + line.size + 1 <= WORK_PACK_LIMIT)
+            output.write(line); output.write('\n'.code)
         }
+        output.toByteArray()
+    }
 
-        if (seenNodes.size > 1) {
-            val candidateEdges = database.lineageDao().getEdgesByChildIds(seenNodes)
-            val seenEdges = linkedSetOf<String>()
-            candidateEdges.forEach { edge ->
-                if (edge.parentNodeId in seenNodes && edge.childNodeId in seenNodes && seenEdges.add(edge.id)) {
+    /**
+     * Every work outside the trash, one in memory at a time. The caller writes
+     * the spool out and closes it; null when there is no work. A work on paper
+     * this app does not know refuses the whole pack, as in [many].
+     */
+    suspend fun all(cacheDir: File): WorkPackSpool? = spoolWorkPack(cacheDir) { emit ->
+        database.withTransaction {
+            val seenNodes = linkedSetOf<String>()
+            for (id in database.phoneLibraryDao().listedWorkIds()) {
+                val item = database.historyDao().getById(id) ?: continue
+                validateWorkPackExportCanvases(listOf(item.canvasAspect))
+                work(item, seenNodes, emit)
+            }
+            edges(seenNodes, emit)
+        }
+    }
+
+    /** What the pack says of one work: itself, its node, its note and its saved context. */
+    private suspend fun work(item: HistoryItemEntity, seenNodes: MutableSet<String>, emit: (String, ByteArray) -> Unit) {
+        val metadata = JSONObject(item.renderMetadataJson)
+        val node = item.lineageNodeId?.let { database.lineageDao().getNodeById(it) }
+        val history = workPackHistory(item, node)
+        emit("history", requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", history))))
+        if (node != null && seenNodes.add(node.id)) {
+            val record = JSONObject().put("id", node.id).put("history_id", node.historyId ?: JSONObject.NULL)
+                .put("state", node.state).put("description_hash", node.descriptionHash ?: JSONObject.NULL)
+                .put("render_hash", node.renderHash ?: JSONObject.NULL).put("at", node.at)
+                .put("deleted_at", node.deletedAt ?: JSONObject.NULL).put("root_node_id", node.rootNodeId ?: JSONObject.NULL)
+            emit("lineage_node", requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "lineage_node").put("record", record))))
+        }
+        database.workAnnotationDao().get(item.id)?.let { annotation ->
+            val record = JSONObject()
+                .put("history_id", annotation.historyId)
+                .put("note", annotation.note ?: JSONObject.NULL)
+                .put("for_revision", if (annotation.forRevision) 1 else 0)
+            WorkPackEncoder.encode(JSONObject().put("kind", "annotation").put("record", record))?.let { emit("annotation", it) }
+        }
+        val link = database.sharedPipelineDao().getHistoryLink(AndroidWorkPipeline.OWNER_ID, item.id)
+        if (link != null && database.sharedPipelineDao().getAuthority(AndroidWorkPipeline.OWNER_ID, link.variationId) != null) {
+            val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
+                .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", item.normalizedDdl)
+            val work = JSONObject().put("id", item.id).put("catalog_mode", item.catalogMode ?: JSONObject.NULL)
+                .put("draw_route", item.drawRoute ?: JSONObject.NULL).put("ui_lang", metadata.opt("ui_lang") ?: JSONObject.NULL)
+            val reply = exportSavedRefinement(database.openHelper.readableDatabase, link, expected, work)
+            if (reply.optString("outcome") == "ok") {
+                WorkPackEncoder.encode(JSONObject().put("kind", "refinement").put("record", reply.getJSONObject("record")))
+                    ?.let { emit("refinement", it) }
+            } else require(reply.optString("outcome") == "omit") { "Unable to export saved context" }
+        }
+    }
+
+    /** The edges between the works of the pack. */
+    private suspend fun edges(nodes: Set<String>, emit: (String, ByteArray) -> Unit) {
+        if (nodes.size <= 1) return
+        val seenEdges = linkedSetOf<String>()
+        // Under SQLite's variable limit.
+        nodes.chunked(500).forEach { chunk ->
+            database.lineageDao().getEdgesByChildIds(chunk).forEach { edge ->
+                if (edge.parentNodeId in nodes && edge.childNodeId in nodes && seenEdges.add(edge.id)) {
                     val record = JSONObject()
                         .put("id", edge.id)
                         .put("parent_node_id", edge.parentNodeId)
@@ -75,28 +116,104 @@ internal class WorkPackExport(private val database: InkuDatabase) {
                         .put("derivation_kind", edge.derivationKind)
                         .put("metadata_json", edge.metadataJson)
                         .put("at", edge.at)
-                    edgeLines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "lineage_edge").put("record", record))))
+                    emit("lineage_edge", requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "lineage_edge").put("record", record))))
                 }
             }
         }
+    }
+}
 
-        val counts = JSONObject()
-            .put("history", historyLines.size)
-            .put("lineage_node", nodeLines.size)
-            .put("lineage_edge", edgeLines.size)
-            .put("annotation", annotationLines.size)
-            .put("colophon", 0)
-            .put("refinement", refinementLines.size)
-        val producer = JSONObject().put("host", "android").put("app_version", BuildConfig.VERSION_NAME)
-            .put("build", BuildConfig.BUILD_NUMBER).put("schema_version", InkuDatabase.SCHEMA_VERSION)
-        val header = requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "header").put("counts", counts)
-            .put("producer", producer).put("exported_at", System.currentTimeMillis())))
-        val output = java.io.ByteArrayOutputStream()
-        for (line in listOf(header) + historyLines + nodeLines + edgeLines + annotationLines + refinementLines) {
-            require(output.size().toLong() + line.size + 1 <= 256L * 1024 * 1024)
-            output.write(line); output.write('\n'.code)
+internal fun workPackHeader(counted: Map<String, Int>): ByteArray {
+    val counts = JSONObject()
+    WORK_PACK_KINDS.forEach { counts.put(it, counted[it] ?: 0) }
+    counts.put("colophon", 0)
+    val producer = JSONObject().put("host", "android").put("app_version", BuildConfig.VERSION_NAME)
+        .put("build", BuildConfig.BUILD_NUMBER).put("schema_version", InkuDatabase.SCHEMA_VERSION)
+    return requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "header").put("counts", counts)
+        .put("producer", producer).put("exported_at", System.currentTimeMillis())))
+}
+
+/** The works do not fit in one pack: nothing was written. */
+internal class WorkPackTooLarge : IOException("The works exceed the size of one work pack")
+
+/**
+ * A pack's lines in the cache until their number is known, which the first line
+ * says. [close] deletes them; it is safe to call again.
+ */
+internal class WorkPackSpool(cacheDir: File, private val limit: Long = WORK_PACK_LIMIT) : Closeable {
+    private val directory = File(cacheDir, "$SPOOL_PREFIX${UUID.randomUUID()}").also { check(it.mkdirs()) { "no room for the work pack" } }
+    private val counts = linkedMapOf<String, Int>()
+    private val files = WORK_PACK_KINDS.associateWith { File(directory, it) }
+    private val outputs = mutableMapOf<String, OutputStream>()
+    private var header = ByteArray(0)
+    private var size = 0L
+
+    val works: Int get() = counts["history"] ?: 0
+
+    fun add(kind: String, line: ByteArray) {
+        grow(line)
+        val output = outputs.getOrPut(kind) { files.getValue(kind).outputStream().buffered() }
+        output.write(line); output.write('\n'.code)
+        counts[kind] = (counts[kind] ?: 0) + 1
+    }
+
+    /** No line comes after this. */
+    fun finish() {
+        closeOutputs()
+        header = workPackHeader(counts).also(::grow)
+    }
+
+    /** [proceed] throws to stop between two pieces. */
+    fun writeTo(output: OutputStream, proceed: () -> Unit = {}) {
+        output.write(header); output.write('\n'.code)
+        val piece = ByteArray(64 * 1024)
+        files.values.filter(File::exists).forEach { file ->
+            file.inputStream().use { input ->
+                while (true) {
+                    proceed()
+                    val read = input.read(piece)
+                    if (read < 0) break
+                    output.write(piece, 0, read)
+                }
+            }
         }
-        output.toByteArray()
+    }
+
+    override fun close() {
+        try { closeOutputs() } finally { directory.deleteRecursively() }
+    }
+
+    private fun closeOutputs() {
+        val open = outputs.values.toList()
+        outputs.clear()
+        open.forEach(OutputStream::close)
+    }
+
+    private fun grow(line: ByteArray) {
+        size += line.size + 1
+        if (size > limit) throw WorkPackTooLarge()
+    }
+
+    companion object {
+        const val SPOOL_PREFIX = "inku-export-"
+    }
+}
+
+/** Null when [rows] gave no work. The lines are deleted unless they are returned. */
+internal suspend fun spoolWorkPack(cacheDir: File, limit: Long = WORK_PACK_LIMIT,
+    rows: suspend (emit: (String, ByteArray) -> Unit) -> Unit): WorkPackSpool? {
+    // Left by a process that died in the middle; one export runs at a time.
+    cacheDir.listFiles { file -> file.name.startsWith(WorkPackSpool.SPOOL_PREFIX) }?.forEach(File::deleteRecursively)
+    val spool = WorkPackSpool(cacheDir, limit)
+    var kept = false
+    try {
+        rows(spool::add)
+        spool.finish()
+        currentCoroutineContext().ensureActive()
+        kept = spool.works > 0
+        return spool.takeIf { kept }
+    } finally {
+        if (!kept) spool.close()
     }
 }
 

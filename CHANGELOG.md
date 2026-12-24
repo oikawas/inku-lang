@@ -10,7 +10,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - The iPhone screens have been redesigned. See [Using the iPhone app](manual/en/iphone-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
-  - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, and ▶ shows it again for a saved work.
+  - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the name and color bar of the color catalog once it is chosen. ▶ shows the drawing again for a saved work.
   - Instructions and the saijiki open on the full screen. Tap underlined words of a work to open their section of the instructions.
   - **Refine** lists every work that grew from the original. Long-press a picture to branch from it by changing the colors, touches, composition, words or model. Each work is saved as soon as it is drawn.
   - **Exhibit** fills the screen with the picture and plays its music. It replaces 3D and the Listen button.

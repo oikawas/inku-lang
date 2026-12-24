@@ -4,6 +4,16 @@ import InkuPersistence
 @testable import InkuUI
 
 @MainActor final class PhoneDrawStateTests: XCTestCase {
+    func testTheWaitNamesACatalogOnlyOnceTheModelHasChosenIt() {
+        let wait = PhoneDrawingWait(description: "sea", aspect: 1)
+        wait.material = .object(["catalog": .string("ukiyoe")])
+        XCTAssertNil(wait.chosenCatalogID, "a fixed catalog is no choice")
+        for action in ["select_description_catalog", "select_image_catalog"] {
+            wait.report = .object(["finished": .array([.object(["action": .string(action)])])])
+            XCTAssertEqual(wait.chosenCatalogID, "ukiyoe")
+        }
+    }
+
     func testWaitCountsChangedScores() {
         let wait = PhoneDrawingWait(description: "", aspect: 1)
         func view(_ score: String) -> PipelineView {

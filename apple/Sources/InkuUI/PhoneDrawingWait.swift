@@ -48,6 +48,14 @@ final class PhoneDrawingWait {
     private var projectionJSON: Data?
     var showsStop: Bool { DrawingStopAvailability.visible(running: running, projection: projectionJSON) }
 
+    /// Once the model has chosen the color catalog, its id.
+    var chosenCatalogID: String? {
+        let chose = (report["finished"].array ?? []).contains {
+            ["select_description_catalog", "select_image_catalog"].contains($0["action"].string)
+        }
+        return chose ? material["catalog"].string : nil
+    }
+
     init(description: String, aspect: Double) { self.description = description; photo = nil; self.aspect = aspect }
     init(photo: Photo, aspect: Double) { description = ""; self.photo = photo; self.aspect = aspect }
 

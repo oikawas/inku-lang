@@ -30,8 +30,9 @@ struct PhoneDrawingWaitView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var display: DisplaySettings { model.display }
-    private var catalog: ColorCatalogOption? {
-        model.catalogs.first { $0.id == wait.material["catalog"].string }
+    /// The catalog the model chose for this drawing; nil before that, and when the catalog was fixed beforehand.
+    private var chosenCatalog: ColorCatalogOption? {
+        wait.chosenCatalogID.flatMap { id in model.catalogs.first { $0.id == id } }
     }
     private var showsPicture: Bool { frame != nil || finished != nil || revealing }
     private func scene(_ story: PhoneDrawingStory) -> PhoneDrawingStory.Scene {
@@ -57,8 +58,12 @@ struct PhoneDrawingWaitView: View {
                     VStack(spacing: 0) {
                         PhoneStorySteps(story: story, scene: scene, display: display).contentShape(Rectangle())
                             .onTapGesture { if !revealing { controls.toggle() } }
+                        if let chosenCatalog {
+                            ColorCatalogBar(catalog: chosenCatalog).padding(.horizontal, 14).padding(.bottom, 10)
+                                .transition(.opacity)
+                        }
                         scroll
-                    }
+                    }.animation(showDrawingMotion && !reduceMotion ? .easeOut(duration: 0.25) : nil, value: wait.chosenCatalogID)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -148,7 +153,6 @@ struct PhoneDrawingWaitView: View {
             let language = display.preferences.language
             let details: [String?]
             switch action {
-            case "select_description_catalog", "select_image_catalog": details = [catalog?.name]
             case "generate_sketch": details = [material["sketch"].string]
             case "place_words": details = [display.webCopy("runStagePlacement", "置き手")]
             case "generate_normalized_ddl":

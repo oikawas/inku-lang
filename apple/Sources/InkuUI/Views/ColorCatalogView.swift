@@ -172,19 +172,41 @@ struct ColorCatalogView: View {
     }
 }
 
-private struct CatalogSwatchShape: View {
-    let swatch: ColorCatalogSwatch
-
-    private var color: Color {
-        let hex = swatch.code.dropFirst()
-        guard swatch.code.first == "#", hex.count == 6, let rgb = UInt32(hex, radix: 16) else { return .clear }
+private extension ColorCatalogSwatch {
+    var color: Color {
+        let hex = code.dropFirst()
+        guard code.first == "#", hex.count == 6, let rgb = UInt32(hex, radix: 16) else { return .clear }
         return Color(.sRGB, red: Double((rgb >> 16) & 255) / 255,
                      green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255, opacity: 1)
     }
+}
+
+/// A catalog's name over its colors in one bar, in the catalog's order.
+struct ColorCatalogBar: View {
+    let catalog: ColorCatalogOption
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(catalog.name).inkuFont(13).lineLimit(1)
+            HStack(spacing: 0) {
+                ForEach(Array(catalog.palette.enumerated()), id: \.offset) { _, swatch in swatch.color }
+            }
+            .frame(height: 14)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            // A black or white color at an end keeps its edge on the page.
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(.secondary.opacity(0.5)))
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct CatalogSwatchShape: View {
+    let swatch: ColorCatalogSwatch
 
     var body: some View {
         RoundedRectangle(cornerRadius: 4)
-            .fill(color)
+            .fill(swatch.color)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(.secondary.opacity(0.3)))
             .accessibilityHidden(true)
     }

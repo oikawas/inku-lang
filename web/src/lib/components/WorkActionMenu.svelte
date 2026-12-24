@@ -1,5 +1,5 @@
 <script module lang="ts">
-	export type WorkAction = 'layout' | 'color-catalog' | 'color-arrangement' | 'ground' | 'tool' | 'description' | 'instructions' | 'sketch-grain' | 'models' | 'composition-form';
+	export type WorkAction = 'grab' | 'layout' | 'color-catalog' | 'color-arrangement' | 'ground' | 'tool' | 'description' | 'instructions' | 'sketch-grain' | 'models' | 'composition-form';
 
 	let lastWorkActionTrigger: HTMLButtonElement | null = null;
 
@@ -40,6 +40,7 @@
 		'color-arrangement': 'label-color-scheme',
 		ground: 'menu-ground',
 		tool: 'menu-tool',
+		grab: 'btn-grab',
 		layout: 'btn-change-layout',
 		instructions: 'btn-ddl-editor',
 		description: 'tab-describe',
@@ -175,6 +176,7 @@
 			</div>
 			<div class="work-action-group" role="group" aria-label={t().workActionGroupForm}>
 				<div class="work-action-group-label" aria-hidden="true">{t().workActionGroupForm}</div>
+				<button type="button" role="menuitem" onclick={(event) => select('grab', event)}><InkuIcon name={ACTION_ICON['grab']} /><span class="work-action-label">{t().grabMoveThing}</span></button>
 				<button type="button" role="menuitem" onclick={(event) => select('layout', event)}><InkuIcon name={ACTION_ICON['layout']} /><span class="work-action-label">{t().canvasVaryComposition}</span></button>
 				{#if ddlToolsVisible?.() !== false}<button type="button" role="menuitem" onclick={(event) => select('instructions', event)}><InkuIcon name={ACTION_ICON['instructions']} /><span class="work-action-label">{t().workActionInstructions}</span></button>{/if}
 			</div>

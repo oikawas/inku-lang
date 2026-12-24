@@ -33,6 +33,8 @@
 	import WorkEditDialog from '$lib/components/WorkEditDialog.svelte';
 	import { KeptOverExpiry } from '$lib/features/session/kept-over-expiry.svelte';
 	import type { KeptWriting } from '$lib/features/work/state.svelte';
+	import { GrabSession } from '$lib/features/grab/session.svelte';
+	import { loadPicture } from '$lib/features/grab/picture';
 	import type { DdlEditorEdit } from '$lib/features/ddl-editor/ddl-draft';
 	import CanvasPanel from '$lib/components/CanvasPanel.svelte';
 	import { CanvasViewportState } from '$lib/features/canvas/viewport-state.svelte';
@@ -468,6 +470,7 @@
 	const lineageBrowsingState = new LineageBrowsingState();
 	const lineageState = new LineageQueryState(apiFetch, lineageBrowsingState);
 	const titleEdit = new WorkTitleEdit();
+	const grab = new GrabSession({ apiFetch, loadPicture, onSaved: (item) => showGrabbedWork(item) });
 	const keptWriting = new KeptOverExpiry<KeptPageWriting>();
 	const descriptionWindow: DescriptionWindow = { toKeep: null };
 	setContext(DESCRIPTION_WINDOW, descriptionWindow);
@@ -500,6 +503,7 @@
 		loadBatchSavedWork: (id) => loadBatchSavedWork(apiFetch, id),
 		workOnCanvas: () => canvasWork.shown,
 		titleWriting: () => titleEdit.writing,
+		movedWriting: () => grab.writing,
 		pushHistory,
 		watchStop: stopNotice.watch,
 		imageUploadNotice: {
@@ -1403,6 +1407,7 @@
 		ddlDialogInitial = '';
 		restoredDescription = null;
 		titleEdit.close();
+		grab.end();
 		ddlRangePreview = null;
 		userMenuOpen = false;
 		demo.resetForSignedOut();
@@ -1424,6 +1429,7 @@
 	type KeptPageWriting = {
 		writing: KeptWriting;
 		title: ReturnType<WorkTitleEdit['toKeep']>;
+		moved: ReturnType<GrabSession['toKeep']>;
 		editor: { edit: DdlEditorEdit; mode: 'new' | 'edit'; node: LineageNode | null; initial: string; placements: Placements } | null;
 		description: DescriptionEdit | null;
 	};
@@ -1436,7 +1442,7 @@
 		const written = writing.fields.length > 0 || !!edit || !!description;
 		// The choices for the next drawing come back too, but are not called writing.
 		keptWriting.keep(userId, !written && !writing.choices ? null : {
-			writing, description, title: titleEdit.toKeep(),
+			writing, description, title: titleEdit.toKeep(), moved: grab.toKeep(),
 			editor: edit && { edit, mode: ddlDialogMode, node: ddlDialogNode, initial: ddlDialogInitial, placements: dialogPlacements },
 		}, written);
 	}
@@ -1456,6 +1462,7 @@
 		}
 		work.putWritingBack(kept.writing, item !== null);
 		if (kept.title) titleEdit.putBack(kept.title);
+		if (item && kept.moved && kept.moved.workId === item.id) void grab.begin(kept.moved.workId, kept.moved.moves);
 		if (kept.editor) {
 			ddlDialogReturnFocus = null;
 			ddlDialogMode = editorItem ? kept.editor.mode : 'new';
@@ -1524,6 +1531,8 @@
 		// While a run draws over its picture, the run's end settles the canvas.
 		displayCurrentItem: (item) => {
 			if (work.runHoldsPicture) return;
+			// What was moved in the work went with it.
+			grab.end();
 			if (writingLostByShowing(item).length > 0) work.dropDisplayedWork();
 			else loadIterationItem(item);
 		},
@@ -1905,7 +1914,7 @@ async function drawLineageDescriptionEdit(node: LineageNode, text: string, signa
 	if (!sourceText || !node.history?.id) return true;
 	const parent = node.history, parentId = node.history.id;
 	// Ask before the words are carried into a child (contract § stage 4).
-	if (!(await work.confirmFallbackRefine(parent))) return false;
+	if (!(await work.confirmFallbackRefine(parent)) || !(await leaveMoved())) return false;
 	if (!(await work.selectHistoryAuthority(parentId, parent.pipeline_variation_id, signal))) return true;
 	// The edit dialog's stop aborts `signal`, which reaches only the request
 	// that starts the run; cancel the run as the DDL dialog does. Without this
@@ -1950,7 +1959,7 @@ async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signa
 	if (!node.history) return true;
 	const parent = node.history;
 	// Ask before the words are carried into a child (contract § stage 4).
-	if (!(await work.confirmFallbackRefine(parent))) return false;
+	if (!(await work.confirmFallbackRefine(parent)) || !(await leaveMoved())) return false;
 	const sourceText = parent.source_text ?? parent.input ?? '';
 	if (!trimBatchWhitespace(sourceText)) return true;
 	const rendered = await work.keepWriting(() => work.paintOne(sourceText, {
@@ -1987,7 +1996,7 @@ async function drawLineageDdlEdit(node: LineageNode, editedDdl: string, signal?:
 	if (!nextDdl || !node.history?.id) return true;
 	const parent = node.history, parentId = node.history.id;
 	// Ask before the words are carried into a child (contract § stage 4).
-	if (!(await work.confirmFallbackRefine(parent))) return false;
+	if (!(await work.confirmFallbackRefine(parent)) || !(await leaveMoved())) return false;
 	const sourceText = parent.source_text ?? parent.input ?? '';
 	// An edited DDL that declares another ratio than the work's paper (DDL 26).
 	const paperId = lineageCanvasAspectId(node);
@@ -2225,7 +2234,7 @@ const dialogCompletionWork: CompletionRangeWork | null = $derived.by(() => {
 	// Instructions left in the box after their work went to the trash.
 	const canWriteUnownedDdl = $derived(work.ddl !== null && !work.displayedHistoryItem && !work.result);
 const canEditCurrentDdl = $derived(canWriteUnownedDdl || (!!currentLineageNodeId && !!(work.displayedHistoryItem?.ddl ?? work.ddl)));
-	const rangeEditingLocked = $derived(demoRunning || work.loading || work.reloading || refinementSession.gridBusy);
+	const rangeEditingLocked = $derived(demoRunning || work.loading || work.reloading || refinementSession.gridBusy || grab.open);
 	function insertDdlWordFromDrawer(word: string): void {
 		if (!session.uiVisibility.ddl_tools || ddlDialogOpen || !canEditCurrentDdl || rangeEditingLocked) return;
 		ddlViewer?.insertWord(word);
@@ -2301,6 +2310,8 @@ $effect(() => {
 
 	function loadIterationItem(it: Iteration, options: { preserveAuthoring?: boolean } = {}) {
 		if (demoRunning) return;
+		// Opened over itself, a work shows as it is saved.
+		if (grab.phase !== 'saved') grab.end();
 		openedWorkController?.abort();
 		const signal = (openedWorkController = new AbortController()).signal;
 		const preserveLineageTab = outputTab === 'lineage';
@@ -2395,6 +2406,30 @@ $effect(() => {
 				run: () => resolve(true), cancelRun: () => resolve(false),
 			});
 		});
+	}
+
+	/** A drawing asked for in a window leaves the boxes alone, but takes the picture. */
+	function leaveMoved(): Promise<boolean> {
+		return askToLeave(work.unfinishedWriting.filter((field) => field === 'moved'), t().leaveWritingNewHeading, t().leaveWritingNewRun);
+	}
+
+	/** Out of moving things, back to the saved picture. */
+	async function leaveGrab(): Promise<boolean> {
+		if (!grab.writing.text) return true;
+		return new Promise((resolve) => {
+			requestConfirmation({
+				heading: t().grabLeaveHeading, message: t().grabLeaveMessage,
+				runLabel: t().grabLeaveRun, cancelLabel: t().grabLeaveStay, destructive: true,
+				run: () => resolve(true), cancelRun: () => resolve(false),
+			});
+		});
+	}
+
+	/** The work saved from the moved picture takes the canvas. What the author has unfinished in the boxes stays there. */
+	function showGrabbedWork(item: Iteration): void {
+		loadIterationItem(item, { preserveAuthoring: writingLostByShowing(item).length > 0 });
+		outputTab = 'canvas';
+		void canvasPanelHandle?.focusCurrentWork();
 	}
 
 	/** Reloading or closing the tab loses all of it, also what waits for its author
@@ -2507,6 +2542,8 @@ $effect(() => {
 		// A field that undoes its own edit on Escape (the Library's page number).
 		if (e.key === 'Escape' && e.target instanceof Element && e.target.closest('[data-escape-undoes-edit]')) return;
 		if (e.key === 'Escape') {
+			// One press closes one thing: moving things of the picture goes on.
+			if (grab.open && (saijikiOpen || userMenuOpen || session.profileOpen || settings.opened || catalogOpen || historyManager.open)) e.preventDefault();
 			saijikiOpen = false;
 			userMenuOpen = false;
 			if (session.profileOpen) session.closeProfile();
@@ -2830,6 +2867,19 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		void canvasHistoryId;
 		untrack(() => history.markDisplayed());
 	});
+	/** Why the things of the picture on the canvas cannot be moved now. */
+	const grabBlockedReason = $derived(
+		demoRunning || work.loading || work.reloading || refinementSession.gridBusy || batch.running || batch.resuming || work.imageFolder.running ? t().grabBlockedDrawing
+			: !work.result || !canvasHistoryId || unsavedRefinementPreview ? t().grabBlockedUnsaved
+			: statusHistoryItem?.trashed ? t().grabBlockedTrashed
+			// A work opened from the lineage does not say whose it is; the listing does.
+			: statusHistoryItem?.shared ?? historyItems.some((item) => item.id === canvasHistoryId && item.shared) ? t().grabBlockedShared
+			: null
+	);
+	$effect(() => {
+		const workId = grabBlockedReason === null ? canvasHistoryId : null;
+		untrack(() => grab.follow(workId));
+	});
 	// A newly saved result can be on the canvas before it appears in the
 	// history strip, and never does under a filter or on an older page. The
 	// strip and the other readers read the result itself then; the star and
@@ -2884,6 +2934,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		if (demoRunning || item.trashed) return;
 		// Refining keeps the authoring boxes as they are.
 		if (destination !== 'refine' && !(await leaveWriting(item))) return;
+		if (destination === 'refine' && !(await leaveMoved())) return;
 		loadIterationItem(item, { preserveAuthoring: destination === 'refine' });
 		outputTab = destination === 'lineage' ? 'lineage' : 'canvas';
 		historyManager.open = false;
@@ -3415,6 +3466,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 							activeThing={thingLinks.active}
 							onPointThing={(thing) => thingLinks.point(thing)}
 							onRevealThing={revealThing}
+							busy={grab.open}
 						/>
 					{/if}
 
@@ -3574,6 +3626,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				{thingFrame}
 				onPointCanvas={thingLinks.hasBoxes ? (point) => (point ? thingLinks.pointAt(point.x, point.y) : thingLinks.point(null)) : null}
 				captionQuote={pointedThing?.quote ?? null}
+				{grab}
+				{grabBlockedReason}
+				onLeaveGrab={leaveGrab}
 				{unsavedRefinementPreview}
 				allowEmptyOutputTabs={work.showingDemo}
 				{currentRenderedAt}
@@ -4393,6 +4448,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	.ui-hide-work-tools :global(.canvas-star-btn),
 	.ui-hide-work-tools :global(.canvas-revision-btn),
 	.ui-hide-work-tools :global(.canvas-share-btn),
+	.ui-hide-work-tools :global(.canvas-grab-btn),
 	.ui-hide-work-tools :global(.canvas-replay-btn),
 	.ui-hide-work-tools :global(.canvas-saijiki-btn),
 	/* Listen (Onpu) is a work tool: a simple UI does not show it. */

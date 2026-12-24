@@ -56,8 +56,10 @@ test('step 3: "Change the layout" shows the places when a chunk can move, else t
 	assert.match(shell, /<RefinementPlaceView/);
 	assert.match(shell, /<RefinementAdjustView/);
 	// A place it cannot take still says why when pointed at: not disabled, aria-disabled.
-	assert.match(view, /aria-disabled=\{!pressable\(place\.id\)\}/);
-	assert.doesNotMatch(view, /\sdisabled=\{!pressable/);
+	const pads = read('./PlacePads.svelte');
+	assert.match(view, /<PlacePads [^>]*\{pressable\} /);
+	assert.match(pads, /aria-disabled=\{!pressable\(place\.id\)\}/);
+	assert.doesNotMatch(view + pads, /\sdisabled=\{!pressable/);
 	assert.match(view, /class="keeps"/);
 	// A work with free lines says they may be drawn again (the author's choice after the measure).
 	assert.match(view, /target\.freeLines \? t\(\)\.placeKeepsFreeLines : t\(\)\.placeKeeps/);

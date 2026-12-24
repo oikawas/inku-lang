@@ -81,6 +81,8 @@ export type WorkStateDeps = {
 	workOnCanvas: () => Iteration | null;
 	/** The work title being typed, which outlives a change of the picture. */
 	titleWriting?: () => WritingBox;
+	/** What was moved in the picture and is not kept. */
+	movedWriting?: () => WritingBox;
 	pushHistory: (item: Iteration, options?: SaveHistoryOptions) => Promise<Iteration | null>;
 	/** Follows a stop the author pressed, to say when it did not reach the Server. */
 	watchStop?: (stop: Promise<unknown>) => void;
@@ -292,6 +294,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			picture: { text: imageFile && !imageDrawn ? imageFile.name : null, settled: null, drawing: imageRunActive },
 			folder: { text: imageFolder.pending.length > 0 ? imageFolder.folderName || '/' : null, settled: null, drawing: imageFolder.running },
 			title: deps.titleWriting?.(),
+			moved: deps.movedWriting?.(),
 		};
 		if (sent) for (const box of Object.values(boxes)) if (box) box.drawing = false;
 		return unfinishedWriting(boxes);
@@ -642,13 +645,13 @@ export function createWorkState(deps: WorkStateDeps) {
 
 	function requestSubmitImage(): void {
 		if (!instructionsWouldGo() || loading || reloading) {
-			afterImageUploadNotice(() => { void submitImage(); });
+			afterImageUploadNotice(() => { void submitImage(); }, movesLostByDrawing());
 			return;
 		}
 		// One question for one press: the upload warning, if it is due, is part of it.
 		const notice = deps.imageUploadNotice?.due() ? deps.imageUploadNotice : null;
 		confirmDdlOverwrite(() => { notice?.acknowledge(); void submitImage(); }, () => { void replay(); },
-			notice ? { heading: t().imageUploadNoticeHeading, before: [t().imageUploadNoticeMessage] } : {});
+			{ ...(notice ? { heading: t().imageUploadNoticeHeading, before: [t().imageUploadNoticeMessage] } : {}), after: movesLostWords() });
 	}
 
 	/** Asks before a run replaces the edited instructions, with the way to draw from them instead. */
@@ -662,6 +665,13 @@ export function createWorkState(deps: WorkStateDeps) {
 			secondaryLabel: t().ddlPaintButton,
 			secondaryRun: drawThem,
 		});
+	}
+
+	/** What drawing one work puts out of the picture, and its words for a question that is asked anyway. */
+	const movesLostByDrawing = (): WritingField[] => writingLostByRun(currentUnfinishedWriting(), 'draw');
+	function movesLostWords(): string[] {
+		const lost = movesLostByDrawing();
+		return lost.length ? [leaveWritingMessage(lost, t())] : [];
 	}
 
 	/** Edited, or sent and not saved: drawing from the description or the picture replaces them. */
@@ -1248,10 +1258,10 @@ export function createWorkState(deps: WorkStateDeps) {
 		}
 		if (inputMode === 'single' && instructionsWouldGo() && !loading && !reloading) {
 			const fallback = fallbackQuestion();
-			confirmDdlOverwrite(() => { fallback?.accept(); void submit(); }, () => { fallback?.accept(); void replay(); }, { after: fallback?.text });
+			confirmDdlOverwrite(() => { fallback?.accept(); void submit(); }, () => { fallback?.accept(); void replay(); }, { after: [...movesLostWords(), ...(fallback?.text ?? [])] });
 			return;
 		}
-		void submit();
+		startRun('draw', () => { void submit(); });
 	}
 
 	/**

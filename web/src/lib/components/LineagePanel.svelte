@@ -43,6 +43,8 @@
 		onOpenNode: (node: LineageNode) => void | Promise<unknown>;
 		/** False when the author chose to stay with unsaved writing. */
 		onOpenNodeInCanvas: (node: LineageNode) => Promise<boolean>;
+		/** Opens the node's work in the canvas, ready for its things to be moved. */
+		onMoveThings: (node: LineageNode) => Promise<boolean>;
 		onToggleStar: (node: LineageNode, event?: Event) => void | Promise<void>;
 		onToggleForRevision: (node: LineageNode, event?: Event) => void | Promise<void>;
 		onOpenRefinement: (node: LineageNode, view: RefinementView) => void | Promise<void>;
@@ -100,7 +102,7 @@
 	}
 
 	type ArrowPath = { id: string; path: string; tombstone: boolean };
-	let { graph, loading, focusRequest = 0, error, isJapanese, onOpenNode, onOpenNodeInCanvas, onToggleStar, onToggleForRevision, onOpenRefinement, onDrawDescription, onOpenDdlEditor, onDrawSketchGrain, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, runTokensIn, runTokensOut, runAttempt = null, runProgress = null, onSaveOkugakiModel, onSaveNote, onAskTrash, onRequestConfirmation, onDetach, onLoadOverview, onLoadBranch, visionModel, okugakiModel, visionProviderGroups, animationExportSettings, pngTemplates = [], onDownloadSavedWorkSVG, onDownloadSavedWorkPNG, onDownloadSavedWorkCard, onDownloadSavedWorkDdl, onDownloadSavedWorkAnimation, onDownloadSavedWorkContactSheet, onValidateSavedWorkExport, browsingState }: Props = $props();
+	let { graph, loading, focusRequest = 0, error, isJapanese, onOpenNode, onOpenNodeInCanvas, onMoveThings, onToggleStar, onToggleForRevision, onOpenRefinement, onDrawDescription, onOpenDdlEditor, onDrawSketchGrain, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, runTokensIn, runTokensOut, runAttempt = null, runProgress = null, onSaveOkugakiModel, onSaveNote, onAskTrash, onRequestConfirmation, onDetach, onLoadOverview, onLoadBranch, visionModel, okugakiModel, visionProviderGroups, animationExportSettings, pngTemplates = [], onDownloadSavedWorkSVG, onDownloadSavedWorkPNG, onDownloadSavedWorkCard, onDownloadSavedWorkDdl, onDownloadSavedWorkAnimation, onDownloadSavedWorkContactSheet, onValidateSavedWorkExport, browsingState }: Props = $props();
 
 	let handledFocusRequest = 0;
 	$effect(() => {
@@ -455,6 +457,7 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 
 	async function runWorkAction(action: WorkAction, node: LineageNode): Promise<void> {
 		switch (action) {
+			case 'grab': if (await onMoveThings(node)) browsingState.overviewOpen = false; break;
 			case 'layout': await onOpenRefinement(node, 'layout'); break;
 			case 'color-catalog': await onOpenRefinement(node, 'color'); break;
 			case 'color-arrangement': await onOpenRefinement(node, 'color-arrangement'); break;

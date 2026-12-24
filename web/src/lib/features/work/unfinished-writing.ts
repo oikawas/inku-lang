@@ -9,9 +9,10 @@ import type { LangPack } from '../../i18n/types.ts';
 
 /** `batch` is the batch tab's text; `picture` and `folder` are a chosen picture
  *  and a picked folder that have not been drawn yet. `title` is the title being
- *  typed for a work: no step inside the page loses it, only leaving the page does. */
-export type WritingField = 'description' | 'instructions' | 'sourceNote' | 'batch' | 'picture' | 'folder' | 'title';
-const WRITING_FIELDS = ['description', 'instructions', 'sourceNote', 'batch', 'picture', 'folder', 'title'] as const;
+ *  typed for a work: no step inside the page loses it, only leaving the page does.
+ *  `moved` is what was moved in the picture and is not kept: it goes with the picture. */
+export type WritingField = 'description' | 'instructions' | 'sourceNote' | 'batch' | 'picture' | 'folder' | 'title' | 'moved';
+const WRITING_FIELDS = ['description', 'instructions', 'sourceNote', 'batch', 'picture', 'folder', 'title', 'moved'] as const;
 
 /** One box: its text, and the text the page put there (or saved) last. */
 export type WritingBox = {
@@ -33,6 +34,7 @@ export function leaveWritingMessage(lost: readonly WritingField[], labels: LangP
 	return [
 		...(written.length ? [labels.leaveWritingMessage(written)] : []),
 		...(undrawn.length ? [labels.leaveWritingUndrawn(undrawn)] : []),
+		...(lost.includes('moved') ? [labels.grabLeaveMessage] : []),
 	].join('\n');
 }
 
@@ -57,7 +59,7 @@ export function unfinishedWriting(boxes: Partial<Record<WritingField, WritingBox
  *  work is not known yet (another page of the listing), it may. */
 export function writingLostByOpening(writing: readonly WritingField[], opening: { imageWork: boolean | null; batch: boolean }): WritingField[] {
 	const pictureTab = !opening.batch && opening.imageWork !== false;
-	return writing.filter((field) => field === 'description' || field === 'instructions'
+	return writing.filter((field) => field === 'description' || field === 'instructions' || field === 'moved'
 		|| (pictureTab && (field === 'sourceNote' || field === 'picture')));
 }
 
@@ -66,14 +68,16 @@ export function writingLostByNew(writing: readonly WritingField[], tab: 'single'
 	const emptied: Record<typeof tab, readonly WritingField[]> = {
 		single: ['description'], batch: ['batch'], folder: ['folder'], image: ['sourceNote', 'picture'],
 	};
-	return writing.filter((field) => field === 'instructions' || emptied[tab].includes(field));
+	return writing.filter((field) => field === 'instructions' || field === 'moved' || emptied[tab].includes(field));
 }
 
 /** What a run the author starts replaces when its results are shown. The boxes a
- *  run is drawn from are not lost: they become the work. */
-export type StartedRun = 'demo' | 'batch' | 'batch-again' | 'folder' | 'fork' | 'new-instructions';
+ *  run is drawn from are not lost: they become the work. `draw` is the drawing of
+ *  one work from the boxes; it replaces only the picture. */
+export type StartedRun = 'draw' | 'demo' | 'batch' | 'batch-again' | 'folder' | 'fork' | 'new-instructions';
 export function writingLostByRun(writing: readonly WritingField[], run: StartedRun): WritingField[] {
-	return writing.filter((field) => field === 'instructions'
+	return writing.filter((field) => field === 'moved'
+		|| (run !== 'draw' && field === 'instructions')
 		|| (run === 'batch-again' && field === 'batch')
 		|| (run === 'new-instructions' && field === 'description'));
 }

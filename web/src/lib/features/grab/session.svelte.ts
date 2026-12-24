@@ -41,6 +41,8 @@ const HOVER_REST = 120;
 const GO_BACK = 200;
 const SAVE_WAITS = [500, 1500];
 const SHOWN_AT_LATEST = 8000;
+/** As many moves as one work takes (the Server's limit). */
+export const MOST_MOVES = 32;
 
 /**
  * Holding things of the saved picture and moving them, until the picture is
@@ -70,13 +72,18 @@ export class GrabSession {
 	settling = $state(false);
 	/** The list of things and places is open. */
 	listOpen = $state(false);
+	/** The thing chosen in it. */
+	chosen = $state.raw<GrabUnit | null>(null);
 
 	private epoch = 0;
 	private savedId: string | null = null;
 	private entered: readonly GrabUnit[] = [];
 	private press: Press | null = null;
 	private hit: { at: GrabPoint; reach: number; unit: GrabUnit | null } | null = null;
+	/** Where things are asked for: one question at a time, and only the last of those that wait for it. */
 	private asking: AbortController | null = null;
+	private waiting: { at: GrabPoint; reach: number; tell: (unit: GrabUnit | null | undefined) => void; fail: (cause: unknown) => void } | null = null;
+	private resting: object | null = null;
 	private drawing: AbortController | null = null;
 	private rest: (() => void) | null = null;
 	private back: (() => void) | null = null;
@@ -132,13 +139,15 @@ export class GrabSession {
 		this.drawing?.abort();
 		this.rest?.();
 		this.back?.();
+		this.waiting?.tell(undefined);
+		this.waiting = this.resting = null;
 		this.asking = this.drawing = this.rest = this.back = null;
 		this.press = null;
 		this.hit = null;
 		this.saveKey = null;
 		this.savedId = this.workId = null;
 		this.moves = this.units = this.entered = [];
-		this.held = this.pointed = this.notice = this.result = null;
+		this.held = this.pointed = this.chosen = this.notice = this.result = null;
 		this.total = STILL;
 		this.dragging = this.settling = this.listOpen = this.goingBack = false;
 		this.dropLayers();
@@ -168,10 +177,12 @@ export class GrabSession {
 		if (this.press) return;
 		this.rest?.();
 		this.rest = null;
-		if (!at) { this.asking?.abort(); this.pointed = null; this.hit = null; return; }
-		if (!this.ready || this.fresh(at)) return;
+		const resting = this.resting = {};
+		if (!at) { this.pointed = null; return; }
+		if (!this.ready) return;
+		if (this.fresh(at)) { this.pointed = this.hit!.unit; return; }
 		this.rest = this.deps.after(HOVER_REST, () => {
-			if (this.ready) void this.pick(at, reach).then((unit) => { if (unit !== undefined && !this.press) this.pointed = unit; }, () => {});
+			if (this.ready) void this.pick(at, reach).then((unit) => { if (unit !== undefined && this.ready && this.resting === resting) this.pointed = unit; }, () => {});
 		});
 	}
 
@@ -183,7 +194,10 @@ export class GrabSession {
 		const press: Press = this.press = { way: STILL, start: null, before: null, lifted: 'no', onNothing };
 		this.notice = this.result = null;
 		if (this.fresh(at)) this.take(press, this.hit!.unit);
-		else void this.pick(at, reach).then((unit) => { if (unit !== undefined) this.take(press, unit); }, (cause) => {
+		else void this.pick(at, reach).then((unit) => {
+			if (unit !== undefined) this.take(press, unit);
+			else if (this.press === press) this.press = null;
+		}, (cause) => {
 			if (this.press !== press) return;
 			this.press = null;
 			this.notice = this.said(cause);
@@ -206,6 +220,13 @@ export class GrabSession {
 		if (press.start) this.settlePress(press);
 	}
 
+	/** The way out of a pull, by the keyboard: true when there was one. */
+	cancelPull(): boolean {
+		const pulling = !!this.press;
+		this.lift(true);
+		return pulling;
+	}
+
 	private take(press: Press, unit: GrabUnit | null): void {
 		if (this.press !== press) return;
 		if (!unit?.alone) {
@@ -215,8 +236,9 @@ export class GrabSession {
 			return;
 		}
 		if (press.lifted === 'cancelled') { this.press = null; return; }
-		press.before = { held: this.held, total: this.total };
 		const held = heldAfter(this.held, unit, this.moves);
+		if (this.isFull(held)) { this.press = null; return; }
+		press.before = { held: this.held, total: this.total };
 		if (held !== this.held) this.total = STILL;
 		this.held = held;
 		this.pointed = null;
@@ -224,6 +246,13 @@ export class GrabSession {
 		this.pull();
 		if (press.lifted === 'dropped') this.settlePress(press);
 		else { this.dragging = true; void this.split(press, held); }
+	}
+
+	/** Another thing would be one move more than a work takes. The same thing's go on being one. */
+	private isFull(next: GrabHeld): boolean {
+		if (next === this.held || this.moves.length < MOST_MOVES) return false;
+		this.notice = { kind: 'full' };
+		return true;
 	}
 
 	private pull(): void {
@@ -287,21 +316,34 @@ export class GrabSession {
 	}
 
 	/** The thing under a point, by the shape of its marks; undefined when nothing asks any more. */
-	private async pick(at: GrabPoint, reach: number): Promise<GrabUnit | null | undefined> {
-		this.asking?.abort();
-		const controller = this.asking = new AbortController();
-		const moves = this.moves;
-		try {
-			const answer = await this.ask({ moves, point: at, reach }, controller.signal);
-			if (controller.signal.aborted || moves !== this.moves) return undefined;
-			this.units = answer.units;
-			const unit = answer.units.find((entry) => entry.id === answer.picked && entry.alone) ?? null;
-			this.hit = { at, reach, unit };
-			return unit;
-		} catch (cause) {
-			if (controller.signal.aborted) return undefined;
-			throw cause;
+	private pick(at: GrabPoint, reach: number): Promise<GrabUnit | null | undefined> {
+		return new Promise((tell, fail) => {
+			this.waiting?.tell(undefined);
+			this.waiting = { at, reach, tell, fail };
+			if (!this.asking) void this.askWhere();
+		});
+	}
+
+	/** An answer nobody waits for costs the Server as much, so the next question waits for it. */
+	private async askWhere(): Promise<void> {
+		const epoch = this.epoch;
+		while (this.waiting && epoch === this.epoch) {
+			const { at, reach, tell, fail } = this.waiting, moves = this.moves;
+			this.waiting = null;
+			if (this.fresh(at)) { tell(this.hit!.unit); continue; }
+			const controller = this.asking = new AbortController();
+			try {
+				const answer = await this.ask({ moves, point: at, reach }, controller.signal);
+				if (epoch !== this.epoch || moves !== this.moves) { tell(undefined); continue; }
+				this.units = answer.units;
+				this.hit = { at, reach, unit: answer.units.find((unit) => unit.id === answer.picked && unit.alone) ?? null };
+				tell(this.hit.unit);
+			} catch (cause) {
+				if (epoch === this.epoch) fail(cause);
+				else tell(undefined);
+			}
 		}
+		if (epoch === this.epoch) this.asking = null;
 	}
 
 	// ── The band and the list ───────────────────────────────
@@ -323,6 +365,7 @@ export class GrabSession {
 		this.arrive();
 		this.notice = this.result = null;
 		const next = heldAfter(this.held, unit, this.moves);
+		if (this.isFull(next)) return;
 		void this.settle(next, at, { held: this.held, total: this.total }, at);
 	}
 
@@ -416,6 +459,7 @@ export class GrabSession {
 
 	private adopt(answer: Pick<GrabAnswer, 'moves' | 'units'>, whole: GrabPicture | null): void {
 		this.moves = answer.moves;
+		this.hit = null;
 		this.units = answer.units;
 		if (!answer.moves.length) this.entered = answer.units;
 		this.show(whole);

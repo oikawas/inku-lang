@@ -25,6 +25,8 @@
 		onChangeForm: () => void | Promise<void>;
 		/** Opens "Change the layout", which moves one thing to a place (step 3); it keeps the DDL, so a held work may use it. */
 		onChangeLayout?: () => void | Promise<void>;
+		/** Something else is being done to the picture. */
+		busy?: boolean;
 		/** The thing pointed at anywhere on the page, and the reports of this list (step 1c). */
 		activeThing?: number | null;
 		onPointThing?: (thing: number | null) => void;
@@ -32,7 +34,7 @@
 		onRevealThing?: (thing: number) => void;
 	};
 
-	let { work, description, isJapanese, offersDescriptionActions, descriptionLocked, onChangeForm, onChangeLayout,
+	let { work, description, isJapanese, offersDescriptionActions, descriptionLocked, onChangeForm, onChangeLayout, busy = false,
 		activeThing = null, onPointThing = () => {}, onRevealThing = () => {} }: Props = $props();
 
 	const view = $derived(shownRecordOf(work));
@@ -86,12 +88,12 @@
 				{#if offersDescriptionActions || onChangeLayout}
 					<div class="comp-actions">
 						{#if offersDescriptionActions}
-							<button class="ghost-btn has-icon" type="button" aria-disabled={descriptionLocked} class:held={descriptionLocked}
+							<button class="ghost-btn has-icon" type="button" disabled={busy} aria-disabled={descriptionLocked} class:held={descriptionLocked}
 								title={descriptionLocked ? t().descriptionLockedReason : undefined}
 								onclick={() => { if (!descriptionLocked) void onChangeForm(); }}><InkuIcon name="btn-change-comp" />{t().workActionComposition}</button>
 						{/if}
 						{#if onChangeLayout}
-							<button class="ghost-btn has-icon" type="button" onclick={() => void onChangeLayout()}><InkuIcon name="btn-change-layout" />{t().canvasVaryComposition}</button>
+							<button class="ghost-btn has-icon" type="button" disabled={busy} onclick={() => void onChangeLayout()}><InkuIcon name="btn-change-layout" />{t().canvasVaryComposition}</button>
 						{/if}
 					</div>
 				{/if}

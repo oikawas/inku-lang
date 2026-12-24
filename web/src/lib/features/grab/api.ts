@@ -4,7 +4,7 @@ import type { GrabMove, GrabPoint, GrabUnit } from './moves.ts';
 
 /** What the band says when something does not go through. `failed` carries what the other screens say in words. */
 export type GrabNotice =
-	| { kind: 'nothingHere' | 'nothingToMove' | 'fitted' | 'unrecorded' | 'cannotPlace' | 'alreadyThere' | 'busy' }
+	| { kind: 'nothingHere' | 'nothingToMove' | 'fitted' | 'unrecorded' | 'cannotPlace' | 'alreadyThere' | 'full' | 'busy' }
 	| { kind: 'failed'; detail: unknown; status: number };
 
 export class GrabRefused extends Error {
@@ -35,6 +35,8 @@ export type GrabQuestion = {
 };
 
 const PLACED = new Set(['no_numeric_place', 'undrawable', 'unknown_place']);
+/** What the drawing of a saved work is refused with by name, when it does not come as a refused move. */
+const UNREADABLE = new Set(['unknown_color_catalog', 'unknown_canvas_format', 'linked_history_context_unavailable', 'binding_unavailable', 'old_score', 'no_ddl', 'no_seed', 'trashed']);
 
 /** The reason in the page's own words. The Server's sentence is for its records. */
 export function noticeOf(status: number, detail: unknown): GrabNotice {
@@ -45,6 +47,7 @@ export function noticeOf(status: number, detail: unknown): GrabNotice {
 		return { kind: PLACED.has(String(reason)) ? 'cannotPlace' : 'unrecorded' };
 	}
 	if (code === 'render_capacity_full') return { kind: 'busy' };
+	if (UNREADABLE.has(String(code))) return { kind: 'unrecorded' };
 	// Another's work, or one deleted elsewhere, and a question this page put wrongly.
 	if (status === 404 || (status === 422 && typeof code !== 'string')) return { kind: 'unrecorded' };
 	return { kind: 'failed', detail, status };

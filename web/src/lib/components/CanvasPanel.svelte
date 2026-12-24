@@ -26,6 +26,9 @@
 	import { ClipboardCopyRefused } from '$lib/clipboardExport';
 	import CanvasPresentationOverlay from '$lib/features/canvas/CanvasPresentationOverlay.svelte';
 	import CanvasRefinementWorkspace from '$lib/features/canvas/CanvasRefinementWorkspace.svelte';
+	import GrabBand from '$lib/features/grab/GrabBand.svelte';
+	import GrabLayer from '$lib/features/grab/GrabLayer.svelte';
+	import type { GrabSession } from '$lib/features/grab/session.svelte';
 	import type { LineageGraph, LineageNode } from '$lib/features/history/types';
 	import type { HistoryMutations } from '$lib/features/history/mutations';
 	import { normalizeSketchState, sketchModeOf, sketchStateNote, sketchStateShort, type SketchMode } from '$lib/sketch';
@@ -73,6 +76,10 @@
 		thingFrame?: ThingFrame | null;
 		onPointCanvas?: ((point: { x: number; y: number } | null) => void) | null;
 		captionQuote?: string | null;
+		/** Moving the things of the picture, why it cannot be done now, and the question before the moves are thrown away. */
+		grab: GrabSession;
+		grabBlockedReason: string | null;
+		onLeaveGrab: () => Promise<boolean>;
 		unsavedRefinementPreview: boolean;
 		allowEmptyOutputTabs: boolean;
 		currentRenderedAt: string | null;
@@ -229,6 +236,9 @@
 		thingFrame = null,
 		onPointCanvas = null,
 		captionQuote = null,
+		grab,
+		grabBlockedReason,
+		onLeaveGrab,
 		unsavedRefinementPreview = false,
 		allowEmptyOutputTabs,
 		currentRenderedAt,
@@ -505,6 +515,34 @@
 	}
 
 	let canvasAreaEl: HTMLDivElement | null = null;
+	let grabBand = $state<ReturnType<typeof GrabBand> | null>(null);
+
+	/** Things of the work on the canvas can be moved from here on. */
+	async function startGrab(): Promise<void> {
+		if (grab.open || grabBlockedReason || !currentHistoryId) return;
+		outputTab = 'canvas';
+		void grab.begin(currentHistoryId);
+		await tick();
+		grabBand?.focus();
+	}
+
+	/** Back to the saved picture, once the author let go of the moves. */
+	async function quitGrab(): Promise<void> {
+		if (grab.phase === 'saving' || grab.phase === 'saved' || !(await onLeaveGrab())) return;
+		grab.end();
+		await tick();
+		const button = canvasAreaEl?.querySelector<HTMLButtonElement>('.canvas-grab-btn');
+		if (button?.offsetParent) button.focus();
+		else await focusCurrentWork();
+	}
+
+	/** From a card of the lineage: its work comes to the canvas first. */
+	async function grabLineageNode(node: LineageNode): Promise<boolean> {
+		if (!(await onOpenLineageNodeInCanvas(node))) return false;
+		await tick();
+		await startGrab();
+		return true;
+	}
 
 	export async function focusCurrentWork(): Promise<void> {
 		await tick();
@@ -512,7 +550,7 @@
 	}
 
 	export async function openDirectActionMenu(): Promise<void> {
-		if (interactionLocked || generationLocked) return;
+		if (interactionLocked || generationLocked || grab.open) return;
 		const historyId = currentHistoryId;
 		if (!historyId) return;
 		const node = await onResolveCurrentLineageNode();
@@ -523,7 +561,7 @@
 
 	/** Open one of the work menu's actions on the work on screen, as the menu would (the left panel's composition section, 2026-11-13). */
 	export async function runCurrentWorkAction(action: WorkAction): Promise<void> {
-		if (interactionLocked || generationLocked) return;
+		if (interactionLocked || generationLocked || grab.open) return;
 		const historyId = currentHistoryId;
 		if (!historyId) return;
 		const node = await onResolveCurrentLineageNode();
@@ -563,6 +601,7 @@
 
 	async function runDirectWorkAction(action: WorkAction, node: LineageNode): Promise<void> {
 		switch (action) {
+			case 'grab': await startGrab(); break;
 			case 'layout': startDirectRefinement(node, 'layout'); break;
 			case 'color-catalog': startDirectRefinement(node, 'color'); break;
 			case 'color-arrangement': startDirectRefinement(node, 'color-arrangement'); break;
@@ -734,6 +773,13 @@
 		if (refineModalOpen) requestCloseRefineModal();
 		else if (generationInfoOpen) closeGenerationInfo();
 		else if (presentationMode) closePresentationMode();
+		else if (outputTab === 'canvas' && grab.open) {
+			// The page closed something of its own with this press.
+			if (event.defaultPrevented || (event.target instanceof Element && event.target.closest('dialog[open]'))) return;
+			if (grab.cancelPull()) return;
+			if (grab.listOpen) grabBand?.closeList();
+			else void quitGrab();
+		}
 		else if (outputTab === 'lineage') lineagePanel?.closeOverviewOnEscape(event);
 	}}
 	onpointerdowncapture={(event) => {
@@ -853,8 +899,8 @@
 					{isJapanese}
 					variant="header"
 					open={directActionMenuOpen}
-					available={!interactionLocked && !generationLocked}
-					unavailableReason={t().workActionGenerationLocked}
+					available={!interactionLocked && !generationLocked && !grab.open}
+					unavailableReason={grab.open ? t().grabBlocksRefine : t().workActionGenerationLocked}
 					onRequestOpen={openDirectActionMenu}
 					onOpenChange={(open) => (directActionMenuOpen = open)}
 					onAction={runDirectWorkAction}
@@ -866,6 +912,9 @@
 	{/snippet}
 	{#snippet listenControl()}
 		<ListenButton workId={listenWorkId} blockedReason={listenBlockedReason} {developerMode} />
+	{/snippet}
+	{#snippet grabLayer()}
+		<GrabLayer session={grab} {viewport} />
 	{/snippet}
 	{#snippet modeControl()}
 		{#if ddl3dViewer && result && listenWorkId && !listenBlockedReason && sound.player}
@@ -904,8 +953,12 @@
 				} : null}
 				{result}
 				{rangePreview} {placements}
-				{thingFrame}
-				{onPointCanvas}
+				thingFrame={grab.open ? null : thingFrame}
+				onPointCanvas={grab.open ? null : onPointCanvas}
+				grabLayer={grab.open ? grabLayer : undefined}
+				grabCovers={!!grab.layers || !!grab.whole}
+				grab={{ open: grab.open, blockedReason: grabBlockedReason, onToggle: () => void (grab.open ? quitGrab() : startGrab()) }}
+				onArtworkShown={() => grab.pictureShown(currentHistoryId)}
 				{captionHighlight}
 				onCaptionMeasure={(rect) => { captionRect = rect; }}
 				fitOffset={captionFit}
@@ -998,7 +1051,7 @@
 				{#await import('./LineagePanel.svelte') then { default: LineagePanel }}
 					<LineagePanel bind:this={lineagePanel} browsingState={lineageBrowsingState} graph={lineageGraph} loading={lineageLoading} error={lineageError} focusRequest={libraryFocusRequest}
 						{isJapanese} onOpenNode={onOpenLineageNode}
-						onOpenNodeInCanvas={onOpenLineageNodeInCanvas} onToggleStar={onToggleLineageStar}
+						onOpenNodeInCanvas={onOpenLineageNodeInCanvas} onMoveThings={grabLineageNode} onToggleStar={onToggleLineageStar}
 						onToggleForRevision={onToggleLineageForRevision} onOpenRefinement={openLineageRefinement}
 						onDrawDescription={onDrawLineageDescription} onOpenDdlEditor={onOpenLineageDdlEditor}
 						onDrawSketchGrain={onDrawLineageSketchGrain} {stageLabel} {refinementInitialModel} {refinementModelLabel} {onChooseRefinementModel}
@@ -1045,6 +1098,10 @@
 			{/if}
 		</div>
 	</div>
+
+	{#if grab.open && outputTab === 'canvas'}
+		<GrabBand bind:this={grabBand} session={grab} onQuit={() => void quitGrab()} />
+	{/if}
 
 	<CanvasGenerationInfo
 		open={generationInfoOpen}

@@ -1,3 +1,6 @@
+/** What a drag of the picture starts from: a pointer event, or what is left of one that was looked at first. */
+type DragStart = Pick<PointerEvent, 'button' | 'clientX' | 'clientY' | 'pointerId' | 'currentTarget' | 'preventDefault'>;
+
 export type CanvasViewport = {
 	readonly zoom: number;
 	readonly actualZoom: number;
@@ -8,7 +11,7 @@ export type CanvasViewport = {
 	setZoom(nextZoom: number): void;
 	fit(): void;
 	updateFitZoom(nextZoom: number, captionConstrained?: boolean): void;
-	startDrag(event: PointerEvent, canvasActive: boolean): void;
+	startDrag(event: DragStart, canvasActive: boolean): void;
 	moveDrag(event: PointerEvent): void;
 	endDrag(event: PointerEvent): void;
 };
@@ -65,7 +68,7 @@ export class CanvasViewportState implements CanvasViewport {
 		this.fitZoom = captionConstrained ? nextZoom : clampZoom(nextZoom);
 	}
 
-	startDrag(event: PointerEvent, canvasActive: boolean): void {
+	startDrag(event: DragStart, canvasActive: boolean): void {
 		if (!canvasActive || this.zoom <= 1 || event.button !== 0) return;
 		this.dragging = true;
 		this.dragStartX = event.clientX;

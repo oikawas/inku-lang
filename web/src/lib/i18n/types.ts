@@ -654,6 +654,27 @@ export interface LangPack {
 	settingsTextSizeSaveFailed: string;
 	settingsTextSizeRetry: string;
 	canvasVaryComposition: string;
+	/** Moving the things of a picture. The words the phones have too are theirs, letter for letter. */
+	grabMoveThing: string;
+	grabWithOverlaps: string;
+	grabOnlyThis: string;
+	grabCancel: string;
+	grabKeep: string;
+	grabKeeping: string;
+	grabHint: string;
+	grabChooseFromList: string;
+	grabNotice: (kind: 'nothingHere' | 'nothingToMove' | 'fitted' | 'unrecorded' | 'cannotPlace' | 'alreadyThere' | 'full' | 'busy' | 'failed') => string;
+	grabMoved: (name: string) => string;
+	grabMovedTo: (name: string, place: string) => string;
+	grabBlockedUnsaved: string;
+	grabBlockedDrawing: string;
+	grabBlockedTrashed: string;
+	grabBlockedShared: string;
+	grabBlocksRefine: string;
+	grabLeaveHeading: string;
+	grabLeaveRun: string;
+	grabLeaveStay: string;
+	grabLeaveMessage: string;
 	recomposeByPrinciple: string;
 	recomposeByChance: string;
 	recomposeReason: (reason?: string | null) => string;

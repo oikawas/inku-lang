@@ -26,6 +26,12 @@
 		/** The work's actions, over the canvas's top right above the fallback badges. */
 		topRightControls?: Snippet;
 		artworkContent?: Snippet;
+		/** Things of the picture are being moved: what lies over it, and whether that is a whole picture by itself. */
+		grabLayer?: Snippet;
+		grabCovers?: boolean;
+		grab?: { open: boolean; blockedReason: string | null; onToggle: () => void } | null;
+		/** The picture of the work on the canvas has been read. */
+		onArtworkShown?: () => void;
 		zoomControls?: Pick<CanvasViewport, 'zoom' | 'setZoom' | 'fit'>;
 		result: PaintResult | null;
 		placements?: Placements;
@@ -87,6 +93,10 @@
 		leadingCornerControls,
 		topRightControls,
 		artworkContent,
+		grabLayer,
+		grabCovers = false,
+		grab = null,
+		onArtworkShown,
 		zoomControls,
 		result,
 		placements, rangePreview = null,
@@ -197,8 +207,8 @@
 					>
 						{#if result}
 							{#if artworkUrl}
-								<img class="canvas-art" src={artworkUrl} alt="" />
-								{#if placements?.show}<PlacementOverlay {placements} zoom={viewport.actualZoom}/>{/if}
+								<img class="canvas-art" src={artworkUrl} alt="" onload={() => onArtworkShown?.()} style:visibility={grabCovers ? 'hidden' : undefined} />
+								{#if placements?.show && !grab?.open}<PlacementOverlay {placements} zoom={viewport.actualZoom}/>{/if}
                                 {#if rangePreview}
 									<div class="ddl-range-frame" class:invalid={rangePreview.invalid} aria-hidden="true"
 										style="left: {rangePreview.bounds[0] * 100}%; top: {rangePreview.bounds[1] * 100}%; width: {(rangePreview.bounds[2] - rangePreview.bounds[0]) * 100}%; height: {(rangePreview.bounds[3] - rangePreview.bounds[1]) * 100}%;"></div>
@@ -226,6 +236,7 @@
 								</svg>
 							</div>
 						{/if}
+						{@render grabLayer?.()}
 					</div>
 				</div>
 				{/if}
@@ -281,7 +292,7 @@
 							type="button"
 							class="canvas-icon-btn canvas-star-btn"
 							class:marked={!!statusHistoryItem?.starred}
-							disabled={!statusHistoryItem?.id}
+							disabled={!statusHistoryItem?.id || !!grab?.open}
 							aria-pressed={!!statusHistoryItem?.starred}
 							aria-label={statusHistoryItem?.starred ? t().starOn : t().starOff}
 							onclick={(event) => {
@@ -295,7 +306,7 @@
 							type="button"
 							class="canvas-icon-btn canvas-revision-btn"
 							class:marked={!!statusHistoryItem?.for_revision}
-							disabled={!statusHistoryItem?.id}
+							disabled={!statusHistoryItem?.id || !!grab?.open}
 							aria-pressed={!!statusHistoryItem?.for_revision}
 							aria-label={statusHistoryItem?.for_revision ? t().forRevisionOn : t().forRevisionOff}
 							onclick={(event) => {
@@ -310,7 +321,7 @@
 								type="button"
 								class="canvas-icon-btn canvas-share-btn"
 								class:marked={shareTarget.marked}
-								disabled={!shareTarget.pressable}
+								disabled={!shareTarget.pressable || !!grab?.open}
 								aria-pressed={shareTarget.marked}
 								aria-label={shareTarget.marked ? t().shareTargetOn : t().shareTargetOff}
 								onclick={(event) => {
@@ -330,9 +341,18 @@
 					{#if placements && placements.rows.some(p => placementWord(p) || p.overlay?.shape === 'turn')}
 						<Tooltip placement="top-right" text={placements.show ? t().placementHide : t().placementShow}>
 							<button type="button" class="canvas-icon-btn canvas-placement-btn" class:active={placements.show}
-								aria-pressed={placements.show} aria-label={placements.show ? t().placementHide : t().placementShow}
+								disabled={!!grab?.open} aria-pressed={placements.show} aria-label={placements.show ? t().placementHide : t().placementShow}
 								onclick={(event) => { event.stopPropagation(); if (placements) placements.show = !placements.show; }}>
 								<InkuIcon name="btn-placement" />
+							</button>
+						</Tooltip>
+					{/if}
+					{#if grab}
+						<Tooltip placement="top-right" text={grab.blockedReason ?? t().grabMoveThing}>
+							<button type="button" class="canvas-icon-btn canvas-grab-btn" class:active={grab.open}
+								disabled={!!grab.blockedReason} aria-pressed={grab.open} aria-label={t().grabMoveThing}
+								onclick={(event) => { event.stopPropagation(); grab?.onToggle(); }}>
+								<InkuIcon name="btn-grab" />
 							</button>
 						</Tooltip>
 					{/if}
@@ -411,7 +431,7 @@
 								<button
 									type="button"
 									class="canvas-icon-btn canvas-export-btn"
-									disabled={!currentHistoryId || cardExportBusy}
+									disabled={!currentHistoryId || cardExportBusy || !!grab?.open}
 									aria-label={t().historyCardExport}
 									onclick={(e) => { e.stopPropagation(); onDownloadCard(); }}
 								>
@@ -420,13 +440,13 @@
 									</svg>
 								</button>
 							</Tooltip>
-						{:else if savedWorkExport}
+						{:else if savedWorkExport && !grab?.open}
 							<!-- The one export menu. A picture that is not saved has none:
 							     it is saved first, then exported from here. -->
 							<SavedWorkExportMenu {...savedWorkExport} variant="canvas" />
 						{:else}
 							<!-- With nothing drawn there is nothing to save first. -->
-							<Tooltip placement="top-left" text={result ? t().exportSaveFirst : t().exportLabel}>
+							<Tooltip placement="top-left" text={result && !grab?.open ? t().exportSaveFirst : t().exportLabel}>
 								<button type="button" class="canvas-icon-btn canvas-export-btn" disabled aria-label={t().exportLabel}>
 									<svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true">
 										<path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18h14" />
@@ -439,7 +459,7 @@
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-clipboard-btn"
-							disabled={!result || clipboardBusy}
+							disabled={!result || clipboardBusy || !!grab?.open}
 							aria-label={t().canvasCopyToClipboard}
 							onclick={(e) => { e.stopPropagation(); void onCopyToClipboard(); }}
 						>
@@ -453,7 +473,7 @@
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-presentation-btn"
-							disabled={!result}
+							disabled={!result || !!grab?.open}
 							aria-label={t().canvasPresentationOpen}
 							onclick={(event) => {
 								event.stopPropagation();
@@ -559,7 +579,7 @@
 		gap: 6px;
 	}
 	.canvas-corner-left { left: 18px; }
-	.canvas-placement-btn :global(.inku-icon), .canvas-caption-btn :global(.inku-icon) { width: 18px; height: 18px; }
+	.canvas-placement-btn :global(.inku-icon), .canvas-grab-btn :global(.inku-icon), .canvas-caption-btn :global(.inku-icon) { width: 18px; height: 18px; }
 	.canvas-corner-right { right: 18px; justify-content: flex-end; }
 	.canvas-icon-btn {
 		width: 34px;

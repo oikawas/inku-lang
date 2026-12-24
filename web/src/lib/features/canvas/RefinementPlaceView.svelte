@@ -7,10 +7,11 @@
 	import RunStatus from '$lib/components/RunStatus.svelte';
 	import VariationLanes from '$lib/components/VariationLanes.svelte';
 	import RefinementCandidateGrid from './RefinementCandidateGrid.svelte';
+	import PlacePads from './PlacePads.svelte';
 	import CompositionChips from '$lib/features/composition-record/CompositionChips.svelte';
 	import { placeName } from '$lib/features/composition-record/composition-names';
 	import type { CompositionSummary } from '$lib/features/composition-record/record';
-	import { PLACES, movable, placeLabel, placeRows, type PlaceId, type PlaceTarget } from './place';
+	import { movable, placeLabel, placeRows, type PlaceId, type PlaceTarget } from './place';
 	import type { RefinementSession } from './refinement-session.svelte';
 
 	let { isJapanese, resultAvailable, artworkUrl, canvasAspectWidth, canvasAspectHeight, refinementSession,
@@ -84,20 +85,7 @@
 		<!-- A place is what draws an option here, so the places stay in view. -->
 		<div class="refine-target-draw">
 			<div class="what-head">{t().placePlacesHead}<span class="comp-hint">{t().placeHint}</span></div>
-			<div class="pads">
-				{#each [['golden', t().placePadGolden], ['third', t().placePadThirds], ['center', t().placePadCenter]] as [pad, name] (pad)}
-					<div class="pad-wrap"><div class="pad {pad}">
-						{#if pad === 'golden'}<i style="left:38.2%"></i><i style="left:61.8%"></i><b style="top:38.2%"></b><b style="top:61.8%"></b>{/if}
-						{#each PLACES.filter((place) => place.pad === pad) as place (place.id)}
-							<button type="button" class={place.x !== null && place.y !== null ? 'pad-point' : place.x !== null ? 'pad-line v' : 'pad-line h'}
-								class:now={row?.now === place.id} class:done={drawn(place.id)} class:held={!!row && !movable(row.places[place.id])}
-								style={place.x !== null && place.y !== null ? `left:${place.x * 100}%;top:${place.y * 100}%` : place.x !== null ? `left:${place.x * 100}%` : `top:${(place.y ?? 0) * 100}%`}
-								title={title(place.id)} aria-label={title(place.id)} aria-disabled={!pressable(place.id)}
-								onclick={() => press(place.id)}></button>
-						{/each}
-					</div><div class="pad-name">{name}</div></div>
-				{/each}
-			</div>
+			<PlacePads now={row?.now ?? null} {title} {pressable} done={drawn} held={(at) => !!row && !movable(row.places[at])} onPress={press} />
 			{#if refused}<p class="place-refused">{refused}</p>{/if}
 			<dl class="keeps"><dt>{t().compositionKeepsTerm}</dt><dd>{target.freeLines ? t().placeKeepsFreeLines : t().placeKeeps}</dd><dt>{t().placeChangesTerm}</dt><dd>{t().placeChanges}</dd></dl>
 			{#if busy}<RunStatus label={t().refineGeneratingTask(refinementSession.gridTaskLabel)}
@@ -136,23 +124,6 @@
 	.thing-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; min-width: 0; }
 	.thing-what { color: var(--fg); font-size: var(--ui-font-size-12); line-height: 1.55; }
 	.thing-place { color: var(--fg3); font-size: var(--ui-font-size-11); white-space: nowrap; }
-	.pads { display: flex; gap: 16px; align-items: flex-start; }
-	.pad-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-	.pad { position: relative; width: 128px; height: 128px; border: 1px solid var(--border2); border-radius: 3px; background: var(--bg); }
-	.pad.center { width: 64px; height: 64px; margin-top: 32px; }
-	.pad i, .pad b { position: absolute; background: var(--border2); }
-	.pad i { top: 0; bottom: 0; width: 1px; }
-	.pad b { left: 0; right: 0; height: 1px; }
-	.pad-point { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 1.5px solid var(--fg2); border-radius: 50%; background: var(--bg); cursor: pointer; }
-	.pad-line { position: absolute; padding: 0; border: 1.5px solid var(--fg2); border-radius: 3px; background: var(--bg); cursor: pointer; }
-	.pad-line.v { top: 6px; bottom: 6px; width: 7px; margin-left: -3.5px; }
-	.pad-line.h { left: 6px; right: 6px; height: 7px; margin-top: -3.5px; }
-	.pad-point:not([aria-disabled='true']):hover, .pad-line:not([aria-disabled='true']):hover { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
-	.pad-point.now, .pad-line.now { background: var(--fg3); border-color: var(--fg3); cursor: default; }
-	.pad-point.done, .pad-line.done { background: var(--accent); border-color: var(--accent); cursor: default; }
-	.pad-point.held:not(.now), .pad-line.held:not(.now) { opacity: .35; border-style: dashed; cursor: not-allowed; }
-	.pad-point[aria-disabled='true'], .pad-line[aria-disabled='true'] { cursor: default; }
-	.pad-name { color: var(--fg3); font-size: var(--ui-font-size-11); }
 	.place-refused { margin: 0; color: var(--danger, var(--fg2)); font-size: var(--ui-font-size-12); }
 	.keeps { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 2px 0 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--panel2); font-size: var(--ui-font-size-12); line-height: 1.6; }
 	.keeps dt { color: var(--fg3); white-space: nowrap; }

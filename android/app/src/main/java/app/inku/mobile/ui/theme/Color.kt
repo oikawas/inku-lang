@@ -134,9 +134,11 @@ val InkuDarkColors = darkColorScheme(
     surfaceContainer = InkSurface,
     surfaceContainerHigh = InkSurface,
     surfaceContainerHighest = InkSurfaceVariant,
-    // The part of a slider that is not reached.
+    // The part of a slider that is not reached, and a chosen tab.
     secondaryContainer = InkSurfaceVariant,
     onSecondaryContainer = InkOnSurface,
+    primaryContainer = InkSurfaceVariant,
+    onPrimaryContainer = InkOnSurface,
 )
 
 val InkuLightColors = lightColorScheme(
@@ -157,9 +159,11 @@ val InkuLightColors = lightColorScheme(
     surfaceContainer = InkLightSurface,
     surfaceContainerHigh = InkLightSurface,
     surfaceContainerHighest = InkLightSurfaceVariant,
-    // The part of a slider that is not reached.
+    // The part of a slider that is not reached, and a chosen tab.
     secondaryContainer = InkLightSurfaceVariant,
     onSecondaryContainer = InkLightOnSurface,
+    primaryContainer = InkLightSurfaceVariant,
+    onPrimaryContainer = InkLightOnSurface,
 )
 
 /** Backward-compatible alias for the dark colour scheme. */

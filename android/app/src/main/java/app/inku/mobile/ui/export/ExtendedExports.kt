@@ -142,6 +142,8 @@ private fun sharePngFile(context: Context, file: File, subject: String) {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
         putExtra(Intent.EXTRA_SUBJECT, subject)
+        // The share sheet reads its preview through this.
+        clipData = android.content.ClipData.newRawUri(subject, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, subject))

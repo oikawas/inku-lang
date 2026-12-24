@@ -39,6 +39,7 @@
 //! | `batch_lines` | normalize line breaks and return every numbered physical line, trimmed of Unicode White_Space and U+FEFF |
 //! | `batch_line_positions` | the same lines and original-text scalar and UTF-16 line starts; CRLF is one break |
 //! | `editor_text_spans` | title and description-label ranges as scalar and UTF-16 offsets, with their name or kind in `value` |
+//! | `instruction_sections` | unique titles in DDL order and their phrases in description order (half-open UTF-16 offsets) |
 //! | `draw_flow` | route step identifiers and kinds for the requested sketch and composition switches |
 //! | `editor_text_limits` | work-title and composition-thesis character limits |
 //! | `sketch_states` | recorded sketch state identifiers, including legacy states |

@@ -120,6 +120,7 @@ pub(crate) fn refused(code: &'static str, reason: impl Into<String>) -> Refused 
 pub fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value, Refused>> {
     Some(match action {
         "pipeline_defaults" => pipeline_defaults(request),
+        "instruction_sections" => crate::instruction_sections::answer(request),
         "editor_text_spans" => {
             let Some(text) = request.get("text").and_then(Value::as_str) else {
                 return Some(Err(refused("invalid", "text")));

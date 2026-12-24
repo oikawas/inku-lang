@@ -794,6 +794,8 @@ dependencies = [
  "serde_json",
  "sha2",
  "sudachi",
+ "unicode-normalization",
+ "unicode-segmentation",
 ]
 
 [[package]]

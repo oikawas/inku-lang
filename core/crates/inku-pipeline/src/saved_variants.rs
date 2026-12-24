@@ -17,6 +17,8 @@
 //! Every action is pure: the host reads the saved work, calls one action, and
 //! draws the returned Score with the parent's seed.
 
+mod color_choice;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use inku_ddl::{ResolvedInstructionLanguage, resolve_instruction_language, saijiki_asset};
@@ -511,7 +513,47 @@ fn tool_entries(
     Ok(entries)
 }
 
-fn tool_plan(work: &TouchWork<'_>, mode: &str, seed: u64) -> Result<Value, Refusal> {
+fn collect_uniform(
+    mut seen: BTreeSet<String>,
+    count: usize,
+    mut plan: impl FnMut(u64) -> Result<Vec<Value>, Refusal>,
+) -> Result<Vec<Value>, Refusal> {
+    if count > OPTION_COUNT {
+        return Err(refuse("invalid_request", "count exceeds four"));
+    }
+    let mut chosen = Vec::new();
+    for seed in 0..32 {
+        if chosen.len() == count {
+            break;
+        }
+        let entries = plan(seed)?;
+        if entries.is_empty() {
+            break;
+        }
+        for entry in entries {
+            let tool = entry["tools"]
+                .as_object()
+                .and_then(|map| map.values().next())
+                .and_then(Value::as_str);
+            if let Some(tool) = tool
+                && seen.insert(tool.to_owned())
+            {
+                chosen.push(entry);
+                if chosen.len() == count {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(chosen)
+}
+
+fn tool_plan(
+    work: &TouchWork<'_>,
+    mode: &str,
+    seed: u64,
+    choice: Option<(BTreeSet<String>, usize)>,
+) -> Result<Value, Refusal> {
     check_mode(mode)?;
     if !work.score.is_object() {
         return Err(refuse("no_score", "saved work has no Score to redraw"));
@@ -519,19 +561,35 @@ fn tool_plan(work: &TouchWork<'_>, mode: &str, seed: u64) -> Result<Value, Refus
     // Every option retouches the same source: read it once.
     let before = work.before()?;
     let drawn = work.drawn_over(Some(&before))?;
-    let entries = tool_entries(
-        &drawn,
-        mode,
-        seed,
-        |i| {
-            before
-                .as_ref()
-                .and_then(|b| b.semantic_document.as_ref())
-                .and_then(|doc| doc.ast.instructions.get(i))
-                .is_some_and(|instruction| !crate::retouch::technical_pen_incompatible(instruction))
-        },
-        |asked| work.retouch_over(&before, asked),
-    )?;
+    let pen_allowed = |i: usize| {
+        before
+            .as_ref()
+            .and_then(|b| b.semantic_document.as_ref())
+            .and_then(|doc| doc.ast.instructions.get(i))
+            .is_some_and(|instruction| !crate::retouch::technical_pen_incompatible(instruction))
+    };
+    let entries = if let Some((excluded, count)) = choice {
+        // For uniform plans a tool determines the entire rewrite. Cache refusals
+        // too, so even 32 exhausted seeds verify at most one rewrite per tool.
+        let mut cache = BTreeMap::<String, Retouch>::new();
+        collect_uniform(excluded, count, |seed| {
+            tool_entries(&drawn, mode, seed, pen_allowed, |asked| {
+                let Some(tool) = asked.values().next() else {
+                    return Err(refuse("invalid_request", "empty uniform option"));
+                };
+                if let Some(result) = cache.get(tool) {
+                    return Ok(result.clone());
+                }
+                let result = work.retouch_over(&before, asked)?;
+                cache.insert(tool.clone(), result.clone());
+                Ok(result)
+            })
+        })?
+    } else {
+        tool_entries(&drawn, mode, seed, pen_allowed, |asked| {
+            work.retouch_over(&before, asked)
+        })?
+    };
     Ok(json!({
         "mode": mode,
         "tool_labels": tool_labels(),
@@ -1139,6 +1197,14 @@ fn read_index(value: &Value) -> Option<u128> {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    ColorChoice(Box<color_choice::Request>),
+    UniformToolChoice {
+        config: Box<crate::machine::PipelineConfig>,
+        source: String,
+        score: Value,
+        excluded_tools: BTreeSet<String>,
+        count: usize,
+    },
     ToolPlan {
         config: Box<crate::machine::PipelineConfig>,
         source: String,
@@ -1264,6 +1330,23 @@ fn refinement_metadata(
 
 fn answer(request: Request) -> Result<Value, Refusal> {
     match request {
+        Request::ColorChoice(input) => color_choice::answer(*input),
+        Request::UniformToolChoice {
+            config,
+            source,
+            score,
+            excluded_tools,
+            count,
+        } => tool_plan(
+            &TouchWork {
+                config: &config,
+                source: &source,
+                score: &score,
+            },
+            "uniform",
+            0,
+            Some((excluded_tools, count)),
+        ),
         Request::ToolPlan {
             config,
             source,
@@ -1278,6 +1361,7 @@ fn answer(request: Request) -> Result<Value, Refusal> {
             },
             &mode,
             seed,
+            None,
         ),
         Request::ToolRender {
             config,
@@ -1391,6 +1475,55 @@ pub fn saved_variants_json(input: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn phone_series_choices() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../fixtures/phone-series-choices.json"
+        ))
+        .unwrap();
+        for action in ["color_choice", "uniform_tool_choice"] {
+            for case in fixture[action].as_array().unwrap() {
+                let mut input = case["input"].clone();
+                if action == "uniform_tool_choice" {
+                    input["config"] = fixture["config"].clone();
+                }
+                let actual: Value = serde_json::from_slice(&saved_variants_json(
+                    &serde_json::to_vec(&input).unwrap(),
+                ))
+                .unwrap();
+                assert_eq!(actual["outcome"], "ok", "{}: {actual}", case["name"]);
+                for (field, expected) in case["expected"].as_object().unwrap() {
+                    assert_eq!(&actual[field], expected, "{}", case["name"]);
+                }
+                if action == "uniform_tool_choice" {
+                    assert_eq!(actual["mode"], "uniform");
+                    assert_eq!(actual["tool_labels"], fixture["tool_labels"]);
+                    assert!(actual["sentences"].is_array());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn phone_series_stops_at_empty_seed_or_budget() {
+        for empty in [0, 3, 32] {
+            let mut calls = 0;
+            let result = collect_uniform(BTreeSet::from(["pen".into()]), 3, |seed| {
+                assert_eq!(calls, seed);
+                calls += 1;
+                Ok(if seed == empty {
+                    vec![]
+                } else {
+                    vec![json!({"tools":{"0":"pen"}})]
+                })
+            })
+            .unwrap();
+            assert!(result.is_empty());
+            assert_eq!(calls, (empty + 1).min(32));
+        }
+        assert!(collect_uniform(BTreeSet::new(), 5, |_| unreachable!()).is_err());
+    }
 
     fn cases() -> Value {
         serde_json::from_str(include_str!(

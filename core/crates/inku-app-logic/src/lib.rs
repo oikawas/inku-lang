@@ -18,6 +18,7 @@ mod description_meter;
 mod edit_decision;
 mod image_provenance;
 mod input_whitespace;
+mod instruction_sections;
 mod lineage_window;
 mod macro_catalog;
 mod pipeline_manifest;

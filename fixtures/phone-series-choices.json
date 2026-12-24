@@ -1,0 +1,1848 @@
+{
+  "source": "Swift PhoneColorPick, PhoneSeriesRun, PipelineHost.makeUniformToolPlans and InstructionSections at d00913bdc3203478852e51ed0e64a8dc0c03f11a",
+  "config": {
+    "envelope_limits": {
+      "max_input_bytes": 1000000,
+      "max_snapshot_bytes": 1000000,
+      "max_output_bytes": 2000000
+    },
+    "language": "ja",
+    "compiler": {
+      "host": {
+        "canvas_format_id": "square",
+        "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+        "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+        "resolved_catalog_id": "default",
+        "catalog_mode": "default",
+        "background": "white",
+        "palette": {
+          "background": {
+            "abstract_color": "white",
+            "concrete_rgb": [
+              255,
+              255,
+              255
+            ],
+            "oklch_lightness": 1
+          },
+          "black": {
+            "abstract_color": "black",
+            "concrete_rgb": [
+              0,
+              0,
+              0
+            ],
+            "oklch_lightness": 0
+          },
+          "white": {
+            "abstract_color": "white",
+            "concrete_rgb": [
+              255,
+              255,
+              255
+            ],
+            "oklch_lightness": 1
+          },
+          "observations": null
+        }
+      },
+      "composition_seed": "17",
+      "macro_expansion_limits": {
+        "max_invocations": "16",
+        "max_depth": "16",
+        "max_evaluation_steps": "1000",
+        "max_nodes_per_invocation": "100",
+        "max_total_nodes": "500"
+      },
+      "error_policy": "omit_and_continue",
+      "hard_resource_policy": {
+        "identity": "pipeline-fixture.v1",
+        "budget": {
+          "maximum": {
+            "logical_objects": 400,
+            "primitive_marks": 400,
+            "object_templates": 64,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "template_nodes": 512,
+            "anchor_instances": 400,
+            "transform_instances": 400,
+            "placement_instances": 400,
+            "fill_instances": 400
+          }
+        }
+      },
+      "operational_resource_budget": {
+        "maximum": {
+          "logical_objects": 400,
+          "primitive_marks": 400,
+          "object_templates": 64,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "template_nodes": 512,
+          "anchor_instances": 400,
+          "transform_instances": 400,
+          "placement_instances": 400,
+          "fill_instances": 400
+        }
+      }
+    },
+    "definitions": [],
+    "macro_summaries": [],
+    "catalogs": [],
+    "prompt_limits": {
+      "max_offered_plugins": 8,
+      "max_catalog_entries": 16,
+      "max_summary_bytes": 1024,
+      "max_catalog_serialized_bytes": 32768,
+      "max_source_bytes": 8192,
+      "max_response_bytes": 16384
+    },
+    "catalog_retry": {
+      "max_attempts": 2,
+      "attempt_timeout_ms": "1000",
+      "total_timeout_ms": "3000",
+      "retry_delay_ms": "10"
+    },
+    "stage1_retry": {
+      "max_attempts": 2,
+      "attempt_timeout_ms": "1000",
+      "total_timeout_ms": "3000",
+      "retry_delay_ms": "10"
+    },
+    "hole_retry": {
+      "max_attempts": 2,
+      "attempt_timeout_ms": "1000",
+      "total_timeout_ms": "3000",
+      "retry_delay_ms": "10"
+    }
+  },
+  "instruction_sections": [
+    {
+      "name": "order",
+      "input": {
+        "action": "instruction_sections",
+        "description": "細い道の先に、丘の家がある。",
+        "ddl": "「丘の家」\n円を置く。\n\n「細い道」\n円を置く。\n\n「」\n円を置く。\n\n「細い道」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 3,
+            "section": "細い道",
+            "start_utf16": 0
+          },
+          {
+            "end_utf16": 10,
+            "section": "丘の家",
+            "start_utf16": 7
+          }
+        ],
+        "sections": [
+          "丘の家",
+          "細い道"
+        ]
+      }
+    },
+    {
+      "name": "number",
+      "input": {
+        "action": "instruction_sections",
+        "description": "山の月と、水の月。",
+        "ddl": "「月2」\n円を置く。\n\n「月」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 3,
+            "section": "月",
+            "start_utf16": 2
+          },
+          {
+            "end_utf16": 8,
+            "section": "月2",
+            "start_utf16": 7
+          }
+        ],
+        "sections": [
+          "月2",
+          "月"
+        ]
+      }
+    },
+    {
+      "name": "one",
+      "input": {
+        "action": "instruction_sections",
+        "description": "山の月。",
+        "ddl": "「月」\n円を置く。\n\n「月2」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 3,
+            "section": "月",
+            "start_utf16": 2
+          }
+        ],
+        "sections": [
+          "月",
+          "月2"
+        ]
+      }
+    },
+    {
+      "name": "number alone",
+      "input": {
+        "action": "instruction_sections",
+        "description": "山の月。",
+        "ddl": "「月2」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 3,
+            "section": "月2",
+            "start_utf16": 2
+          }
+        ],
+        "sections": [
+          "月2"
+        ]
+      }
+    },
+    {
+      "name": "literal",
+      "input": {
+        "action": "instruction_sections",
+        "description": "箱2 と箱",
+        "ddl": "「箱2」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 2,
+            "section": "箱2",
+            "start_utf16": 0
+          }
+        ],
+        "sections": [
+          "箱2"
+        ]
+      }
+    },
+    {
+      "name": "longer",
+      "input": {
+        "action": "instruction_sections",
+        "description": "三日月のそばの月",
+        "ddl": "「月」\n円を置く。\n\n「三日月」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 3,
+            "section": "三日月",
+            "start_utf16": 0
+          },
+          {
+            "end_utf16": 8,
+            "section": "月",
+            "start_utf16": 7
+          }
+        ],
+        "sections": [
+          "月",
+          "三日月"
+        ]
+      }
+    },
+    {
+      "name": "english",
+      "input": {
+        "action": "instruction_sections",
+        "description": "Sunset, a small boat, the Sun and its sun.",
+        "ddl": "\"sun\"\nplace one circle.\n\n\"a small boat\"\nplace one circle.\n\n\"sun2\"\nplace one circle."
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 20,
+            "section": "a small boat",
+            "start_utf16": 8
+          },
+          {
+            "end_utf16": 29,
+            "section": "sun",
+            "start_utf16": 26
+          },
+          {
+            "end_utf16": 41,
+            "section": "sun2",
+            "start_utf16": 38
+          }
+        ],
+        "sections": [
+          "sun",
+          "a small boat",
+          "sun2"
+        ]
+      }
+    },
+    {
+      "name": "whole",
+      "input": {
+        "action": "instruction_sections",
+        "description": "Sunset over sunflowers",
+        "ddl": "\"sun\"\nplace one circle.\n\n\"sun2\"\nplace one circle."
+      },
+      "expected": {
+        "phrases": [],
+        "sections": [
+          "sun",
+          "sun2"
+        ]
+      }
+    },
+    {
+      "name": "absent",
+      "input": {
+        "action": "instruction_sections",
+        "description": "静かな朝",
+        "ddl": "「物1」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [],
+        "sections": [
+          "物1"
+        ]
+      }
+    },
+    {
+      "name": "empty",
+      "input": {
+        "action": "instruction_sections",
+        "description": "",
+        "ddl": "「月」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [],
+        "sections": [
+          "月"
+        ]
+      }
+    },
+    {
+      "name": "no title",
+      "input": {
+        "action": "instruction_sections",
+        "description": "静かな朝",
+        "ddl": "円を置く。"
+      },
+      "expected": {
+        "phrases": [],
+        "sections": []
+      }
+    },
+    {
+      "name": "decomposed",
+      "input": {
+        "action": "instruction_sections",
+        "description": "🌙がくとCafé、ÉTÉ。",
+        "ddl": "「がく」\n円を置く。\n\n「CAFÉ」\n円を置く。\n\n「été」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 5,
+            "section": "がく",
+            "start_utf16": 2
+          },
+          {
+            "end_utf16": 11,
+            "section": "CAFÉ",
+            "start_utf16": 6
+          },
+          {
+            "end_utf16": 15,
+            "section": "été",
+            "start_utf16": 12
+          }
+        ],
+        "sections": [
+          "がく",
+          "CAFÉ",
+          "été"
+        ]
+      }
+    },
+    {
+      "name": "emoji",
+      "input": {
+        "action": "instruction_sections",
+        "description": "👩🏽‍🎨🌙月と赤い家",
+        "ddl": "「月」\n円を置く。\n\n「赤い家」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 10,
+            "section": "月",
+            "start_utf16": 9
+          },
+          {
+            "end_utf16": 14,
+            "section": "赤い家",
+            "start_utf16": 11
+          }
+        ],
+        "sections": [
+          "月",
+          "赤い家"
+        ]
+      }
+    },
+    {
+      "name": "graphemes",
+      "input": {
+        "action": "instruction_sections",
+        "description": "🇯🇵月光",
+        "ddl": "「🇯🇵月」\n円を置く。\n\n「月光」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 5,
+            "section": "🇯🇵月",
+            "start_utf16": 0
+          }
+        ],
+        "sections": [
+          "🇯🇵月",
+          "月光"
+        ]
+      }
+    },
+    {
+      "name": "case fold",
+      "input": {
+        "action": "instruction_sections",
+        "description": "Straße Σίσυφος",
+        "ddl": "「STRASSE」\n円を置く。\n\n「ΣΊΣΥΦΟΣ」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 6,
+            "section": "STRASSE",
+            "start_utf16": 0
+          },
+          {
+            "end_utf16": 14,
+            "section": "ΣΊΣΥΦΟΣ",
+            "start_utf16": 7
+          }
+        ],
+        "sections": [
+          "STRASSE",
+          "ΣΊΣΥΦΟΣ"
+        ]
+      }
+    },
+    {
+      "name": "adjacent",
+      "input": {
+        "action": "instruction_sections",
+        "description": "Sun2 sun! Sun3 sun",
+        "ddl": "\"sun\"\nplace one circle.\n\n\"sun2\"\nplace one circle."
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 8,
+            "section": "sun",
+            "start_utf16": 5
+          },
+          {
+            "end_utf16": 18,
+            "section": "sun2",
+            "start_utf16": 15
+          }
+        ],
+        "sections": [
+          "sun",
+          "sun2"
+        ]
+      }
+    },
+    {
+      "name": "digits",
+      "input": {
+        "action": "instruction_sections",
+        "description": "空２、空、空",
+        "ddl": "「空２」\n円を置く。\n\n「空」\n円を置く。\n\n「空2」\n円を置く。"
+      },
+      "expected": {
+        "phrases": [
+          {
+            "end_utf16": 2,
+            "section": "空２",
+            "start_utf16": 0
+          },
+          {
+            "end_utf16": 4,
+            "section": "空",
+            "start_utf16": 3
+          },
+          {
+            "end_utf16": 6,
+            "section": "空2",
+            "start_utf16": 5
+          }
+        ],
+        "sections": [
+          "空２",
+          "空",
+          "空2"
+        ]
+      }
+    }
+  ],
+  "color_choice": [
+    {
+      "name": "groups and ties",
+      "input": {
+        "action": "color_choice",
+        "score": {
+          "background": "white",
+          "instructions": [
+            {
+              "color": "red"
+            }
+          ]
+        },
+        "svg": "<svg fill=\"#2255AA\"/>",
+        "catalog_id": "default",
+        "color_map": {
+          "white": "#ffffff",
+          "red": "#2255aa",
+          "blue": "#2255aa"
+        },
+        "render_seed": "18446744073709551615",
+        "options": [
+          {
+            "id": "same",
+            "group": "catalog_change",
+            "catalog_id": "c0",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {
+            "id": "dark",
+            "group": "catalog_change",
+            "catalog_id": "c1",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "tie",
+            "group": "catalog_change",
+            "catalog_id": "c2",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "ground",
+            "group": "catalog_change",
+            "catalog_id": "c3",
+            "color_map": {
+              "white": "#111111",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {
+            "id": "a0",
+            "group": "color_arrangement_change",
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ececec",
+              "red": "#a8ce22",
+              "blue": "#a8ce22"
+            }
+          },
+          {
+            "id": "9007199254740997",
+            "group": "color_arrangement_change",
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#fffddd",
+              "red": "#767676",
+              "blue": "#767676"
+            }
+          }
+        ],
+        "taken": [
+          {
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          }
+        ],
+        "count": 3
+      },
+      "expected": {
+        "ids": [
+          "dark",
+          "a0",
+          "ground"
+        ]
+      }
+    },
+    {
+      "name": "taken and missing maps",
+      "input": {
+        "action": "color_choice",
+        "score": {
+          "background": "white",
+          "instructions": [
+            {
+              "color": "red"
+            }
+          ]
+        },
+        "svg": "<svg fill=\"#2255AA\"/>",
+        "catalog_id": "default",
+        "color_map": {
+          "white": "#ffffff",
+          "red": "#2255aa",
+          "blue": "#2255aa"
+        },
+        "render_seed": "18446744073709551615",
+        "options": [
+          {
+            "id": "same",
+            "group": "catalog_change",
+            "catalog_id": "c0",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {
+            "id": "dark",
+            "group": "catalog_change",
+            "catalog_id": "c1",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "tie",
+            "group": "catalog_change",
+            "catalog_id": "c2",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "ground",
+            "group": "catalog_change",
+            "catalog_id": "c3",
+            "color_map": {
+              "white": "#111111",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {
+            "id": "a0",
+            "group": "color_arrangement_change",
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ececec",
+              "red": "#a8ce22",
+              "blue": "#a8ce22"
+            }
+          },
+          {
+            "id": "9007199254740997",
+            "group": "color_arrangement_change",
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#fffddd",
+              "red": "#767676",
+              "blue": "#767676"
+            }
+          }
+        ],
+        "taken": [
+          {
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {},
+          {
+            "id": "dark",
+            "group": "catalog_change",
+            "catalog_id": "c1",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          }
+        ],
+        "count": 2
+      },
+      "expected": {
+        "ids": [
+          "a0",
+          "ground"
+        ]
+      }
+    },
+    {
+      "name": "no marks",
+      "input": {
+        "action": "color_choice",
+        "score": {
+          "background": "white",
+          "instructions": [
+            {
+              "color": "red"
+            }
+          ]
+        },
+        "svg": "<svg fill=\"#2255aa00\"/>",
+        "catalog_id": "default",
+        "color_map": {
+          "white": "#ffffff",
+          "red": "#2255aa",
+          "blue": "#2255aa"
+        },
+        "render_seed": "18446744073709551615",
+        "options": [
+          {
+            "id": "dark",
+            "group": "catalog_change",
+            "catalog_id": "c1",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "tie",
+            "group": "catalog_change",
+            "catalog_id": "c2",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          }
+        ],
+        "taken": [
+          {
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          }
+        ],
+        "count": 3
+      },
+      "expected": {
+        "ids": [
+          "dark",
+          "tie"
+        ]
+      }
+    },
+    {
+      "name": "unnamed shared RGB",
+      "input": {
+        "action": "color_choice",
+        "score": {},
+        "svg": "<svg fill=\"#2255AA\"/>",
+        "catalog_id": "default",
+        "color_map": {
+          "white": "#ffffff",
+          "red": "#2255aa",
+          "blue": "#2255aa"
+        },
+        "render_seed": null,
+        "options": [
+          {
+            "id": "same",
+            "group": "catalog_change",
+            "catalog_id": "c0",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {
+            "id": "dark",
+            "group": "catalog_change",
+            "catalog_id": "c1",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "tie",
+            "group": "catalog_change",
+            "catalog_id": "c2",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "ground",
+            "group": "catalog_change",
+            "catalog_id": "c3",
+            "color_map": {
+              "white": "#111111",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          }
+        ],
+        "taken": [
+          {
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          }
+        ],
+        "count": 3
+      },
+      "expected": {
+        "ids": [
+          "dark",
+          "ground",
+          "same"
+        ]
+      }
+    },
+    {
+      "name": "both names",
+      "input": {
+        "action": "color_choice",
+        "score": {
+          "colors": [
+            "red",
+            "blue"
+          ]
+        },
+        "svg": "<svg fill=\"#2255AA\"/>",
+        "catalog_id": "default",
+        "color_map": {
+          "white": "#ffffff",
+          "red": "#2255aa",
+          "blue": "#2255aa"
+        },
+        "render_seed": "18446744073709551615",
+        "options": [
+          {
+            "id": "same",
+            "group": "catalog_change",
+            "catalog_id": "c0",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {
+            "id": "dark",
+            "group": "catalog_change",
+            "catalog_id": "c1",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "tie",
+            "group": "catalog_change",
+            "catalog_id": "c2",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "ground",
+            "group": "catalog_change",
+            "catalog_id": "c3",
+            "color_map": {
+              "white": "#111111",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {
+            "id": "a0",
+            "group": "color_arrangement_change",
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ececec",
+              "red": "#a8ce22",
+              "blue": "#a8ce22"
+            }
+          },
+          {
+            "id": "9007199254740997",
+            "group": "color_arrangement_change",
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#fffddd",
+              "red": "#767676",
+              "blue": "#767676"
+            }
+          }
+        ],
+        "taken": [
+          {
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          }
+        ],
+        "count": 3
+      },
+      "expected": {
+        "ids": [
+          "dark",
+          "a0",
+          "ground"
+        ]
+      }
+    },
+    {
+      "name": "empty options",
+      "input": {
+        "action": "color_choice",
+        "score": {
+          "background": "white",
+          "instructions": [
+            {
+              "color": "red"
+            }
+          ]
+        },
+        "svg": "<svg fill=\"#2255AA\"/>",
+        "catalog_id": "default",
+        "color_map": {
+          "white": "#ffffff",
+          "red": "#2255aa",
+          "blue": "#2255aa"
+        },
+        "render_seed": "18446744073709551615",
+        "options": [],
+        "taken": [
+          {
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          }
+        ],
+        "count": 3
+      },
+      "expected": {
+        "ids": []
+      }
+    },
+    {
+      "name": "first without history",
+      "input": {
+        "action": "color_choice",
+        "score": {
+          "background": "white",
+          "instructions": [
+            {
+              "color": "red"
+            }
+          ]
+        },
+        "svg": "<svg fill=\"#2255AA\"/>",
+        "catalog_id": "default",
+        "color_map": {
+          "white": "#ffffff",
+          "red": "#2255aa",
+          "blue": "#2255aa"
+        },
+        "render_seed": "18446744073709551615",
+        "options": [
+          {
+            "id": "same",
+            "group": "catalog_change",
+            "catalog_id": "c0",
+            "color_map": {
+              "white": "#ffffff",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {
+            "id": "dark",
+            "group": "catalog_change",
+            "catalog_id": "c1",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "tie",
+            "group": "catalog_change",
+            "catalog_id": "c2",
+            "color_map": {
+              "white": "#111111",
+              "red": "#e05849",
+              "blue": "#000000"
+            }
+          },
+          {
+            "id": "ground",
+            "group": "catalog_change",
+            "catalog_id": "c3",
+            "color_map": {
+              "white": "#111111",
+              "red": "#2255aa",
+              "blue": "#2255aa"
+            }
+          },
+          {
+            "id": "a0",
+            "group": "color_arrangement_change",
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#ececec",
+              "red": "#a8ce22",
+              "blue": "#a8ce22"
+            }
+          },
+          {
+            "id": "9007199254740997",
+            "group": "color_arrangement_change",
+            "catalog_id": "default",
+            "color_map": {
+              "white": "#fffddd",
+              "red": "#767676",
+              "blue": "#767676"
+            }
+          }
+        ],
+        "taken": [],
+        "count": 1
+      },
+      "expected": {
+        "ids": [
+          "same"
+        ]
+      }
+    }
+  ],
+  "uniform_tool_choice": [
+    {
+      "name": "first",
+      "input": {
+        "action": "uniform_tool_choice",
+        "source": "赤のペンの円を1個置く。",
+        "score": {},
+        "excluded_tools": [],
+        "count": 3
+      },
+      "expected": {
+        "entries": [
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "pencil"
+              }
+            ],
+            "ddl": "赤の鉛筆の円を1個置く。",
+            "tools": {
+              "0": "pencil"
+            }
+          },
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "silverpoint"
+              }
+            ],
+            "ddl": "赤の銀筆の円を1個置く。",
+            "tools": {
+              "0": "silverpoint"
+            }
+          },
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "oil_pastel"
+              }
+            ],
+            "ddl": "赤のオイルパステルの円を1個置く。",
+            "tools": {
+              "0": "oil_pastel"
+            }
+          }
+        ],
+        "mode": "uniform",
+        "sentences": [
+          {
+            "index": 0,
+            "tool": "pen"
+          }
+        ]
+      },
+      "seed_calls": 1
+    },
+    {
+      "name": "dense",
+      "input": {
+        "action": "uniform_tool_choice",
+        "source": "赤のペンの濃い円を1個置く。",
+        "score": {},
+        "excluded_tools": [],
+        "count": 3
+      },
+      "expected": {
+        "entries": [
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "pencil"
+              }
+            ],
+            "ddl": "赤の鉛筆の濃い円を1個置く。",
+            "tools": {
+              "0": "pencil"
+            }
+          },
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "silverpoint"
+              }
+            ],
+            "ddl": "赤の銀筆の濃い円を1個置く。",
+            "tools": {
+              "0": "silverpoint"
+            }
+          },
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "oil_pastel"
+              }
+            ],
+            "ddl": "赤のオイルパステルの濃い円を1個置く。",
+            "tools": {
+              "0": "oil_pastel"
+            }
+          }
+        ],
+        "mode": "uniform",
+        "sentences": [
+          {
+            "index": 0,
+            "tool": "pen"
+          }
+        ]
+      },
+      "seed_calls": 1
+    },
+    {
+      "name": "many excluded",
+      "input": {
+        "action": "uniform_tool_choice",
+        "source": "赤のペンの円を1個置く。",
+        "score": {},
+        "excluded_tools": [
+          "silverpoint",
+          "pencil",
+          "pen",
+          "chalk",
+          "oil_pastel",
+          "gouache",
+          "watercolor",
+          "oil_paint",
+          "painting_knife"
+        ],
+        "count": 3
+      },
+      "expected": {
+        "entries": [
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "computer"
+              }
+            ],
+            "ddl": "赤のデジタルの円を1個置く。",
+            "tools": {
+              "0": "computer"
+            }
+          },
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "technical_pen"
+              }
+            ],
+            "ddl": "赤の製図ペンの円を1個置く。",
+            "tools": {
+              "0": "technical_pen"
+            }
+          },
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "etching"
+              }
+            ],
+            "ddl": "赤のエッチングの円を1個置く。",
+            "tools": {
+              "0": "etching"
+            }
+          }
+        ],
+        "mode": "uniform",
+        "sentences": [
+          {
+            "index": 0,
+            "tool": "pen"
+          }
+        ]
+      },
+      "seed_calls": 5
+    },
+    {
+      "name": "exhausted",
+      "input": {
+        "action": "uniform_tool_choice",
+        "source": "赤のペンの円を1個置く。",
+        "score": {},
+        "excluded_tools": [
+          "silverpoint",
+          "pencil",
+          "pen",
+          "chalk",
+          "oil_pastel",
+          "gouache",
+          "watercolor",
+          "oil_paint",
+          "painting_knife",
+          "etching",
+          "computer",
+          "technical_pen"
+        ],
+        "count": 3
+      },
+      "expected": {
+        "entries": [],
+        "mode": "uniform",
+        "sentences": [
+          {
+            "index": 0,
+            "tool": "pen"
+          }
+        ]
+      },
+      "seed_calls": 32
+    },
+    {
+      "name": "empty seed",
+      "input": {
+        "action": "uniform_tool_choice",
+        "source": "背景を白で埋める。",
+        "score": {},
+        "excluded_tools": [],
+        "count": 3
+      },
+      "expected": {
+        "entries": [],
+        "mode": "uniform",
+        "sentences": []
+      },
+      "seed_calls": 1
+    },
+    {
+      "name": "four",
+      "input": {
+        "action": "uniform_tool_choice",
+        "source": "赤のペンの円を1個置く。\n青のチョークの線を3個引く。",
+        "score": {
+          "instructions": [
+            {
+              "weight": "chalk",
+              "arrangement": {
+                "resolved": {
+                  "owner": {
+                    "kind": "source_instruction",
+                    "instruction_index": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "excluded_tools": [],
+        "count": 4
+      },
+      "expected": {
+        "entries": [
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "oil_paint"
+              },
+              {
+                "from": "chalk",
+                "index": 1,
+                "to": "oil_paint"
+              }
+            ],
+            "ddl": "赤の油彩の円を1個置く。\n青の油彩の線を3個引く。",
+            "tools": {
+              "0": "oil_paint",
+              "1": "oil_paint"
+            }
+          },
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "technical_pen"
+              },
+              {
+                "from": "chalk",
+                "index": 1,
+                "to": "technical_pen"
+              }
+            ],
+            "ddl": "赤の製図ペンの円を1個置く。\n青の製図ペンの線を3個引く。",
+            "tools": {
+              "0": "technical_pen",
+              "1": "technical_pen"
+            }
+          },
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "computer"
+              },
+              {
+                "from": "chalk",
+                "index": 1,
+                "to": "computer"
+              }
+            ],
+            "ddl": "赤のデジタルの円を1個置く。\n青のデジタルの線を3個引く。",
+            "tools": {
+              "0": "computer",
+              "1": "computer"
+            }
+          },
+          {
+            "changes": [
+              {
+                "from": "pen",
+                "index": 0,
+                "to": "painting_knife"
+              },
+              {
+                "from": "chalk",
+                "index": 1,
+                "to": "painting_knife"
+              }
+            ],
+            "ddl": "赤のペインティングナイフの円を1個置く。\n青のペインティングナイフの線を3個引く。",
+            "tools": {
+              "0": "painting_knife",
+              "1": "painting_knife"
+            }
+          }
+        ],
+        "mode": "uniform",
+        "sentences": [
+          {
+            "index": 0,
+            "tool": "pen"
+          },
+          {
+            "index": 1,
+            "tool": "chalk"
+          }
+        ]
+      },
+      "seed_calls": 1
+    }
+  ],
+  "host_collection": [
+    {
+      "name": "host exclusions and eight arrangements",
+      "input": {
+        "action": "host_collection",
+        "works": [
+          {
+            "render_color_catalog_id": "a",
+            "catalog_id": "ignored"
+          },
+          {
+            "catalog_id": "b"
+          }
+        ],
+        "edges": [
+          {
+            "kind": "catalog_change",
+            "metadata": {
+              "catalog_id_to": "c"
+            },
+            "parent": "other"
+          },
+          {
+            "kind": "color_arrangement_change",
+            "metadata": {
+              "color_arrangement_index": 0
+            },
+            "parent": "parent"
+          },
+          {
+            "kind": "color_arrangement_change",
+            "metadata": {
+              "color_arrangement_index": "2"
+            },
+            "parent": "parent"
+          },
+          {
+            "kind": "color_arrangement_change",
+            "metadata": {
+              "color_arrangement_index": 3
+            },
+            "parent": "other"
+          },
+          {
+            "kind": "tool_change",
+            "metadata": {
+              "tools": {
+                "0": "chalk",
+                "1": "chalk"
+              }
+            },
+            "parent": "parent"
+          },
+          {
+            "kind": "tool_change",
+            "metadata": {
+              "tools": {
+                "0": "pen",
+                "1": "chalk"
+              }
+            },
+            "parent": "parent"
+          },
+          {
+            "kind": "tool_change",
+            "metadata": {
+              "tools": {
+                "0": "gouache"
+              }
+            },
+            "parent": "other"
+          }
+        ],
+        "pages": [
+          [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ],
+          [
+            "8",
+            "9",
+            "10",
+            "11",
+            "12"
+          ]
+        ]
+      },
+      "expected": {
+        "arrangements": [
+          "1",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "excluded_tools": [
+          "chalk"
+        ],
+        "used_arrangements": [
+          "0",
+          "2"
+        ],
+        "used_catalogs": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    }
+  ],
+  "tool_labels": [
+    {
+      "en": "silverpoint",
+      "ja": "銀筆",
+      "value": "silverpoint"
+    },
+    {
+      "en": "pencil",
+      "ja": "鉛筆",
+      "value": "pencil"
+    },
+    {
+      "en": "pen",
+      "ja": "ペン",
+      "value": "pen"
+    },
+    {
+      "en": "chalk",
+      "ja": "チョーク",
+      "value": "chalk"
+    },
+    {
+      "en": "oil pastel",
+      "ja": "オイルパステル",
+      "value": "oil_pastel"
+    },
+    {
+      "en": "gouache",
+      "ja": "ガッシュ",
+      "value": "gouache"
+    },
+    {
+      "en": "watercolor",
+      "ja": "水彩",
+      "value": "watercolor"
+    },
+    {
+      "en": "oil paint",
+      "ja": "油彩",
+      "value": "oil_paint"
+    },
+    {
+      "en": "painting knife",
+      "ja": "ペインティングナイフ",
+      "value": "painting_knife"
+    },
+    {
+      "en": "etching",
+      "ja": "エッチング",
+      "value": "etching"
+    },
+    {
+      "en": "digital",
+      "ja": "デジタル",
+      "value": "computer"
+    },
+    {
+      "en": "technical pen",
+      "ja": "製図ペン",
+      "value": "technical_pen"
+    },
+    {
+      "en": "rotring",
+      "ja": "ロットリング",
+      "value": "rotring"
+    },
+    {
+      "en": "crayon",
+      "ja": "クレヨン",
+      "value": "crayon"
+    },
+    {
+      "en": "fine-brush",
+      "ja": "細筆",
+      "value": "brush_thin"
+    },
+    {
+      "en": "thick-brush",
+      "ja": "太筆",
+      "value": "brush_thick"
+    },
+    {
+      "en": "burin",
+      "ja": "ビュラン",
+      "value": "burin"
+    },
+    {
+      "en": "drypoint",
+      "ja": "ドライポイント",
+      "value": "drypoint"
+    }
+  ],
+  "look_choice": [
+    {
+      "options": [
+        [
+          0,
+          0.02
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          0.98
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0.1,
+          0.1
+        ],
+        [
+          0.2,
+          0.2
+        ]
+      ],
+      "groups": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "taken": [
+        [
+          0,
+          0
+        ]
+      ],
+      "count": 3,
+      "expected": [
+        1,
+        3,
+        5
+      ]
+    },
+    {
+      "options": [
+        [
+          0,
+          0.02
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          0.98
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0.1,
+          0.1
+        ],
+        [
+          0.2,
+          0.2
+        ]
+      ],
+      "groups": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "taken": [
+        [
+          0,
+          0
+        ]
+      ],
+      "count": 2,
+      "expected": [
+        1,
+        3
+      ]
+    },
+    {
+      "options": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "groups": [
+        1,
+        1
+      ],
+      "taken": [
+        [
+          0,
+          0
+        ]
+      ],
+      "count": 3,
+      "expected": [
+        1,
+        0
+      ]
+    },
+    {
+      "options": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "groups": [
+        0,
+        0
+      ],
+      "taken": [
+        [
+          0,
+          0
+        ]
+      ],
+      "count": 1,
+      "expected": [
+        0
+      ]
+    },
+    {
+      "options": [
+        [
+          1,
+          1
+        ],
+        [
+          0.3,
+          0.3
+        ]
+      ],
+      "groups": [
+        0,
+        0
+      ],
+      "taken": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "count": 1,
+      "expected": [
+        1
+      ]
+    }
+  ],
+  "notes": [
+    "For uniform_tool_choice insert the shared config into input and tool_labels into expected. seed_calls is a Swift trace, outside the response.",
+    "look_choice reproduces PhoneSeriesRunTests with [ground L, mark L], a=b=0. Groups 0 and 1 are catalog and arrangement. Expected indices are zero-based.",
+    "host_collection describes host-side inputs and results only. It is not a core action."
+  ]
+}

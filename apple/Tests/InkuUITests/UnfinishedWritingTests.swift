@@ -238,6 +238,43 @@ import XCTest
         XCTAssertEqual(app.ddlBoxText(for: work), work.ddl)
     }
 
+    /// Failure: what was moved goes without a word, is asked about twice, or a drawing that keeps the boxes blames the writing.
+    func testMovedThingsAreAskedAboutAtEveryStep() async {
+        let app = app!, work = work!
+        // Nothing here moves a thing: only the count is given.
+        app.writingSources[.moved] = { WritingBox(text: "1") }
+        let steps: [(String, @MainActor () async -> Bool)] = [
+            ("動かした物を捨てて移りますか？", { await app.openWorkForAuthor(work, then: {}) }),
+            ("動かした物を捨てて移りますか？", { await app.mayLeaveMoves(for: work.id) }),
+            ("動かした物を捨てて新しく始めますか？", { await app.mayStartNew() }),
+            ("動かした物を捨てて新しく始めますか？", { await app.askBeforeDrawing(fromPicture: false) == .draw }),
+            ("動かした物を捨てて新しく始めますか？", { await app.mayStart(.fork) }), ("動かした物を捨てて新しく始めますか？", { await app.mayStart(.demo) }),
+            ("動かした物を捨てて新しく始めますか？", { await app.mayStart(.batch) }), ("動かした物を捨てて新しく始めますか？", { await app.mayStart(.batchAgain) }),
+        ]
+        for (heading, step) in steps {
+            for (answer, goes) in [(InkuConfirmation.Answer.stay, false), (.run, true)] {
+                let went = await press(answer, step)
+                XCTAssertEqual(went, goes, heading)
+                XCTAssertEqual(asked.map(\.heading), [heading]); XCTAssertEqual(asked.first?.stayLabel, "動かし続ける")
+                XCTAssertEqual(asked.first?.message, "動かした物は、まだ残していません。")
+            }
+        }
+        // A past batch replaces its box only.
+        let batch = await press(.stay) { await app.mayReplaceBatchText() }
+        XCTAssertTrue(batch); XCTAssertEqual(asked, [])
+
+        write()
+        _ = await press(.stay) { await app.openWorkForAuthor(work, then: {}) }
+        XCTAssertEqual(asked.map(\.heading), ["書きかけを捨てて移りますか？"]); XCTAssertEqual(asked.first?.stayLabel, "このまま続ける")
+        XCTAssertEqual(asked.first?.message, "記述・指示書の書きかけは、まだ保存していません。\n動かした物は、まだ残していません。")
+        _ = await press(.stay) { await app.askBeforeDrawing(fromPicture: false) }
+        XCTAssertEqual(asked.map(\.heading), ["編集した指示書"]); XCTAssertTrue(asked[0].message.hasSuffix("動かした物は、まだ残していません。"))
+        // Replacing the database leaves the boxes: only the moves are named, in the question asked there anyway.
+        XCTAssertEqual(app.display.lossByGoingOn(app.lostByRestoring), ["動かした物は、まだ残していません。", "続けると、動かした物は元に戻ります。"])
+        app.writingSources[.moved] = nil
+        XCTAssertEqual(app.lostByRestoring, [])
+    }
+
     func testTheIPhoneIsNotAsked() async {
         let app = app!, work = work!
         write()

@@ -390,7 +390,17 @@ public final class AppModel {
     let windowConfirmer = InkuConfirmer()
     let editorConfirmer = InkuConfirmer()
     /// Moving things on the canvas of the Mac and the iPad; the iPhone's work page has its own.
-    @ObservationIgnored private(set) lazy var grab = GrabSession.canvas(self)
+    var grab: GrabSession { grabInUse ?? startGrabSession() }
+    /// The same, or nil while nothing has asked for it: a question about what would go does not make it.
+    @ObservationIgnored private(set) var grabInUse: GrabSession?
+    private func startGrabSession() -> GrabSession {
+        let session = GrabSession.canvas(self)
+        grabInUse = session
+        countMoves(of: session)
+        return session
+    }
+    /// Says that things moved could not be kept, once the author had gone on.
+    let grabLost = LibraryChangeNotice()
     /// What the end of the app would lose beside the boxes, and whether it was asked about.
     let ending = AppEnding()
     /// The drafts of the instruction windows.
@@ -3950,12 +3960,15 @@ extension AppModel {
             let choice = await handler(question)
             guard canvasFitQuestion?.id == question.id else { return .cancel }
             canvasFitQuestion = nil
+            if choice != .cancel { letGo(losing) }
             return choice
         }
-        return await withCheckedContinuation { continuation in
+        let choice = await withCheckedContinuation { continuation in
             canvasFitContinuation = continuation
             canvasFitQuestion = question
         }
+        if choice != .cancel { letGo(losing) }
+        return choice
     }
 
     public func resolveCanvasFit(_ choice: CanvasFitChoice, id: UUID) {

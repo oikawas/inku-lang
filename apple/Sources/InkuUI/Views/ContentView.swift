@@ -154,12 +154,20 @@ public struct ContentView: View {
                 get: { workPackResult != nil }, set: { if !$0 { workPackResult = nil } })) {
                 Button(model.display.localized("閉じる")) { workPackResult = nil }
             } message: { Text(workPackResult ?? "") }
+            // Things moved, kept while the author went on, and not saved after all.
+            .noticeAlert(model.grabLost, heading: model.display.webCopy("grabLostHeading", "動かした物を残せませんでした"),
+                         waits: otherWindowInFront, display: model.display)
             .environment(\.inkuDrawingMotion, model.display.preferences.showDrawingMotion)
             .environment(ui)
             .onChange(of: onpuVisibleWorkID) { _, id in ui.followOnpu(workID: id) }
             .onChange(of: soundExportWorkIDs) { _, ids in ui.onpuWavExport.follow(ids) }
             .onChange(of: scenePhase) { _, phase in if phase == .background { ui.cutOnpu() } }
             .onDisappear { ui.cutOnpu(); ui.onpuWavExport.drop() }
+    }
+
+    private var otherWindowInFront: Bool {
+        sheetDialog.wrappedValue != nil || workPack != nil || workPackResult != nil || model.newInstructionsOpen
+            || model.windowConfirmer.isAsking || model.canvasFitQuestion != nil
     }
 
     private var mainBody: some View {
@@ -555,7 +563,7 @@ public struct ContentView: View {
     }
     private func performCommand(_ action: InkuCommandAction) {
         // A menu's key also reaches the window behind a question.
-        guard commandContext.isEnabled(action), !model.windowConfirmer.isAsking else { return }
+        guard commandContext.isEnabled(action), !model.windowConfirmer.isAsking, model.grabLost.reason == nil else { return }
         switch action {
         case .newWork:
             if model.activeDrawTab == "batch_text" && automation.canResume { confirmNewBatch = true }
@@ -877,8 +885,7 @@ public struct ContentView: View {
                 await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) {
                     guard !model.isBrowsingLocked else { return }
                     showCreation(tab: "artwork")
-                    // Another work's moves are over; this one's go on, and its menu waits.
-                    model.grab.follow(workID: work.id)
+                    // The moving is over, also of this work; while a new work is on its way to the canvas, the menu waits.
                     if !model.grab.isOpen { ui.refinementMenuWorkID = work.id }
                 }
             }

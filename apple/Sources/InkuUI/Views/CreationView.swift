@@ -458,6 +458,13 @@ struct CreationView: View {
         }
     }
 
+    /// Under unsaved instructions the batch's picture does not stay on the canvas (`adoptBatchWork`), and what was moved
+    /// in it would go with it.
+    private func leaveBatchTab(for mode: String) {
+        guard usesBatchWork, model.instructionsBox?.holdsWriting == true else { automation.selectInputTab(mode, app: model); return }
+        Task { if await model.mayLeaveMoves(for: model.selectedWorkID) { automation.selectInputTab(mode, app: model) } }
+    }
+
     /// The picture the batch left on the canvas stays there as the work opened, so the next drawing is its child.
     private func leaveBatch() {
         guard let work = batchWork else { return }
@@ -632,12 +639,12 @@ struct CreationView: View {
         HStack(spacing: 0) {
             InkuPanelTab(title: display.webCopy("modeSingle", "記述"), selected: !isBatch && !isImage,
                          running: automation.inputTabRunning("description", app: model), icon: .tabDescribe) {
-                automation.selectInputTab("description", app: model)
+                leaveBatchTab(for: "description")
             }
             .inkuTooltip(display.tooltip("自由な自然言語で記述を入力して1枚ずつ描画します", serverKey: "tooltipInputTabSingle"))
             InkuPanelTab(title: display.webCopy("imageTab", "画像"), selected: isImage,
                          running: automation.inputTabRunning("image", app: model), icon: .tabImage) {
-                automation.selectInputTab("image", app: model)
+                leaveBatchTab(for: "image")
             }
             InkuPanelTab(title: display.webCopy("modeBatch", "バッチ"), selected: isBatch,
                          running: automation.inputTabRunning("batch", app: model), progress: batchProgress, icon: .tabBatch) {
@@ -1438,7 +1445,11 @@ struct CreationView: View {
                                 await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) { ui.workspaceTab = "artwork" }
                             }
                         }, onDetach: {
-                            batchWorkspace.showHistory(); model.detachLineage(); ui.workspaceTab = "artwork"
+                            Task {
+                                // The work leaves the canvas here, unlike on the Web.
+                                guard await model.mayLeaveMoves(for: nil), !controlsDisabled else { return }
+                                batchWorkspace.showHistory(); model.detachLineage(); ui.workspaceTab = "artwork"
+                            }
                         }))
                 .padding(.bottom, 64)
                 .background(InkuColor.bg)

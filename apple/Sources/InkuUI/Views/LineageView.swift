@@ -497,7 +497,11 @@ struct LineageView: View {
         guard let work = item.work, !model.isBrowsingLocked,
               work.id != model.selectedWorkID || item.id != library.lineageDisplayGraph?.focusNodeID else { return }
         Task {
-            if work.id == model.selectedWorkID { onBrowseWork(work); await library.loadLineage(work: work) }
+            if work.id == model.selectedWorkID {
+                // The canvas may show a batch's work instead.
+                guard await model.mayLeaveMoves(for: work.id) else { return }
+                onBrowseWork(work); await library.loadLineage(work: work)
+            }
             else { await model.openWorkForAuthor(work, leaving: { onBrowseWork(work) }, then: {}) }
         }
     }

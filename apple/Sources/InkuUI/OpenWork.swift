@@ -14,6 +14,8 @@ extension AppModel {
     @discardableResult
     func openWorkForAuthor(_ work: SavedWork, leaving: () -> Void = {}, then: () async -> Void) async -> Bool {
         guard !isBrowsingLocked, await mayLose(lostByOpening(work), .open), !isBrowsingLocked else { return false }
+        // Opened over itself, a work shows as it is saved. A save already sent goes on.
+        if let grab = grabInUse, grab.isOpen, grab.phase != .saved { grab.end() }
         leaving()
         await selectWork(work)
         guard selectedWorkID == work.id else { return false }
@@ -32,12 +34,14 @@ extension AppModel {
         return unfinishedWriting()
     }
 
-    /// True to go on: nothing would be lost, or the author let it go.
+    /// True to go on: nothing would be lost, or the author let it go. What was moved has then been put back.
     func mayLose(_ lost: [WritingField], _ step: UnfinishedWriting.Step, in presentation: CanvasFitPresentation = .workspace) async -> Bool {
         guard !usesDrawDefaults, !lost.isEmpty else { return true }
         let question = display.leaveQuestion(lost, step)
-        return await confirmer(presentation).ask(InkuConfirmation(heading: question.heading, message: question.message,
-            runLabel: question.runLabel, destructive: true, stayLabel: question.cancelLabel)) == .run
+        guard await confirmer(presentation).ask(InkuConfirmation(heading: question.heading, message: question.message,
+            runLabel: question.runLabel, destructive: true, stayLabel: question.cancelLabel)) == .run else { return false }
+        letGo(lost)
+        return true
     }
 
     /// The window's questions, and those of an instruction window over it.
@@ -76,8 +80,10 @@ extension AppModel {
         let answer = await windowConfirmer.ask(InkuConfirmation(heading: display.webCopy("imageUploadNoticeHeading", "画像のアップロード"),
             message: ([imageUploadNotice] + display.lossByGoingOn(lost)).joined(separator: "\n"),
             runLabel: display.webCopy("imageUploadNoticeContinue", "了解して描画する"), destructive: !lost.isEmpty))
-        if answer == .run { imageWarningAcknowledged = true }
-        return answer == .run
+        guard answer == .run else { return false }
+        imageWarningAcknowledged = true
+        letGo(lost)
+        return true
     }
 
     private var imageUploadNotice: String {
@@ -104,8 +110,11 @@ extension AppModel {
         switch answer {
         case .run:
             if notice { imageWarningAcknowledged = true }
+            letGo(moved)
             return .draw
-        case .secondary: return .instructions
+        case .secondary:
+            letGo(moved)
+            return .instructions
         case .stay: return .stay
         }
     }

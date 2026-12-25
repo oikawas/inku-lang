@@ -171,8 +171,11 @@ struct CreationWorkInfoView: View {
                     }
                     }
                 }
+                if !pluginOffers.isEmpty {
+                    row(model.display.localized("提示したプラグイン"), pluginOffers.joined(separator: "\n"), hint: "provenanceHintPluginOffers")
+                }
                 if let record = descriptionRecord {
-                    ReadDrawInfoView(record: effectiveReading(record), display: model.display, pluginOffers: pluginOffers,
+                    ReadDrawInfoView(record: effectiveReading(record), display: model.display,
                                      compositionSnapshot: compositionSnapshot)
                 } else if compositionSnapshot?.inherited != nil {
                     ReadDrawInfoView(record: effectiveReading(.object([:])), display: model.display,
@@ -274,8 +277,6 @@ struct CreationWorkInfoView: View {
                     if let line = provenance?.batchLineNumber { row(copy("provenanceLabelBatchLine", "バッチ行番号"), String(line), hint: "provenanceHintBatchLine") }
                 }
                 group(copy("provenanceSectionRun", "実行")) {
-                    let offers = pluginOffers
-                    if !offers.isEmpty { row(model.display.localized("提示したプラグイン"), offers.joined(separator: "\n"), hint: "provenanceHintPluginOffers") }
                     row(model.display.localized("作成日"), Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(date: .numeric, time: .standard), hint: "provenanceHintCreated")
                     row(model.display.localized("処理時間"), work.elapsedMS.map { $0 > 0 ? String(format: "%.1fs", Double($0) / 1000) : copy("provenanceElapsedNotRecorded", "記録なし") }, hint: "provenanceHintElapsed")
                     row(model.display.label("トークン 入力 / 出力", "Tokens in / out"), (information?.tokenTotal(input: true) ?? absent) + " / " + (information?.tokenTotal(input: false) ?? absent), hint: "provenanceHintTokens")

@@ -165,4 +165,50 @@ import XCTest
         XCTAssertEqual(app.currentExecutionID, execution)
         XCTAssertEqual(app.descriptionText, "a green circle")
     }
+
+    /// Failure: a drawing that ends without a work leaves the canvas on a work in the trash.
+    func testAWorkThatWentWhileDrawingIsSettledOnceAtItsEnd() async throws {
+        for (ending, writes) in [("stops", false), ("fails", false), ("stops", true), ("fails", true)] {
+            let transport = WritingFixture()
+            let (app, first, second) = try await twoWorks(transport)
+            await transport.set(.waits)
+            if writes { app.descriptionText = "a green circle" }
+            let source = ending == "fails" ? "qwzx. " + KeptWritingTests.hole : KeptWritingTests.hole
+            let drawing = Task { await app.drawEditedDDL(work: second, source: source, presentation: .editor) }
+            for _ in 0..<500 { if await transport.waiting { break }; try await Task.sleep(for: .milliseconds(10)) }
+            let waiting = await transport.waiting
+            XCTAssertTrue(waiting)
+            await app.library.trash(ids: [second.id])
+            await app.displayedWorkLeft(next: [second, first])
+            XCTAssertEqual(app.selectedWorkID, second.id, "nothing moves while it is drawn")
+            if ending == "stops" { await app.cancel() } else { await transport.fail() }
+            _ = await drawing.value
+            if writes {
+                XCTAssertNil(app.selectedWork, ending); XCTAssertEqual(app.currentSVG, "")
+                XCTAssertEqual(app.descriptionText, "a green circle")
+            } else { XCTAssertEqual(app.selectedWorkID, first.id, ending) }
+            if ending == "stops" { XCTAssertEqual(app.status, "停止しました") } else { XCTAssertNotNil(app.errorText, "why it ended is still said") }
+            // Once: what the author does next is not undone by a later call.
+            app.newWork(); app.descriptionText = ""
+            await app.displayedWorkLeft(next: [first])
+            XCTAssertNil(app.selectedWork)
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    func testAFinishedDrawingTakesThePlace() async throws {
+        let transport = WritingFixture()
+        let (app, first, second) = try await twoWorks(transport)
+        app.descriptionText = "a green circle"
+        await transport.set(.waits)
+        let drawing = Task { await app.generate() }
+        for _ in 0..<500 { if await transport.waiting { break }; try await Task.sleep(for: .milliseconds(10)) }
+        let sources = try await app.prepareExportSources(works: [first])
+        XCTAssertEqual(sources.count, 1, "a saved work is written out while another is drawn")
+        await app.library.trash(ids: [second.id])
+        await app.displayedWorkLeft(next: [first])
+        await transport.release()
+        await drawing.value
+        XCTAssertEqual(app.selectedWork?.effectiveSourceText, "a green circle")
+    }
 }

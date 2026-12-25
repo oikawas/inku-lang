@@ -482,6 +482,8 @@ public struct ContentView: View {
     private var canNavigateSections: Bool { !importing && dialog == nil && !presentation }
     private var canReadWork: Bool { !model.isBrowsingLocked && !importing && dialog == nil && !presentation }
     private var canUseWork: Bool { !model.isBusy && !automation.isOccupied && !importing && dialog == nil && !presentation }
+    /// The work on the canvas can be written out also while another is drawn.
+    private var canWriteOutWork: Bool { canReadWork && model.canReadSavedWorks }
     private var workTarget: SavedWork? {
         if ui.settingsOpen { return nil }
         if ui.libraryOpen {
@@ -502,7 +504,7 @@ public struct ContentView: View {
     private var canCopyImage: Bool { canUseWork && workTarget?.svg.isEmpty == false }
     private var canPresentWork: Bool { canReadWork && workTarget?.svg.isEmpty == false }
     private var canExport: Bool {
-        guard canUseWork, !ui.settingsOpen else { return false }
+        guard canUseWork || (canWriteOutWork && !ui.libraryOpen), !ui.settingsOpen else { return false }
         if ui.libraryOpen {
             return !model.library.isTrash && (!model.library.selectedIDs.isEmpty || libraryPreview.work?.trashed == false)
         }
@@ -769,7 +771,8 @@ public struct ContentView: View {
     private func openWorkAction(_ work: SavedWork, _ action: String) {
         // The generation information opens for a work in the trash too (the author, 2026-12-09); nothing else does.
         guard !work.trashed || action == "info",
-              canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action)) else { return }
+              canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action))
+                || (canWriteOutWork && action.hasPrefix("export-") && action != "export-workpack") else { return }
         switch action {
         case "export-workpack": exportWorkPack([work.id])
         case "info":

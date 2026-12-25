@@ -378,6 +378,10 @@ public final class AppModel {
     @ObservationIgnored private var runBoxes: RunBoxes?
     /// The work shown went to the trash or was deleted; `displayedWorkLeft` settles what the canvas shows.
     @ObservationIgnored private var leftWorkID: String?
+    /// The list `displayedWorkLeft` was given while something was drawn: it is settled once that ends.
+    @ObservationIgnored private var leftListing: [SavedWork]?
+    /// The title being typed, and the work it is for.
+    let titleEdit = WorkTitleEdit()
     @ObservationIgnored private var awaitingRun: (executionID: String, boxes: RunBoxes)?
     /// The boxes other models hold: the batch and the folder (`AutomationModel.connect`), and what a screen adds.
     @ObservationIgnored var writingSources: [WritingField: @MainActor () -> WritingBox?] = [:]
@@ -392,6 +396,7 @@ public final class AppModel {
             .sourceNote: WritingBox(text: imageProvenance, settled: settledProvenance),
             // A picture without a file name still counts.
             .picture: WritingBox(text: imageInput == nil || pictureDrawn ? nil : imageFileName.isEmpty ? "/" : imageFileName),
+            .title: titleEdit.writing,
         ]
         for field in sent { boxes[field]?.drawing = true }
         for (field, box) in writingSources { boxes[field] = box() }
@@ -566,6 +571,17 @@ public final class AppModel {
         let entries = result["entries"].array ?? []
         let pictures = (context["pictures_allowed"].object ?? [:]).compactMapValues(\.bool)
         return (result["calls"].array ?? []).compactMap { PluginCall($0, source: source, entries: entries, picturesAllowed: pictures) }
+    }
+    /// Whether a saved work can be written out now. A drawing does not touch it; a restore or a backup does. The iPhone waits.
+    var canReadSavedWorks: Bool { !isBusy || (!usesDrawDefaults && activeOperation != nil) }
+    /// Whether "Draw" makes a child of the work shown (Web `nextDrawParentNodeId`, and not where there is no description to draw).
+    var nextDrawIsChild: Bool {
+        guard !usesDrawDefaults, !isPreview, let work = selectedWork, !work.trashed else { return false }
+        return !(sourceLocked && WritingBox.trimmed(descriptionText).isEmpty)
+    }
+    /// The work shown was drawn from instructions alone: its description is empty, not held (Web InputPanel.svelte).
+    var descriptionAbsent: Bool {
+        sourceLocked && selectedWork != nil && savedImageDDL == nil && WritingBox.trimmed(descriptionText).isEmpty
     }
     public var displayedWork: SavedWork? { previewWork ?? selectedWork }
     public var isPreview: Bool { previewWork != nil }
@@ -848,15 +864,38 @@ public final class AppModel {
     }
 
     private func showWork(_ work: SavedWork, adoptDrawOptions: Bool = true, taking writing: RunWriting) async {
-        guard !isBrowsingLocked else { return }
+        guard let token = startShowing(work, taking: writing) else { return }
+        await loadShown(work, token: token, adoptDrawOptions: adoptDrawOptions, taking: writing)
+    }
+
+    /// The batch's picture on the canvas becomes the work opened, as its tab is left: the next drawing is its child. The
+    /// description, the picture tab and the next conditions stay as they are. With unsaved instructions the canvas goes
+    /// back to the work they edit, and this answers false.
+    @discardableResult
+    func adoptBatchWork(_ work: SavedWork) -> Bool {
+        guard !usesDrawDefaults, !work.trashed, !isBusy || backgroundDrawing, instructionsBox?.holdsWriting != true,
+              let token = startShowing(work, taking: .none, keepsDescription: true) else { return false }
+        Task {
+            await loadShown(work, token: token, adoptDrawOptions: false, taking: .none, movesTabs: false)
+            guard displayToken == token, selectedWorkID == work.id, let database else { return }
+            // The batch's copy may be older than the trash.
+            if let saved = try? await database.work(id: work.id), !saved.trashed { return }
+            guard displayToken == token, selectedWorkID == work.id else { return }
+            leftWorkID = work.id
+            await displayedWorkLeft(next: works)
+        }
+        return true
+    }
+
+    private func startShowing(_ work: SavedWork, taking writing: RunWriting, keepsDescription: Bool = false) -> UUID? {
+        guard !isBrowsingLocked else { return nil }
         if let currentExecutionID { discardUnsavedExecutions([currentExecutionID]) }
         stopFollowingRun()
         if !isBusy && !backgroundDrawing {
             providerProgress = nil
             errorText = nil
         }
-        displayWork(work, taking: writing, loadSelectedAnnotation: false)
-        let selectionToken = displayToken
+        displayWork(work, taking: writing, loadSelectedAnnotation: false, keepsDescription: keepsDescription)
         currentExecutionID = nil
         currentView = nil
         selectedContext = nil
@@ -865,6 +904,11 @@ public final class AppModel {
         patchCandidate = ""
         completionIssues = []
         diagnosticsJSON = ""
+        return displayToken
+    }
+
+    private func loadShown(_ work: SavedWork, token selectionToken: UUID, adoptDrawOptions: Bool, taking writing: RunWriting,
+                           movesTabs: Bool = true) async {
         await library.loadSelectedAnnotation(workID: work.id)
         guard displayToken == selectionToken, selectedWorkID == work.id, !isBrowsingLocked else { return }
         guard let host else { return }
@@ -885,12 +929,14 @@ public final class AppModel {
             let kept = unfinishedWriting()
             let keepsPictureTab = !usesDrawDefaults && (kept.contains(.picture) || kept.contains(.sourceNote))
                 && (context.imageDDL == nil || !writing.taken.contains(.picture))
-            if !keepsPictureTab { imageProvenanceTyped = false }
+            if movesTabs, !keepsPictureTab { imageProvenanceTyped = false }
             let recordedTab = context.imageDDL == nil ? "describe" : "image"
             let recordedOptions = try prepareRecordedOptions(work, isImage: context.imageDDL != nil,
                                                              resolvedCatalogMode: DrawOptionsCore.resolvedCatalogMode(configuration: context.configuration))
             if adoptDrawOptions { drawSelections[recordedTab] = try DrawOptionsCore.forRecorded(recordedOptions, tab: recordedTab, defaults: drawDefaults) }
-            if context.imageDDL != nil {
+            if !movesTabs {
+                // The tab the author went to stays in front, with its own box.
+            } else if context.imageDDL != nil {
                 if !keepsPictureTab { emptyPictureTab(note: context.imageProvenance ?? "") }
                 inputMode = "image"
             } else if inputMode == "image" {
@@ -925,10 +971,11 @@ public final class AppModel {
 
     /// Shows a saved work. Every caller says what becomes of the boxes: the ones `writing` takes, and the ones without
     /// unsaved writing, get the work's text; the others keep the author's. The iPhone has no such boxes and always takes all.
-    private func displayWork(_ work: SavedWork, taking writing: RunWriting, loadSelectedAnnotation: Bool = true) {
+    private func displayWork(_ work: SavedWork, taking writing: RunWriting, loadSelectedAnnotation: Bool = true,
+                             keepsDescription: Bool = false) {
         let kept = usesDrawDefaults ? [] : unfinishedWriting(countingSent: true).filter { !writing.taken.contains($0) }
         displayToken = UUID()
-        leftWorkID = nil
+        leftWorkID = nil; leftListing = nil
         let selectionToken = displayToken
         importedDDL = nil; importedMacroNames = []
         previewWork = nil
@@ -958,7 +1005,7 @@ public final class AppModel {
         currentSVG = work.svg
         visibleDDL = work.ddl ?? ""
         ddlText = work.ddl ?? ""
-        if !kept.contains(.description) {
+        if !keepsDescription, !kept.contains(.description) {
             descriptionText = work.effectiveSourceText
             settledDescription = descriptionText
         }
@@ -2498,6 +2545,7 @@ public final class AppModel {
         activeOperation = task
         await task.value
         finishOperation(token: token)
+        await settleLeftWork()
         return succeeded
     }
 
@@ -2785,7 +2833,7 @@ public final class AppModel {
     }
 
     public func prepareExportSources(works: [SavedWork], profile: String = "display", requiresPluginDefinitions: Bool = false, lineAnimation: Bool = false) async throws -> [ExportSource] {
-        guard !isBusy, let host, let database else { throw HostError("export_busy_or_unavailable") }
+        guard canReadSavedWorks, let host, let database else { throw HostError("export_busy_or_unavailable") }
         let exportRevision = restorationRevision
         var sources: [ExportSource] = []
         for candidate in works {
@@ -2793,7 +2841,7 @@ public final class AppModel {
             let work: SavedWork
             if candidate.svg.isEmpty {
                 guard let full = try await database.work(id: candidate.id),
-                      !isBusy, restorationRevision == exportRevision,
+                      canReadSavedWorks, restorationRevision == exportRevision,
                       full.renderHash == candidate.renderHash, full.at == candidate.at,
                       full.trashed == candidate.trashed else {
                     throw HostError("saved_export_work_changed")
@@ -2821,7 +2869,7 @@ public final class AppModel {
             }
             var profiles: [String: String] = [:]
             if profile != "display" { profiles[profile] = try await host.exportSVG(workID: work.id, profile: profile) }
-            guard !isBusy, restorationRevision == exportRevision else { throw HostError("saved_export_work_changed") }
+            guard canReadSavedWorks, restorationRevision == exportRevision else { throw HostError("saved_export_work_changed") }
             sources.append(ExportSource(work: work, profiles: profiles,
                 pluginDefinitions: value["definitions"].array ?? [], pluginSummaries: value["summaries"].array?.compactMap(\.string) ?? [], pluginLocks: locks,
                 language: value["language"].string ?? work.instructionLangResolved, lineAnimationRequest: lineRequest))
@@ -3039,9 +3087,11 @@ public final class AppModel {
     /// the work shown was among them, the first of the list takes its place, unless that would replace unsaved writing:
     /// then the picture goes, and the writing stays for a next drawing without a parent. Nothing changes on a failure.
     func displayedWorkLeft(next listed: [SavedWork]) async {
-        guard !usesDrawDefaults, !isBusy, let left = leftWorkID, let database else { return }
-        func stillLeft() -> Bool { !isBusy && leftWorkID == left && (selectedWorkID == nil || selectedWorkID == left) }
-        guard stillLeft() else { leftWorkID = nil; return }
+        guard !usesDrawDefaults, let left = leftWorkID, let database else { leftListing = nil; return }
+        // A drawing under way takes the canvas if it ends in a work; else its end settles this.
+        guard !isBusy, !isBrowsingLocked else { leftListing = listed; return }
+        func stillLeft() -> Bool { leftWorkID == left && (selectedWorkID == nil || selectedWorkID == left) }
+        guard stillLeft() else { leftWorkID = nil; leftListing = nil; return }
         var next: SavedWork?
         for work in listed where work.id != left && !work.trashed {
             if let saved = try? await database.work(id: work.id), !saved.trashed { next = saved; break }
@@ -3053,10 +3103,21 @@ public final class AppModel {
             isImage = context.imageDDL != nil
         }
         guard stillLeft() else { return }
-        leftWorkID = nil
+        guard !isBusy, !isBrowsingLocked else { leftListing = listed; return }
+        leftWorkID = nil; leftListing = nil
         if let next, UnfinishedWriting.lostByOpening(writing, imageWork: isImage, batch: activeDrawTab.hasPrefix("batch")).isEmpty {
             await showWork(next, taking: .everything)
         } else { clearWorkOutput(emptying: []) }
+    }
+
+    /// After any drawing, also a failed or a stopped one: the work that went while it ran. Why it ended stays to be read.
+    private func settleLeftWork() async {
+        guard let listed = leftListing else { return }
+        let reason = errorText, ended = status
+        await displayedWorkLeft(next: listed)
+        guard !isBusy, leftListing == nil else { return }
+        if errorText == nil { errorText = reason }
+        status = ended
     }
 
     public func refreshWorks() async {

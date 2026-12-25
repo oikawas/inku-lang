@@ -56,15 +56,19 @@ enum DrawPresentation {
         canvases.first { $0.id == id }?.label ?? id
     }
 
-    static func sketchShort(_ state: String?, japanese: Bool) -> String {
+    /// The sketch of the work on screen for the strip above the canvas, readable without the row's name (Web `sketchStateShort`).
+    static func sketchShort(_ state: String?, japanese: Bool, chosen: String? = nil) -> String {
         let pair: (String, String)
         switch state {
-        case "fine", "coarse", "supplemented": pair = ("通した", "On")
-        case "not_needed": pair = ("通した（補いなし）", "On, nothing added")
-        case "fallback": pair = ("届かず", "No answer")
-        case "off": pair = ("通さない", "Off")
-        case "not_applicable": pair = ("対象外", "Not applicable")
-        default: pair = ("記録なし", "Not recorded")
+        case "fine", "coarse", "supplemented": pair = ("写生あり", "Sketch from life")
+        case "not_needed": pair = ("写生あり（補いなし）", "Sketch from life, as is")
+        case "fallback": pair = ("写生は届かず", "Sketch from life, no answer")
+        case "off": pair = ("写生なし", "No sketch from life")
+        case "not_applicable": pair = ("写生の対象外", "Sketch from life not applicable")
+        // Without a record of the outcome, the choice alone is known.
+        default: pair = chosen == "off" ? ("写生なし", "No sketch from life")
+            : chosen == "on" ? ("写生あり（結果の記録なし）", "Sketch from life, outcome not recorded")
+            : ("写生の記録なし", "Sketch from life not recorded")
         }
         return japanese ? pair.0 : pair.1
     }
@@ -91,5 +95,22 @@ enum DrawPresentation {
 
     static func batchRow(activeID: String?, rows: [BatchRow], completed: Int, failed: Int) -> Int {
         activeID.flatMap { id in rows.firstIndex { $0.id == id } }.map { $0 + 1 } ?? (completed + failed)
+    }
+}
+
+extension DisplaySettings {
+    /// A value the strip above the canvas can say by itself: "Off" beside an icon names nothing (Web `stripOptionText`).
+    /// Nil where the row's own text already reads alone.
+    func stripOptionText(_ key: String, _ value: String?) -> String? {
+        switch (key, value) {
+        case ("composition", "on"): webCopy("stripCompositionOn", "構図あり")
+        case ("composition", "off"): webCopy("stripCompositionOff", "構図なし")
+        // The option lifts the limit: on means there is none.
+        case ("wild", "on"): webCopy("stripStrokeUnlimited", "制限なし")
+        case ("wild", "off"): webCopy("stripStrokeLimited", "制限あり")
+        case ("placement", "words"): webCopy("stripPlacementWords", "位置は言葉と数")
+        case ("placement", "numbers"): webCopy("stripPlacementNumbers", "位置は数だけ")
+        default: nil
+        }
     }
 }

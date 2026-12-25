@@ -260,6 +260,9 @@ actor WritingFixture: ProviderTransport {
     private var continuation: CheckedContinuation<Void, Never>?
     init(completion: Completion? = nil) { self.completion = completion }
     func set(_ completion: Completion?) { self.completion = completion }
+    private var fails = false
+    /// The waiting answer ends as an error of the provider.
+    func fail() { fails = true; release() }
     func release() { completion = nil; waiting = false; continuation?.resume(); continuation = nil }
 
     @MainActor static func app(root: URL, transport: WritingFixture, phone: Bool = false) async throws -> AppModel {
@@ -288,6 +291,7 @@ actor WritingFixture: ProviderTransport {
             waiting = true
             await withTaskCancellationHandler { await withCheckedContinuation { continuation = $0 } } onCancel: { Task { await self.release() } }
             try Task.checkCancellation()
+            if fails { fails = false; throw HostError("fixture_failed") }
         }
         let tag = value["tag"].string ?? ""
         if tag == "complete_visible_ddl_holes" {

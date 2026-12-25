@@ -190,12 +190,12 @@ struct CreationCanvasControls: View {
         }
         if model.display.visible("work_tools") {
             SavedWorkExportMenu(model: model, count: saved ? 1 : 0, symbolOnly: !inMenu, onAction: perform)
-                .disabled(!saved || disabled)
+                .disabled(exportDisabled)
                 .inkuTooltip(exportTooltip)
         } else {
             Button { perform("export-card") } label: { actionLabel("共有カード", icon: "square.and.arrow.down", inMenu: inMenu) }
                 .accessibilityLabel(model.display.localized("共有カード"))
-                .disabled(!saved || disabled)
+                .disabled(exportDisabled)
         // CanvasArtworkWorkspace.svelte:340,359 and SavedWorkExportMenu.svelte:173: the share card in a simple UI,
         // the export menu for a saved work, and why an unsaved one cannot leave yet.
         .inkuTooltip(exportTooltip)
@@ -217,6 +217,9 @@ struct CreationCanvasControls: View {
         else { Image(systemName: icon) }
     }
 
+    /// The work on the canvas can be written out also while another is drawn.
+    private var exportDisabled: Bool { !saved || browsingDisabled || !model.canReadSavedWorks }
+
     private var exportTooltip: String {
         if !saved {
             return work == nil ? model.display.tooltip("書き出す", serverKey: "exportLabel")
@@ -228,7 +231,8 @@ struct CreationCanvasControls: View {
 
     private func perform(_ action: String) {
         guard let work else { return }
-        let allowed = SavedWorkActionState.isBrowsingAction(action) ? !browsingDisabled : !disabled
+        let allowed = SavedWorkActionState.isBrowsingAction(action) ? !browsingDisabled
+            : action.hasPrefix("export-") ? !exportDisabled : !disabled
         guard allowed else { return }
         onWorkAction(work, action)
     }

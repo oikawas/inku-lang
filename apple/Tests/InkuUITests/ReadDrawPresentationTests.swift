@@ -32,8 +32,16 @@ import InkuHost
         let words = DrawPresentation.flow(route: "read_and_draw", sketch: false, composition: true, japanese: false)
         XCTAssertEqual(words.map(\.label), ["Description", "Composition and laws", "Writing", "Review", "Colors", "Picture"])
         XCTAssertEqual(words.map(\.kind), ["end", "switch", "fixed", "fixed", "switch", "end"])
-        XCTAssertEqual(DrawPresentation.sketchShort(nil, japanese: false), "Not recorded")
-        XCTAssertEqual(DrawPresentation.sketchShort("off", japanese: true), "通さない")
+        XCTAssertEqual(DrawPresentation.sketchShort(nil, japanese: false), "Sketch from life not recorded")
+        XCTAssertEqual(DrawPresentation.sketchShort(nil, japanese: true, chosen: "on"), "写生あり（結果の記録なし）")
+        XCTAssertEqual(DrawPresentation.sketchShort(nil, japanese: true, chosen: "off"), "写生なし")
+        XCTAssertEqual(DrawPresentation.sketchShort("supplemented", japanese: true), "写生あり")
+        XCTAssertEqual(DrawPresentation.sketchShort("off", japanese: true), "写生なし")
+        let display = DisplaySettings()
+        display.preferences.language = "ja"
+        XCTAssertEqual([("wild", "on"), ("wild", "off"), ("composition", "on"), ("placement", "numbers")].map { display.stripOptionText($0.0, $0.1) },
+                       ["制限なし", "制限あり", "構図あり", "位置は数だけ"], "lifting the limit is no limit")
+        XCTAssertNil(display.stripOptionText("wild", nil))
     }
     func testSavedRecordsUseWebWords() throws {
         let display = DisplaySettings()

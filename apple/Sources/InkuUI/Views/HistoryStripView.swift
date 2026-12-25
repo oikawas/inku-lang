@@ -293,8 +293,8 @@ import SwiftUI
                                 .tracking(line.model ? -0.2 : 0)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(line.model ? nil : 1)
-                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(minHeight: 13 * display.preferences.textScale, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                                 // HistoryStrip.svelte:282: each field names itself in full.
                                 .inkuTooltip(display.tooltipValue(line.full))
                         }

@@ -25,6 +25,11 @@ public final class WorkEditModel {
     @ObservationIgnored private var operation: Task<Bool, Never>?
     @ObservationIgnored private var ownsAppOperation = false
 
+    /// The description, against the one the window opened with.
+    var writing: WritingBox {
+        WritingBox(text: mode == .description && result == nil ? draftText : nil, settled: work.effectiveSourceText)
+    }
+
     public init(work: SavedWork, mode: WorkEditMode) {
         self.work = work
         self.mode = mode

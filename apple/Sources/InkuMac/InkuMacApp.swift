@@ -3,6 +3,7 @@ import InkuUI
 
 @main
 struct InkuMacApp: App {
+    @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var delegate
     @State private var model: AppModel
 
     init() {
@@ -16,7 +17,9 @@ struct InkuMacApp: App {
         } else {
             databaseURL = nil
         }
-        _model = State(initialValue: AppModel(databaseURL: databaseURL))
+        let model = AppModel(databaseURL: databaseURL)
+        _model = State(initialValue: model)
+        delegate.model = model
         MacHoverRevival.install()
     }
 
@@ -24,9 +27,13 @@ struct InkuMacApp: App {
         Window("Inku", id: "main") {
             ContentView(model: model)
                 .frame(minWidth: 1000, minHeight: 680)
+                .inkuMainWindowEnding(model: model)
         }
         .defaultSize(width: 1320, height: 880)
-        .commands { InkuCommands(display: model.display) }
+        .commands {
+            InkuCommands(display: model.display)
+            InkuQuitCommands(display: model.display, delegate: delegate)
+        }
 
         Window(Text(model.display.localized("inkuについて")), id: "about") {
             AboutInkuScreen(model: model)

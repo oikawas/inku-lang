@@ -398,6 +398,7 @@ extension DisplayPreferences {
                         } else {
                             HStack(spacing: 8) {
                                 Text(group.label(model.display) ?? "").inkuFont(11, weight: .semibold).tracking(0.88).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                                 Rectangle().fill(InkuColor.border).frame(height: 1)
                             }.padding(.horizontal, 10).padding(.bottom, 3)
                         }

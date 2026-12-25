@@ -381,7 +381,7 @@ struct CreationView: View {
                 ui.leftPanelCollapsed = false
                 ui.libraryOpen = false; ui.settingsOpen = false; ui.workspaceTab = "artwork"
             })
-                .environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.ddlEditor)
+                .environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.ddlEditor).inkuAppMayEnd(model)
         }
         .onChange(of: newDDL?.id) { _, id in model.newInstructionsOpen = id != nil }
         .onChange(of: automation.workspaceInputMode) { previous, mode in
@@ -1596,9 +1596,9 @@ struct CreationView: View {
             .id(work.id)
             .frame(width: min(760, max(320, rightPanelWidth - 72)))
             .frame(maxHeight: .infinity)
-            .background(InkuColor.bg)
+            // The shadow is the panel's alone: over the whole drawer it also falls from its text boxes.
+            .background { InkuColor.bg.shadow(color: .black.opacity(0.18), radius: 17, x: -14) }
             .overlay(alignment: .leading) { Rectangle().fill(InkuColor.border2).frame(width: 1) }
-            .shadow(color: .black.opacity(0.18), radius: 17, x: -14)
             .padding(.bottom, 49)
             .transition(.move(edge: .trailing))
     }
@@ -1614,9 +1614,8 @@ struct CreationView: View {
         }
         .frame(width: 460)
         .frame(maxHeight: .infinity)
-        .background(InkuColor.bg)
+        .background { InkuColor.bg.shadow(color: .black.opacity(0.18), radius: 17, x: -10) }
         .overlay(alignment: .leading) { Rectangle().fill(InkuColor.border2).frame(width: 1) }
-        .shadow(color: .black.opacity(0.18), radius: 17, x: -10)
     }
 
     private func navigateHistory(delta: Int = 0, boundary: String? = nil) {

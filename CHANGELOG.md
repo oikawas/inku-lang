@@ -16,7 +16,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On Android, the English names of two kinds of refinement now match the Web: Placement (was Layout) and Color catalog (was Color).
 
-- Fixed on iPhone, iPad and Mac: when one drawing made both an unfinished picture and the finished one, deleting them permanently one at a time could leave the records of drawing them. Deleting a work whose unreadable instructions were still being completed (the completion failed, was declined or waits for approval) no longer leaves its records and instructions either.
+- Fixed on iPhone, iPad and Mac: when one drawing made both an unfinished picture and the finished one, deleting them permanently one at a time could leave the records of drawing them. Deleting a work whose unreadable instructions were still being completed (the completion failed, was declined, waits for approval, was stopped, or the app ended during it) no longer leaves its records and instructions either.
 
 - On Android, iPhone, iPad and Mac, a work saved by moving things in its picture now keeps the record of what was moved where after the original work is permanently deleted.
 

@@ -14,7 +14,7 @@ type TextKey = { [K in keyof LangPack]: LangPack[K] extends string ? K : never }
 
 export type SettingsPageTab =
 	| 'misc' | 'museum'
-	| 'draw_defaults' | 'demo' | 'export'
+	| 'draw_defaults' | 'examples' | 'demo' | 'export'
 	| 'chatgpt' | 'models' | 'users' | 'db' | 'server_misc' | 'logs' | 'limits'
 	| 'plugins' | 'unread';
 export type SettingsTab = 'connection' | SettingsPageTab;
@@ -46,6 +46,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
 	] },
 	{ label: 'settingsCategoryMaking', pages: [
 		page('draw_defaults', 'btn-change', 'settingsNavDrawDefaults', 'drawDefaultsHint'),
+		page('examples', 'btn-examples', 'examplesTitle', 'examplesSettingsHint'),
 		page('demo', 'set-demo', 'modeDemo', 'tooltipInputTabDemo'),
 		page('export', 'set-file-save', 'settingsTabExport', 'settingsExportHint')
 	] },

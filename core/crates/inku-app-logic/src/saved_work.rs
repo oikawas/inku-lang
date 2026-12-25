@@ -33,8 +33,9 @@
 //! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_app_logic::shipping_defaults`) |
 //! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |
 //! | `normalize_svg_limit` | the generated SVG limit in MiB, rounded or refused |
-//! | `settings_defaults` | export, demo and history settings defaults and limits |
+//! | `settings_defaults` | export, demo, history and example description defaults and limits |
 //! | `normalize_export_templates`, `normalize_batch_prompt_history`, `normalize_demo_settings` | normalize in `refuse` or `round` mode |
+//! | `normalize_example_descriptions` | the example descriptions of both languages to show (`examples`) and the languages to store (`saved`), in `refuse` or `round` mode |
 //! | `normalize_history_strip_fields` | restore the allowed strip fields and their order |
 //! | `batch_lines` | normalize line breaks and return every numbered physical line, trimmed of Unicode White_Space and U+FEFF |
 //! | `batch_line_positions` | the same lines and original-text scalar and UTF-16 line starts; CRLF is one break |

@@ -29,7 +29,7 @@ test('a step the page takes by itself is not asked about, and the next one is', 
 
 test('each holder of unsaved writing answers the same question as its own way out', () => {
 	const page = read('../../../routes/+page.svelte');
-	assert.match(page, /onbeforeunload=\{\(event\) => askBeforeUnload\(event, writingLostByUnload\(\) \|\| grab\.keeping\)\}/);
+	assert.match(page, /onbeforeunload=\{\(event\) => askBeforeUnload\(event, writingLostByUnload\(\) \|\| grab\.keeping \|\| examples\.dirty\)\}/);
 	assert.match(page, /function writingLostByUnload\(\): boolean \{\s*return keptWriting\.waiting \|\| !!session\.currentUser && !demoRunning && work\.unfinishedWriting\.length > 0;/);
 	const editor = read('../../components/DdlEditorDialog.svelte');
 	assert.match(editor, /onbeforeunload=\{\(event\) => askBeforeUnload\(event, closeQuestion\(\) !== 'none'\)\}/);
@@ -44,7 +44,7 @@ test('each holder of unsaved writing answers the same question as its own way ou
 test('signing out asks in the app, and the page\'s own reload is not asked about twice', () => {
 	const page = read('../../../routes/+page.svelte');
 	assert.equal((page.match(/onLogout=\{\(\) => void signOut\(\)\}/g) ?? []).length, 2);
-	assert.match(page, /if \(writingLostByUnload\(\) && !\(await askToLeave\(work\.unfinishedWriting, [^\n]*\)\)\) return;\s*await session\.logout\(\);/);
+	assert.match(page, /const lost: WritingField\[\] = \[\.\.\.\(writingLostByUnload\(\) \? work\.unfinishedWriting : \[\]\), \.\.\.\(examples\.dirty \? \['examples' as const\] : \[\]\)\];\s*if \(!\(await askToLeave\(lost, 'sign-out'\)\)\) return;\s*await session\.logout\(\);/);
 	const settings = read('../settings/state.svelte.ts');
 	assert.match(settings, /reloadPage: \(\) => leaveUnasked\(\(\) => window\.location\.reload\(\)\)/);
 	assert.match(settings, /openHelper: \(url\) => leaveUnasked\(\(\) => window\.location\.assign\(url\)\)/);

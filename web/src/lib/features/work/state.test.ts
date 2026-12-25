@@ -738,6 +738,28 @@ test('only the author\'s own unsaved writing counts as unfinished', async () => 
 	assert.deepEqual(work.unfinishedWriting, ['sourceNote']);
 });
 
+test('an example starts a new work as New does, draws nothing, and asks before unsaved writing goes', () => {
+	const asked: { heading: string; run: () => void }[] = [];
+	const work = imageWork(async () => { throw new Error('no request expected'); },
+		{ requestConfirmation: (confirmation) => { asked.push(confirmation); } });
+	let started = 0;
+	work.ddl = '赤い円'; work.ddlGeneratedBaseline = '赤い円';
+	work.drawOptions.wild = work.drawDefaults.describe.wild === 'on' ? 'off' : 'on';
+	work.startFromExample('月と舟', () => { started += 1; });
+	assert.deepEqual([asked.length, started, work.input, work.ddl], [0, 1, '月と舟', null]);
+	assert.equal(work.nextDrawParentNodeId, null, 'a new work has no parent');
+	assert.equal(work.drawOptions.wild, work.drawDefaults.describe.wild, 'the choices go back to their defaults, as with New');
+	assert.deepEqual(work.unfinishedWriting, [], 'the example is not the author\'s writing');
+	work.startFromExample('花', () => { started += 1; });
+	assert.deepEqual([asked.length, work.input], [0, '花']);
+
+	work.input = '花と蝶';
+	work.startFromExample('月と舟', () => { started += 1; });
+	assert.deepEqual([asked.length, started, work.input], [1, 2, '花と蝶'], 'nothing changes before the answer');
+	asked[0].run();
+	assert.deepEqual([started, work.input], [3, '月と舟']);
+});
+
 test('New asks once about unsaved writing, and staying keeps everything', () => {
 	const asked: { heading: string; run: () => void; cancelRun?: () => void }[] = [];
 	const work = imageWork(async () => { throw new Error('no request expected'); },
@@ -815,6 +837,27 @@ test('what is typed while a drawing runs is not put back by its views', async ()
 	assert.equal(work.input, '月と舟');
 	assert.equal(work.ddl, '青い円');
 	assert.deepEqual(work.unfinishedWriting, ['description']);
+});
+
+test('what is written over an example chosen while a drawing runs is asked about', async () => {
+	const seen: unknown[] = [];
+	let questions = 0;
+	const work = imageWork(async (path) => {
+		if (!String(path).includes('/api/pipeline/variations')) return Response.json({});
+		seen.push([...work.unfinishedWriting]);
+		work.startFromExample('花', () => {});
+		seen.push([...work.unfinishedWriting]);
+		work.input = '花と舟';
+		seen.push([...work.unfinishedWriting]);
+		work.startFromExample('山', () => {});
+		seen.push(work.input);
+		return Response.json({ detail: { code: 'provider_failed', current_view: failedView('月') } }, { status: 409 });
+	}, { ensureVisibleLineageParentId: async () => null, requestConfirmation: () => { questions += 1; } } as unknown as Partial<WorkStateDeps>);
+	work.input = '月';
+	await work.submit();
+	assert.deepEqual(seen, [[], [], ['description'], '花と舟']);
+	assert.equal(questions, 1);
+	assert.equal(work.input, '花と舟');
 });
 
 test('a run that fails after another work was opened leaves that work and its boxes alone', async () => {

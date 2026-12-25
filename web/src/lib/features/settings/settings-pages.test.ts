@@ -1,4 +1,4 @@
-// The settings dialog's fourteen pages in four groups (Web UI step 5), executed:
+// The settings dialog's fifteen pages in four groups (Web UI step 5, and the examples), executed:
 // the list, the guard, and the rendered dialog itself.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -24,11 +24,11 @@ const ACTORS: Record<string, Actor> = {
 const CASES = Object.entries(ACTORS).flatMap(([name, actor]) => (['standard', 'detailed'] as const).flatMap((detail) =>
 	[true, false].map((chatgpt) => ({ name, actor, detail, chatgpt }))));
 
-/** What each member saw before the pages were put together, written out: seventeen pages and who reached them. */
+/** What each member saw before the pages were put together, written out: seventeen pages and who reached them, and the examples (2026-12-26). */
 function before(name: string, detail: SettingsDetailLevel, chatgpt: boolean): string[] {
 	const admin = name === 'administrator', detailed = detail === 'detailed';
 	return [
-		'display', 'museum', 'draw_defaults', 'batch_retry', 'demo', 'image_provenance', 'export_files', 'clipboard',
+		'display', 'museum', 'draw_defaults', 'examples', 'batch_retry', 'demo', 'image_provenance', 'export_files', 'clipboard',
 		...(chatgpt ? ['chatgpt'] : []),
 		...(admin || chatgpt ? ['models'] : []),
 		...(admin || name === 'leader' ? ['users'] : []),
@@ -42,10 +42,10 @@ const HOLDS: Record<string, string[]> = {
 	misc: ['display'], draw_defaults: ['draw_defaults', 'image_provenance', 'batch_retry'], export: ['export_files', 'clipboard']
 };
 
-test('fourteen pages in four groups, and every member still reaches the same contents', () => {
+test('fifteen pages in four groups, and every member still reaches the same contents', () => {
 	assert.deepEqual(SETTINGS_GROUPS.map((group) => [ja[group.label], group.pages.map((page) => ja[page.name])]), [
 		['表示', ['表示と操作', '展示']],
-		['制作', ['描画デフォルト', 'デモ', '書き出し']],
+		['制作', ['描画デフォルト', '例文', 'デモ', '書き出し']],
 		['接続と管理', ['ChatGPT', 'モデル設定', 'ユーザー管理', 'DB設定', 'その他（サーバー）', 'ログ保存', '制限値']],
 		['拡張と詳細', ['プラグイン', '未読語台帳']]
 	]);
@@ -77,7 +77,7 @@ function controller(actor: Actor, chatgpt: boolean, detail: SettingsDetailLevel)
 			return Response.json(path === '/api/auth/me/settings' ? actor : { detail: 'not here' }, { status: path === '/api/auth/me/settings' ? 200 : 404 });
 		},
 		currentUser: () => actor, setCurrentUser() {}, beginSettingsUpdate: () => ({ id: 1, owner: actor.id }), acceptSettingsUpdate: () => true,
-		loadAvailableModels() {}, refreshCurrentUserSettings: () => true, loadExportTemplates() {}, cancelModelSelection() {},
+		loadAvailableModels() {}, refreshCurrentUserSettings: () => true, loadExportTemplates() {}, loadExampleTexts() {}, cancelModelSelection() {},
 		requestConfirmation() {}, setRenderFanoutLimit() {}, describeApiError: () => 'error'
 	} as never);
 	settings.setDetail(detail);
@@ -111,11 +111,13 @@ test('choosing a page is remembered only under a name the Server keeps', async (
 	await new Promise((done) => setTimeout(done));
 	// persistence/settings.py SETTINGS_TABS has no name for these three and answers 400.
 	assert.deepEqual(patched.map((body) => (body as { settings_tab: string }).settings_tab),
-		['misc', 'demo', 'export', 'chatgpt', 'models', 'users', 'db', 'server_misc', 'logs', 'limits', 'plugins']);
+		['misc', 'examples', 'demo', 'export', 'chatgpt', 'models', 'users', 'db', 'server_misc', 'logs', 'limits', 'plugins']);
 	settings.selectTab('export');
 	assert.equal(settings.exportSection, 'destination', 'the navigation opens the first tab, not the one asked for earlier');
 });
 
+const { createExampleTexts } = await import('../examples/examples.svelte.ts');
+const examples = createExampleTexts({ apiFetch: async () => new Response(null, { status: 500 }), describeApiError: () => '' });
 const options = { route: 'read_and_draw', sketch: 'on', composition: 'off', placement: 'words', kotei: 'off', wild: 'on',
 	catalog: { mode: 'auto', id: 'default' }, canvas_aspect: 'square', models: { stage1: null, stage2: null, vision: null } };
 function html(actor: Actor, chatgpt: boolean, detail: SettingsDetailLevel, tab: string): string {
@@ -128,7 +130,7 @@ function html(actor: Actor, chatgpt: boolean, detail: SettingsDetailLevel, tab: 
 		onSaveDrawDefaults: async () => {}, onDrawDefaultsDraftChange: nothing,
 		providerGroups: [], drawingProviderGroups: [], visionProviderGroups: [], allowVisionSelection: false,
 		uiMode: 'full', uiCustom: {}, historyStripFields: [], loginStatus: null, loginUserName: '', loginPassword: '', pngAlphaWhite: false,
-		exportTemplates: [], exportTemplateStatus: null, animationExportSettings: {}, cardExportSettings: {}
+		examples, exportTemplates: [], exportTemplateStatus: null, animationExportSettings: {}, cardExportSettings: {}
 	} as never }).body.replace(/<!--.*?-->/g, '');
 }
 const text = (part: string) => part.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').trim();

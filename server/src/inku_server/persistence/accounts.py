@@ -880,9 +880,11 @@ class UserAccountDeleter:
             from .saved_context_bodies import prune_unreferenced
             prune_unreferenced(session)
             from .batch_runs import batch_prefix
-            session.query(AppSettingRow).filter(AppSettingRow.key.startswith(batch_prefix(user_id))).delete(
-                synchronize_session=False
-            )
+            from .settings import example_descriptions_key
+            session.query(AppSettingRow).filter(or_(
+                AppSettingRow.key.startswith(batch_prefix(user_id)),
+                AppSettingRow.key == example_descriptions_key(user_id),
+            )).delete(synchronize_session=False)
             session.delete(row)
             session.commit()
         if deleted_history_ids and self.after_history_delete_fn is not None:

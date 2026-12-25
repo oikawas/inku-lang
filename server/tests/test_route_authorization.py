@@ -139,7 +139,9 @@ PUBLIC = {  # every entry needs a reason
 #   the core placement editor operations (M2, 2026-12-14).
 #   +2 for POST /api/history/{item_id}/grab and /grab/save, moving the things of
 #   a work's picture by hand and saving it as a child (2026-12-25).
-EXPECTED_ROUTE_COUNT = 170  # authenticated placement child; completion-range-states removed
+#   +2 for GET and PUT /api/auth/me/example-descriptions, the texts a user may
+#   start a new work from (2026-12-26).
+EXPECTED_ROUTE_COUNT = 172  # authenticated placement child; completion-range-states removed
 
 
 def _guard_names(dependant, seen=None) -> set[str]:

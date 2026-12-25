@@ -8,12 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The controls of **Exhibit** on the Web are now one tidy row.
-  - The backdrop and the viewing style moved to a **Viewing settings** window. The music and **Show title and description at the start** are there too, and take effect the next time you open Exhibit. Settings → Exhibit has the same items, now with the backdrop.
-  - The **Title and description** button works at any time, and also puts away the words shown at the start.
-  - On a narrow screen, the buttons show icons alone.
-  - The controls and windows are dark in either theme.
-
 - **Exhibit** on the Web shows unfilled circles in a new way and moves the work as a whole. Films saved from it do the same. Saved works and ordinary listening do not change.
   - Unfilled circles and ellipses are no longer balls. They become rings that follow the drawn outline, or wire globes. Works with up to 30 clear circles get wire globes, and works with only faint circles, or with many, get rings.
   - A large filled circle under an unfilled one is not shown as a ball. Small ones, such as a moon or a sun, stay.
@@ -1228,6 +1222,20 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.673 (2026-12-26 / Build 1765)
+
+- **Web and Server.** The Describe tab has an **Examples** button just left of **New**. Choosing an example starts a new work with that text as its description. Painting does not start. With unsaved writing, you are asked first.
+  - There are 10 examples in Japanese and 10 in English, on two tabs. The language of the screen comes first.
+  - On the **Examples** page under Making in the settings, you can rewrite, add, delete and reorder them, up to 10 in each language. They are kept for your account, and each language can go back to the original examples.
+
+## v2.15.672 (2026-12-26 / Build 1764)
+
+- The controls of **Exhibit** on the Web are now one tidy row.
+  - The backdrop and the viewing style moved to a **Viewing settings** window. The music and **Show title and description at the start** are there too, and take effect the next time you open Exhibit. Settings → Exhibit has the same items, now with the backdrop.
+  - The **Title and description** button works at any time, and also puts away the words shown at the start.
+  - On a narrow screen, the buttons show icons alone.
+  - The controls and windows are dark in either theme.
 
 ## v2.15.671 (2026-12-26 / Build 1763)
 

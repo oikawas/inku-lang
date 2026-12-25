@@ -17,6 +17,8 @@
 	import ExportSettings from '$lib/features/settings/ExportSettings.svelte';
 	import MuseumSettings from '$lib/features/settings/MuseumSettings.svelte';
 	import AppearanceSettings from '$lib/features/settings/AppearanceSettings.svelte';
+	import ExampleTextsSettings from '$lib/features/settings/ExampleTextsSettings.svelte';
+	import type { ExampleTextsController } from '$lib/features/examples/examples.svelte';
 	import DrawDefaultsSettings from '$lib/features/settings/DrawDefaultsSettings.svelte';
 	import type { DrawDefaults } from '$lib/features/draw-options';
 	import '$lib/features/settings/settings-modal.css';
@@ -65,6 +67,7 @@
 		loginUserName: string;
 		loginPassword: string;
 		pngAlphaWhite: boolean;
+		examples: ExampleTextsController;
 		exportTemplates: ExportTemplate[];
 		exportTemplateStatus: string | null;
 		animationExportSettings: AnimationExportSettings;
@@ -116,6 +119,7 @@
 		loginUserName = $bindable(),
 		loginPassword = $bindable(),
 		pngAlphaWhite = $bindable(),
+		examples,
 		exportTemplates,
 		exportTemplateStatus,
 		animationExportSettings = $bindable(),
@@ -138,6 +142,12 @@
 
 	const settingsMode = $derived(settings.mode);
 	const settingsTab = $derived(settings.tab);
+	let categoryNavEl = $state<HTMLElement | null>(null);
+	// On a narrow screen the pages are one sideways row, and the open one may be past its edge.
+	$effect(() => {
+		void settingsTab;
+		categoryNavEl?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	});
 	const settingsDetail = $derived(settings.detail);
 	const settingsStatus = $derived(settings.status);
 	const settingsStatusError = $derived(settings.statusError);
@@ -255,7 +265,7 @@
 		/>
 	{:else}
 		<div class="settings-workspace">
-			<nav class="settings-category-nav" aria-label={t().settingsTitle}>
+			<nav class="settings-category-nav" bind:this={categoryNavEl} aria-label={t().settingsTitle}>
 				{#each groups as group (group.label)}
 					<section class="settings-category" aria-labelledby={`settings-group-${group.label}`}>
 						<div class="settings-category-label" id={`settings-group-${group.label}`}>{t()[group.label]}</div>
@@ -425,6 +435,8 @@
 				<MuseumSettings />
 			{:else if settingsTab === 'draw_defaults'}
 				<DrawDefaultsSettings defaults={drawDefaults} catalogs={drawCatalogs} canvases={drawCanvases} providerGroups={drawingProviderGroups} {visionProviderGroups} onSave={onSaveDrawDefaults} onDraftChange={onDrawDefaultsDraftChange} />
+			{:else if settingsTab === 'examples'}
+				<ExampleTextsSettings {examples} />
 			{:else if settingsTab === 'demo'}
 				{@render demoContent?.()}
 			{:else}

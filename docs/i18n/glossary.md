@@ -23,6 +23,7 @@
 | 日本語（正本） | 英語 | 用法 | 退けた訳・注 |
 |---|---|---|---|
 | 記述 | **description** | 名詞。動詞は write | ~~prompt~~（思想に反する） |
+| 例文（記述の見本。選ぶと新しい作品の記述に入る） | **Examples**（1 つは an example） | 記述タブのボタンと設定のページ（2026-12-26 作者）。自動で描き続ける「デモ」**Demo** とは別の機能 | ~~Snippet~~、~~Sample~~ |
 | 構図と法則を変える | **Change the composition and laws** | 推敲の操作（2026-11-13 に「構図の形を変える」から改めた） | 画の型（7形）か主の法則（18）を選ぶ。Web・macOS ともに鍵 `workActionComposition` を読む（旧鍵 `workActionCompositionForm` は参照互換のみ） |
 | 何を変えるか／変わらないもの／決め直すもの | **What to change / Stays / Decided again** | 「構図と法則を変える」の中の語 | — |
 | 一角／全面／帯 | **One corner / All over / Bands** | 画の型 | — |

@@ -60,6 +60,7 @@ const ALL_TABS = [
 	'misc',
 	'museum',
 	'draw_defaults',
+	'examples',
 	'demo',
 	'chatgpt'
 ];

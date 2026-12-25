@@ -1,0 +1,27 @@
+{
+  "schema": "inku.example-descriptions.v1",
+  "ja": [
+    "灯りを消した。黒い部屋は、白い蝋燭がつくる金色の円ひとつ分の広さになった。",
+    "夕焼けの棚田は、どの段も真っ赤だ。筆で引いたような太い黒の畦が六本うねり、まんなかのいちばん広い一枚にだけ、橙色の日が大きくまるく映っている。",
+    "橙一色の朝焼け。黒い谷の底から、白い気球が七つ、左から順に高く昇っていく。",
+    "真っ青な夏空に、西瓜の真っ赤な半円をかざす。緑の皮、白いふち、黒い種が七つ。",
+    "真っ青な冬空に、白い観覧車がひとつ。赤、黄、緑、紫の箱を、ゆっくり回している。",
+    "黒い夜。青い湖に、真っ赤な鳥居がひとつ。白い水ぎわをはさんで、逆さの鳥居が、淡くもうひとつ。",
+    "真っ赤な紙の上に、白い折り鶴が一羽。影だけが、黒い三角である。",
+    "黒い地に、白い点を十、一列に並べる。足して十一になる二つずつを、外から赤、橙、黄、緑、青の半円の帯で結ぶ。帯は、点と同じ太さ。十一の虹が五つで、五十五。数字は書かない。",
+    "黒い地に金色の円を一つ置く。まわりには同じ大きさの円がちょうど六つ入り、その外に十二、さらに外に十八。輪ごとに青、白、赤と塗り分けると、三十七の円が大きな六角形になる。",
+    "黄色い地に、太い黒の線で梯子を組む。縦は八本、あいだの短い横木はでたらめ。上のどこから降りても、横木に出会うたびに隣へ移れば、下で二人がかち合うことはない。一本の道だけを、太い赤でたどる。"
+  ],
+  "en": [
+    "The black record has played itself out. The silver needle goes on listening, close to the bright red label.",
+    "Twenty yellow matches in a row, nineteen with red heads. The black one has already been a flame.",
+    "Half a lemon on a round blue plate, cut side up: a yellow wheel with white spokes.",
+    "Five penguins stand in a row on the blue ice. Four white bellies, four orange beaks, and one black back.",
+    "Under a blue sky, red and yellow tulip fields run in stripes all the way to one small white windmill.",
+    "The whole yellow moon has come up behind the roof into the blue night, and a black cat is already sitting in the left half of it.",
+    "One huge firework over the black bay: sixty gold lines flying out of a single white point. In the water it opens again, upside down.",
+    "Blue square tiles, eight by eight, each carrying two white quarter circles, each turned at random. No tile knows the plan, yet the arcs join into loops and long wandering rivers.",
+    "Twenty squares, black and white by turns, one inside another, each turned five degrees more than the last and shrunk until its corners just touch. Nobody drew a curve, but four arms spiral inward to a small red square.",
+    "Two equal black frames, side by side, fill the white page from edge to edge. In the first, four blue triangles leave one tilted red square. In the second, the same four triangles leave two upright red squares. The red is the same size both times, and that is the whole proof."
+  ]
+}

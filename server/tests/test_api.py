@@ -847,6 +847,43 @@ def test_current_user_export_templates_are_persisted(auth_context):
     assert invalid.status_code == 422
 
 
+def test_example_descriptions_belong_to_one_user_and_go_with_the_account(auth_context):
+    path = "/api/auth/me/example-descriptions"
+    headers, user, _ = auth_context
+    builtin = client.get(path, headers=headers).json()
+    defaults = client.get("/api/auth/me/settings-defaults", headers=headers).json()
+    assert builtin == defaults["example_descriptions"]
+    assert [len(builtin[language]) for language in ("ja", "en")] == [10, 10]
+
+    changed = client.put(path, headers=headers, json={"ja": ["  月と舟 ", ""], "en": builtin["en"]})
+    assert changed.status_code == 200
+    assert changed.json() == {"ja": ["月と舟"], "en": builtin["en"]}
+    assert client.get(path, headers=headers).json() == changed.json()
+    # A language that still holds the built-in texts is not stored, so it follows the release.
+    key = f"example-descriptions:{user['id']}"
+    assert db._read_app_setting(key) == {"ja": ["月と舟"]}
+
+    # Emptied is a choice; a language left out stays, and null puts the built-in texts back.
+    assert client.put(path, headers=headers, json={"en": []}).json() == {"ja": ["月と舟"], "en": []}
+    assert client.put(path, headers=headers, json={"ja": None}).json() == {"ja": builtin["ja"], "en": []}
+    for refused in ({"ja": ["x"] * 11}, {"en": ["x" * 1001]}):
+        assert client.put(path, headers=headers, json=refused).status_code == 400
+    assert client.put(path, headers=headers, json={"ja": [1]}).status_code == 422
+    assert client.get(path, headers=headers).json()["en"] == [], "a refused list changes nothing"
+    assert client.get(path).status_code == 401
+
+    name = f"examples-{uuid.uuid4().hex[:8]}"
+    other = db.add_user(username=name, email=f"{name}@example.test", password="password-123", permission_groups=["users"], group_id=None)
+    other_headers, _ = _auth_headers(other)
+    assert client.get(path, headers=other_headers).json() == builtin
+    assert client.put(path, headers=other_headers, json={"ja": ["椿"]}).status_code == 200
+    other_key = f"example-descriptions:{other['id']}"
+    assert db._read_app_setting(other_key) == {"ja": ["椿"]}
+    db.delete_user(other["id"])
+    assert db._read_app_setting(other_key) is None
+    assert db._read_app_setting(key) == {"en": []}
+
+
 def test_language_metadata_does_not_change_render_hash():
     item = {
         "input": "one black line",

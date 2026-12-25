@@ -1040,7 +1040,7 @@ screen is too many for someone opening inku for the first time and too few for
 someone building a work up, so the visible surface is one of three **UI modes**,
 stored per logged-in user in the server database. **Simple UI** shows what
 is required and the history — the rail logo, the user menu, the way into settings, the single
-description input, `New`, the drawing controls, the canvas and the history. When
+description input, `Examples`, `New`, the drawing controls, the canvas and the history. When
 work tools are hidden, the left panel hides `Change the composition and laws`
 and `Change the layout` while retaining the composition and laws record. **History
 is one of the required things so that the simple screen is not one where a work
@@ -1322,7 +1322,7 @@ Pass the saved Score JSON in `saved_score` to replay that Score using instructio
 
 UniFFI's `prepare_raster_fonts(font_files)` reads only the supplied font files and refuses an unreadable file with `font_file_unreadable`. The `RasterFonts` it returns prepares each scene with `prepare_scene(svg)` using only those fonts, so multiple frames reuse the same fonts. The default `prepare_raster_scene` does not load fonts.
 
-The input side identifies the conditions for the next drawing, while the work side identifies the displayed work's conditions. Reading a Library preview alone does not change the next-drawing conditions, and differing values are not an error. Settings hold fourteen pages in four groups (2026-12-24): Viewing (Display, Exhibit), Making (Drawing defaults, Demo, Export), Connections and administration (ChatGPT, Models, Users, DB settings, Other (server), Log retention, Limits), and Extensions and details (Plugins, Unread words). Permission visibility and stored forms are unchanged, and a group with no visible page shows no heading. A page is titled with its navigation name, except that ChatGPT is titled Sign in with ChatGPT. The batch retry count is in Drawing defaults under Batch: descriptions, the source-note choices for pictures are there under Picture, and Clipboard is the sixth tab of Export. A remembered page with an old name opens the page and tab that hold its contents now. Controls that are chosen save at once; typed fields, and fields that take effect together, wait for Save. A setting kept only in this browser says so beside it. On/off settings use a checkbox, two or three choices use radio buttons, four or more use a select, and numbers use a field with − and +, except where a blank means no limit or not set. Body text and descriptions use 14px; supporting information and small buttons use 12px. Selection is shown with checks or a displayed label as well as borders. Small actions have keyboard focus, and closing the edited-work, export, or settings modal restores focus to its entry point.
+The input side identifies the conditions for the next drawing, while the work side identifies the displayed work's conditions. Reading a Library preview alone does not change the next-drawing conditions, and differing values are not an error. Settings hold fifteen pages in four groups (2026-12-24; Examples was added on 2026-12-26): Viewing (Display, Exhibit), Making (Drawing defaults, Examples, Demo, Export), Connections and administration (ChatGPT, Models, Users, DB settings, Other (server), Log retention, Limits), and Extensions and details (Plugins, Unread words). Permission visibility and stored forms are unchanged, and a group with no visible page shows no heading. A page is titled with its navigation name, except that ChatGPT is titled Sign in with ChatGPT. The batch retry count is in Drawing defaults under Batch: descriptions, the source-note choices for pictures are there under Picture, and Clipboard is the sixth tab of Export. A remembered page with an old name opens the page and tab that hold its contents now. Controls that are chosen save at once; typed fields, and fields that take effect together, wait for Save. A setting kept only in this browser says so beside it. On/off settings use a checkbox, two or three choices use radio buttons, four or more use a select, and numbers use a field with − and +, except where a blank means no limit or not set. Body text and descriptions use 14px; supporting information and small buttons use 12px. Selection is shown with checks or a displayed label as well as borders. Small actions have keyboard focus, and closing the edited-work, export, or settings modal restores focus to its entry point.
 
 The Display page includes a text-size slider with five steps: 90%, 100%, 110%, 120%, and 130%, with 100% as the default. Changes appear immediately and are saved to the account when the adjustment is committed. A reset returns to the default. If saving fails, the displayed size remains available with an error and retry action. Missing or invalid values use the default; preferences and pending save responses do not carry over to another account. The pixel sizes above describe the 100% setting. Fixed UI font sizes use shared CSS size definitions and one scale, while relative sizes follow the same root font size. The left panel width follows the text scale, capped at 42% of the viewport on narrow screens. The retained history-strip height is kept separately for each text size and field set. Work SVGs, pictures, and export dimensions are unchanged.
 
@@ -1374,7 +1374,7 @@ is the screen where people select and delete, and without the mark another membe
 there looking exactly like their own. **Recipients can be picked by name among the members of
 your own organisation group**; a member who cannot fetch candidates types an id directly (the
 full roster is not opened)
-- Settings modal: fourteen pages in four groups (Viewing, Making, Connections and
+- Settings modal: fifteen pages in four groups (Viewing, Making, Connections and
   administration, Extensions and details); the pages shown follow permissions and
   the Standard/Detailed selection
 - Confirmation window (2026-12-24): one shared window with a heading, a message
@@ -1423,6 +1423,29 @@ full roster is not opened)
   and the download folder are removed; a picture folder moves to the user whose batch
   the Server lists it as (`GET /api/pipeline/batches`). The remaining folders and the
   author name exist nowhere else, so they are left in place, unshown
+- Examples (2026-12-26, the author): `Examples`, just left of `New` in the
+  Describe tab's heading, opens a window that lists example descriptions. Two tabs
+  switch between Japanese and English; the language of the screen comes first and
+  is the one shown. Choosing a text starts a new work as `New` does (no parent, and
+  the next conditions and the model go back to Drawing defaults) with that text in
+  the description box. Nothing is drawn. An example left as it is does not count as
+  unsaved writing. Declining the unsaved-writing question leaves the window, the
+  work and the text as they were. Simple UI shows the button too. The Server keeps
+  the examples per user. The Examples page of the settings (in Making) rewrites,
+  adds, deletes and reorders each language's texts and stores them on `Save`: at
+  most 10 in a language, each up to 1,000 characters, with outer spaces removed and
+  empty boxes left out. A language emptied on purpose stays empty. `Restore the
+  original … examples` works on one language and also takes effect on `Save`. The
+  first examples are 10 in Japanese and 10 in English, and are not translations of
+  each other. A language left unchanged is not stored and follows the release. `Save`
+  sends only the languages that were changed, so the other one, saved in another
+  window, stays. The
+  shared core holds the first examples, the limits and the normalization
+  (`example_descriptions` in `settings_defaults`, and
+  `normalize_example_descriptions`); the API is `GET` and `PUT
+  /api/auth/me/example-descriptions` (`PUT` leaves an omitted language as it is, and
+  null puts its first examples back). This is separate from Demo, which keeps
+  drawing by itself
 - Unsaved writing (2026-12-24): the confirmation window asks before an action that
   would lose text a person changed and has not kept as a work or a draft. It looks
   at the description, the instructions box, an image's source note and the batch
@@ -1430,6 +1453,7 @@ full roster is not opened)
   difference in outer spaces only, an emptied field, text the program put there,
   and text in `Batch description history` do not ask. It asks on opening another work (history strip, previous, next,
   latest and oldest on the canvas, arrow keys, paging, Library, Lineage), on `New`,
+  on choosing a text from `Examples`,
   on closing the instruction editor or Change the description, on starting a
   drawing that replaces the writing (new instructions, `Paint again from this
   description`, the demo, a batch started, resumed or repeated for its failures, a
@@ -1446,17 +1470,18 @@ full roster is not opened)
   opened, and a description typed while its drawing runs. Moving the displayed work
   to the trash shows its neighbor, but not over unsaved writing: then only the text
   stays, belongs to no work, and is drawn as a new work without a parent.
-  Signing out also asks first. Reloading the page or closing the tab brings the
+  Signing out also asks first, about unsaved changes on the Examples page too. Reloading the page or closing the tab brings the
   browser's own confirmation, only while a box holds unsaved writing or an open
   instruction editor or Change the description window holds a change (or, as before,
-  a refinement holds unsaved options); never during
+  a refinement holds unsaved options, and also while the Examples page of the
+  settings holds unsaved changes); except for those examples, never during
   the demo, and on the sign-in screen only while writing waits there (next item). The reload the app itself makes after
   restoring a backup, and opening the Mac helper for the ChatGPT connection, do not
   bring it. The confirmation before a restore says that unsaved writing is lost
 - Unsaved writing and an ended session (2026-12-24): when the session ends by itself
   and not by signing out, the unsaved writing (what the item above looks at, text just
-  sent to be drawn, the edit in an open instruction editor, and the text in an open
-  Change the description window) and the conditions for the next drawing that the user
+  sent to be drawn, the edit in an open instruction editor, the text in an open
+  Change the description window, and unsaved changes on the Examples page) and the conditions for the next drawing that the user
   changed (all four input tabs) wait in the page's memory, tied to that user. They are written neither to browser storage nor to the
   Server. The page is cleared of everybody's text before the sign-in screen appears,
   which says only that writing is kept, not whose or what. When the same user signs in

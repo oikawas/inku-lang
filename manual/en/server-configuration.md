@@ -278,7 +278,7 @@ Open `Settings` from the application rail. The top `Standard` / `Detailed` switc
 | Group | Main items | Scope |
 |---|---|---|
 | `Viewing` | `Display` (text size, caption position, UI mode, and fields below history thumbnails) and `Exhibit` | Text size, UI mode, and related choices belong to the member. Text size takes effect immediately. `Exhibit` is a setting of this browser only. |
-| `Making` | `Drawing defaults`, `Demo`, and `Export` | The drawing defaults belong to the member's account; the source-note choices for images and the batch retry count on that page are settings of this browser only. The save location of exports belongs only to the browser that chose it. PNG templates apply to that member's PNG menu. |
+| `Making` | `Drawing defaults`, `Examples`, `Demo`, and `Export` | The drawing defaults and the examples belong to the member's account; the source-note choices for images and the batch retry count on that page are settings of this browser only. The save location of exports belongs only to the browser that chose it. PNG templates apply to that member's PNG menu. |
 | `Connections and administration` | `ChatGPT`, `Models`, `Users`, `DB settings`, `Log retention`, and, in Detailed mode, `Other (server)` and `Limits` | `ChatGPT` appears only where personal sign-in is enabled (members can then open their own `Models` too). `Users` is available to `admins` and to `leaders` (for the ordinary users of their own organisation group); the other items to `admins` only. |
 | `Extensions and details` | `Plugins` and `Unread words`, in Detailed mode | Open to every member. |
 

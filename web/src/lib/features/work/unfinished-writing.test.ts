@@ -127,6 +127,8 @@ test('the question is about what goes: the moves alone, the writing alone, or bo
 		assert.deepEqual(asked(['description'], 'open'), [labels.leaveWritingOpenHeading, labels.leaveWritingStay]);
 		assert.deepEqual(asked(['description', 'moved'], 'open'), [labels.leaveWritingOpenHeading, labels.leaveWritingStayHere]);
 		assert.equal(leaveQuestion(['description', 'moved'], 'open', labels).message.split('\n').length, 2);
+		const signOut = leaveQuestion(['examples'], 'sign-out', labels);
+		assert.deepEqual([signOut.heading, signOut.message], [labels.leaveWritingSignOutHeading, labels.leaveWritingMessage([labels.examplesTitle])]);
 	}
 	assert.equal(ja.grabLeaveOpenHeading, '動かした物を捨てて移りますか？');
 	assert.deepEqual(lossByGoingOn([], ja), []);

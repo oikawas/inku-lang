@@ -126,20 +126,24 @@
             "transform": {
               "rotate_degrees": {
                 "expr": "number",
-                "value": 7
+                "value": 27.54
+              },
+              "translate_x": {
+                "expr": "number",
+                "value": -0.079
+              },
+              "translate_y": {
+                "expr": "number",
+                "value": 0.424
               }
             },
             "body": [
               {
                 "op": "transform",
                 "transform": {
-                  "translate_x": {
+                  "rotate_degrees": {
                     "expr": "number",
-                    "value": -0.1
-                  },
-                  "translate_y": {
-                    "expr": "number",
-                    "value": 0.41
+                    "value": -20.54
                   },
                   "scale_x": {
                     "expr": "number",
@@ -212,13 +216,17 @@
               {
                 "op": "transform",
                 "transform": {
+                  "rotate_degrees": {
+                    "expr": "number",
+                    "value": -20.54
+                  },
                   "translate_x": {
                     "expr": "number",
-                    "value": -0.0067
+                    "value": 0.0046
                   },
                   "translate_y": {
                     "expr": "number",
-                    "value": 0.1693
+                    "value": -0.2486
                   },
                   "scale_x": {
                     "expr": "number",
@@ -314,20 +322,24 @@
             "transform": {
               "rotate_degrees": {
                 "expr": "number",
-                "value": 4
+                "value": 24.54
+              },
+              "translate_x": {
+                "expr": "number",
+                "value": 0.073
+              },
+              "translate_y": {
+                "expr": "number",
+                "value": 0.391
               }
             },
             "body": [
               {
                 "op": "transform",
                 "transform": {
-                  "translate_x": {
+                  "rotate_degrees": {
                     "expr": "number",
-                    "value": 0.05
-                  },
-                  "translate_y": {
-                    "expr": "number",
-                    "value": 0.375
+                    "value": -20.54
                   },
                   "scale_x": {
                     "expr": "number",
@@ -400,13 +412,17 @@
               {
                 "op": "transform",
                 "transform": {
+                  "rotate_degrees": {
+                    "expr": "number",
+                    "value": -20.54
+                  },
                   "translate_x": {
                     "expr": "number",
-                    "value": 0.1567
+                    "value": 0.0035
                   },
                   "translate_y": {
                     "expr": "number",
-                    "value": 0.0945
+                    "value": -0.2889
                   },
                   "scale_x": {
                     "expr": "number",
@@ -502,20 +518,24 @@
             "transform": {
               "rotate_degrees": {
                 "expr": "number",
-                "value": -6
+                "value": 14.54
+              },
+              "translate_x": {
+                "expr": "number",
+                "value": 0.027
+              },
+              "translate_y": {
+                "expr": "number",
+                "value": 0.353
               }
             },
             "body": [
               {
                 "op": "transform",
                 "transform": {
-                  "translate_x": {
+                  "rotate_degrees": {
                     "expr": "number",
-                    "value": 0.0
-                  },
-                  "translate_y": {
-                    "expr": "number",
-                    "value": 0.335
+                    "value": -20.54
                   },
                   "scale_x": {
                     "expr": "number",
@@ -588,13 +608,17 @@
               {
                 "op": "transform",
                 "transform": {
+                  "rotate_degrees": {
+                    "expr": "number",
+                    "value": -20.54
+                  },
                   "translate_x": {
                     "expr": "number",
-                    "value": 0.1257
+                    "value": 0.0043
                   },
                   "translate_y": {
                     "expr": "number",
-                    "value": 0.005
+                    "value": -0.3401
                   },
                   "scale_x": {
                     "expr": "number",
@@ -686,13 +710,17 @@
               {
                 "op": "transform",
                 "transform": {
+                  "rotate_degrees": {
+                    "expr": "number",
+                    "value": -20.54
+                  },
                   "translate_x": {
                     "expr": "number",
-                    "value": 0.1343
+                    "value": 0.0176
                   },
                   "translate_y": {
                     "expr": "number",
-                    "value": 0.02
+                    "value": -0.3291
                   },
                   "scale_x": {
                     "expr": "number",

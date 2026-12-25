@@ -1,4 +1,6 @@
 """Akikusa.Susuki (すすき) 2.0.0, a scene of a mass, and Akikusa.Reed (葦) 1.0.0, an object of one stem."""
+import math
+
 from helpers import *
 
 PLUME = {"touch": "watercolor", **FAINT, "fluctuation_quality": "undulating", "fluctuation_amplitude": "narrowly", "fluctuation_frequency": "tightly"}
@@ -6,10 +8,10 @@ SOFT = {"ink_spread": "bleeding"}
 STEM = {"touch": "technical_pen", "thinness": "fine"}              # this touch keeps its length in a line-up, so an ear can be joined to the tip
 
 
-def upright(k, chord, sagitta, angle, x, y, sy=None, **f):
-    """k arcs at even intervals, mirrored so that their tips point right, downwind."""
+def upright(k, chord, sagitta, angle, turn, x=None, y=None, sy=None, **f):
+    """k arcs at even intervals, mirrored so that their tips point right, downwind, then turned back by turn degrees and shifted."""
     e = emit("arc", "line_up", count=k, chord=chord, sagitta=sagitta, angle=angle, position_x=0.5, position_y=0.5, layout_direction="horizontal", **f)
-    return moved(e, sx=-1, sy=sy, tx=x, ty=y - 0.5)
+    return moved(e, deg=-turn, sx=-1, sy=sy, tx=x, ty=y)
 
 
 def blades(k, length, bow, y=0.95, deg=None, to_right=True):
@@ -23,14 +25,23 @@ def blades(k, length, bow, y=0.95, deg=None, to_right=True):
 def susuki():
     """Silver grass bowing in the wind. Three rows that differ in interval, height and slope overlap, which makes the mass dense here and
     thin there. The count is the front row."""
-    def row(k, top, x, slope, ears, foot=1.12):
-        """A row of k stems with ears at their tips (height top). An ear is a (chord, bow, vertical stretch) that rises to the right and droops."""
-        h = foot - top; s = 0.13 * h
-        out = [upright(k, h, s, "vertical", x, (top + foot) / 2, **STEM, **FAINT)]
-        out += [upright(k, c, c * bow, "falling", x + s + 0.43 * c, top - 0.25 * c * sy + 0.012, sy, **PLUME, **SOFT) for c, bow, sy in ears]
-        return moved(out, deg=slope)
-    body = [blades(16, 0.34, 0.24), row(3, 0.70, -0.10, 7, [(0.09, 0.20, 1.9)]), row(5, 0.63, 0.05, 4, [(0.10, 0.20, 1.9)]),
-            row(param("ear_count"), 0.55, 0.0, -6, [(0.12, 0.20, 1.9), (0.14, 0.22, 1.2)])]
+    def row(k, h, slope, x, y, ears, turn=20.54):
+        """A row of k stems of length h with ears at their tips. An ear is a (chord, bow, vertical stretch) that rises to the right and
+        droops. slope is the slant of the row, x and y the shift of the whole row.
+
+        A shift is a fraction of the canvas and a length a part of its short side, so an ear shifted sideways to a tip would leave it on a
+        wide canvas. The stems and the ears are therefore turned back, the ears are shifted almost straight up, and the turn of the whole
+        row brings them over the tips. Any turn of 20 to 24 does this. It holds on square and wide canvases; on a tall one the ears float
+        above the tips."""
+        s = 0.13 * h; cos, sin = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        out = [upright(k, h, s, "vertical", turn, **STEM, **FAINT)]
+        for c, bow, sy in ears:
+            right, up = s / 2 + 0.43 * c, h / 2 + 0.25 * c * sy - 0.012       # from the center of a stem to the center of its ear
+            out.append(upright(k, c, c * bow, "falling", turn, right * cos - up * sin + s / 2, -right * sin - up * cos, sy, **PLUME, **SOFT))
+        return moved(out, deg=slope + turn, tx=x, ty=y)
+    # The stems reach the heights 0.70, 0.63 and 0.55 of a square canvas from below its bottom edge.
+    body = [blades(16, 0.34, 0.24), row(3, 0.42, 7, -0.079, 0.424, [(0.09, 0.20, 1.9)]), row(5, 0.49, 4, 0.073, 0.391, [(0.10, 0.20, 1.9)]),
+            row(param("ear_count"), 0.57, -6, 0.027, 0.353, [(0.12, 0.20, 1.9), (0.14, 0.22, 1.2)])]
     return scene("Akikusa", "Susuki", ["すすき", "ススキ", "芒"], ["silver grass", "pampas grass", "susuki"], "2.0.0", body,
                  {"ear_count": count(1, 30, [4, 5, 6], "long")})
 

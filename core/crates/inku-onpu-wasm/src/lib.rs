@@ -395,53 +395,6 @@ pub unsafe extern "C" fn onpu_last_error(out_ptr: *mut u8, cap: u32) -> u32 {
     u32::try_from(bytes.len()).unwrap_or(u32::MAX)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn fixture(name: &str) -> Vec<u8> {
-        std::fs::read(format!(
-            "{}/../inku-onpu/tests/fixtures/onpu/{name}.json",
-            env!("CARGO_MANIFEST_DIR")
-        ))
-        .unwrap()
-    }
-
-    /// Through the C ABI on the host: the same samples as the synthesizer,
-    /// the handle freed and reused, an error for a bad Onpu.
-    #[test]
-    fn the_abi_gives_the_synthesizer_samples() {
-        let json = fixture("seam_hits");
-        let pointer = onpu_alloc(json.len() as u32);
-        unsafe { std::ptr::copy_nonoverlapping(json.as_ptr(), pointer, json.len()) };
-        let handle = unsafe { onpu_synth_new(pointer, json.len() as u32) };
-        unsafe { onpu_dealloc(pointer, json.len() as u32) };
-        assert_ne!(handle, 0);
-        let mut direct = Synth::new(&serde_json::from_slice(&json).unwrap()).unwrap();
-        for frames in [1_u32, 333, 4800] {
-            let through = onpu_synth_render(handle, frames);
-            let through = unsafe { std::slice::from_raw_parts(through, 2 * frames as usize) };
-            let mut expected = vec![0.0; 2 * frames as usize];
-            direct.render(&mut expected);
-            assert_eq!(through, expected.as_slice());
-        }
-        assert_eq!(onpu_synth_position(handle), 5134.0);
-        onpu_synth_fade(handle, 1, 10);
-        onpu_synth_free(handle);
-        assert!(onpu_synth_render(handle, 10).is_null());
-
-        let bad = br#"{"schema":"inku.onpu.v0"}"#;
-        assert_eq!(unsafe { onpu_synth_new(bad.as_ptr(), bad.len() as u32) }, 0);
-        let mut message = [0_u8; 256];
-        let length = unsafe { onpu_last_error(message.as_mut_ptr(), 256) } as usize;
-        assert!(
-            std::str::from_utf8(&message[..length])
-                .unwrap()
-                .starts_with("invalid")
-        );
-    }
-}
-
 /// Arrange an exhibition from v1 music and painted bounds. Returns the
 /// byte count written, or zero when the original should be kept.
 /// # Safety
@@ -491,4 +444,51 @@ pub unsafe extern "C" fn museum_arrange(
     }
     unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len()) };
     bytes.len() as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture(name: &str) -> Vec<u8> {
+        std::fs::read(format!(
+            "{}/../inku-onpu/tests/fixtures/onpu/{name}.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
+    }
+
+    /// Through the C ABI on the host: the same samples as the synthesizer,
+    /// the handle freed and reused, an error for a bad Onpu.
+    #[test]
+    fn the_abi_gives_the_synthesizer_samples() {
+        let json = fixture("seam_hits");
+        let pointer = onpu_alloc(json.len() as u32);
+        unsafe { std::ptr::copy_nonoverlapping(json.as_ptr(), pointer, json.len()) };
+        let handle = unsafe { onpu_synth_new(pointer, json.len() as u32) };
+        unsafe { onpu_dealloc(pointer, json.len() as u32) };
+        assert_ne!(handle, 0);
+        let mut direct = Synth::new(&serde_json::from_slice(&json).unwrap()).unwrap();
+        for frames in [1_u32, 333, 4800] {
+            let through = onpu_synth_render(handle, frames);
+            let through = unsafe { std::slice::from_raw_parts(through, 2 * frames as usize) };
+            let mut expected = vec![0.0; 2 * frames as usize];
+            direct.render(&mut expected);
+            assert_eq!(through, expected.as_slice());
+        }
+        assert_eq!(onpu_synth_position(handle), 5134.0);
+        onpu_synth_fade(handle, 1, 10);
+        onpu_synth_free(handle);
+        assert!(onpu_synth_render(handle, 10).is_null());
+
+        let bad = br#"{"schema":"inku.onpu.v0"}"#;
+        assert_eq!(unsafe { onpu_synth_new(bad.as_ptr(), bad.len() as u32) }, 0);
+        let mut message = [0_u8; 256];
+        let length = unsafe { onpu_last_error(message.as_mut_ptr(), 256) } as usize;
+        assert!(
+            std::str::from_utf8(&message[..length])
+                .unwrap()
+                .starts_with("invalid")
+        );
+    }
 }

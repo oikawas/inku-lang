@@ -437,7 +437,7 @@ Automatic selection from a description receives the drawing seed and records the
 
 ## 2026-11-18 Cleaning documents without works
 
-When candidates are discarded, a work is permanently deleted, or the app starts, it cleans documents without a linked work together with their acknowledgments and execution records. Documents with children, active documents and their parents, restored executions, and records written after process start are kept; startup removes eligible leaves first. Permanent deletion checks other works and the revision, retaining the history link as a restoration marker. Cleanup is transactional and failures are logged.
+When candidates are discarded, a work is permanently deleted, or the app starts, it cleans documents without a linked work together with their acknowledgments and execution records. Documents with children, active documents and their parents, restored executions, and records written after process start are kept; startup removes eligible leaves first. Permanent deletion checks other works and the revision, retaining the history link as a restoration marker. Cleanup is transactional and failures are logged. A run that failed or was cancelled before its first instructions has no document; the next start removes its execution record alone, except the newest run (2026-12-25).
 
 ## 2026-11-01 Saijiki v3 / render engine 95
 
@@ -909,7 +909,9 @@ second requests, communication retries, or saving and approval semantics.
 
 The creation work area, full-screen view, Instruction editor, and refinement/model-comparison
 candidates call shared `inku-display` through `NativeDisplayBridge`. Compatibility rewrites run
-only in memory immediately before display. The ordinary whole is capped at a 2048px long side,
+only in memory immediately before display. They also end the mask of a small shape around that
+shape (2026-12-25: a work with hundreds of filled shapes first appears on a Pixel 9 in about 1.4
+seconds instead of 12.6). Works that stack many noise and blur filters still take time. The ordinary whole is capped at a 2048px long side,
 candidates at 512px. A coarse 256px whole appears first, followed by shared 512px tiles.
 In full screen, zoom, pan and rotation request the visible window from the original SVG at screen
 density. The host transforms and intersects coordinates; shared core limits density, rounds outward,

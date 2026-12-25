@@ -49,6 +49,8 @@
 // carry that Web's lines.
 // Bubbles of moving things that Swift has and the Web has no row for: the nine places of the list (one PlacePads row for
 // both users on the Web), and Keep this while something is drawn.
+// 2026-12-26 (Web Build 1765): 229 sites. The Examples button beside New and the two arrows of the examples' settings
+// are added. The exhibition's three new bubbles (Museum, MoviePanel) are excluded as its other one is.
 
 /// One Web tooltip site and the Swift source that carries it, or why the single-user app has none.
 struct TooltipParityEntry {
@@ -65,7 +67,10 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "ListenButton.svelte:120", swift: "Audio/OnpuListenButton.swift", marker: "tooltipCanvasListen"),
     .init(web: "ListenButton.svelte:139", excluded: "Apple の音譜再生には開発用の継ぎ目シーク操作が無い"),
     .init(web: "ListenButton.svelte:152", excluded: "Apple の音譜再生には早送り操作が無い"),
-    .init(web: "Museum.svelte:123", excluded: "展示は今回の Apple 対応に含めない"),
+    .init(web: "MoviePanel.svelte:64", excluded: "展示は今回の Apple 対応に含めない"),
+    .init(web: "Museum.svelte:224", excluded: "展示は今回の Apple 対応に含めない"),
+    .init(web: "Museum.svelte:230", excluded: "展示は今回の Apple 対応に含めない"),
+    .init(web: "Museum.svelte:278", excluded: "展示は今回の Apple 対応に含めない"),
     .init(web: "AppRail.svelte:85", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailToggle\""),
     .init(web: "AppRail.svelte:98", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailLogo\""),
     .init(web: "AppRail.svelte:112", excluded: "単一利用者アプリに利用者メニュー・プロフィールが無い"),
@@ -190,7 +195,8 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "InputPanel.svelte:307", swift: "Views/DrawingConditionRows.swift", marker: "tooltipValue(value)"),
     .init(web: "InputPanel.svelte:308", swift: "Views/CreationView.swift", marker: "tip(\"次の作品の配色を選びます。\")"),
     .init(web: "InputPanel.svelte:287", swift: "Views/DrawingConditionRows.swift", marker: "serverKey: \"tooltipInputCanvas\""),
-    .init(web: "InputPanel.svelte:338", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipInputClear\""),
+    .init(web: "InputPanel.svelte:360", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipExamples\""),
+    .init(web: "InputPanel.svelte:363", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipInputClear\""),
     .init(web: "InputPanel.svelte:404", swift: "Views/CreationView.swift", marker: "held.map { display.tooltipValue($0.fork) }"),
     .init(web: "InputPanel.svelte:388", swift: "Views/CreationView.swift", marker: "tip(\"入力と次の生成条件から作品を描きます。\")"),
     .init(web: "LibraryPageInput.svelte:72", swift: "Views/LibraryView.swift", marker: "inkuTooltip(display.tooltipValue(label), placement: .bottom)"),
@@ -212,6 +218,8 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "OutputTabsContent.svelte:177", swift: "Views/CreationWorkInfoView.swift", marker: "serverKey: \"promptCopied\""),
     .init(web: "OutputTabsContent.svelte:213", swift: "Views/CreationWorkInfoView.swift", marker: "serverKey: \"promptCopied\""),
     .init(web: "OutputTabsContent.svelte:250", swift: "Views/CreationWorkInfoView.swift", marker: "serverKey: \"promptCopied\""),
+    .init(web: "ExampleTextsSettings.svelte:76", swift: "Views/ExampleTextsViews.swift", marker: "tooltipValue(up)"),
+    .init(web: "ExampleTextsSettings.svelte:77", swift: "Views/ExampleTextsViews.swift", marker: "tooltipValue(down)"),
     .init(web: "SavedWorkExportMenu.svelte:240", swift: "Views/CreationControls.swift", marker: "serverKey: \"exportLabel\""),
     .init(web: "SavedWorkExportMenu.svelte:260", swift: "Views/ExportView.swift", marker: "tooltipValue(work.id)"),
     .init(web: "SavedWorkExportMenu.svelte:261", swift: "Views/ExportView.swift", marker: "tooltipValue(work.effectiveSourceText)"),

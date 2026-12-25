@@ -130,6 +130,17 @@ class PermanentDeletionTest {
         assertEquals("[]", executions())
         assertEquals("""[["way"]]""", links())
     }
+    /** Cancelling a run moves its execution on, but not the draft: the draft is still what the work was saved from. */
+    @Test fun aRunCancelledAfterTheSaveGoesWithItsWorksInEitherOrder() {
+        for (order in listOf(listOf("work"), listOf("work", "way"), listOf("way", "work"))) store {
+            draft("v", "2"); action("v", "1"); action("v", "2"); execution("e", "v")
+            for (id in order) work(id, "v", if (id == "work") "2" else "1")
+            db.execSQL("UPDATE pipeline_candidate_executions SET sequence = '9', state_bytes = ?, updated_at = ? WHERE execution_id = 'e'",
+                arrayOf<Any?>("""{"snapshot":{"phase":{"tag":"cancelled"}}}""".encodeToByteArray(), OLD + 1))
+            order.forEach(::delete)
+            nothingLeft()
+        }
+    }
     /** The run was written on after the save; no deleted work holds that writing. */
     @Test fun aRunWrittenOnPastTheSaveStays() = store {
         draft("v", "3"); execution("e", "v")

@@ -70,6 +70,7 @@ struct CreationCanvasControls: View {
     let onShowSaijiki: () -> Void
     @State private var starTargetID: String?
     @State private var starredOverride: Bool?
+    @State private var notice = LibraryChangeNotice()
 
     private var caption: String { work?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace) ?? "" }
     private var starred: Bool {
@@ -88,6 +89,7 @@ struct CreationCanvasControls: View {
         .onChange(of: work?.id, initial: true) { _, id in
             starTargetID = id; starredOverride = nil
         }
+        .libraryChangeNotice(notice, display: model.display)
     }
 
     @ViewBuilder private var captionAndMarks: some View {
@@ -242,7 +244,7 @@ struct CreationCanvasControls: View {
         target.starred = starred
         let pinnedTarget = target
         Task {
-            await model.library.toggleStar(pinnedTarget)
+            await notice.change(model.library) { await $0.toggleStar(pinnedTarget) }
             do {
                 let value = try await model.auxiliaryDatabase().work(id: pinnedTarget.id)
                 guard starTargetID == pinnedTarget.id, !Task.isCancelled else { return }

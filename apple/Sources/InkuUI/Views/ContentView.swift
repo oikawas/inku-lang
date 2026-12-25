@@ -114,6 +114,7 @@ public struct ContentView: View {
     @State private var presentation = false
     @State private var presentationWork: SavedWork?
     @State private var presentationHistory = HistoryModel()
+    @State private var presentationNotice = LibraryChangeNotice()
     @State private var presentationLoadID = UUID()
     @State private var presentationWasFullScreen = false
     @State private var windowSize = CGSize.zero
@@ -1064,7 +1065,7 @@ public struct ContentView: View {
     }
 
     private func exportWAV(_ work: SavedWork) {
-        guard canUseWork, !work.trashed else { return }
+        guard canUseWork || canWriteOutWork, !work.trashed else { return }
         let started = ui.onpuWavExport.start(
             workID: work.id,
             prepare: { try await model.savedOnpu(workID: work.id) },
@@ -1194,6 +1195,7 @@ public struct ContentView: View {
             .buttonStyle(InkuGhostButtonStyle())
             .padding(.horizontal, 16).padding(.bottom, 10)
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(.background)
+            .libraryChangeNotice(presentationNotice, display: model.display)
     }
     private func preparePresentation(work target: SavedWork? = nil) async {
         guard canReadWork, !ui.settingsOpen, let work = target ?? workTarget, !work.svg.isEmpty else { return }
@@ -1212,7 +1214,7 @@ public struct ContentView: View {
         work.starred = model.library.works.first { $0.id == work.id }?.starred ?? work.starred
         let target = work
         Task {
-            await model.library.toggleStar(target)
+            await presentationNotice.change(model.library) { await $0.toggleStar(target) }
             if let saved = try? await model.auxiliaryDatabase().work(id: target.id), presentationWork?.id == target.id {
                 presentationWork?.starred = saved.starred
             }

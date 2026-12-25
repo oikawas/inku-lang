@@ -228,7 +228,7 @@ struct ExportView: View {
                     HStack(spacing: 5) { InkuIcon(name: .btnClose); Text(model.display.localized("閉じる")) }
                 }.disabled(isBusy).keyboardShortcut(.cancelAction)
                 if !directFormat {
-                    Button(model.display.localized("書き出す")) { begin() }.disabled(isBusy || model.isBusy || selection.isEmpty || (options.format == .shareCard && selection.count != 1)).keyboardShortcut(.defaultAction)
+                    Button(model.display.localized("書き出す")) { begin() }.disabled(isBusy || !model.canReadSavedWorks || selection.isEmpty || (options.format == .shareCard && selection.count != 1)).keyboardShortcut(.defaultAction)
                 }
             }
         }

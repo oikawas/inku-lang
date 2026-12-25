@@ -552,7 +552,7 @@ public final class AppModel {
     }
 
     func savedOnpu(workID: String) async throws -> Data {
-        guard !isBusy, let host else { throw HostError("onpu_unavailable") }
+        guard canReadSavedWorks, let host else { throw HostError("onpu_unavailable") }
         return try await host.onpu(workID: workID, drawingLimits: settings.drawingLimits)
     }
 
@@ -589,7 +589,9 @@ public final class AppModel {
         let pictures = (context["pictures_allowed"].object ?? [:]).compactMapValues(\.bool)
         return (result["calls"].array ?? []).compactMap { PluginCall($0, source: source, entries: entries, picturesAllowed: pictures) }
     }
-    /// Whether a saved work can be written out now. A drawing does not touch it; a restore or a backup does. The iPhone waits.
+    /// Whether a saved work can be written out now. Writing one out only reads the database, which does one thing at
+    /// a time: a drawing adds other works, and a backup copies. A restore and an import change the works themselves,
+    /// so they are busy without `activeOperation`. The iPhone waits for all of them.
     var canReadSavedWorks: Bool { !isBusy || (!usesDrawDefaults && activeOperation != nil) }
     /// Whether "Draw" makes a child of the work shown (Web `nextDrawParentNodeId`, and not where there is no description to draw).
     var nextDrawIsChild: Bool {

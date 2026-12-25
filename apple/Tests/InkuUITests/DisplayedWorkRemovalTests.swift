@@ -205,6 +205,8 @@ import XCTest
         for _ in 0..<500 { if await transport.waiting { break }; try await Task.sleep(for: .milliseconds(10)) }
         let sources = try await app.prepareExportSources(works: [first])
         XCTAssertEqual(sources.count, 1, "a saved work is written out while another is drawn")
+        let sound = try await app.savedOnpu(workID: first.id)
+        XCTAssertFalse(sound.isEmpty, "and so is its sound")
         await app.library.trash(ids: [second.id])
         await app.displayedWorkLeft(next: [first])
         await transport.release()

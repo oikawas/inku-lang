@@ -357,6 +357,7 @@ import SwiftUI
     private func moveFocus(from id: String, delta: Int) -> KeyPress.Result {
         guard !locked else { return .handled }
         guard focusedWorkID == id else { return .ignored }
+        let page = library.page
         Task {
             let next: SavedWork?
             if let index = library.works.firstIndex(where: { $0.id == id }),
@@ -366,8 +367,13 @@ import SwiftUI
                 next = await history.navigate(app: model, fromWorkID: id, delta: delta, selectWork: false)
             }
             guard let next, !locked else { return }
-            await model.openWorkForAuthor(next, leaving: { onSelectWork(next) }) {
+            if await !model.openWorkForAuthor(next, leaving: { onSelectWork(next) }, then: {
                 if !locked { focusedWorkID = next.id }
+            }) {
+                // The strip goes back to the page it was on, and the arrow keys to the picture they were pressed on.
+                await history.locate(app: model, workID: selectionID)
+                if library.page != page { await library.setPage(page) }
+                if !locked { focusedWorkID = id }
             }
         }
         return .handled

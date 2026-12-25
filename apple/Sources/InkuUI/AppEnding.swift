@@ -66,10 +66,13 @@ extension CompositionFormModel: HoldsCandidates {}
 extension SavedScoreVariantModel: HoldsCandidates {}
 
 extension AppModel {
-    /// What the end of the app would lose. Text a drawing was sent from counts: its work is not saved yet.
+    /// What the end of the app would lose. Text a drawing was sent from counts: its work is not saved yet. Unsaved
+    /// examples count during the demo too, which does not touch them.
     func lostByEnding() -> EndingLoss {
-        guard !usesDrawDefaults, !ending.demoRunning() else { return EndingLoss() }
-        let written = Set(unfinishedWriting(countingSent: true) + ending.windowWriting)
+        guard !usesDrawDefaults else { return EndingLoss() }
+        let examples: [WritingField] = self.examples.dirty ? [.examples] : []
+        guard !ending.demoRunning() else { return EndingLoss(writing: examples) }
+        let written = Set(unfinishedWriting(countingSent: true) + ending.windowWriting + examples)
         return EndingLoss(writing: WritingField.allCases.filter(written.contains), candidates: runStops.holdsCandidates,
                           saving: ending.savesUnderWay())
     }

@@ -37,9 +37,7 @@ extension AppModel {
     /// True to go on: nothing would be lost, or the author let it go. What was moved has then been put back.
     func mayLose(_ lost: [WritingField], _ step: UnfinishedWriting.Step, in presentation: CanvasFitPresentation = .workspace) async -> Bool {
         guard !usesDrawDefaults, !lost.isEmpty else { return true }
-        let question = display.leaveQuestion(lost, step)
-        guard await confirmer(presentation).ask(InkuConfirmation(heading: question.heading, message: question.message,
-            runLabel: question.runLabel, destructive: true, stayLabel: question.cancelLabel)) == .run else { return false }
+        guard await confirmer(presentation).ask(display.leaveConfirmation(lost, step)) == .run else { return false }
         letGo(lost)
         return true
     }

@@ -285,7 +285,8 @@ fn pairs(numbers: &str) -> Option<Bounds> {
 }
 
 /// The box of every point and control point, which holds the curves. Only the
-/// absolute commands whose numbers are all such points are read.
+/// absolute commands that write out all such points are read: `S` and `T` leave one
+/// to be reflected, which may lie outside the box.
 fn path(d: &str) -> Option<Bounds> {
     let mut all: Option<Bounds> = None;
     for part in d.split_inclusive(|c: char| c.is_ascii_alphabetic()) {
@@ -294,7 +295,7 @@ fn path(d: &str) -> Option<Bounds> {
             Some((at, letter)) if letter.is_ascii_alphabetic() => (&part[..at], Some(letter)),
             _ => (part, None),
         };
-        if next.is_some_and(|letter| !"MLQTCSZz".contains(letter)) {
+        if next.is_some_and(|letter| !"MLQCZz".contains(letter)) {
             return None;
         }
         if numbers.trim().is_empty() {
@@ -366,6 +367,7 @@ mod tests {
     fn content_that_cannot_be_bounded_keeps_its_mask() {
         for content in [
             r#"<g mask="url(#m)"><path d="M 0 0 l 10 10"/></g>"#,
+            r#"<g mask="url(#m)"><path d="M 0 0 Q 100 0 100 100 T 200 100"/></g>"#,
             r#"<g mask="url(#m)"><path d="M 0 0 A 5 5 0 0 1 10 10"/></g>"#,
             r#"<g mask="url(#m)"><g transform="scale(2)"><rect width="1" height="1"/></g></g>"#,
             r##"<g mask="url(#m)"><use href="#x"/></g>"##,

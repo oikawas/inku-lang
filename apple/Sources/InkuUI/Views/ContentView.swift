@@ -201,6 +201,7 @@ public struct ContentView: View {
             }
         }
         .onChange(of: model.restorationRevision) { _, revision in
+            model.grab.end()
             ui.cutOnpu()
             libraryPreview.close()
             automation.invalidateWorkObservationsAfterRestore()
@@ -286,7 +287,7 @@ public struct ContentView: View {
         }
         .environment(\.inkuWindowSize, windowSize)
         .ddlImportDropTarget(model: model,
-                             enabled: !phoneLayout && !model.isBusy && !automation.isOccupied && dialog == nil && !presentation && !ui.settingsOpen,
+                             enabled: !phoneLayout && !model.isBusy && !automation.isOccupied && !model.grab.isOpen && dialog == nil && !presentation && !ui.settingsOpen,
                              onImported: openImportedDDL)
         .environment(importer)
         .onDisappear { importer.cancel(); automation.flushDemoPreferences() }
@@ -542,6 +543,8 @@ public struct ContentView: View {
         if canExport { enabled.insert(.export) }
         if canCopyImage { enabled.insert(.copyImage) }
         if canPresentWork { enabled.insert(.presentation) }
+        // The saved picture is not what the author sees while its things are moved.
+        if model.grab.isOpen, !ui.libraryOpen { enabled.subtract([.openDDL, .export, .copyImage, .presentation]) }
         let listening = ui.onpuWorkID != nil && ui.onpuWorkID == onpuVisibleWorkID
         if !ui.onpuStopping && (listening || (canUseWork && canReadWork && onpuVisibleWorkID != nil)) {
             enabled.insert(.listen)
@@ -785,7 +788,7 @@ public struct ContentView: View {
     }
 
     private func openReplay(_ work: SavedWork) {
-        guard canUseWork, !work.trashed else { return }
+        guard canUseWork, !model.grab.isOpen, !work.trashed else { return }
         dialog = .replay(ReplaySession(work: work))
     }
 
@@ -794,7 +797,9 @@ public struct ContentView: View {
         guard !work.trashed || action == "info",
               canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action))
                 || (canWriteOutWork && action.hasPrefix("export-") && action != "export-workpack") else { return }
+        guard !model.grab.isOpen || !SavedWorkActionState.waitsForGrab(action) else { return }
         switch action {
+        case "grab": startGrab(work)
         case "export-workpack": exportWorkPack([work.id], remembers: .workpack)
         case "export-wav": exportWAV(work)
         case "info":
@@ -872,7 +877,9 @@ public struct ContentView: View {
                 await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) {
                     guard !model.isBrowsingLocked else { return }
                     showCreation(tab: "artwork")
-                    ui.refinementMenuWorkID = work.id
+                    // Another work's moves are over; this one's go on, and its menu waits.
+                    model.grab.follow(workID: work.id)
+                    if !model.grab.isOpen { ui.refinementMenuWorkID = work.id }
                 }
             }
         case "layout": openRefinement(work)
@@ -891,6 +898,19 @@ public struct ContentView: View {
             }
         default: break
         }
+    }
+
+    /// Things of the work can be moved on the canvas from here on; a work from a lineage card comes to the canvas first.
+    private func startGrab(_ work: SavedWork) {
+        guard model.grabBlock(for: work, locked: automation.isOccupied, threeDimensional: ui.showsThreeDimensions) == nil else { return }
+        func begin() {
+            ui.refinementMenuWorkID = nil
+            showCreation(tab: "artwork")
+            model.grab.follow(workID: work.id)
+            model.grab.begin(workID: work.id)
+        }
+        if work.id == workspaceWork?.id { return begin() }
+        Task { await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) { begin() } }
     }
 
     private func openLineageExport(_ request: LineageExportRequest) {

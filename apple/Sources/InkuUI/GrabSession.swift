@@ -697,14 +697,17 @@ final class GrabSession {
 extension GrabSource {
     /// The Mac's and the iPad's: a work drawn before Score 0.10 is refused, as the Web does.
     @MainActor static func canvas(_ model: AppModel) -> GrabSource {
-        GrabSource(open: { id in
+        // The model owns the session.
+        GrabSource(open: { [weak model] id in
+            guard let model else { throw HostError("authoring_busy_or_unavailable") }
             guard let work = try await model.auxiliaryDatabase().work(id: id) else { throw HostError("work_not_found") }
             guard !isTooOld(score: work.score) else { throw HostError("old_score") }
             return try await model.openGrab(workID: id)
-        }, save: { draft in
-            guard let draft = draft as? HostGrabDraft else { throw HostError("grab_unavailable") }
+        }, save: { [weak model] draft in
+            guard let model, let draft = draft as? HostGrabDraft else { throw HostError("grab_unavailable") }
             return try await model.saveGrab(draft.draft)
-        }, describe: { error in
+        }, describe: { [weak model] error in
+            guard let model else { return "" }
             let text = model.failureMessage(error)
             // A bare code tells the author nothing.
             guard text.range(of: "^[a-z][a-z0-9_]*$", options: .regularExpression) != nil else { return text }

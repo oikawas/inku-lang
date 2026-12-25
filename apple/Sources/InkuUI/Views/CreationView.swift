@@ -86,12 +86,17 @@ private struct CanvasHeaderTab: View {
     let title: String
     let selected: Bool
     let compact: Bool
+    /// Says that something goes on in the tab, beside a dot.
+    var mark: String? = nil
     let action: () -> Void
     @State private var hovered = false
     @Environment(\.isEnabled) private var isEnabled
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) { InkuIcon(name: icon); Text(title) }.inkuFont(13, weight: selected ? .medium : .regular)
+            HStack(spacing: 6) {
+                InkuIcon(name: icon); Text(title)
+                if let mark { Circle().fill(Color.accentColor).frame(width: 7, height: 7).accessibilityLabel(mark) }
+            }.inkuFont(13, weight: selected ? .medium : .regular)
                 .foregroundStyle(selected ? Color.primary : Color.secondary)
                 .padding(.horizontal, compact ? 12 : 16).frame(minHeight: 38, maxHeight: .infinity).inkuPhoneTarget()
                 .background(hovered && !selected && isEnabled ? InkuColor.bg2 : Color.clear)
@@ -143,6 +148,10 @@ private struct CreationRefinementMenu: View {
     @Binding var buttonHeight: CGFloat
     let availableHeight: CGFloat
     let onAction: (SavedWork, String) -> Void
+    private var moving: Bool { model.grab.isOpen }
+    private var grabBlocked: String? {
+        model.grabBlock(for: work, locked: writingLocked, threeDimensional: ui.showsThreeDimensions)?.text(display)
+    }
     @State private var contentHeight: CGFloat = 400
     private var display: DisplaySettings { model.display }
 
@@ -163,15 +172,15 @@ private struct CreationRefinementMenu: View {
                         .onAppear { buttonHeight = geometry.size.height }
                         .onChange(of: geometry.size.height) { _, height in buttonHeight = height }
                 })
-                .disabled(model.isBrowsingLocked)
-                .inkuTooltip(model.isBrowsingLocked ? display.tooltip("生成中は推敲を開始できません。", serverKey: "workActionGenerationLocked")
+                .disabled(model.isBrowsingLocked || moving)
+                .inkuTooltip(moving ? display.tooltipValue(display.webCopy("grabBlocksRefine", "")) : model.isBrowsingLocked ? display.tooltip("生成中は推敲を開始できません。", serverKey: "workActionGenerationLocked")
                              : display.tooltip("作品の操作"))
-                if ui.refinementMenuWorkID == work.id {
+                if ui.refinementMenuWorkID == work.id, !moving {
                     ScrollView {
                         SavedWorkRefinementPopover(model: model, work: work, title: model.workActionMenuTitle(work), onAction: { target, action in
                             ui.refinementMenuWorkID = nil
                             onAction(target, action)
-                        }, writingLocked: writingLocked)
+                        }, writingLocked: writingLocked, grabBlocked: grabBlocked)
                         .fixedSize(horizontal: false, vertical: true)
                         .background(GeometryReader { geometry in
                             Color.clear
@@ -299,6 +308,17 @@ struct CreationView: View {
     private var workspaceCovered: Bool { ui.settingsOpen || ui.libraryOpen }
     private var compactCanvas: Bool { WorkspaceCanvasLayout.isCompact(width: rightPanelWidth) }
     @State private var rightPanelHeight: CGFloat = 0
+    /// Things are moved on the canvas in front, so the band stands under it.
+    private var showsGrabBand: Bool { model.grab.isOpen && inlinePanel == nil && ui.workspaceTab != "lineage" }
+    private var grabListBeside: Bool { GrabListView.standsBeside(CGSize(width: rightPanelWidth, height: rightPanelHeight)) }
+    private var showsGrabList: Bool { showsGrabBand && model.grab.listOpen && grabListBeside }
+    private var canvasWidth: CGFloat { rightPanelWidth - (showsGrabList ? GrabListView.besideWidth : 0) }
+    private struct GrabbedWork: Equatable { let workID: String?, keeping: Bool }
+    /// The work whose things can be moved here. A drawing started meanwhile, or a backup, does not end the moving: only
+    /// another picture does.
+    private var grabbedWork: GrabbedWork {
+        GrabbedWork(workID: hasSavedWorkspaceWork && !ui.showsThreeDimensions ? workspaceWork?.id : nil, keeping: model.grab.isKeeping)
+    }
     @State private var refinementMenuButtonHeight: CGFloat = 0
     @State private var savedProviders: [InkuHost.ProviderSettings] = []
     @State private var visionSettings: HostSettings?
@@ -321,7 +341,7 @@ struct CreationView: View {
     private var workspaceIsPreview: Bool { !usesBatchWork && model.isPreview }
     private var hasSavedWorkspaceWork: Bool { workspaceWork?.trashed == false && !workspaceIsPreview }
     private var canInsertIntoBox: Bool {
-        !isBatch && hasSavedWorkspaceWork && !controlsDisabled && !model.isBusy && workspaceWork?.ddl != nil && display.visible("ddl_tools")
+        !isBatch && hasSavedWorkspaceWork && !controlsDisabled && !model.isBusy && !model.grab.isOpen && workspaceWork?.ddl != nil && display.visible("ddl_tools")
     }
     private var display: DisplaySettings { model.display }
     @Environment(DDLImportController.self) private var importer
@@ -387,6 +407,14 @@ struct CreationView: View {
             }
         }
         .onDisappear { batchWorkspace.invalidateReads() }
+        .onChange(of: grabbedWork) { _, now in
+            if now.workID != nil || !now.keeping { model.grab.follow(workID: now.workID) }
+        }
+        // Kept, the new work comes to the canvas also when the author looked at the lineage meanwhile.
+        .onChange(of: model.grab.phase) { _, phase in
+            if phase == .saved { batchWorkspace.showHistory(); ui.workspaceTab = "artwork" }
+        }
+        .grabEscape(isActive: showsGrabBand && !covered && !model.windowConfirmer.isAsking, escapeGrab)
         // The lineage stays mounted for a short while after its tab is left (a quick return keeps its place), then goes,
         // so it no longer reloads on every save and library notice while the work tab is in front.
         .task(id: ui.workspaceTab) {
@@ -1081,7 +1109,14 @@ struct CreationView: View {
     private var rightPanel: some View {
         VStack(spacing: 0) {
             if inlinePanel == nil && !ui.canvasFullScreen { AnyView(tabsRow) }
-            AnyView(canvasArea)
+            HStack(spacing: 0) {
+                AnyView(canvasArea)
+                if showsGrabList { GrabListView(session: model.grab, display: display, beside: true) }
+            }
+            if showsGrabBand {
+                GrabBandView(session: model.grab, display: display, width: rightPanelWidth, listBeside: grabListBeside,
+                             locked: controlsDisabled, onQuit: { Task { await model.leaveGrab() } })
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
@@ -1136,7 +1171,8 @@ struct CreationView: View {
         let showsMeta = workspaceWork != nil
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
-                CanvasHeaderTab(icon: .tabWork, title: display.webCopy("tabCanvas", "作品"), selected: ui.workspaceTab != "lineage", compact: compact) {
+                CanvasHeaderTab(icon: .tabWork, title: display.webCopy("tabCanvas", "作品"), selected: ui.workspaceTab != "lineage", compact: compact,
+                                mark: model.grab.isOpen && ui.workspaceTab == "lineage" ? display.webCopy("grabTabMark", "") : nil) {
                     ui.workspaceTab = "artwork"
                 }
                 .inkuTooltip(display.tooltip("描画された作品のキャンバスを表示します", serverKey: "tooltipCanvasTabCanvas"), placement: .bottom)
@@ -1418,13 +1454,31 @@ struct CreationView: View {
 
     private func canvasControls(_ corner: CreationCanvasControls.Corner) -> some View {
         CreationCanvasControls(model: model, ui: ui, corner: corner, work: workspaceWork, saved: hasSavedWorkspaceWork,
-                               disabled: controlsDisabled, compactCanvas: compactCanvas, browsingDisabled: browsingDisabled,
+                               disabled: controlsDisabled, compactCanvas: WorkspaceCanvasLayout.isCompact(width: canvasWidth), browsingDisabled: browsingDisabled,
                                canInsertSaijikiWord: corner == .right && canInsertIntoBox,
                                generationInfoOpen: ui.generationInfoOpen,
                                threeDimensional: corner == .right && workspaceWork != nil && Ddl3DInstallation.available
                                    ? $ui.canvasThreeDimensional : nil,
                                placement: corner == .left && !usesBatchWork && !workspaceIsPreview ? model.placementBox : nil,
+                               grabBlocked: corner == .left ? grabBlocked : nil, onGrab: toggleGrab,
                                onReplayWork: onReplayWork, onWorkAction: onWorkAction, onShowSaijiki: { ui.saijikiOpen.toggle() })
+    }
+
+    private var grabBlocked: String? {
+        let block = model.grabBlock(for: workspaceWork, locked: controlsDisabled, threeDimensional: ui.showsThreeDimensions)
+        return block?.text(display)
+    }
+
+    private func toggleGrab() {
+        if model.grab.isOpen { Task { await model.leaveGrab() } }
+        else if let work = workspaceWork { onWorkAction(work, "grab") }
+    }
+
+    /// What lies over the canvas closes first; then a pull goes back, the list closes, and the moving is left.
+    private func escapeGrab() {
+        if ui.generationInfoOpen { ui.generationInfoOpen = false }
+        else if ui.saijikiOpen { ui.saijikiOpen = false }
+        else if model.grab.escape() == .leave { Task { await model.leaveGrab() } }
     }
 
     private var artwork: some View {
@@ -1434,16 +1488,17 @@ struct CreationView: View {
                           workspaceControlsHeight: canvasControlsSize.height,
                           showsZoomControls: display.visible("work_tools"),
                           // Below about 740pt the capsule would sit on the right corner row (seven 34pt buttons).
-                          zoomControlsAtTop: rightPanelWidth < 740 * display.preferences.textScale,
+                          zoomControlsAtTop: canvasWidth < 740 * display.preferences.textScale,
                           aspectRatio: workspaceWork?.renderCanvasAspectRatio, viewport: $ui.canvasViewport,
-                          rangePreview: usesBatchWork ? nil : model.rangePreview,
+                          rangePreview: usesBatchWork || model.grab.isOpen ? nil : model.rangePreview,
                           placement: usesBatchWork || workspaceIsPreview ? nil : model.placementBox,
                           placementText: workspaceWork.map { work in
                               Binding(get: { model.ddlBoxText(for: work) }, set: { model.setDdlBoxText($0, for: work) })
                           },
                           compositionUnits: model.compositionBoxWorkID == workspaceWork?.id && model.compositionBoxSource == (workspaceWork?.ddl ?? "") ? model.compositionUnits : [],
                           activeCompositionThing: $model.activeCompositionThing, compositionQuotes: model.compositionQuotes,
-                          replacement: threeDimensionalReplacement)),
+                          replacement: threeDimensionalReplacement,
+                          grab: GrabCanvas(session: model.grab, workID: workspaceWork?.id), hidesCaption: model.grab.isOpen)),
             leftControls: AnyView(canvasControls(.left)), rightControls: AnyView(canvasControls(.right)),
             preview: AnyView(previewBadge), showPreview: workspaceIsPreview,
             controlsSize: $canvasControlsSize, cornerWidth: $canvasCornerWidth,
@@ -1541,9 +1596,9 @@ struct CreationView: View {
             .id(work.id)
             .frame(width: min(760, max(320, rightPanelWidth - 72)))
             .frame(maxHeight: .infinity)
-            .background(InkuColor.bg)
+            // The shadow is the panel's alone: over the whole drawer it also falls from its text boxes.
+            .background { InkuColor.bg.shadow(color: .black.opacity(0.18), radius: 17, x: -14) }
             .overlay(alignment: .leading) { Rectangle().fill(InkuColor.border2).frame(width: 1) }
-            .shadow(color: .black.opacity(0.18), radius: 17, x: -14)
             .padding(.bottom, 49)
             .transition(.move(edge: .trailing))
     }
@@ -1559,9 +1614,8 @@ struct CreationView: View {
         }
         .frame(width: 460)
         .frame(maxHeight: .infinity)
-        .background(InkuColor.bg)
+        .background { InkuColor.bg.shadow(color: .black.opacity(0.18), radius: 17, x: -10) }
         .overlay(alignment: .leading) { Rectangle().fill(InkuColor.border2).frame(width: 1) }
-        .shadow(color: .black.opacity(0.18), radius: 17, x: -10)
     }
 
     private func navigateHistory(delta: Int = 0, boundary: String? = nil) {

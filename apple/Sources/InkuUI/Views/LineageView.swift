@@ -13,7 +13,7 @@ private struct LineageNodeRefinementMenu: View {
 
     var body: some View {
         Section {
-            SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked)
+            SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked, offersGrab: true)
         } header: {
             Text(model.workActionMenuTitle(work))
         }
@@ -253,7 +253,7 @@ struct LineageView: View {
                 // LineagePanel.svelte:738 WorkActionMenu (header): btn-refine before the word.
                 Menu {
                     if let work = focusWork {
-                        SavedWorkRefinementActions(model: model, work: work, onAction: dispatchWorkAction, writingLocked: writingDisabled)
+                        SavedWorkRefinementActions(model: model, work: work, onAction: dispatchWorkAction, writingLocked: writingDisabled, offersGrab: true)
                     }
                 } label: { InkuMenuIcon.label(model.display.localized("推敲する"), .btnRefine) }.disabled(focusWork == nil || writingDisabled)
                 Button(model.display.localized("作品を大きく見る")) { if let work = focusWork { openInCanvas(work) } }
@@ -787,7 +787,7 @@ private struct LineageNodeMenu: View {
                     }
                 }
             }.disabled(state.browsingLocked || work.trashed)
-            SavedWorkRefinementActions(model: model, work: work, onAction: actions.dispatch, writingLocked: state.writingDisabled)
+            SavedWorkRefinementActions(model: model, work: work, onAction: actions.dispatch, writingLocked: state.writingDisabled, offersGrab: true)
             Button(display.localized("書き出す")) { actions.dispatch(work, "export") }.disabled(state.writingDisabled || work.trashed)
             Button(display.localized(state.checked ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
                 actions.setChecked(work.id, !state.checked)

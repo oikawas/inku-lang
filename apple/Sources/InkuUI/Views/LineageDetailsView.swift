@@ -78,7 +78,7 @@ struct LineageDetailsView: View {
                         HStack {
                             // LineagePanel.svelte WorkActionMenu: btn-refine.
                             Menu {
-                                SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked)
+                                SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked, offersGrab: true)
                             } label: { InkuMenuIcon.label(model.display.localized("推敲する"), .btnRefine) }.disabled(writingLocked || work.trashed)
                             Spacer()
                             Button(model.display.localized(note.saving ? "保存中…" : "保存")) { Task { await save(work) } }

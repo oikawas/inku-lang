@@ -78,8 +78,10 @@ struct SavedWorkRefinementPopover: View {
     let title: String
     let onAction: (SavedWork, String) -> Void
     var writingLocked = false
+    /// Why the work's things cannot be moved.
+    var grabBlocked: String? = nil
     private var state: SavedWorkActionState? { model.workActionState(for: work) }
-    private var disabled: Bool { model.isBusy || writingLocked || work.trashed }
+    private var disabled: Bool { model.isBusy || writingLocked || work.trashed || model.grab.isOpen }
     private var reason: String {
         if let held = model.heldWords(for: work) { return held.reason }
         if state == .lockedDescription { return model.display.webCopy("descriptionLockedReason", "編集した指示書で確定した作品です。記述を読み直す操作は使えません。") }
@@ -116,6 +118,8 @@ struct SavedWorkRefinementPopover: View {
             }
             Divider()
             group("workActionGroupForm", "形と指示書") {
+                item("grabMoveThing", "", "grab", .btnGrab, held: grabBlocked != nil, why: grabBlocked)
+                if let grabBlocked { Text(grabBlocked).inkuFont(10).foregroundStyle(.tertiary).padding(.horizontal, 13).padding(.vertical, 4) }
                 item("canvasVaryComposition", "配置を変える", "layout", .btnChangeLayout, held: state?.canVaryLayout == false)
                 item("workActionInstructions", "指示書エディタ", "ddl", .btnDdlEditor, held: work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
             }
@@ -139,7 +143,7 @@ struct SavedWorkRefinementPopover: View {
     }
     /// WorkActionMenu.svelte `ACTION_ICON`: the icon by the action, at the left in the row's own colour (not dim),
     /// 6 from the word (`button[role='menuitem']` gap); the LLM mark stays 12 from the word (gap 6 + margin 6).
-    private func item(_ key: String, _ fallback: String, _ action: String, _ icon: InkuIconName, llm: Bool = false, held: Bool = false) -> some View {
+    private func item(_ key: String, _ fallback: String, _ action: String, _ icon: InkuIconName, llm: Bool = false, held: Bool = false, why: String? = nil) -> some View {
         Button { onAction(work, action) } label: {
             HStack(spacing: 6) {
                 InkuIcon(name: icon)
@@ -149,7 +153,7 @@ struct SavedWorkRefinementPopover: View {
                     if llm { Text("LLM").inkuFont(9, weight: .semibold).foregroundStyle(.secondary).padding(.horizontal, 4).overlay(RoundedRectangle(cornerRadius: 3).stroke(InkuColor.border2)) }
                 }
             }.padding(.horizontal, 13).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(RefinementMenuRowStyle()).disabled(disabled || held).inkuTooltip(held ? model.display.tooltipValue(reason) : "")
+        }.buttonStyle(RefinementMenuRowStyle()).disabled(disabled || held).inkuTooltip(held ? model.display.tooltipValue(why ?? reason) : "")
     }
 }
 
@@ -168,6 +172,12 @@ struct SavedWorkRefinementActions: View {
     let work: SavedWork
     let onAction: (SavedWork, String) -> Void
     var writingLocked = false
+    /// The lineage's menus offer to move the work's things; the strip's and the Library's do not, as on the Web.
+    var offersGrab = false
+    @Environment(WorkspaceUIState.self) private var ui: WorkspaceUIState?
+    private var grabBlocked: String? {
+        model.grabBlock(for: work, locked: writingLocked, threeDimensional: ui?.showsThreeDimensions == true)?.text(model.display)
+    }
     private var state: SavedWorkActionState? { model.workActionState(for: work) }
     private var reason: String {
         if let held = model.heldWords(for: work) { return model.display.tooltipValue(held.reason) }
@@ -222,6 +232,10 @@ struct SavedWorkRefinementActions: View {
                     Button(model.display.webCopy("workActionTool", "てざわりを変える"), inkuIcon: .menuTool) { onAction(work, "tool") }
                 }
                 Section(model.display.webCopy("workActionGroupForm", "形と指示書")) {
+                    if offersGrab {
+                        Button(model.display.webCopy("grabMoveThing", ""), inkuIcon: .btnGrab) { onAction(work, "grab") }.disabled(grabBlocked != nil)
+                        if let grabBlocked { Text(grabBlocked) }
+                    }
                     // Layout keeps its own dialog after the reading and touch parameters are retired.
                     Button(model.display.webCopy("canvasVaryComposition", "配置を変える"), inkuIcon: .btnChangeLayout) { onAction(work, "layout") }
                         .disabled(state?.canVaryLayout == false).help(state?.canVaryLayout == false ? reason : "")
@@ -242,7 +256,7 @@ struct SavedWorkRefinementActions: View {
                         if state?.canReadDescription != true { Text(model.heldWords(for: work)?.reason ?? reason) }
                     }
                 }
-            }.disabled(model.isBusy || writingLocked || work.trashed)
+            }.disabled(model.isBusy || writingLocked || work.trashed || model.grab.isOpen)
         }
     }
 }

@@ -61,6 +61,8 @@ struct LibraryView: View {
         .task(id: visibleIDs) { await model.loadWorkActionStates(workIDs: visibleIDs) }
         .onAppear { applyGroupedPageSize() }
         .onChange(of: library.isGrouped) { _, _ in applyGroupedPageSize() }
+        // The preview belongs to the works beside it (Web step 3): the trash and the library do not share one.
+        .onChange(of: library.isTrash) { _, _ in preview.close() }
         .inkuOnEscape { onClose?() }
         .libraryDeletionAlert($deletion, model: model, writingDisabled: writingDisabled)
     }
@@ -898,7 +900,7 @@ struct LibraryView: View {
     private func loadPreview() async {
         await preview.loadAnnotation(using: { id in
             try await model.auxiliaryDatabase().libraryAnnotation(id: id)
-        }, readWork: { id in try await model.auxiliaryDatabase().work(id: id) })
+        }, readWork: { id in try await model.auxiliaryDatabase().work(id: id) }, closesWhenTrashed: true)
     }
 
     private func tip(_ key: String) -> String { display.tooltip(key) }

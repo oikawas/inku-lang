@@ -10,6 +10,7 @@ public struct RefinementView: View {
     @State private var placeBoxes: ExactJSON?
     @State private var boxesLoading = true
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkuPhoneLayout) private var phone
     private let onCommitted: @MainActor (SavedWork) -> Void
     private let onClose: (@MainActor () -> Void)?
 
@@ -33,7 +34,8 @@ public struct RefinementView: View {
                                     onClose: { finish() }, onCommitted: onCommitted)
             } else {
         RefinementDialog(model: model, title: "配置を変える", work: refinement.work,
-            closeDisabled: controlsDisabled || refinement.hasUnsaved, onClose: { Task { await close() } }) {
+            closeDisabled: controlsDisabled || refinement.hasUnsaved, onClose: { Task { await close() } },
+            bottomControls: AnyView(drawing)) {
             VStack(alignment: .leading, spacing: 12) {
                 Label(model.display.localized("配置を変える"), systemImage: "info.circle")
                     .inkuFont(12, weight: .semibold)
@@ -42,26 +44,15 @@ public struct RefinementView: View {
                     Text(model.display.localized("原理に沿う")).tag(Recomposition.Mode.principled)
                     Text(model.display.localized("偶然に委ねる")).tag(Recomposition.Mode.chance)
                 }.inkuChoicePickerStyle().labelsHidden().disabled(controlsDisabled)
-                HStack(spacing: 8) { generateButton(count: 1); generateButton(count: 4) }
-                Label(model.display.localized("高速（補完の穴があるときだけLLM）"), systemImage: "clock")
-                    .inkuFont(11).foregroundStyle(.secondary)
-                if refinement.running {
-                    RunStatusView(display: model.display, label: refinement.saving ? "選択した候補を保存中" : "候補の準備中",
-                        stopping: refinement.stopping || closing, onStop: { Task { await refinement.stop(app: model) } }) { ProviderProgressView(model: model, embedded: true) }
-                    if !refinement.saving {
-                        VariationLanesView(display: model.display, states: refinement.slots.map {
-                            switch $0.state { case .waiting: .waiting; case .running: .running; case .ready, .failed: .done }
-                        }, labels: refinement.slots.map { _ in model.display.localized("配置を変える") })
-                    }
-                }
             }
         } options: {
             RefinementOptionsGrid(model: model, options: refinement.candidates.map {
                 RefinementOption(id: $0.id, work: $0.work, label: model.display.localizedFormat("候補 %ld", $0.number),
                     details: $0.recomposition?.lines(display: model.display) ?? [], selected: $0.selected, saved: $0.savedWork != nil)
             }, previewID: refinement.previewID, maxColumns: 2, busy: controlsDisabled,
-                placeholder: model.display.webCopy("refineCandidatePlaceholder", "候補はここに並びます。左の要素を選んで「1案を作る」または「4案を作る」を押してください。"),
+                placeholder: model.display.webCopy("refineCandidatePlaceholder", "左で選んで、案を作ると、ここに並びます。"),
                 errors: [refinement.errorText].compactMap { $0 } + refinement.slots.compactMap(\.error), status: refinement.status,
+                targetWork: refinement.work,
                 onPreview: { refinement.preview($0) }, onSelect: { refinement.selectCandidate($0, selected: $1) },
                 onDiscard: { Task { await close() } }, onSave: { Task { await save() } })
         }
@@ -79,6 +70,31 @@ public struct RefinementView: View {
         .onDisappear { if !refinement.closed { Task { _ = await refinement.close(app: model) } } }
     }
 
+    var drawing: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if phone {
+                HStack(spacing: 8) { generateButton(count: 1); generateButton(count: 4) }
+            } else {
+                // One row of the same width; one under the other where large words do not fit.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { generateButton(count: 1); generateButton(count: 4) }
+                    VStack(spacing: 8) { generateButton(count: 1); generateButton(count: 4) }
+                }
+            }
+            Label(model.display.localized("高速（補完の穴があるときだけLLM）"), systemImage: "clock")
+                .inkuFont(11).foregroundStyle(.secondary)
+            if refinement.running {
+                RunStatusView(display: model.display, label: refinement.saving ? "選択した候補を保存中" : "候補の準備中",
+                    stopping: refinement.stopping || closing, onStop: { Task { await refinement.stop(app: model) } }) { ProviderProgressView(model: model, embedded: true) }
+                if !refinement.saving {
+                    VariationLanesView(display: model.display, states: refinement.slots.map {
+                        switch $0.state { case .waiting: .waiting; case .running: .running; case .ready, .failed: .done }
+                    }, labels: refinement.slots.map { _ in model.display.localized("配置を変える") })
+                }
+            }
+        }
+    }
+
     private func generateButton(count: Int) -> some View {
         Button {
             Task {
@@ -87,8 +103,9 @@ public struct RefinementView: View {
                 if refinement.committedWorks.count > before, let latest = refinement.committedWorks.last { onCommitted(latest) }
             }
         } label: {
-            InkuPaintLabel(title: model.display.webCopy(count == 1 ? "refineSingleButton" : "variationGridDefault", count == 1 ? "1案を作る" : "4案を作る"))
-        }.buttonStyle(.borderedProminent).disabled(!refinement.canGenerate(count: count) || controlsDisabled || model.isPreview)
+            let label = InkuPaintLabel(title: model.display.webCopy(count == 1 ? "refineSingleButton" : "variationGridDefault", count == 1 ? "1案を作る" : "4案を作る"))
+            if phone { label } else { label.inkuFont(12).lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity) }
+        }.refinementDrawButton(outline: count == 1 && !phone).disabled(!refinement.canGenerate(count: count) || controlsDisabled || model.isPreview)
             .inkuTooltip(count == 1 ? model.display.tooltip("選択した1種類の要素だけを変更した1案を作ります。選んだ候補は履歴に保存できます", serverKey: "tooltipRefineSingle")
                 : model.display.tooltip("選択した1種類の要素だけを変えて4案を作ります。", serverKey: "tooltipVariationGridDefault"))
     }

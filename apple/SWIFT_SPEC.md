@@ -1760,7 +1760,7 @@ Selecting or reading a saved work uses its stored DDL, Score, and canonical SVG 
 
 ### Backup and restore
 
-DB v11 records the last execution write time. Discarding unsaved candidates and permanently deleting works clean execution records and ACKs while retaining saved, active, or subsequently advanced records. Cleanup after a verified backup is enabled by default with a seven-day grace period (1–365 days) and compares all rows against the backup. A safety backup before restore does not run cleanup.
+DB v11 records the last execution write time. Discarding unsaved candidates and permanently deleting works clean execution records and ACKs while retaining saved, active, or subsequently advanced records. When the works one execution saved are deleted one by one, the execution stays for those that remain, and a deleted work's save ACK becomes `{}`, keeping only its row, revision and digests. Deleting the last one compares the execution's revision with the highest among all its save ACKs and, if they are equal, removes the execution (2026-12-25). An emptied ACK still answers the same save again and is read as no work's record. Cleanup after a verified backup is enabled by default with a seven-day grace period (1–365 days) and compares all rows against the backup. A safety backup before restore does not run cleanup.
 
 Manual backup uses the SQLite Backup API to capture a consistent snapshot including WAL contents. After schema, integrity, and stored-value validation, a standalone SQLite file is published at a new destination. Existing backups are not overwritten. Copying only the DB file is not treated as a backup.
 

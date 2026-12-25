@@ -907,7 +907,7 @@ public actor InkuDatabase {
                                              deletedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) throws -> [String] {
         let result = try queue.write { db in
             var deleted: [String] = []
-            var removedExecutions: [String: [String]] = [:]
+            var executions: Set<String> = []
             for id in Set(ids) {
                 guard let row = try Row.fetchOne(db, sql: "SELECT trashed, lineage_node_id FROM history WHERE id = ?", arguments: [id]),
                       !requireTrashed || row["trashed"] as Bool else { continue }
@@ -920,22 +920,23 @@ public actor InkuDatabase {
                 }
                 try db.execute(sql: "DELETE FROM history WHERE id = ?", arguments: [id])
                 if db.changesCount == 1 { deleted.append(id) }
-                if let separator = id.lastIndex(of: "_") {
-                    let sequence = id[id.index(after: separator)...]
-                    if !sequence.isEmpty && sequence.allSatisfy({ $0.isASCII && $0.isNumber }) {
-                        removedExecutions[String(id[..<separator]), default: []].append("save-render:" + sequence)
-                    }
+                if let location = Self.saveLocation(workID: id) {
+                    executions.insert(location.executionID)
+                    // While the run stays for another work, the row stays: its revision is how far the run was
+                    // saved, and its digests answer the same save again. The work's record goes.
+                    try db.execute(sql: "UPDATE effect_acknowledgements SET acknowledgement = ? WHERE execution_id = ? AND effect_id = ?",
+                                   arguments: [Self.emptiedAcknowledgement, location.executionID, location.effectID])
+                    try db.execute(sql: "DELETE FROM saved_context_body_refs WHERE execution_id = ? AND effect_id = ?",
+                                   arguments: [location.executionID, location.effectID])
                 }
             }
-            for (executionID, effects) in removedExecutions {
+            for executionID in executions {
                 guard activeExecutionUsers[executionID] == nil else { continue }
                 guard let row = try Row.fetchOne(db, sql: "SELECT revision, snapshot FROM execution_snapshots WHERE id = ?", arguments: [executionID]),
                       try !Self.executionHasSavedWork(id: executionID, snapshot: row["snapshot"], in: db) else { continue }
-                var savedRevisions: [Int64] = []
-                for effect in effects {
-                    if let revision = try Int64.fetchOne(db, sql: "SELECT revision FROM effect_acknowledgements WHERE execution_id = ? AND effect_id = ?", arguments: [executionID, effect]) { savedRevisions.append(revision) }
-                }
-                guard let lastSaved = savedRevisions.max(), lastSaved == (row["revision"] as Int64) else { continue }
+                // Every save of the run counts, also one whose work was deleted before; a run written on past its last save stays.
+                let lastSaved = try Int64.fetchOne(db, sql: "SELECT MAX(revision) FROM effect_acknowledgements WHERE execution_id = ? AND effect_id GLOB 'save-render:*'", arguments: [executionID])
+                guard lastSaved == (row["revision"] as Int64) else { continue }
                 try db.execute(sql: "DELETE FROM effect_acknowledgements WHERE execution_id = ?", arguments: [executionID])
                 try db.execute(sql: "DELETE FROM execution_snapshots WHERE id = ?", arguments: [executionID])
             }
@@ -1360,7 +1361,7 @@ public actor InkuDatabase {
                 let priorACK: Data = prior["acknowledgement"]
                 let priorSavePayloadDigest: Data = prior["save_payload_sha256"]
                 let priorRevision: Int64 = prior["revision"]
-                guard priorSnapshotDigest == Data(SHA256.hash(data: snapshot)), priorACK == storedACK,
+                guard priorSnapshotDigest == Data(SHA256.hash(data: snapshot)), priorACK == storedACK || priorACK == Self.emptiedAcknowledgement,
                       priorSavePayloadDigest == Data(SHA256.hash(data: savePayload)),
                       expectedRevision >= 0, expectedRevision < Int64.max,
                       priorRevision == expectedRevision + 1 else {
@@ -1368,7 +1369,7 @@ public actor InkuDatabase {
                 }
                 return EffectCommitResult(
                     execution: ExecutionSnapshot(id: id, revision: priorRevision, snapshot: snapshot),
-                    acknowledgement: priorACK, wasAlreadyCommitted: true)
+                    acknowledgement: storedACK, wasAlreadyCommitted: true)
             }
             guard !effectID.isEmpty else { throw PersistenceError.invalidRecord("empty effect ID") }
             let updated = try Self.compareAndSwap(
@@ -1390,6 +1391,9 @@ public actor InkuDatabase {
         if work != nil && !result.wasAlreadyCommitted { libraryWriteGeneration &+= 1 }
         return result
     }
+
+    /// What stays of a deleted work's save acknowledgement; it names no work, so nothing reads a record from it.
+    private static let emptiedAcknowledgement = Data("{}".utf8)
 
     private struct EffectSave: Codable {
         let work: SavedWork?
@@ -1513,7 +1517,8 @@ public actor InkuDatabase {
                 WITH wanted(work_id, execution_id, effect_id) AS (VALUES \(values)),
                 records AS (
                     SELECT wanted.work_id, CASE
-                        WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                        WHEN CASE WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                            THEN json_extract(CAST(a.acknowledgement AS TEXT), '$.work_id') = wanted.work_id END
                         THEN CAST(a.acknowledgement AS TEXT)
                         WHEN imported.context IS NOT NULL
                         THEN json_object('work_id', wanted.work_id, 'performance', json(CAST(imported.context AS TEXT)))
@@ -1557,7 +1562,8 @@ public actor InkuDatabase {
                     WITH wanted(work_id, execution_id, effect_id) AS (VALUES \(values)),
                     records AS (
                         SELECT wanted.work_id, CASE
-                            WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                            WHEN CASE WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                                THEN json_extract(CAST(a.acknowledgement AS TEXT), '$.work_id') = wanted.work_id END
                             THEN CAST(a.acknowledgement AS TEXT)
                             WHEN imported.context IS NOT NULL
                             THEN json_object('work_id', wanted.work_id, 'performance', json(CAST(imported.context AS TEXT)))
@@ -1605,7 +1611,8 @@ public actor InkuDatabase {
                     WITH wanted(work_id, execution_id, effect_id) AS (VALUES \(values)),
                     records AS (
                         SELECT wanted.work_id, CASE
-                            WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                            WHEN CASE WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                                THEN json_extract(CAST(a.acknowledgement AS TEXT), '$.work_id') = wanted.work_id END
                             THEN CAST(a.acknowledgement AS TEXT)
                             WHEN imported.context IS NOT NULL
                             THEN json_object('work_id', wanted.work_id, 'performance', json(CAST(imported.context AS TEXT)))

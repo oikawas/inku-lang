@@ -113,4 +113,62 @@ struct OrphanExecutionCleanupTests {
         #expect(try await db.loadExecution(id: "last") == nil)
         #expect(try await db.acknowledgement(executionID: "last", effectID: "save-render:0") == nil)
     }
+
+    /// One run saved a drawing on the way and the completed one, and each is deleted by itself.
+    @Test func worksOfOneRunLeaveNothingInAnyOrder() async throws {
+        for order in [["e_1", "e_3"], ["e_3", "e_1"]] {
+            let folder = directory(); defer { try? FileManager.default.removeItem(at: folder) }
+            let file = folder.appendingPathComponent("db.sqlite"), db = try InkuDatabase(url: file), snapshot = Data("{}".utf8)
+            _ = try await db.compareAndSwapExecution(id: "e", expectedRevision: nil, snapshot: snapshot)
+            func save(_ id: String, _ sequence: Int, from revision: Int64) async throws -> EffectCommitResult {
+                let (saved, node) = work(id)
+                return try await db.commitEffect(id: "e", expectedRevision: revision, effectID: "save-render:\(sequence)", snapshot: snapshot,
+                    acknowledgement: Data(#"{"performance":{"description":"words of \#(id)"},"work_id":"\#(id)"}"#.utf8), work: saved, node: node)
+            }
+            _ = try await save("e_1", 1, from: 0)
+            _ = try await db.commitEffect(id: "e", expectedRevision: 1, effectID: "action", snapshot: snapshot, acknowledgement: snapshot)
+            _ = try await save("e_3", 3, from: 2)
+            let raw = try DatabaseQueue(path: file.path)
+            try await raw.write { db in
+                for (sequence, sha) in [(1, "body-1"), (3, "body-3")] {
+                    try db.execute(sql: "INSERT INTO saved_context_bodies VALUES (?, 'words')", arguments: [sha])
+                    try db.execute(sql: "INSERT INTO saved_context_body_refs (execution_id, effect_id, sha256) VALUES ('e', ?, ?)", arguments: ["save-render:\(sequence)", sha])
+                }
+            }
+            _ = try await db.permanentlyDelete(ids: [order[0]], requireTrashed: false)
+            let sequence = order[0].dropFirst(2), left = order[1].dropFirst(2)
+            #expect(try await db.acknowledgement(executionID: "e", effectID: "save-render:\(sequence)") == Data("{}".utf8))
+            #expect(try await db.acknowledgement(executionID: "e", effectID: "save-render:\(left)")?.contains(Data("words".utf8)) == true)
+            #expect(try await raw.read { try String.fetchAll($0, sql: "SELECT sha256 FROM saved_context_bodies") } == ["body-\(left)"])
+            // The same save again is answered, and brings no work back.
+            let again = try await save(order[0], Int(sequence)!, from: Int64(sequence)! - 1)
+            #expect(again.wasAlreadyCommitted)
+            #expect(try await db.work(id: order[0]) == nil)
+            _ = try await db.permanentlyDelete(ids: [order[1]], requireTrashed: false)
+            for table in ["history", "execution_snapshots", "effect_acknowledgements", "saved_context_bodies"] {
+                #expect(try await raw.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM \(table)") } == 0, "\(table) \(order)")
+            }
+        }
+    }
+
+    /// A pack brings back a work whose acknowledgement was emptied: its record is the pack's.
+    @Test func anImportedWorkIsNotReadFromAnEmptiedAcknowledgement() async throws {
+        let folder = directory(); defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("db.sqlite"), db = try InkuDatabase(url: file), bytes = Data("{}".utf8)
+        _ = try await db.compareAndSwapExecution(id: "e", expectedRevision: nil, snapshot: bytes)
+        for (id, revision) in [("e_1", Int64(0)), ("e_2", 1)] {
+            let (saved, node) = work(id)
+            _ = try await db.commitEffect(id: "e", expectedRevision: revision, effectID: "save-render:\(revision + 1)", snapshot: bytes, acknowledgement: bytes, work: saved, node: node)
+        }
+        _ = try await db.permanentlyDelete(ids: ["e_1"], requireTrashed: false)
+        let back = SavedWork(id: "e_1", at: 1, input: "test", score: "{}", svg: "<svg/>", lineageNodeID: "node-back")
+        try await db.save(back, node: LineageNode(id: "node-back", historyID: "e_1", at: 1))
+        let context = #"{"schema":"inku.saved-work-context.v1","config":{},"render":{},"authority":{"authority":"ddl_authoritative","origin":"direct_ddl","revision":"1"},"host":{"presentation":{"provenance":{"displayLabel":"label","batchRunID":"b","batchLineNumber":4}}}}"#
+        try await DatabaseQueue(path: file.path).write { try $0.execute(sql: "INSERT INTO imported_performance_contexts (work_id, context) VALUES ('e_1', ?)", arguments: [Data(context.utf8)]) }
+        let location = [(workID: "e_1", executionID: "e", effectID: "save-render:1")]
+        #expect(try await db.savedAuthoringSummaries(locations: location)["e_1"]?.authority == "ddl_authoritative")
+        #expect(try await db.savedDisplayLabels(locations: location)["e_1"] == "label")
+        #expect(try await db.savedBatchLineNumbers(locations: location)["e_1"] == 4)
+        #expect(try await db.performanceContext(workID: "e_1") == Data(context.utf8))
+    }
 }

@@ -35,7 +35,11 @@ public struct OnpuSynth: Sendable {
     }
 
     fileprivate init(_ json: Data) throws {
-        do { synth = try InkuCoreBindings.OnpuSynth(onpuJson: json) }
+        synth = try Self.lift { try InkuCoreBindings.OnpuSynth(onpuJson: json) }
+    }
+
+    fileprivate static func lift<Value>(_ body: () throws -> Value) throws -> Value {
+        do { return try body() }
         catch InkuCoreBindings.CoreCallFailure.InvalidOnpu(let reason) { throw Refusal.invalidOnpu(reason) }
         catch InkuCoreBindings.CoreCallFailure.InternalInvariant { throw CoreFailure.internalInvariant }
     }
@@ -299,6 +303,12 @@ public enum InkuCore {
     }
 
     public static func onpuSynth(_ json: Data) throws -> OnpuSynth { try OnpuSynth(json) }
+
+    /// One steady cycle as a loopable 24-bit stereo WAV at 48 kHz, the bytes the Web saves.
+    /// Throws `OnpuSynth.Refusal` like `onpuSynth`. It renders the whole cycle: call it off the main actor.
+    public static func onpuSteadyCycleWAV(_ json: Data) throws -> Data {
+        try OnpuSynth.lift { try InkuCoreBindings.onpuSteadyCycleWav(onpuJson: json) }
+    }
 
     public static var displayAPIVersion: String { InkuCoreBindings.displayApiVersion() }
     public static var displayLayout: DisplayLayout { DisplayLayout(InkuCoreBindings.displayLayout()) }

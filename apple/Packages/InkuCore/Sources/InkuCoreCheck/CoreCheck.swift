@@ -78,6 +78,30 @@ enum CoreCheck {
         }
         try require(differences.isEmpty, differences.joined(separator: "\n"))
         print("Onpu: 12 work JSON byte matches; 12 first-two-second PCM SHA-256 matches; 12 8192-frame byte matches.")
+
+        // The hash is the one core/crates/inku-onpu/tests/wav.rs expects.
+        let wav = try InkuCore.onpuSteadyCycleWAV(try Data(contentsOf: onpu.appendingPathComponent("w01.json")))
+        let sha = SHA256.hash(data: wav).map { String(format: "%02x", $0) }.joined()
+        try require(wav.prefix(4) == Data("RIFF".utf8) && sha == "59a6f1497517dc3d41771bb2c0e0ad6d30478c332f0f40a64454ffafff143a3e",
+                    "w01 WAV \(wav.count) bytes, SHA-256 \(sha)")
+        do {
+            _ = try InkuCore.onpuSteadyCycleWAV(Data("{}".utf8))
+            throw CheckFailure(reason: "a WAV of an invalid Onpu")
+        } catch OnpuSynth.Refusal.invalidOnpu {}
+        print("Onpu WAV: w01 matches (\(wav.count) bytes); an invalid Onpu is refused.")
+    }
+
+    /// The shared cases of the core's `held_by`, which the Web's own functions answer the same.
+    static func checkHeldBy(crates: URL) throws {
+        let fixture = try object(Data(contentsOf: crates.appendingPathComponent("inku-pipeline/tests/fixtures/held-by.json")))
+        let cases = fixture["cases"] as? [[String: Any]] ?? []
+        try require(!cases.isEmpty, "no held_by cases")
+        for row in cases {
+            let answer = try object(InkuCore.compositionRules(try JSONSerialization.data(withJSONObject: row["request"] ?? [:])))
+            try require((answer["result"] as? NSDictionary) == (row["result"] as? NSDictionary) && answer["result"] != nil,
+                        "held_by \(row["id"] ?? ""): \(answer)")
+        }
+        print("held_by: \(cases.count) shared cases match.")
     }
 
     static func main() throws {
@@ -205,5 +229,6 @@ enum CoreCheck {
                     "unexpected Apple DDL, DDL engine or render reference")
         try require(InkuCore.scoreVersion == "0.27.0", "unexpected Score version")
         try checkOnpu(crates: crates)
+        try checkHeldBy(crates: crates)
     }
 }

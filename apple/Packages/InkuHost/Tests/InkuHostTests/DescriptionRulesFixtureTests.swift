@@ -8,7 +8,7 @@ final class DescriptionRulesFixtureTests: XCTestCase {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<6 { root.deleteLastPathComponent() }
         let directory = root.appendingPathComponent("core/crates/inku-pipeline/tests/fixtures")
-        for name in ["description-lock.json", "derivation-kinds.json"] {
+        for name in ["description-lock.json", "derivation-kinds.json", "held-by.json"] {
             let fixture = try ExactJSON(data: Data(contentsOf: directory.appendingPathComponent(name)))
             for row in try XCTUnwrap(fixture["cases"].array) {
                 let answer = try ExactJSON(data: InkuCore.compositionRules(row["request"].data))

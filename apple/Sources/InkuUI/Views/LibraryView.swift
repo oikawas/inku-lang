@@ -153,13 +153,11 @@ struct LibraryView: View {
 
     private var countText: String {
         if library.grouping == .description {
-            return "\(library.total) " + display.webCopy("historyDescriptionGroups", fallback: "記述")
-                + (library.layout == .grid ? display.webCopy("historyDescriptionGroupsDerivedOnly", fallback: "（2 件以上描いた記述と選択作品の記述）") : "")
+            return LibraryGroupCount.text(library.total, byDescription: true, grid: library.layout == .grid, display: display)
         }
         if library.isGrouped {
             // The thumbnail tab lists the lineages with a derivation (minimum two works) and the opened work's.
-            return "\(library.total) " + display.webCopy("historyLineageGroups", fallback: "系譜")
-                + (library.layout == .grid ? display.webCopy("historyLineageGroupsDerivedOnly", fallback: "（派生のある系譜と選択作品の系譜）") : "")
+            return LibraryGroupCount.text(library.total, byDescription: false, grid: library.layout == .grid, display: display)
         }
         return library.total == 0 ? "0 / 0" : "\(library.shownFrom)-\(library.shownTo) / \(library.total)"
     }
@@ -221,7 +219,7 @@ struct LibraryView: View {
             }
             .padding(.leading, 10)
             .overlay(alignment: .leading) { Rectangle().fill(LibraryChrome.border).frame(width: 1) }
-            Button(display.label("ごみ箱 (\(library.trashTotal))", "trash (\(library.trashTotal))")) { library.isTrash.toggle() }
+            Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash.toggle() }
                 .buttonStyle(LibraryGhostButtonStyle(active: library.isTrash))
                 .inkuTooltip(display.tooltip("ごみ箱の作品を表示・復元できます。", serverKey: "tooltipHistoryTrashView"), placement: .bottom)
             Button(action: onImportWorkPack) { InkuIconLabel(icon: .libImportPack, title: display.label("作品パックを取り込む", "Import work pack")) }
@@ -904,7 +902,7 @@ struct LibraryView: View {
 
     /// HistoryManager.svelte:1134,1198: "copied" for 1.2 s after the click.
     private func hashCopyTooltip(_ hash: String) -> String {
-        library.copiedHash == hash ? display.tooltip("コピーしました", serverKey: "historyHashCopied")
+        library.copiedHash == hash ? display.tooltip("コピーしました", serverKey: "promptCopied")
             : display.tooltip("作品UUIDをコピー", serverKey: "historyIdCopyTitle")
     }
 
@@ -1055,6 +1053,18 @@ private struct LibraryPager: View {
                 .inkuTooltip(display.tooltip("最終ページ", serverKey: "tooltipHistoryOldestPage"), placement: .bottom)
         }
         .disabled(library.mutating)
+    }
+}
+
+/// Web `groupsNoun` and `.bar-note` (HistoryManager.svelte): how many lineages or descriptions there are. The
+/// dictionary holds the plural. The thumbnails show the groups of two works or more, and the count says so.
+@MainActor
+enum LibraryGroupCount {
+    static func text(_ total: Int, byDescription: Bool, grid: Bool, display: DisplaySettings) -> String {
+        var noun = byDescription ? display.webCopy("historyDescriptionGroups", fallback: "記述")
+            : display.webCopy("historyLineageGroups", fallback: "系譜")
+        if display.preferences.language == "en", total == 1, noun.hasSuffix("s") { noun.removeLast() }
+        return "\(total) " + noun + (grid ? display.webCopy("historyGroupsOfTwoNote", fallback: "（2 作品以上）") : "")
     }
 }
 
@@ -1355,7 +1365,7 @@ private struct LibraryGridCardStrings: Equatable {
         self.title = title
         open = display.localizedFormat("%@ を開く", title)
         preview = display.tooltip("作品プレビュー", serverKey: "historyPreviewTitle")
-        copy = copied ? display.tooltip("コピーしました", serverKey: "historyHashCopied") : display.tooltip("作品UUIDをコピー", serverKey: "historyIdCopyTitle")
+        copy = copied ? display.tooltip("コピーしました", serverKey: "promptCopied") : display.tooltip("作品UUIDをコピー", serverKey: "historyIdCopyTitle")
         lineage = display.localized("系譜")
         lineageTip = display.tooltip("この作品の系譜を開きます。")
         operations = display.localized("作品の操作")

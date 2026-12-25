@@ -78,7 +78,7 @@ struct ColorCatalogView: View {
         Button { draftMode = "auto" } label: {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 5) {
-                    Text(model.display.localized("記述から自動選択")).inkuFont(12, weight: .semibold)
+                    Text(model.display.webCopy("colorCatalogAuto", "記述から自動選択")).inkuFont(12, weight: .semibold)
                     if draftMode == "auto" { Image(systemName: "checkmark").foregroundStyle(.tint) }
                 }
                 Text(model.display.localized("描くたびに記述を読んで選ぶ")).inkuFont(10).foregroundStyle(.secondary)

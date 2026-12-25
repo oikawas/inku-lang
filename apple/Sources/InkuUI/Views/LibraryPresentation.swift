@@ -174,11 +174,16 @@ struct LibraryModelLinesView: View {
         self.display = display
     }
 
+    /// Web `modelLines`: `drawOptionsStage1Short` and `historyModelDrawing`, on the card and in the preview.
+    static func roleName(_ role: ModelNaming.Line.Role?, display: DisplaySettings) -> String {
+        role == .interpretation ? display.webCopy("drawOptionsStage1Short", fallback: "指示書")
+            : display.webCopy("historyModelDrawing", fallback: "補完")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                let role = line.role.map { display.webCopy($0 == .interpretation ? "historyModelInterpretation" : "historyModelDrawing",
-                                                            fallback: $0 == .interpretation ? "解釈" : "描画") }
+                let role = line.role.map { Self.roleName($0, display: display) }
                 let unrecorded = display.webCopy("historyModelUnrecorded", fallback: "未記録")
                 (Text(role.map { $0 + ":" } ?? "").foregroundStyle(.secondary) + Text(line.compact ?? unrecorded))
                     .lineLimit(phone ? nil : 1).truncationMode(.tail)

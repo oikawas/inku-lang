@@ -27,10 +27,10 @@ struct LibraryPreviewPanel: View {
                 .contentShape(Rectangle()).onTapGesture(count: 2) { open() }
                 .focusable().onKeyPress(.return) { open(); return .handled }
                 .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-                .accessibilityLabel(display.webCopy("historyPreviewOpenArtwork", "作品で開く"))
+                .accessibilityLabel(display.webCopy("historyPreviewOpenArtwork", "作品を開く"))
                 .accessibilityAction { open() }
-                .inkuTooltip(display.tooltip("ダブルクリックで作品を開く", serverKey: "historyPreviewOpenHint"))
-            Text(InkuPlatform.touchOpenHint.map(display.localized) ?? display.webCopy("historyPreviewOpenHint", "ダブルクリックで作品を開く"))
+                .inkuTooltip(display.tooltip("ダブルクリックで作品を開く"))
+            Text(display.localized(InkuPlatform.touchOpenHint ?? "ダブルクリックで作品を開く"))
                 .inkuFont(10).foregroundStyle(.tertiary).frame(maxWidth: .infinity, alignment: .trailing)
             Text(work.effectiveSourceText).inkuFont(14).lineSpacing(6).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -48,7 +48,7 @@ struct LibraryPreviewPanel: View {
                      Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(date: .numeric, time: .shortened))
                 ForEach(Array(naming.cardLines(stage1: work.stage1Model, stage2: work.stage2Model).enumerated()), id: \.offset) { _, line in
                     fact(line.role == nil ? display.webCopy("historyModelHeader", "モデル")
-                         : display.localized(line.role == .interpretation ? "解釈モデル" : "描画モデル"), line.full ?? display.localized("未記録"))
+                         : LibraryModelLinesView.roleName(line.role, display: display), line.full ?? display.localized("未記録"))
                 }
                 fact(display.webCopy("historyCatalogHeader", "色カタログ"), ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName)
                      ?? display.localized("未記録"))
@@ -66,7 +66,7 @@ struct LibraryPreviewPanel: View {
                             Button { model.library.copyHash(work.id) } label: { Image(systemName: "doc.on.doc").frame(width: 22, height: 22) }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(display.webCopy("historyIdCopyTitle", "作品 UUID をコピー"))
-                                .inkuTooltip(model.library.copiedHash == work.id ? display.webCopy("historyHashCopied", "コピーしました")
+                                .inkuTooltip(model.library.copiedHash == work.id ? display.webCopy("promptCopied", "コピーしました")
                                              : display.webCopy("historyIdCopyTitle", "作品 UUID をコピー"))
                         }
                     }

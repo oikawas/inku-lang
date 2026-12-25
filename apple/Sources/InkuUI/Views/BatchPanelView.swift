@@ -295,7 +295,7 @@ struct BatchPanelView: View {
             Text(model.display.webCopy("batchResumeTitle", "中断したバッチを再開")).inkuFont(13, weight: .semibold)
             if let line = automation.nextPendingLine {
                 // Exported templates follow their visible placeholder order, which differs between JA and EN.
-                Text(model.display.webCopyFormat("batchResumeKnown", "%@ / %@ / %@",
+                Text(model.display.webCopyFormat("batchResumeKnown", "%@ / %@ / %@", counting: automation.pendingCount,
                     model.display.preferences.language == "ja" ? automation.rows.count : line,
                     model.display.preferences.language == "ja" ? line : automation.rows.count, automation.pendingCount))
                     .inkuFont(12).foregroundStyle(.secondary)

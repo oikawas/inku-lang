@@ -42,12 +42,19 @@ async function copyFor(language) {
     ['pipelineDiagnosticPart', 'kind', 'diagnosticPart.'],
     ['placeRefused', 'reason', 'placeRefused.'],
     ['renderRefusalReason', 'code', 'renderRefusalReason.'],
+    ['grabNotice', 'kind', 'grabNotice.'],
   ]) {
     const pattern = new RegExp(`${functionName}:\\s*\\(${argument}\\)\\s*=>\\s*\\((\\{[\\s\\S]*?\\})\\s*\\)?\\[${argument}\\]`);
     const matched = script(source).match(pattern);
     if (!matched) throw new Error(`diagnostic vocabulary missing: ${functionName}`);
     const vocabulary = vm.runInContext(`(${matched[1]})`, context, { timeout: 5000 });
     for (const key of Object.keys(vocabulary)) texts[prefix + key] = pack[functionName](key);
+  }
+  // The reasons a description is held return four texts each: `descriptionHeldBy.<by>.<mark|reason|note|fork>`.
+  const heldBy = (await sourceFile('web/src/lib/i18n/types.ts')).match(/descriptionHeldBy: \(by: ([^)]*)\)/)?.[1].match(/'[^']+'/g);
+  if (!heldBy) throw new Error('descriptionHeldBy reasons missing');
+  for (const by of heldBy.map((quoted) => quoted.slice(1, -1))) {
+    for (const [part, text] of Object.entries(pack.descriptionHeldBy(by))) texts[`descriptionHeldBy.${by}.${part}`] = text;
   }
   for (const reason of ['plugin_not_installed', 'plugin_disabled', 'plugin_name_mismatch', 'plugin_version_mismatch', 'plugin_count_out_of_range']) {
     texts['diagnosticPlugin.' + reason] = pack.pipelinePluginDiagnostic(reason, '%@', null);
@@ -70,8 +77,31 @@ async function copyFor(language) {
       if (typeof template === 'string' && !/NaN|undefined/.test(template)) dynamicTexts[key] = template;
     } catch { /* The manifest retains non-scalar functions for consumer review. */ }
   }
-  // Preserve the numeric singular branch instead of evaluating it with a string placeholder.
-  dynamicTexts['ddlImportMigrated.one'] = pack.ddlImportMigrated(1).replace('1', '%@');
+  // A string placeholder always reads as the plural. `<key>.one` keeps the singular where it differs, from
+  // the argument that counts: the only one, or the one named here.
+  const counted = { batchResumeKnown: 1, runFinishedComposition: 0 };
+  for (const key of Object.keys(dynamicTexts)) {
+    const value = pack[key];
+    if (value.length !== 1 && !(key in counted)) continue;
+    const reads = (count) => {
+      const args = Array(value.length).fill('%@');
+      args[counted[key] ?? 0] = count;
+      let text;
+      try { text = value(...args); } catch { return null; }
+      return typeof text === 'string' && text.split(String(count)).length === 2 ? text.replace(String(count), '%@') : null;
+    };
+    const singular = reads(1);
+    if (singular && singular !== reads(2)) dynamicTexts[key + '.one'] = singular;
+  }
+  // A moved thing without a name.
+  dynamicTexts['grabMoved.unnamed'] = pack.grabMoved('');
+  dynamicTexts['grabMovedTo.unnamed'] = pack.grabMovedTo('', '%@');
+  // Lists of names: the sentence around one name, and what joins the names.
+  for (const key of ['leaveWritingUndrawn', 'leaveWritingMessage']) {
+    dynamicTexts[key] = pack[key](['%@']);
+    const [before, after] = dynamicTexts[key].split('%@');
+    texts[key + '.separator'] = pack[key](['%@', '%@']).slice(before.length + 2, after.length ? -after.length - 2 : -2);
+  }
   for (const reason of ['stage1_failed', 'hole_completion_failed', 'description_ddl_failed', 'description_ddl_undrawable',
     'hole_completion_context_limit', 'patch_declined', 'hole_request_unavailable', 'compiler_diagnostics',
     'host_commit_failed', 'compiler_boundary_failed']) {

@@ -955,7 +955,7 @@
 		{#if ddl3dViewer && result && listenWorkId && !listenBlockedReason && sound.player}
 			{#key listenWorkId}
 				<Museum player={sound.player} workId={listenWorkId} {result} viewerUrl={ddl3dViewer}
-					ja={isJapanese} title={statusWork?.title ?? result.title ?? ''} description={instructionText ?? ''} />
+					title={statusWork?.title ?? result.title ?? ''} description={instructionText ?? ''} />
 			{/key}
 		{/if}
 	{/snippet}

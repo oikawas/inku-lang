@@ -8,6 +8,12 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The controls of **Exhibit** on the Web are now one tidy row.
+  - The backdrop and the viewing style moved to a **Viewing settings** window. The music and **Show title and description at the start** are there too, and take effect the next time you open Exhibit. Settings → Exhibit has the same items, now with the backdrop.
+  - The **Title and description** button works at any time, and also puts away the words shown at the start.
+  - On a narrow screen, the buttons show icons alone.
+  - The controls and windows are dark in either theme.
+
 - The Mac and iPad screens now follow the Web. The iPhone's screens do not change.
   - With unsaved writing, you are asked before opening another work, pressing **New**, starting the demo or a batch, and similar steps. After a painting, unsaved writing in the fields it was not painted from stays.
   - The instruction editor and the window of new instructions can save a draft on the device. When you close one with changes, you can discard them, keep writing, or save a draft and close.

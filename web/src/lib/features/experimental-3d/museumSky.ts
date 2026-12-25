@@ -7,6 +7,21 @@ export function readSky(value:string|null):Sky {
 	return skies.find(s=>s===value) ?? 'auto';
 }
 
+const key='inku.ddl3d.museum.background';
+let session:Sky|undefined;
+export function readBackdrop():Sky {
+	if(session) return session;
+	try {return readSky(localStorage.getItem(key));}
+	catch {return 'auto';}
+}
+export function setBackdrop(value:Sky){
+	session=value;
+	try {
+		localStorage.setItem(key,value);
+		session=undefined;
+	} catch { /* Keep the selection for this session. */ }
+}
+
 export function skyTone([r,g,b]:RGB) {
 	return Math.min(1,Math.max(0,(.2126*r+.7152*g+.0722*b-.12)/.7));
 }

@@ -76,7 +76,7 @@ internal class PluginNamesV2Migration(
                     changedHistory++
                 }
             }
-            db.query("SELECT owner_id, variation_id, revision, source, document_json, ddl_digest FROM variation_authority").use { cursor ->
+            db.query("SELECT owner_id, variation_id, revision, source, document_json, ddl_digest FROM variation_authority WHERE NOT ($EMPTIED_DRAFT)").use { cursor ->
                 while (cursor.moveToNext()) {
                     val owner = cursor.getString(0); val id = cursor.getString(1); val revision = cursor.getString(2)
                     val source = cursor.getString(3); val oldDigest = cursor.getString(5)

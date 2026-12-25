@@ -266,7 +266,7 @@ internal class SaijikiMigration(
 
         // Each variation's committed document.
         db.query(
-            "SELECT owner_id, variation_id, revision, document_json, ddl_digest FROM variation_authority",
+            "SELECT owner_id, variation_id, revision, document_json, ddl_digest FROM variation_authority WHERE NOT ($EMPTIED_DRAFT)",
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 val ownerId = cursor.getString(0)

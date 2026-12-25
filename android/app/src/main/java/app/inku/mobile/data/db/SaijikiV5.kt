@@ -139,7 +139,7 @@ internal class SaijikiV5Migration(
                 check(!row.moveToNext())
             }
         }
-        db.query("SELECT document_json FROM variation_authority").use {
+        db.query("SELECT document_json FROM variation_authority WHERE NOT ($EMPTIED_DRAFT)").use {
             while (it.moveToNext()) check(JSONObject(it.getString(0)).getString("saijiki") == SaijikiV5.EDITION) {
                 "Unmatched saved revision"
             }

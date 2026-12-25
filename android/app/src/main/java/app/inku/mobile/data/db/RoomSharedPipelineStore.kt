@@ -24,6 +24,8 @@ class VariationNotFoundException : IllegalStateException("variation_not_found")
 
 sealed interface DraftDiscardResult {
     data object Discarded : DraftDiscardResult
+    /** Its text and records are gone; the row stays for the drafts forked from it. */
+    data object Emptied : DraftDiscardResult
     data object Absent : DraftDiscardResult
     data class Kept(val reason: String) : DraftDiscardResult
 }

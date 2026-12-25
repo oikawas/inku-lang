@@ -115,8 +115,11 @@ class SaijikiMigrationTest {
                 if (edition != null) doc.put("saijiki", edition)
                 host.db.execSQL("INSERT INTO variation_authority VALUES (?, ?, ?, ?, ?, ?)", arrayOf<Any>("u", id, "1", doc.getString("source"), doc.toString(), "old"))
             }
+            // Left for its forks by a permanent deletion.
+            host.db.execSQL("INSERT INTO variation_authority VALUES ('u', 'emptied', '1', '', '{}', '')")
             val report = migration().runOnce(host.db)!!
             assertEquals(0, report.getJSONArray("refused_records").length())
+            assertEquals("[[\"\",\"{}\",\"\"]]", host.rows("SELECT source, document_json, ddl_digest FROM variation_authority WHERE variation_id = 'emptied'"))
             assertEquals(4, report.getJSONObject("variation_documents").getInt("written"))
             assertEquals(1, report.getJSONObject("variation_documents").getInt("current"))
             host.db.query("SELECT document_json FROM variation_authority WHERE variation_id = 'v2'").use {

@@ -19,4 +19,5 @@ object DerivationKindRegistry {
     fun writable(kind: String?): Boolean = kind?.let { kinds[it]?.getBoolean("writable") } == true
     fun rereadsUnchanged(kind: String?): Boolean = kind?.let { kinds[it]?.getBoolean("rereads_unchanged") } == true
     fun copiesComposition(kind: String?): Boolean = kind?.let { kinds[it]?.getBoolean("copies_composition_record") } == true
+    fun carriesLawsRecord(kind: String?): Boolean = kind?.let { kinds[it]?.getBoolean("carries_laws_record") } == true
 }

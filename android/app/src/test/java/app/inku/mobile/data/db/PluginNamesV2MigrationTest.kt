@@ -36,8 +36,11 @@ class PluginNamesV2MigrationTest {
             val partialBytes = LineagePlanner.canonicalJson(partialContext).toByteArray()
             db.execSQL("INSERT INTO history_items VALUES (?, ?, ?)", arrayOf<Any>("partial", partialSource, "ja"))
             db.execSQL("INSERT INTO pipeline_history_links VALUES (?, ?, ?, ?, ?, ?)", arrayOf<Any>("u", "partial", "v2", partialBytes, digest(partialBytes), partialDigest))
+            // Left for its forks by a permanent deletion.
+            db.execSQL("INSERT INTO variation_authority VALUES ('u', 'emptied', '1', '', '{}', '')")
             val report = PluginNamesV2Migration(NativePipelineBridge::migratePluginNames).runOnce(db)!!
             assertEquals(0, report.getInt("history_changed"))
+            assertEquals(2, report.getJSONArray("refused_records").length())
             assertEquals("invalid_plugin_migration_input", report.getJSONArray("refused_records").getJSONObject(0).getString("code"))
             assertEquals("partial", report.getJSONArray("refused_records").getJSONObject(1).getString("code"))
             db.query("SELECT normalized_ddl FROM history_items WHERE id = 'refused'").use { assertTrue(it.moveToFirst()); assertEquals(source, it.getString(0)) }

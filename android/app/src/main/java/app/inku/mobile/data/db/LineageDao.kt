@@ -46,10 +46,6 @@ interface LineageDao {
     )
     suspend fun tombstoneNode(nodeId: String, deletedAt: Long)
 
-    /** The server empties the metadata of every edge touching a tombstoned node. */
-    @Query("UPDATE lineage_edges SET metadata_json = '{}' WHERE parent_node_id = :nodeId OR child_node_id = :nodeId")
-    suspend fun clearEdgeMetadataTouching(nodeId: String)
-
     // The three below gather the rows `LineageGraph.build` is handed. They only
     // fetch: which of the rows become the graph, and in which order, is decided
     // there, so that the same judgment answers for the device and for the baked

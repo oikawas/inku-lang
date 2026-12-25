@@ -46,6 +46,8 @@ class SaijikiV5Test {
             db.execSQL("CREATE TABLE history_payloads(id TEXT,render_metadata_json TEXT)")
             db.execSQL("CREATE TABLE pipeline_history_links(owner_id TEXT,history_id TEXT,variation_id TEXT,revision TEXT,ddl_digest TEXT,fork_context_bytes BLOB,fork_context_digest TEXT)")
             db.execSQL("CREATE TABLE variation_authority(document_json TEXT)")
+            // Left for its forks by a permanent deletion.
+            db.execSQL("INSERT INTO variation_authority VALUES ('{}')")
             val works = listOf("中心に、赤い小さな円を1個置く。", "隅に、青い円を1個置く。")
             works.forEachIndexed { i, text ->
                 db.execSQL("INSERT INTO history_items VALUES (?,?,'ja','18446744073709551615','square')", arrayOf("$i", text))

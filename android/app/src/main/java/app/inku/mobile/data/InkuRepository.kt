@@ -1,6 +1,7 @@
 package app.inku.mobile.data
 
 import app.inku.mobile.data.db.deletePermanently
+import app.inku.mobile.data.db.emptyEdgeMetadataTouching
 import app.inku.mobile.data.db.insert
 import app.inku.mobile.ui.export.PngExportSize
 import app.inku.mobile.ui.sourceTextOf
@@ -429,7 +430,7 @@ class InkuRepository(
         return view.takeIf { !it.terminal }
     }
 
-    /** Removes unreachable pre-process drafts leaf-first after restore, then old settled linked runs except the newest. */
+    /** Removes unreachable pre-process drafts leaf-first after restore (one with a fork left is only emptied), then old settled linked runs except the newest. */
     suspend fun pruneSettledExecutions(restoredExecutionId: String? = null): Int {
         val dao = database.sharedPipelineDao()
         var removed = 0
@@ -2255,7 +2256,8 @@ class InkuRepository(
     /**
      * Deletes one work for good, as the server's `HistoryPermanentDeleteWriter`
      * does: in the same transaction its lineage node becomes a tombstone and
-     * the edges touching it lose their metadata. The node keeps its place, so
+     * the edges touching it lose their metadata, but for what a child that
+     * stays was made by (`metadataKeptForChild`). The node keeps its place, so
      * its children still count their generation from the root, and the planner
      * refuses it as a parent. Deleting only the row left an `active` node
      * pointing at nothing.
@@ -2276,7 +2278,7 @@ class InkuRepository(
             val thumbnailPath = history.thumbnailPathOf(id)
             if (nodeId != null) {
                 database.lineageDao().tombstoneNode(nodeId, System.currentTimeMillis())
-                database.lineageDao().clearEdgeMetadataTouching(nodeId)
+                emptyEdgeMetadataTouching(database.openHelper.writableDatabase, nodeId)
             }
             database.workAnnotationDao().delete(id)
             history.deletePermanently(id)

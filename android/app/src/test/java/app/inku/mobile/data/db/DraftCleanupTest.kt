@@ -6,7 +6,8 @@ import org.junit.Test
 class DraftCleanupTest {
     private fun schema(host: HostSqlite) {
         listOf(
-            "CREATE TABLE variation_authority(owner_id TEXT, variation_id TEXT, revision TEXT, updated_at INTEGER, parent_variation_id TEXT)",
+            "CREATE TABLE variation_authority(owner_id TEXT, variation_id TEXT, revision TEXT, updated_at INTEGER, parent_variation_id TEXT, " +
+                "source TEXT, description TEXT, document_json TEXT, ddl_digest TEXT, authority_digest TEXT, authority TEXT)",
             "CREATE TABLE variation_authority_actions(owner_id TEXT, variation_id TEXT, revision TEXT, ddl_digest TEXT)",
             "CREATE TABLE pipeline_candidate_executions(owner_id TEXT, variation_id TEXT, execution_id TEXT, updated_at INTEGER)",
             "CREATE TABLE pipeline_history_links(owner_id TEXT, variation_id TEXT, history_id TEXT)",
@@ -14,7 +15,7 @@ class DraftCleanupTest {
         ).forEach(host.db::execSQL)
     }
     private fun draft(host: HostSqlite, id: String = "v", parent: String? = null, updated: Int = 1) {
-        host.db.execSQL("INSERT INTO variation_authority VALUES ('o', ?, '1', ?, ?)", arrayOf<Any?>(id, updated, parent))
+        host.db.execSQL("INSERT INTO variation_authority VALUES ('o', ?, '1', ?, ?, 'ddl', 'words', '{\"source\":\"ddl\"}', 'd', 'a', 'ddl_authoritative')", arrayOf<Any?>(id, updated, parent))
         host.db.execSQL("INSERT INTO variation_authority_actions VALUES ('o', ?, '1', 'd')", arrayOf<Any>(id))
         host.db.execSQL("INSERT INTO pipeline_candidate_executions VALUES ('o', ?, ?, ?)", arrayOf<Any>(id, "e-$id", updated))
     }
@@ -32,9 +33,39 @@ class DraftCleanupTest {
         h.db.execSQL("INSERT INTO history_items VALUES ('h')")
         assertEquals(DraftDiscardResult.Kept("linked"), discard(h))
     }
-    @Test fun parentOfSavedDraftIsKept() = HostSqlite().use { h ->
+    private fun text(host: HostSqlite, id: String = "v") = host.rows(
+        "SELECT revision, updated_at, authority, source, description, document_json, ddl_digest, authority_digest FROM variation_authority WHERE variation_id = '$id'")
+    private val whole = """[["1",1,"ddl_authoritative","ddl","words","{\"source\":\"ddl\"}","d","a"]]"""
+    private val emptied = """[["1",1,"ddl_authoritative","","","{}","",""]]"""
+
+    @Test fun parentOfSavedDraftKeepsOnlyItsRow() = HostSqlite().use { h ->
         schema(h); draft(h); draft(h, "child", "v")
-        assertEquals(DraftDiscardResult.Kept("has_child"), discard(h))
+        assertEquals(whole, text(h))
+        assertEquals(DraftDiscardResult.Emptied, discard(h))
+        assertEquals(emptied, text(h))
+        assertEquals(whole, text(h, "child"))
+        assertEquals("""[["child"]]""", h.rows("SELECT variation_id FROM pipeline_candidate_executions"))
+        assertEquals("""[["child"]]""", h.rows("SELECT variation_id FROM variation_authority_actions"))
+    }
+    @Test fun emptiedParentIsNotWrittenAgain() = HostSqlite().use { h ->
+        schema(h); draft(h); draft(h, "child", "v")
+        assertEquals(DraftDiscardResult.Emptied, discard(h, before = 10))
+        val changes = h.rows("SELECT total_changes()")
+        assertEquals(DraftDiscardResult.Kept("has_child"), discard(h, before = 10))
+        assertEquals(changes, h.rows("SELECT total_changes()"))
+        assertEquals(emptied, text(h))
+    }
+    @Test fun protectedParentKeepsItsText() = HostSqlite().use { h ->
+        schema(h); draft(h); draft(h, "child", "v")
+        assertEquals(DraftDiscardResult.Kept("revision_moved"), discard(h, revision = "2"))
+        assertEquals(DraftDiscardResult.Kept("too_recent"), discard(h, before = 1))
+        assertEquals(DraftDiscardResult.Kept("busy"), discard(h, before = 10, restored = "e-v"))
+        h.db.execSQL("INSERT INTO pipeline_history_links VALUES ('o','v','other')")
+        h.db.execSQL("INSERT INTO history_items VALUES ('other')")
+        assertEquals(DraftDiscardResult.Kept("linked"), discard(h))
+        assertEquals(whole, text(h))
+        assertEquals(2, h.db.query("SELECT * FROM pipeline_candidate_executions").use { it.count })
+        assertEquals(2, h.db.query("SELECT * FROM variation_authority_actions").use { it.count })
     }
     @Test fun revisionMismatchIsKept() = HostSqlite().use { h ->
         schema(h); draft(h); assertEquals(DraftDiscardResult.Kept("revision_moved"), discard(h, revision = "2"))
@@ -54,9 +85,10 @@ class DraftCleanupTest {
     }
     @Test fun oldDescendantsCanBeRemovedLeafFirst() = HostSqlite().use { h ->
         schema(h); draft(h); draft(h, "child", "v")
-        assertEquals(DraftDiscardResult.Kept("has_child"), discard(h, before = 10))
+        assertEquals(DraftDiscardResult.Emptied, discard(h, before = 10))
         assertEquals(DraftDiscardResult.Discarded, discard(h, "child", before = 10))
         assertEquals(DraftDiscardResult.Discarded, discard(h, before = 10))
+        assertEquals("[]", h.rows("SELECT * FROM variation_authority"))
     }
     @Test fun cleanupFailureRollsBackAllDeletes() = HostSqlite().use { h ->
         schema(h); draft(h)

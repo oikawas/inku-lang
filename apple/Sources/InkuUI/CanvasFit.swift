@@ -46,6 +46,8 @@ public struct CanvasFitQuestion: Identifiable, Sendable {
     public let ratio: CanvasRatio
     public let paper: CanvasOption
     public let presentation: CanvasFitPresentation
+    /// The unsaved writing that goes when the author draws.
+    public let losing: [WritingField]
 }
 
 private struct CanvasFitConfirmation: ViewModifier {
@@ -67,10 +69,12 @@ private struct CanvasFitConfirmation: ViewModifier {
                     model.resolveCanvasFit(.cancel, id: question.id)
                 }
             } message: { question in
-                Text(model.display.webCopyFormat("canvasFitMessage",
+                Text(([model.display.webCopyFormat("canvasFitMessage",
                     "このDDLは画面比%@で書かれています。今の紙（%@）にどう描きますか。はめ込むと、構図をそのままの比で紙の中央に置き、余白は地になります。",
-                    question.ratio.label, "\(question.paper.name) \(question.paper.widthRatio):\(question.paper.heightRatio)"))
+                    question.ratio.label, "\(question.paper.name) \(question.paper.widthRatio):\(question.paper.heightRatio)")]
+                    + model.display.lossByGoingOn(question.losing)).joined(separator: "\n"))
             }
+            .inkuConfirmation(model.confirmer(presentation), display: model.display)
             .onDisappear {
                 if let question { model.resolveCanvasFit(.cancel, id: question.id) }
             }

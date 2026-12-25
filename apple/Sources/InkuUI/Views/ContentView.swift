@@ -481,7 +481,9 @@ public struct ContentView: View {
     private var importing: Bool { importer.isReading }
     private var canNavigateSections: Bool { !importing && dialog == nil && !presentation }
     private var canReadWork: Bool { !model.isBrowsingLocked && !importing && dialog == nil && !presentation }
-    private var canUseWork: Bool { !model.isBusy && !automation.isOccupied && !importing && dialog == nil && !presentation }
+    private var canUseWork: Bool { !model.isBusy && !model.newInstructionsOpen && !automation.isOccupied && !importing && dialog == nil && !presentation }
+    /// The work on the canvas can be written out also while another is drawn.
+    private var canWriteOutWork: Bool { canReadWork && model.canReadSavedWorks }
     private var workTarget: SavedWork? {
         if ui.settingsOpen { return nil }
         if ui.libraryOpen {
@@ -502,7 +504,7 @@ public struct ContentView: View {
     private var canCopyImage: Bool { canUseWork && workTarget?.svg.isEmpty == false }
     private var canPresentWork: Bool { canReadWork && workTarget?.svg.isEmpty == false }
     private var canExport: Bool {
-        guard canUseWork, !ui.settingsOpen else { return false }
+        guard canUseWork || (canWriteOutWork && !ui.libraryOpen), !ui.settingsOpen else { return false }
         if ui.libraryOpen {
             return !model.library.isTrash && (!model.library.selectedIDs.isEmpty || libraryPreview.work?.trashed == false)
         }
@@ -530,11 +532,12 @@ public struct ContentView: View {
                                   onpuPlaying: listening, perform: performCommand)
     }
     private func performCommand(_ action: InkuCommandAction) {
-        guard commandContext.isEnabled(action) else { return }
+        // A menu's key also reaches the window behind a question.
+        guard commandContext.isEnabled(action), !model.windowConfirmer.isAsking else { return }
         switch action {
         case .newWork:
             if model.activeDrawTab == "batch_text" && automation.canResume { confirmNewBatch = true }
-            else { completeNewWork() }
+            else { Task { if await model.mayStartNew() { completeNewWork() } } }
         case .openDDL:
             showCreation(tab: nil)
             importer.read(app: model, dialogs: fileDialogs, onImported: openImportedDDL)
@@ -661,7 +664,7 @@ public struct ContentView: View {
         }
         if model.descriptionText.isEmpty, model.selectedWork == nil {
             // Web `DEFAULT_INPUT` (state.svelte.ts:72): the box starts with an example description.
-            model.descriptionText = "山の向こうに月が昇る"
+            model.placeExampleDescription("山の向こうに月が昇る")
         }
     }
     /// R6: guidance to the connection settings while the drawing model's service has no stored API key.
@@ -769,7 +772,8 @@ public struct ContentView: View {
     private func openWorkAction(_ work: SavedWork, _ action: String) {
         // The generation information opens for a work in the trash too (the author, 2026-12-09); nothing else does.
         guard !work.trashed || action == "info",
-              canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action)) else { return }
+              canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action))
+                || (canWriteOutWork && action.hasPrefix("export-") && action != "export-workpack") else { return }
         switch action {
         case "export-workpack": exportWorkPack([work.id])
         case "info":
@@ -810,7 +814,8 @@ public struct ContentView: View {
                 let previous = model.patchReview, previousIssues = model.completionIssues
                 let previousExecution = model.completionNoticeExecutionID
                 let saved = await model.drawEditedDDL(work: work, source: source, paperID: model.canvasID,
-                    placementDraft: model.placementBox.owner == work.id ? model.placementBox.record : nil)
+                    placementDraft: model.placementBox.owner == work.id ? model.placementBox.record : nil,
+                    losing: model.lostByRun(.draw))
                 if !saved && model.shouldReturnToCreation(afterSaving: false, previousReview: previous,
                                                          previousIssues: previousIssues, previousNoticeExecutionID: previousExecution) {
                     showCompletionInCreation()

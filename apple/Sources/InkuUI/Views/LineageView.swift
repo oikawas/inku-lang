@@ -151,7 +151,7 @@ struct LineageView: View {
             LibraryDeletion(ids: $0.ids, movesToTrash: true).question(display: model.display, trashed: 0)
         }) { request in
             guard !library.mutating, !writingDisabled else { return }
-            Task { await library.trash(ids: request.ids) }
+            Task { await library.trash(ids: request.ids); await model.displayedWorkLeft(next: library.lineageDisplayGraph?.nodes.compactMap(\.work) ?? []) }
         }
         .libraryChangeNotice(overview ? overviewNotice : notice, display: model.display)
     }

@@ -57,7 +57,9 @@ struct BatchPanelView: View {
                 .disabled(!canStartNewBatch)
             Button(model.display.localized("キャンセル"), role: .cancel) {}
         } message: {
-            Text(model.display.localized("保存済み作品は残ります。未処理の行を再開する場合は「前回のバッチを再開」を選んでください。"))
+            Text(([model.display.localized("保存済み作品は残ります。未処理の行を再開する場合は「前回のバッチを再開」を選んでください。")]
+                  + model.display.lossByGoingOn(UnfinishedWriting.lostByRun(model.usesDrawDefaults ? [] : model.unfinishedWriting(), .batch)))
+                .joined(separator: "\n"))
         }
         .onAppear { if automation.uncertainCount > 0 { issuesExpanded.wrappedValue = true } }
         .onChange(of: automation.running) { _, running in if running { rowObservationID = UUID() } }
@@ -145,7 +147,7 @@ struct BatchPanelView: View {
                     if !automation.running {
                         Button(model.display.webCopy("clearInputBtn", "新規作成")) {
                             if automation.canResume { clearResume = true }
-                            else { clearBatch() }
+                            else { Task { if await model.mayStartNew() { clearBatch() } } }
                         }
                             .buttonStyle(InkuGhostButtonStyle())
                             .inkuTooltip(model.display.tooltip("入力をクリアする", serverKey: "tooltipInputClear"))
@@ -213,9 +215,12 @@ struct BatchPanelView: View {
 
     private func restoreHistory(_ text: String) {
         guard !controlsDisabled else { return }
-        selectedHistoryPrompt = text
-        automation.restoreBatchInput(text)
         historyOpen = false
+        Task {
+            guard await model.mayReplaceBatchText(), !controlsDisabled else { return }
+            selectedHistoryPrompt = text
+            automation.restoreBatchInput(text)
+        }
     }
 
     @ViewBuilder private var inputHistory: some View {
@@ -307,7 +312,7 @@ struct BatchPanelView: View {
     }
 
     private var resumeButton: some View {
-        Button(model.display.webCopy(automation.resuming ? "batchResumeScanning" : "batchResumeBtn", automation.resuming ? "再開する行を確認中…" : "中断時点から再開")) { Task { await automation.resumeBatch(app: model) } }
+        Button(model.display.webCopy(automation.resuming ? "batchResumeScanning" : "batchResumeBtn", automation.resuming ? "再開する行を確認中…" : "中断時点から再開")) { Task { if await model.mayStart(.batchAgain) { await automation.resumeBatch(app: model) } } }
             .buttonStyle(InkuGhostButtonStyle())
             .disabled(controlsDisabled || automation.resuming)
             .inkuTooltip(tip("前回の開始時の条件で、未処理の行と失敗した行を再開します。"))
@@ -345,7 +350,7 @@ struct BatchPanelView: View {
         Button {
             guard canStartNewBatch else { return }
             if automation.canResume { replaceBatch = true }
-            else { startNewBatch() }
+            else { Task { if await model.mayStart(.batch) { startNewBatch() } } }
         } label: {
             InkuPaintLabel(title: model.display.webCopy("batchNewRunBtn", "バッチを描く"))
                 .frame(maxWidth: .infinity, minHeight: 28)
@@ -412,7 +417,7 @@ struct BatchPanelView: View {
     /// BatchPanel.svelte: the failure summary offers to draw the failed rows alone again.
     private var retryFailuresButton: some View {
         Button(model.display.webCopy("batchRetryFailuresBtn", "エラー作品を再描画"), systemImage: "arrow.clockwise") {
-            Task { await automation.retryFailures(app: model) }
+            Task { if await model.mayStart(.batchAgain) { await automation.retryFailures(app: model) } }
         }
         .buttonStyle(InkuGhostButtonStyle())
         .disabled(controlsDisabled)

@@ -31,7 +31,7 @@ import InkuPersistence
                 + String(contentsOf: file, encoding: .utf8).components(separatedBy: ".selectWork(").count - 2
             if count > 0 { direct[file.lastPathComponent] = count }
         }
-        // The start, `clearPreview`, `showSavedRefinement` and `finishPhoneReview`; and the author's entrance.
-        XCTAssertEqual(direct, ["AppModel.swift": 4, "OpenWork.swift": 1])
+        // The start and the iPhone's `showSavedRefinement` and `finishPhoneReview`; and the author's entrance.
+        XCTAssertEqual(direct, ["AppModel.swift": 3, "OpenWork.swift": 1])
     }
 }

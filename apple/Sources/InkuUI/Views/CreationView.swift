@@ -284,17 +284,22 @@ struct CreationView: View {
     @State private var showColorCatalogs = false
     @State private var showModelPicker = false
     @State private var showImageModelPicker = false
-    @State private var showImageNotice = false
     @State private var editorComposing = false
     @State private var imageLoadError: String?
     @State private var imagePreview: CGImage?
     @State private var savedImageRecord: ExactJSON?
     private var imageBatch: ImageFolderBatch { automation.imageFolderBatch }
     @State private var batchKind = "description"
-    @State private var pendingImageBatchRestart: Bool?
     @State private var showConditionDetails = false
     @State private var showPaperPicker = false
-    @State private var showNewDDL = false
+    @State private var newDDL: NewDDLWindow?
+    /// What the batch tab showed when it was left, while the work it left on the canvas is still the one open.
+    @State private var leftBatch: (workID: String, workspace: BatchWorkspaceSelection)?
+    private struct NewDDLWindow: Identifiable {
+        let id = UUID()
+        /// The instructions without a work it opens on; nil starts empty.
+        var box: InstructionsBox?
+    }
     @State private var rightPanelWidth: CGFloat = 0
     @State private var compactConditionsOpen = false
     @State private var canvasControlsSize = CGSize.zero
@@ -357,21 +362,8 @@ struct CreationView: View {
                     model.selectImageVisionModel(reference)
                 }).environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.modelSelection)
         }
-        .alert(display.webCopy("imageTab", "画像"), isPresented: $showImageNotice) {
-            Button(display.webCopy("imageUploadNoticeContinue", "了解して描画する")) {
-                InkuEditorComposition.commitAll()
-                model.imageWarningAcknowledged = true
-                if let restart = pendingImageBatchRestart {
-                    pendingImageBatchRestart = nil
-                    Task { await imageBatch.run(app: model, restart: restart, provenance: imageProvenance) }
-                } else { Task { await model.generate() } }
-            }
-            Button(display.localized("キャンセル"), role: .cancel) { pendingImageBatchRestart = nil }
-        } message: {
-            Text(display.webCopy("imageUploadNoticeMessage", "画像から描画を行う場合、画像データがAIにアップロードされます。アップロードされたデータの扱いは、ユーザーが指定したモデルと、それをホストするプロバイダの規約に準じます。\nセンシティブなデータをアップロードしないでください。"))
-        }
-        .sheet(isPresented: $showNewDDL) {
-            NewDdlAuthoringSheet(model: model, onPendingReview: {
+        .sheet(item: $newDDL) { window in
+            NewDdlAuthoringSheet(model: model, box: window.box, onPendingReview: {
                 batchWorkspace.showHistory()
                 automation.selectInputTab("description", app: model)
                 ui.exitCanvasFullScreen()
@@ -380,8 +372,10 @@ struct CreationView: View {
             })
                 .environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.ddlEditor)
         }
-        .onChange(of: automation.workspaceInputMode) { _, mode in
-            if mode == "batch" { batchWorkspace.invalidateReads() }
+        .onChange(of: newDDL?.id) { _, id in model.newInstructionsOpen = id != nil }
+        .onChange(of: automation.workspaceInputMode) { previous, mode in
+            if mode == "batch" { returnToBatch() }
+            else if previous == "batch" { leaveBatch() }
             model.activeDrawTab = mode == "image" ? "image" : mode == "batch" ? (batchKind == "image" ? "batch_image" : "batch_text") : "describe"
         }
         .onChange(of: batchKind) { _, kind in
@@ -441,6 +435,26 @@ struct CreationView: View {
             if !["off", "on"].contains(model.sketchMode) { model.sketchMode = "off" }
             if !["auto", "fixed"].contains(model.catalogMode) { model.catalogMode = "fixed" }
             onWorkspaceWorkChange(workspaceWork)
+        }
+    }
+
+    /// The picture the batch left on the canvas stays there as the work opened, so the next drawing is its child.
+    private func leaveBatch() {
+        guard let work = batchWork else { return }
+        leftBatch = model.adoptBatchWork(work) ? (work.id, batchWorkspace) : nil
+        batchWorkspace.showHistory()
+    }
+
+    /// Back to what the batch tab showed, unless another work was opened meanwhile. A batch still running is followed.
+    /// Unsaved instructions keep the work they edit on the canvas.
+    private func returnToBatch() {
+        batchWorkspace.invalidateReads()
+        defer { leftBatch = nil }
+        guard !model.unfinishedWriting().contains(.instructions), !model.isBusy || automation.isOccupied else { return }
+        if automation.running && automation.mode == "batch" { batchWorkspace.followLatest() }
+        else if let left = leftBatch, left.workID == model.selectedWorkID {
+            batchWorkspace = left.workspace
+            batchWorkspace.invalidateReads()
         }
     }
 
@@ -521,19 +535,19 @@ struct CreationView: View {
                                 if let work = workspaceWork {
                                     CreationDisplayedProcess(model: model, work: work, saved: hasSavedWorkspaceWork,
                                                              disabled: controlsDisabled, onWorkAction: onWorkAction, pinned: true,
-                                                             onNewDDL: isImage ? nil : { showNewDDL = true },
+                                                             onNewDDL: isImage ? nil : { newDDL = NewDDLWindow() },
                                                              beforeReview: isImage ? savedImageRecord?["before_review"].string : nil)
                                         .frame(maxHeight: .infinity)
-                                } else if model.patchReview != nil || !model.completionIssues.isEmpty || !model.diagnosticsJSON.isEmpty {
+                                } else if model.patchReview != nil || !model.completionIssues.isEmpty || !model.diagnosticsJSON.isEmpty || model.looseInstructions != nil {
                                     ScrollView {
                                         VStack(alignment: .leading, spacing: 14) {
                                             PipelineCompletionView(model: model)
                                             PipelineDiagnosticsView(raw: model.diagnosticsJSON, display: display, pluginWords: model.pluginWords)
-                                            if !isImage && display.visible("ddl_tools") { newDDLHeading }
+                                            instructionsWithoutWork
                                         }.frame(maxWidth: .infinity, alignment: .leading)
                                     }.frame(maxHeight: .infinity)
-                                } else if !isImage && display.visible("ddl_tools") {
-                                    newDDLHeading
+                                } else {
+                                    instructionsWithoutWork
                                 }
                             }
                         }.frame(maxWidth: .infinity, maxHeight: hasLowerScroll ? .infinity : nil, alignment: .topLeading)
@@ -560,10 +574,10 @@ struct CreationView: View {
                 if !isBatch, let work = workspaceWork {
                     CreationDisplayedProcess(model: model, work: work, saved: hasSavedWorkspaceWork,
                                              disabled: controlsDisabled, onWorkAction: onWorkAction,
-                                             onNewDDL: isImage ? nil : { showNewDDL = true },
+                                             onNewDDL: isImage ? nil : { newDDL = NewDDLWindow() },
                                              beforeReview: isImage ? savedImageRecord?["before_review"].string : nil)
-                } else if !isBatch && !isImage && display.visible("ddl_tools") {
-                    newDDLHeading
+                } else if !isBatch {
+                    instructionsWithoutWork
                 }
                 if !isBatch, display.visible("detail_status"), let work = workspaceWork {
                     CreationResultLog(model: model, work: work)
@@ -573,11 +587,21 @@ struct CreationView: View {
             .frame(width: width, alignment: .leading)
     }
 
+    /// Without a work on the canvas: the instructions that belong to none, in any tab that shows one work, or the button that starts them.
+    @ViewBuilder private var instructionsWithoutWork: some View {
+        if display.visible("ddl_tools") {
+            if let box = model.looseInstructions {
+                LooseInstructionsBox(model: model, disabled: controlsDisabled, onNewDDL: isImage ? nil : { newDDL = NewDDLWindow() },
+                                     onOpenEditor: { newDDL = NewDDLWindow(box: box) })
+            } else if !isImage { newDDLHeading }
+        }
+    }
+
     private var newDDLHeading: some View {
         HStack {
             InkuIconLabel(icon: .labelDdl, title: display.localized("指示書")).inkuFont(12, weight: .semibold)
             Spacer()
-            Button { showNewDDL = true } label: { InkuIconLabel(icon: .btnDdlNew, title: display.webCopy("ddlNewButton", "指示書を新規作成")) }
+            Button { newDDL = NewDDLWindow() } label: { InkuIconLabel(icon: .btnDdlNew, title: display.webCopy("ddlNewButton", "指示書を新規作成")) }
                 .buttonStyle(InkuGhostButtonStyle()).disabled(controlsDisabled)
                 .inkuTooltip(display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
         }
@@ -717,9 +741,10 @@ struct CreationView: View {
     }
 
     private func startImageBatch(restart: Bool) {
-        InkuEditorComposition.commitAll()
-        if model.imageWarningAcknowledged { Task { await imageBatch.run(app: model, restart: restart, provenance: imageProvenance) } }
-        else { pendingImageBatchRestart = restart; showImageNotice = true }
+        Task {
+            guard await model.mayStartFolder() else { return }
+            await imageBatch.run(app: model, restart: restart, provenance: imageProvenance)
+        }
     }
 
     private var imageInputPanel: some View {
@@ -773,11 +798,7 @@ struct CreationView: View {
                     ?? display.webCopy("imageWritingDdl", "画像から指示書を書いています…")
                 runStatus(label: label, onStop: { Task { await model.cancel() } }, stopping: false)
             } else {
-                Button {
-                    InkuEditorComposition.commitAll()
-                    if model.imageWarningAcknowledged { Task { await model.generate() } }
-                    else { showImageNotice = true }
-                } label: { InkuPaintLabel(title: display.webCopy("submitBtn", "描画する")) }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
+                Button { draw(fromPicture: true) } label: { InkuPaintLabel(title: display.webCopy("submitBtn", "描画する")) }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
             }
     }
 
@@ -826,6 +847,22 @@ struct CreationView: View {
                              includeExif: display.preferences.imageIncludeExif ?? true, language: display.preferences.language)
     }
 
+    /// "Draw" of the description's tab and of the picture's; edited instructions can be drawn instead.
+    private func draw(fromPicture: Bool) {
+        Task {
+            switch await model.askBeforeDrawing(fromPicture: fromPicture) {
+            case .stay: return
+            case .draw:
+                batchWorkspace.showHistory()
+                if fromPicture { await model.generate() } else { await model.generateDescription() }
+            case .instructions:
+                batchWorkspace.showHistory()
+                if model.looseInstructions != nil { await model.drawLooseInstructions() }
+                else if let work = model.selectedWork { onWorkAction(work, "draw-ddl") }
+            }
+        }
+    }
+
     private var descriptionLocked: Bool { model.sourceLocked && model.selectedWork != nil }
 
     /// InputPanel.svelte:271-305: a 14px heading with a 12px hint, the box (14px, line 1.65), then the meter row.
@@ -843,9 +880,12 @@ struct CreationView: View {
                 }
                 Spacer(minLength: 0)
                 Button {
-                    batchWorkspace.showHistory()
-                    importer.clearMessage()
-                    model.newWork()
+                    Task {
+                        guard await model.mayStartNew() else { return }
+                        batchWorkspace.showHistory()
+                        importer.clearMessage()
+                        model.newWork()
+                    }
                 } label: { InkuIconLabel(icon: .btnNew, title: display.webCopy("clearInputBtn", "新規")) }
                 .buttonStyle(InkuGhostButtonStyle())
                 .disabled(controlsDisabled)
@@ -853,7 +893,9 @@ struct CreationView: View {
             }
             editor(text: $model.descriptionText, readOnly: descriptionLocked)
             if descriptionLocked {
-                Text(display.webCopy("pipelineDescriptionLocked", "この作品はDDLを編集しているため、記述は固定しています。"))
+                Text(model.descriptionAbsent
+                     ? display.webCopy("pipelineDescriptionAbsent", "指示書から描いた作品なので、記述はありません。新しく記述から描くときは「新規作成」を使います。")
+                     : display.webCopy("pipelineDescriptionLocked", "この作品はDDLを編集しているため、記述は固定しています。"))
                     .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             // InputPanel.svelte:308-311 `.input-meta-row`: the comment hint at the left, the meter at the right.
@@ -957,7 +999,13 @@ struct CreationView: View {
                 runStatus(label: model.status, onStop: { Task { await model.cancel() } }, stopping: false)
             } else if descriptionLocked {
                 // InputPanel.svelte:326-334: a held work is drawn from its description only as a new work, named as such.
-                Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.forkDescription() } } label: {
+                Button {
+                    Task {
+                        guard await model.mayStart(.fork) else { return }
+                        batchWorkspace.showHistory()
+                        await model.forkDescription()
+                    }
+                } label: {
                     InkuPaintLabel(title: display.webCopy("pipelineForkDescription", "この記述から新しい作品を作る"))
                 }
                 .buttonStyle(InkuPaintButtonStyle())
@@ -965,13 +1013,17 @@ struct CreationView: View {
                 .disabled(!model.canForkDescription || automation.isOccupied || workspaceCovered)
                 .inkuTooltip(display.tooltip("この記述をそのまま使って、新しい作品として描き直します。", serverKey: "tooltipForkDescription"))
             } else {
-                Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.generateDescription() } } label: {
+                Button { draw(fromPicture: false) } label: {
                     InkuPaintLabel(title: display.webCopy("submitBtn", "生成"))
                 }
                 .buttonStyle(InkuPaintButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!model.canGenerateDescription || automation.isOccupied || workspaceCovered)
                 .inkuTooltip(tip("入力と次の生成条件から作品を描きます。"))
+            }
+            if model.nextDrawIsChild, !automation.isOccupied, !model.singleRunStatusVisible(in: "description") {
+                Text(display.webCopy("nextDrawChildNotice", "表示中の作品の子として描きます。新しい作品にするときは「新規作成」。"))
+                    .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -1126,11 +1178,13 @@ struct CreationView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .top) { Rectangle().fill(InkuColor.border).frame(height: 1) }
             }
+            if ui.workspaceTab != "lineage", !workHeaderCollapsed, workspaceWork != nil || model.titleEdit.workID != nil {
+                WorkTitleLine(model: model, edit: model.titleEdit, work: workspaceWork, locked: controlsDisabled || browsingDisabled)
+            }
             if let work = workspaceWork {
                 // Web CanvasPanel: the title line is the Work tab's; the lineage tab has none. The button folds both
                 // lines on the Work tab only; the lineage tab's thesis line stays as it was (plan 2026-12-08).
                 let lineage = ui.workspaceTab == "lineage"
-                if !lineage && !workHeaderCollapsed { WorkTitleLine(model: model, work: work) }
                 if lineage || !workHeaderCollapsed { CompositionThesisLine(model: model, work: work) }
             }
         }
@@ -1161,9 +1215,10 @@ struct CreationView: View {
             default: return display.webCopy("drawDefaultsCanvas", "キャンバス")
             }
         }
-        func value(_ key: String) -> String {
+        func value(_ key: String, full: Bool = false) -> String {
             guard let raw = options[key], !(raw is NSNull) else { return unavailable }
             if let text = raw as? String {
+                if let words = display.stripOptionText(key, text) { return words }
                 switch text {
                 case "on": return display.webCopy("drawDefaultsOn", "オン")
                 case "off": return display.webCopy("drawDefaultsOff", "オフ")
@@ -1179,7 +1234,7 @@ struct CreationView: View {
                 let mode = object["mode"] as? String
                 let modeName = mode == "auto" ? (DrawOptionsCore.catalogFellBack(options)
                         ? display.webCopy("colorCatalogAutoFailed", "自動に失敗し、既定")
-                        : display.webCopy("colorCatalogAuto", "記述から自動選択"))
+                        : display.webCopy(full ? "colorCatalogAuto" : "stripCatalogAuto", "記述から自動選択"))
                     : mode == "fixed" ? display.webCopy("drawDefaultsFixed", "固定") : unavailable
                 return name + " (" + modeName + ")"
             }
@@ -1198,16 +1253,18 @@ struct CreationView: View {
                 if $0 == "placement" { return display.positionNotationLabel(options[$0] as? String) != nil }
                 return recordedState != nil || !["route", "sketch", "composition", "models"].contains($0)
             }, id: \.self) { key in
-                if key == "placement", let text = display.positionNotationLabel(options[key] as? String) {
-                    metaField(.icon(Self.statusLineIcon(key), label(key)), text)
+                if ["composition", "wild", "placement"].contains(key), let recorded = options[key] as? String {
+                    // The bubble keeps the option's name and its recorded value.
+                    let full = display.positionNotationLabel(recorded) ?? (recorded == "on" ? display.webCopy("drawDefaultsOn", "オン") : display.webCopy("drawDefaultsOff", "オフ"))
+                    metaField(.icon(Self.statusLineIcon(key), label(key)), value(key), tooltip: label(key) + " — " + full)
                 } else if key == "models", let models = options[key] as? [String: Any],
                    let first = models["stage1"] as? String, let second = models["stage2"] as? String, first != second {
                     modelMetaField(label(key), first: naming.displayName(first), second: naming.displayName(second))
                 } else if key == "sketch", let onOff = options[key] as? String {
-                    let short = DrawPresentation.sketchShort(work.sketchState, japanese: display.preferences.language != "en")
+                    let short = DrawPresentation.sketchShort(work.sketchState, japanese: display.preferences.language != "en", chosen: onOff)
                     let note = DrawPresentation.sketchNote(work.sketchState, japanese: display.preferences.language != "en")
-                    metaField(.icon(Self.statusLineIcon(key), label(key)), short + " (" + value(key) + ")", tooltip: (note.isEmpty ? short : note) + " — " + (onOff == "on" ? display.webCopy("drawDefaultsOn", "オン") : display.webCopy("drawDefaultsOff", "オフ")))
-                } else { metaField(.icon(Self.statusLineIcon(key), label(key)), value(key)) }
+                    metaField(.icon(Self.statusLineIcon(key), label(key)), short, tooltip: note.isEmpty ? short : note)
+                } else { metaField(.icon(Self.statusLineIcon(key), label(key)), value(key), tooltip: value(key, full: true)) }
             }
             metaField(.icon(.svgSize, display.label("サイズ", "Size")), size)
             metaField(.icon(.created, display.label("作成", "Created")), created)
@@ -1448,17 +1505,23 @@ struct CreationView: View {
         .disabled(controlsDisabled)
     }
 
+    /// The place of the work on the canvas in the strip's list; nil when no work is shown or the list does not hold it.
+    private var listedIndex: Int? { workspaceWork == nil ? nil : history.selectedIndex }
+    /// Beside the list, every way but the oldest opens its first work.
+    private var canMoveNewer: Bool { listedIndex == nil ? history.library.total > 0 : history.canMoveNewer }
+    private var canMoveOlder: Bool { listedIndex == nil ? history.library.total > 0 : history.canMoveOlder }
+
     /// Web `.nav-left`: 最新 above the 38pt ‹ circle, 14pt from the edge.
     private var navigationLeft: some View {
         VStack(spacing: 6) {
             Button(display.webCopy("historyLatest", "最新")) { navigateHistory(boundary: "latest") }
                 .buttonStyle(InkuFloatingPillButtonStyle())
-                .disabled(!history.canMoveNewer)
+                .disabled(!canMoveNewer)
                 .inkuTooltip(display.tooltip("最新の履歴", serverKey: "tooltipCanvasNavLatest"), placement: .right)
             // CanvasPanel.svelte:863: nav-chevron-left alone in the circle.
             Button { navigateHistory(delta: -1) } label: { InkuIcon(name: .navChevronLeft) }
                 .buttonStyle(InkuFloatingCircleButtonStyle(diameter: 38))
-                .disabled(!history.canMoveNewer)
+                .disabled(!canMoveNewer)
                 .accessibilityLabel(display.localized("新しい作品"))
                 .inkuTooltip(display.tooltip("新しい作品", serverKey: "tooltipCanvasNavNewer"), placement: .right)
         }
@@ -1470,15 +1533,15 @@ struct CreationView: View {
         VStack(spacing: 6) {
             Button(display.webCopy("historyOldest", "最古")) { navigateHistory(boundary: "oldest") }
                 .buttonStyle(InkuFloatingPillButtonStyle())
-                .disabled(!history.canMoveOlder)
+                .disabled(!canMoveOlder)
                 .inkuTooltip(display.tooltip("最古の履歴", serverKey: "tooltipCanvasNavOldest"), placement: .left)
             Button { navigateHistory(delta: 1) } label: { InkuIcon(name: .navChevronRight) }
                 .buttonStyle(InkuFloatingCircleButtonStyle(diameter: 38))
-                .disabled(!history.canMoveOlder)
+                .disabled(!canMoveOlder)
                 .accessibilityLabel(display.localized("古い作品"))
                 .inkuTooltip(display.tooltip("古い作品", serverKey: "tooltipCanvasNavOlder"), placement: .left)
             if history.library.total > 0 {
-                Text("\((history.selectedIndex ?? 0) + 1) / \(history.library.total)")
+                Text((listedIndex.map { String($0 + 1) } ?? "–") + " / \(history.library.total)")
                     .inkuFont(11).monospacedDigit().foregroundStyle(.secondary).fixedSize()
             }
         }
@@ -1518,8 +1581,10 @@ struct CreationView: View {
     private func navigateHistory(delta: Int = 0, boundary: String? = nil) {
         guard !browsingDisabled else { return }
         let workID = workspaceWork?.id
+        let boundary = boundary ?? (listedIndex == nil ? "latest" : nil)
         batchWorkspace.invalidateReads()
         let revision = batchWorkspace.revision
+        let page = history.library.page
         Task {
             guard let work = await history.navigate(app: model, fromWorkID: workID, delta: delta,
                                                    boundary: boundary, selectWork: false) else { return }
@@ -1528,7 +1593,9 @@ struct CreationView: View {
                 return
             }
             if await !model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }, then: {}) {
+                // The strip goes back to where it was, also when that was not the page of the work shown.
                 await history.locate(app: model, workID: workspaceWork?.id)
+                if history.library.page != page { await history.library.setPage(page) }
             }
         }
     }

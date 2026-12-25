@@ -476,7 +476,7 @@ struct LibraryView: View {
         // The preview belongs to the works beside it (Web step 3): the trash and the library do not share one.
         .onChange(of: library.isTrash) { _, _ in preview.close() }
         .inkuOnEscape { onClose?() }
-        .libraryDeletionAlert($deletion, model: model, writingDisabled: writingDisabled)
+        .libraryDeletionAlert($deletion, model: model, writingDisabled: writingDisabled, after: { _ in await model.displayedWorkLeft(next: library.works) })
         .libraryChangeNotice(notice, display: display)
     }
 

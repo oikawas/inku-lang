@@ -105,18 +105,21 @@ class CanvasFitPipelineTest {
         }
     }
 
-    @Test fun savedRowAcceptsParentModelStatusWithoutChangingTheCurrentCore() = runBlocking {
+    /** Direct DDL sends nothing: without a parent's recorded model the core records none (SPEC, `parent_models_unrecorded`). */
+    @Test fun directDdlRecordsNoModelWhenItsParentHasNone() = runBlocking {
         val fixture = Fixture()
         fixture.saveParent()
         assertEquals(0, fixture.savedRows.last().getJSONObject("provider_usage").length())
         val original = requireNotNull(fixture.parent)
+        suspend fun recorded() = JSONObject(requireNotNull(fixture.pipeline.composeFromDdl(DDL, request().copy(parentHistoryId = "parent")).rowFactsJson))
         fixture.parent = original.copy(history = original.history.copy(stage1Model = null, stage2Model = null))
-        val result = fixture.pipeline.composeFromDdl(DDL, request().copy(parentHistoryId = "parent"))
+        val unrecorded = recorded()
         assertTrue(fixture.savedRows.last().getBoolean("parent_models_unrecorded"))
-        assertEquals("fixture:model", JSONObject(requireNotNull(result.rowFactsJson)).getString("stage1_model"))
+        for (stage in listOf("stage1_model", "stage2_model")) assertTrue(stage, unrecorded.has(stage) && unrecorded.isNull(stage))
         fixture.parent = original
-        fixture.pipeline.composeFromDdl(DDL, request().copy(parentHistoryId = "parent"))
+        val withParentsModel = recorded()
         assertFalse(fixture.savedRows.last().getBoolean("parent_models_unrecorded"))
+        assertEquals("fixture:model", withParentsModel.getString("stage1_model"))
     }
 
     @Test

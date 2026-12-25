@@ -8,7 +8,7 @@
 	import MoviePanel from './MoviePanel.svelte';
 	import { readMuseumIntro, readMusic } from './museumIntro';
 	import { readStyle, setStyle, exhibitionMix, keepPerformance, type MuseumStyle } from './museumStyle';
-	import { percussion } from './museumPercussion';
+	import { exhibitionAudio } from './museumSpace';
 	let style = $state<MuseumStyle>('quiet');
 	let switching = $state(false), switchFailed = $state(false);
 	let originalScore = '';
@@ -103,7 +103,7 @@
 		switchFailed=false;
 		try {
 			const text=exhibitionMix(originalScore,next);
-			const [apply,colour]=await Promise.all([scene?.prepareMix(text,next),percussion(text)]);
+			const [apply,colour]=await Promise.all([scene?.prepareMix(text,next),exhibitionAudio(text,next)]);
 			signal.throwIfAborted();
 			if(player.snapshot.workId!==workId || !await player.switchMix(text,signal,colour)) throw Error('mix unavailable');
 			signal.throwIfAborted();
@@ -130,24 +130,24 @@
 			if(player.snapshot.status==='paused') player.resume();
 			originalScore=player.scoreText;
 			const text=exhibitionMix(originalScore,mode);
-			if(text===originalScore) void prepare(text);
-			else {
-				const signal=abort!.signal;
-				owned=true;
-				void player.switchMix(text,signal).then(ok=>{
-					if(signal.aborted) return;
-					if(!ok) switchFailed=true;
-					void prepare(ok?text:originalScore);
-				});
-			}
+			const signal=abort!.signal;
+			owned=true;
+			void exhibitionAudio(text,mode).then(colour=>{
+				if(signal.aborted || player.snapshot.workId!==workId) return false;
+				return player.switchMix(text,signal,colour);
+			}).then(ok=>{
+				if(signal.aborted) return;
+				if(!ok) switchFailed=true;
+				void prepare(ok?text:originalScore);
+			});
 		} else {
 			owned=true;
 			const signal=abort!.signal;
 			let prepared:Scene|undefined;
-			let colour:Awaited<ReturnType<typeof percussion>>;
+			let colour:Awaited<ReturnType<typeof exhibitionAudio>>;
 			player.play(workId,async text=>{
 				// The arranger keeps the unmodified copy for later style changes.
-				colour=await percussion(text);
+				colour=await exhibitionAudio(text,mode);
 				if(signal.aborted) return;
 				void prepare(text,prepared);
 			},async text=>{

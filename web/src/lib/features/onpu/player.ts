@@ -171,7 +171,7 @@ export class OnpuPlayer {
 		if (!context || !output || !prior || signal.aborted || !length ||
 			!['playing','paused'].includes(this.state.status)) return Promise.resolve(false);
 		this.cancelMix?.();
-		if (text === this.music) return Promise.resolve(true);
+		if (text === this.music && colour === this.colour) return Promise.resolve(true);
 		// Keep the same musical position when the new performance has a different tempo.
 		const nextLength = text.startsWith('{') ? JSON.parse(text).cycle?.length_samples ?? length : length;
 		if (!Number.isSafeInteger(nextLength) || nextLength <= 0) return Promise.resolve(false);

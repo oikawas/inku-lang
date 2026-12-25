@@ -3,7 +3,7 @@ import type { PaintResult } from '../run/current-work';
 import { ONPU_WEB_BUILD } from '../onpu/build.generated';
 import type { OnpuWorkerReply } from '../onpu/protocol';
 import { prepareMuseum } from './museum';
-import { percussion } from './museumPercussion';
+import { exhibitionAudio } from './museumSpace';
 import type { MuseumStyle } from './museumStyle';
 import { limitMovieDuration } from './movieTiming';
 import { skyPhase, type Sky } from './museumSky';
@@ -22,7 +22,7 @@ type Picker=(options:{suggestedName:string;types:{description:string;accept:Reco
 // outstanding. For a loop, discard the first turn exactly as in steady_cycle_wav.
 async function* sound(source:Source,loop:boolean,signal:AbortSignal){
 	const root=base+'/'+ONPU_WEB_BUILD.directory;
-	const colour=await percussion(source.music);
+	const colour=await exhibitionAudio(source.music,source.style);
 	signal.throwIfAborted();
 	const worker=new Worker(root+'/onpu-worker.js');
 	let skip=loop?source.cycle:0, first=true;
@@ -38,7 +38,7 @@ async function* sound(source:Source,loop:boolean,signal:AbortSignal){
 					if(data.type==='ready') return;
 					done();
 					if(data.type==='chunk') {
-						colour?.(data.pcm,data.cyclePosition);
+						colour(data.pcm,data.cyclePosition);
 						resolve(data.pcm);
 					}
 					else reject(Error('synth'));

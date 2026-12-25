@@ -441,7 +441,7 @@ import SwiftUI
                 display.webCopy("historyTooltipSavedAt", fallback: "保存時間") + ": " + saved,
                 display.webCopy("historyStripFieldGeneration", fallback: "世代") + ": " + generationLabel(work),
                 display.webCopy("historyTooltipColorCatalog", fallback: "色カタログ") + ": " + (ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName) ?? unrecorded),
-                "Render: " + (work.renderEngineVersion ?? display.webCopy("historyVersionNotRecorded", fallback: "記録なし")),
+                display.webCopy("historyPreviewRenderVersion", fallback: "描画版") + ": " + (work.renderEngineVersion ?? display.webCopy("historyVersionNotRecorded", fallback: "記録なし")),
                 display.localized("SVG容量") + ": " + ByteCountFormatter.string(fromByteCount: library.svgSizes[work.id] ?? SavedWorkFacts.svgBytes(work), countStyle: .file)]
             .joined(separator: "\n")
     }

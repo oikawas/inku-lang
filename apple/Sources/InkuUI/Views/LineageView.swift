@@ -544,29 +544,7 @@ struct LineageView: View {
 
     private func operation(_ kind: String?) -> String { Self.operation(kind, display: model.display) }
 
-    static func operation(_ kind: String?, display: DisplaySettings) -> String {
-        if kind == "placement_change" { return display.label("置き直し", "Reposition") }
-        if kind == "laws_change" { return display.preferences.language == "en" ? "Laws" : "法則" }
-        if kind == "chunk_move" { return display.webCopy("aiRefineKindChunks", "まとまりの手") }
-        if display.preferences.language == "en" {
-            if kind == nil { return "Origin" }
-            let labels = ["touch_change": "Touch", "layout_change": "Layout", "catalog_change": "Color",
-                          "color_arrangement_change": "Color arrangement", "ground_change": "Ground", "tool_change": "Touches",
-                          "reinterpretation": "Reading", "model_comparison": "Model", "language_comparison": "Language",
-                          "ddl_edit": "DDL edit", "description_edit": "Description edit", "replay": "Replay",
-                          "canvas_aspect_change": "Canvas change", "canvas_fit": "Fit", "variation": "Variation (retired)", "sketch_grain_change": "Sketch from life",
-                          "composition_form_change": "Composition and laws"]
-            if let kind, let label = labels[kind] { return label }
-        }
-        // layout_change: the child that moved one thing to another place (Web 3a90dea84, author 2026-11-13).
-        let labels = ["tool_change": "てざわり", "touch_change": "タッチ", "layout_change": "配置", "catalog_change": "色",
-                      "color_arrangement_change": "配色", "ground_change": "支持体",
-                      "reinterpretation": "解釈", "model_comparison": "モデル", "language_comparison": "言語",
-                      "ddl_edit": "DDL編集", "description_edit": "記述編集", "replay": "再描画",
-                      "canvas_aspect_change": "キャンバス変更", "canvas_fit": "はめ込み", "variation": "変奏（旧）", "sketch_grain_change": "写生の有無",
-                      "composition_form_change": "構図と法則", "render_engine_change": "描画エンジン", "external_seed_change": "シード", "renga_reply": "連歌"]
-        return display.localized(kind.flatMap { labels[$0] ?? $0 } ?? "起点")
-    }
+    static func operation(_ kind: String?, display: DisplaySettings) -> String { derivationKindLabel(kind, display: display) }
 }
 
 /// One layout pass of the lineage plot, worked out once (`LineageView.plotContext`).

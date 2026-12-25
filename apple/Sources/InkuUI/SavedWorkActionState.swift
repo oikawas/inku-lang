@@ -65,7 +65,7 @@ struct PlacementMenu {
             all.append(Item(id: "placement-refit", title: display.webCopy("placementFit", "法則に合わせ直す"), sends: false))
         }
         all.append(Item(id: "placement-all", title: again, sends: true))
-        groups.append(Group(id: "all", title: display.webCopy("placementAll", "すべての句"), items: all))
+        groups.append(Group(id: "all", title: display.webCopy("placementAll", "位置の句（すべて）"), items: all))
         self.groups = groups
     }
 }

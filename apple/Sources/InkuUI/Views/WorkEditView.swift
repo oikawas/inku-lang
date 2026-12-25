@@ -105,7 +105,7 @@ public struct WorkEditView: View {
                 wildControl
                 if editor.mode != .description {
                     Text(model.display.webCopy("workEditParentGrain", "親の写生") + ": "
-                        + model.display.localized(editor.work.sketchText?.isEmpty == false ? "あり" : sketchStateNote))
+                        + (editor.work.sketchText?.isEmpty == false ? model.display.label("あり", "Present") : model.display.localized(sketchStateNote)))
                         .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()

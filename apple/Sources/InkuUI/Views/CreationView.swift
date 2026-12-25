@@ -777,7 +777,7 @@ struct CreationView: View {
                     InkuEditorComposition.commitAll()
                     if model.imageWarningAcknowledged { Task { await model.generate() } }
                     else { showImageNotice = true }
-                } label: { InkuPaintLabel(title: display.webCopy("generateButton", "描画する")) }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
+                } label: { InkuPaintLabel(title: display.webCopy("submitBtn", "描画する")) }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
             }
     }
 
@@ -1063,7 +1063,7 @@ struct CreationView: View {
     private var lineageTab: LineageTabText {
         let nodeID = lineageDepthRequest.nodeID
         let depth = workspaceGeneration?.nodeID == nodeID ? workspaceGeneration?.depth : nil
-        return LineageTabText(japanese: display.preferences.language != "en", hasWork: workspaceWork != nil,
+        return LineageTabText(language: display.preferences.language, hasWork: workspaceWork != nil,
                               pending: nodeID != nil && depth == nil, maximum: depth?.maximum, current: depth?.current)
     }
 
@@ -1279,9 +1279,9 @@ struct CreationView: View {
         HStack(alignment: .inkuFirstRowCenter, spacing: 5) {
             metaIcon(.drawingModel, label)
             VStack(alignment: .leading, spacing: 1) {
-                metaField(.text(display.webCopy("drawOptionsStage1Short", "解釈")), first)
+                metaField(.text(display.webCopy("drawOptionsStage1Short", "指示書")), first)
                     .alignmentGuide(.inkuFirstRowCenter) { $0[VerticalAlignment.center] }
-                metaField(.text(display.webCopy("drawOptionsStage2Short", "描画")), second)
+                metaField(.text(display.webCopy("drawOptionsStage2Short", "補完")), second)
             }
         }.frame(maxWidth: 280 * display.preferences.textScale, alignment: .leading)
     }

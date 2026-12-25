@@ -184,7 +184,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 developerNotice = "開発者モードの設定を表示しました。"
             }
         } label: {
-            Text("Build " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))
+            Text(model.display.webCopy("appInfoBuildLabel", "ビルド") + " " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("developer-build")

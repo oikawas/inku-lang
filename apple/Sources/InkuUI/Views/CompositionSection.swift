@@ -83,7 +83,7 @@ struct CompositionSection: View {
     @ViewBuilder private func details(_ answer: ExactJSON) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if inherited, let source = snapshot?.inherited {
-                let kind = compositionDerivationName(source["via"].array?.first?.string ?? "", display: display)
+                let kind = derivationKindLabel(source["via"].array?.first?.string ?? "", display: display)
                 let date = source["at"].number.flatMap(Double.init).map { Date(timeIntervalSince1970: $0 / 1000).formatted(date: .abbreviated, time: .shortened) } ?? "—"
                 Text(display.webCopyFormat("compositionInheritedNote", "この作品は『%@』の子です。下は、親の作品（%@）の構図と法則です。", kind, date))
                     .inkuFont(11).foregroundStyle(.secondary)

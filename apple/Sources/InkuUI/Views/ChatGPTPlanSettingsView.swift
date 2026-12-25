@@ -66,7 +66,7 @@ public struct ChatGPTPlanSettingsView: View {
                                 confirmingSignOut = false
                                 Task { await controller.signOut(app: app) }
                             } label: { InkuIconLabel(icon: .btnUnlink, title: app.display.webCopy("chatgptSignOutConfirm", "サインアウトする")) }.disabled(!signOut.enabled)
-                            Button(app.display.webCopy("chatgptDeleteCancel", "やめる")) { confirmingSignOut = false }
+                            Button(app.display.label("やめる", "Cancel")) { confirmingSignOut = false }
                         } else {
                             Button(role: .destructive) { confirmingSignOut = true } label: {
                                 InkuIconLabel(icon: .btnUnlink, title: app.display.webCopy("chatgptSignOut", "サインアウト"))

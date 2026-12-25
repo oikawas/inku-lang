@@ -57,10 +57,12 @@ private const val UNCOMMITTED = "NOT EXISTS (SELECT 1 FROM variation_authority v
 /**
  * A fork that has not committed yet has no draft of its own; only the stored
  * context of its execution names the parent, whose row its first commit asks
- * for (`validateInitialContext`). Searched in SQL, so no large state is read.
+ * for (`validateInitialContext`). Searched in SQL, so that no state is brought
+ * into the app, and only the states of runs without a draft are read: the CASE
+ * keeps SQLite from searching a state before it knows the run has none.
  */
 private fun namedByAnUncommittedRun(db: SupportSQLiteDatabase, ownerId: String, variationId: String): Boolean = db.query(
-    "SELECT 1 FROM pipeline_candidate_executions e WHERE e.owner_id = ? AND $UNCOMMITTED AND instr(CAST(e.state_bytes AS TEXT), ?) > 0 LIMIT 1",
+    "SELECT 1 FROM pipeline_candidate_executions e WHERE e.owner_id = ? AND CASE WHEN $UNCOMMITTED THEN instr(CAST(e.state_bytes AS TEXT), ?) > 0 ELSE 0 END LIMIT 1",
     arrayOf<Any>(ownerId, "\"parent_variation_id\":\"$variationId\""),
 ).use { it.moveToFirst() }
 
@@ -72,8 +74,8 @@ private fun namedByAnUncommittedRun(db: SupportSQLiteDatabase, ownerId: String, 
  */
 internal fun dropUncommittedExecutions(db: SupportSQLiteDatabase, ownerId: String, before: Long, restoredExecutionId: String?) = db.execSQL(
     "DELETE FROM pipeline_candidate_executions WHERE rowid IN (SELECT e.rowid FROM pipeline_candidate_executions e WHERE e.owner_id = ? AND e.updated_at < ? AND e.execution_id != ? AND $UNCOMMITTED " +
-        "AND e.execution_id != (SELECT n.execution_id FROM pipeline_candidate_executions n WHERE n.owner_id = e.owner_id ORDER BY n.updated_at DESC, n.created_at DESC LIMIT 1))",
-    arrayOf<Any>(ownerId, before, restoredExecutionId.orEmpty()),
+        "AND e.execution_id != (SELECT n.execution_id FROM pipeline_candidate_executions n WHERE n.owner_id = ? ORDER BY n.updated_at DESC, n.created_at DESC LIMIT 1))",
+    arrayOf<Any>(ownerId, before, restoredExecutionId.orEmpty(), ownerId),
 )
 
 /** What the row of an emptied draft holds: no document, so nothing that reads one takes it. */

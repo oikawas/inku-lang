@@ -206,6 +206,11 @@ class PermanentDeletionTest {
         assertEquals("[]", drafts())
         assertEquals("""[["now"]]""", executions())
     }
+    @Test fun theRestoredRunAndThoseOfThisProcessStay() = store {
+        execution("restored", "a", at = 1); execution("first", "b", at = START); execution("second", "c", at = START + 1)
+        start(restored = "restored")
+        assertEquals("""[["first"],["restored"],["second"]]""", executions())
+    }
     @Test fun theNewestRunStaysSoThatNoOlderOneIsRestored() = store {
         draft("v"); execution("e", "v", at = 3); work("a", "v", trashed = 0); execution("failed", "w", at = 4)
         start()

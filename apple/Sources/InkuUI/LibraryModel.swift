@@ -344,6 +344,16 @@ public final class LibraryModel {
                      forRevision: revisionOnly, order: order, canvasSearch: canvasSearch, modelFilter: modelFilter?.filter)
     }
 
+    /// Web `historyFiltered` with the search: a condition narrows the listing. The trash is a place, not a condition.
+    public var conditioned: Bool {
+        starredOnly || revisionOnly || modelFilter != nil || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Web `clearConditions`: every filter and the search, at once.
+    public func clearConditions() {
+        query = ""; starredOnly = false; revisionOnly = false; modelFilter = nil
+    }
+
     /// Read the model filter's counts again when a work was saved, changed or removed since they were read (the Web asks
     /// each time its menu is about to open). A failed read keeps the counts the menu has; the listing is unaffected.
     public func loadModelCounts() async {

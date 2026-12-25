@@ -38,9 +38,7 @@ public final class HistoryModel {
     public var canMoveOlder: Bool { selectedIndex.map { $0 < library.total - 1 } ?? (library.total > 0) }
 
     /// Web `filtered`: a search or a mark narrows the strip, so none found is an answer, not an empty history.
-    public var filtered: Bool {
-        library.starredOnly || library.revisionOnly || library.modelFilter != nil || !library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
+    public var filtered: Bool { library.conditioned }
 
     /// The strip's empty tile now. `heldWorks` is whether the strip has held works since it appeared (Web `heldWorks`).
     public func placeholder(heldWorks: Bool) -> HistoryStripPlaceholder? {

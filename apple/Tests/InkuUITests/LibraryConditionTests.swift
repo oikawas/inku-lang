@@ -19,6 +19,58 @@ final class LibraryConditionTests: XCTestCase {
         return app
     }
 
+    func testClearingRemovesEveryConditionButNotThePlace() async throws {
+        let app = try await makeApp()
+        let library = app.library
+        XCTAssertFalse(library.conditioned)
+        library.query = "  "
+        XCTAssertFalse(library.conditioned, "Blanks search for nothing")
+        library.isTrash = true
+        XCTAssertFalse(library.conditioned, "The trash is a place")
+        let choice = LibraryModelFilterChoice(label: "m", filter: try XCTUnwrap(LibraryModelFilter(models: ["m"])), count: 1)
+        let conditions: [() -> Void] = [
+            { library.query = "moon" }, { library.starredOnly = true }, { library.revisionOnly = true }, { library.modelFilter = choice },
+        ]
+        for condition in conditions {
+            condition()
+            XCTAssertTrue(library.conditioned)
+            library.clearConditions()
+            XCTAssertFalse(library.conditioned)
+        }
+        for condition in conditions { condition() }
+        library.clearConditions()
+        XCTAssertFalse(library.conditioned)
+        XCTAssertEqual(library.query, "")
+        XCTAssertTrue(library.isTrash)
+    }
+
+    func testAnEmptyListingSaysWhyAndHowToGoOn() async throws {
+        let display = try await makeApp().display
+        display.preferences.language = "ja"
+        func listing(_ grouping: LibraryModel.Grouping, _ layout: LibraryLayout, trash: Bool = false, conditioned: Bool = false) -> LibraryEmptyListing {
+            LibraryEmptyListing(grouping: grouping, layout: layout, isTrash: trash, conditioned: conditioned)
+        }
+        for conditioned in [false, true] {
+            let thumbnails = listing(.lineage, .grid, conditioned: conditioned)
+            XCTAssertTrue(thumbnails.offersTimeline)
+            XCTAssertEqual(thumbnails.offersClearing, conditioned)
+            XCTAssertTrue(thumbnails.message(display).contains("2 つ以上ある系譜だけ"))
+            XCTAssertNil(thumbnails.heading(display))
+            XCTAssertTrue(listing(.description, .grid, conditioned: conditioned).message(display).contains("2 つ以上ある記述だけ"))
+            let rows = listing(.lineage, .list, conditioned: conditioned)
+            XCTAssertFalse(rows.offersTimeline, "The list shows every lineage")
+            XCTAssertEqual(rows.offersClearing, conditioned)
+        }
+        let filtered = listing(.timeline, .grid, trash: true, conditioned: true)
+        XCTAssertEqual(filtered.reason, .noMatch)
+        XCTAssertEqual(filtered.message(display), "この条件に合う作品はありません。")
+        XCTAssertTrue(filtered.offersClearing)
+        XCTAssertFalse(filtered.offersTimeline)
+        XCTAssertEqual(listing(.timeline, .grid, trash: true).reason, .trash)
+        XCTAssertEqual(listing(.timeline, .list).reason, .library)
+        XCTAssertFalse(listing(.timeline, .list).offersClearing)
+    }
+
     func testArrowsOpenTheFirstWorkWhenTheShownOneIsNotInTheList() async throws {
         let app = try await makeApp(works: 3)
         let history = HistoryModel()
@@ -83,5 +135,11 @@ final class LibraryConditionTests: XCTestCase {
             await preview.loadAnnotation(using: { _ in LibraryAnnotation() }, readWork: { _ in moved }, closesWhenTrashed: closes)
             XCTAssertNotNil(preview.work, "A work shown from the trash stays")
         }
+    }
+
+    func testSearchPlaceholderShortensOnlyWhenItDoesNotFit() {
+        XCTAssertTrue(CanvasWorkSearchView.fits(130, box: 0, textScale: 1), "Not laid out yet")
+        XCTAssertTrue(CanvasWorkSearchView.fits(130, box: 180, textScale: 1))
+        XCTAssertFalse(CanvasWorkSearchView.fits(130, box: 150, textScale: 1))
     }
 }

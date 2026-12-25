@@ -8,6 +8,421 @@ struct LibrarySelectionPresentation {
     let selectedIDs: Set<String>
     var selectTitle: String { display.webCopy("historySelectAll", fallback: "すべて選択") }
     var clearDisabled: Bool { selectedIDs.isEmpty }
+    func countText(_ count: Int) -> String {
+        let number = count.formatted(.number.locale(Locale(identifier: "en_US")))
+        return display.label("選択 \(number)件", "\(number) selected")
+    }
+}
+
+/// What the library's two rows of controls leave out as the window narrows, one step after another (Web
+/// `@container library-bars`): the note beside the count, the headings before the switches, the words of the buttons
+/// that have an icon, the words of the groupings not chosen, and last the chosen one's word and the count's noun. A
+/// word never breaks, and what is hidden stays as the control's spoken name. Narrower than any window the two rows are
+/// made for, whole controls move to another line.
+enum LibraryBarDetail: Int, CaseIterable, Comparable {
+    case full, withoutNote, withoutHeadings, withoutWords, chosenGrouping, icons, wrapping
+
+    static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+
+    /// The narrowest width each step fits, in the 12pt type of the rows at the text size, as the Web's `em`, with room
+    /// for counts of four digits. English takes more, and so does the order beside the descriptions. The icons and
+    /// paddings keep their size, so a smaller text size counts as the standard one.
+    func minimumEm(english: Bool, ordered: Bool) -> Double {
+        let widths: [Double] = switch (english, ordered) {
+        case (false, false): [125, 120, 112, 87, 79, 77, 0]
+        case (false, true): [142, 136, 124, 100, 86, 78, 0]
+        case (true, false): [136, 130, 122, 98, 86, 83, 0]
+        case (true, true): [159, 154, 142, 118, 100, 83, 0]
+        }
+        return widths[rawValue]
+    }
+
+    static func fitting(width: Double, textScale: Double, english: Bool, ordered: Bool) -> Self {
+        let em = width / (12 * max(1, textScale))
+        return allCases.first { em >= $0.minimumEm(english: english, ordered: ordered) } ?? .wrapping
+    }
+
+    var showsNote: Bool { self < .withoutNote }
+    var showsHeadings: Bool { self < .withoutHeadings }
+    var showsWords: Bool { self < .withoutWords }
+    var showsEveryGrouping: Bool { self < .chosenGrouping }
+    var showsChosenGrouping: Bool { self < .icons }
+    var wraps: Bool { self == .wrapping }
+    var searchWidth: CGFloat { showsHeadings ? 286 : showsWords ? 220 : showsEveryGrouping ? 180 : 150 }
+    var modelFilterWidth: CGFloat { showsWords ? 240 : 120 }
+}
+
+/// One row of the library's controls: the leading ones as wide as they are, the trailing ones at the right edge. Only
+/// the note of a search left on gives way (Web `.history-head-actions`). When the two do not fit, the trailing ones
+/// take a line of their own.
+private struct LibraryBarRow: Layout {
+    var spacing: CGFloat = 12
+    var lineSpacing: CGFloat = 7
+
+    private struct Arrangement { var frames: [CGRect]; var height: CGFloat }
+
+    private func arrange(width: CGFloat?, subviews: Subviews) -> Arrangement {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        guard subviews.count == 2 else { return Arrangement(frames: [], height: 0) }
+        let width = width ?? ideal[0].width + spacing + ideal[1].width
+        let room = width - ideal[0].width - spacing
+        if subviews[1].sizeThatFits(ProposedViewSize(width: 0, height: nil)).width <= room {
+            let trailing = ideal[1].width <= room ? ideal[1] : subviews[1].sizeThatFits(ProposedViewSize(width: room, height: nil))
+            let height = max(ideal[0].height, trailing.height)
+            return Arrangement(frames: [
+                CGRect(x: 0, y: (height - ideal[0].height) / 2, width: ideal[0].width, height: ideal[0].height),
+                CGRect(x: width - trailing.width, y: (height - trailing.height) / 2, width: trailing.width, height: trailing.height),
+            ], height: height)
+        }
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        return Arrangement(frames: [
+            CGRect(origin: .zero, size: sizes[0]),
+            CGRect(origin: CGPoint(x: max(0, width - sizes[1].width), y: sizes[0].height + lineSpacing), size: sizes[1]),
+        ], height: sizes[0].height + lineSpacing + sizes[1].height)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let arrangement = arrange(width: proposal.width, subviews: subviews)
+        return CGSize(width: max(proposal.width ?? 0, arrangement.frames.map(\.maxX).max() ?? 0), height: arrangement.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, arrange(width: bounds.width, subviews: subviews).frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
+/// The library's two rows (Web `.history-bars`): how the works are grouped, ordered, shown and paged; then the search,
+/// the filters and what is done with the checked works. The rows keep their height and places as conditions and checks
+/// come and go.
+@MainActor
+struct LibraryBars: View {
+    @Bindable var model: AppModel
+    let detail: LibraryBarDetail
+    let naming: ModelNaming
+    let visibleIDs: [String]
+    let writingDisabled: Bool
+    @Binding var deletion: LibraryDeletion?
+    var onClose: (() -> Void)?
+    var onSelectionExport: ([String], String) -> Void = { _, _ in }
+    var onImportWorkPack: () -> Void = {}
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
+    private var library: LibraryModel { model.library }
+    private var display: DisplaySettings { model.display }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            head.padding(.vertical, 9).padding(.horizontal, 12)
+            Divider()
+            tools.padding(.vertical, 7).padding(.horizontal, 12)
+        }
+        .disabled(library.mutating || model.isBrowsingLocked)
+    }
+
+    /// One line, or as many as the width needs (an upright iPad).
+    private var line: AnyLayout {
+        detail.wraps ? AnyLayout(WrappingHStack(spacing: 8, fitsItems: true)) : AnyLayout(HStackLayout(spacing: 8))
+    }
+
+    // MARK: Heading (Web .modal-head)
+
+    var head: some View {
+        LibraryBarRow {
+            headLeft
+            headActions
+        }
+    }
+
+    private var headLeft: some View {
+        @Bindable var library = library
+        return line {
+            Text(display.webCopy("historyLibraryTitle", fallback: "ライブラリ"))
+                .inkuFont(15, weight: .light).tracking(0.75).fixedSize()
+            let importTitle = display.label("作品パックを取り込む", "Import work pack")
+            Button(action: onImportWorkPack) { LibraryBarLabel(icon: .libImportPack, title: importTitle, showsWord: detail.showsWords) }
+                .buttonStyle(LibraryGhostButtonStyle())
+                .accessibilityLabel(importTitle)
+            controlGroup(display.webCopy("historyGrouping", fallback: "まとめ方")) {
+                LibrarySegments(options: [
+                    (LibraryModel.Grouping.timeline, .libChronological, display.webCopy("historyChronologicalMode", fallback: "時系列"),
+                     display.tooltip("系譜をまたいで、新しい順に並べます", serverKey: "tooltipHistoryChronological")),
+                    (LibraryModel.Grouping.lineage, .btnLineageVertical, display.webCopy("historyLineageMode", fallback: "系譜ごと"),
+                     display.tooltip(library.layout == .grid ? "2作品以上の系譜を、起点から世代順に並べます。単独作品は時系列で表示できます。" : "同じ系譜の作品をまとめて表示します。",
+                                     serverKey: "tooltipHistoryLineageGrouped")),
+                    (LibraryModel.Grouping.description, .tabDescribe, display.webCopy("historyDescriptionMode", fallback: "記述ごと"),
+                     display.tooltip("同じ記述の作品を、画の型ごとの列にまとめます（番号と出典の違いは見ません）", serverKey: "tooltipHistoryDescriptionGrouped")),
+                ], selection: Binding(get: { library.grouping }, set: { library.grouping = $0 }),
+                   words: detail.showsEveryGrouping ? .all : detail.showsChosenGrouping ? .chosen : .none)
+            }
+            if library.grouping == .description {
+                controlGroup(display.webCopy("historyDescriptionOrder", fallback: "並べ方")) {
+                    let options: [(value: DescriptionOrder, icon: InkuIconName?, title: String, tooltip: String)] = [
+                        (.composition, nil, display.webCopy("historyOrderComposition", fallback: "構図"),
+                         display.tooltip("記述の中の作品を、画の型ごとの列に並べます", serverKey: "tooltipHistoryOrderComposition")),
+                        (.model, nil, display.webCopy("historyOrderModel", fallback: "モデル"),
+                         display.tooltip("記述の中の作品を、描画のモデルごとの列に並べます（作品の多いモデルが左）", serverKey: "tooltipHistoryOrderModel")),
+                        (.chronological, nil, display.webCopy("historyOrderChronological", fallback: "時系列"),
+                         display.tooltip("記述の中の作品を、新しい順に列を分けず並べます", serverKey: "tooltipHistoryOrderChronological")),
+                    ]
+                    let order = Binding(get: { library.descriptionOrder }, set: { library.descriptionOrder = $0 })
+                    if detail.showsEveryGrouping {
+                        LibrarySegments(options: options, selection: order)
+                    } else {
+                        // These have no icons to leave, so the one chosen stands for the three.
+                        Picker(display.webCopy("historyDescriptionOrder", fallback: "並べ方"), selection: order) {
+                            ForEach(options, id: \.value) { Text($0.title).tag($0.value) }
+                        }
+                        .labelsHidden().pickerStyle(.menu).fixedSize().controlSize(.small)
+                        .inkuTooltip(options.first { $0.value == library.descriptionOrder }?.tooltip ?? "", placement: .bottom)
+                    }
+                }
+            }
+            controlGroup(display.webCopy("historyDisplayFormat", fallback: "表示形式")) {
+                LibrarySegments(options: [
+                    (LibraryLayout.grid, .libThumbs, display.webCopy("historyThumbsTab", fallback: "サムネイル"),
+                     display.tooltip("作品をサムネイルで並べます", serverKey: "tooltipHistoryThumbsTab")),
+                    (LibraryLayout.list, .libList, display.webCopy("historyListTab", fallback: "リスト"),
+                     display.tooltip("保存情報を一覧表で見比べます", serverKey: "tooltipHistoryListTab")),
+                ], selection: Binding(get: { library.layout == .list ? .list : .grid }, set: { library.layout = $0 }),
+                   words: detail.showsWords ? .all : .none)
+            }
+            Picker(display.localized("順序"), selection: $library.order) {
+                Text(display.localized("新しい順")).tag(LibraryOrder.newest)
+                Text(display.localized("古い順")).tag(LibraryOrder.oldest)
+            }
+            .labelsHidden().pickerStyle(.menu).fixedSize().controlSize(.small)
+            .inkuTooltip(display.tooltip("保存日時の順序を切り替えます。"), placement: .bottom)
+            count
+            LibraryRefreshButton(library: library, display: display)
+        }
+    }
+
+    private func controlGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 5) {
+            if detail.showsHeadings { Text(title).inkuFont(12).foregroundStyle(.secondary).fixedSize() }
+            content()
+        }
+        .accessibilityElement(children: .contain).accessibilityLabel(title)
+    }
+
+    private var count: some View {
+        Text(countText(noun: detail.showsChosenGrouping)).inkuFont(12).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            .accessibilityLabel(countText(noun: true))
+            // The note hides first; the bubble still says why a single work is not here.
+            .inkuTooltip(library.isGrouped && library.layout == .grid
+                         ? display.tooltipValue(display.webCopy(library.grouping == .description ? "tooltipHistoryDescriptionThumbsCount"
+                                                                : "tooltipHistoryLineageThumbsCount", "（2 作品以上）")) : "",
+                         placement: .bottom, wide: true, focus: .none)
+    }
+
+    private func countText(noun: Bool) -> String {
+        if library.isGrouped {
+            guard noun else { return "\(library.total)" }
+            return LibraryGroupCount.text(library.total, byDescription: library.grouping == .description,
+                                          grid: library.layout == .grid && detail.showsNote, display: display)
+        }
+        return library.total == 0 ? "0 / 0" : "\(library.shownFrom)-\(library.shownTo) / \(library.total)"
+    }
+
+    private var headActions: some View {
+        line {
+            LibraryPager(library: library, display: display, detail: detail)
+            if let onClose {
+                Button(display.webCopy("historyLibraryReturn", fallback: "制作に戻る")) { onClose() }
+                    .buttonStyle(LibraryGhostButtonStyle())
+                    .inkuTooltip(display.tooltip("制作に戻る", serverKey: "historyLibraryReturn"), placement: .bottom)
+            }
+        }
+    }
+
+    // MARK: Tools (Web .history-tools)
+
+    var tools: some View {
+        LibraryBarRow {
+            line {
+                searchField
+                filters
+            }
+            line { selectionActions }
+        }
+    }
+
+    private var filters: some View {
+        @Bindable var library = library
+        let layout = detail.wraps ? AnyLayout(WrappingHStack(spacing: 4, fitsItems: true)) : AnyLayout(HStackLayout(spacing: 4))
+        let clear = display.webCopy("historyClearConditions", fallback: "条件を解除")
+        return layout {
+            if detail.showsHeadings {
+                Text(display.webCopy("historyFilterLabel", fallback: "絞り込み")).inkuFont(12).foregroundStyle(.tertiary).fixedSize()
+            }
+            filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
+                         isOn: $library.starredOnly,
+                         tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
+            filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnFlag,
+                         isOn: $library.revisionOnly,
+                         tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
+            LibraryModelFilterMenu(library: library, display: display, displayName: naming.displayName, maxWidth: detail.modelFilterWidth)
+                .inkuTooltip(display.tooltip("選んだモデルを使った作品だけを表示します。", serverKey: "tooltipHistoryModelFilter"), placement: .bottom, wide: true)
+            // Always holds its place, so turning a condition on moves nothing.
+            Button(clear) { library.clearConditions() }
+                .buttonStyle(LibraryGhostButtonStyle())
+                .libraryPlaceholder(!library.conditioned)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(display.webCopy("historyFilterLabel", fallback: "絞り込み"))
+    }
+
+    private func filterButton(_ title: String, icon: InkuIconName, isOn: Binding<Bool>, tooltip: String) -> some View {
+        LibraryFilterButton(title: title, icon: icon, isOn: isOn, minHeight: 28, showsWord: detail.showsWords)
+            .inkuTooltip(tooltip, placement: .bottom)
+    }
+
+    @ViewBuilder private var selectionActions: some View {
+        let selection = LibrarySelectionPresentation(display: display, selectedIDs: library.selectedIDs)
+        LibraryDisabledWhileLoading(library: library, disabled: visibleIDs.isEmpty) {
+            Button { library.selectVisible() } label: {
+                LibraryBarLabel(icon: .btnSelectAll, title: selection.selectTitle, showsWord: detail.showsWords)
+            }
+            .buttonStyle(LibraryGhostButtonStyle())
+            .accessibilityLabel(selection.selectTitle)
+        }
+        .inkuTooltip(display.tooltip("このページの作品をすべて選択します", serverKey: "tooltipHistorySelectAll"), placement: .bottom)
+        Button(display.webCopy("historyClearSelection", fallback: "すべて解除")) { library.selectedIDs.removeAll() }
+            .buttonStyle(LibraryGhostButtonStyle())
+            .disabled(selection.clearDisabled)
+            .inkuTooltip(display.tooltip("すべてのページで作品の選択を解除します", serverKey: "tooltipHistoryClearSelection"), placement: .bottom)
+        // The number has its place before anything is chosen.
+        ZStack(alignment: .leading) {
+            Text(selection.countText(1000)).hidden()
+            Text(selection.countText(library.selectedIDs.count)).foregroundStyle(Color.accentColor)
+                .libraryPlaceholder(library.selectedIDs.isEmpty)
+        }
+        .inkuFont(12).monospacedDigit().lineLimit(1).fixedSize()
+        if library.isTrash {
+            Button(display.webCopy("historyRestoreSelected", fallback: "選択復元")) {
+                Task { await library.change(notice: notice) { await $0.restore() } }
+            }
+                .buttonStyle(LibraryGhostButtonStyle())
+                .disabled(library.selectedIDs.isEmpty || writingDisabled)
+                .inkuTooltip(display.tooltip("選択した作品をごみ箱から戻します", serverKey: "tooltipHistoryRestoreSelected"), placement: .bottom)
+            let delete = display.webCopy("historyPermanentDelete", fallback: "完全削除")
+            Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted()) } label: {
+                LibraryBarLabel(icon: .btnDeletePermanent, title: delete, showsWord: detail.showsWords)
+            }
+                .buttonStyle(LibraryGhostButtonStyle(danger: true))
+                .accessibilityLabel(delete)
+                .disabled(library.selectedIDs.isEmpty || writingDisabled)
+                .inkuTooltip(display.tooltip("選択した作品を完全に削除します。元に戻せません", serverKey: "tooltipHistoryPermanentDelete"), placement: .bottom)
+            Menu {
+                Button(display.localized("ごみ箱を空にする"), role: .destructive) { deletion = LibraryDeletion(ids: [], empty: true) }
+                    .disabled(library.trashTotal == 0)
+            } label: { InkuMenuIcon.image(.btnMore) }
+                .inkuBorderlessMenu(hideIndicator: true, includingIOS: true).fixedSize()
+                .accessibilityLabel(display.localized("ごみ箱の操作"))
+                .disabled(writingDisabled)
+        } else {
+            Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted(), movesToTrash: true) } label: { InkuIcon(name: .btnDeleteAll) }
+                .buttonStyle(LibraryGhostButtonStyle(minWidth: 38))
+                .disabled(library.selectedIDs.isEmpty || writingDisabled)
+                .accessibilityLabel(display.webCopy("historyMoveToTrash", fallback: "選択削除"))
+                .inkuTooltip(display.tooltip("選択した作品をごみ箱へ移します。あとで戻せます", serverKey: "tooltipHistoryMoveToTrash"), placement: .bottom)
+            let exportIDs = library.selectedIDs.sorted()
+            SavedWorkExportMenu(model: model, count: exportIDs.count,
+                                title: display.webCopy("exportLabel", "書き出す"), includesWorkPack: true) { action in
+                onSelectionExport(exportIDs, action)
+            }.disabled(exportIDs.isEmpty || writingDisabled)
+        }
+        // A place, not a condition: not filled as the filters are.
+        Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash.toggle() }
+            .buttonStyle(LibraryGhostButtonStyle(marked: library.isTrash))
+            .accessibilityAddTraits(library.isTrash ? .isSelected : [])
+            .inkuTooltip(display.tooltip("ごみ箱の作品を表示・復元できます。", serverKey: "tooltipHistoryTrashView"), placement: .bottom)
+    }
+
+    /// Web 0f579f3d8: drawn like the history strip's search (the same field, so the same box, type size and clear
+    /// button), its outside label becoming the placeholder and the label its spoken name. What it matches is unchanged.
+    private var searchField: some View {
+        @Bindable var library = library
+        // The narrowest field would cut the words off, as in the strip's search.
+        let placeholder = detail.showsEveryGrouping ? display.webCopy("historySearchPlaceholder", "記述・ハッシュ・作品ID")
+            : display.webCopy("canvasSearchPlaceholderShort", "検索")
+        let label = display.webCopy("historySearchLabel", "検索（記述 / ハッシュ値 / 作品ID）")
+        // HistoryManager.svelte:1090-1097: the field and its "×" inside one box.
+        return InkuClearableSearchField(value: $library.query, placeholder: placeholder, label: label, display: display,
+                                        onCancel: onClose,
+                                        onSearch: { library.query = $0 })
+        .frame(width: detail.searchWidth)
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? InkuColor.border2 : Color.accentColor))
+        .inkuTooltip(display.webCopy("historySearchHint", "ハッシュ値と作品IDは全体か先頭部分、ハッシュ値は下位4桁でも検索できます。"), focus: .text)
+    }
+}
+
+extension View {
+    /// Takes its place without being seen, pressed or read (Web `visibility: hidden`), so nothing beside it moves.
+    func libraryPlaceholder(_ hidden: Bool) -> some View {
+        opacity(hidden ? 0 : 1).disabled(hidden).accessibilityHidden(hidden)
+    }
+}
+
+/// The library's arrow to read again; the reading shows in its place, so the row does not move.
+@MainActor
+private struct LibraryRefreshButton: View {
+    let library: LibraryModel
+    let display: DisplaySettings
+
+    var body: some View {
+        Button { Task { await library.refresh() } } label: {
+            Image(systemName: "arrow.clockwise").opacity(library.loading ? 0 : 1)
+                .overlay { if library.loading { ProgressView().controlSize(.mini) } }
+        }
+        .buttonStyle(LibraryGhostButtonStyle())
+        .disabled(library.loading)
+        .accessibilityLabel(display.localized("更新"))
+        .inkuTooltip(display.tooltip("ライブラリを読み直します。"), placement: .bottom)
+    }
+}
+
+/// Why a listing shows nothing (Web `noMatch` and its messages). The thumbnails leave out groups of one work, so none
+/// there does not say that there are none at all, and the way back to every work goes with it.
+struct LibraryEmptyListing: Equatable {
+    enum Reason: Equatable { case thumbnailGroups(byDescription: Bool), groups(byDescription: Bool), noMatch, trash, library }
+    let reason: Reason
+    let offersTimeline: Bool
+    let offersClearing: Bool
+
+    init(grouping: LibraryModel.Grouping, layout: LibraryLayout, isTrash: Bool, conditioned: Bool) {
+        offersClearing = conditioned
+        if grouping == .timeline {
+            reason = conditioned ? .noMatch : isTrash ? .trash : .library
+            offersTimeline = false
+        } else {
+            let byDescription = grouping == .description
+            reason = layout == .grid ? .thumbnailGroups(byDescription: byDescription) : .groups(byDescription: byDescription)
+            offersTimeline = layout == .grid
+        }
+    }
+
+    @MainActor func message(_ display: DisplaySettings) -> String {
+        switch reason {
+        case .thumbnailGroups(true): display.webCopy("historyDescriptionThumbsEmpty", "ここに並ぶのは、該当する作品が 2 つ以上ある記述だけです。ほかの作品は、あれば時系列に並びます。")
+        case .thumbnailGroups(false): display.webCopy("historyLineageThumbsEmpty", "ここに並ぶのは、該当する作品が 2 つ以上ある系譜だけです。ほかの作品は、あれば時系列に並びます。")
+        case .groups(true): display.webCopy("historyDescriptionEmpty", "該当する記述はありません。")
+        case .groups(false): display.webCopy("historyLineageEmpty", "該当する系譜はありません。")
+        case .noMatch: display.webCopy("historyNoMatch", "この条件に合う作品はありません。")
+        case .trash: display.localized("ごみ箱へ移した作品をここから戻せます。")
+        case .library: display.localized("制作画面で保存した作品がここに表示されます。")
+        }
+    }
+
+    /// The two that have a heading of their own.
+    @MainActor func heading(_ display: DisplaySettings) -> String? {
+        switch reason {
+        case .trash: display.localized("ごみ箱は空です")
+        case .library: display.localized("ライブラリに作品がありません")
+        default: nil
+        }
+    }
 }
 
 /// The library as Web `HistoryManager.svelte` (Build1162) lays it out: a heading row, a tool row, then the
@@ -39,10 +454,6 @@ struct LibraryView: View {
     private var display: DisplaySettings { model.display }
     private var naming: ModelNaming { ModelNaming(providers: providers, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language) }
     private var writingDisabled: Bool { model.isBusy || writingLocked }
-    private var hasFilters: Bool {
-        !library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || library.starredOnly || library.revisionOnly || library.modelFilter != nil
-    }
     private var visibleIDs: [String] {
         library.isGrouped
             ? library.groups.flatMap { library.groupMembers[$0.id]?.map(\.id) ?? [$0.representative.id] }
@@ -71,250 +482,28 @@ struct LibraryView: View {
 
     /// The heading, the tools, the status and the listing; beside them the preview on the Mac and the iPad.
     private var surface: some View {
-        VStack(spacing: 0) {
-            head.padding(.vertical, 9).padding(.horizontal, 12)
-            Divider()
-            tools.padding(.vertical, 7).padding(.horizontal, 12)
-            Divider()
-            statusRows
-            HStack(spacing: 0) {
-                listing.frame(maxWidth: .infinity, maxHeight: .infinity)
-                if preview.work != nil {
-                    Divider()
-                    previewContent.frame(minWidth: 280, idealWidth: 360, maxWidth: 360, maxHeight: .infinity)
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                LibraryBars(model: model, detail: .fitting(width: geometry.size.width, textScale: display.preferences.textScale,
+                                                          english: display.preferences.language == "en", ordered: library.grouping == .description),
+                            naming: naming, visibleIDs: visibleIDs, writingDisabled: writingDisabled, deletion: $deletion,
+                            onClose: onClose, onSelectionExport: onSelectionExport, onImportWorkPack: onImportWorkPack)
+                Divider()
+                statusRows
+                HStack(spacing: 0) {
+                    listing.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if preview.work != nil {
+                        Divider()
+                        previewContent.frame(minWidth: 280, idealWidth: 360, maxWidth: 360, maxHeight: .infinity)
+                    }
                 }
             }
         }
     }
 
-    // MARK: Heading (Web .modal-head)
-
-    private var head: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { headLeft; Spacer(minLength: 8); headActions }
-            VStack(alignment: .leading, spacing: 7) {
-                ViewThatFits(in: .horizontal) { headLeft; headLeft(wraps: true) }
-                ViewThatFits(in: .horizontal) { HStack { Spacer(minLength: 0); headActions }; headActions(wraps: true) }
-            }
-        }
-        .disabled(library.mutating || model.isBrowsingLocked)
-    }
-
-    /// One row, or as many as the width needs (an upright iPad) when `wraps`.
-    private func row(spacing: CGFloat, wraps: Bool) -> AnyLayout {
-        wraps ? AnyLayout(WrappingHStack(spacing: spacing, fitsItems: true)) : AnyLayout(HStackLayout(spacing: spacing))
-    }
-
-    private var headLeft: some View { headLeft(wraps: false) }
-
-    private func headLeft(wraps: Bool) -> some View {
-        let layout = row(spacing: 8, wraps: wraps)
-        return layout {
-            Text(display.webCopy("historyLibraryTitle", fallback: "ライブラリ"))
-                .inkuFont(15, weight: .light).tracking(0.75).fixedSize()
-            controlGroup(display.webCopy("historyDisplayFormat", fallback: "表示形式")) {
-                LibrarySegments(options: [
-                    (LibraryLayout.grid, .libThumbs, display.webCopy("historyThumbsTab", fallback: "サムネイル"),
-                     display.tooltip("作品をサムネイルで並べます", serverKey: "tooltipHistoryThumbsTab")),
-                    (LibraryLayout.list, .libList, display.webCopy("historyListTab", fallback: "リスト"),
-                     display.tooltip("保存情報を一覧表で見比べます", serverKey: "tooltipHistoryListTab")),
-                ], selection: Binding(get: { library.layout == .list ? .list : .grid }, set: { library.layout = $0 }))
-            }
-            controlGroup(display.webCopy("historyGrouping", fallback: "まとめ方")) {
-                LibrarySegments(options: [
-                    (LibraryModel.Grouping.timeline, .libChronological, display.webCopy("historyChronologicalMode", fallback: "時系列"),
-                     display.tooltip("系譜をまたいで、新しい順に並べます", serverKey: "tooltipHistoryChronological")),
-                    (LibraryModel.Grouping.lineage, .btnLineageVertical, display.webCopy("historyLineageMode", fallback: "系譜ごと"),
-                     display.tooltip(library.layout == .grid ? "2作品以上の系譜を、起点から世代順に並べます。単独作品は時系列で表示できます。" : "同じ系譜の作品をまとめて表示します。",
-                                     serverKey: "tooltipHistoryLineageGrouped")),
-                    (LibraryModel.Grouping.description, .tabDescribe, display.webCopy("historyDescriptionMode", fallback: "記述ごと"),
-                     display.tooltip("同じ記述の作品を、画の型ごとの列にまとめます（番号と出典の違いは見ません）", serverKey: "tooltipHistoryDescriptionGrouped")),
-                ], selection: Binding(get: { library.grouping }, set: { library.grouping = $0 }))
-            }
-            if library.grouping == .description {
-                controlGroup(display.webCopy("historyDescriptionOrder", fallback: "並べ方")) {
-                    LibrarySegments(options: [
-                        (DescriptionOrder.composition, nil, display.webCopy("historyOrderComposition", fallback: "構図"),
-                         display.tooltip("記述の中の作品を、画の型ごとの列に並べます", serverKey: "tooltipHistoryOrderComposition")),
-                        (DescriptionOrder.model, nil, display.webCopy("historyOrderModel", fallback: "モデル"),
-                         display.tooltip("記述の中の作品を、描画のモデルごとの列に並べます（作品の多いモデルが左）", serverKey: "tooltipHistoryOrderModel")),
-                        (DescriptionOrder.chronological, nil, display.webCopy("historyOrderChronological", fallback: "時系列"),
-                         display.tooltip("記述の中の作品を、新しい順に列を分けず並べます", serverKey: "tooltipHistoryOrderChronological")),
-                    ], selection: Binding(get: { library.descriptionOrder }, set: { library.descriptionOrder = $0 }))
-                }
-            }
-            Text(countText).inkuFont(12).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
-            LibraryLoadingIndicator(library: library)
-        }
-    }
-
-    private func controlGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack(spacing: 5) {
-            Text(title).inkuFont(12).foregroundStyle(.secondary).fixedSize()
-            content()
-        }
-    }
-
-    private var countText: String {
-        if library.grouping == .description {
-            return LibraryGroupCount.text(library.total, byDescription: true, grid: library.layout == .grid, display: display)
-        }
-        if library.isGrouped {
-            // The thumbnail tab lists the lineages with a derivation (minimum two works) and the opened work's.
-            return LibraryGroupCount.text(library.total, byDescription: false, grid: library.layout == .grid, display: display)
-        }
-        return library.total == 0 ? "0 / 0" : "\(library.shownFrom)-\(library.shownTo) / \(library.total)"
-    }
-
-    private var headActions: some View { headActions(wraps: false) }
-
-    private func headActions(wraps: Bool) -> some View {
-        let layout = row(spacing: 8, wraps: wraps)
-        return layout {
-            LibraryPager(library: library, display: display, wraps: wraps)
-            if let onClose {
-                Button(display.webCopy("historyLibraryReturn", fallback: "制作に戻る")) { onClose() }
-                    .buttonStyle(LibraryGhostButtonStyle())
-                    .inkuTooltip(display.tooltip("制作に戻る", serverKey: "historyLibraryReturn"), placement: .bottom)
-            }
-        }
-    }
-
-    // MARK: Tools (Web .history-tools)
-
-    private var tools: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { toolGroup; Spacer(minLength: 8); searchField }
-            VStack(alignment: .leading, spacing: 7) {
-                ViewThatFits(in: .horizontal) { toolGroup; toolGroup(wraps: true) }
-                searchField
-            }
-        }
-        .disabled(library.mutating || model.isBrowsingLocked)
-    }
-
-    private var toolGroup: some View { toolGroup(wraps: false) }
-
-    private func toolGroup(wraps: Bool) -> some View {
-        @Bindable var library = library
-        let layout = row(spacing: 8, wraps: wraps), filters = row(spacing: 4, wraps: wraps)
-        return layout {
-            LibraryDisabledWhileLoading(library: library, disabled: visibleIDs.isEmpty) {
-                Button { library.selectVisible() } label: {
-                    InkuIconLabel(icon: .btnSelectAll, title: LibrarySelectionPresentation(display: display, selectedIDs: library.selectedIDs).selectTitle)
-                }
-                .buttonStyle(LibraryGhostButtonStyle())
-            }
-            .inkuTooltip(display.tooltip("このページの作品をすべて選択します", serverKey: "tooltipHistorySelectAll"), placement: .bottom)
-            Button(display.webCopy("historyClearSelection", fallback: "すべて解除")) { library.selectedIDs.removeAll() }
-                .buttonStyle(LibraryGhostButtonStyle())
-                .disabled(LibrarySelectionPresentation(display: display, selectedIDs: library.selectedIDs).clearDisabled)
-                .inkuTooltip(display.tooltip("すべてのページで作品の選択を解除します", serverKey: "tooltipHistoryClearSelection"), placement: .bottom)
-            filters {
-                Text(display.webCopy("historyFilterLabel", fallback: "絞り込み")).inkuFont(12).foregroundStyle(.tertiary).fixedSize()
-                filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
-                             isOn: $library.starredOnly,
-                             tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
-                filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnFlag,
-                             isOn: $library.revisionOnly,
-                             tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
-                LibraryModelFilterMenu(library: library, display: display, displayName: naming.displayName)
-                    .inkuTooltip(display.tooltip("選んだモデルを使った作品だけを表示します。", serverKey: "tooltipHistoryModelFilter"), placement: .bottom, wide: true)
-            }
-            .padding(.leading, 10)
-            .overlay(alignment: .leading) { Rectangle().fill(LibraryChrome.border).frame(width: 1) }
-            Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash.toggle() }
-                .buttonStyle(LibraryGhostButtonStyle(active: library.isTrash))
-                .inkuTooltip(display.tooltip("ごみ箱の作品を表示・復元できます。", serverKey: "tooltipHistoryTrashView"), placement: .bottom)
-            Button(action: onImportWorkPack) { InkuIconLabel(icon: .libImportPack, title: display.label("作品パックを取り込む", "Import work pack")) }
-                .buttonStyle(LibraryGhostButtonStyle())
-            selectionActions
-            Picker(display.localized("順序"), selection: $library.order) {
-                Text(display.localized("新しい順")).tag(LibraryOrder.newest)
-                Text(display.localized("古い順")).tag(LibraryOrder.oldest)
-            }
-            .labelsHidden().pickerStyle(.menu).fixedSize().controlSize(.small)
-            .inkuTooltip(tip("保存日時の順序を切り替えます。"), placement: .bottom)
-            LibraryDisabledWhileLoading(library: library, disabled: false) {
-                Button { Task { await library.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(LibraryGhostButtonStyle())
-                    .accessibilityLabel(display.localized("更新"))
-            }
-            .inkuTooltip(tip("ライブラリを読み直します。"), placement: .bottom)
-        }
-    }
-
-    private func filterButton(_ title: String, icon: InkuIconName, isOn: Binding<Bool>, tooltip: String) -> some View {
-        LibraryFilterButton(title: title, icon: icon, isOn: isOn)
-            .inkuTooltip(tooltip, placement: .bottom)
-    }
-
-    @ViewBuilder private var selectionActions: some View {
-        if library.isTrash {
-            Button(display.webCopy("historyRestoreSelected", fallback: "選択復元")) { Task { await library.change(notice: notice) { await $0.restore() } } }
-                .buttonStyle(LibraryGhostButtonStyle())
-                .disabled(library.selectedIDs.isEmpty || writingDisabled)
-                .inkuTooltip(display.tooltip("選択した作品をごみ箱から戻します", serverKey: "tooltipHistoryRestoreSelected"), placement: .bottom)
-            Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted()) } label: {
-                InkuIconLabel(icon: .btnDeletePermanent, title: display.webCopy("historyPermanentDelete", fallback: "完全削除"))
-            }
-                .buttonStyle(LibraryGhostButtonStyle(danger: true))
-                .disabled(library.selectedIDs.isEmpty || writingDisabled)
-                .inkuTooltip(display.tooltip("選択した作品を完全に削除します。元に戻せません", serverKey: "tooltipHistoryPermanentDelete"), placement: .bottom)
-            Menu {
-                Button(display.localized("ごみ箱を空にする"), role: .destructive) { deletion = LibraryDeletion(ids: [], empty: true) }
-                    .disabled(library.trashTotal == 0)
-            } label: { InkuMenuIcon.image(.btnMore) }
-                .inkuBorderlessMenu(hideIndicator: true, includingIOS: true).fixedSize()
-                .accessibilityLabel(display.localized("ごみ箱の操作"))
-                .disabled(writingDisabled)
-        } else {
-            let exportIDs = library.selectedIDs.sorted()
-            SavedWorkExportMenu(model: model, count: exportIDs.count,
-                                title: display.webCopy("exportLabel", "書き出す"), includesWorkPack: true) { action in
-                onSelectionExport(exportIDs, action)
-            }.disabled(exportIDs.isEmpty || writingDisabled)
-            Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted(), movesToTrash: true) } label: {
-                // HistoryManager.svelte:1106 `.bulk-trash`: `btn-delete-all` and the count, 4 apart.
-                HStack(spacing: 4) {
-                    InkuIcon(name: .btnDeleteAll)
-                    if !library.selectedIDs.isEmpty { Text("\(library.selectedIDs.count)").monospacedDigit() }
-                }
-            }
-            .buttonStyle(LibraryGhostButtonStyle(minWidth: 38))
-            .disabled(library.selectedIDs.isEmpty || writingDisabled)
-            .accessibilityLabel(display.webCopy("historyMoveToTrash", fallback: "選択削除"))
-            .inkuTooltip(display.tooltip("選択した作品をごみ箱へ移します。あとで戻せます", serverKey: "tooltipHistoryMoveToTrash"), placement: .bottom)
-        }
-    }
-
-    /// Web 0f579f3d8: drawn like the history strip's search (the same field, so the same box, type size and clear
-    /// button), its outside label becoming the placeholder and the label its spoken name. What it matches is unchanged.
-    private var searchField: some View {
-        @Bindable var library = library
-        let placeholder = display.webCopy("historySearchPlaceholder", "記述・ハッシュ・作品ID")
-        let label = display.webCopy("historySearchLabel", "検索（記述 / ハッシュ値 / 作品ID）")
-        return Group {
-            // HistoryManager.svelte:1090-1097: the field and its "×" inside one box.
-            InkuClearableSearchField(value: $library.query, placeholder: placeholder, label: label, display: display,
-                                     onCancel: onClose,
-                                     onSearch: { library.query = $0 })
-        }
-        // Web `.history-search`: flex 0 1 22rem, at least 10rem.
-        .frame(minWidth: 130, idealWidth: 286, maxWidth: 286)
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? InkuColor.border2 : Color.accentColor))
-        .inkuTooltip(display.webCopy("historySearchHint", "ハッシュ値と作品IDは全体か先頭部分、ハッシュ値は下位4桁でも検索できます。"), focus: .text)
-    }
-
-    // MARK: Status rows (Web .history-selection-status, .history-selection-reset)
+    // MARK: Status rows (Web .history-selection-reset)
 
     @ViewBuilder private var statusRows: some View {
-        if !library.selectedIDs.isEmpty {
-            Text(display.label("選択 \(library.selectedIDs.count)件", "\(library.selectedIDs.count) selected"))
-                .inkuFont(12).foregroundStyle(Color.accentColor)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5).padding(.horizontal, 12)
-            Divider()
-        }
         if let error = library.errorText, library.total > 0 {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
@@ -564,6 +753,7 @@ struct LibraryView: View {
                     }
                     Menu { workMenu(row.work) } label: { InkuMenuIcon.image(.btnMore) }
                         .inkuBorderlessMenu(hideIndicator: true, includingIOS: true).fixedSize()
+                        .accessibilityLabel(display.localized("作品の操作"))
                         .inkuTooltip(tip("作品の操作"))
                 }
             }.width(min: 110, ideal: 120)
@@ -579,18 +769,20 @@ struct LibraryView: View {
     }
 
     private var emptyLibrary: some View {
-        ContentUnavailableView {
-            Label(display.localized(hasFilters ? "一致する作品がありません" : library.isTrash ? "ごみ箱は空です" : "ライブラリに作品がありません"),
-                  systemImage: library.isTrash ? "trash" : "square.grid.2x2")
+        let empty = LibraryEmptyListing(grouping: library.grouping, layout: library.layout, isTrash: library.isTrash, conditioned: library.conditioned)
+        return ContentUnavailableView {
+            let icon = library.isTrash ? "trash" : "square.grid.2x2"
+            if let heading = empty.heading(display) { Label(heading, systemImage: icon) } else { Image(systemName: icon) }
         } description: {
-            Text(display.localized(hasFilters ? "検索や印の条件を変えてください。" : library.isTrash
-                                   ? "ごみ箱へ移した作品をここから戻せます。" : "制作画面で保存した作品がここに表示されます。"))
+            Text(empty.message(display))
         } actions: {
-            if hasFilters {
-                Button(display.localized("検索条件を解除")) {
-                    library.query = ""; library.starredOnly = false; library.revisionOnly = false; library.modelFilter = nil
-                }
-            } else if !library.isTrash {
+            if empty.offersTimeline {
+                Button(display.webCopy("historyShowChronological", fallback: "時系列で見る")) { library.grouping = .timeline }
+            }
+            if empty.offersClearing {
+                Button(display.webCopy("historyClearConditions", fallback: "条件を解除")) { library.clearConditions() }
+            }
+            if empty.reason == .library {
                 Button(display.localized("制作へ")) {
                     onClose?()
                     NotificationCenter.default.post(name: .inkuOpenSection, object: "create")
@@ -1057,10 +1249,12 @@ private struct LibraryTableRow: Identifiable {
 private struct LibraryPager: View {
     let library: LibraryModel
     let display: DisplaySettings
-    var wraps = false
+    var detail = LibraryBarDetail.full
 
     var body: some View {
-        let layout = wraps ? AnyLayout(WrappingHStack(spacing: 6, fitsItems: true)) : AnyLayout(HStackLayout(spacing: 6))
+        let newer = display.webCopy("historyNewer", fallback: "新しい"), older = display.webCopy("historyOlder", fallback: "古い")
+        let arrowWidth: CGFloat = detail.showsWords ? 74 : 32
+        let layout = detail.wraps ? AnyLayout(WrappingHStack(spacing: 6, fitsItems: true)) : AnyLayout(HStackLayout(spacing: 6))
         layout {
             if !library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button {
@@ -1080,9 +1274,10 @@ private struct LibraryPager: View {
                 .inkuTooltip(display.tooltip("先頭ページ", serverKey: "tooltipHistoryLatestPage"), placement: .bottom)
             // Web Build 1594 `.has-icon.history-nav-btn`: the arrow before the word, 5pt apart, in the word's colour.
             Button { Task { await library.setPage(library.page - 1) } } label: {
-                HStack(spacing: 5) { InkuIcon(name: .navArrowLeft); Text(display.webCopy("historyNewer", fallback: "新しい")) }
+                LibraryBarLabel(icon: .navArrowLeft, title: newer, showsWord: detail.showsWords)
             }
-                .buttonStyle(LibraryGhostButtonStyle(minWidth: 74))
+                .buttonStyle(LibraryGhostButtonStyle(minWidth: arrowWidth))
+                .accessibilityLabel(newer)
                 .disabled(!library.hasNewer || library.loading)
                 .inkuTooltip(display.tooltip("前のページ", serverKey: "tooltipHistoryNewerPage"), placement: .bottom)
             if library.loading {
@@ -1096,9 +1291,10 @@ private struct LibraryPager: View {
                 }
             }
             Button { Task { await library.setPage(library.page + 1) } } label: {
-                HStack(spacing: 5) { Text(display.webCopy("historyOlder", fallback: "古い")); InkuIcon(name: .navArrowRight) }
+                HStack(spacing: 5) { if detail.showsWords { Text(older) }; InkuIcon(name: .navArrowRight) }
             }
-                .buttonStyle(LibraryGhostButtonStyle(minWidth: 74))
+                .buttonStyle(LibraryGhostButtonStyle(minWidth: arrowWidth))
+                .accessibilityLabel(older)
                 .disabled(library.page + 1 >= library.pageCount || library.loading)
                 .inkuTooltip(display.tooltip("次のページ", serverKey: "tooltipHistoryOlderPage"), placement: .bottom)
             Button(display.webCopy("historyOldest", fallback: "最古")) { Task { await library.setPage(library.pageCount - 1) } }
@@ -1308,15 +1504,6 @@ private struct LibraryFocusFollower: View {
             if let id = target.focusID { focus.wrappedValue = id }
             scroll?.scrollTo(target.work.id, anchor: nil)
         }
-    }
-}
-
-@MainActor
-private struct LibraryLoadingIndicator: View {
-    let library: LibraryModel
-
-    var body: some View {
-        if library.loading { ProgressView().controlSize(.small) }
     }
 }
 

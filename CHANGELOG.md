@@ -8,6 +8,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On Android, deleting a work permanently now erases its description, its instructions and the records of drawing it at once, even when works refined from it remain. Until now they stayed in the phone's database as long as those works did. What earlier deletions left behind is erased the next time the app opens. The works that remain do not change.
+
+- On Android, iPhone, iPad and Mac, a work saved by moving things in its picture now keeps the record of what was moved where after the original work is permanently deleted.
+
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.

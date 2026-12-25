@@ -88,6 +88,7 @@ private struct CanvasHeaderTab: View {
     let compact: Bool
     /// Says that something goes on in the tab, beside a dot.
     var mark: String? = nil
+    var markTooltip = ""
     let action: () -> Void
     @State private var hovered = false
     @Environment(\.isEnabled) private var isEnabled
@@ -95,7 +96,7 @@ private struct CanvasHeaderTab: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 InkuIcon(name: icon); Text(title)
-                if let mark { Circle().fill(Color.accentColor).frame(width: 7, height: 7).accessibilityLabel(mark) }
+                if let mark { Circle().fill(Color.accentColor).frame(width: 7, height: 7).accessibilityLabel(mark).inkuTooltip(markTooltip, placement: .bottom) }
             }.inkuFont(13, weight: selected ? .medium : .regular)
                 .foregroundStyle(selected ? Color.primary : Color.secondary)
                 .padding(.horizontal, compact ? 12 : 16).frame(minHeight: 38, maxHeight: .infinity).inkuPhoneTarget()
@@ -1172,7 +1173,8 @@ struct CreationView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 CanvasHeaderTab(icon: .tabWork, title: display.webCopy("tabCanvas", "作品"), selected: ui.workspaceTab != "lineage", compact: compact,
-                                mark: model.grab.isOpen && ui.workspaceTab == "lineage" ? display.webCopy("grabTabMark", "") : nil) {
+                                mark: model.grab.isOpen && ui.workspaceTab == "lineage" ? display.webCopy("grabTabMark", "") : nil,
+                                markTooltip: display.tooltipValue(display.webCopy("grabTabMark", ""))) {
                     ui.workspaceTab = "artwork"
                 }
                 .inkuTooltip(display.tooltip("描画された作品のキャンバスを表示します", serverKey: "tooltipCanvasTabCanvas"), placement: .bottom)

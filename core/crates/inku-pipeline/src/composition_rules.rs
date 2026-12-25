@@ -1,5 +1,5 @@
 //! Host-neutral composition ancestry and derivation decisions.
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -253,6 +253,17 @@ enum Request {
         /// short; a walk that reaches a missing node then answers unknown.
         #[serde(default = "complete_by_default")]
         complete: bool,
+    },
+    /// Why a held work's description is held, and what was moved by hand.
+    HeldBy {
+        start: HeldStart,
+        /// The ancestry the host read; empty when only the work is known.
+        #[serde(default)]
+        nodes: Vec<HeldNode>,
+        /// The work whose composition the start work shows; `things` is empty
+        /// without it.
+        #[serde(default)]
+        ancestor_history_id: Option<String>,
     },
     Walk {
         start: String,
@@ -517,6 +528,227 @@ fn lock_of(start: &str, by_id: &HashMap<&str, &LockNode>, complete: bool) -> Opt
     Some(false)
 }
 
+/// The work a hold is asked about. Its own edge is read when `nodes` has none
+/// for it, and what it says of itself goes before what its node says.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HeldStart {
+    #[serde(default)]
+    node_id: Option<String>,
+    #[serde(default)]
+    parent_node_id: Option<String>,
+    #[serde(default)]
+    derivation_kind: Option<String>,
+    #[serde(default)]
+    metadata: Value,
+    /// Drawn from an image.
+    #[serde(default)]
+    picture: Option<bool>,
+    /// Written as instructions, without a description.
+    #[serde(default)]
+    written: Option<bool>,
+}
+
+/// One lineage node, with the edge to its parent.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HeldNode {
+    node_id: String,
+    /// The node's work; none when it is gone or not to be read.
+    #[serde(default)]
+    history_id: Option<String>,
+    #[serde(default)]
+    parent_node_id: Option<String>,
+    #[serde(default)]
+    derivation_kind: Option<String>,
+    #[serde(default)]
+    metadata: Value,
+    /// The work was deleted for good, so what is above it is still told.
+    #[serde(default)]
+    deleted: bool,
+    #[serde(default)]
+    description_locked: Option<bool>,
+    #[serde(default)]
+    picture: bool,
+    #[serde(default)]
+    written: bool,
+}
+
+/// An edge of the ancestry, and the node above it when the host gave one.
+struct HeldStep<'a> {
+    kind: Option<&'a str>,
+    metadata: &'a Value,
+    parent: Option<&'a HeldNode>,
+}
+
+impl HeldStep<'_> {
+    /// What the edge records as moved by hand. A layout change's own `moves`
+    /// (layer, from, to) are another thing.
+    fn moves(&self) -> impl Iterator<Item = &Value> {
+        self.metadata["moves"]
+            .as_array()
+            .filter(|_| self.kind == Some("layout_change"))
+            .into_iter()
+            .flatten()
+            .filter(|step| step.get("dx").is_some() && step.get("dy").is_some())
+    }
+}
+
+/// The edges that keep the instructions, from the start work up. What is above
+/// an edge that draws from the description again does not hold the work.
+fn held_steps<'a>(start: &'a HeldStart, by_id: &HashMap<&str, &'a HeldNode>) -> Vec<HeldStep<'a>> {
+    type Edge<'a> = (&'a str, Option<&'a str>, &'a Value);
+    fn edge<'a>(
+        parent: &'a Option<String>,
+        kind: &'a Option<String>,
+        metadata: &'a Value,
+    ) -> Option<Edge<'a>> {
+        let parent = parent.as_deref().filter(|id| !id.is_empty())?;
+        Some((parent, kind.as_deref(), metadata))
+    }
+    let above = |id: &str| {
+        by_id
+            .get(id)
+            .and_then(|node| edge(&node.parent_node_id, &node.derivation_kind, &node.metadata))
+    };
+    let mut next = start.node_id.as_deref().and_then(above).or_else(|| {
+        edge(
+            &start.parent_node_id,
+            &start.derivation_kind,
+            &start.metadata,
+        )
+    });
+    let mut seen = HashSet::new();
+    let mut steps = Vec::new();
+    while let Some((parent_id, kind, metadata)) = next {
+        let rereads = kind
+            .and_then(kind_info)
+            .is_some_and(|info| info.reads_description == Reads::Yes);
+        if rereads || !seen.insert(parent_id) {
+            break;
+        }
+        steps.push(HeldStep {
+            kind,
+            metadata,
+            parent: by_id.get(parent_id).copied(),
+        });
+        next = above(parent_id);
+    }
+    steps
+}
+
+/// Why a held work's description is held: `moved`, `edited`, `both`,
+/// `picture`, `written`, or `either` when what is known does not say whether
+/// its instructions were edited or its things moved (the Web's `heldBy`).
+/// `things` are the numbers of the things moved by hand since the ancestor
+/// whose composition the work shows (the Web's `thingsMovedByHand`).
+fn held_by(start: &HeldStart, nodes: &[HeldNode], ancestor: Option<&str>) -> Value {
+    let by_id: HashMap<&str, &HeldNode> = nodes.iter().map(|n| (n.node_id.as_str(), n)).collect();
+    let own = start.node_id.as_deref().and_then(|id| by_id.get(id));
+    let own = own.filter(|node| node.history_id.is_some());
+    let steps = held_steps(start, &by_id);
+    let by = if start
+        .picture
+        .unwrap_or_else(|| own.is_some_and(|node| node.picture))
+    {
+        "picture"
+    } else if start
+        .written
+        .unwrap_or_else(|| own.is_some_and(|node| node.written))
+    {
+        "written"
+    } else {
+        held_reason(&steps)
+    };
+    let things = ancestor.map_or_else(BTreeSet::new, |id| things_moved_by_hand(&steps, id));
+    json!({"held_by": by, "things": things})
+}
+
+fn held_reason(steps: &[HeldStep]) -> &'static str {
+    let (mut moved, mut edited, mut gone, mut passed) = (false, false, false, false);
+    for step in steps {
+        // Between a deleted work and its parent, the lineage does not tell a
+        // redraw from another reading.
+        if gone && step.kind == Some("replay") {
+            break;
+        }
+        let moved_here = step.moves().next().is_some();
+        let edited_here = step.kind == Some("ddl_edit");
+        moved |= moved_here;
+        edited |= edited_here;
+        let Some(parent) = step.parent else {
+            break;
+        };
+        if parent.history_id.is_some() {
+            if parent.description_locked == Some(false) {
+                // Held although its parent is not: by its own instructions, or
+                // by those of a deleted work on the way.
+                edited |= !moved_here && !edited_here && !passed;
+                break;
+            }
+            gone = false;
+        } else {
+            if !parent.deleted {
+                break;
+            }
+            gone = true;
+            passed = true;
+            // What the work was held by when its parent was deleted for good,
+            // kept on its edge.
+            if step.metadata["description_locked"] == Value::Bool(false) {
+                break;
+            }
+        }
+    }
+    match (moved, edited) {
+        (true, true) => "both",
+        (true, false) => "moved",
+        (false, true) => "edited",
+        (false, false) => "either",
+    }
+}
+
+fn things_moved_by_hand(steps: &[HeldStep], ancestor: &str) -> BTreeSet<i64> {
+    /// The largest whole number every host tells from its neighbours.
+    const LARGEST: f64 = 9_007_199_254_740_991.0;
+    let mut things = BTreeSet::new();
+    for step in steps {
+        // A move whose amount cannot be read holds the work but names no thing.
+        for by_hand in step
+            .moves()
+            .filter(|by_hand| by_hand["dx"].is_number() && by_hand["dy"].is_number())
+        {
+            let numbers = by_hand["things"].as_array().into_iter().flatten();
+            things.extend(
+                numbers
+                    .filter_map(Value::as_f64)
+                    .filter(|number| number.fract() == 0.0 && number.abs() <= LARGEST)
+                    .map(|number| number as i64),
+            );
+        }
+        if step.parent.and_then(|parent| parent.history_id.as_deref()) == Some(ancestor) {
+            break;
+        }
+    }
+    things
+}
+
+/// The shared cases, which the Web's own functions answer the same
+/// (`hand-moves.test.ts`).
+#[test]
+fn held_by_agrees_with_the_shared_cases() {
+    let fixture: Value =
+        serde_json::from_str(include_str!("../tests/fixtures/held-by.json")).unwrap();
+    let cases = fixture["cases"].as_array().unwrap();
+    assert!(!cases.is_empty());
+    for case in cases {
+        let answer = composition_rules_json(&serde_json::to_vec(&case["request"]).unwrap());
+        let answer: Value = serde_json::from_slice(&answer).unwrap();
+        assert_eq!(answer["outcome"], "ok", "{}: {answer}", case["id"]);
+        assert_eq!(answer["result"], case["result"], "{}", case["id"]);
+    }
+}
+
 /// The first sentence of the source that is a whole canvas ratio declaration
 /// in the document's language, as `{"declared": {width_units, height_units}}`
 /// or `{"declared": null}`. Sentences end at `。 . ！ ! ？ ?` and line breaks.
@@ -697,6 +929,11 @@ pub fn composition_rules_json(input: &[u8]) -> Vec<u8> {
             nodes,
             complete,
         } => Ok(description_lock(&starts, &nodes, complete)),
+        Request::HeldBy {
+            start,
+            nodes,
+            ancestor_history_id,
+        } => Ok(held_by(&start, &nodes, ancestor_history_id.as_deref())),
         Request::Walk { start, nodes } => Ok(walk(&start, &nodes)),
         Request::DeclaredCanvasRatio { source, language } => Ok(declared_ratio(&source, language)),
         Request::Metadata {

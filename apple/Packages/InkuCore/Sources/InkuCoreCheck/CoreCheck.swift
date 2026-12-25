@@ -80,6 +80,19 @@ enum CoreCheck {
         print("Onpu: 12 work JSON byte matches; 12 first-two-second PCM SHA-256 matches; 12 8192-frame byte matches.")
     }
 
+    /// The shared cases of the core's `held_by`, which the Web's own functions answer the same.
+    static func checkHeldBy(crates: URL) throws {
+        let fixture = try object(Data(contentsOf: crates.appendingPathComponent("inku-pipeline/tests/fixtures/held-by.json")))
+        let cases = fixture["cases"] as? [[String: Any]] ?? []
+        try require(!cases.isEmpty, "no held_by cases")
+        for row in cases {
+            let answer = try object(InkuCore.compositionRules(try JSONSerialization.data(withJSONObject: row["request"] ?? [:])))
+            try require((answer["result"] as? NSDictionary) == (row["result"] as? NSDictionary) && answer["result"] != nil,
+                        "held_by \(row["id"] ?? ""): \(answer)")
+        }
+        print("held_by: \(cases.count) shared cases match.")
+    }
+
     static func main() throws {
         let versions = try object(Data(InkuCore.versionReport.utf8))
         try require(versions["binding_version"] as? String == "1.1.0", "binding identity mismatch")
@@ -205,5 +218,6 @@ enum CoreCheck {
                     "unexpected Apple DDL, DDL engine or render reference")
         try require(InkuCore.scoreVersion == "0.27.0", "unexpected Score version")
         try checkOnpu(crates: crates)
+        try checkHeldBy(crates: crates)
     }
 }

@@ -1,0 +1,661 @@
+{
+  "schema": "inku.host-table-cases.v1",
+  "entry": "composition_rules",
+  "note": "Why a held work's description is held, and the things moved by hand since the work whose composition it shows. The cases are those of web/src/lib/features/history/hand-moves.test.ts and, from above_reinterpretation on, the rest of the walk. That test asks the Web's own heldBy and thingsMovedByHand the same cases.",
+  "cases": [
+    {
+      "id": "moved_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}}
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "moved_lineage",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "edited_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "ddl_edit"}
+      },
+      "result": {"held_by": "edited", "things": []}
+    },
+    {
+      "id": "edited_lineage",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "ddl_edit"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "ddl_edit", "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "edited", "things": []}
+    },
+    {
+      "id": "moved_then_tool_and_colors_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "color_arrangement_change"}
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "moved_then_tool_and_colors_lineage",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "color_arrangement_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "color_arrangement_change", "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "edited_then_tool_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "tool_change"}
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "edited_then_tool_lineage",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "ddl_edit", "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change", "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "edited", "things": []}
+    },
+    {
+      "id": "held_under_one_that_is_not_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change"}
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "held_under_one_that_is_not_lineage",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "edited", "things": []}
+    },
+    {
+      "id": "moved_edited_then_tool_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"}
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "moved_edited_then_tool_lineage",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "ddl_edit", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "both", "things": []}
+    },
+    {
+      "id": "edited_then_moved_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}}
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "edited_then_moved_lineage",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "ddl_edit", "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "both", "things": []}
+    },
+    {
+      "id": "another_reading_does_not_carry_what_is_above_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"}
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "another_reading_does_not_carry_what_is_above_lineage",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "model_comparison", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "a_move_whose_amount_cannot_be_read_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"dx": "x", "dy": 1}]}}
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "a_move_whose_amount_cannot_be_read_lineage",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"dx": "x", "dy": 1}]}},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"dx": "x", "dy": 1}]}, "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "a_lineage_cut_short",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "a_work_not_to_be_read_hides_what_is_above",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "ddl_edit"},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "root",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "x"}
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "root_picture",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "x", "picture": true}
+      },
+      "result": {"held_by": "picture", "things": []}
+    },
+    {
+      "id": "root_written",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "x", "written": true}
+      },
+      "result": {"held_by": "written", "things": []}
+    },
+    {
+      "id": "a_card_knows_its_node_alone",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "tool_change", "description_locked": true, "picture": true}
+        ]
+      },
+      "result": {"held_by": "picture", "things": []}
+    },
+    {
+      "id": "deleted_moved_work",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "tool_change", "metadata": {"description_locked": true}},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "deleted": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change", "description_locked": true, "metadata": {"description_locked": true}}
+        ]
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "two_deleted_works",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "color_arrangement_change", "metadata": {"description_locked": true}},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "deleted": true},
+          {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "tool_change", "deleted": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "color_arrangement_change", "description_locked": true, "metadata": {"description_locked": true}}
+        ]
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "deleted_edited_work",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "tool_change", "metadata": {"description_locked": true}},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "ddl_edit", "deleted": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change", "description_locked": true, "metadata": {"description_locked": true}}
+        ]
+      },
+      "result": {"held_by": "edited", "things": []}
+    },
+    {
+      "id": "deleted_original",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}},
+        "nodes": [
+          {"node_id": "n0", "deleted": true},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "description_locked": true, "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}}
+        ]
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "a_deleted_replay_may_have_read_again",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "ddl_edit", "description_locked": true},
+          {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "replay", "deleted": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "layout_change", "description_locked": true, "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}}
+        ]
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "own_edge_edited",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "b", "parent_node_id": "a", "derivation_kind": "ddl_edit", "written": false}
+      },
+      "result": {"held_by": "edited", "things": []}
+    },
+    {
+      "id": "own_edge_edited_without_a_description",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "b", "parent_node_id": "a", "derivation_kind": "ddl_edit", "written": true}
+      },
+      "result": {"held_by": "written", "things": []}
+    },
+    {
+      "id": "things_moved_since_the_original",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["月"], "things": [3], "dx": 0, "dy": 0.1}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "moved", "things": [1, 3]}
+    },
+    {
+      "id": "things_moved_since_a_later_composition",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["月"], "things": [3], "dx": 0, "dy": 0.1}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "h1"
+      },
+      "result": {"held_by": "moved", "things": [1]}
+    },
+    {
+      "id": "things_are_not_told_without_the_ancestor",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["月"], "things": [3], "dx": 0, "dy": 0.1}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ]
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "things_up_to_an_ancestor_not_given",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["月"], "things": [3], "dx": 0, "dy": 0.1}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "elsewhere"
+      },
+      "result": {"held_by": "moved", "things": [1, 3]}
+    },
+    {
+      "id": "a_layer_left_to_chance",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"layer": 0, "from": "右下", "to": "左上"}]}},
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "an_emptied_record",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {}},
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "no_record",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": null},
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "no_moves",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": null}},
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "moves_that_are_not_a_list",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": {"dx": 1, "dy": 1}}},
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "an_empty_move_beside_one_not_readable",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [null, {"things": [4], "dx": "x", "dy": 1}]}},
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "moved", "things": []}
+    },
+    {
+      "id": "moves_under_another_kind",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "color_arrangement_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}},
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "only_whole_numbers_name_things",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"dx": 0, "dy": 0.1, "things": [2, 2.5, "3", null, true, 0, 2]}, {"dx": 0.1, "dy": 0, "things": "x"}]}},
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "moved", "things": [0, 2]}
+    },
+    {
+      "id": "above_reinterpretation",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "reinterpretation", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "above_description_edit",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "description_edit", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "above_sketch_grain_change",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "sketch_grain_change", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "above_language_comparison",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "language_comparison", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "above_canvas_aspect_change",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "canvas_aspect_change", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "above_composition_form_change",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "composition_form_change", "description_locked": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": []}
+    },
+    {
+      "id": "an_unknown_kind_is_passed",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "unknown_kind"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "unknown_kind", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "moved", "things": [1]}
+    },
+    {
+      "id": "a_replay_is_passed",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "replay"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "replay", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "moved", "things": [1]}
+    },
+    {
+      "id": "not_held_when_its_parent_was_deleted",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "layout_change", "metadata": {"description_locked": false, "moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "tool_change", "deleted": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "layout_change", "metadata": {"description_locked": false, "moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "moved", "things": [1]}
+    },
+    {
+      "id": "not_held_without_moves_when_its_parent_was_deleted",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "layout_change", "metadata": {"description_locked": false}},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "tool_change", "deleted": true},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "layout_change", "metadata": {"description_locked": false}, "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": [1]}
+    },
+    {
+      "id": "things_are_read_past_a_work_not_to_be_read",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n3", "parent_node_id": "n2", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "tool_change"},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "h0"
+      },
+      "result": {"held_by": "either", "things": [1]}
+    },
+    {
+      "id": "a_cycle_ends",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n2", "parent_node_id": "n1", "derivation_kind": "tool_change"},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": true, "parent_node_id": "n2", "derivation_kind": "tool_change"},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "layout_change", "metadata": {"moves": [{"titles": ["椿"], "things": [1], "dx": 0.2, "dy": 0}]}, "description_locked": true},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change", "description_locked": true}
+        ],
+        "ancestor_history_id": "elsewhere"
+      },
+      "result": {"held_by": "moved", "things": [1]}
+    },
+    {
+      "id": "what_the_work_says_goes_first",
+      "request": {
+        "action": "held_by",
+        "start": {"node_id": "n1", "picture": false},
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "description_locked": false},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "tool_change", "description_locked": true, "picture": true}
+        ]
+      },
+      "result": {"held_by": "edited", "things": []}
+    }
+  ]
+}

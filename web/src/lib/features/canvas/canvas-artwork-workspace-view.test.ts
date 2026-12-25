@@ -17,7 +17,7 @@ test('placement toggle is conditional, labelled by state, and outside zoom contr
 	assert.match(left, /class:active=\{placements\.show\}/);
 	assert.match(left, /aria-pressed=\{placements\.show\}/);
 	assert.match(left, /aria-label=\{placements\.show \? t\(\)\.placementHide : t\(\)\.placementShow\}/);
-	assert.match(left, /text=\{blockedByGrab \?\? \(placements\.show \? t\(\)\.placementHide : t\(\)\.placementShow\)\}/);
+	assert.match(left, /text=\{placements\.show \? t\(\)\.placementHide : t\(\)\.placementShow\}/);
 	assert.match(left, /placements\.show = !placements\.show/);
 	assert.doesNotMatch(artwork.slice(artwork.indexOf('<div class="zoom-controls">'), artwork.indexOf('<style>')), /placement-toggle|canvas-placement-btn/);
 });

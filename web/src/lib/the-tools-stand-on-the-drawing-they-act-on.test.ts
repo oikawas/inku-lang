@@ -174,7 +174,7 @@ test('T-101: a work with no id can be marked with neither', () => {
 	const left = cornerRow('left');
 	const marks = left.split('canvas-star-btn')[1] ?? '';
 	assert.equal(
-		(marks.match(/disabled=\{!statusHistoryItem\?\.id \|\| !!grab\?\.open\}/g) ?? []).length,
+		(marks.match(/disabled=\{!statusHistoryItem\?\.id\}/g) ?? []).length,
 		2,
 		'one of the two marks can be pressed on a work that was never saved'
 	);

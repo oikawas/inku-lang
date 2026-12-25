@@ -25,8 +25,16 @@ test('Escape closes one thing at a time, and its question is not closed by the s
 test('while things are moved, nothing takes away or stands for the saved picture', () => {
 	assert.match(PANEL, /available=\{!interactionLocked && !generationLocked && !grab\.open\}/);
 	assert.match(PANEL, /onPointCanvas=\{grab\.open \? null : onPointCanvas\}/);
-	assert.match(PANEL, /clipboardBusy=\{clipboardBusy \|\| grab\.open\}/);
-	assert.match(PANEL, /cardExportBusy=\{cardExportBusy \|\| grab\.open\}/);
+	// What cannot be used meanwhile is not shown over the picture; what can be stays.
+	const [left, right] = ['canvas-corner-left', 'canvas-corner-right'].map((name) => {
+		const from = WORKSPACE.indexOf(`canvas-corner-controls ${name}`);
+		return WORKSPACE.slice(from, WORKSPACE.indexOf('\n				</div>', from));
+	});
+	const shown = (part: string) => part.replace(/\n\t{5}\{#if !moving\}[\s\S]*?\n\t{5}\{\/if\}/g, '');
+	for (const name of ['caption', 'star', 'revision', 'share', 'placement']) { assert.ok(left.includes(`canvas-${name}-btn`)); assert.ok(!shown(left).includes(`canvas-${name}-btn`), name); }
+	for (const name of ['replay', 'export', 'clipboard', 'presentation']) { assert.ok(right.includes(`canvas-${name}-btn`)); assert.ok(!shown(right).includes(`canvas-${name}-btn`), name); }
+	assert.ok(shown(left).includes('canvas-grab-btn'));
+	for (const kept of ['listenControl', 'canvas-hash-btn', 'canvas-provenance-btn', 'canvas-saijiki-btn']) assert.ok(shown(right).includes(kept), kept);
 	assert.match(PAGE, /const rangeEditingLocked = .*\|\| grab\.open\);/);
 	assert.match(PAGE, /<CompositionSection[\s\S]*?busy=\{grab\.open\}/);
 });

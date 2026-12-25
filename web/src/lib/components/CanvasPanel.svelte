@@ -545,6 +545,13 @@
 		grabBand?.focus();
 	}
 
+	// The controls that cannot be used meanwhile go; one that had the focus hands it to the band.
+	$effect.pre(() => {
+		if (!grab.open) return;
+		const focused = document.activeElement;
+		void tick().then(() => { if (focused && !focused.isConnected) grabBand?.focus(); });
+	});
+
 	/** Back to the saved picture, once the author let go of the moves. */
 	async function quitGrab(): Promise<void> {
 		if (grab.phase === 'saving' || grab.phase === 'saved' || !(await onLeaveGrab())) return;
@@ -965,7 +972,7 @@
 				{listenControl}
 				leadingCornerControls={modeControl}
 				topRightControls={workActions}
-				savedWorkExport={currentHistoryId && !statusHistoryItem?.trashed && !grab.open ? {
+				savedWorkExport={currentHistoryId && !statusHistoryItem?.trashed ? {
 					scope: { kind: 'current', works: [{
 						id: currentHistoryId,
 						at: statusHistoryItem?.at ?? result?.history_at ?? 0,
@@ -1009,7 +1016,7 @@
 				{generationInfoOpen}
 				bind:generationInfoToggleEl
 				{exportCardOnly}
-				cardExportBusy={cardExportBusy || grab.open}
+				{cardExportBusy}
 				{currentHistoryId}
 				{isJapanese}
 				onToggleInstructionCaption={toggleInstructionCaption}
@@ -1022,7 +1029,7 @@
 				onToggleGenerationInfo={toggleGenerationInfo}
 				{onToggleSaijiki}
 				onDownloadCard={downloadCardFromCanvas}
-				clipboardBusy={clipboardBusy || grab.open}
+				{clipboardBusy}
 				{clipboardMessage}
 				onCopyToClipboard={copyToClipboardFromCanvas}
 				onOpenPresentation={() => (presentationMode = true)}

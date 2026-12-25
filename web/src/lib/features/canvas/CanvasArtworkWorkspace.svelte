@@ -153,8 +153,8 @@
 	// The motif is authored in one square and placed with one uniform scale. This
 	// keeps circles and angles intact on every canvas proportion.
 	const placeholderTransform = $derived(placeholderMotifTransform(placeholderWidth, placeholderHeight));
-	/** Said by a button that is off only while things are moved. */
-	const blockedByGrab = $derived(grab?.open ? t().grabBlocksUse : null);
+	/** Things are moved: what cannot be used meanwhile is out of the picture's way, and comes back after. */
+	const moving = $derived(!!grab?.open);
 	const shareTarget = $derived(shareTargetOf(statusHistoryItem));
 	const activeZoom = $derived(zoomControls ?? viewport);
 	const fittingCaption = $derived(instructionCaptionVisible && canShowInstructionCaption && viewport.zoom === 1);
@@ -273,81 +273,83 @@
 				     toggle rather than in a bar of their own, because all three are
 				     about the drawing on screen and nothing else. -->
 				<div class="canvas-corner-controls canvas-corner-left" bind:clientHeight={leftControlsHeight} onpointerdown={(event) => event.stopPropagation()}>
-					<Tooltip placement="top-right" text={blockedByGrab ?? (!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide)}>
-						<button
-							type="button"
-							class="canvas-icon-btn canvas-caption-btn"
-							class:active={instructionCaptionVisible}
-							disabled={!canShowInstructionCaption || !!grab?.open}
-							aria-pressed={instructionCaptionVisible}
-							aria-label={!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide}
-							onclick={(event) => {
-								event.stopPropagation();
-								onToggleInstructionCaption();
-							}}
-						>
-							<InkuIcon name={instructionCaptionVisible && instructionCaptionVertical ? 'btn-caption-vertical' : 'btn-caption-horizontal'} />
-						</button>
-					</Tooltip>
-					<Tooltip placement="top-right" text={blockedByGrab ?? (statusHistoryItem?.starred ? t().starOn : t().starOff)}>
-						<button
-							type="button"
-							class="canvas-icon-btn canvas-star-btn"
-							class:marked={!!statusHistoryItem?.starred}
-							disabled={!statusHistoryItem?.id || !!grab?.open}
-							aria-pressed={!!statusHistoryItem?.starred}
-							aria-label={statusHistoryItem?.starred ? t().starOn : t().starOff}
-							onclick={(event) => {
-								event.stopPropagation();
-								onToggleStar(statusHistoryItem, event);
-							}}
-						><InkuIcon name={statusHistoryItem?.starred ? 'btn-star-filled' : 'btn-star'} /></button>
-					</Tooltip>
-					<Tooltip placement="top-right" text={blockedByGrab ?? (statusHistoryItem?.for_revision ? t().forRevisionOn : t().forRevisionOff)}>
-						<button
-							type="button"
-							class="canvas-icon-btn canvas-revision-btn"
-							class:marked={!!statusHistoryItem?.for_revision}
-							disabled={!statusHistoryItem?.id || !!grab?.open}
-							aria-pressed={!!statusHistoryItem?.for_revision}
-							aria-label={statusHistoryItem?.for_revision ? t().forRevisionOn : t().forRevisionOff}
-							onclick={(event) => {
-								event.stopPropagation();
-								onToggleForRevision(statusHistoryItem, event);
-							}}
-						><InkuIcon name={statusHistoryItem?.for_revision ? 'btn-flag-filled' : 'btn-flag'} /></button>
-					</Tooltip>
-					{#if !singleUserMode && shareTarget.supported && onToggleForShare}
-						<Tooltip placement="top-right" text={blockedByGrab ?? (shareTarget.marked ? t().shareTargetOn : t().shareTargetOff)}>
+					{#if !moving}
+						<Tooltip placement="top-right" text={!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide}>
 							<button
 								type="button"
-								class="canvas-icon-btn canvas-share-btn"
-								class:marked={shareTarget.marked}
-								disabled={!shareTarget.pressable || !!grab?.open}
-								aria-pressed={shareTarget.marked}
-								aria-label={shareTarget.marked ? t().shareTargetOn : t().shareTargetOff}
+								class="canvas-icon-btn canvas-caption-btn"
+								class:active={instructionCaptionVisible}
+								disabled={!canShowInstructionCaption}
+								aria-pressed={instructionCaptionVisible}
+								aria-label={!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide}
 								onclick={(event) => {
 									event.stopPropagation();
-									onToggleForShare?.(statusHistoryItem, event);
+									onToggleInstructionCaption();
 								}}
 							>
-								<svg viewBox="0 0 24 24" aria-hidden="true">
-									<circle cx="17.5" cy="6" r="2.6" />
-									<circle cx="6.5" cy="12" r="2.6" />
-									<circle cx="17.5" cy="18" r="2.6" />
-									<path d="M9 10.7 15 7.3M9 13.3l6 3.4" />
-								</svg>
+								<InkuIcon name={instructionCaptionVisible && instructionCaptionVertical ? 'btn-caption-vertical' : 'btn-caption-horizontal'} />
 							</button>
 						</Tooltip>
-					{/if}
-					{#if placements && placements.rows.some(p => placementWord(p) || p.overlay?.shape === 'turn')}
-						<Tooltip placement="top-right" text={blockedByGrab ?? (placements.show ? t().placementHide : t().placementShow)}>
-							<button type="button" class="canvas-icon-btn canvas-placement-btn" class:active={placements.show}
-								disabled={!!grab?.open} aria-pressed={placements.show} aria-label={placements.show ? t().placementHide : t().placementShow}
-								onclick={(event) => { event.stopPropagation(); if (placements) placements.show = !placements.show; }}>
-								<InkuIcon name="btn-placement" />
-							</button>
+						<Tooltip placement="top-right" text={statusHistoryItem?.starred ? t().starOn : t().starOff}>
+							<button
+								type="button"
+								class="canvas-icon-btn canvas-star-btn"
+								class:marked={!!statusHistoryItem?.starred}
+								disabled={!statusHistoryItem?.id}
+								aria-pressed={!!statusHistoryItem?.starred}
+								aria-label={statusHistoryItem?.starred ? t().starOn : t().starOff}
+								onclick={(event) => {
+									event.stopPropagation();
+									onToggleStar(statusHistoryItem, event);
+								}}
+							><InkuIcon name={statusHistoryItem?.starred ? 'btn-star-filled' : 'btn-star'} /></button>
 						</Tooltip>
+						<Tooltip placement="top-right" text={statusHistoryItem?.for_revision ? t().forRevisionOn : t().forRevisionOff}>
+							<button
+								type="button"
+								class="canvas-icon-btn canvas-revision-btn"
+								class:marked={!!statusHistoryItem?.for_revision}
+								disabled={!statusHistoryItem?.id}
+								aria-pressed={!!statusHistoryItem?.for_revision}
+								aria-label={statusHistoryItem?.for_revision ? t().forRevisionOn : t().forRevisionOff}
+								onclick={(event) => {
+									event.stopPropagation();
+									onToggleForRevision(statusHistoryItem, event);
+								}}
+							><InkuIcon name={statusHistoryItem?.for_revision ? 'btn-flag-filled' : 'btn-flag'} /></button>
+						</Tooltip>
+						{#if !singleUserMode && shareTarget.supported && onToggleForShare}
+							<Tooltip placement="top-right" text={shareTarget.marked ? t().shareTargetOn : t().shareTargetOff}>
+								<button
+									type="button"
+									class="canvas-icon-btn canvas-share-btn"
+									class:marked={shareTarget.marked}
+									disabled={!shareTarget.pressable}
+									aria-pressed={shareTarget.marked}
+									aria-label={shareTarget.marked ? t().shareTargetOn : t().shareTargetOff}
+									onclick={(event) => {
+										event.stopPropagation();
+										onToggleForShare?.(statusHistoryItem, event);
+									}}
+								>
+									<svg viewBox="0 0 24 24" aria-hidden="true">
+										<circle cx="17.5" cy="6" r="2.6" />
+										<circle cx="6.5" cy="12" r="2.6" />
+										<circle cx="17.5" cy="18" r="2.6" />
+										<path d="M9 10.7 15 7.3M9 13.3l6 3.4" />
+									</svg>
+								</button>
+							</Tooltip>
+						{/if}
+						{#if placements && placements.rows.some(p => placementWord(p) || p.overlay?.shape === 'turn')}
+							<Tooltip placement="top-right" text={placements.show ? t().placementHide : t().placementShow}>
+								<button type="button" class="canvas-icon-btn canvas-placement-btn" class:active={placements.show}
+									aria-pressed={placements.show} aria-label={placements.show ? t().placementHide : t().placementShow}
+									onclick={(event) => { event.stopPropagation(); if (placements) placements.show = !placements.show; }}>
+									<InkuIcon name="btn-placement" />
+								</button>
+							</Tooltip>
+						{/if}
 					{/if}
 					{#if grab}
 						<Tooltip placement="top-right" text={grab.blockedReason ?? t().grabMoveThing}>
@@ -363,7 +365,7 @@
 				     than below the picture because every one of these acts on the
 				     work being looked at; the fullscreen button stays last, at the
 				     corner, so it keeps the position it has always had. -->
-				<div class="canvas-corner-controls canvas-corner-right" bind:clientHeight={rightControlsHeight} onpointerdown={(event) => event.stopPropagation()}>
+				<div class="canvas-corner-controls canvas-corner-right" class:moving bind:clientHeight={rightControlsHeight} onpointerdown={(event) => event.stopPropagation()}>
 					{@render listenControl?.()}
 					{@render leadingCornerControls?.()}
 					{#if copyableWorkId}
@@ -377,20 +379,22 @@
 							>#</button>
 						</Tooltip>
 					{/if}
-					<Tooltip placement="top-left" text={blockedByGrab ?? t().historyReplayTitle}>
-						<button
-							type="button"
-							class="canvas-icon-btn canvas-replay-btn"
-							disabled={replayDisabled}
-							aria-label={t().historyReplay}
-							onclick={onReplayCurrent}
-						>
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M20 12a8 8 0 1 1-2.6-5.9" />
-								<path d="M20 4v4h-4" />
-							</svg>
-						</button>
-					</Tooltip>
+					{#if !moving}
+						<Tooltip placement="top-left" text={t().historyReplayTitle}>
+							<button
+								type="button"
+								class="canvas-icon-btn canvas-replay-btn"
+								disabled={replayDisabled}
+								aria-label={t().historyReplay}
+								onclick={onReplayCurrent}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<path d="M20 12a8 8 0 1 1-2.6-5.9" />
+									<path d="M20 4v4h-4" />
+								</svg>
+							</button>
+						</Tooltip>
+					{/if}
 					<Tooltip placement="top-left" text={isJapanese ? '選択中作品の生成情報を表示' : 'Show the provenance, prompts, and JSON of the chosen work'}>
 						<button
 							bind:this={generationInfoToggleEl}
@@ -422,80 +426,82 @@
 							</svg>
 						</button>
 					</Tooltip>
-					<!-- One door for the three ways a work leaves: SVG, PNG, and the
-					     share card. They were three buttons side by side, which said
-					     three things where the reader wanted one. -->
-					<div class="canvas-export">
-						{#if exportCardOnly}
-							<!-- A simple UI keeps one way out, the share card (ruled
-							     2026-08-16): the button calls it, and opens no menu. -->
-							<Tooltip placement="top-left" text={blockedByGrab ?? t().historyCardExport}>
-								<button
-									type="button"
-									class="canvas-icon-btn canvas-export-btn"
-									disabled={!currentHistoryId || cardExportBusy}
-									aria-label={t().historyCardExport}
-									onclick={(e) => { e.stopPropagation(); onDownloadCard(); }}
-								>
-									<svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true">
-										<path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18h14" />
-									</svg>
-								</button>
-							</Tooltip>
-						{:else if savedWorkExport}
-							<!-- The one export menu. A picture that is not saved has none:
-							     it is saved first, then exported from here. -->
-							<SavedWorkExportMenu {...savedWorkExport} variant="canvas" />
-						{:else}
-							<!-- With nothing drawn there is nothing to save first. -->
-							<Tooltip placement="top-left" text={blockedByGrab ?? (result ? t().exportSaveFirst : t().exportLabel)}>
-								<button type="button" class="canvas-icon-btn canvas-export-btn" disabled aria-label={t().exportLabel}>
-									<svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true">
-										<path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18h14" />
-									</svg>
-								</button>
-							</Tooltip>
-						{/if}
-					</div>
-					<Tooltip placement="top-left" text={blockedByGrab ?? (clipboardMessage ?? t().canvasCopyToClipboard)} wide={!!clipboardMessage}>
-						<button
-							type="button"
-							class="canvas-icon-btn canvas-clipboard-btn"
-							disabled={!result || clipboardBusy}
-							aria-label={t().canvasCopyToClipboard}
-							onclick={(e) => { e.stopPropagation(); void onCopyToClipboard(); }}
-						>
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<rect x="8" y="3" width="8" height="4" rx="1" />
-								<path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2" />
-							</svg>
-						</button>
-					</Tooltip>
-					<Tooltip placement="top-left" text={blockedByGrab ?? t().tooltipCanvasPresentation}>
-						<button
-							type="button"
-							class="canvas-icon-btn canvas-presentation-btn"
-							disabled={!result || !!grab?.open}
-							aria-label={t().canvasPresentationOpen}
-							onclick={(event) => {
-								event.stopPropagation();
-								onOpenPresentation();
-							}}
-						>
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M8.5 4.5h-4v4M15.5 4.5h4v4M8.5 19.5h-4v-4M15.5 19.5h4v-4" />
-								<path d="M8 8 4.5 4.5M16 8l3.5-3.5M8 16l-3.5 3.5M16 16l3.5 3.5" />
-							</svg>
-						</button>
-					</Tooltip>
+					{#if !moving}
+						<!-- One door for the three ways a work leaves: SVG, PNG, and the
+						     share card. They were three buttons side by side, which said
+						     three things where the reader wanted one. -->
+						<div class="canvas-export">
+							{#if exportCardOnly}
+								<!-- A simple UI keeps one way out, the share card (ruled
+								     2026-08-16): the button calls it, and opens no menu. -->
+								<Tooltip placement="top-left" text={t().historyCardExport}>
+									<button
+										type="button"
+										class="canvas-icon-btn canvas-export-btn"
+										disabled={!currentHistoryId || cardExportBusy}
+										aria-label={t().historyCardExport}
+										onclick={(e) => { e.stopPropagation(); onDownloadCard(); }}
+									>
+										<svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true">
+											<path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18h14" />
+										</svg>
+									</button>
+								</Tooltip>
+							{:else if savedWorkExport}
+								<!-- The one export menu. A picture that is not saved has none:
+								     it is saved first, then exported from here. -->
+								<SavedWorkExportMenu {...savedWorkExport} variant="canvas" />
+							{:else}
+								<!-- With nothing drawn there is nothing to save first. -->
+								<Tooltip placement="top-left" text={result ? t().exportSaveFirst : t().exportLabel}>
+									<button type="button" class="canvas-icon-btn canvas-export-btn" disabled aria-label={t().exportLabel}>
+										<svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true">
+											<path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18h14" />
+										</svg>
+									</button>
+								</Tooltip>
+							{/if}
+						</div>
+						<Tooltip placement="top-left" text={clipboardMessage ?? t().canvasCopyToClipboard} wide={!!clipboardMessage}>
+							<button
+								type="button"
+								class="canvas-icon-btn canvas-clipboard-btn"
+								disabled={!result || clipboardBusy}
+								aria-label={t().canvasCopyToClipboard}
+								onclick={(e) => { e.stopPropagation(); void onCopyToClipboard(); }}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<rect x="8" y="3" width="8" height="4" rx="1" />
+									<path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2" />
+								</svg>
+							</button>
+						</Tooltip>
+						<Tooltip placement="top-left" text={t().tooltipCanvasPresentation}>
+							<button
+								type="button"
+								class="canvas-icon-btn canvas-presentation-btn"
+								disabled={!result}
+								aria-label={t().canvasPresentationOpen}
+								onclick={(event) => {
+									event.stopPropagation();
+									onOpenPresentation();
+								}}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<path d="M8.5 4.5h-4v4M15.5 4.5h4v4M8.5 19.5h-4v-4M15.5 19.5h4v-4" />
+									<path d="M8 8 4.5 4.5M16 8l3.5-3.5M8 16l-3.5 3.5M16 16l3.5 3.5" />
+								</svg>
+							</button>
+						</Tooltip>
+					{/if}
 				</div>
-				{#if instructionCaptionVisible && canShowInstructionCaption && !grab?.open}
+				{#if instructionCaptionVisible && canShowInstructionCaption && !moving}
 					<div class="instruction-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionVertical && instructionCaptionPosition === 'right'} style:--caption-bottom="{captionBottom}px" aria-live="polite"
 						style:translate={instructionCaptionVertical ? `${fitOffset.captionShift}px` : undefined}
 						use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: onCaptionMeasure, bottom: captionBottom }}><CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} highlight={captionHighlight} /></div>
 				{/if}
 </div>
-			<div class="zoom-controls">
+			<div class="zoom-controls" class:moving>
 				<Tooltip text={t().tooltipCanvasZoomOut}>
 					<button aria-label={t().tooltipCanvasZoomOut} onclick={() => activeZoom.setZoom(activeZoom.zoom - 0.25)}>−</button>
 				</Tooltip>
@@ -721,6 +727,14 @@
 		min-width: 38px;
 		text-align: center;
 		user-select: none;
+	}
+	/* While things are moved, the few controls left go under the picture, or beside it, not over it. */
+	@container canvas-area (max-width: 600px) {
+		.zoom-controls.moving { left: 62px; transform: none; }
+		.canvas-corner-right.moving { max-width: calc(100% - 226px); }
+	}
+	@container canvas-area (max-width: 435px) {
+		.canvas-corner-right.moving { max-width: 34px; }
 	}
 	.zoom-reset { border-left: 1px solid var(--border) !important; font-size: var(--ui-font-size-11) !important; color: var(--floating-control-muted) !important; }
 	.download-icon {

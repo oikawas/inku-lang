@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from inku_server.persistence.description_lock import locked_history_ids, node_is_locked
+from inku_server.persistence.description_lock import keep_holds_below, locked_history_ids, node_is_locked
 from inku_server.persistence.schema import (
     HistoryRow,
     LineageEdgeRow,
@@ -110,3 +110,46 @@ def test_transferred_expanded_text_does_not_reclassify_a_historical_replay():
 
     assert locked_history_ids(session, ["transferred", "known-reread"]) == {"transferred"}
     assert session.query(HistoryRow).filter_by(id="transferred").one().ddl == "Scene: Sun"
+
+
+def test_what_a_deleted_work_held_stays_held_and_what_it_did_not_stays_free():
+    def delete(*names):
+        keep = keep_holds_below(session, [f"n-{name}" for name in names])
+        for name in names:
+            session.get(LineageNodeRow, f"n-{name}").history_id = None
+            session.query(PipelineHistoryLinkRow).filter_by(history_id=name).delete()
+        keep()
+        session.commit()
+
+    def edge(name):
+        return session.get(LineageEdgeRow, f"e-{name}").metadata_json
+
+    session = _session()
+    _work(session, "held", authority="ddl_authoritative", ddl="Scene: Moon")
+    _work(session, "colored", "held", "color_arrangement_change")
+    _work(session, "touched", "colored", "touch_change")
+    _work(session, "touched-again", "touched", "touch_change")
+    _work(session, "redrawn", "held", "replay", ddl="Scene: Moon")
+    _work(session, "edited", "held", "ddl_edit")
+    # Not held: another reading of the words, and what keeps its DDL.
+    _work(session, "read", "held", "replay", authority="ddl_authoritative", ddl="Scene: Sun")
+    _work(session, "read-colored", "read", "catalog_change")
+    session.commit()
+    left = ["colored", "touched", "touched-again", "redrawn", "edited", "read", "read-colored"]
+    before = {"colored", "touched", "touched-again", "redrawn", "edited"}
+    assert locked_history_ids(session, left) == before
+
+    delete("colored")
+    assert locked_history_ids(session, left) - {"colored"} == before - {"colored"} and edge("touched") == "{}"
+    delete("held")
+    # The nearest work left keeps it, also below one deleted earlier; the rest reads on from there.
+    assert locked_history_ids(session, left) == before - {"colored"}
+    assert edge("touched") == edge("redrawn") == '{"description_locked":true}'
+    assert edge("read") == '{"description_locked":false}'
+    assert {edge(name) for name in ("colored", "touched-again", "edited", "read-colored")} == {"{}"}
+    delete("read", "touched")
+    assert locked_history_ids(session, left) == {"touched-again", "redrawn", "edited"}
+    # The mark is read only while the parent is deleted.
+    session.get(LineageNodeRow, "n-held").history_id = "held"
+    session.commit()
+    assert locked_history_ids(session, ["redrawn"]) == set()

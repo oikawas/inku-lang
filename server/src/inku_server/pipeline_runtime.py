@@ -87,6 +87,12 @@ def stop_login(login: str) -> None:
         service.stop_login(login)
 
 
+def variation_in_use(owner: str, variation_id: str) -> bool:
+    """Whether a run needs the variation now; no service means no run."""
+    service = _service
+    return service is not None and service.variation_in_use(owner, variation_id)
+
+
 def shutdown() -> None:
     global _service
     with _lock:

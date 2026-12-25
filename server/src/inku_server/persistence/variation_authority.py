@@ -939,12 +939,15 @@ class VariationAuthorityStore:
         }
 
     def read_legacy_history(
-        self, owner_id: str, history_id: str
+        self, owner_id: str, history_id: str, *, include_svg: bool = True
     ) -> LegacyHistoryRecord | None:
-        """Read an owned, non-trashed legacy work without classifying its origin."""
+        """Read an owned, non-trashed legacy work without classifying its origin.
+
+        Without `include_svg` its picture, which can be megabytes, is not read and `svg` is empty."""
+        columns = [column for column in HistoryRow.__table__.columns if include_svg or column.name != "svg"]
         with self.engine.connect() as connection:
             row = connection.execute(
-                select(HistoryRow.__table__).where(
+                select(*columns).where(
                     and_(
                         HistoryRow.user_id == owner_id,
                         HistoryRow.id == history_id,
@@ -1015,7 +1018,7 @@ class VariationAuthorityStore:
             description=str(row["input"] or ""),
             source=row["ddl"],
             score_json=str(row["score"] or "{}"),
-            svg=str(row["svg"] or ""),
+            svg=str(row["svg"] or "") if include_svg else "",
             authority="legacy_unknown",
             metadata=metadata,
         )
@@ -1247,10 +1250,10 @@ class VariationAuthorityStore:
         }
 
     def read_linked_history(
-        self, owner_id: str, history_id: str
+        self, owner_id: str, history_id: str, *, include_svg: bool = True
     ) -> LinkedHistoryForkRecord | None:
         """Read one exact managed-history fork without consulting latest state."""
-        history = self.read_legacy_history(owner_id, history_id)
+        history = self.read_legacy_history(owner_id, history_id, include_svg=include_svg)
         if history is None:
             return None
         with self.engine.connect() as connection:
@@ -1783,7 +1786,8 @@ class VariationAuthorityStore:
         return _committed_result(commit)
 
 
-def drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, str]]) -> int:
+def drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, str]],
+                                      in_use: Callable[[str, str], bool] = lambda _owner, _variation: False) -> int:
     """Delete the drafts that permanently deleted works were the last trace of.
 
     `saved_from` is the (owner, variation, revision) each deleted work was
@@ -1791,35 +1795,38 @@ def drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, 
     only when nothing else can still reach or need it:
 
     - no remaining work was saved from it (one draft can underlie several works),
+    - no run that is going on uses it (`in_use`),
     - no other draft was forked from it (the fork names it as its parent), and
     - its current revision is the one the deleted works were saved at. A draft
       that moved on after the save holds writing no deleted work captured --
       the page may still be authoring it -- and stays.
 
     Its commit acknowledgments, resumable executions and their captured
-    provider I/O go with it. Runs inside the deletion's transaction.
+    provider I/O go with it. When only a fork keeps it they go now, and the row
+    follows once its last fork has gone: every draft that goes frees the one it
+    was forked from. That one is a deleted work's when nothing is left to resume
+    it; one that still has an execution was never saved, and the page may be
+    writing it. Runs inside the deletion's transaction.
     """
     saved_at: dict[tuple[str, str], int] = {}
     for owner_id, variation_id, revision in saved_from:
         key = (owner_id, variation_id)
         saved_at[key] = max(saved_at.get(key, -1), int(revision))
     dropped = 0
-    for (owner_id, variation_id), revision in saved_at.items():
+    waiting = list(saved_at)
+    while waiting:
+        owner_id, variation_id = key = waiting.pop()
         mine = {"owner_id": owner_id, "variation_id": variation_id}
-        if session.query(PipelineHistoryLinkRow.history_id).filter_by(**mine).first() is not None:
-            continue
-        forked = session.query(VariationAuthorityRow.variation_id).filter_by(
-            owner_id=owner_id, parent_variation_id=variation_id
-        ).first()
-        if forked is not None:
-            continue
-        draft = session.get(VariationAuthorityRow, (owner_id, variation_id))
-        if draft is None or int(draft.revision) != revision:
+        draft = session.get(VariationAuthorityRow, key)
+        if (draft is None or in_use(owner_id, variation_id)
+                or session.query(PipelineHistoryLinkRow.history_id).filter_by(**mine).first() is not None):
             continue
         executions = [
             execution_id
             for (execution_id,) in session.query(PipelineCandidateExecutionRow.execution_id).filter_by(**mine)
         ]
+        if int(draft.revision) != saved_at[key] if key in saved_at else executions:
+            continue
         if executions:
             session.query(ProviderObservationRow).filter(
                 ProviderObservationRow.owner_id == owner_id,
@@ -1827,6 +1834,14 @@ def drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, 
             ).delete(synchronize_session=False)
             session.query(PipelineCandidateExecutionRow).filter_by(**mine).delete(synchronize_session=False)
         session.query(VariationAuthorityActionRow).filter_by(**mine).delete(synchronize_session=False)
+        forked = session.query(VariationAuthorityRow.variation_id).filter_by(
+            owner_id=owner_id, parent_variation_id=variation_id
+        ).first()
+        if forked is not None:
+            continue
+        if draft.parent_variation_id:
+            waiting.append((owner_id, draft.parent_variation_id))
         session.delete(draft)
+        session.flush()
         dropped += 1
     return dropped

@@ -2080,6 +2080,13 @@ def get_items(user_id: str, ids: list[str]) -> list[dict]:
     ).get_items(user_id, ids)
 
 
+def get_items_without_svg(user_id: str, ids: list[str]) -> list[dict]:
+    """`get_items` for a caller that needs no picture: `svg` is empty and is not read."""
+    return _history.HistoryItemReader(
+        SessionLocal, _actor_of, _rows_to_dicts_with_lineage,
+    ).get_items(user_id, ids, include_svg=False)
+
+
 def readable_history_render_hash(user_id: str, item_id: str) -> str | None:
     return _history.HistoryItemReader(
         SessionLocal, _actor_of, _rows_to_dicts_with_lineage,
@@ -2142,11 +2149,20 @@ def delete_items(user_id: str, ids: list[str], *, require_trashed: bool = False)
         _delete_acl_for_histories,
         _drop_thumbnails_of_deleted_works,
         _drop_drafts_left_by_deleted_works,
+        _keep_holds_below_deleted_works,
     ).delete_items(user_id, ids, require_trashed=require_trashed)
 
 
+def _keep_holds_below_deleted_works(session, node_ids: list[str]):
+    from .persistence.description_lock import keep_holds_below
+
+    return keep_holds_below(session, node_ids)
+
+
 def _drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, str]]) -> int:
-    return _variation_authority.drop_drafts_left_by_deleted_works(session, saved_from)
+    from .pipeline_runtime import variation_in_use
+
+    return _variation_authority.drop_drafts_left_by_deleted_works(session, saved_from, variation_in_use)
 
 
 def delete_all_trashed_items(user_id: str) -> int:

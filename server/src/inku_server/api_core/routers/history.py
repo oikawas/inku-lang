@@ -1060,7 +1060,7 @@ def _composition_records(actor: dict, item: dict) -> tuple[dict | None, dict | N
         # ancestor's (step 1d): that ancestor's things, and its line owners,
         # which the core reads only for an untitled DDL with exactly as many
         # lines as the ancestor's; another DDL is left untitled, as before.
-        ancestors = _db.get_items(actor["id"], [inherited["history_id"]])
+        ancestors = _db.get_items_without_svg(actor["id"], [inherited["history_id"]])
         composition = composition_of(ancestors[0]) if ancestors else None
         description = ancestors[0].get("description_ddl") if ancestors else None
         record = description.get("composition") if isinstance(description, dict) else None
@@ -1103,7 +1103,7 @@ def api_history_chunk_place(
     return ChunkPlaceResponse(ddl=ddl, place=ChunkPlaced.model_validate(place))
 
 
-GRAB_MOVES_MAX = 64
+GRAB_MOVES_MAX = 32
 _GrabLines = Annotated[list[Annotated[int, Field(ge=0, le=100_000)]], Field(min_length=1, max_length=1000)]
 # A canvas fraction; the core stops a thing at the canvas edge.
 _GrabAmount = Annotated[float, Field(ge=-4, le=4, allow_inf_nan=False)]
@@ -1147,7 +1147,7 @@ class GrabBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     moves: list[GrabMove | GrabPlaceMove] = Field(
         default_factory=list, max_length=GRAB_MOVES_MAX,
-        description="The moves in the order they were made, made again from the saved work; up to 64. Only the last may "
+        description="The moves in the order they were made, made again from the saved work; up to 32. Only the last may "
                     "name a place instead of an amount. Empty by default: the saved picture.",
     )
     point: tuple[Annotated[float, Field(ge=-1, le=2, allow_inf_nan=False)],
@@ -1165,7 +1165,7 @@ class GrabSaveBody(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     moves: list[GrabMove] = Field(min_length=1, max_length=GRAB_MOVES_MAX,
-                                  description="The moves in the order they were made, as /grab answered them; 1 to 64.")
+                                  description="The moves in the order they were made, as /grab answered them; 1 to 32.")
 
 
 class GrabPiece(BaseModel):
@@ -1217,8 +1217,14 @@ _GRAB_REFUSALS: dict[int | str, dict] = {
 }
 
 
-def _grab_work(actor: dict, item_id: str) -> tuple[dict, Any, Any]:
-    """The caller's own work with what the core reads beside it: `(work, facts, linked)`.
+_GRAB_DRAWN_WITH = ("draw_route", "sketch_requested", "composition_requested", "kotei_requested")
+
+
+def _grab_work(actor: dict, item_id: str) -> tuple[dict, Any, Any, dict]:
+    """The caller's own work with what the core reads beside it: `(work, facts, linked, drawn_with)`.
+
+    The work's SVG is not read. `drawn_with` is the drawing settings a listed
+    work tells only inside its draw_options.
 
     A reader of someone else's work -- an administrator, a leader, a guest --
     cannot move its things: the child would be theirs, made of a saved context
@@ -1230,12 +1236,13 @@ def _grab_work(actor: dict, item_id: str) -> tuple[dict, Any, Any]:
     from ...work_grab import GrabFacts, GrabRefused
 
     with _db.SessionLocal() as session:
-        row = session.query(HistoryRow.user_id, HistoryRow.trashed).filter(HistoryRow.id == item_id).first()
+        row = session.query(HistoryRow.user_id, HistoryRow.trashed, *(
+            getattr(HistoryRow, name) for name in _GRAB_DRAWN_WITH)).filter(HistoryRow.id == item_id).first()
     if row is None or row.user_id != actor["id"]:
         raise HTTPException(status_code=404, detail="history item not found")
     if row.trashed:
         raise GrabRefused("trashed", "the work is in the trash")
-    items = _db.get_items(actor["id"], [item_id])
+    items = _db.get_items_without_svg(actor["id"], [item_id])
     if not items:
         raise HTTPException(status_code=404, detail="history item not found")
     item = items[0]
@@ -1247,14 +1254,23 @@ def _grab_work(actor: dict, item_id: str) -> tuple[dict, Any, Any]:
         raise GrabRefused("no_seed", "the work has no recorded render seed")
     service = get_service()
     try:
-        linked = service.store.read_linked_history(actor["id"], item_id)
+        linked = service.store.read_linked_history(actor["id"], item_id, include_svg=False)
     except VariationAuthorityAdapterError as error:
         raise GrabRefused("linked_history_context_unavailable") from error
     config = linked.saved_config if linked is not None else service.retouch_config(actor["id"], item_id, item["ddl"])
     if config is None:
         raise GrabRefused("binding_unavailable")
     _, inherited_record = _composition_records(actor, item)
-    return item, GrabFacts(config, _own_composition_record(item), inherited_record, item.get("derivation_kind")), linked
+    facts = GrabFacts(config, _own_composition_record(item), inherited_record, item.get("derivation_kind"))
+    return item, facts, linked, {name: getattr(row, name) for name in _GRAB_DRAWN_WITH}
+
+
+def _grab_render_input(actor: dict, item: dict, linked, request: dict):
+    """What the moved picture is drawn from."""
+    from ...pipeline_runtime import get_service
+
+    return get_service().saved_render_input_for(
+        actor["id"], request, item, item["render_seed"], lambda: linked.usable_context_bytes)
 
 
 @router.post(
@@ -1283,39 +1299,41 @@ def api_history_grab(
         raise HTTPException(status_code=422, detail="only the last move may name a place")
     service = get_service()
     try:
-        item, facts, linked = _grab_work(actor, item_id)
+        item, facts, linked, _ = _grab_work(actor, item_id)
         scene = moved_scene(facts, item["ddl"], item["score"], [move.model_dump() for move in body.moves])
         request = render_request(item, scene.score)
-        try:
-            render = service.saved_render_input_for(
-                actor["id"], request, item, item["render_seed"], lambda: linked.usable_context_bytes).payload
-        except CandidateHostError as error:
-            raise GrabRefused(str(error)) from error
-        found = grab_map(scene, render, body.point, body.reach)
+        built = _grab_render_input(actor, item, linked, request)
+        found = grab_map(scene, built.payload, body.point, body.reach)
         layers = svg = None
         if isinstance(body.draw, GrabLayersRequest):
             held = sorted(set(body.draw.layers))
             if held[-1] >= len(scene.score["instructions"]):
                 raise GrabRefused("invalid_layers", "the Score has no such instruction")
-            layers = service.saved_layers_for(actor["id"], render, held)
+            layers = service.saved_layers_for(actor["id"], built.payload, held)
         elif body.draw == "whole":
-            svg = service.replay_for(actor["id"], request, item)["svg"]
+            svg = service.replay_for(actor["id"], request, item, built)["svg"]
     except GrabRefused as error:
         raise HTTPException(status_code=422, detail=error.detail) from error
+    except CandidateHostError as error:
+        raise HTTPException(status_code=422, detail=GrabRefused(str(error)).detail) from error
     return GrabResponse(moves=scene.moves, units=found["units"], picked=found["picked"], layers=layers, svg=svg)
 
 
 def _grab_saved_before(actor: dict, idempotency_key: str, item: dict, scene) -> HistoryItem | None:
     """The work an earlier save with this key made, or None. Another save's key is refused."""
     from ...persistence.schema import HistoryRow
+    from ...work_grab import GrabRefused
 
     with _db.SessionLocal() as session:
-        saved_id = session.query(HistoryRow.id).filter(
+        row = session.query(HistoryRow.id, HistoryRow.trashed).filter(
             HistoryRow.user_id == actor["id"], HistoryRow.idempotency_key == idempotency_key,
-        ).scalar()
-    if saved_id is None:
+        ).first()
+    if row is None:
         return None
-    saved = next(iter(_db.get_items(actor["id"], [saved_id])), {})
+    if row.trashed:
+        raise HTTPException(status_code=422, detail=GrabRefused(
+            "saved_trashed", "the work this key saved is in the trash").detail)
+    saved = next(iter(_db.get_items(actor["id"], [row.id])), {})
     if (saved.get("lineage_parent_node_id") != item.get("lineage_node_id") or saved.get("derivation_kind") != "layout_change"
             or (saved.get("derivation_metadata") or {}).get("moves") != scene.records or saved.get("ddl") != scene.ddl):
         raise HTTPException(status_code=409, detail=coded_detail(
@@ -1344,17 +1362,19 @@ def api_history_grab_save(
     The picture is drawn on the server from the saved work and the moves; the original does not change. The
     child is a `layout_change` whose derivation_metadata keeps the moves, and its instructions hold it
     (description_locked). No model is asked and the drawing is not counted. The row, its lineage and its saved
-    conditions are written in one transaction. Refused as /grab is, and with 422 `grab_refused` (unchanged)
-    when the moves come back to the saved picture.
+    conditions are written in one transaction. Refused as /grab is, and with 422 `grab_refused` also when the
+    moves come back to the saved picture (unchanged) and when the work this key saved is in the trash
+    (saved_trashed). Returns 404 also when the work was permanently deleted while the picture was drawn.
     """
     from ...persistence.variation_authority import VariationAuthorityAdapterError, VariationAuthorityStore
     from ...pipeline_api import laws_records_of
+    from ...pipeline_candidate import CandidateHostError
     from ...pipeline_runtime import get_service
     from ...work_grab import GrabRefused, child_authoring, moved_scene, render_request, write_child_authoring
 
     started = time.monotonic()
     try:
-        item, facts, linked = _grab_work(actor, item_id)
+        item, facts, linked, drawn_with = _grab_work(actor, item_id)
         scene = moved_scene(facts, item["ddl"], item["score"], [move.model_dump() for move in body.moves])
         if scene.score == item["score"]:
             raise GrabRefused("unchanged", "nothing moved")
@@ -1363,7 +1383,11 @@ def api_history_grab_save(
     saved = _grab_saved_before(actor, idempotency_key, item, scene)
     if saved is not None:
         return saved
-    replayed = get_service().replay_for(actor["id"], render_request(item, scene.score), item)
+    request = render_request(item, scene.score)
+    try:
+        replayed = get_service().replay_for(actor["id"], request, item, _grab_render_input(actor, item, linked, request))
+    except CandidateHostError as error:
+        raise HTTPException(status_code=422, detail=GrabRefused(str(error)).detail) from error
     store = VariationAuthorityStore(_db.engine)
     metadata: dict[str, object] = {"moves": scene.records}
     authoring = None
@@ -1379,12 +1403,6 @@ def api_history_grab_save(
         # A work drawn from its parent without a run has no saved context: its
         # child keeps the laws records on its edge, as any layout change does.
         metadata.update(laws_records_of(store, actor["id"], item_id))
-    with _db.SessionLocal() as session:
-        # The listing answers these only inside draw_options.
-        from ...persistence.schema import HistoryRow
-        columns = ("draw_route", "sketch_requested", "composition_requested", "kotei_requested")
-        drawn_with = dict(zip(columns, session.query(
-            *(getattr(HistoryRow, name) for name in columns)).filter(HistoryRow.id == item_id).one()))
 
     def persist(row: dict) -> dict:
         with _db.SessionLocal.begin() as session:

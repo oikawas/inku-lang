@@ -368,7 +368,7 @@ class PipelineService:
         provider_with_context: Callable[[str, dict], Callable[[dict], dict]] | None = None,
         render_with_context: Callable[[dict, dict, dict], dict] | None = None,
         project_result: Callable[[str, dict, dict, dict], dict] | None = None,
-        replay_for: Callable[[str, dict, dict | None], dict] | None = None,
+        replay_for: Callable[..., dict] | None = None,
         onpu_for: Callable[[str, dict, Callable[[], bytes | None]], bytes] | None = None,
         saved_render_input_for: Callable | None = None,
         saved_layers_for: Callable[[str, dict, list[int]], dict[str, str | None]] | None = None,
@@ -603,6 +603,32 @@ class PipelineService:
                     self._jobs.pop(key, None)
                     self._rerun.discard(key)
             return result
+
+    def variation_in_use(self, owner: str, variation_id: str) -> bool:
+        """Whether a run that is going on needs the variation: its own, or a
+        fork's that has not made its first commit, which names its parent.
+
+        Takes no lock: the caller holds the database's write lock, which a
+        thread that holds the service lock may be waiting for.
+        """
+        if self._starting:
+            return True
+        for key, run in list(self._runs.items()):
+            if key[0] != owner:
+                continue
+            snapshot = run._snapshot or {}
+            if snapshot.get("variation_id") == variation_id:
+                job = self._jobs.get(key)
+                try:
+                    if (job is not None and not job.done()) or run.busy:
+                        return True
+                except CandidateHostError:
+                    # A snapshot the core cannot read back never runs again.
+                    continue
+            elif (run.context.get("parent") == {"kind": "variation", "id": variation_id}
+                  and (snapshot.get("authority") or {}).get("revision", "0") == "0"):
+                return True
+        return False
 
     def discard_execution(self, owner: str, execution_id: str, revision: str | None = None) -> dict:
         record = self.store.read_execution(owner, execution_id)
@@ -1256,10 +1282,10 @@ class PipelineService:
         A work the shared pipeline drew reads with its saved config; an older work
         with the config a drawing of it would take. ``None`` when no config can be made.
         """
-        linked = self.store.read_linked_history(owner, history_id)
+        linked = self.store.read_linked_history(owner, history_id, include_svg=False)
         if linked is not None:
             return linked.saved_config
-        work = self.store.read_legacy_history(owner, history_id)
+        work = self.store.read_legacy_history(owner, history_id, include_svg=False)
         if work is None:
             raise HTTPException(404, "history_not_found")
         if self.reading_config_for is None:

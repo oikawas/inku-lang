@@ -29,7 +29,8 @@ vec3 orbit(vec3 p){
 		p.y*cos(a.y)-f*sin(a.y),f*cos(a.y)+p.y*sin(a.y));
 }
 void main(){
-	float energy=voice.y, direction=voice.z;
+	float factor=voice.y, angle=voice.z;
+	mat2 spin=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
 	glow=voice.w;
 	paintXY=vec2(0.);
 	vec3 local;
@@ -42,14 +43,12 @@ void main(){
 		paintXY=(p.xy-bounds.xy)*bounds.zw;
 		vec3 offset=vec3(p.x,-p.y,p.z)-pivot;
 		brush=vec3(offset.xy/(rect.zw*paper)+.5,offset.z/max(.0001,min(rect.z*paper.x,rect.w*paper.y)));
-		float angle=energy*.23*sin(direction);
-		mat2 spin=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
 		offset.xy=spin*offset.xy;
-		local=orbit(offset)*(size.x/paper.x)*(1.+energy*.22);
+		local=orbit(offset)*(size.x/paper.x)*factor;
 		eyeNormal=orbit(vec3(spin*vec2(normal.x,-normal.y),normal.z));
 	}else{
 		brush=vec3(float(gl_VertexID&1),float(gl_VertexID>>1),0.);
-		local=vec3((brush.xy-.5)*rect.zw*size,0.);
+		local=vec3(spin*((brush.xy-.5)*rect.zw*size)*factor,0.);
 		eyeNormal=vec3(0.,0.,1.);
 	}
 	vec2 p=rect.xy+local.xy;
@@ -107,7 +106,7 @@ void main(){
 	body+=warm*.28*amount*4.*wet*(1.-wet);
 	vec4 lit=vec4(body,1.);
 	${enhanced?'vec4 surface=illuminate(body,base,n,rim); if(finishInfo.x!=0.) lit=surface;':''}
-	color=vec4(lit.rgb,pigment.a*lit.a*(1.-dry*(.84-.52*rim)));
+	color=vec4(lit.rgb,pigment.a*lit.a*opacity*(1.-dry*(.84-.52*rim)));
 }`;
 
 export type Solid = {
@@ -246,7 +245,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				color:mesh?rgb(mesh.color):ground, alpha:mesh?.opacity??1,
 				order:i, sx:0, sy:0, forward:0, energy:0,
 				amount:0,end:null as ReturnType<NonNullable<ReturnType<typeof strokeTip>>>|null,
-				direction:0};
+				angle:0,scale:1,opacity:1};
 		});
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		const {cast,glass,tilt}=composition(layers);
@@ -293,7 +292,9 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					m.end=m.stroke && (m.amount>0 || dialogue?.[7]) ? m.stroke(1-.86*m.amount):null;
 					const x=(m.x-.5)*roomW, y=(m.y-.5)*roomH;
 					const path=motion.move(m.source,frame,m.energy);
-					m.direction=path?.turn??0;
+					m.angle=path?.angle??0;
+					m.scale=path?.scale??1;
+					m.opacity=path?.opacity??1;
 					const z=m.depth*open*roomW+.055*m.energy+(path?.z??0);
 					const forward=z*ca-x*sa;
 					m.sx=x*ca+z*sa+(path?.x??0);
@@ -327,14 +328,14 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				}
 				sky?.draw(background,time,width,height,light[0],link,reply,wakes);
 				gl.useProgram(program);
-				gl.uniform1f(opacity,1);
 				for(const m of layers){
 					if(m.alpha<=0) continue;
 					const pulse=m.index<0?0:data[9+m.index];
 					const glow=(m.source===solo?power:0)*.65+open*pulse*.35;
 					gl.bindTexture(gl.TEXTURE_2D,m.texture);
 					gl.uniform4f(rect,m.sx,m.sy,m.w,m.h);
-					gl.uniform4f(voice,m.forward,m.energy,m.direction,glow);
+					gl.uniform4f(voice,m.forward,m.scale,m.angle,glow);
+					gl.uniform1f(opacity,m.opacity);
 					gl.bindVertexArray(m.vao);
 					gl.uniform1i(solid,m.vao?1:0);
 					if(m.vao){
@@ -378,7 +379,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					gl.bindTexture(gl.TEXTURE_2D,flat);
 					gl.uniform4f(camera,0,0,0,0);
 					gl.uniform4f(rect,0,0,1,1);
-					gl.uniform4f(voice,0,0,0,0);
+					gl.uniform4f(voice,0,1,0,0);
 					gl.uniform1f(opacity,1-open);
 					gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 				}

@@ -21,6 +21,21 @@ test('four gestures follow the same shape, rest between notes and repeat after s
 	assert.ok(Math.abs(movement(text,'quiet')(0,8000,1)!.y)<Math.abs(paths[0]!.y));
 });
 
+test('rotation, contraction and fading peak separately and release at rest',()=>{
+	const text=JSON.stringify({cycle,layers:[layer('keys.soft','Melody')]});
+	const move=movement(text,'festival');
+	const [turn,shrink,fade,plain]=[0,1,2,3].map(i=>move(0,48000*i+12000,1)!);
+	assert.ok(Math.abs(turn.angle)>Math.PI*.9);
+	assert.ok(Math.abs(shrink.scale-.22)<1e-8);
+	assert.equal(shrink.opacity,1);
+	assert.ok(Math.abs(fade.opacity-.08)<1e-8);
+	assert.equal(plain.opacity,1);
+	assert.equal(plain.scale,1.22);
+	assert.equal(move(0,60000,0),undefined);
+	assert.deepEqual(move(0,length+60000,1),shrink);
+	assert.ok(movement(text,'quiet')(0,60000,1)!.scale>shrink.scale);
+});
+
 test('a second note enters without snapping away from the first',()=>{
 	const melody=layer('keys.soft','Melody');
 	melody.events.splice(1,0,note(8000));

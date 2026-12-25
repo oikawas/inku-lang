@@ -41,6 +41,7 @@ export function movement(text:string, style:MuseumStyle) {
 			else hi=mid;
 		}
 		let x=0,y=0,z=0,spin=0,total=0;
+		let rotation=0,contraction=0,fade=0;
 		for(let i=lo-1;i>=0 && t-cues[i].at<36000;i--) {
 			const c=cues[i], u=(t-c.at)/c.span;
 			if(u>=1) continue;
@@ -65,10 +66,22 @@ export function movement(text:string, style:MuseumStyle) {
 				z+=w*.1*Math.sin(a);
 			}
 			spin+=w*s*Math.cos(a)*(kind===3?1.6:.8);
+			// Keep one unadorned beat in four. The accent and trajectory
+			// cycles shift against each other after each group of four.
+			const accent=(i+id+Math.floor(i/4))%4;
+			const envelope=w*Math.sin(a)**2;
+			if(accent===0) rotation+=s*envelope;
+			if(accent===1) contraction+=envelope;
+			if(accent===2) fade+=envelope;
 			total+=w;
 		}
 		if(total<=0) return;
 		const k=energy*size/total;
-		return {x:x*k,y:y*k,z:z*k,turn:spin*k};
+		const strength=Math.min(1,Math.sqrt(energy)*size*1.35)/total;
+		const shrink=contraction*strength;
+		return {x:x*k,y:y*k,z:z*k,
+			angle:energy*.23*Math.sin(spin*k)+rotation*strength*Math.PI*.92,
+			scale:(1+energy*.22)*(1-shrink)+.22*shrink,
+			opacity:1-.92*fade*strength};
 	};
 }

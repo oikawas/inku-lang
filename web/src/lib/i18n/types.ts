@@ -124,7 +124,7 @@ export interface LangPack {
 	tooltipForkDescription: string;
 	descriptionLockedReason: string;
 	/** The same words for a work held by what was moved in its picture, or by that or an edit. */
-	descriptionHeldBy: (by: 'moved' | 'either') => { mark: string; reason: string; note: string; fork: string };
+	descriptionHeldBy: (by: 'moved' | 'both' | 'either' | 'picture' | 'written') => { mark: string; reason: string; note: string; fork: string };
 	pipelineCancel: string;
 	pipelineWorking: string;
 	pipelineRequestFailed: string;

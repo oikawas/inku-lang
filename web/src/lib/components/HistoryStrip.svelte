@@ -366,7 +366,7 @@
 						</div>
 						{#if it.description_locked}
 							<!-- Held by its DDL: a mark, not a control. -->
-							{@const heldMark = heldWords(t(), heldBy(it, null)).mark}
+							{@const heldMark = heldWords(t(), heldBy(it, null)).badge}
 							<span class="thumb-held-badge" title={heldMark} aria-label={heldMark}><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
 						{/if}
 						<Tooltip placement="right" text={it.starred ? t().starOn : t().starOff}>

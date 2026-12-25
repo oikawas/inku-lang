@@ -373,7 +373,7 @@
 		</div>
 		{#if descriptionLocked}
 			<!-- A work painted from instructions has no description to hold. -->
-			<p class="description-lock">{input.trim() ? held.note : t().pipelineDescriptionAbsent}</p>
+			<p class="description-lock">{input.trim() || heldBy === 'picture' ? held.note : t().pipelineDescriptionAbsent}</p>
 		{/if}
 		<div class="input-meta-row">
 			<span class="input-comment-hint">{t().inputCommentHint}</span>

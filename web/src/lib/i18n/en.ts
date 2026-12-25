@@ -165,16 +165,19 @@ export const en: LangPack = {
 	tooltipForkDescription: 'Paints this description as it stands again, as a child of the displayed work. The edits to the instructions are not carried over; the description can be changed in the new work.',
 	descriptionLockedMark: 'Held (instructions edited)',
 	descriptionLockedShort: 'Held',
-	descriptionHeldBy: (by) => by === 'moved' ? {
-		mark: 'Held (things moved)',
-		reason: 'Things in this work’s picture were moved, so its description is held. To paint again from the description, use Paint again from this description on the Describe tab (the moves are not carried over).',
-		note: 'Things in this work’s picture were moved, so its description is held. Painting again does not carry the moves over (this work stays).',
-		fork: 'Paints this description as it stands again, as a child of the displayed work. The moves are not carried over; the description can be changed in the new work.'
-	} : {
-		mark: 'Held',
-		reason: 'This work’s instructions were edited or things in its picture were moved, so its description is held. To paint again from the description, use Paint again from this description on the Describe tab (neither the edits nor the moves are carried over).',
-		note: 'This work’s instructions were edited or things in its picture were moved, so its description is held. Painting again carries over neither the edits nor the moves (this work stays).',
-		fork: 'Paints this description as it stands again, as a child of the displayed work. Neither the edits to the instructions nor the moves are carried over; the description can be changed in the new work.'
+	descriptionHeldBy: (by) => {
+		if (by === 'picture' || by === 'written') {
+			const from = by === 'picture' ? 'a picture' : 'instructions';
+			const why = `This work was painted from ${from}, so it has no description. To paint from a new description, use New.`;
+			return { mark: `Held (painted from ${from})`, reason: why, note: why, fork: why };
+		}
+		const why = `${{ moved: 'Things in this work’s picture were moved', both: 'This work’s instructions were edited and things in its picture were moved', either: 'This work’s instructions were edited or things in its picture were moved' }[by]}, so its description is held.`;
+		return {
+			mark: by === 'moved' ? 'Held (things moved)' : 'Held',
+			reason: `${why} To paint again from the description, use Paint again from this description on the Describe tab (${by === 'moved' ? 'the moves are not' : 'neither the edits nor the moves are'} carried over).`,
+			note: `${why} Painting again ${by === 'moved' ? 'does not carry the moves over' : 'carries over neither the edits nor the moves'} (this work stays).`,
+			fork: `Paints this description as it stands again, as a child of the displayed work. ${by === 'moved' ? 'The moves are not' : 'Neither the edits to the instructions nor the moves are'} carried over; the description can be changed in the new work.`
+		};
 	},
 	pipelineCancel: 'Cancel',
 	pipelineWorking: 'Preparing the work…',

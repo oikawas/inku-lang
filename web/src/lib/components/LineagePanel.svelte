@@ -14,7 +14,7 @@
 	import SavedWorkExportMenu from './SavedWorkExportMenu.svelte';
 	import WorkEditDialog from './WorkEditDialog.svelte';
 	import type { SketchMode } from '$lib/sketch';
-	import { derivationKindLabel, derivationText } from '$lib/derivation';
+	import { derivationDetail, derivationKindLabel, derivationText, derivationWhole } from '$lib/derivation';
 	import { heldBy, heldWords } from '$lib/features/history/hand-moves';
 	import { t } from '$lib/i18n/index.svelte';
 	import { noun } from '$lib/i18n/en';
@@ -307,8 +307,8 @@
 
 	// The kind with what its edge recorded (2026-11-13: a form change names both
 	// forms). The card's own label above the picture stays the kind alone.
-	function operationDetailLabel(edge?: { derivation_kind?: string; metadata?: Record<string, unknown> }): string {
-		return derivationText(edge?.derivation_kind, edge?.metadata, isJapanese);
+	function operationDetailLabel(edge?: { derivation_kind?: string; metadata?: Record<string, unknown> }, whole = false): string {
+		return derivationText(edge?.derivation_kind, edge?.metadata, isJapanese, whole);
 	}
 
 	// The AI refinement's move a child's edge records, shown since 2026-10-27:
@@ -908,7 +908,7 @@ $effect(() => {
 
 								<button type="button" class="card-main" data-selects-work={node.history ? '' : undefined} disabled={!node.history} aria-current={node.id === graph.focus_node_id ? 'true' : undefined} aria-label={node.history ? `${operationDetailLabel(edge)}: ${workText(node)}` : withheldWorkLabel(node)} onclick={() => openNode(node)} ondblclick={() => openNodeInCanvas(node)}>
 									<div class="operation">
-										<span title={operationDetailLabel(edge)}>{operationLabel(edge?.derivation_kind)}</span>
+										<span title={derivationDetail(edge?.derivation_kind, edge?.metadata, isJapanese) ? operationDetailLabel(edge, true) : undefined}>{operationLabel(edge?.derivation_kind)}</span>
 										<!-- Both stages only when they differ: naming the same model twice
 										     on a card this narrow says nothing and costs the width the
 										     operation label needs. Nothing at all when no model was
@@ -987,7 +987,7 @@ $effect(() => {
 				<dt>{t().historyModelInterpretation}</dt><dd>{detailsNode.history.stage1_model ? modelDisplayName(detailsNode.history.stage1_model) : '—'}</dd>
 				<dt>{t().historyModelCompletion}</dt><dd>{detailsNode.history.stage2_model ? modelDisplayName(detailsNode.history.stage2_model) : '—'}</dd>
 				<dt>{isJapanese ? 'seed' : 'Seeds'}</dt><dd>{detailsNode.history.render_seed ?? '—'} / {detailsNode.history.composition_seed ?? '—'} / {detailsNode.history.interpretation_seed ?? '—'}</dd>
-				<dt>{isJapanese ? '派生' : 'Derived by'}</dt><dd>{operationDetailLabel(detailEdge)}</dd>
+				<dt>{isJapanese ? '派生' : 'Derived by'}</dt><dd title={derivationWhole(detailEdge?.derivation_kind, detailEdge?.metadata, isJapanese)}>{operationDetailLabel(detailEdge)}</dd>
 				{#if detailMove}
 					<dt>{isJapanese ? 'AIの手' : 'AI move'}</dt><dd>{aiMoveText(detailMove)}</dd>
 					{#if detailMove.reason}<dt>{isJapanese ? '手の理由' : 'Why this move'}</dt><dd>{detailMove.reason}</dd>{/if}

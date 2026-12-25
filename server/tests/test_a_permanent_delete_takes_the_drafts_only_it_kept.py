@@ -173,16 +173,29 @@ def test_more_works_than_a_statement_has_variables_are_deleted(fresh_db) -> None
                                       permission="read", at=1))
             _draft(session, owner, name, "1")
             _saved(session, owner, name, name, "1")
+        # Two works stay: one held through its deleted parent, one by its own moves.
+        session.flush()
+        session.get(HistoryRow, "w0").image_ddl = "{}"
+        moves = '{"moves":[{"dx":0.1,"dy":0,"things":[1],"titles":["松"]}]}'
+        for name, parent, kind, metadata in (("colored", "w0", "tool_change", "{}"), ("moved", "w1", "layout_change", moves)):
+            session.add(HistoryRow(id=name, user_id=owner, at=1, input="松", score="{}", svg="<svg/>", lineage_node_id=f"n-{name}"))
+            session.add(LineageNodeRow(id=f"n-{name}", user_id=owner, history_id=name, state="active", at=1))
+            session.add(LineageEdgeRow(id=f"e-{name}", user_id=owner, parent_node_id=f"n-{parent}", child_node_id=f"n-{name}",
+                                       derivation_kind=kind, metadata_json=metadata, at=1))
         session.commit()
+    assert db.description_locked_history_ids(["colored", "moved"]) == {"colored", "moved"}
     db.engine.dispose()
     event.listen(db.engine, "connect", lambda connection, _record: connection.setlimit(
-        sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 600))
+        sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 1100))
     assert db.delete_items(owner, names, require_trashed=True) == len(names)
     with db.SessionLocal() as session:
-        for table in (HistoryRow, HistoryAclRow, PipelineHistoryLinkRow, VariationAuthorityRow):
+        for table in (HistoryAclRow, PipelineHistoryLinkRow, VariationAuthorityRow):
             assert session.query(table).count() == 0
-        assert {state for state, in session.query(LineageNodeRow.state)} == {"tombstone"}
-        assert {text for text, in session.query(LineageEdgeRow.metadata_json)} == {"{}"}
+        assert {name for name, in session.query(HistoryRow.id)} == {"colored", "moved"}
+        assert session.query(LineageNodeRow).filter_by(state="tombstone").count() == len(names)
+        left = {row.id: row.metadata_json for row in session.query(LineageEdgeRow) if row.metadata_json != "{}"}
+        assert left == {"e-colored": '{"description_locked":true}', "e-moved": moves}
+    assert db.description_locked_history_ids(["colored", "moved"]) == {"colored", "moved"}
 
 
 def test_a_variation_a_run_needs_is_in_use() -> None:

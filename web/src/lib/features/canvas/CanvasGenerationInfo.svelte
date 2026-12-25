@@ -5,7 +5,7 @@
 	import { colorMapEntries, colorWordLabel, type ColorMap } from '$lib/colors';
 	import { buildWithPlatform } from '$lib/renderBuild';
 	import type { ComposeFallbackState } from '$lib/composeFallback';
-	import { derivationText } from '$lib/derivation';
+	import { derivationText, derivationWhole } from '$lib/derivation';
 	import type { HistoryMutations } from '$lib/features/history/mutations';
 	import type { DrawerTab } from '$lib/drawerScroll';
 	import { formatByteSize, groupDigits } from '$lib/formatNumber';
@@ -616,7 +616,7 @@
 							{#if statusGeneration != null}
 								{@render term(t().provenanceLabelGeneration, t().provenanceHintGeneration)}<dd>{statusGeneration}</dd>
 							{/if}
-							{@render term(t().provenanceLabelDerivation, t().provenanceHintDerivation)}<dd>{derivationText(detailDerivationKind, detailDerivationMetadata, isJapanese)}</dd>
+							{@render term(t().provenanceLabelDerivation, t().provenanceHintDerivation)}<dd title={derivationWhole(detailDerivationKind, detailDerivationMetadata, isJapanese)}>{derivationText(detailDerivationKind, detailDerivationMetadata, isJapanese)}</dd>
 							{#if detailBatchRunId}
 								{@render term(t().provenanceLabelBatchRun, t().provenanceHintBatchRun)}<dd><code>{detailBatchRunId}</code></dd>
 							{/if}

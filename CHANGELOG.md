@@ -24,6 +24,13 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On Mac, iPad and iPhone, deleting a connection service in Settings now also deletes its saved API key from the Keychain, which used to stay. A key another service uses is kept.
 
+- Fixed on the iPad:
+  - While you wrote with the on-screen keyboard, the box could shrink until its text was out of sight. The history strip and the conditions for the next work now fold while you write.
+  - The **…** menu could fail to open when the work's area was narrow.
+  - An export could say it was canceled before the share sheet appeared.
+  - Questions in Settings and the batch screen appeared away from what you pressed, without **Cancel**. They now appear in the middle of the screen with it.
+  - Held upright, the **Edit** button for the paper was cut off.
+
 - Fixed on the Mac and iPad: when making color arrangements was stopped or failed partway, those eight options were skipped the next time.
 
 - On Android, iPhone, iPad and Mac, permanently deleting an original work no longer changes whether the works that remain can be drawn again from their descriptions. A work defined by its instructions or its picture is locked against that. Until now, mainly works imported from a Server work pack could lose the lock or gain it. One exception on iPhone, iPad and Mac: an older work without the conditions it was drawn with, and a work made from it by changing colors, touches and the like, are treated as locked, because the app cannot tell. Deleting a work above one of them settles it to the Server's answer, which can unlock it. Also, Android now locks a work whose things were moved by hand even when the conditions it was drawn with are not saved, as on the Web.

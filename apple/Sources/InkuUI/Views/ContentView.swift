@@ -307,11 +307,10 @@ public struct ContentView: View {
         #endif
         .environment(model.display)
         .alert(item: $repositionOffer) { $0.alert }
-        .confirmationDialog(model.display.webCopy("batchClearResumeConfirm", "中断したバッチを再開できなくなります。"),
-                            isPresented: $confirmNewBatch, titleVisibility: .visible) {
+        .inkuAsk(model.display.webCopy("batchClearResumeConfirm", "中断したバッチを再開できなくなります。"), isPresented: $confirmNewBatch) {
             Button(model.display.webCopy("clearInputBtn", "新規作成"), role: .destructive) { completeNewWork() }
             Button(model.display.localized("キャンセル"), role: .cancel) {}
-        }
+        } message: {}
         .environment(\.locale, Locale(identifier: model.display.preferences.language))
         .preferredColorScheme(model.display.colorScheme)
         .inkuFont(13)

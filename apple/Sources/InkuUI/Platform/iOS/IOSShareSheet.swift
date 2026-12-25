@@ -46,11 +46,16 @@ enum InkuShareSheet {
                 return
             }
             top.present(sheet, animated: true)
-            // UIKit installs the presentation relationship before animating. Once accepted, a
-            // system activity may replace the sheet controller while it still needs the files.
-            let attached = top.presentedViewController === sheet || sheet.presentingViewController != nil
-            if !attached { logger.debug("Activity presentation was not attached") }
-            completion.presentationReturned(attached: attached)
+            // UIKit installs the presentation relationship before animating, but an iPad may delay the presentation
+            // itself for seconds. Once accepted, a system activity may replace the sheet controller while it still
+            // needs the files.
+            func attached() -> Bool { top.presentedViewController === sheet || sheet.presentingViewController != nil }
+            Task { @MainActor in
+                let end = ContinuousClock.now + .seconds(10)
+                while !attached(), !completion.finished, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(100)) }
+                if !attached(), !completion.finished { logger.debug("Activity presentation was not attached") }
+                completion.presentationReturned(attached: attached())
+            }
         }
     }
 

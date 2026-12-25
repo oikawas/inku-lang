@@ -80,6 +80,33 @@ extension View {
         #endif
     }
 
+    /// The on-screen keyboard went away, also when the editor that brought it up is gone and cannot say so.
+    @ViewBuilder
+    func inkuOnScreenKeyboardHidden(_ action: @escaping () -> Void) -> some View {
+        #if os(iOS)
+        onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in action() }
+        #else
+        self
+        #endif
+    }
+
+    /// A question about the whole view, not about one button in it. An iPad shows a confirmation dialog as a popover
+    /// at the middle of the view that carries it, away from what was pressed and without its Cancel, so there it is
+    /// an alert in the middle of the screen.
+    @ViewBuilder
+    func inkuAsk<Actions: View, Message: View>(_ title: String, isPresented: Binding<Bool>, @ViewBuilder actions: () -> Actions,
+                                               @ViewBuilder message: () -> Message) -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            alert(title, isPresented: isPresented, actions: actions, message: message)
+        } else {
+            confirmationDialog(title, isPresented: isPresented, titleVisibility: .visible, actions: actions, message: message)
+        }
+        #else
+        confirmationDialog(title, isPresented: isPresented, titleVisibility: .visible, actions: actions, message: message)
+        #endif
+    }
+
     /// Web `onblur`: while `isActive`, a press outside this view calls `end`, and the press still reaches what was
     /// pressed. A browser blurs a focused field on any press outside it; macOS keeps editing when the press falls on a
     /// place that takes no focus. On iOS a tap outside does not end editing either; nothing is decided there yet.

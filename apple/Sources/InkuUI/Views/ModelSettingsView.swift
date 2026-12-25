@@ -65,9 +65,9 @@ struct ModelSettingsView: View {
                 }
             }
         }
-        .confirmationDialog(confirmationTitle, isPresented: Binding(
+        .inkuAsk(confirmationTitle, isPresented: Binding(
             get: { confirmation != nil },
-            set: { if !$0 { confirmation = nil } }), titleVisibility: .visible) {
+            set: { if !$0 { confirmation = nil } })) {
                 if let action = confirmation {
                     Button(model.display.localized(action.buttonTitle), role: .destructive) {
                         confirmation = nil

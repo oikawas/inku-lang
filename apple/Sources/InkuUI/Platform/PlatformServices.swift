@@ -13,6 +13,8 @@ import UIKit
 final class ShareSheetCompletion {
     private var reply: ((Bool) -> Void)?
 
+    var finished: Bool { reply == nil }
+
     init(_ reply: @escaping (Bool) -> Void) { self.reply = reply }
 
     func presentationReturned(attached: Bool) {

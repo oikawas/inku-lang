@@ -23,6 +23,13 @@ This section describes the current macOS and iPad screens. The iPhone's screens 
 - **Save** in the window keeps a draft (`DdlDraftStore`): one per work and one for new instructions, on this device only (`UserDefaults`, keys `inku.ddlEditor.draft.v1:edit:<work id>` and `…:new`). A draft is neither a work nor history, and is in no work pack or backup. The window next opens with the draft and says so. Painting it, discarding the edits and permanently deleting the work remove it.
 - Instructions without a work (the work went away while they were unsaved, or a run ended without a work) get a box of their own on the description tab (`LooseInstructionsBox`). Painting them makes a new work without a parent.
 
+### What only the iPad does
+
+- While a box of the input panel (the description, the instructions, a batch) is written in with the on-screen keyboard, the history strip and the pinned conditions for the next work fold (`CreationView.writingOnScreen`). They come back when the keyboard closes. A hardware keyboard folds nothing.
+- A question about a whole screen (deleting a service or a key, restoring, replacing the batch record) is an alert in the middle of the screen (`inkuAsk`). On an iPad a `confirmationDialog` is a popover, away from what was pressed and without Cancel. The question of a button (Discard edits) stays that button's popover.
+- The share sheet is given up to 10 seconds to appear before it counts as not shown (`InkuShareSheet`).
+- The trailing controls of the Library's two rows move to the next line together when they do not all fit beside the leading ones (`wraps` of `LibraryBarRow`). The paper in the conditions for the next work is laid out the same way, also on macOS.
+
 ### Quitting and closing the window (macOS only)
 
 - ⌘Q, Quit in the Dock, a log out and a restart ask once when unsaved writing, the text of an open instruction window, a title being typed, unsaved refinement options or things moved and not kept would go (`AppEnding`, `MacAppDelegate`). Choosing to stay keeps the open window too, and calls the log out or restart off. It also asks while moved things are being saved, since quitting then may lose them. The demo is not asked about.

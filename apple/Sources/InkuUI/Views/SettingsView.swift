@@ -184,7 +184,7 @@ extension DisplayPreferences {
         } message: {
             Text(model.display.localized(settings.error ?? ""))
         }
-        .confirmationDialog(model.display.localized("現在の保存データを置き換えます"), isPresented: $confirmRestore, titleVisibility: .visible) {
+        .inkuAsk(model.display.localized("現在の保存データを置き換えます"), isPresented: $confirmRestore) {
             Button(model.display.localized("復元するバックアップを選択…"), role: .destructive) {
                 guard !model.isBusy, !automation.isOccupied else { return }
                 restoreRequested = true

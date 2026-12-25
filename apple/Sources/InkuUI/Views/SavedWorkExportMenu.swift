@@ -42,7 +42,10 @@ struct SavedWorkExportMenu: View {
             if count == 1 { singleWork } else { severalWorks }
         } label: {
             if symbolOnly { InkuMenuIcon.image(.btnExport) }
-            else { Text(preparingSound ? soundPreparing : title ?? model.display.localized("書き出す")) }
+            else if title == nil {
+                // An entry among the canvas's other actions, which all carry an icon.
+                Label { Text(preparingSound ? soundPreparing : model.display.localized("書き出す")) } icon: { InkuMenuIcon.image(.btnExport) }
+            } else { Text(preparingSound ? soundPreparing : title ?? model.display.localized("書き出す")) }
         }
         .inkuBorderlessMenu(includingIOS: true).fixedSize()
         .accessibilityLabel(title ?? model.display.localized("書き出す"))

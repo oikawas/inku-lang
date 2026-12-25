@@ -286,6 +286,9 @@ struct CreationView: View {
     @State private var showModelPicker = false
     @State private var showImageModelPicker = false
     @State private var editorComposing = false
+    /// Something in the input panel is written with the iPad's on-screen keyboard up. The strip and the pinned
+    /// conditions fold for as long, or the box written in would have no height left.
+    @State private var writingOnScreen = false
     @State private var imageLoadError: String?
     @State private var imagePreview: CGImage?
     @State private var savedImageRecord: ExactJSON?
@@ -492,6 +495,8 @@ struct CreationView: View {
                 // The 3D full screen keeps only the canvas area (Web requests full screen for `.canvas-area`).
                 if !ui.leftPanelCollapsed && !ui.canvasFullScreen {
                     leftPanel.frame(width: leftPanelWidth).disabled(inlinePanel != nil)
+                        .environment(\.inkuEditorKeyboardEditing, { if writingOnScreen != $0 { writingOnScreen = $0 } })
+                        .inkuOnScreenKeyboardHidden { writingOnScreen = false }
                 }
                 if !ui.canvasFullScreen { leftPanelToggle }
                 rightPanel
@@ -506,15 +511,17 @@ struct CreationView: View {
                                                                     openLineage: { ui.workspaceTab = "lineage" }))
                         .disabled(inlinePanel != nil)
                 }
-                // Folded rather than removed in the 3D full screen, so the strip's reads are not restarted.
-                .frame(height: ui.canvasFullScreen ? 0 : nil, alignment: .top)
+                // Folded rather than removed, so the strip's reads are not restarted.
+                .frame(height: foldsStrip ? 0 : nil, alignment: .top)
                 .clipped()
-                .opacity(ui.canvasFullScreen ? 0 : 1)
-                .allowsHitTesting(!ui.canvasFullScreen)
-                .accessibilityHidden(ui.canvasFullScreen)
+                .opacity(foldsStrip ? 0 : 1)
+                .allowsHitTesting(!foldsStrip)
+                .accessibilityHidden(foldsStrip)
             }
         }
     }
+
+    private var foldsStrip: Bool { ui.canvasFullScreen || writingOnScreen }
 
     // MARK: - Left panel
 
@@ -548,7 +555,7 @@ struct CreationView: View {
                     .contentShape(Rectangle())
                     VStack(alignment: .leading, spacing: 0) {
                         // Outside the scrolled input, so a short panel never cuts the conditions at its edge.
-                        if InkuPanelPlatform.pinsNextConditions && !isBatch && !isImage && display.visible("drawing_settings") { nextConditions }
+                        if InkuPanelPlatform.pinsNextConditions && !writingOnScreen && !isBatch && !isImage && display.visible("drawing_settings") { nextConditions }
                         Group {
                             if isBatch { imageFolderActions }
                             else if isImage { imageActions }
@@ -899,7 +906,7 @@ struct CreationView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 8) {
+                    WrappingHStack(spacing: 8, fitsItems: true) {
                         InkuIconLabel(icon: .tabDescribe, title: display.webCopy("inputSectionLabel", "記述")).inkuFont(14, weight: .semibold)
                         // InputPanel.svelte:350: a work without a description has nothing to hold.
                         if descriptionLocked, !model.descriptionAbsent {

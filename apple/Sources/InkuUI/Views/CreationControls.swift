@@ -145,20 +145,11 @@ struct CreationCanvasControls: View {
             // The 3D view would take the place of the picture being moved.
             if let threeDimensional { Ddl3DModeButton(display: model.display, threeDimensional: threeDimensional, waitsForGrab: moving) }
             if compactCanvas {
-                Menu {
-                    Group {
-                        if showsListen {
-                            OnpuListenButton(model: model, ui: ui, work: work, saved: saved, disabled: disabled || browsingDisabled, inMenu: true)
-                        }
-                        workActions(inMenu: true)
-                    }.buttonStyle(.automatic)
-                } label: {
-                    InkuMenuIcon.image(.btnMore)
+                // While things are moved a simple UI has nothing left in it.
+                if !moving || model.display.visible("detail_status") || showsListen {
+                    moreMenu
+                        .accessibilityLabel(model.display.label("作品のその他の操作", "More work actions"))
                 }
-                .inkuBorderlessMenu(hideIndicator: true, includingIOS: true)
-                .fixedSize()
-                .modifier(InkuFloatingCircleSurface(diameter: 34))
-                .accessibilityLabel(model.display.label("作品のその他の操作", "More work actions"))
             } else {
                 workActions(inMenu: false)
             }
@@ -169,6 +160,27 @@ struct CreationCanvasControls: View {
                     .inkuTooltip(model.display.tooltip("プレゼンテーションモード (全画面表示)", serverKey: "tooltipCanvasPresentation"))
             }
         }.fixedSize()
+    }
+
+    /// iOS opens the menu only from its own label, so the circle belongs to the label there; macOS drops a label's
+    /// modifiers, so there it wraps the menu (`LibraryModelFilterMenu`).
+    @ViewBuilder private var moreMenu: some View {
+        let actions = Group {
+            if showsListen {
+                OnpuListenButton(model: model, ui: ui, work: work, saved: saved, disabled: disabled || browsingDisabled, inMenu: true)
+            }
+            workActions(inMenu: true)
+        }.buttonStyle(.automatic)
+        #if os(macOS)
+        Menu { actions } label: { InkuMenuIcon.image(.btnMore) }
+            .inkuBorderlessMenu(hideIndicator: true, includingIOS: true)
+            .fixedSize()
+            .modifier(InkuFloatingCircleSurface(diameter: 34))
+        #else
+        Menu { actions } label: { InkuMenuIcon.image(.btnMore).modifier(InkuFloatingCircleSurface(diameter: 34)) }
+            .inkuBorderlessMenu(hideIndicator: true, includingIOS: true)
+            .fixedSize()
+        #endif
     }
 
     private var showsListen: Bool { model.display.visible("work_tools") }

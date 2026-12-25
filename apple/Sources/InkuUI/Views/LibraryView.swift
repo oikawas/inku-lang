@@ -55,7 +55,9 @@ enum LibraryBarDetail: Int, CaseIterable, Comparable {
 /// One row of the library's controls: the leading ones as wide as they are, the trailing ones at the right edge. Only
 /// the note of a search left on gives way (Web `.history-head-actions`). When the two do not fit, the trailing ones
 /// take a line of their own.
-private struct LibraryBarRow: Layout {
+struct LibraryBarRow: Layout {
+    /// The trailing ones wrap: they take their own line before they break up beside the leading ones.
+    var wraps = false
     var spacing: CGFloat = 12
     var lineSpacing: CGFloat = 7
 
@@ -66,7 +68,8 @@ private struct LibraryBarRow: Layout {
         guard subviews.count == 2 else { return Arrangement(frames: [], height: 0) }
         let width = width ?? ideal[0].width + spacing + ideal[1].width
         let room = width - ideal[0].width - spacing
-        if subviews[1].sizeThatFits(ProposedViewSize(width: 0, height: nil)).width <= room {
+        let least = wraps ? ideal[1].width : subviews[1].sizeThatFits(ProposedViewSize(width: 0, height: nil)).width
+        if least <= room {
             let trailing = ideal[1].width <= room ? ideal[1] : subviews[1].sizeThatFits(ProposedViewSize(width: room, height: nil))
             let height = max(ideal[0].height, trailing.height)
             return Arrangement(frames: [
@@ -74,7 +77,7 @@ private struct LibraryBarRow: Layout {
                 CGRect(x: width - trailing.width, y: (height - trailing.height) / 2, width: trailing.width, height: trailing.height),
             ], height: height)
         }
-        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        let sizes = zip(subviews, ideal).map { $1.width <= width ? $1 : $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
         return Arrangement(frames: [
             CGRect(origin: .zero, size: sizes[0]),
             CGRect(origin: CGPoint(x: max(0, width - sizes[1].width), y: sizes[0].height + lineSpacing), size: sizes[1]),
@@ -128,7 +131,7 @@ struct LibraryBars: View {
     // MARK: Heading (Web .modal-head)
 
     var head: some View {
-        LibraryBarRow {
+        LibraryBarRow(wraps: detail.wraps) {
             headLeft
             headActions
         }
@@ -240,7 +243,7 @@ struct LibraryBars: View {
     // MARK: Tools (Web .history-tools)
 
     var tools: some View {
-        LibraryBarRow {
+        LibraryBarRow(wraps: detail.wraps) {
             line {
                 searchField
                 filters

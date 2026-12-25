@@ -46,13 +46,11 @@ struct BatchPanelView: View {
     var body: some View {
         inputContent
         .clipped()
-        .confirmationDialog(model.display.webCopy("batchClearResumeConfirm", "中断したバッチを再開できなくなります。"),
-                            isPresented: $clearResume, titleVisibility: .visible) {
+        .inkuAsk(model.display.webCopy("batchClearResumeConfirm", "中断したバッチを再開できなくなります。"), isPresented: $clearResume) {
             Button(model.display.webCopy("clearInputBtn", "新規作成"), role: .destructive) { clearBatch() }
             Button(model.display.localized("キャンセル"), role: .cancel) {}
-        }
-        .confirmationDialog(model.display.label("前回のバッチ記録を置き換えます", "Replace the previous batch record"),
-                            isPresented: $replaceBatch, titleVisibility: .visible) {
+        } message: {}
+        .inkuAsk(model.display.label("前回のバッチ記録を置き換えます", "Replace the previous batch record"), isPresented: $replaceBatch) {
             Button(model.display.webCopy("batchNewRunBtn", "バッチを描く")) { model.letGo([.moved]); startNewBatch() }
                 .disabled(!canStartNewBatch)
             Button(model.display.localized("キャンセル"), role: .cancel) {}

@@ -49,17 +49,23 @@ struct DrawingConditionsHeading: View {
         return model.canvases.first { $0.id == canvasID }?.label ?? canvasID
     }
     var body: some View {
-        HStack(spacing: 6) {
+        // On a narrow panel (an upright iPad) the paper takes a line of its own, so no word on it is cut.
+        LibraryBarRow(wraps: true, spacing: 6, lineSpacing: 6) {
             Text(batch ? display.webCopy("batchNextConditionsLabel", "次のバッチの描画条件") : display.webCopy("nextWorkConditions", "次に描く条件"))
                 .inkuFont(12).foregroundStyle(.secondary)
-            Spacer(minLength: 0)
+            paper
+        }
+    }
+
+    private var paper: some View {
+        HStack(spacing: 6) {
             // CanvasAspectPlugin.svelte:43 `.aspect-label`: the dim `canvas` icon before the word.
             InkuIconLabel(icon: .canvas, title: display.webCopy("canvasAspectButton", "キャンバス"), dim: true)
-                .inkuFont(11).foregroundStyle(.secondary)
+                .inkuFont(11).foregroundStyle(.secondary).fixedSize()
             Text(canvas).inkuFont(12).lineLimit(1).truncationMode(.middle)
             // CanvasAspectPlugin.svelte:55 (`row`): `btn-change` before the word.
             Button { showPaperPicker = true } label: { InkuIconLabel(icon: .btnChange, title: display.webCopy("editButton", "変更")) }
-            .buttonStyle(InkuGhostButtonStyle())
+            .buttonStyle(InkuGhostButtonStyle()).fixedSize()
             .inkuTooltip(display.tooltip("用紙の形と意図を見て、次の作品の用紙を選びます。", serverKey: "tooltipInputCanvas"))
             .popover(isPresented: $showPaperPicker) {
                 CreationPaperPicker(model: model, imageSelection: imageSelection) { showPaperPicker = false }.environment(display).inkuPopoverContent()

@@ -17,9 +17,10 @@ This file records changes chronologically. If a historical note conflicts with t
   - The Library's controls are in two rows, and their words are not cut in a narrow window. Only the conditions in force are filled, and one button clears them all. The questions before moving to the trash and deleting permanently give the count and say whether it can be undone.
   - In refinement, you can pick an option while it stands beside the original, and move to the next one with the arrow buttons or the left and right keys. The paint and stop buttons are always in view.
   - The To refine mark and its filter are a flag, filled on a marked work. Permanent delete has an icon of its own, and the buttons on the left rail and the × of the windows each have one size.
+  - You can drag the things in a saved work's picture. Start with the hand button at the lower left, or with **Move a thing** in the **Refine** menu or the lineage's menus. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things. **Choose from a list** moves a thing to one of nine places. **Keep this** saves the result as one new work in the same series, and **Cancel** or Esc returns to the saved picture. The original does not change, and no LLM is used. You are asked first when opening another work or a similar step would lose what you moved.
   - The lineage of a work whose things were moved says what was moved and where to, such as "camellia: to the right". A work whose description is held says why, such as edited instructions or moved things.
 
-- On the Mac, quitting with unsaved writing, text in an open instruction window or unsaved refinement options now asks first. This covers ⌘Q, the Dock, logging out, restarting and the main window's close button.
+- On the Mac, quitting with unsaved writing, text in an open instruction window, unsaved refinement options or things you moved and did not keep now asks first. This covers ⌘Q, the Dock, logging out, restarting and the main window's close button.
 
 - Fixed on the Mac and iPad: when making color arrangements was stopped or failed partway, those eight options were skipped the next time.
 

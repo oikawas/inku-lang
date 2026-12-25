@@ -312,9 +312,7 @@ import SwiftUI
             do {
                 let full = try await library.fullWork(id: work.id)
                 guard !locked, !Task.isCancelled else { return }
-                onSelectWork(full)
-                await model.selectWork(full)
-                then?(full)
+                await model.openWorkForAuthor(full, leaving: { onSelectWork(full) }, then: { then?(full) })
             } catch { model.errorText = error.localizedDescription }
         }
     }
@@ -349,10 +347,9 @@ import SwiftUI
                 next = await history.navigate(app: model, fromWorkID: id, delta: delta, selectWork: false)
             }
             guard let next, !locked else { return }
-            onSelectWork(next)
-            await model.selectWork(next)
-            guard !locked else { return }
-            focusedWorkID = next.id
+            await model.openWorkForAuthor(next, leaving: { onSelectWork(next) }) {
+                if !locked { focusedWorkID = next.id }
+            }
         }
         return .handled
     }

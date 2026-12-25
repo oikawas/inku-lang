@@ -792,10 +792,11 @@ struct LibraryView: View {
             do {
                 let saved = try await library.fullWork(id: work.id)
                 guard !saved.trashed, !model.isBrowsingLocked, !Task.isCancelled else { return }
-                await model.selectWork(saved)
-                guard model.selectedWorkID == saved.id, !model.isBrowsingLocked else { return }
-                onClose?()
-                NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": saved.id])
+                await model.openWorkForAuthor(saved) {
+                    guard !model.isBrowsingLocked else { return }
+                    onClose?()
+                    NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": saved.id])
+                }
             } catch { model.errorText = error.localizedDescription }
         }
     }
@@ -818,9 +819,11 @@ struct LibraryView: View {
             do {
                 let saved = try await library.fullWork(id: work.id)
                 guard !model.isBrowsingLocked, !Task.isCancelled else { return }
-                await model.selectWork(saved); await library.loadLineage(work: saved)
-                onClose?()
-                NotificationCenter.default.post(name: .inkuOpenSection, object: "lineage", userInfo: ["workID": saved.id])
+                await model.openWorkForAuthor(saved) {
+                    await library.loadLineage(work: saved)
+                    onClose?()
+                    NotificationCenter.default.post(name: .inkuOpenSection, object: "lineage", userInfo: ["workID": saved.id])
+                }
             } catch { model.errorText = error.localizedDescription }
         }
     }

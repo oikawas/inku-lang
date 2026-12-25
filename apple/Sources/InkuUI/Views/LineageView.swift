@@ -498,10 +498,9 @@ struct LineageView: View {
     private func openWork(_ item: LineageItem) {
         guard let work = item.work, !model.isBrowsingLocked,
               work.id != model.selectedWorkID || item.id != library.lineageDisplayGraph?.focusNodeID else { return }
-        onBrowseWork(work)
         Task {
-            if work.id == model.selectedWorkID { await library.loadLineage(work: work) }
-            else { await model.selectWork(work) }
+            if work.id == model.selectedWorkID { onBrowseWork(work); await library.loadLineage(work: work) }
+            else { await model.openWorkForAuthor(work, leaving: { onBrowseWork(work) }, then: {}) }
         }
     }
 
@@ -775,7 +774,11 @@ private struct LineageNodeMenu: View {
             Button(display.localized("作品を大きく見る"), systemImage: "eye") { actions.openInCanvas(work) }.disabled(state.browsingLocked)
             Button(display.localized("生成情報"), systemImage: "info.circle") { actions.dispatch(work, "info") }.disabled(state.browsingLocked || work.trashed)
             Button(display.localized("制作で編集"), systemImage: "pencil") {
-                Task { await model.selectWork(work); NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": work.id]) }
+                Task {
+                    await model.openWorkForAuthor(work) {
+                        NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": work.id])
+                    }
+                }
             }.disabled(state.browsingLocked || work.trashed)
             SavedWorkRefinementActions(model: model, work: work, onAction: actions.dispatch, writingLocked: state.writingDisabled)
             Button(display.localized("書き出す")) { actions.dispatch(work, "export") }.disabled(state.writingDisabled || work.trashed)

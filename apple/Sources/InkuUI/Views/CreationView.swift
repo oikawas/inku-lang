@@ -1353,8 +1353,9 @@ struct CreationView: View {
             AnyView(LineageView(model: model, onWorkAction: onWorkAction, onExport: onLineageExport, initialWork: work,
                         writingLocked: controlsDisabled, onBrowseWork: { _ in batchWorkspace.showHistory() },
                         onOpenInCanvas: { work in
-                            batchWorkspace.showHistory()
-                            Task { await model.selectWork(work); ui.workspaceTab = "artwork" }
+                            Task {
+                                await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) { ui.workspaceTab = "artwork" }
+                            }
                         }, onDetach: {
                             batchWorkspace.showHistory(); model.detachLineage(); ui.workspaceTab = "artwork"
                         }))
@@ -1526,8 +1527,9 @@ struct CreationView: View {
                 await history.locate(app: model, workID: workspaceWork?.id)
                 return
             }
-            batchWorkspace.showHistory()
-            await model.selectWork(work)
+            if await !model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }, then: {}) {
+                await history.locate(app: model, workID: workspaceWork?.id)
+            }
         }
     }
 

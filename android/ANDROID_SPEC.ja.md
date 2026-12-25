@@ -936,7 +936,7 @@ Server／Webとの差の監査で見つけた差を、次の規則に揃えた�
   - `ddl_version`／`ddl_engine_version`はServerのPythonの定数、`render_build_number`はWebのBuild番号であり、Androidには対応する値が無いので記録しない。
 - **`rh3`**: hashする本文を、Pythonの`json.dumps(ensure_ascii=False, sort_keys=True, separators=(",", ":"))`と同じ書き方にした（`/`をescapeせず、小数はPythonの`repr`と同じ）。保存済みの行のhashは書き換えない。
 - **推敲**: 記述の無い作品でも、色カタログと配置の推敲はできる。配置にはDDLが要り、モデル比較は記述が要る。色カタログの推敲は親以外の全カタログを一覧の順に1案ずつ描き、候補名はカタログ名とし、1案／4案の切替を出さない。進捗の枠は描く案の数だけ4つずつ並べる。
-- **記述の固定**: 保存作品はServerの`description_lock.py`の系譜の規則で、未保存の作品はauthorityで決める（Webと同じ）。
+- **記述の固定**: 保存作品はServerの`description_lock.py`の系譜の規則（手で動かした`moves`と、親が完全に削除されている間の印`description_locked`も読む）で、未保存の作品はauthorityで決める（Webと同じ）。
 - **書き出し**: PNGの高さは64〜2160pxとする（作者の決定、2026-10-06）。範囲の外は縮めずに断る。幅はキャンバスの比から描く前に求め、`inku-svg-raster`の上限（一辺8192px・16,777,216画素）を超えれば断る。既定のテンプレートは`PNG 1080px`・`PNG 2160px`とし、組み込みの`png-4320`は起動時に消す（作者が作ったテンプレートは残し、2160pxを超えるものは書き出し時に理由を示して断る）。PNGにはWebと同じく作品の作成日時を`eXIf`とtEXt `Creation Time`で入れる。表示用SVGの書き出しは、Webと同じく最初の`<svg>`の直後に記述を`<desc>`で入れる。SVG・PNG・共有カード・コンタクトシート・クイック共有・クリップボードの書き出しでは、共通 core の電子透かし（`WatermarkCore` 経由で `SavedWorkCore.call` の `watermark_svg` / `watermark_png`）を適用する。設定は Room の `app_settings`（`"watermark_settings"`）に保存し、`ExportSettingsPanel`（`InkuStrings` で日英対応）から切り替える。見えないメタデータと `render_hash` のみ既定オン、インスタンス特定項目（`work_id`・`created_at`・`export_kind`・`author`）と右下の見える署名は既定オフとする。PNG で見える署名がオンの時は同梱の Noto Serif JP（`ensureShareCardFont`＋`rasterizeRawWithFonts`）で描画し、共有カードでは刻印との重複を避けて角の署名を省略する。共有カードは共通 core（`SavedWorkCore.call` の `card_svg`、`ShareCard.kt` の `composeShareCardSvg`）が幅 1080px・周囲余白 32px・地色 `#fcfbf8` の下に淡い情報帯（`#f4f0e8` と上罫線 `#e6e0d5`）を配して組版し、同梱 `NotoSerifJP-Variable.ttf` で描画する。記述（`headnote`）と右下の印（`inku_card_seal`、公式 5×5 カラーモザイクロゴ 15 マス＋`inku`）を既定オンとし、任意の題（`title`）・日付（`date`）・モデル（`model`）は `composeShareCardSvg` の任意引数として受け付け既定オフとする。
 - **変えずにAndroidの判断とした点**:
   - 終わった実行の取消: 終端のphaseではcoreへcancelを送らない。Androidは描画の後で保存するので、Serverと同じく常に送ると、競合したときに未保存の完成が消える。
@@ -1097,7 +1097,7 @@ Androidへの転送は、Rustのpremultiplied RGBAをNDKの`RGBA_8888` Bitmapへ
 
 推敲のサブビューは「調整」と「モデル」の二つで、系譜カードの入口は「描画要素」「DDL編集」「モデル」。言語比較（「言語」）はWebが2026-08-29に廃止したので持たない。保存済みの`language_comparison`の作品は系譜のカードに「言語」と出る。推敲の実行中に対象を変えるか閉じると、止めた実行が後で終わっても新しい対象の状態には触れない。
 
-作品の完全削除は、Serverの`HistoryPermanentDeleteWriter`と同じく同じtransactionで系譜ノードを墓標（`tombstone`、履歴・hashを消し`deleted_at`を記録）にし、触れる辺の`metadata_json`を空にする。残る子へ来る辺には、手で動かした`moves`（`layout_change`だけ）と、法則の記録（`laws_layers`・`laws_basis`）だけを残す（2026-12-25、`DeletedNodeEdges.kt`）。親子を続けて消せば、順によらず`{}`になる。サムネイルは同じrender hashの作品が残っていなければ消す。画面ではごみ箱の「完全削除」から使い（debugのheadless（`save_history=false`）も使う）、ごみ箱の作品にだけ効く（Serverの`require_trashed`と同じ）。
+作品の完全削除は、Serverの`HistoryPermanentDeleteWriter`と同じく同じtransactionで系譜ノードを墓標（`tombstone`、履歴・hashを消し`deleted_at`を記録）にし、触れる辺の`metadata_json`を空にする。残る子へ来る辺には、手で動かした`moves`（`layout_change`だけ）と、法則の記録（`laws_layers`・`laws_basis`）だけを残す（2026-12-25、`DeletedNodeEdges.kt`）。残る作品の記述の固定が削除で変わる所では、削除した作品に最も近い残る作品へ来る辺に、固定だったかどうかの印`description_locked`を足す（`DescriptionLockRows.kt`の`keepHoldsBelow`。Serverの`keep_holds_below`と同じ）。親子を続けて消せば、順によらず`{}`になる。サムネイルは同じrender hashの作品が残っていなければ消す。画面ではごみ箱の「完全削除」から使い（debugのheadless（`save_history=false`）も使う）、ごみ箱の作品にだけ効く（Serverの`require_trashed`と同じ）。
 
 作品のごみ箱は、Webの作品管理のごみ箱と同じ操作を作品ごとに持つ。系譜カードの最後の「ごみ箱へ移動」（ほかの操作と区別した色）は確認のあと`trashed`だけを立て、系譜ノードはそのまま残し、結果をその画面に5秒出す。ごみ箱の作品のカードには「ごみ箱」と出て、編集の入口を出さない。表示中の作品を移したときは表示を続けてごみ箱の印を付け、「この作品を推敲」を押せなくする（Webも表示中の作品を`trashed`にして残す）。作品画面の「ごみ箱 (N)」で一覧をごみ箱に切り替え、作品ごとに「復元」または「完全削除」を確認のあと行う。
 

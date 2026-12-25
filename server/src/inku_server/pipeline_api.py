@@ -604,9 +604,11 @@ class PipelineService:
                     self._rerun.discard(key)
             return result
 
-    def variation_in_use(self, owner: str, variation_id: str) -> bool:
+    def variation_in_use(self, owner: str, variation_id: str, *, forks: bool = True) -> bool:
         """Whether a run that is going on needs the variation: its own, or a
         fork's that has not made its first commit, which names its parent.
+        A fork needs the row only, not what is written in it: without `forks`
+        this answers for the variation's own runs.
 
         Takes no lock: the caller holds the database's write lock, which a
         thread that holds the service lock may be waiting for.
@@ -625,7 +627,7 @@ class PipelineService:
                 except CandidateHostError:
                     # A snapshot the core cannot read back never runs again.
                     continue
-            elif (run.context.get("parent") == {"kind": "variation", "id": variation_id}
+            elif (forks and run.context.get("parent") == {"kind": "variation", "id": variation_id}
                   and (snapshot.get("authority") or {}).get("revision", "0") == "0"):
                 return True
         return False

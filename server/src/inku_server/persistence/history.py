@@ -46,6 +46,7 @@ from .variation_authority import (
     VariationAuthorityAdapterError,
     history_link_facts,
     history_link_records,
+    laws_records_on,
 )
 
 
@@ -1061,11 +1062,14 @@ class HistoryPermanentDeleteWriter:
                 ]
                 going = set(node_ids)
                 for edge in touching:
-                    # A child that stays was made by these moves: they say that
-                    # its DDL holds it, which must outlive its parent.
+                    # What a child that stays needs of its own must outlive its parent:
+                    # the moves that made it, which say that its DDL holds it, and the
+                    # laws records of a child with no saved context.
+                    kept: dict = {} if edge.child_node_id in going else laws_records_on(edge)
                     moves = moves_by_hand(edge) if edge.child_node_id not in going else None
-                    edge.metadata_json = "{}" if moves is None else json.dumps(
-                        {"moves": moves}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                    if moves is not None:
+                        kept["moves"] = moves
+                    edge.metadata_json = json.dumps(kept, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
                 if keep_holds is not None:
                     keep_holds()
             self.delete_acl_for_histories_fn(session, [row.id for row in rows])

@@ -55,6 +55,20 @@ LAWS_RECORD_DERIVATIONS = kinds_with("carries_laws_record")
 # document and answer they were applied by, from which the AI refinement's laws
 # move applies other laws (2026-10-20).
 LAWS_RECORD_KEYS = ("laws_layers", "laws_basis")
+
+
+def laws_records_on(edge) -> dict[str, dict]:
+    """The laws records a lineage edge keeps for its child, by key, or none."""
+    if edge.derivation_kind not in LAWS_RECORD_DERIVATIONS:
+        return {}
+    try:
+        metadata = json.loads(edge.metadata_json or "{}")
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(metadata, dict):
+        return {}
+    return {key: metadata[key] for key in LAWS_RECORD_KEYS if isinstance(metadata.get(key), dict)}
+
 # The snapshot's records a saved work keeps beside its config, each only when
 # the run made it. Read and draw's record (SPEC §12.6.7) joined them 2026-10-26.
 # The host's records a saved work keeps, each only when the run made it: the
@@ -1039,15 +1053,7 @@ class VariationAuthorityStore:
                     LineageEdgeRow.user_id == owner_id,
                 )
             ).one_or_none()
-        if row is None or row.derivation_kind not in LAWS_RECORD_DERIVATIONS:
-            return {}
-        try:
-            metadata = json.loads(row.metadata_json or "{}")
-        except json.JSONDecodeError:
-            return {}
-        if not isinstance(metadata, dict):
-            return {}
-        return {key: metadata[key] for key in LAWS_RECORD_KEYS if isinstance(metadata.get(key), dict)}
+        return laws_records_on(row) if row is not None else {}
 
     def inventory(self) -> VariationAuthorityInventory:
         """Count compatible state without reading any authored text."""
@@ -1788,7 +1794,7 @@ class VariationAuthorityStore:
 
 
 def drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, str]],
-                                      in_use: Callable[[str, str], bool] = lambda _owner, _variation: False) -> int:
+                                      in_use: Callable[..., bool] = lambda _owner, _variation, forks=True: False) -> int:
     """Delete the drafts that permanently deleted works were the last trace of.
 
     `saved_from` is the (owner, variation, revision) each deleted work was
@@ -1803,11 +1809,14 @@ def drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, 
       the page may still be authoring it -- and stays.
 
     Its commit acknowledgments, resumable executions and their captured
-    provider I/O go with it. When only a fork keeps it they go now, and the row
-    follows once its last fork has gone: every draft that goes frees the one it
-    was forked from. That one is a deleted work's when nothing is left to resume
-    it; one that still has an execution was never saved, and the page may be
-    writing it. Runs inside the deletion's transaction.
+    provider I/O go with it. When only a fork keeps it, a saved one or one a run
+    is still drawing, they go now with its description and DDL (the author's
+    decision, 2026-12-25): a fork carries its own text and asks of its parent
+    only that the row is there. The row follows once its last fork has gone:
+    every draft that goes frees the one it was forked from. That one is a
+    deleted work's when nothing is left to resume it; one that still has an
+    execution was never saved, and the page may be writing it. Runs inside the
+    deletion's transaction.
     """
     saved_at: dict[tuple[str, str], int] = {}
     for owner_id, variation_id, revision in saved_from:
@@ -1831,10 +1840,15 @@ def drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, 
             counted = dict(session.query(VariationAuthorityRow.parent_variation_id, func.count()).filter(
                 VariationAuthorityRow.owner_id == owner_id, VariationAuthorityRow.parent_variation_id.in_(variation_ids),
             ).group_by(VariationAuthorityRow.parent_variation_id).all())
+            kept = []
             for variation_id in variation_ids:
                 forks[owner_id, variation_id] = counted.get(variation_id, 0)
-                if variation_id not in counted:
+                if variation_id in counted or in_use(owner_id, variation_id):
+                    kept.append(variation_id)
+                else:
                     free.append((owner_id, variation_id))
+            if kept:
+                _empty_drafts(session, owner_id, kept)
         waiting, gone = set(), []
         while free:
             key = free.pop()
@@ -1844,7 +1858,7 @@ def drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, 
             parent = (key[0], parents[key])
             if parent in forks:
                 forks[parent] -= 1
-                if forks[parent] == 0:
+                if forks[parent] == 0 and not in_use(*parent):
                     free.append(parent)
             elif parent not in judged:
                 waiting.add(parent)
@@ -1866,10 +1880,10 @@ def _few_hundred_by_owner(keys) -> Iterator[tuple[str, tuple[str, ...]]]:
 
 
 def _drafts_nothing_uses(session, owner_id: str, variation_ids: tuple[str, ...], saved_at: dict[tuple[str, str], int],
-                         in_use: Callable[[str, str], bool]) -> list[tuple[str, str | None]]:
-    """Of the drafts, those no work, no run and no writing needs, each with the draft it was forked from.
+                         in_use: Callable[..., bool]) -> list[tuple[str, str | None]]:
+    """Of the drafts, those no work, no run of their own and no writing needs, each with the draft it was forked from.
 
-    Drafts forked from them are not looked at here."""
+    Drafts forked from them, saved or being drawn, are not looked at here."""
     def with_a(table) -> set[str]:
         return {variation_id for variation_id, in session.query(table.variation_id).filter(
             table.owner_id == owner_id, table.variation_id.in_(variation_ids)).distinct()}
@@ -1879,13 +1893,21 @@ def _drafts_nothing_uses(session, owner_id: str, variation_ids: tuple[str, ...],
     for variation_id, revision, parent in session.query(
         VariationAuthorityRow.variation_id, VariationAuthorityRow.revision, VariationAuthorityRow.parent_variation_id,
     ).filter(VariationAuthorityRow.owner_id == owner_id, VariationAuthorityRow.variation_id.in_(variation_ids)):
-        if variation_id in linked or in_use(owner_id, variation_id):
+        if variation_id in linked or in_use(owner_id, variation_id, forks=False):
             continue
         saved = saved_at.get((owner_id, variation_id))
         written_on = variation_id in resumable if saved is None else int(revision) != saved
         if not written_on:
             unused.append((variation_id, parent))
     return unused
+
+
+def _empty_drafts(session, owner_id: str, variation_ids: list[str]) -> None:
+    """Take the description and DDL out of drafts whose rows stay for their forks."""
+    session.query(VariationAuthorityRow).filter(
+        VariationAuthorityRow.owner_id == owner_id, VariationAuthorityRow.variation_id.in_(variation_ids),
+    ).update({"source": "", "document_json": "{}", "description": "", "ddl_digest": "", "authority_digest": ""},
+             synchronize_session=False)
 
 
 def _drop_draft_records(session, owner_id: str, variation_ids: tuple[str, ...]) -> None:

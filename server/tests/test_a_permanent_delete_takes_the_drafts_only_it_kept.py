@@ -3,7 +3,8 @@
 The author's decision (2026-09-26): deleting a work for good used to leave the
 draft it was saved from -- the description and DDL -- until the account was
 deleted. A draft is shared, though, and may still be in use, so it goes only
-when nothing else reaches or needs it.
+when nothing else reaches or needs it. One that only its forks keep stays as an
+empty row: its description and DDL go at once (2026-12-25).
 """
 
 from __future__ import annotations
@@ -30,6 +31,9 @@ from inku_server.persistence.schema import (
 )
 
 
+DOCUMENT = '{"source":"背景を白で塗る。"}'
+
+
 @pytest.fixture
 def fresh_db(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'drafts.sqlite'}")
@@ -51,10 +55,19 @@ def _draft(session, owner: str, variation: str, revision: str, parent: str | Non
     session.add(VariationAuthorityRow(
         owner_id=owner, variation_id=variation, protocol_version="inku.variation-authority.v1",
         revision=revision, origin="stage1_generated", authority="description_authoritative",
-        source="背景を白で塗る。", document_json="{}", ddl_digest="d", authority_digest="a",
+        source="背景を白で塗る。", document_json=DOCUMENT, ddl_digest="d", authority_digest="a",
         description="松", derivation_kind="description_fork" if parent else "new",
         parent_variation_id=parent, updated_at=1,
     ))
+
+
+def _written(session, owner: str) -> dict[str, bool]:
+    """Whether each draft of the owner still holds its text; one that does not holds none of it."""
+    rows = session.query(VariationAuthorityRow).filter_by(owner_id=owner).all()
+    for row in rows:
+        held = {row.source, row.description, row.ddl_digest, row.authority_digest, row.document_json}
+        assert held == {"背景を白で塗る。", "松", "d", "a", DOCUMENT} or held == {"", "{}"}
+    return {row.variation_id: bool(row.source) for row in rows}
 
 
 def _saved(session, owner: str, work: str, variation: str, revision: str) -> None:
@@ -100,8 +113,7 @@ def test_a_draft_goes_only_when_nothing_else_reaches_it(fresh_db) -> None:
     assert db.delete_items(owner, [alone, moved_on, shared, forked]) == 4
 
     with db.SessionLocal() as session:
-        left = {row.variation_id for row in session.query(VariationAuthorityRow).filter_by(owner_id=owner)}
-        assert left == {"moved-on", "shared", "forked", "child"}
+        assert _written(session, owner) == {"moved-on": True, "shared": True, "forked": False, "child": True}
         assert session.query(PipelineCandidateExecutionRow).filter_by(owner_id=owner).count() == 0
         assert session.query(ProviderObservationRow).filter_by(owner_id=owner).count() == 0
         assert session.query(VariationAuthorityActionRow).filter_by(owner_id=owner).count() == 0
@@ -129,14 +141,20 @@ def test_a_line_of_drafts_goes_with_its_last_work_in_any_order(fresh_db, monkeyp
             ))
         session.commit()
     # A run that has not committed yet will name this one as its parent.
-    monkeypatch.setattr("inku_server.pipeline_runtime.variation_in_use", lambda _owner, variation: variation == "going")
+    monkeypatch.setattr("inku_server.pipeline_runtime.variation_in_use",
+                        lambda _owner, variation, *, forks=True: forks and variation == "going")
 
+    deleted: set[str] = set()
     for names in order:
         assert db.delete_items(owner, [works[name] for name in names]) == len(names)
+        deleted.update(names)
+        with db.SessionLocal() as session:
+            written = _written(session, owner)
+            assert {name for name in "abc" if written.get(name)} == set("abc") - deleted
     assert db.delete_items(owner, [going]) == 1
 
     with db.SessionLocal() as session:
-        assert {row.variation_id for row in session.query(VariationAuthorityRow).filter_by(owner_id=owner)} == {"open", "going"}
+        assert _written(session, owner) == {"open": True, "going": False}
         assert [row.variation_id for row in session.query(PipelineCandidateExecutionRow).filter_by(owner_id=owner)] == ["open"]
 
 
@@ -212,3 +230,21 @@ def test_a_variation_a_run_needs_is_in_use() -> None:
         ("me", "3"): run("new", "0", parent="source"), ("you", "4"): run("yours", "1", busy=True)})
     used = {name for name in ("drawing", "drawn", "old", "source", "yours") if PipelineService.variation_in_use(service, "me", name)}
     assert used == {"drawing", "source"}
+    # A fork names its parent and reads nothing in it.
+    assert not PipelineService.variation_in_use(service, "me", "source", forks=False)
+    assert PipelineService.variation_in_use(service, "me", "drawing", forks=False)
+
+
+def test_a_draft_its_own_run_is_writing_keeps_its_text(fresh_db, monkeypatch) -> None:
+    owner = db.add_user("writing", "writing@example.test", "password-1", ["admins"], None)["id"]
+    work = _work(owner, 1)
+    with db.SessionLocal() as session:
+        _draft(session, owner, "written", "1")
+        _saved(session, owner, work, "written", "1")
+        _draft(session, owner, "fork", "1", parent="written")
+        session.commit()
+    monkeypatch.setattr("inku_server.pipeline_runtime.variation_in_use",
+                        lambda _owner, variation, *, forks=True: variation == "written")
+    assert db.delete_items(owner, [work]) == 1
+    with db.SessionLocal() as session:
+        assert _written(session, owner) == {"written": True, "fork": True}

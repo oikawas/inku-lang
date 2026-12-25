@@ -157,7 +157,8 @@ PARENTS = {
 
 
 @pytest.mark.parametrize("parent_of", PARENTS.values(), ids=PARENTS)
-def test_things_are_moved_saved_and_refined_further(world, parent_of):
+@pytest.mark.parametrize("deleted", [False, True], ids=["parent kept", "parent deleted"])
+def test_things_are_moved_saved_and_refined_further(world, parent_of, deleted):
     owner = world.owner["id"]
     parent = parent_of(world)
     linked = world.store.read_linked_history(owner, parent["id"])
@@ -232,7 +233,14 @@ def test_things_are_moved_saved_and_refined_further(world, parent_of):
         assert context.get("description_ddl") is None
 
     # It goes on from there: moved again, another color arrangement, another touch,
-    # another layout, edited instructions, and drawn again.
+    # another layout, edited instructions, and drawn again. All of it without the
+    # parent too, of whose authoring only an empty row stays.
+    if deleted:
+        assert db.delete_items(owner, [parent["id"]]) == 1
+        if linked is not None:
+            with db.SessionLocal() as session:
+                row = session.query(VariationAuthorityRow).filter_by(owner_id=owner, variation_id=linked.variation_id).one()
+                assert (row.source, row.description, row.document_json) == ("", "", "{}")
     further = world.grab(child).json()
     second = world.save(child, [{"lines": _thing(further, ROCK)["alone"]["lines"], "dx": 0.1, "dy": 0.1}])
     assert second.status_code == 200, second.text
@@ -451,11 +459,11 @@ def test_a_moved_work_keeps_its_colors_and_stays_held_without_its_parent(world):
         assert left["description_locked"] is True and db.history_description_locked(again["id"])
         with db.SessionLocal() as session:
             edge = session.query(LineageEdgeRow).filter_by(child_node_id=child["lineage_node_id"]).one()
-            assert json.loads(edge.metadata_json) == {"moves": moves}
-        # The moved work goes too: the color child stays held, and keeps nothing else of it.
+            assert json.loads(edge.metadata_json) == {"moves": moves, "laws_layers": LAWS}
+        # The moved work goes too: the color child stays held, with its own record of the laws.
         assert db.delete_items(world.owner["id"], [child["id"]]) == 1
         again = db.get_items(world.owner["id"], [again["id"]])[0]
-        assert again["description_locked"] is True and again["derivation_metadata"] == {"description_locked": True}
+        assert again["description_locked"] is True and again["derivation_metadata"] == {"description_locked": True, "laws_layers": LAWS}
 
 
 def test_a_moved_work_goes_through_a_work_pack(world):

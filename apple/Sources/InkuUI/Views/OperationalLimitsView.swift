@@ -12,6 +12,7 @@ import InkuHost
     @State private var helpGroup: String?
 
     private var changed: Bool { draft != saved.mapValues(String.init) || svgDraft != String(savedSVG) }
+    private var savable: Bool { changed && validSVG && !saving && !model.isSettingsInteractionLocked }
     private var validSVG: Bool { (try? SVGGenerationLimit.parse(svgDraft)) != nil }
 
     var body: some View {
@@ -50,10 +51,17 @@ import InkuHost
                     HStack {
                         Text(model.display.localized("上限（MiB）"))
                         Spacer()
-                        TextField(model.display.localized("上限（MiB）"), text: $svgDraft)
-                            .labelsHidden()
-                            .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 100)
-                            .onChange(of: svgDraft) { _, _ in message = "" }
+                        HStack(spacing: 5) {
+                            Button { stepSVG(by: -1) } label: { Image(systemName: "minus") }
+                                .accessibilityLabel(InkuNumberField.stepName(model.display.localized("上限（MiB）"), direction: -1, display: model.display))
+                            TextField(model.display.localized("上限（MiB）"), text: $svgDraft)
+                                .labelsHidden()
+                                .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 100)
+                                .onChange(of: svgDraft) { _, _ in message = "" }
+                                .onSubmit { submit(definition: definition) }
+                            Button { stepSVG(by: 1) } label: { Image(systemName: "plus") }
+                                .accessibilityLabel(InkuNumberField.stepName(model.display.localized("上限（MiB）"), direction: 1, display: model.display))
+                        }.buttonStyle(.borderless)
                     }.disabled(saving || model.isSettingsInteractionLocked)
                     Text(model.display.localized("1〜32 MiBの整数。既定・推奨値は12 MiBです。実際に生成するときの保存設定を使います。"))
                         .inkuFont(12).foregroundStyle(.secondary)
@@ -107,12 +115,15 @@ import InkuHost
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 5) {
                     Button { step(key, by: -1, definition: definition) } label: { Image(systemName: "minus") }
+                        .accessibilityLabel(InkuNumberField.stepName(copy.limitLabels[key] ?? key, direction: -1, display: model.display))
                     TextField(copy.limitLabels[key] ?? key, text: Binding(get: { draft[key] ?? "" }, set: { draft[key] = $0; message = "" }))
                         .labelsHidden()
                         .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 100)
                         .accessibilityLabel(copy.limitLabels[key] ?? key)
+                        .onSubmit { submit(definition: definition) }
                         .inkuTooltip(model.display.preferences.showTooltips ? copy.limitHints[key] ?? "" : "", focus: .text)
                     Button { step(key, by: 1, definition: definition) } label: { Image(systemName: "plus") }
+                        .accessibilityLabel(InkuNumberField.stepName(copy.limitLabels[key] ?? key, direction: 1, display: model.display))
                 }.buttonStyle(.borderless).disabled(saving || model.isSettingsInteractionLocked)
             }
             HStack(spacing: 16) {
@@ -133,6 +144,17 @@ import InkuHost
         let bounded = min(Int64(definition.absoluteMaximum), max(1, value))
         draft[key] = String(min(Int64(definition.absoluteMaximum), max(1, bounded + amount)))
         message = ""
+    }
+
+    private func stepSVG(by amount: Int) {
+        let value = Int(svgDraft.trimmingCharacters(in: .whitespacesAndNewlines)) ?? savedSVG
+        svgDraft = String(min(32, max(1, value + amount)))
+    }
+
+    /// Return in a field saves as the button does; a refused text stays, with the reason below.
+    private func submit(definition: DrawingLimitDefinition) {
+        guard savable, (try? definition.parsedDraft(draft)) != nil else { return }
+        Task { await save(definition: definition) }
     }
 
     private func save(definition: DrawingLimitDefinition) async {

@@ -181,11 +181,12 @@ import InkuHost
 
     private func notationPicker(_ tab: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(copy("drawDefaultsPlacement", "位置の書き方"))
-            Picker(copy("drawDefaultsPlacement", "位置の書き方"), selection: binding(tab, \.placement)) {
+            if phone { Text(copy("drawDefaultsPlacement", "位置の書き方")) }
+            let picker = Picker(copy("drawDefaultsPlacement", "位置の書き方"), selection: binding(tab, \.placement)) {
                 Text(copy("placementWords", "言葉と数")).tag("words")
                 Text(copy("placementNumbers", "数だけ")).tag("numbers")
-            }.pickerStyle(.menu).labelsHidden()
+            }
+            if phone { picker.pickerStyle(.menu).labelsHidden() } else { picker.inkuChoicePickerStyle() }
             Text(copy("drawDefaultsPlacementHint", "「言葉で描く」で使う位置の書き方です。"))
                 .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -224,12 +225,14 @@ import InkuHost
                         Picker(copy("drawDefaultsRoute", "描き方"), selection: binding(tab, \.route)) {
                             Text(copy("drawDefaultsRead", "言葉で描く")).tag("read_and_draw")
                             Text(copy("drawDefaultsStages", "型で描く")).tag("stages")
-                        }
-                        togglePicker(copy("sketchLabel", "写生"), tab: tab, path: \.sketch)
-                        togglePicker(copy("drawDefaultsComposition", "構図・法則・配色"), tab: tab, path: \.composition)
+                        }.inkuChoicePickerStyle()
                         notationPicker(tab)
-                        togglePicker(copy("drawDefaultsKotei", "工程の語"), tab: tab, path: \.kotei)
-                        togglePicker(copy("wildButton", "筆致制限を外す"), tab: tab, path: \.wild)
+                        Group {
+                            Toggle(copy("sketchLabel", "写生"), isOn: switchBinding(tab, \.sketch))
+                            Toggle(copy("drawDefaultsComposition", "構図・法則・配色"), isOn: switchBinding(tab, \.composition))
+                            Toggle(copy("drawDefaultsKotei", "工程の語"), isOn: switchBinding(tab, \.kotei))
+                            Toggle(copy("wildButton", "筆致制限を外す"), isOn: switchBinding(tab, \.wild))
+                        }.inkuCheckboxStyle()
                     }
                     catalogPicker(tab)
                     canvasPicker(tab)
@@ -249,10 +252,7 @@ import InkuHost
                 Text(copy("workTitleLabel", "作品名")).inkuFont(14, weight: .semibold)
                 Text(copy("autoTitleHint", "記述から新しく描く作品に、描く前に記述から作品名を付けます（LLMを1回呼びます）。推敲で作った作品は親の作品名を引き継ぎます。"))
                     .inkuFont(12).foregroundStyle(.secondary)
-                Picker(copy("autoTitleLabel", "作品名を自動で付ける"), selection: autoTitleBinding) {
-                    Text(copy("drawDefaultsOff", "オフ")).tag(false)
-                    Text(copy("drawDefaultsOn", "オン")).tag(true)
-                }
+                Toggle(copy("autoTitleLabel", "作品名を自動で付ける"), isOn: autoTitleBinding).inkuCheckboxStyle()
             }.padding(.vertical, 8)
         }
     }
@@ -266,10 +266,10 @@ import InkuHost
                 .inkuFont(12).foregroundStyle(.secondary)
             Toggle(copy("settingsImageProvenanceFileName", "ファイル名を来歴に入れる"), isOn: Binding(
                 get: { display.preferences.imageIncludeFileName ?? true },
-                set: { display.preferences.imageIncludeFileName = $0 }))
+                set: { display.preferences.imageIncludeFileName = $0 })).inkuCheckboxStyle()
             Toggle(copy("settingsImageProvenanceExif", "Exifを来歴に入れる"), isOn: Binding(
                 get: { display.preferences.imageIncludeExif ?? true },
-                set: { display.preferences.imageIncludeExif = $0 }))
+                set: { display.preferences.imageIncludeExif = $0 })).inkuCheckboxStyle()
             Text(copy("settingsImageProvenanceExifNote", "撮影した位置（GPS）は入れません。来歴は作品と一緒に保存され、共有した相手にも見えます。"))
                 .inkuFont(12).foregroundStyle(.secondary)
         }.padding(.top, 8)
@@ -277,17 +277,17 @@ import InkuHost
 
     /// BatchRetrySettings.svelte.
     private var batchRetry: some View {
-        @Bindable var display = model.display
+        let display = model.display, count = copy("settingsBatchRetryCount", "再試行の回数")
         return VStack(alignment: .leading, spacing: 8) {
             Text(copy("settingsBatchRetryLabel", "バッチの再試行")).inkuFont(13, weight: .semibold)
             Text(copy("settingsBatchRetryDescription", "バッチが一巡したあと、失敗した行だけをもう一度描きます。0なら再試行しません。中断したときは再試行しません。"))
                 .inkuFont(12).foregroundStyle(.secondary)
-            HStack {
-                Text(copy("settingsBatchRetryCount", "再試行の回数"))
+            HStack(alignment: .firstTextBaseline) {
+                Text(count)
                 Spacer()
-                Stepper(value: $display.preferences.batchRetries, in: 0...5) {
-                    Text("\(display.preferences.batchRetries)").monospacedDigit()
-                }.fixedSize()
+                InkuNumberField(display: display, label: count, value: display.preferences.batchRetries, rule: InkuNumberRule(range: 0...5)) {
+                    if let retries = $0 { display.preferences.batchRetries = retries }
+                }
             }
         }.padding(.top, 8)
     }
@@ -324,12 +324,6 @@ import InkuHost
         let settings = await model.hostSettings()
         hostSettings = settings
         providers = settings.providers
-    }
-    private func togglePicker(_ title: String, tab: String, path: WritableKeyPath<DrawOptions, String>) -> some View {
-        Picker(title, selection: binding(tab, path)) {
-            Text(copy("drawDefaultsOff", "オフ")).tag("off")
-            Text(copy("drawDefaultsOn", "オン")).tag("on")
-        }
     }
 }
 

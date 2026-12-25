@@ -417,7 +417,6 @@
 "%ld作品" = "%ld works";
 "%ld行" = "Line %ld";
 "%ld回" = "%ld attempts";
-"実行時間: %ld秒" = "Duration: %ld seconds";
 /* Native status templates, localized at display time. */
 "画像をコピーしました（Y軸 %@px）" = "Image copied (height %@ px)";
 "モデルの応答待ち（期限 %@）" = "Waiting for the model (deadline %@)";
@@ -914,7 +913,6 @@
 "保存先のアクセス権を更新するため、設定でフォルダーを選び直してください。" = "Choose the folder again in settings to renew access to the destination.";
 "応答待ち" = "Waiting for a response";
 "記述に足りない場所の広がりや季節・時刻の光を補って描いた" = "The layer supplemented the extent of place or the seasonal or time-of-day light the description left out";
-"描画間隔: %ld秒" = "Painting interval: %ld s";
 "%@作品を表示しました。" = "Displayed %@ works.";
 "デモの生成に失敗しました。次の生成を準備します。" = "Could not paint the demo work. Preparing the next work.";
 "Visionモデルを選択" = "Choose a vision model";
@@ -925,7 +923,6 @@
 "値を変えるとすぐに保存します。記述と記述のバッチは次に「新規作成」を押すと反映されます。" = "Changes are saved right away. The description and description batch use them when you next press New.";
 "画像" = "Image";
 "カード" = "Card";
-"実行時間: %ld分" = "Duration: %ld minutes";
 "生成作品をファイルへ保存" = "Save works to files";
 "生成した記述" = "Sample description";
 "生成した指示書" = "Resulting instructions";

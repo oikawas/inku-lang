@@ -31,12 +31,14 @@ struct ExportSettingsView: View {
     @State private var animationMode = "layer"
     @State private var templateError: String?
     @State private var pendingSavedTemplateID: String?
+    @State private var authorDraft: String
 
     init(model: AppModel, openingClipboard: Bool = false) {
         self.model = model
         _page = State(initialValue: openingClipboard ? "clipboard" : "destination")
         _configuration = State(initialValue: model.display.preferences.exportDefaults)
         _animationConfiguration = State(initialValue: model.display.preferences.animationDefaults)
+        _authorDraft = State(initialValue: model.display.preferences.exportDefaults.options.watermark.author)
         _templates = State(initialValue: ExportTemplate.normalized(model.display.preferences.exportTemplates))
         _savedTemplates = State(initialValue: ExportTemplate.normalized(model.display.preferences.exportTemplates))
     }
@@ -97,9 +99,11 @@ struct ExportSettingsView: View {
                 ForEach($templates) { $template in
                     VStack(alignment: .leading, spacing: 8) {
                         TextField(model.display.webCopy("settingsExportTemplateName", "テンプレート名"), text: $template.name)
+                            .onSubmit { submitTemplate(template) }
                         TextField(model.display.webCopy("settingsExportTemplateDescription", "説明"), text: descriptionField($template),
                                   prompt: Text(model.display.webCopyFormat("pngYAxisDescription", "PNG / Y軸 %@px", template.pixelHeight)))
-                        TextField(model.display.webCopy("settingsExportTemplateHeight", "Y軸の高さ"), value: $template.pixelHeight, format: .number)
+                            .onSubmit { submitTemplate(template) }
+                        numberRow(model.display.webCopy("settingsExportTemplateHeight", "Y軸の高さ"), value: $template.pixelHeight, range: 64...12000)
                         HStack {
                             if templateIsDirty(template) {
                                 Button { saveTemplate(template) } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("保存")) }.disabled(templateValidation(template) != nil)
@@ -120,7 +124,7 @@ struct ExportSettingsView: View {
                 Text(model.display.label("この端末で次に書き出す作品の既定値です。", "Defaults for works exported next on this device."))
                     .inkuFont(13).foregroundStyle(.secondary)
                 Toggle(model.display.webCopy("settingsPngAlpha", "白背景時アルファチャンネルを有効にする"),
-                       isOn: $display.preferences.singleWorkPNGTransparent)
+                       isOn: $display.preferences.singleWorkPNGTransparent).inkuCheckboxStyle()
             }
             Section {
                 DisclosureGroup(additionalSettingsTitle) {
@@ -131,7 +135,7 @@ struct ExportSettingsView: View {
                         Text(model.display.localized("表示用")).tag("display"); Text(model.display.localized("編集用")).tag("editable"); Text(model.display.localized("互換用")).tag("compat"); Text(model.display.localized("ライブ用")).tag("live")
                     }
                     resolutionFields($configuration)
-                    Toggle(model.display.label("複数作品PNGの透明部分を白にする", "Paint transparent areas white in multiple-work PNGs"), isOn: $configuration.options.pngAlphaWhite)
+                    Toggle(model.display.label("複数作品PNGの透明部分を白にする", "Paint transparent areas white in multiple-work PNGs"), isOn: $configuration.options.pngAlphaWhite).inkuCheckboxStyle()
                 }
             }
             }
@@ -144,7 +148,7 @@ struct ExportSettingsView: View {
                 Picker(model.display.webCopy("settingsAnimationFormat", "フォーマット"), selection: $animationConfiguration.options.format) {
                     Text(model.display.webCopy("animationFormatApng", "PNGアニメーション（APNG・可逆圧縮）")).tag(SavedExportFormat.apng)
                     Text(model.display.webCopy("animationFormatGif", "GIFアニメーション（256色）")).tag(SavedExportFormat.gif)
-                }
+                }.inkuChoicePickerStyle()
                 if animationMode == "transition" {
                 Picker(model.display.webCopy("settingsAnimationPattern", "切り替えパターン"), selection: $animationConfiguration.options.transition) {
                     Text(model.display.webCopy("animationPatternCut", "カット")).tag("cut")
@@ -152,27 +156,27 @@ struct ExportSettingsView: View {
                     Text(model.display.webCopy("animationPatternFadeWhite", "白を介したフェード")).tag("fade_white")
                     Text(model.display.webCopy("animationPatternSlide", "横スライド")).tag("slide")
                 }
-                TextField(model.display.webCopy("settingsAnimationHold", "表示ウェイト"), value: $animationConfiguration.options.holdSeconds, format: .number)
+                secondsRow(model.display.webCopy("settingsAnimationHold", "表示ウェイト"), value: $animationConfiguration.options.holdSeconds)
                 Text(model.display.webCopy("settingsAnimationHoldHint", "各作品を表示する秒数")).inkuFont(12).foregroundStyle(.secondary)
                 } else {
-                Toggle(model.display.webCopy("settingsAnimationShowDdl", "DDL を並べる"), isOn: $animationConfiguration.options.showDDL)
-                TextField(model.display.webCopy("settingsAnimationLayerInterval", "レイヤーの間隔"), value: $animationConfiguration.options.layerIntervalSeconds, format: .number)
+                Toggle(model.display.webCopy("settingsAnimationShowDdl", "DDL を並べる"), isOn: $animationConfiguration.options.showDDL).inkuCheckboxStyle()
+                secondsRow(model.display.webCopy("settingsAnimationLayerInterval", "レイヤーの間隔"), value: $animationConfiguration.options.layerIntervalSeconds)
                 Text(model.display.webCopy("settingsAnimationLayerIntervalHint", "各フレームを表示する秒数")).inkuFont(12).foregroundStyle(.secondary)
                 Picker(model.display.webCopy("settingsAnimationLayerReplay", "繰り返し方"), selection: $animationConfiguration.options.layerReplay) {
                     Text(model.display.webCopy("animationLayerReplayRestart", "最初に戻る")).tag("restart")
                     Text(model.display.webCopy("animationLayerReplayReverse", "逆に再生する")).tag("reverse")
                     Text(model.display.webCopy("animationLayerReplayOnce", "最初だけ再生する")).tag("once")
-                }
+                }.inkuChoicePickerStyle()
                 }
                 resolutionFields($animationConfiguration, animation: true)
             }
             }
             if shows("card") {
             Section(model.display.webCopy("settingsCardExportTitle", "カード書き出し")) {
-                Toggle(model.display.webCopy("settingsCardSeal", "「inku」の刻印を入れる"), isOn: $configuration.options.cardSeal)
-                Toggle(model.display.webCopy("settingsCardIncludeTitle", "題を入れる"), isOn: $configuration.options.cardIncludeTitle)
-                Toggle(model.display.webCopy("settingsCardIncludeDate", "日付を入れる"), isOn: $configuration.options.cardIncludeDate)
-                Toggle(model.display.webCopy("settingsCardIncludeModel", "モデルを入れる"), isOn: $configuration.options.cardIncludeModel)
+                Toggle(model.display.webCopy("settingsCardSeal", "「inku」の刻印を入れる"), isOn: $configuration.options.cardSeal).inkuCheckboxStyle()
+                Toggle(model.display.webCopy("settingsCardIncludeTitle", "題を入れる"), isOn: $configuration.options.cardIncludeTitle).inkuCheckboxStyle()
+                Toggle(model.display.webCopy("settingsCardIncludeDate", "日付を入れる"), isOn: $configuration.options.cardIncludeDate).inkuCheckboxStyle()
+                Toggle(model.display.webCopy("settingsCardIncludeModel", "モデルを入れる"), isOn: $configuration.options.cardIncludeModel).inkuCheckboxStyle()
             }
             }
             if shows("watermark") {
@@ -181,14 +185,23 @@ struct ExportSettingsView: View {
                     "書き出す SVG・PNG に共通 core で見えない来歴メタデータを埋め込みます。インスタンスやホストを特定し得る項目は既定でオフです。",
                     "Embeds invisible provenance metadata into exported SVG and PNG files via the shared core. Instance-identifying fields are off by default."
                 )).inkuFont(12).foregroundStyle(.secondary)
-                Toggle(model.display.webCopy("settingsWatermarkEnabled", "電子透かしを付ける"), isOn: $configuration.options.watermark.enabled)
+                Toggle(model.display.webCopy("settingsWatermarkEnabled", "電子透かしを付ける"), isOn: $configuration.options.watermark.enabled).inkuCheckboxStyle()
                 if configuration.options.watermark.enabled {
-                    Toggle(model.display.label("描画ハッシュ（render_hash）を含める", "Include work digest hash"), isOn: $configuration.options.watermark.includeRenderHash)
-                    Toggle(model.display.label("作品 ID（インスタンス UUID）を含める", "Include work ID (instance UUID)"), isOn: $configuration.options.watermark.includeWorkId)
-                    Toggle(model.display.label("制作日時（UTC）を含める", "Include saved date and time (UTC)"), isOn: $configuration.options.watermark.includeCreatedAt)
-                    Toggle(model.display.label("書き出し種別（svg / png / card）を含める", "Include export kind (svg / png / card)"), isOn: $configuration.options.watermark.includeExportKind)
-                    Toggle(model.display.label("書き出し画像の右下に控えめな署名を表示する", "Show subtle corner signature on exported pictures"), isOn: $configuration.options.watermark.visible)
-                    TextField(model.display.label("作者名（任意）", "Author name (optional)"), text: $configuration.options.watermark.author)
+                    Toggle(model.display.label("描画ハッシュ（render_hash）を含める", "Include work digest hash"), isOn: $configuration.options.watermark.includeRenderHash).inkuCheckboxStyle()
+                    Toggle(model.display.label("作品 ID（インスタンス UUID）を含める", "Include work ID (instance UUID)"), isOn: $configuration.options.watermark.includeWorkId).inkuCheckboxStyle()
+                    Toggle(model.display.label("制作日時（UTC）を含める", "Include saved date and time (UTC)"), isOn: $configuration.options.watermark.includeCreatedAt).inkuCheckboxStyle()
+                    Toggle(model.display.label("書き出し種別（svg / png / card）を含める", "Include export kind (svg / png / card)"), isOn: $configuration.options.watermark.includeExportKind).inkuCheckboxStyle()
+                    Toggle(model.display.label("書き出し画像の右下に控えめな署名を表示する", "Show subtle corner signature on exported pictures"), isOn: $configuration.options.watermark.visible).inkuCheckboxStyle()
+                    let author = model.display.label("作者名（任意）", "Author name (optional)")
+                    if phone {
+                        TextField(author, text: $configuration.options.watermark.author)
+                    } else {
+                        HStack {
+                            TextField(author, text: $authorDraft).onSubmit { saveAuthor() }
+                            Button { saveAuthor() } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("保存")) }
+                                .disabled(authorDraft == configuration.options.watermark.author)
+                        }
+                    }
                 }
             }
             }
@@ -213,6 +226,51 @@ struct ExportSettingsView: View {
         .onChange(of: animationConfiguration) { _, _ in
             model.display.preferences.animationExportConfiguration = animationConfiguration.normalized()
         }
+        // A save that failed put the preferences back (SettingsView): the page follows them, and typed words stay.
+        .onChange(of: model.display.preferences.exportConfiguration) { _, _ in
+            let saved = model.display.preferences.exportDefaults
+            if !phone, configuration.normalized() != saved { configuration = saved }
+        }
+        .onChange(of: model.display.preferences.animationExportConfiguration) { _, _ in
+            let saved = model.display.preferences.animationDefaults
+            if !phone, animationConfiguration.normalized() != saved { animationConfiguration = saved }
+        }
+        .onChange(of: model.display.preferences.exportTemplates) { _, _ in
+            let saved = ExportTemplate.normalized(model.display.preferences.exportTemplates)
+            guard saved != savedTemplates else { return }
+            savedTemplates = saved
+            templates = saved.map { template in templates.first { $0.id == template.id } ?? template }
+        }
+    }
+
+    private func saveAuthor() {
+        guard authorDraft != configuration.options.watermark.author else { return }
+        configuration.options.watermark.author = authorDraft
+        configuration = configuration.normalized()
+        authorDraft = configuration.options.watermark.author
+    }
+
+    private func submitTemplate(_ template: ExportTemplate) {
+        guard templateIsDirty(template), templateValidation(template) == nil else { return }
+        saveTemplate(template)
+    }
+
+    private func numberRow(_ label: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+            Spacer()
+            InkuNumberField(display: model.display, label: label, value: value.wrappedValue, rule: InkuNumberRule(range: range)) {
+                if let number = $0 { value.wrappedValue = number }
+            }
+        }
+    }
+
+    private func secondsRow(_ label: String, value: Binding<Double>) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+            Spacer()
+            SecondsField(display: model.display, label: label, value: value)
+        }
     }
 
     @ViewBuilder private var clipboard: some View {
@@ -235,23 +293,14 @@ struct ExportSettingsView: View {
         Section(display.webCopy("clipboardHeightLabel", "画像の高さ（px）")) {
             Text(display.webCopy("clipboardHeightDescription", "256〜4096。幅は作品やカードの形に合わせて決まります。"))
                 .inkuFont(13).foregroundStyle(.secondary)
-            HStack(spacing: 6) {
-                Button { stepClipboardHeight(by: -64) } label: { Image(systemName: "minus") }
-                    .accessibilityLabel(display.label("高さを減らす", "Decrease height"))
-                TextField(display.webCopy("clipboardHeightLabel", "画像の高さ（px）"), value: Binding(
-                    get: { display.preferences.clipboardHeight },
-                    set: { display.preferences.clipboardHeight = min(4096, max(256, $0)) }), format: .number)
-                    .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 90)
-                Button { stepClipboardHeight(by: 64) } label: { Image(systemName: "plus") }
-                    .accessibilityLabel(display.label("高さを増やす", "Increase height"))
+            HStack {
+                InkuNumberField(display: display, label: display.webCopy("clipboardHeightLabel", "画像の高さ（px）"), value: display.preferences.clipboardHeight,
+                                rule: InkuNumberRule(range: 256...4096, step: 64)) {
+                    if let height = $0 { display.preferences.clipboardHeight = height }
+                }
                 Spacer()
-            }.buttonStyle(.borderless)
+            }
         }
-    }
-
-    private func stepClipboardHeight(by amount: Int) {
-        let current = min(4096, max(256, model.display.preferences.clipboardHeight))
-        model.display.preferences.clipboardHeight = min(4096, max(256, current + amount))
     }
 
     private func resolutionFields(_ configuration: Binding<ExportConfiguration>, animation: Bool = false) -> some View {
@@ -266,7 +315,8 @@ struct ExportSettingsView: View {
                 Text(animation ? model.display.webCopy("animationResolutionCustom", "任意指定") : model.display.localized("カスタム")).tag(0)
             }
             if configuration.wrappedValue.resolution == 0 {
-                TextField(animation ? model.display.webCopy("animationCustomHeight", "Y軸ピクセル数") : model.display.localized("カスタムY軸（64〜12000px）"), value: configuration.customHeight, format: .number)
+                numberRow(animation ? model.display.webCopy("animationCustomHeight", "Y軸ピクセル数") : model.display.localized("カスタムY軸（64〜12000px）"),
+                          value: configuration.customHeight, range: 64...12000)
             }
         }
     }
@@ -333,5 +383,83 @@ struct ExportSettingsView: View {
                 templateError = nil
             } catch { templateError = "保存先を記録できませんでした: \(error.localizedDescription)" }
         }
+    }
+}
+
+/// Seconds in tenths, from 0.1 to 30.
+enum ExportSeconds {
+    static let range = 0.1...30.0
+
+    static func parse(_ text: String) -> Double? {
+        guard let typed = Double(text.trimmingCharacters(in: .whitespacesAndNewlines)), range.contains(typed) else { return nil }
+        return (typed * 10).rounded() / 10
+    }
+    static func stepped(_ value: Double, by direction: Double) -> Double {
+        min(range.upperBound, max(range.lowerBound, ((value * 10).rounded() + direction) / 10))
+    }
+    static func text(_ value: Double) -> String {
+        value.formatted(.number.locale(Locale(identifier: "en_US")).precision(.fractionLength(0...2)))
+    }
+}
+
+/// `InkuNumberField` for seconds: − and + move by 0.1, and a typed text is taken on Return or on leaving the field.
+@MainActor private struct SecondsField: View {
+    let display: DisplaySettings
+    let label: String
+    @Binding var value: Double
+    @State private var text: String
+    @State private var refused = false
+    @FocusState private var focused: Bool
+
+    init(display: DisplaySettings, label: String, value: Binding<Double>) {
+        self.display = display
+        self.label = label
+        _value = value
+        _text = State(initialValue: ExportSeconds.text(value.wrappedValue))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                stepButton("−", direction: -1)
+                TextField(label, text: $text)
+                    .labelsHidden().focused($focused)
+                    .textFieldStyle(.roundedBorder).multilineTextAlignment(.center)
+                    .inkuFont(12).monospacedDigit().inkuFixedWidth(72)
+                    .accessibilityLabel(label)
+                    .accessibilityHint(refused ? reason : "")
+                    .onSubmit { take() }
+                    .onKeyPress(.upArrow) { step(1); return .handled }
+                    .onKeyPress(.downArrow) { step(-1); return .handled }
+                stepButton("+", direction: 1)
+            }
+            .inkuEndsEditingOnOutsidePress(isActive: focused) { focused = false }
+            if refused { Text(reason).inkuFont(12).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+        }
+        .onChange(of: focused) { _, focused in if !focused { take() } }
+        .onChange(of: text) { _, _ in refused = false }
+        .onChange(of: value) { old, new in if text == ExportSeconds.text(old) { text = ExportSeconds.text(new) } }
+    }
+
+    private var reason: String { display.label("0.1〜30 の数を入れてください。", "Enter a number from 0.1 to 30.") }
+
+    private func take() {
+        guard text != ExportSeconds.text(value) else { return }
+        guard let number = ExportSeconds.parse(text) else { refused = true; return }
+        value = number
+        text = ExportSeconds.text(number)
+    }
+
+    private func step(_ direction: Double) {
+        let next = ExportSeconds.stepped(ExportSeconds.parse(text) ?? value, by: direction)
+        value = next
+        text = ExportSeconds.text(next)
+    }
+
+    private func stepButton(_ sign: String, direction: Int) -> some View {
+        Button(sign) { step(Double(direction)) }
+            .buttonStyle(InkuGhostButtonStyle())
+            .accessibilityLabel(InkuNumberField.stepName(label, direction: direction, display: display))
+            .disabled(direction < 0 ? value <= ExportSeconds.range.lowerBound : value >= ExportSeconds.range.upperBound)
     }
 }

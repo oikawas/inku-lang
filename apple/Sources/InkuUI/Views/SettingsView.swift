@@ -101,6 +101,15 @@ enum SettingsGroup: CaseIterable {
     static func shown(detailed: Bool) -> [SettingsGroup] { allCases.filter { !$0.pages(detailed: detailed).isEmpty } }
 }
 
+extension DisplayPreferences {
+    /// One field of the automatic backup's schedule, as the author set it. It ends the older hourly cycle.
+    mutating func editBackupSchedule(_ edit: (inout BackupSchedule) -> Void) throws {
+        var schedule = backupSchedule
+        edit(&schedule)
+        try applyBackupSchedule(schedule)
+    }
+}
+
 @MainActor struct SettingsView: View {
     @Bindable var model: AppModel
     @Bindable var automation: AutomationModel
@@ -118,8 +127,8 @@ enum SettingsGroup: CaseIterable {
     @State private var backupRestoreFinal = false
     @State private var backupDraft = BackupSchedule()
     @State private var backupConfigurationError: String?
-    @State private var fanoutDraft = "4"
-    @State private var fanoutError: String?
+    /// Why the last change was not saved, while the window that says so is open.
+    @State private var unsavedReason: String?
     @State private var trashDeletion: LibraryDeletion?
     @State private var developerTaps = 0
     @State private var developerRevealed = false
@@ -158,6 +167,18 @@ enum SettingsGroup: CaseIterable {
             if [.plugins, .unread, .limits].contains(value) { model.display.preferences.settingsDetail = "detailed" }
         }
         .onDisappear { settings.cancelDiscovery() }
+        // SPEC "操作の失敗": the setting goes back, and a window says why. The iPhone keeps its line on the page.
+        .onChange(of: model.display.saveFailures) { _, _ in
+            guard !phoneLayout else { return }
+            let reason = model.display.saveError
+            if model.display.returnToSavedPreferences() { unsavedReason = reason }
+        }
+        .alert(model.display.webCopy("settingSaveFailed", "設定を保存できませんでした"),
+               isPresented: Binding(get: { unsavedReason != nil }, set: { if !$0 { unsavedReason = nil } }), presenting: unsavedReason) { _ in
+            Button(model.display.localized("閉じる"), role: .cancel) { unsavedReason = nil }
+        } message: { reason in
+            Text(model.display.label("変える前の設定に戻しました。", "The setting is back to what it was.") + "\n" + model.display.message(reason))
+        }
         .alert(model.display.localized("設定を変更できませんでした"), isPresented: Binding(get: { settings.error != nil }, set: { if !$0 { settings.error = nil } })) {
             Button(model.display.localized("閉じる"), role: .cancel) { settings.error = nil }
         } message: {
@@ -244,6 +265,7 @@ enum SettingsGroup: CaseIterable {
                     model.developerModeSetting = enabled
                     developerNotice = enabled ? "開発者モードをオンにしました。" : "開発者モードをオフにしました。"
                 }))
+                .inkuCheckboxStyle()
                 .disabled(ProviderObservationPolicy.environmentEnabled)
                 .accessibilityIdentifier("developer-mode-toggle")
             if ProviderObservationPolicy.environmentEnabled {
@@ -502,7 +524,7 @@ enum SettingsGroup: CaseIterable {
                 case .export:
                     ExportSettingsView(model: model, openingClipboard: model.display.settingsTab == SettingsSection.clipboardName)
                 case .plugins:
-                    PluginSettingsView(model: model).disabled(model.isBusy || automation.isOccupied)
+                    PluginSettingsView(model: model).inkuCheckboxStyle().disabled(model.isBusy || automation.isOccupied)
                     Section(model.display.localized("歳時記")) { SaijikiView(model: model).frame(minHeight: 480) }
                 case .unread: Section { UnreadWordsView(model: model) }
                 case .limits: OperationalLimitsView(model: model)
@@ -559,8 +581,8 @@ enum SettingsGroup: CaseIterable {
         return Section(model.display.webCopy("settingsCaptionPosition", "詞書きの表示位置")) {
             // 2026-12-09 A2: the caption's display and writing direction join its position here (they were on the
             // native page, and in the iPhone viewer's menu). The Mac's and the iPad's canvas buttons stay.
-            Toggle(model.display.localized("作品に詞書きを表示"), isOn: $display.preferences.captionVisible)
-            Toggle(model.display.localized("縦書き"), isOn: $display.preferences.captionVertical)
+            Toggle(model.display.localized("作品に詞書きを表示"), isOn: $display.preferences.captionVisible).inkuCheckboxStyle()
+            Toggle(model.display.localized("縦書き"), isOn: $display.preferences.captionVertical).inkuCheckboxStyle()
             Text(display.label("通常表示と全画面表示で、縦書きの詞書を置く側を選びます。横書きは中央に表示します。",
                                "Choose the side for vertical headnotes in the canvas and fullscreen views. Horizontal headnotes are centered."))
                 .inkuFont(13).foregroundStyle(.secondary)
@@ -673,7 +695,7 @@ enum SettingsGroup: CaseIterable {
                     Text(display.localized("描いている間のマスコット、過程の行の現れ方、描き上がりの組み上がり"))
                         .inkuFont(13).foregroundStyle(.secondary)
                 }
-            }.toggleStyle(.switch)
+            }.inkuCheckboxStyle()
         }
     }
 
@@ -687,44 +709,29 @@ enum SettingsGroup: CaseIterable {
     private var localOther: some View {
         Group {
             Section(model.display.label("詩型・形式の判定", "Verse and form analysis")) {
-                DescriptionMeterSettingsView(meter: model.descriptionMeter)
+                DescriptionMeterSettingsView(meter: model.descriptionMeter).inkuCheckboxStyle()
             }
             Section(model.display.label("推敲候補の同時処理数", "Refinement candidates processed at once")) {
                 Text(model.display.label("この端末で同時に処理する候補数です。1〜16の整数。既定は4です。開始済みの処理には適用しません。",
                                          "The number of candidates processed at once on this device. Enter an integer from 1 to 16; the default is 4. Runs already started keep their captured value."))
                     .inkuFont(13).foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    Button { stepFanout(by: -1) } label: { Image(systemName: "minus") }
-                        .accessibilityLabel(model.display.label("同時処理数を減らす", "Decrease parallel candidates"))
-                    TextField(model.display.label("同時処理数", "Parallel candidates"), text: $fanoutDraft)
-                        .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 80)
-                        .onChange(of: fanoutDraft) { _, _ in fanoutError = nil }
-                    Button { stepFanout(by: 1) } label: { Image(systemName: "plus") }
-                        .accessibilityLabel(model.display.label("同時処理数を増やす", "Increase parallel candidates"))
-                    Spacer()
-                    Button(model.display.localized("保存")) { saveFanout() }
-                        .disabled(fanoutDraft == String(model.display.preferences.refinementFanoutLimit))
-                }.buttonStyle(.borderless)
-                if let fanoutError { Text(fanoutError).foregroundStyle(.red).inkuFont(13) }
+                numberRow(model.display.label("同時処理数", "Parallel candidates"), value: model.display.preferences.refinementFanoutLimit, range: 1...16) {
+                    model.display.preferences.refinementFanoutLimit = try RefinementFanout.validatedLimit($0)
+                }
                 preferenceSaveError
             }
-        }.onAppear { fanoutDraft = String(model.display.preferences.refinementFanoutLimit); fanoutError = nil }
-    }
-
-    private func stepFanout(by amount: Int) {
-        guard let value = Int(fanoutDraft), (1...16).contains(value), (1...16).contains(value + amount) else { return }
-        fanoutDraft = String(value + amount)
-        fanoutError = nil
-    }
-
-    private func saveFanout() {
-        guard let parsed = Int(fanoutDraft), let value = try? RefinementFanout.validatedLimit(parsed) else {
-            fanoutError = model.display.label("同時処理数には1〜16の整数を入力してください。", "Enter an integer from 1 to 16 for parallel candidates.")
-            return
         }
-        model.display.preferences.refinementFanoutLimit = value
-        fanoutDraft = String(value)
-        fanoutError = nil
+    }
+
+    /// A name and its number, saved when the number is taken. The Mac and the iPad only.
+    private func numberRow(_ label: String, value: Int, range: ClosedRange<Int>, save: @escaping @MainActor (Int) throws -> Void) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+            Spacer()
+            InkuNumberField(display: model.display, label: label, value: value, rule: InkuNumberRule(range: range)) { number in
+                if let number { try save(number) }
+            }
+        }
     }
 
     /// The Mac and the iPad only; the iPhone has the theme and the language on its list.
@@ -733,9 +740,10 @@ enum SettingsGroup: CaseIterable {
         return Section(model.display.label("表示の補助設定", "Additional appearance settings")) {
             Picker(model.display.localized("テーマ"), selection: $display.preferences.theme) {
                 Text(model.display.localized("システム")).tag("system"); Text(model.display.localized("ライト")).tag("light"); Text(model.display.localized("ダーク")).tag("dark")
-            }
+            }.inkuChoicePickerStyle()
             Picker(model.display.localized("表示言語"), selection: $display.preferences.language) { Text(model.display.localized("日本語")).tag("ja"); Text("English").tag("en") }
-            Toggle(model.display.localized("ツールチップ"), isOn: $display.preferences.showTooltips)
+                .inkuChoicePickerStyle()
+            Toggle(model.display.localized("ツールチップ"), isOn: $display.preferences.showTooltips).inkuCheckboxStyle()
         }
     }
 
@@ -745,6 +753,7 @@ enum SettingsGroup: CaseIterable {
         return Group {
             Section(model.display.localized("結果ログ")) {
                 Toggle(model.display.localized("生成結果のログを保存"), isOn: $display.preferences.saveResultLog)
+                    .inkuCheckboxStyle()
                     .disabled(model.isBusy || automation.isOccupied)
                 Text(model.display.localized("成功・失敗・停止の経過を描画ログへ保存します。ファイル保存を切っても端末の実行記録は確認できます。"))
                     .inkuFont(12).foregroundStyle(.secondary)
@@ -758,6 +767,7 @@ enum SettingsGroup: CaseIterable {
                     Toggle(model.display.localized("生成時の送受信を記録"), isOn: Binding(
                         get: { display.preferences.captureProviderIO == true },
                         set: { display.preferences.captureProviderIO = $0 }))
+                        .inkuCheckboxStyle()
                         .disabled(model.isSettingsInteractionLocked)
                     Text(model.display.localized("モデルへ送った本文と受け取った応答を端末内に保存します。接続先・ヘッダー・認証情報は記録しません。"))
                         .inkuFont(13).foregroundStyle(.secondary)
@@ -809,7 +819,14 @@ enum SettingsGroup: CaseIterable {
                 Text(model.display.localized("作品・系譜・作業状態をSQLiteへ保存します。接続設定とKeychainのAPIキーは別です。"))
                     .inkuFont(13).foregroundStyle(.secondary)
                 Toggle(display.label("バックアップの後に、作品にしなかった実行の記録を片付ける", "Clean up unsaved executions after a backup"), isOn: $display.preferences.cleanupAfterBackup)
-                Stepper(display.label("猶予: \(display.preferences.cleanupGraceDays)日", "Grace period: \(display.preferences.cleanupGraceDays) days"), value: $display.preferences.cleanupGraceDays, in: 1...365)
+                    .inkuCheckboxStyle()
+                if phoneLayout {
+                    Stepper(display.label("猶予: \(display.preferences.cleanupGraceDays)日", "Grace period: \(display.preferences.cleanupGraceDays) days"), value: $display.preferences.cleanupGraceDays, in: 1...365)
+                } else {
+                    numberRow(display.label("猶予（日）", "Grace period (days)"), value: display.preferences.cleanupGraceDays, range: 1...365) {
+                        display.preferences.cleanupGraceDays = $0
+                    }
+                }
                 if let date = display.preferences.cleanupLastAt {
                     Text(display.label("最終片付け", "Last cleanup") + ": " + date.formatted(date: .numeric, time: .shortened))
                     Text(display.label("バックアップ", "Backup") + ": " + (display.preferences.cleanupLastBackup ?? ""))
@@ -820,32 +837,15 @@ enum SettingsGroup: CaseIterable {
                 }
             }.disabled(model.isBusy || automation.isOccupied)
             Section(model.display.localized("自動バックアップ")) {
-                Toggle(model.display.localized("自動バックアップ"), isOn: $display.preferences.automaticBackup)
+                Toggle(model.display.localized("自動バックアップ"), isOn: $display.preferences.automaticBackup).inkuCheckboxStyle()
                 if display.preferences.usesLegacyBackupInterval {
-                    Text(display.label("旧設定を保持しています: \(display.preferences.backupIntervalHours)時間ごと・\(display.preferences.backupGenerations)世代。日数と時刻を保存すると新方式へ切り替わります。",
-                                       "Keeping the previous schedule: every \(display.preferences.backupIntervalHours) hours, \(display.preferences.backupGenerations) copies. Save the days and local time to switch schedules."))
+                    Text(display.label("旧設定を保持しています: \(display.preferences.backupIntervalHours)時間ごと・\(display.preferences.backupGenerations)世代。"
+                                       + (phoneLayout ? "日数と時刻を保存すると新方式へ切り替わります。" : "数を変えると、新しい予定に替わります。"),
+                                       "Keeping the previous schedule: every \(display.preferences.backupIntervalHours) hours, \(display.preferences.backupGenerations) copies. "
+                                       + (phoneLayout ? "Save the days and local time to switch schedules." : "Changing a number switches to the new schedule.")))
                         .inkuFont(13).foregroundStyle(.secondary)
                 }
-                Stepper(display.label("間隔: \(backupDraft.intervalDays)日", "Interval: \(backupDraft.intervalDays) days"), value: $backupDraft.intervalDays, in: 1...365)
-                Stepper(display.localizedFormat("保持: %ld世代", backupDraft.maxGenerations), value: $backupDraft.maxGenerations, in: 1...100)
-                HStack {
-                    Text(display.label("実行時刻（ローカル）", "Backup time (local)"))
-                    Picker(display.label("時", "Hour"), selection: $backupDraft.hour) {
-                        ForEach(0..<24, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
-                    }.labelsHidden().accessibilityLabel(display.label("時", "Hour"))
-                    Text(":")
-                    Picker(display.label("分", "Minute"), selection: $backupDraft.minute) {
-                        ForEach(0..<60, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
-                    }.labelsHidden().accessibilityLabel(display.label("分", "Minute"))
-                }
-                Button(display.localized("保存")) {
-                    do {
-                        var preferences = display.preferences
-                        try preferences.applyBackupSchedule(backupDraft)
-                        display.preferences = preferences
-                        backupConfigurationError = nil
-                    } catch { backupConfigurationError = error.localizedDescription }
-                }.disabled(!display.preferences.usesLegacyBackupInterval && backupDraft == display.preferences.backupSchedule)
+                if phoneLayout { phoneBackupSchedule } else { backupScheduleFields }
                 Text(display.label("最終自動バックアップのローカル日付に日数を足し、指定時刻に実行します。初回はすぐに対象となり、手動保存では次回予定は変わりません。",
                                    "The next backup uses the last automatic backup's local date plus the interval, at the chosen time. The first backup is due immediately. Manual backups keep that date unchanged."))
                     .inkuFont(13).foregroundStyle(.secondary)
@@ -860,6 +860,56 @@ enum SettingsGroup: CaseIterable {
                 backupInformation
             }
         }.onAppear { backupDraft = display.preferences.backupSchedule; backupConfigurationError = nil }
+    }
+
+    /// The Mac and the iPad (DatabaseAdministrationSettings.svelte): each number is saved when it changes. Showing the
+    /// fields saves nothing, so an older hourly cycle stays until the author changes one.
+    @ViewBuilder private var backupScheduleFields: some View {
+        let display = model.display, schedule = display.preferences.backupSchedule
+        numberRow(display.webCopy("settingsDbBackupInterval", "保存間隔（日）"), value: schedule.intervalDays, range: 1...365) { days in
+            try display.preferences.editBackupSchedule { $0.intervalDays = days }
+        }
+        numberRow(display.webCopy("settingsDbBackupMaxGenerations", "最大保存世代数"), value: schedule.maxGenerations, range: 1...100) { count in
+            try display.preferences.editBackupSchedule { $0.maxGenerations = count }
+        }
+        HStack(alignment: .firstTextBaseline) {
+            Text(display.label("実行時刻（ローカル）", "Backup time (local)"))
+            Spacer()
+            InkuNumberField(display: display, label: display.webCopy("settingsDbBackupTimeHourLabel", "バックアップ時刻の時"), value: schedule.hour,
+                            rule: InkuNumberRule(range: 0...23), width: 48) { hour in
+                if let hour { try display.preferences.editBackupSchedule { $0.hour = hour } }
+            }
+            Text(display.webCopy("settingsDbBackupTimeHourUnit", "時"))
+            InkuNumberField(display: display, label: display.webCopy("settingsDbBackupTimeMinuteLabel", "バックアップ時刻の分"), value: schedule.minute,
+                            rule: InkuNumberRule(range: 0...59), width: 48) { minute in
+                if let minute { try display.preferences.editBackupSchedule { $0.minute = minute } }
+            }
+            Text(display.webCopy("settingsDbBackupTimeMinuteUnit", "分"))
+        }
+    }
+
+    @ViewBuilder private var phoneBackupSchedule: some View {
+        let display = model.display
+        Stepper(display.label("間隔: \(backupDraft.intervalDays)日", "Interval: \(backupDraft.intervalDays) days"), value: $backupDraft.intervalDays, in: 1...365)
+        Stepper(display.localizedFormat("保持: %ld世代", backupDraft.maxGenerations), value: $backupDraft.maxGenerations, in: 1...100)
+        HStack {
+            Text(display.label("実行時刻（ローカル）", "Backup time (local)"))
+            Picker(display.label("時", "Hour"), selection: $backupDraft.hour) {
+                ForEach(0..<24, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
+            }.labelsHidden().accessibilityLabel(display.label("時", "Hour"))
+            Text(":")
+            Picker(display.label("分", "Minute"), selection: $backupDraft.minute) {
+                ForEach(0..<60, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
+            }.labelsHidden().accessibilityLabel(display.label("分", "Minute"))
+        }
+        Button(display.localized("保存")) {
+            do {
+                var preferences = display.preferences
+                try preferences.applyBackupSchedule(backupDraft)
+                display.preferences = preferences
+                backupConfigurationError = nil
+            } catch { backupConfigurationError = error.localizedDescription }
+        }.disabled(!display.preferences.usesLegacyBackupInterval && backupDraft == display.preferences.backupSchedule)
     }
     private var backupInformation: some View {
         VStack(alignment: .leading, spacing: 8) {

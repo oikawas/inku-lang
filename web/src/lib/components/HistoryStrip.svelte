@@ -9,6 +9,7 @@
 	import { formatHistoryStripEngineVersion, historyStripHeightKey, type HistoryStripField } from '$lib/historyStripFields';
 	import { textSizeSettings } from '$lib/features/appearance/text-size.svelte';
 	import { groupDigits } from '$lib/formatNumber';
+	import { heldBy, heldWords } from '$lib/features/history/hand-moves';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { tooltipLayer } from '$lib/tooltipLayer';
 	import LibraryModelFilterSelect from '$lib/components/LibraryModelFilterSelect.svelte';
@@ -22,7 +23,8 @@
 		'id' | 'input' | 'source_text' | 'image_provenance' | 'ddl' | 'thinking' | 'score' | 'svg' | 'svg_bytes'
 		| 'at' | 'elapsed_ms' | 'stage1_model' | 'stage2_model' | 'tokens_in' | 'tokens_out' | 'catalog_id'
 		| 'render_engine_id' | 'render_engine_version' | 'lineage_generation' | 'tenkei' | 'lineage_state'
-		| 'trashed' | 'starred' | 'note' | 'description_locked'>;
+		| 'trashed' | 'starred' | 'note' | 'description_locked'
+		| 'lineage_node_id' | 'lineage_parent_node_id' | 'derivation_kind' | 'derivation_metadata'>;
 
 	type Props = {
 		historyItems: HistoryItem[];
@@ -350,7 +352,7 @@
 							     carries a level, and only a developer is shown it. -->
 							{#if developerMode && it.tenkei}<div class="tooltip-row"><span>{isJapanese ? '添景' : 'Staffage'}</span><strong>{it.tenkei}</strong></div>{/if}
 							<div class="tooltip-row"><span>{isJapanese ? '状態' : 'State'}</span><strong>{lineageStateLabel(it)}</strong></div>
-							{#if it.description_locked}<div class="tooltip-row"><span>{t().inputSectionLabel}</span><strong>{t().descriptionLockedMark}</strong></div>{/if}
+							{#if it.description_locked}<div class="tooltip-row"><span>{t().inputSectionLabel}</span><strong>{heldWords(t(), heldBy(it, null)).mark}</strong></div>{/if}
 							<div class="tooltip-row"><span>{t().historyTooltipColorCatalog}</span><strong>{catalogName(it.catalog_id)}</strong></div>
 							<div class="tooltip-row"><span>{t().historyPreviewRenderVersion}</span><strong>{it.render_engine_version || t().historyVersionNotRecorded}</strong></div>
 						</div>
@@ -363,8 +365,9 @@
 							{/if}
 						</div>
 						{#if it.description_locked}
-							<!-- Held by its edited DDL: a mark, not a control. -->
-							<span class="thumb-held-badge" title={t().descriptionLockedMark} aria-label={t().descriptionLockedMark}><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
+							<!-- Held by its DDL: a mark, not a control. -->
+							{@const heldMark = heldWords(t(), heldBy(it, null)).mark}
+							<span class="thumb-held-badge" title={heldMark} aria-label={heldMark}><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
 						{/if}
 						<Tooltip placement="right" text={it.starred ? t().starOn : t().starOff}>
 							<button

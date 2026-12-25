@@ -123,6 +123,8 @@ export interface LangPack {
 	descriptionLockedShort: string;
 	tooltipForkDescription: string;
 	descriptionLockedReason: string;
+	/** The same words for a work held by what was moved in its picture, or by that or an edit. */
+	descriptionHeldBy: (by: 'moved' | 'either') => { mark: string; reason: string; note: string; fork: string };
 	pipelineCancel: string;
 	pipelineWorking: string;
 	pipelineRequestFailed: string;
@@ -487,6 +489,7 @@ export interface LangPack {
 	compositionInheritedMark: string;
 	compositionInheritedNote: (kind: string, at: string) => string;
 	compositionMovedNote: string;
+	compositionMovedByHand: string;
 	compositionFallback: string;
 	/** A chip's title against the refinement target: "画の型（対象: 分ける線）". */
 	compositionChipVersusTarget: (term: string, value: string) => string;

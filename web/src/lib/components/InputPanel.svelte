@@ -18,6 +18,7 @@
 	import type { CanvasAspectId, CanvasAspectOption } from '$lib/plugins/system/canvas-aspect';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 	import type { UploadedPipelineImage } from '$lib/features/pipeline/api';
+	import { heldWords, type HeldBy } from '$lib/features/history/hand-moves';
 
 	type BatchFailure = {
 		line: number;
@@ -64,6 +65,7 @@
 		batchRunning: boolean;
 		singleRunning: boolean;
 		descriptionLocked: boolean;
+		heldBy: HeldBy;
 		/** The run shows its status elsewhere (the instruction sheet draws its own). */
 		hideRunStatus?: boolean;
 		runTokensIn: number | null;
@@ -154,6 +156,7 @@
 		batchRunning,
 		singleRunning,
 		descriptionLocked,
+		heldBy,
 		hideRunStatus = false,
 		runTokensIn,
 		runTokensOut,
@@ -224,6 +227,7 @@
 	}: Props = $props();
 
 	const isJapanese = $derived(t().code === 'ja');
+	const held = $derived(heldWords(t(), heldBy));
 	let imageInputEl = $state<HTMLInputElement | null>(null);
 
 	// Progress sits on the tab only while the batch is running, so the tab returns
@@ -345,7 +349,7 @@
 					<span class="input-heading-word"><InkuIcon name="tab-describe" />{t().inputSectionLabel}</span>
 					{#if descriptionLocked && input.trim()}
 						<!-- A label, not a control: it says why the box below does not take input. -->
-						<span class="description-lock-mark"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>{t().descriptionLockedMark}</span>
+						<span class="description-lock-mark"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>{held.mark}</span>
 					{/if}
 				</div>
 				<div class="input-description">{t().inputSectionHint}</div>
@@ -369,7 +373,7 @@
 		</div>
 		{#if descriptionLocked}
 			<!-- A work painted from instructions has no description to hold. -->
-			<p class="description-lock">{input.trim() ? t().pipelineDescriptionLocked : t().pipelineDescriptionAbsent}</p>
+			<p class="description-lock">{input.trim() ? held.note : t().pipelineDescriptionAbsent}</p>
 		{/if}
 		<div class="input-meta-row">
 			<span class="input-comment-hint">{t().inputCommentHint}</span>
@@ -397,7 +401,7 @@
 			{#if descriptionLocked && input.trim()}
 				<!-- Drawing a held work from its description is the fork, named as such,
 				     never a plain "draw" that throws the edited DDL away. -->
-				<Tooltip placement="top" text={t().tooltipForkDescription}>
+				<Tooltip placement="top" text={held.fork}>
 					<PaintButton onclick={onForkDescription} disabled={!canSubmit || generationDisabled}>{t().pipelineForkDescription}</PaintButton>
 				</Tooltip>
 			{:else}

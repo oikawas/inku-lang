@@ -55,6 +55,7 @@
 	import type { CanvasStatusHistoryItem as HistoryItem } from '$lib/features/canvas/view-types';
 	import { lineageTabText } from '$lib/features/canvas/lineage-tab-label';
 	import { panelFoldSettings } from '$lib/features/canvas/panel-folds-settings.svelte';
+	import type { HeldBy } from '$lib/features/history/hand-moves';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { requestRefinementClose } from '$lib/features/canvas/refinement-session.svelte';
@@ -212,6 +213,7 @@
 		onCloseRefinement: () => void;
 		statusDdlOrigin: boolean;
 		statusDescriptionLocked: boolean;
+		statusHeldBy: HeldBy;
 		developerMode: boolean;
 		// The staffage level a work was drawn at, for works saved before the axis
 		// was folded away (v2.11.0). Developer mode only, and only when set.
@@ -343,6 +345,7 @@
 		onCloseRefinement,
 		statusDdlOrigin,
 		statusDescriptionLocked,
+		statusHeldBy,
 		developerMode,
 		statusTenkei,
 		refineWildValue,
@@ -1028,6 +1031,7 @@
 					{refinementSession}
 					{modelInspection}
 					{statusDescriptionLocked}
+					{statusHeldBy}
 					compositionForm={statusWork?.description_ddl?.composition?.answer?.form ?? null}
 					compositionFormSwitch={!statusWork?.description_ddl?.composition}
 					targetComposition={statusComposition}

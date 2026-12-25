@@ -14,7 +14,8 @@
 	import SavedWorkExportMenu from './SavedWorkExportMenu.svelte';
 	import WorkEditDialog from './WorkEditDialog.svelte';
 	import type { SketchMode } from '$lib/sketch';
-	import { derivationDetail, derivationKindLabel } from '$lib/derivation';
+	import { derivationKindLabel, derivationText } from '$lib/derivation';
+	import { heldBy, heldWords } from '$lib/features/history/hand-moves';
 	import { t } from '$lib/i18n/index.svelte';
 	import { noun } from '$lib/i18n/en';
 	import { groupDigits } from '$lib/formatNumber';
@@ -307,10 +308,7 @@
 	// The kind with what its edge recorded (2026-11-13: a form change names both
 	// forms). The card's own label above the picture stays the kind alone.
 	function operationDetailLabel(edge?: { derivation_kind?: string; metadata?: Record<string, unknown> }): string {
-		const label = operationLabel(edge?.derivation_kind);
-		const detail = derivationDetail(edge?.derivation_kind, edge?.metadata, isJapanese);
-		if (!detail) return label;
-		return isJapanese ? `${label}（${detail}）` : `${label} (${detail})`;
+		return derivationText(edge?.derivation_kind, edge?.metadata, isJapanese);
 	}
 
 	// The AI refinement's move a child's edge records, shown since 2026-10-27:
@@ -892,7 +890,7 @@ $effect(() => {
 	{/if}
 	<span class="identity-marks">
 		{#if node.id === graph.focus_node_id}<span class="active-mark">{isJapanese ? '表示中' : 'Displayed'}</span>{/if}
-		{#if node.history?.description_locked}<span class="identity-mark held-mark" title={t().descriptionLockedReason}><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>{t().descriptionLockedShort}</span>{/if}
+		{#if node.history?.description_locked}<span class="identity-mark held-mark" title={heldWords(t(), heldBy({ lineage_node_id: node.id }, graph)).reason}><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>{t().descriptionLockedShort}</span>{/if}
 		{#if node.id !== graph.focus_node_id && node.description_hash && node.description_hash === focusNode?.description_hash}<span class="identity-mark">{isJapanese ? '同じ記述' : 'Same description'}</span>{/if}
 		{#if node.id !== graph.focus_node_id && node.render_hash && node.render_hash === focusNode?.render_hash}<span class="identity-mark">{isJapanese ? '同じ版' : 'Same edition'}</span>{/if}
 	</span>
@@ -910,7 +908,7 @@ $effect(() => {
 
 								<button type="button" class="card-main" data-selects-work={node.history ? '' : undefined} disabled={!node.history} aria-current={node.id === graph.focus_node_id ? 'true' : undefined} aria-label={node.history ? `${operationDetailLabel(edge)}: ${workText(node)}` : withheldWorkLabel(node)} onclick={() => openNode(node)} ondblclick={() => openNodeInCanvas(node)}>
 									<div class="operation">
-										<span>{operationLabel(edge?.derivation_kind)}</span>
+										<span title={operationDetailLabel(edge)}>{operationLabel(edge?.derivation_kind)}</span>
 										<!-- Both stages only when they differ: naming the same model twice
 										     on a card this narrow says nothing and costs the width the
 										     operation label needs. Nothing at all when no model was

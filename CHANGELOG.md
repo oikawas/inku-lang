@@ -1218,6 +1218,15 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.674 (2026-12-26 / Build 1766)
+
+- **Exhibit** on the Web shows unfilled circles in a new way and moves the work as a whole. Films saved from it do the same. Saved works and ordinary listening do not change.
+  - Unfilled circles and ellipses are no longer balls. They become rings that follow the drawn outline, or wire globes. Works with up to 30 clear circles get wire globes, and works with only faint circles, or with many, get rings.
+  - A large filled circle under an unfilled one is not shown as a ball. Small ones, such as a moon or a sun, stay.
+  - In works made mostly of lines, a wave runs along them in drawing order. It gathers speed, and every line springs at the head of the next phrase.
+  - In works with many small scattered shapes, their order in depth breaks up and returns. Where they are arranged instead, whole groups trade places in depth.
+  - Every movement keeps to the bars of the music and follows the new tempo when you change the viewing style.
+
 ## v2.15.673 (2026-12-26 / Build 1765)
 
 - **Web and Server.** The Describe tab has an **Examples** button just left of **New**. Choosing an example starts a new work with that text as its description. Painting does not start. With unsaved writing, you are asked first.

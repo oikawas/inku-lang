@@ -5,7 +5,9 @@ import { base } from '$app/paths';
 import { ONPU_WEB_BUILD } from '../onpu/build.generated';
 import type { PaintResult } from '../run/current-work';
 import { snapshot } from './input';
-import { relief, type Solid } from './relief';
+import { relief, type Motion, type Solid } from './relief';
+import { inherit, openRounds, voice } from './museumRounds';
+import { chooseMovement, findHolds, makeStage, type Cycle, type Movement, type Piece } from './museumStage';
 import installation from './installation.json';
 import { samePerformanceEngine } from './protocol';
 
@@ -14,7 +16,7 @@ export type Scene = {
 	canvas: [number, number]; engineVersion: number|string;
 	meshes: (Solid & {
 		sourceIndex:number; relatedSourceIndex?:number; role:string;
-		appearance?:{svg:string; bounds:number[]};
+		appearance?:{svg:string; bounds:number[]}; outline?:Float32Array;
 	})[];
 	inputDigest:string; diagnostics:string[]; recoveries:unknown[];
 };
@@ -67,7 +69,7 @@ async function surface(scene: Scene, signal: AbortSignal) {
 	const [w,h] = scene.canvas;
 	const layers = scene.meshes.map(mesh=>{
 		if(!mesh.appearance) throw Error('missing paint');
-		return {source:mesh.role==='pair-fill'?mesh.relatedSourceIndex??mesh.sourceIndex:mesh.sourceIndex,
+		return {source:voice(mesh),
 			...mesh.appearance,mesh:mesh as Solid|null};
 	});
 	if(scene.presenceSvg) layers.unshift({source:-1,svg:scene.presenceSvg,bounds:[0,0,w,h],mesh:null});
@@ -83,7 +85,7 @@ async function surface(scene: Scene, signal: AbortSignal) {
 		tile.width = Math.min(2048, Math.max(2, Math.ceil(bw*scale)));
 		tile.height = Math.min(2048, Math.max(2, Math.ceil(bh*scale)));
 		tile.getContext('2d')!.drawImage(await image(mark.svg),0,0,tile.width,tile.height);
-		sheets.push({tile, mesh:mark.mesh, source:mark.source, x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h});
+		sheets.push({tile, mesh:mark.mesh, source:mark.source, voices:[] as number[], x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h});
 	}
 	if (!sheets.length) throw Error('empty relief');
 	return sheets;
@@ -137,13 +139,18 @@ export async function chamber(work:PaintResult,viewer:string,text:string,signal:
 	}
 }
 
+// The movement of the whole work. It is chosen once from the marks as shown,
+// then timed again for each mix, because a style changes the tempo.
+type Broad={kind:Movement|null;pieces:Piece[];short:number};
+
 async function choreography(text: string, score: string, signal: AbortSignal, style: MuseumStyle) {
 	const {api,write}=await engine(signal);
 	const music = write(text), drawing = write(score);
 	if (!api.museum_prepare(...music,...drawing)) throw Error('different score');
 	api.onpu_dealloc(...music);
 	api.onpu_dealloc(...drawing);
-	return (sources:number[]) => {
+	const cycle:Cycle=JSON.parse(text).cycle;
+	return (broad:Broad):Motion => sources => {
 		const n=sources.length;
 		const extended=n<=1024 && typeof api.museum_finish==='function' && typeof api.museum_light==='function';
 		const out = Math.ceil(api.onpu_alloc(4*(18+6*n+48))/4)*4;
@@ -160,7 +167,17 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 		lights.fill(0);
 		const light=lights.subarray(0,8);
 		const notes=sources.map((_,i)=>lights.subarray(8+i*4,12+i*4));
-		return {finishes,light,notes,dialogue,counter,move:movement(text,style),pose(frame:number) {
+		let stage;
+		if(broad.kind){
+			const view=new Float32Array(api.memory.buffer,out,9);
+			const holds=findHolds(frame=>{
+				api.museum_frame(frame,out);
+				api.museum_motion(frame,out+24,0);
+				return {open:view[0],yaw:view[1],blend:view[8]};
+			},cycle.length_samples);
+			stage=makeStage(broad.kind,broad.pieces,broad.short,cycle,holds);
+		}
+		return {finishes,light,notes,dialogue,counter,stage,move:movement(text,style),pose(frame:number) {
 			const data = new Float32Array(api.memory.buffer, out, 9+2*sources.length);
 			data.set(sources,9);
 			data.set(sources,9+sources.length);
@@ -181,16 +198,22 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 
 export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, signal: AbortSignal, prepared?: Scene, style: MuseumStyle='quiet') {
 	const version = JSON.parse(music).provenance.render_engine_version;
+	const score=JSON.stringify(work.score);
 	const [scene, original, pose] = await Promise.all([
 		prepared ?? geometry(snapshot(work), viewer, signal), image(work.svg),
-		choreography(music, JSON.stringify(work.score), signal, style)
+		choreography(music, score, signal, style)
 	]);
 	if (!samePerformanceEngine(scene.engineVersion,version))
 		throw Error('different render version');
-	const sheets = await surface(scene, signal);
+	// The composer has already heard the scene as drawn. Reshape a copy.
+	const {meshes,folded}=openRounds(scene.meshes,scene.canvas);
+	const sheets = await surface({...scene,meshes}, signal);
+	inherit(sheets,folded);
+	const broad:Broad={kind:chooseMovement(sheets,work.score.instructions as {arrangement?:unknown}[]),
+		pieces:sheets.map(({source,mesh,w,h})=>({source,mesh,w,h})),short:Math.min(...scene.canvas)};
 	signal.throwIfAborted();
-	const view=relief(canvas, original, scene.background, scene.canvas, sheets, pose);
+	const view=relief(canvas, original, scene.background, scene.canvas, sheets, pose(broad));
 	return {...view, async prepareMix(text:string, next:MuseumStyle) {
-		return view.prepareMotion(await choreography(text,JSON.stringify(work.score),signal,next));
+		return view.prepareMotion((await choreography(text,score,signal,next))(broad));
 	}};
 }

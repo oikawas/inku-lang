@@ -5,29 +5,48 @@ type Actor={
 	x:number; y:number; w:number; h:number; alpha:number; color:RGB;
 	sx:number; sy:number; forward:number; angle:number; scale:number; opacity:number;
 	end:{continuous:boolean;tip:Float32Array}|null;
+	rim?:Float32Array;
 };
 type View={w:number;h:number;scale:number;ca:number;sa:number;ce:number;se:number;vw:number;vh:number};
 export type ResponseLight={color:RGB;gain:number;x:number;y:number;radius:number;wave:number};
 
-// Match the vertex shader, including local depth and the moving cap. The
-// sky measures distances in short sides of the viewport, positive Y up.
-export function project(m:Actor,v:View){
-	const tip=m.end?.continuous?m.end.tip:null;
+// Match the vertex shader, including local depth. The sky measures
+// distances in short sides of the viewport, positive Y up.
+function locate(m:Actor,v:View,point?:[number,number,number]){
 	let x=0,y=0,z=0;
-	if(tip){
-		const angle=m.angle;
-		const c=Math.cos(angle),s=Math.sin(angle);
-		const a=tip[18]-(m.x-.5)*v.w,b=-tip[19]-(m.y-.5)*v.h;
+	if(point){
+		const c=Math.cos(m.angle),s=Math.sin(m.angle);
+		const a=point[0]-(m.x-.5)*v.w,b=-point[1]-(m.y-.5)*v.h;
 		const dx=c*a-s*b,dy=s*a+c*b;
 		const k=v.scale*m.scale;
-		const f=tip[20]*v.ca-dx*v.sa;
-		x=k*(dx*v.ca+tip[20]*v.sa);
+		const f=point[2]*v.ca-dx*v.sa;
+		x=k*(dx*v.ca+point[2]*v.sa);
 		y=k*(dy*v.ce-f*v.se);
 		z=k*(f*v.ce+dy*v.se);
 	}
 	const d=Math.max(.65,1-(m.forward+z)*.27);
-	const px=(m.sx+x)/d;
-	const py=-(m.sy+y)/d;
+	return {px:(m.sx+x)/d,py:-(m.sy+y)/d,d};
+}
+
+// A hollow round has nothing to light at its centre.
+function nearestRim(m:Actor,rim:Float32Array,v:View,x:number,y:number){
+	let best={x:0,y:0},gap=Infinity;
+	let a=locate(m,v,[rim[rim.length-2],rim[rim.length-1],0]);
+	for(let i=0;i<rim.length;i+=2){
+		const b=locate(m,v,[rim[i],rim[i+1],0]);
+		const dx=b.px-a.px,dy=b.py-a.py;
+		const u=Math.min(1,Math.max(0,((x-a.px)*dx+(y-a.py)*dy)/(dx*dx+dy*dy||1)));
+		const at={x:a.px+u*dx,y:a.py+u*dy},far=Math.hypot(x-at.x,y-at.y);
+		if(far<gap){gap=far;best=at;}
+		a=b;
+	}
+	return best;
+}
+
+// The moving cap stands for an unbroken line, the centre for other marks.
+export function project(m:Actor,v:View){
+	const tip=m.end?.continuous?m.end.tip:null;
+	const {px,py,d}=locate(m,v,tip?[tip[18],tip[19],tip[20]]:undefined);
 	const radius=tip ? .055*m.scale : Math.min(.22,Math.max(.025,Math.min(m.w*v.w,m.h*v.h)*v.scale*m.scale*.52/d));
 	const margin=Math.min(v.vw/2-Math.abs(px),v.vh/2-Math.abs(py));
 	return {m,px,py,d,radius,tip:!!tip,visible:smooth(margin/.085)*smooth(m.alpha*4)*m.opacity,
@@ -42,7 +61,8 @@ function stain(p:Point,peer:Point,gain:number,wave:number){
 	const f=gain/(l.gain+gain);
 	for(let i=0;i<3;i++) l.color[i]+=(peer.m.color[i]-l.color[i])*f;
 	const dx=peer.px-p.px,dy=peer.py-p.py;
-	const offset=p.tip?0:.62*p.radius/Math.max(.001,Math.hypot(dx,dy));
+	// A hollow round keeps the direction of its peer until the marks settle.
+	const offset=p.tip?0:p.m.rim?1:.62*p.radius/Math.max(.001,Math.hypot(dx,dy));
 	l.x+=(dx*offset-l.x)*f; l.y+=(dy*offset-l.y)*f;
 	l.gain+=gain;
 	l.wave+=(wave-l.wave)*f;
@@ -50,9 +70,14 @@ function stain(p:Point,peer:Point,gain:number,wave:number){
 
 export function interact(data:Float32Array,cast:Map<number,Actor>,v:View,link:Link,open:number,wakes?:Float32Array,secondary=false){
 	const responses=new Map<Actor,ResponseLight>();
+	// One mark may answer for two voices. It moves and lights up once.
+	const known=new Map<Actor,Point>();
 	const points=Array.from(data.subarray(0,data[7]),id=>{
 		const m=cast.get(id);
-		return m && project(m,v);
+		if(!m) return;
+		const point=known.get(m)??project(m,v);
+		known.set(m,point);
+		return point;
 	});
 	let group=data[4]*open;
 	let flight:[Point,Point]|undefined;
@@ -86,7 +111,7 @@ export function interact(data:Float32Array,cast:Map<number,Actor>,v:View,link:Li
 	}
 	// Draw the cast toward a shallow arc only once, without changing depth.
 	for(const [i,p] of points.entries()){
-		if(!p) continue;
+		if(!p || !known.delete(p.m)) continue;
 		if(group>0){
 			const u=i/(points.length-1)-.5;
 			p.dx+=group*(.66*u-p.px)*.09;
@@ -99,6 +124,7 @@ export function interact(data:Float32Array,cast:Map<number,Actor>,v:View,link:Li
 		if(p.light.gain>0){
 			p.light.gain=Math.min(1,p.light.gain);
 			p.light.x+=p.px;p.light.y+=p.py;
+			if(p.m.rim) Object.assign(p.light,nearestRim(p.m,p.m.rim,v,p.light.x,p.light.y));
 			responses.set(p.m,p.light);
 		}
 	}

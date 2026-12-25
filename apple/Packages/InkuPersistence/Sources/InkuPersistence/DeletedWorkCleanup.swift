@@ -11,6 +11,8 @@ extension InkuDatabase {
 
     /// A picture adopted from the author's options was saved under the run's sequence at the adoption, not under the
     /// one its work ID names, so nothing found its saved conditions (until 2026-12-25). Gives those records their number.
+    /// The move to Saijiki v5 did not find them either: where it changed the work's DDL, the record still has the old
+    /// words and could not be read as the work's, so it keeps its number and the work goes on without saved conditions.
     /// Works with their record in place cost one index lookup each.
     @discardableResult
     public func renumberAdoptedSaves() throws -> Int {
@@ -33,7 +35,10 @@ extension InkuDatabase {
                         WHERE execution_id = ? AND effect_id GLOB 'save-render:*' AND length(acknowledgement) > ?
                         """, arguments: [location.executionID, Self.emptiedLength])
                     let own = saves.filter { SavedRecord($0["acknowledgement"])?.work_id == id }
-                    guard own.count == 1, let effect: String = own[0]["effect_id"] else { return 0 }
+                    guard own.count == 1, let effect: String = own[0]["effect_id"],
+                          let drawn = SavedRecord(own[0]["acknowledgement"])?.performance?.document?.source,
+                          let ddl = try String.fetchOne(db, sql: "SELECT ddl FROM history WHERE id = ?", arguments: [id]),
+                          drawn.utf8.elementsEqual(ddl.utf8) else { return 0 }
                     try db.execute(sql: "PRAGMA defer_foreign_keys = ON")
                     for table in ["effect_acknowledgements", "saved_context_body_refs"] {
                         try db.execute(sql: "UPDATE \(table) SET effect_id = ? WHERE execution_id = ? AND effect_id = ?",
@@ -83,13 +88,14 @@ extension InkuDatabase {
         return try queue.write { db in
             guard let run = try Row.fetchOne(db, sql: "SELECT snapshot, updated_at FROM execution_snapshots WHERE id = ?", arguments: [id]),
                   let updated: Int64 = run["updated_at"], updated <= cutoff else { return false }
-            var changed = false, readable = Self.schema(run["snapshot"]) != nil
+            // A record that cannot be read, or that names a work still there, keeps the run.
+            var changed = false, mayGo = Self.schema(run["snapshot"]) != nil
             for row in try Row.fetchAll(db, sql: """
                 SELECT a.effect_id, a.acknowledgement FROM effect_acknowledgements a WHERE a.execution_id = ? AND a.effect_id GLOB 'save-render:*'
                 AND length(a.acknowledgement) > ? AND NOT EXISTS(SELECT 1 FROM history h WHERE h.id = \(Self.savedWorkID))
                 """, arguments: [id, Self.emptiedLength]) {
-                guard let record = SavedRecord(row["acknowledgement"]), let workID = record.work_id else { readable = false; continue }
-                guard try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM history WHERE id = ?)", arguments: [workID]) != true else { continue }
+                guard let record = SavedRecord(row["acknowledgement"]), let workID = record.work_id else { mayGo = false; continue }
+                guard try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM history WHERE id = ?)", arguments: [workID]) != true else { mayGo = false; continue }
                 let effect: String = row["effect_id"]
                 // The record has no description, so the run's own is the work's only if it never read another one.
                 try db.execute(sql: "UPDATE effect_acknowledgements SET acknowledgement = ? WHERE execution_id = ? AND effect_id = ?",
@@ -99,7 +105,7 @@ extension InkuDatabase {
                 try db.execute(sql: "DELETE FROM saved_context_body_refs WHERE execution_id = ? AND effect_id = ?", arguments: [id, effect])
                 changed = true
             }
-            if readable, try Self.deleteRunOfDeletedWorks(id, in: db) { changed = true }
+            if mayGo, try Self.deleteRunOfDeletedWorks(id, in: db) { changed = true }
             if changed { try SavedContextBodies.clean(db) }
             return changed
         }
@@ -137,6 +143,17 @@ extension InkuDatabase {
                   Self.schema(row["snapshot"]) == "inku.swift-svg-failure.v1" else { return false }
             try db.execute(sql: "DELETE FROM execution_snapshots WHERE id = ?", arguments: [id])
             return true
+        }
+    }
+
+    /// The full records of a work under another number than its ID names, each with the DDL it was drawn from.
+    static func misnumberedSaves(of workID: String, executionID: String, except effectID: String, in db: Database) throws -> [(effectID: String, ddl: String?)] {
+        try Row.fetchAll(db, sql: """
+            SELECT effect_id, acknowledgement FROM effect_acknowledgements
+            WHERE execution_id = ? AND effect_id GLOB 'save-render:*' AND effect_id <> ? AND length(acknowledgement) > ?
+            """, arguments: [executionID, effectID, emptiedLength]).compactMap { row in
+            guard let record = SavedRecord(row["acknowledgement"]), record.work_id == workID else { return nil }
+            return (row["effect_id"], record.performance?.document?.source)
         }
     }
 

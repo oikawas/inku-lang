@@ -14,7 +14,7 @@ import XCTest
         func record(_ id: String) -> Data { Data(#"{"tag":"saved_work_committed","work_id":"\#(id)","performance":{"document":{"source":"place one red circle at center."}}}"#.utf8) }
         for id in ["left", "gone"] { _ = try await seeded.compareAndSwapExecution(id: id, expectedRevision: nil, snapshot: snapshot) }
         _ = try await seeded.commitEffect(id: "left", expectedRevision: 0, effectID: "save-render:9", snapshot: snapshot, acknowledgement: record("left_1"),
-            work: SavedWork(id: "left_1", at: 1, input: "test", score: "{}", svg: "<svg/>", lineageNodeID: "node"), node: LineageNode(id: "node", historyID: "left_1", at: 1))
+            work: SavedWork(id: "left_1", at: 1, input: "test", score: "{}", svg: "<svg/>", ddl: "place one red circle at center.", lineageNodeID: "node"), node: LineageNode(id: "node", historyID: "left_1", at: 1))
         // The run of a work that is not there any more.
         _ = try await seeded.commitEffect(id: "gone", expectedRevision: 0, effectID: "save-render:1", snapshot: snapshot, acknowledgement: record("gone_1"))
         let app = AppModel(databaseURL: url)

@@ -904,11 +904,15 @@ public actor InkuDatabase {
                     // While the run stays for another work, the row stays: its revision is how far the run was
                     // saved, and its digests answer the same save again. The work's record goes, but for a digest of
                     // its text, which tells later whether the run holds text no work had.
-                    try db.execute(sql: "UPDATE effect_acknowledgements SET acknowledgement = ? WHERE execution_id = ? AND effect_id = ?",
-                                   arguments: [Self.emptiedAcknowledgement(executionID: location.executionID, description: row["source_text"] ?? row["input"], ddl: row["ddl"]),
-                                               location.executionID, location.effectID])
-                    try db.execute(sql: "DELETE FROM saved_context_body_refs WHERE execution_id = ? AND effect_id = ?",
-                                   arguments: [location.executionID, location.effectID])
+                    var saves: [(effectID: String, ddl: String?)] = [(location.effectID, row["ddl"])]
+                    saves += try Self.misnumberedSaves(of: id, executionID: location.executionID, except: location.effectID, in: db)
+                    for save in saves {
+                        try db.execute(sql: "UPDATE effect_acknowledgements SET acknowledgement = ? WHERE execution_id = ? AND effect_id = ?",
+                                       arguments: [Self.emptiedAcknowledgement(executionID: location.executionID, description: row["source_text"] ?? row["input"], ddl: save.ddl),
+                                                   location.executionID, save.effectID])
+                        try db.execute(sql: "DELETE FROM saved_context_body_refs WHERE execution_id = ? AND effect_id = ?",
+                                       arguments: [location.executionID, save.effectID])
+                    }
                 }
             }
             try below.keep(in: db)

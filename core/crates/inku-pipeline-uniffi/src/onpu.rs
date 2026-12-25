@@ -1,12 +1,31 @@
 use std::sync::{Arc, Mutex};
 
-use inku_onpu::{Onpu, Synth};
+use inku_onpu::{Onpu, Synth, SynthError, wav::steady_cycle_wav};
 
 use crate::CoreCallFailure;
 
 // Bound caller-owned buffers. This covers the longest published PCM fixture;
 // playback normally requests only 8192 frames.
 const MAX_RENDER_FRAMES: u32 = 1_152_000;
+
+fn parse(onpu_json: &[u8]) -> Result<Onpu, CoreCallFailure> {
+    serde_json::from_slice(onpu_json).map_err(|error| CoreCallFailure::InvalidOnpu {
+        reason: format!("invalid: {error}"),
+    })
+}
+
+fn refused(error: SynthError) -> CoreCallFailure {
+    CoreCallFailure::InvalidOnpu {
+        reason: error.to_string(),
+    }
+}
+
+/// One steady cycle as a loopable 24-bit stereo WAV at 48 kHz, the bytes the
+/// Web saves. It renders the whole cycle, so call it off the main thread.
+#[uniffi::export]
+pub fn onpu_steady_cycle_wav(onpu_json: Vec<u8>) -> Result<Vec<u8>, CoreCallFailure> {
+    steady_cycle_wav(&parse(&onpu_json)?).map_err(refused)
+}
 
 #[derive(uniffi::Object)]
 pub struct OnpuSynth {
@@ -17,13 +36,7 @@ pub struct OnpuSynth {
 impl OnpuSynth {
     #[uniffi::constructor]
     pub fn new(onpu_json: Vec<u8>) -> Result<Arc<Self>, CoreCallFailure> {
-        let onpu: Onpu =
-            serde_json::from_slice(&onpu_json).map_err(|error| CoreCallFailure::InvalidOnpu {
-                reason: format!("invalid: {error}"),
-            })?;
-        let synth = Synth::new(&onpu).map_err(|error| CoreCallFailure::InvalidOnpu {
-            reason: error.to_string(),
-        })?;
+        let synth = Synth::new(&parse(&onpu_json)?).map_err(refused)?;
         Ok(Arc::new(Self {
             inner: Mutex::new(synth),
         }))

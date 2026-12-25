@@ -37,7 +37,7 @@ function lastError() {
 }
 
 function synth(name, json = readFileSync(join(fixtures, `${name}.json`))) {
-  if (JSON.parse(json).engine_version !== 11) throw new Error("unexpected fixture edition");
+  if (JSON.parse(json).engine_version !== 12) throw new Error("unexpected fixture edition");
   const pointer = abi.onpu_alloc(json.length);
   memory().set(json, pointer);
   const handle = abi.onpu_synth_new(pointer, json.length);

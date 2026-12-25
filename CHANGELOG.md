@@ -38,16 +38,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On Android, iPhone, iPad and Mac, a work saved by moving things in its picture now keeps the record of what was moved where after the original work is permanently deleted.
 
-- The plugin examples (water, sky and autumn grasses) have been redrawn, and all three are now 2.0.0. Install them from [the plugin examples](docs/plugins/README.md).
-  - River, sea, stream, ripples, clouds, sky, rain, snow and silver grass are redrawn with empty space, pale faces and fine brush lines. They no longer push forward when laid over other shapes.
-  - Water surface, mist and reeds are new. Reeds are one stem at a time: write a place, a size and a number to line them up.
-  - Silver grass has changed from a clump you place to a mass bowing along the bottom of the picture. It takes no place or size, and a number is the count of front plumes.
-  - The silver grass field has been merged into silver grass, and rings and the silver grass plume are gone. Once you replace the plugin with the new zip, new works do not draw a sentence that calls `{silver grass field}`, `{rings}` or `{silver grass plume}`.
-  - Words can be called by other names too, such as `{skies}`, `{fog}` or `{pampas grass}`. The primary name of `{heavens}` is now `{sky}`.
-  - Saved works do not change. Drawing a saved work's DDL again still uses the definitions saved with it. A plugin you have already installed stays as it is until you replace it with the new zip.
-
-- The example sentences in the plugin guides now use the numbers of the current Saijiki (v5). Some of the earlier sentences did not draw at the place or size they stated.
-
 - Works with hundreds of small filled shapes appear sooner on Android and the Mac. The mask that gives a fill its texture now covers the area around each shape instead of nine canvases. Works of many thin strokes in one touch, and works with ink spreads, also appear sooner. Saved works and exported PNGs do not change.
 
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
@@ -1216,6 +1206,18 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.670 (2026-12-25 / Build 1762)
+
+- The plugin examples (water, sky and autumn grasses) have been redrawn, and all three are now 2.0.0. Install them from [the plugin examples](docs/plugins/README.md).
+  - River, sea, stream, ripples, clouds, sky, rain, snow and silver grass are redrawn with empty space, pale faces and fine brush lines. They no longer push forward when laid over other shapes.
+  - Water surface, mist and reeds are new. Reeds are one stem at a time: write a place, a size and a number to line them up.
+  - Silver grass has changed from a clump you place to a mass bowing along the bottom of the picture. It takes no place or size, and a number is the count of front plumes.
+  - The silver grass field has been merged into silver grass, and rings and the silver grass plume are gone. Once you replace the plugin with the new zip, new works do not draw a sentence that calls `{silver grass field}`, `{rings}` or `{silver grass plume}`.
+  - Words can be called by other names too, such as `{skies}`, `{fog}` or `{pampas grass}`. The primary name of `{heavens}` is now `{sky}`.
+  - Saved works do not change. Drawing a saved work's DDL again still uses the definitions saved with it. A plugin you have already installed stays as it is until you replace it with the new zip.
+
+- The example sentences in the plugin guides now use the numbers of the current Saijiki (v5). Some of the earlier sentences did not draw at the place or size they stated.
 
 ## v2.15.669 (2026-12-25 / Build 1761)
 

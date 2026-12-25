@@ -4,10 +4,8 @@ import XCTest
 
 @MainActor
 final class Ddl3DViewModeTests: XCTestCase {
-    func testViewModePersistsAcrossInputsAndControllers() throws {
-        let suite = "Ddl3DViewModeTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+    func testViewModePersistsAcrossInputsAndControllers() {
+        let defaults = MemoryDefaults()
         let key = "ddl3d.viewMode"
         let controller = Ddl3DController(defaults: defaults)
         let page = ViewModePage()
@@ -32,7 +30,7 @@ final class Ddl3DViewModeTests: XCTestCase {
         XCTAssertEqual(page.lastLoad?["viewMode"] as? String, "glass")
         XCTAssertNil(page.lastLoad?["viewState"])
 
-        let reopened = Ddl3DController(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        let reopened = Ddl3DController(defaults: defaults)
         let reopenedPage = ViewModePage()
         reopened.mount(page: reopenedPage)
         defer { reopened.unmount(page: reopenedPage) }

@@ -7,10 +7,8 @@ import XCTest
     private let templates = [ExportTemplate(id: "a4", name: "A4", pixelHeight: 2160),
                              ExportTemplate(id: "mine:2", name: "PNG 2160px", pixelHeight: 2160)]
 
-    func testTheLastFormComesBackAsItWasKept() throws {
-        let suite = "inku-last-export-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+    func testTheLastFormComesBackAsItWasKept() {
+        let defaults = MemoryDefaults()
         let forms: [LastExport] = [.png(template: "mine:2"), .svg(profile: "compat"), .card, .animation, .ddl, .wav, .workpack]
         for last in forms {
             last.remember(in: defaults)

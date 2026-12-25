@@ -20,9 +20,7 @@ import XCTest
     }
 
     func testADraftIsReadBackAndABlankOneIsNotKept() throws {
-        let name = "ddl-draft-\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let defaults = MemoryDefaults()
         for storage in [MemoryDraftStorage(), DefaultsDdlDraftStorage(defaults)] as [any DdlDraftStorage] {
             let store = DdlDraftStore(storage)
             XCTAssertNil(store.read(.work("h1")))

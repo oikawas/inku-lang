@@ -13,7 +13,7 @@
 ### カードに入れるものを選ぶ
 
 1. 左のレールの{{ui:apple:settingsTitle}}を押す（`⌘,` でもよい）。
-2. 設定の左の並びの{{ui:apple:settingsTabExport}}にある{{ui:apple:settingsTabFileSaving}}を押す。
+2. 設定の左の並びの{{ui:apple:settingsCategoryMaking}}にある{{ui:apple:settingsTabExport}}を押す。
 3. 上の{{ui:apple:settingsExportNavCard}}を押す。
 4. {{ui:apple:settingsCardSeal}}で、カードに{{ui:"inku"}}の刻印を入れるかを選ぶ。{{ui:apple:settingsCardIncludeTitle}}{{ui:apple:settingsCardIncludeDate}}{{ui:apple:settingsCardIncludeModel}}も、ここで選ぶ。
 

@@ -15,4 +15,4 @@ While it paints, the progress shows. When it is done, the work appears in the {{
 {{capture:first-work-result}}
 
 > **Tip**
-> Pressing {{ui:apple:submitBtn}} while a work is shown paints a child of that work. To start a new work, press {{ui:apple:clearInputBtn}} first.
+> Pressing {{ui:apple:submitBtn}} while a work is shown paints a child of that work. To start a new work, press {{ui:apple:clearInputBtn}} first. If there is unsaved writing, you are asked whether to discard it.

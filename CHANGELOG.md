@@ -8,6 +8,21 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The Mac and iPad screens now follow the Web. The iPhone's screens do not change.
+  - With unsaved writing, you are asked before opening another work, pressing **New**, starting the demo or a batch, and similar steps. After a painting, unsaved writing in the fields it was not painted from stays.
+  - The instruction editor and the window of new instructions can save a draft on the device. When you close one with changes, you can discard them, keep writing, or save a draft and close.
+  - Moving the shown work to the trash, or deleting it permanently, opens the first work of the list. Leaving the batch tab keeps its last work on the canvas, and the next painting is its child.
+  - The settings are in four groups: Viewing, Making, Connections and administration, and Extensions and details. The batch retry and what goes into an image's source note moved to Drawing defaults, and the clipboard moved to Export. Numbers are changed in a field with − and +. If a setting cannot be saved, a window says so.
+  - The export menu for one work is grouped into PNG, SVG, Share card, Line animation and More, with **Same as last time** at the top. **Onpu (looping WAV)** under More saves the work's sound as a 48 kHz, 24-bit stereo file. A saved work can also be exported while another is being painted.
+  - The Library's controls are in two rows, and their words are not cut in a narrow window. Only the conditions in force are filled, and one button clears them all. The questions before moving to the trash and deleting permanently give the count and say whether it can be undone.
+  - In refinement, you can pick an option while it stands beside the original, and move to the next one with the arrow buttons or the left and right keys. The paint and stop buttons are always in view.
+  - The To refine mark and its filter are a flag, filled on a marked work. Permanent delete has an icon of its own, and the buttons on the left rail and the × of the windows each have one size.
+  - The lineage of a work whose things were moved says what was moved and where to, such as "camellia: to the right". A work whose description is held says why, such as edited instructions or moved things.
+
+- On the Mac, quitting with unsaved writing, text in an open instruction window or unsaved refinement options now asks first. This covers ⌘Q, the Dock, logging out, restarting and the main window's close button.
+
+- Fixed on the Mac and iPad: when making color arrangements was stopped or failed partway, those eight options were skipped the next time.
+
 - On Android, iPhone, iPad and Mac, permanently deleting an original work no longer changes whether the works that remain can be drawn again from their descriptions. A work defined by its instructions or its picture is locked against that. Until now, mainly works imported from a Server work pack could lose the lock or gain it. One exception on iPhone, iPad and Mac: an older work without the conditions it was drawn with, and a work made from it by changing colors, touches and the like, are treated as locked, because the app cannot tell. Deleting a work above one of them settles it to the Server's answer, which can unlock it. Also, Android now locks a work whose things were moved by hand even when the conditions it was drawn with are not saved, as on the Web.
 
 - On Android, deleting a work permanently now erases its description, its instructions and the records of drawing it at once, even when works refined from it remain. Until now they stayed in the phone's database as long as those works did. What earlier deletions left behind is erased the next time the app opens. While a work that uses the same instructions remains, such as one with only its colors changed, they stay as that work's. The works that remain do not change.

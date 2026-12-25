@@ -1,3 +1,65 @@
+## 2026-12-25 The macOS and iPad screens follow the Web
+
+This section describes the current macOS and iPad screens. The iPhone's screens do not change; only the wording it shares does. Where a dated section below differs, this section takes precedence. Everything here holds for both macOS and iPad unless it says macOS only.
+
+### Shapes and icons
+
+- **Icons**: the To refine mark and its filter are a flag (`btn-flag`), filled on a marked work (`btn-flag-filled`). The gem (`btn-refine`) is the Refine action alone. A permanent delete, which cannot be undone, has a trash can of its own, copying a work's ID is `#`, and placing again takes the placement icon (`btn-placement`).
+- **Left rail**: the buttons are 30pt squares with 20pt icons.
+- **Close ×** (`InkuCloseButton`): a 30pt square without a frame on windows and drawers. The round × over a picture and a Close button with a word keep their own shapes.
+- **Number field** (`InkuNumberField`): a number is typed between − and +, and is taken by Return or on leaving the field. A number out of range or a text that is no number is not taken; the text stays, with the reason. A field that may be empty is taken by its Save button.
+- **Tooltips**: the same words as the Web's in the same places. Pressing the button puts its tooltip away.
+
+### Unsaved writing
+
+- One question comes before a step that would lose writing or a choice that is neither a work nor a draft (`UnfinishedWriting.swift`, `OpenWork.swift`; the window is `InkuConfirmer`). It covers the description, the instructions, an image's source note, the batch's descriptions, and a chosen picture or folder not painted yet. A difference in outer spaces only, an emptied field, text the app put there and text being painted do not count.
+- The steps are opening another work (the history strip, the arrows, the Library, the lineage and the work menus all go through `openWorkForAuthor`), **New**, starting or resuming the demo, a batch or a folder, painting a held work again, and loading a past batch's descriptions. Only what that step would lose is named. **Keep writing** leaves the work, the text and the strip's place as they were. Return and Escape both choose to stay.
+- Painting from the description or a picture over edited instructions offers **Discard edits and paint** and **Paint from instructions**. When the notice about sending pictures or the question about the paper is due as well, they share one window.
+- Once the painted work is saved, only the fields it was painted from take its text (`RunWriting`). Unsaved writing in another field stays, and instructions that stay become an edit of the work now shown. A run that fails or is stopped before its work is saved changes no field.
+
+### The instruction windows and their drafts
+
+- Closing the instruction editor or the window of new instructions with changes asks: **Discard and close**, **Keep writing** or **Save a draft and close**. The window that changes a description asks whether to discard or keep writing.
+- **Save** in the window keeps a draft (`DdlDraftStore`): one per work and one for new instructions, on this device only (`UserDefaults`, keys `inku.ddlEditor.draft.v1:edit:<work id>` and `…:new`). A draft is neither a work nor history, and is in no work pack or backup. The window next opens with the draft and says so. Painting it, discarding the edits and permanently deleting the work remove it.
+- Instructions without a work (the work went away while they were unsaved, or a run ended without a work) get a box of their own on the description tab (`LooseInstructionsBox`). Painting them makes a new work without a parent.
+
+### Quitting and closing the window (macOS only)
+
+- ⌘Q, Quit in the Dock, a log out and a restart ask once when unsaved writing, the text of an open instruction window, a title being typed or unsaved refinement options would go (`AppEnding`, `MacAppDelegate`). Choosing to stay keeps the open window too, and calls the log out or restart off. The demo is not asked about.
+- The main window's close button asks the same, and **Discard and quit** ends the app. With nothing to ask, only the window closes.
+- The app does not quit while a window whose work cannot be cut short is open, such as an export or an import.
+- The iPad does not ask when the app is left. Drafts stay.
+
+### The work shown after a drawing
+
+- Moving the shown work to the trash or deleting it permanently opens the first work of the list. If that would lose unsaved writing, no work is opened: the picture goes and the writing stays (`displayedWorkLeft`). When this happens while something is being painted, it is settled once, when the run ends.
+- Leaving the batch tab keeps its last shown work on the canvas, and the next drawing is its child (`adoptBatchWork`). The description and the next conditions do not change. A line under the paint button says that it paints a child of the displayed work.
+- A title being typed goes to the work it was begun on.
+- A saved work can be exported while another is being painted, but not while a database is restored or a work pack imported (`canReadSavedWorks`).
+
+### Settings
+
+- The list on the left has four groups (`SettingsGroup`): Viewing (Display), Making (Drawing defaults, Demo, Export), Connections and administration (ChatGPT, Model settings, Database, Other, and Limits when details are shown), and Extensions and details (only when details are shown: Plugins and Unread words). The iPad adds About inku at the end.
+- The batch retry and what goes into an image's source note are in Drawing defaults, the clipboard is a tab of Export, the theme, language and tooltips are on Display, and the run records are on the database page. A remembered page that is gone opens the one that took it in.
+- A number is saved when it is taken. On macOS, on and off are checkboxes and a few choices are radio buttons. The automatic backup saves only the item that was changed, when it is changed; looking at the page leaves an earlier schedule as it was. A failed save is told in a window.
+
+### Export and sound
+
+- One work's export menu (`SavedWorkExportMenu`) is grouped into PNG, SVG, Share card, Line animation and More, which holds DDL, the onpu and the work pack. PNG offers the templates from the settings, and SVG its four forms, in place.
+- **Same as last time: …** at the top exports in the last form that was saved to a file (`LastExport`, key `inku.export.last.v1`, this device only). A cancel or a failure is not remembered. It is not shown when the remembered PNG template is gone.
+- **Onpu (looping WAV)** writes one cycle of the loop at 48 kHz, 24 bit, stereo, with a loop marker. One is made at a time, the menu says while it is being prepared, and moving to another work drops it.
+
+### Library and refinement
+
+- The Library's controls are in two rows. As the window narrows they drop the note, then the headings, then the words beside icons; no word is cut. Only the conditions in force are filled, and one button clears them all (the history strip has it too). An empty listing says why.
+- The questions before moving to the trash, emptying it and deleting permanently name the count and whether it can be undone, with the action on the button. A star, a To refine mark or a restore that fails is told in a window.
+- The refinement windows (`RefinementOptionsGrid`) set the pressed option beside the original (**Target**) at the same size. **Pick this option** picks it, and the arrow buttons or the left and right keys go to the next one. In a field being written in, those keys stay with the field. The paint and stop buttons are always in view, outside the part that scrolls. Only the seeds that differ between options are shown.
+
+### Works whose things were moved
+
+- A work whose description is held says why (`heldWords`): its instructions were edited, things in its picture were moved, both, it was painted from a picture, or it was painted from instructions. The shared core gives the reason (`held_by`), and the description's box, the lineage cards, the work menus and the history strip all use it.
+- The derivation in the lineage cards and the generation information names what was moved and where to ("camellia: to the right", or "camellia and 2 more" for several; `HandMove`). The composition section marks the things moved by hand.
+
 ## 2026-12-24 The iPhone screens
 
 This section describes the current screens of the iPhone layout (`inkuPhoneLayout`). The iPad's and the Mac's screens do not change. What the dated sections below still say about the iPhone's Making screen, bottom tabs, lineage page, work ⋯ menu and instruction editor is a record of its time; this section takes precedence. See [Using the iPhone app](../manual/en/iphone-app.md) for the steps.

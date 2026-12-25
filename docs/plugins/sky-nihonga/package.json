@@ -1306,7 +1306,7 @@
         ]
       },
       "note_ja": "横にたなびく薄い霞・霧・靄。ほかの物より後に置くと、手前にかかってよく見える。数は帯の数。",
-      "note_en": "Thin bands of mist, fog or haze lying across. It shows best placed after the other shapes.",
+      "note_en": "Thin horizontal bands of mist, fog or haze. Best placed after other shapes; the count is the bands.",
       "example_ja": "背景を青で埋める。\n｛霞｝。",
       "example_en": "Fill the background with blue.\n{mist}.",
       "preview": "previews/haze.png"
@@ -1694,7 +1694,7 @@
         ]
       },
       "note_ja": "斜めに降る細い雨。数は中くらいの雨脚の本数で、風の向きは種で替わる。",
-      "note_en": "Fine rain falling at a slant. The count is the middle strokes.",
+      "note_en": "Fine rain falling at a slant. The count is the mid-length streaks; the seed picks the slant.",
       "example_ja": "｛雨｝。",
       "example_en": "{rain}.",
       "preview": "previews/rain.png"

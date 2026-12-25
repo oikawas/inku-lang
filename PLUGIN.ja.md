@@ -367,7 +367,7 @@ AI エージェントがユーザーの指示を受けて新しいプラグイ�
 | `radius`, `diameter`, `length`, `side`, `width`, `height`, `chord`, `sagitta` | `exact_decimal` | 数値寸法（`relative_scale` と排他）。`width` と `height`、`chord` と `sagitta` は必ず組で書きます |
 | `relative_scale` | `semantic_ref` (`relative_scale`) | 普通の大きさに対する倍率（数値寸法と排他） |
 | `color` | `semantic_ref` (`color`) | 色（9 抽象色） |
-| `touch` | `semantic_ref` (`touch`) | 画材（11 種） |
+| `touch` | `semantic_ref` (`touch`) | 画材（12 種） |
 | `continuity` | `semantic_ref` (`continuity`) | 線の連なり（`solid`・`dashed`・`dotted`）。`dashed`/`dotted` は `line` のみ有効（弧・閉図形では診断で除外） |
 | `surface` | `semantic_ref` (`surface`) | 面の塗り・質感。`none`（輪郭のみ）、`solid`（塗りつぶし）、`sweep`、`brushmarks`、`grain`、`stipple`、`hatch`、`crosshatch`、`aquatint`（メゾチント） |
 | `surface_intensity` | `semantic_ref` (`handling`) | 濃淡（`dense`・`temperate`・`faint`）。デジタル（`computer`）の線・輪郭には効きません |

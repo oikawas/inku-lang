@@ -367,7 +367,7 @@ An `emit` accepts exactly these **32 fields** and no others (`surface_fineness`,
 | `radius`, `diameter`, `length`, `side`, `width`, `height`, `chord`, `sagitta` | `exact_decimal` | Numeric dimensions (mutually exclusive with `relative_scale`). `width`+`height` and `chord`+`sagitta` must be pairs |
 | `relative_scale` | `semantic_ref` (`relative_scale`) | Scale factor on normal size (mutually exclusive with numeric dimensions) |
 | `color` | `semantic_ref` (`color`) | Abstract color (9 colors) |
-| `touch` | `semantic_ref` (`touch`) | Drawing medium (11 tools) |
+| `touch` | `semantic_ref` (`touch`) | Drawing medium (12 tools) |
 | `continuity` | `semantic_ref` (`continuity`) | Stroke continuity (`solid`, `dashed`, `dotted`). `dashed`/`dotted` work on `line` only (dropped with diagnostics on arcs and closed shapes) |
 | `surface` | `semantic_ref` (`surface`) | Fill/texture: `none` (outline only), `solid` (flat fill), `sweep`, `brushmarks`, `grain`, `stipple`, `hatch`, `crosshatch`, `aquatint` (mezzotint) |
 | `surface_intensity` | `semantic_ref` (`handling`) | Density (`dense`, `temperate`, `faint`). Does not apply to `computer` (digital) lines/outlines |

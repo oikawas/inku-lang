@@ -123,8 +123,7 @@ class Box:
 
     Inside an object, positions are fractions of the box's width and height, while sizes and
     transform translations follow the box (PLUGIN §3.5). A tilted arc is made flat at the box
-    center, shrunk if it would not fit before turning, then scaled back, turned and moved: an
-    arc placed as it is would leave the box before turning and be dropped.
+    center, shrunk when its chord is over 0.8 of the box's width, then scaled back, turned and moved.
     """
 
     def __init__(self, w, h):

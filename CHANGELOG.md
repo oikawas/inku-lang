@@ -11,9 +11,10 @@ This file records changes chronologically. If a historical note conflicts with t
 - The plugin examples (water, sky and autumn grasses) have been redrawn, and all three are now 2.0.0. Install them from [the plugin examples](docs/plugins/README.md).
   - River, sea, stream, ripples, clouds, sky, rain, snow and silver grass are redrawn with empty space, pale faces and fine brush lines. They no longer push forward when laid over other shapes.
   - Water surface, mist and reeds are new. Reeds are one stem at a time: write a place, a size and a number to line them up.
-  - Silver grass is now a mass bowing along the bottom of the picture. The silver grass field has been merged into it, and rings and the silver grass plume are gone.
+  - Silver grass has changed from a clump you place to a mass bowing along the bottom of the picture. It takes no place or size, and a number is the count of front plumes.
+  - The silver grass field has been merged into silver grass, and rings and the silver grass plume are gone. Once you replace the plugin with the new zip, new works do not draw a sentence that calls `{silver grass field}`, `{rings}` or `{silver grass plume}`.
   - Words can be called by other names too, such as `{skies}`, `{fog}` or `{pampas grass}`. The primary name of `{heavens}` is now `{sky}`.
-  - Saved works do not change. A plugin you have already installed stays as it is until you install the new zip.
+  - Saved works do not change. Drawing a saved work's DDL again still uses the definitions saved with it. A plugin you have already installed stays as it is until you replace it with the new zip.
 
 - The example sentences in the plugin guides now use the numbers of the current Saijiki (v5). Some of the earlier sentences did not draw at the place or size they stated.
 

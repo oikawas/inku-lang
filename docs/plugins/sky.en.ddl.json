@@ -1298,7 +1298,7 @@
           }
         ]
       },
-      "note": "Thin bands of mist, fog or haze lying across. It shows best placed after the other shapes."
+      "note": "Thin horizontal bands of mist, fog or haze. Best placed after other shapes; the count is the bands."
     },
     {
       "definition": {
@@ -1678,7 +1678,7 @@
           }
         ]
       },
-      "note": "Fine rain falling at a slant. The count is the middle strokes."
+      "note": "Fine rain falling at a slant. The count is the mid-length streaks; the seed picks the slant."
     },
     {
       "definition": {

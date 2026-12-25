@@ -15,14 +15,14 @@ These three installable examples follow the [authoring guide](../../PLUGIN.md) f
 | `Water.Stream` | 水流 | stream | scene | 横へ流れる水の筋。ゆるいS字で画面を横切り、数は筋の本数。 | Strands of water flowing across. They cross the picture in a gentle S; the count is the strands. |
 | `Water.Ripples` | 波紋 | ripples | scene | 斜めから見た、水に広がる輪。数は輪の数。 | Rings spreading on water, seen at a low angle. The count is the rings. |
 | `Sky.Clouds` | 雲 | clouds, cloud | scene | 空に浮かぶ白い雲のかたまり。数は雲の数。 | White masses of cloud. The count is the clouds. |
-| `Sky.Haze` | 霞、霧、靄 | mist, fog | scene | 横にたなびく薄い霞・霧・靄。ほかの物より後に置くと、手前にかかってよく見える。数は帯の数。 | Thin bands of mist, fog or haze lying across. It shows best placed after the other shapes. |
+| `Sky.Haze` | 霞、霧、靄 | mist, fog | scene | 横にたなびく薄い霞・霧・靄。ほかの物より後に置くと、手前にかかってよく見える。数は帯の数。 | Thin horizontal bands of mist, fog or haze. Best placed after other shapes; the count is the bands. |
 | `Sky.Heavens` | 大空、青空、夜空 | sky, skies, heavens | scene | 上の端から下へ薄れる藍の空で、昼にも夜にも使える。数は摺り重ねる回数で、増やすと濃くなる。 | An indigo sky fading down from the top edge, for day or night. A higher count makes it deeper. |
-| `Sky.Rain` | 雨 | rain | scene | 斜めに降る細い雨。数は中くらいの雨脚の本数で、風の向きは種で替わる。 | Fine rain falling at a slant. The count is the middle strokes. |
+| `Sky.Rain` | 雨 | rain | scene | 斜めに降る細い雨。数は中くらいの雨脚の本数で、風の向きは種で替わる。 | Fine rain falling at a slant. The count is the mid-length streaks; the seed picks the slant. |
 | `Sky.Snow` | 雪 | snow | scene | 空から降る雪の粒（積もった雪ではない）。画面全体に淡い灰を敷く。数は小さい粒の数。 | Falling snowflakes, not snow on the ground. A pale gray covers the picture; the count is flakes. |
-| `Akikusa.Susuki` | すすき、ススキ、芒 | silver grass, pampas grass, susuki | scene | 画面の下に群れて靡くすすき。三列の丈と傾きを違え、数は手前の穂の本数。 | Silver grass massed along the bottom, bowing in the wind. The count is the front ears. |
+| `Akikusa.Susuki` | すすき、ススキ、芒 | silver grass, pampas grass, susuki | scene | 画面の下に群れて靡くすすき。三列の丈と傾きを違え、数は手前の穂の本数。 | Silver grass massed along the bottom, bowing in the wind. The count is the front plumes. |
 | `Akikusa.Reed` | 葦、芦、蘆 | reeds, reed | object | 水辺に立つ細い葦の一本で、置き場・大きさ・本数を書いて並べる。色は背景に合わせて黒か白になる。 | One slender reed standing by water; write its place, size and number. Black, or white on dark. |
 
-The name `空` conflicts with a core word, so the primary name of `Sky.Heavens` is `大空`. DDL calls any of a word's names in braces, such as `{stream}.` or `{skies}.` The old qualified spelling remains readable during the saved-work migration period.
+The name `空` conflicts with a core word, so the primary name of `Sky.Heavens` is `大空`. DDL calls any of a word's names in braces, such as `{stream}.` or `{skies}.` The old qualified spelling, such as `Water.Stream`, is not drawn.
 
 **Objects and scenes.** Only `{reeds}` is an object. Like a shape, it takes a place, a size and a number.
 
@@ -31,7 +31,7 @@ Line up 9 width 0.072, height 0.36 {reeds} at "bottom" (horizontal 0 to 1, verti
 Place a width 0.16, height 0.8 {reeds} at horizontal 0.5, vertical 0.5.
 ```
 
-A reed sets no color, so its lines are black or white, whichever is farther from the background. A color word does not change it. The other eleven words are scenes: the definition decides where they lie on the canvas. A number, as in `5 {silver grass}.`, is an inner count (front ears, rings, strokes of rain and so on; see the notes in the table). Without a number, one is chosen from the word's own few.
+A reed sets no color, so its lines are black or white, whichever is farther from the background. A color word does not change it. The other eleven words are scenes: the definition decides their place, size and color. A place, a size or a color written in the sentence is dropped and the picture stays the same. A numeric range shifts the whole picture to that range, so do not write one for a scene. A number, as in `5 {silver grass}.`, is an inner count (front plumes, rings, streaks of rain and so on; see the notes in the table). Without a number, one is chosen from the word's own few.
 
 **Range of the number.** River 1–9; sea, water surface, stream and sky 1–12; ripples and clouds 1–8; mist 1–5; rain and snow 1–80; silver grass 1–30. A word with a number outside its range is not drawn.
 
@@ -39,7 +39,14 @@ A reed sets no color, so its lines are black or white, whichever is farther from
 
 **Saijiki v5.** The words for tools, surfaces, variation and the like in these definitions are read by the current Saijiki v5. Place and angle words are retired from documents but remain valid inside definitions.
 
-**Figure count.** A work holds at most 64 figure instructions. Without a number, the scenes use: river 6, sea 5, water surface 4, stream 5, ripples 6–8, clouds 8, mist 4, sky 2, rain 3, snow 4, silver grass 8. Ripples use 2 per ring, clouds 4 per cloud, mist 2 per band, and sky as many as its number. Reeds, an object, count as one however many are lined up; their content counts toward the work-wide template nodes (19 per sentence) and marks (9 per reed, 400 per work). See [PLUGIN §3.10](../../PLUGIN.md).
+**Figure count.** A work holds at most 64 figure instructions. Without a number, the scenes use: river 6, sea 5, water surface 4, stream 5, ripples 6–8, clouds 8, mist 4, sky 2, rain 3, snow 4, silver grass 8. Ripples use 2 per ring, clouds 4 per cloud, mist 2 per band, and sky as many as its number. Reeds, an object, count as one however many are lined up; their content counts toward the work-wide template nodes (19 per sentence, at most 128 per work) and marks (9 per reed, at most 400 per work). See [PLUGIN §3.10](../../PLUGIN.md).
+
+**If you have an earlier version (1.x).** Replacing it with the new zip changes two things in new works drawn afterward.
+
+- Three words are gone: `{rings}`, `{silver grass plume}` and `{silver grass field}`. A sentence that calls one of them is not drawn. Use `{ripples}` for rings, `{silver grass}` for a mass and `{reeds}` for stems placed one by one.
+- `{silver grass}` has changed from an object, a clump you place, to a scene, a mass along the bottom of the canvas. `Line up 3 {silver grass} at the bottom.` now draws a mass with three front plumes.
+
+Saved works do not change. Drawing a saved work's DDL again still uses the definitions saved with it. Drawing again from its description uses the new ones.
 
 ## DDL export examples
 

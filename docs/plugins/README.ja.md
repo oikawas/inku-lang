@@ -15,14 +15,14 @@
 | `Water.Stream` | 水流 | stream | 情景 | 横へ流れる水の筋。ゆるいS字で画面を横切り、数は筋の本数。 | Strands of water flowing across. They cross the picture in a gentle S; the count is the strands. |
 | `Water.Ripples` | 波紋 | ripples | 情景 | 斜めから見た、水に広がる輪。数は輪の数。 | Rings spreading on water, seen at a low angle. The count is the rings. |
 | `Sky.Clouds` | 雲 | clouds, cloud | 情景 | 空に浮かぶ白い雲のかたまり。数は雲の数。 | White masses of cloud. The count is the clouds. |
-| `Sky.Haze` | 霞、霧、靄 | mist, fog | 情景 | 横にたなびく薄い霞・霧・靄。ほかの物より後に置くと、手前にかかってよく見える。数は帯の数。 | Thin bands of mist, fog or haze lying across. It shows best placed after the other shapes. |
+| `Sky.Haze` | 霞、霧、靄 | mist, fog | 情景 | 横にたなびく薄い霞・霧・靄。ほかの物より後に置くと、手前にかかってよく見える。数は帯の数。 | Thin horizontal bands of mist, fog or haze. Best placed after other shapes; the count is the bands. |
 | `Sky.Heavens` | 大空、青空、夜空 | sky, skies, heavens | 情景 | 上の端から下へ薄れる藍の空で、昼にも夜にも使える。数は摺り重ねる回数で、増やすと濃くなる。 | An indigo sky fading down from the top edge, for day or night. A higher count makes it deeper. |
-| `Sky.Rain` | 雨 | rain | 情景 | 斜めに降る細い雨。数は中くらいの雨脚の本数で、風の向きは種で替わる。 | Fine rain falling at a slant. The count is the middle strokes. |
+| `Sky.Rain` | 雨 | rain | 情景 | 斜めに降る細い雨。数は中くらいの雨脚の本数で、風の向きは種で替わる。 | Fine rain falling at a slant. The count is the mid-length streaks; the seed picks the slant. |
 | `Sky.Snow` | 雪 | snow | 情景 | 空から降る雪の粒（積もった雪ではない）。画面全体に淡い灰を敷く。数は小さい粒の数。 | Falling snowflakes, not snow on the ground. A pale gray covers the picture; the count is flakes. |
-| `Akikusa.Susuki` | すすき、ススキ、芒 | silver grass, pampas grass, susuki | 情景 | 画面の下に群れて靡くすすき。三列の丈と傾きを違え、数は手前の穂の本数。 | Silver grass massed along the bottom, bowing in the wind. The count is the front ears. |
+| `Akikusa.Susuki` | すすき、ススキ、芒 | silver grass, pampas grass, susuki | 情景 | 画面の下に群れて靡くすすき。三列の丈と傾きを違え、数は手前の穂の本数。 | Silver grass massed along the bottom, bowing in the wind. The count is the front plumes. |
 | `Akikusa.Reed` | 葦、芦、蘆 | reeds, reed | 物 | 水辺に立つ細い葦の一本で、置き場・大きさ・本数を書いて並べる。色は背景に合わせて黒か白になる。 | One slender reed standing by water; write its place, size and number. Black, or white on dark. |
 
-「空」は基本語と重なるので、`Sky.Heavens` の主の名は「大空」です。DDL は `｛水流｝。`、`｛夜空｝。` のように、名のどれかを括弧で書きます。名に名前空間を付ける旧形式は、保存済みの作品のために移行期間だけ読めます。
+「空」は基本語と重なるので、`Sky.Heavens` の主の名は「大空」です。DDL は `｛水流｝。`、`｛夜空｝。` のように、名のどれかを括弧で書きます。名に名前空間を付ける旧形式（`Water.Stream`など）は、書いても描かれません。
 
 **物と情景。** `｛葦｝`だけが物の語で、図形と同じように、置き場・大きさ・数を書いて置きます。
 
@@ -31,7 +31,7 @@
 画面の横0.5、縦0.5の位置に、幅0.16、高さ0.8の｛葦｝を1本置く。
 ```
 
-葦は色を決めていないので、線は背景から遠い黒か白になります。色の語を書いても替わりません。ほかの十一の語は情景で、画面の上の位置を定義が決めます。`5本の｛すすき｝。`のように書いた数は、中の数（手前の穂・輪・雨脚など。表の note）として受けます。書かなければ、語ごとに決めた数の中から選ばれます。
+葦は色を決めていないので、線は背景から遠い黒か白になります。色の語を書いても替わりません。ほかの十一の語は情景で、画面の上の位置・大きさ・色を定義が決めます。文に置き場・大きさ・色を書いても、そこだけが外れて同じ絵になります。数字の範囲は絵の全体をその範囲へずらすので、情景の語には書きません。`5本の｛すすき｝。`のように書いた数は、中の数（手前の穂・輪・雨脚など。表の note）として受けます。書かなければ、語ごとに決めた数の中から選ばれます。
 
 **数の範囲。** 川 1〜9、海・水面・水流・大空 1〜12、波紋・雲 1〜8、霞 1〜5、雨・雪 1〜80、すすき 1〜30。範囲の外の数を書くと、その語は描かれません。
 
@@ -39,7 +39,14 @@
 
 **歳時記 v5。** 定義の画材・おもて・揺らぎなどの語は、現行の歳時記 v5 で読めます。位置と向きの語は、本文では退役しましたが、定義の中では有効です。
 
-**図形の数。** 一つの作品の図形の指示は64までです。情景の語は、数を書かないとき、川 6・海 5・水面 4・水流 5・波紋 6〜8・雲 8・霞 4・大空 2・雨 3・雪 4・すすき 8 の指示を使います。波紋は輪一つにつき2、雲は一つにつき4、霞は帯一本につき2、大空は数と同じだけ使います。物の語の葦は、何本並べても1つと数え、中身は作品全体の雛形の節の数（一つの文で19）と線などの痕の数（1本につき9、作品全体で400まで）に入ります。詳細は [PLUGIN §3.10](../../PLUGIN.ja.md) にあります。
+**図形の数。** 一つの作品の図形の指示は64までです。情景の語は、数を書かないとき、川 6・海 5・水面 4・水流 5・波紋 6〜8・雲 8・霞 4・大空 2・雨 3・雪 4・すすき 8 の指示を使います。波紋は輪一つにつき2、雲は一つにつき4、霞は帯一本につき2、大空は数と同じだけ使います。物の語の葦は、何本並べても1つと数え、中身は作品全体の雛形の節の数（一つの文で19、作品全体で128まで）と線などの痕の数（1本につき9、作品全体で400まで）に入ります。詳細は [PLUGIN §3.10](../../PLUGIN.ja.md) にあります。
+
+**前の版（1.x）を入れている時。** 新しい zip に置き換えると、その後の新しい作品では次の二つが変わります。
+
+- 水輪・尾花・すすき原の三語が無くなり、`｛水輪｝`などを書いた文は描かれません。輪は`｛波紋｝`、群れは`｛すすき｝`、一本ずつ置く草は`｛葦｝`で描けます。
+- `｛すすき｝`は、一株ずつ置く物から、画面の下に群れる情景に変わりました。`3本の｛すすき｝を下に並べる。`は、手前の穂が3本の群れになります。
+
+保存した作品は変わりません。その指示書を描き直しても、保存した時の定義で描きます。記述から描き直すと、新しい定義で描きます。
 
 ## DDL の書き出し見本
 

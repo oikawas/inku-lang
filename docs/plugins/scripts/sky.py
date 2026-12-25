@@ -30,8 +30,8 @@ def clouds():
 
 # ---------------------------------------------------------------- Sky.Haze
 def haze():
-    """Trailing haze. Pale faces that cross the whole canvas overlap inside a band and thin out above and below; a little gray at the
-    foot is for white paper."""
+    """Trailing haze. Long pale faces overlap inside a band and thin out above and below; their round ends show here and there. A little
+    gray at the foot is for white paper."""
     i = "band_index"
     X = [-0.12, 0.14, 0.20, -0.18, 0.04]
     Y = [0.44, 0.63, 0.29, 0.77, 0.16]

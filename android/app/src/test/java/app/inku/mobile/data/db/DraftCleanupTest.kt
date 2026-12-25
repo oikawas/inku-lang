@@ -91,6 +91,16 @@ class DraftCleanupTest {
         assertEquals("[[\"deleted\"]]", h.rows("SELECT history_id FROM pipeline_history_links"))
         assertEquals("[]", h.rows("SELECT * FROM variation_authority"))
     }
+    /** A run that failed before its first instructions has no document, and stayed on the device for good. */
+    @Test fun runWithoutADocumentIsSpentAndAnUnsavedDocumentKeepsItsRun() = HostSqlite().use { h ->
+        schema(h); draft(h, "unsaved"); draft(h, "saved")
+        h.db.execSQL("INSERT INTO history_items VALUES ('work')")
+        h.db.execSQL("INSERT INTO pipeline_history_links VALUES ('o','saved','work')")
+        assertTrue(settledRunIsSpent(h.db, "o", "never-written"))
+        assertFalse(settledRunIsSpent(h.db, "o", "unsaved"))
+        assertTrue(settledRunIsSpent(h.db, "o", "saved"))
+    }
+
     @Test fun deletedAuthorityCannotBeSavedAfterEarlierCheck() = HostSqlite().use { h ->
         schema(h); draft(h); requireCommittedVariation(h.db, "o", "v", "1", "d")
         assertEquals(DraftDiscardResult.Discarded, discard(h))

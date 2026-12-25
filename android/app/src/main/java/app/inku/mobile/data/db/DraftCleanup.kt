@@ -34,6 +34,21 @@ internal fun discardDraftInTransaction(
     return DraftDiscardResult.Discarded
 }
 
+/**
+ * Whether a settled run is only a record: a saved work holds its result, or it stopped before
+ * its first instructions and so left no document. A run whose document is unsaved goes with
+ * that document ([discardDraftInTransaction]).
+ */
+internal fun settledRunIsSpent(db: SupportSQLiteDatabase, ownerId: String, variationId: String): Boolean = db.query(
+    """
+    SELECT 1 WHERE EXISTS(
+        SELECT 1 FROM pipeline_history_links l JOIN history_items h ON h.id = l.history_id
+        WHERE l.owner_id = ? AND l.variation_id = ?
+    ) OR NOT EXISTS(SELECT 1 FROM variation_authority WHERE owner_id = ? AND variation_id = ?)
+    """,
+    arrayOf<Any>(ownerId, variationId, ownerId, variationId),
+).use { it.moveToFirst() }
+
 /** Rechecked inside the history write transaction so a discarded authority cannot be linked. */
 internal fun requireCommittedVariation(db: SupportSQLiteDatabase, ownerId: String, variationId: String, revision: String, digest: String) {
     val found = db.query(

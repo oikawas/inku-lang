@@ -27,6 +27,8 @@ This file records changes chronologically. If a historical note conflicts with t
   - Works that differ only in swapped colors could show each other's thumbnail in the library.
   - Opening a work pack from outside the app could open the screens twice and hide the import window.
 
+- On Android, the record of a drawing that failed before its first instructions stayed on the device for good. The next start now removes it.
+
 - On the Android work page, long-press a thing in the picture to hold it and move it with your finger. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things. **Keep this** then saves the result as one new work in the same series, without an LLM. **Cancel** or the phone's back returns to the saved picture. The original does not change. The new work can be refined by its colors and touch only.
 
 

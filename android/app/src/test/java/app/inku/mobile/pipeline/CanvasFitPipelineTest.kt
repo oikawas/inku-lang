@@ -105,7 +105,7 @@ class CanvasFitPipelineTest {
         }
     }
 
-    @Test fun savedRowAcceptsParentModelStatusWithoutChangingTheCurrentCore() = runBlocking {
+    @Test fun aDirectDrawingOfAWorkWithoutModelsRecordsNoneEither() = runBlocking {
         val fixture = Fixture()
         fixture.saveParent()
         assertEquals(0, fixture.savedRows.last().getJSONObject("provider_usage").length())
@@ -113,9 +113,10 @@ class CanvasFitPipelineTest {
         fixture.parent = original.copy(history = original.history.copy(stage1Model = null, stage2Model = null))
         val result = fixture.pipeline.composeFromDdl(DDL, request().copy(parentHistoryId = "parent"))
         assertTrue(fixture.savedRows.last().getBoolean("parent_models_unrecorded"))
-        assertEquals("fixture:model", JSONObject(requireNotNull(result.rowFactsJson)).getString("stage1_model"))
+        assertTrue(JSONObject(requireNotNull(result.rowFactsJson)).isNull("stage1_model"))
         fixture.parent = original
-        fixture.pipeline.composeFromDdl(DDL, request().copy(parentHistoryId = "parent"))
+        val recorded = fixture.pipeline.composeFromDdl(DDL, request().copy(parentHistoryId = "parent"))
+        assertEquals("fixture:model", JSONObject(requireNotNull(recorded.rowFactsJson)).getString("stage1_model"))
         assertFalse(fixture.savedRows.last().getBoolean("parent_models_unrecorded"))
     }
 

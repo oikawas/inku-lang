@@ -63,7 +63,8 @@ struct RefinementPlaceView: View {
     var body: some View {
         RefinementDialog(model: model, title: model.display.webCopy("canvasVaryComposition", "配置を変える"), work: place.work,
             closeDisabled: place.running || model.isBusy || place.hasUnsaved, onClose: onClose, columnWidth: 388,
-            targetUnit: place.selected < place.units.count ? place.units[place.selected] : nil) {
+            targetUnit: place.selected < place.units.count ? place.units[place.selected] : nil,
+            bottomControls: AnyView(places)) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(model.display.webCopy("placeThingsHead", "動かす物")).inkuFont(12, weight: .semibold)
                 ForEach(Array(place.units.enumerated()), id: \.offset) { index, unit in
@@ -77,26 +78,13 @@ struct RefinementPlaceView: View {
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.buttonStyle(.plain).disabled(place.running || model.isBusy)
                 }
-                Text(model.display.webCopy("placePlacesHead", "置き場")).inkuFont(12, weight: .semibold)
-                HStack(alignment: .top, spacing: 8) {
-                    placePad("placePadGolden", fallback: "黄金分割の交点", slots: ["golden_ul", "golden_ur", "golden_ll", "golden_lr"])
-                    placePad("placePadThirds", fallback: "三分割の線", slots: ["third_top", "third_left", "third_right", "third_bottom"])
-                    placePad("placePadCenter", fallback: "中心", slots: ["center"])
-                }
-                Text(model.display.webCopy("placeHint", "押すと、その置き場で描いた画が右に並びます。送信はありません"))
-                    .inkuFont(11).foregroundStyle(.secondary)
-                Text(model.display.webCopy(place.freeLines ? "placeKeepsFreeLines" : "placeKeeps", "ほかの物の画・この物の形と大きさ"))
-                    .inkuFont(12).foregroundStyle(.secondary)
-                Text(model.display.webCopy("placeChanges", "この物の文の数（置き場）"))
-                    .inkuFont(12).foregroundStyle(.secondary)
-                if place.running { ProgressView(model.display.localized("候補の準備中")) }
             }
         } options: {
             RefinementOptionsGrid(model: model, options: place.candidates.map {
                 RefinementOption(id: $0.id, work: $0.work, label: $0.label, selected: $0.selected, saved: $0.savedWork != nil, observation: $0.prepared)
             }, previewID: place.previewID, maxColumns: 2, busy: place.running || model.isBusy,
                 placeholder: model.display.webCopy("placeEmpty", "置き場を押すと、候補がここに並びます。"),
-                errors: [place.error].compactMap { $0 }, status: "",
+                errors: [place.error].compactMap { $0 }, status: "", targetWork: place.work,
                 onPreview: { place.previewID = $0 }, onSelect: { id, selected in
                     if let index = place.candidates.firstIndex(where: { $0.id == id }) { place.candidates[index].selected = selected }
                 }, onDiscard: onClose, onSave: { Task {
@@ -113,6 +101,24 @@ struct RefinementPlaceView: View {
             composition = loaded; compositionLoaded = true
         }
         .interactiveDismissDisabled(place.running || place.hasUnsaved || model.isBusy)
+    }
+
+    var places: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(model.display.webCopy("placePlacesHead", "置き場")).inkuFont(12, weight: .semibold)
+            HStack(alignment: .top, spacing: 8) {
+                placePad("placePadGolden", fallback: "黄金分割の交点", slots: ["golden_ul", "golden_ur", "golden_ll", "golden_lr"])
+                placePad("placePadThirds", fallback: "三分割の線", slots: ["third_top", "third_left", "third_right", "third_bottom"])
+                placePad("placePadCenter", fallback: "中心", slots: ["center"])
+            }
+            Text(model.display.webCopy("placeHint", "押すと、その置き場で描いた画が右に並びます。送信はありません"))
+                .inkuFont(11).foregroundStyle(.secondary)
+            Text(model.display.webCopy(place.freeLines ? "placeKeepsFreeLines" : "placeKeeps", "ほかの物の画・この物の形と大きさ"))
+                .inkuFont(12).foregroundStyle(.secondary)
+            Text(model.display.webCopy("placeChanges", "この物の文の数（置き場）"))
+                .inkuFont(12).foregroundStyle(.secondary)
+            if place.running { ProgressView(model.display.localized("候補の準備中")) }
+        }
     }
 
     private func placePad(_ title: String, fallback: String, slots: [String]) -> some View {
@@ -141,7 +147,7 @@ struct RefinementPlaceView: View {
                             .opacity(["ok", "clamped"].contains(state ?? "") ? 1 : 0.3)
                             .position(x: geometry.size.width * point.x, y: geometry.size.height * point.y)
                             .accessibilityLabel(PlacePresentation.title(unit: unit, place: id, display: model.display))
-                            .inkuTooltip(PlacePresentation.title(unit: unit, place: id, display: model.display))
+                            .inkuTooltip(model.display.tooltipValue(PlacePresentation.title(unit: unit, place: id, display: model.display)))
                     }
                 }
             }.aspectRatio(1, contentMode: .fit)

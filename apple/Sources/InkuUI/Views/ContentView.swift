@@ -1,3 +1,4 @@
+import InkuCore
 import InkuPersistence
 import InkuHost
 import InkuExport
@@ -30,6 +31,7 @@ private struct ExportSession {
     var initialFormat: SavedExportFormat? = nil
     var initialSVGProfile: String? = nil
     var initialPixelHeight: Int? = nil
+    var remembers: LastExport? = nil
 }
 
 private struct WorkEditSession {
@@ -69,6 +71,13 @@ private enum WorkDialog: Identifiable {
     case export(ExportSession), edit(WorkEditSession), refinement(RefinementSession), replay(ReplaySession)
     case ddl(DdlEditingSession), newDDL(NewDdlSession), comparison(ComparisonSession), tool(RefinementSession), colophon(RefinementSession), information(RefinementSession), drawingLogs
     case scoreVariant(SavedScoreVariantSession), compositionForm(RefinementSession)
+    /// An export under way, or a colophon being written, still holds the app open.
+    var appMayEnd: Bool {
+        switch self {
+        case .export, .colophon: false
+        default: true
+        }
+    }
     var id: String {
         switch self {
         case .export(let session): session.id.uuidString
@@ -105,6 +114,7 @@ public struct ContentView: View {
     @State private var presentation = false
     @State private var presentationWork: SavedWork?
     @State private var presentationHistory = HistoryModel()
+    @State private var presentationNotice = LibraryChangeNotice()
     @State private var presentationLoadID = UUID()
     @State private var presentationWasFullScreen = false
     @State private var windowSize = CGSize.zero
@@ -144,11 +154,20 @@ public struct ContentView: View {
                 get: { workPackResult != nil }, set: { if !$0 { workPackResult = nil } })) {
                 Button(model.display.localized("閉じる")) { workPackResult = nil }
             } message: { Text(workPackResult ?? "") }
+            // Things moved, kept while the author went on, and not saved after all.
+            .noticeAlert(model.grabLost, heading: model.display.webCopy("grabLostHeading", "動かした物を残せませんでした"),
+                         waits: otherWindowInFront, display: model.display)
             .environment(\.inkuDrawingMotion, model.display.preferences.showDrawingMotion)
             .environment(ui)
             .onChange(of: onpuVisibleWorkID) { _, id in ui.followOnpu(workID: id) }
+            .onChange(of: soundExportWorkIDs) { _, ids in ui.onpuWavExport.follow(ids) }
             .onChange(of: scenePhase) { _, phase in if phase == .background { ui.cutOnpu() } }
-            .onDisappear { ui.cutOnpu() }
+            .onDisappear { ui.cutOnpu(); ui.onpuWavExport.drop() }
+    }
+
+    private var otherWindowInFront: Bool {
+        sheetDialog.wrappedValue != nil || workPack != nil || workPackResult != nil || model.newInstructionsOpen
+            || model.windowConfirmer.isAsking || model.canvasFitQuestion != nil
     }
 
     private var mainBody: some View {
@@ -190,6 +209,7 @@ public struct ContentView: View {
             }
         }
         .onChange(of: model.restorationRevision) { _, revision in
+            model.grab.end()
             ui.cutOnpu()
             libraryPreview.close()
             automation.invalidateWorkObservationsAfterRestore()
@@ -231,6 +251,7 @@ public struct ContentView: View {
                 #endif
                 // A sheet's own dialogs: the window's cannot present over it.
                 .inkuFileDialogs()
+                .inkuAppMayEnd(model, when: item.appMayEnd)
         }
         #if !os(macOS)
         .alert(model.display.localized("処理できませんでした"), isPresented: Binding(get: { model.errorText != nil }, set: { if !$0 { model.errorText = nil } })) {
@@ -274,7 +295,7 @@ public struct ContentView: View {
         }
         .environment(\.inkuWindowSize, windowSize)
         .ddlImportDropTarget(model: model,
-                             enabled: !phoneLayout && !model.isBusy && !automation.isOccupied && dialog == nil && !presentation && !ui.settingsOpen,
+                             enabled: !phoneLayout && !model.isBusy && !automation.isOccupied && !model.grab.isOpen && dialog == nil && !presentation && !ui.settingsOpen,
                              onImported: openImportedDDL)
         .environment(importer)
         .onDisappear { importer.cancel(); automation.flushDemoPreferences() }
@@ -481,7 +502,9 @@ public struct ContentView: View {
     private var importing: Bool { importer.isReading }
     private var canNavigateSections: Bool { !importing && dialog == nil && !presentation }
     private var canReadWork: Bool { !model.isBrowsingLocked && !importing && dialog == nil && !presentation }
-    private var canUseWork: Bool { !model.isBusy && !automation.isOccupied && !importing && dialog == nil && !presentation }
+    private var canUseWork: Bool { !model.isBusy && !model.newInstructionsOpen && !automation.isOccupied && !importing && dialog == nil && !presentation }
+    /// The work on the canvas can be written out also while another is drawn.
+    private var canWriteOutWork: Bool { canReadWork && model.canReadSavedWorks }
     private var workTarget: SavedWork? {
         if ui.settingsOpen { return nil }
         if ui.libraryOpen {
@@ -499,10 +522,17 @@ public struct ContentView: View {
         }
         return ui.workspaceTab == "artwork" && hasSavedWork ? workTarget?.id : nil
     }
+    /// The works an export menu on the screen can stand for: the canvas's, and in the library its preview and choice.
+    private var soundExportWorkIDs: Set<String> {
+        var ids = ui.libraryOpen ? model.library.selectedIDs : []
+        if ui.libraryOpen, let id = libraryPreview.work?.id { ids.insert(id) }
+        if let id = workspaceWork?.id { ids.insert(id) }
+        return ids
+    }
     private var canCopyImage: Bool { canUseWork && workTarget?.svg.isEmpty == false }
     private var canPresentWork: Bool { canReadWork && workTarget?.svg.isEmpty == false }
     private var canExport: Bool {
-        guard canUseWork, !ui.settingsOpen else { return false }
+        guard canUseWork || (canWriteOutWork && !ui.libraryOpen), !ui.settingsOpen else { return false }
         if ui.libraryOpen {
             return !model.library.isTrash && (!model.library.selectedIDs.isEmpty || libraryPreview.work?.trashed == false)
         }
@@ -521,6 +551,8 @@ public struct ContentView: View {
         if canExport { enabled.insert(.export) }
         if canCopyImage { enabled.insert(.copyImage) }
         if canPresentWork { enabled.insert(.presentation) }
+        // The saved picture is not what the author sees while its things are moved.
+        if model.grab.isOpen, !ui.libraryOpen { enabled.subtract([.openDDL, .export, .copyImage, .presentation]) }
         let listening = ui.onpuWorkID != nil && ui.onpuWorkID == onpuVisibleWorkID
         if !ui.onpuStopping && (listening || (canUseWork && canReadWork && onpuVisibleWorkID != nil)) {
             enabled.insert(.listen)
@@ -530,11 +562,12 @@ public struct ContentView: View {
                                   onpuPlaying: listening, perform: performCommand)
     }
     private func performCommand(_ action: InkuCommandAction) {
-        guard commandContext.isEnabled(action) else { return }
+        // A menu's key also reaches the window behind a question.
+        guard commandContext.isEnabled(action), !model.windowConfirmer.isAsking, model.grabLost.reason == nil else { return }
         switch action {
         case .newWork:
             if model.activeDrawTab == "batch_text" && automation.canResume { confirmNewBatch = true }
-            else { completeNewWork() }
+            else { Task { if await model.mayStartNew() { completeNewWork() } } }
         case .openDDL:
             showCreation(tab: nil)
             importer.read(app: model, dialogs: fileDialogs, onImported: openImportedDDL)
@@ -661,7 +694,7 @@ public struct ContentView: View {
         }
         if model.descriptionText.isEmpty, model.selectedWork == nil {
             // Web `DEFAULT_INPUT` (state.svelte.ts:72): the box starts with an example description.
-            model.descriptionText = "山の向こうに月が昇る"
+            model.placeExampleDescription("山の向こうに月が昇る")
         }
     }
     /// R6: guidance to the connection settings while the drawing model's service has no stored API key.
@@ -687,7 +720,8 @@ public struct ContentView: View {
         switch item {
         case .export(let session):
             ExportView(model: model, works: session.works, preserveOrder: session.preserveOrder, directCard: session.directCard, initialFormat: session.initialFormat,
-                       initialSVGProfile: session.initialSVGProfile, initialPixelHeight: session.initialPixelHeight, lineAnimation: session.lineAnimation)
+                       initialSVGProfile: session.initialSVGProfile, initialPixelHeight: session.initialPixelHeight, lineAnimation: session.lineAnimation,
+                       remembers: session.remembers)
                 .id(session.id)
                 .environment(model.display)
         case .edit(let session):
@@ -762,16 +796,20 @@ public struct ContentView: View {
     }
 
     private func openReplay(_ work: SavedWork) {
-        guard canUseWork, !work.trashed else { return }
+        guard canUseWork, !model.grab.isOpen, !work.trashed else { return }
         dialog = .replay(ReplaySession(work: work))
     }
 
     private func openWorkAction(_ work: SavedWork, _ action: String) {
         // The generation information opens for a work in the trash too (the author, 2026-12-09); nothing else does.
         guard !work.trashed || action == "info",
-              canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action)) else { return }
+              canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action))
+                || (canWriteOutWork && action.hasPrefix("export-") && action != "export-workpack") else { return }
+        guard !model.grab.isOpen || !SavedWorkActionState.waitsForGrab(action) else { return }
         switch action {
-        case "export-workpack": exportWorkPack([work.id])
+        case "grab": startGrab(work)
+        case "export-workpack": exportWorkPack([work.id], remembers: .workpack)
+        case "export-wav": exportWAV(work)
         case "info":
             // CanvasGenerationInfo is a drawer over the canvas; elsewhere the same view opens as a sheet.
             if !ui.libraryOpen, work.id == workspaceWork?.id { ui.generationInfoOpen.toggle() }
@@ -810,7 +848,8 @@ public struct ContentView: View {
                 let previous = model.patchReview, previousIssues = model.completionIssues
                 let previousExecution = model.completionNoticeExecutionID
                 let saved = await model.drawEditedDDL(work: work, source: source, paperID: model.canvasID,
-                    placementDraft: model.placementBox.owner == work.id ? model.placementBox.record : nil)
+                    placementDraft: model.placementBox.owner == work.id ? model.placementBox.record : nil,
+                    losing: model.lostByRun(.draw))
                 if !saved && model.shouldReturnToCreation(afterSaving: false, previousReview: previous,
                                                          previousIssues: previousIssues, previousNoticeExecutionID: previousExecution) {
                     showCompletionInCreation()
@@ -818,7 +857,7 @@ public struct ContentView: View {
             }
         // The editor opens on the box's draft; its discard returns to the work's saved instructions.
         case "ddl": dialog = .ddl(DdlEditingSession(work: work, draft: model.ddlBoxText(for: work),
-            placementRecord: model.placementBox.owner == work.id ? model.placementBox.record : nil))
+            placementRecord: model.placementBox.owner == work.id ? model.placementBox.record : nil, drafts: model.ddlDrafts))
         case "color": dialog = .comparison(ComparisonSession(work: work, kind: .catalog))
         case "color-arrangement": dialog = .scoreVariant(SavedScoreVariantSession(work: work, kind: .colorArrangement))
         case "ground": dialog = .scoreVariant(SavedScoreVariantSession(work: work, kind: .ground))
@@ -827,40 +866,58 @@ public struct ContentView: View {
         case "composition-form": dialog = .compositionForm(RefinementSession(work: work))
         case "colophon": dialog = .colophon(RefinementSession(work: work))
         case "export": dialog = .export(ExportSession(works: [work], preserveOrder: false))
-        case "export-line-animation": dialog = .export(ExportSession(works: [work], preserveOrder: false, lineAnimation: true))
+        case "export-line-animation": dialog = .export(ExportSession(works: [work], preserveOrder: false, lineAnimation: true, remembers: .animation))
         case let requested where requested.hasPrefix("export-svg:"):
             let profile = String(requested.dropFirst("export-svg:".count))
             guard ["display", "editable", "compat", "live"].contains(profile) else { return }
-            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: .svg, initialSVGProfile: profile))
+            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: .svg, initialSVGProfile: profile,
+                                           remembers: LastExport(action: requested)))
         case let requested where requested.hasPrefix("export-png:"):
-            guard let height = Int(requested.dropFirst("export-png:".count)), (64...12000).contains(height) else { return }
-            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: .png, initialPixelHeight: height))
+            guard let height = LastExport.pngHeight(requested) else { return }
+            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: .png, initialPixelHeight: height,
+                                           remembers: LastExport(action: requested)))
         case let requested where requested.hasPrefix("export-format:"):
             guard let format = SavedExportFormat(rawValue: String(requested.dropFirst("export-format:".count))) else { return }
-            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: format))
+            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: format,
+                                           remembers: LastExport(action: requested)))
         case "refine-menu":
-            batchWorkspace.showHistory()
             Task {
-                await model.selectWork(work)
-                guard model.selectedWorkID == work.id, !model.isBrowsingLocked else { return }
-                showCreation(tab: "artwork")
-                ui.refinementMenuWorkID = work.id
+                await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) {
+                    guard !model.isBrowsingLocked else { return }
+                    showCreation(tab: "artwork")
+                    // The moving is over, also of this work; while a new work is on its way to the canvas, the menu waits.
+                    if !model.grab.isOpen { ui.refinementMenuWorkID = work.id }
+                }
             }
         case "layout": openRefinement(work)
         case "description": openWorkEdit(work, .description)
         case "sketch": openWorkEdit(work, .sketch)
         case "create":
-            batchWorkspace.showHistory()
-            Task { await model.selectWork(work); showCreation(tab: "artwork") }
-        case "lineage":
-            batchWorkspace.showHistory()
             Task {
-                await model.selectWork(work)
-                await model.library.loadLineage(work: work)
-                showCreation(tab: "lineage")
+                await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) { showCreation(tab: "artwork") }
+            }
+        case "lineage":
+            Task {
+                await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) {
+                    await model.library.loadLineage(work: work)
+                    showCreation(tab: "lineage")
+                }
             }
         default: break
         }
+    }
+
+    /// Things of the work can be moved on the canvas from here on; a work from a lineage card comes to the canvas first.
+    private func startGrab(_ work: SavedWork) {
+        guard model.grabBlock(for: work, locked: automation.isOccupied, threeDimensional: ui.showsThreeDimensions) == nil else { return }
+        func begin() {
+            ui.refinementMenuWorkID = nil
+            showCreation(tab: "artwork")
+            model.grab.follow(workID: work.id)
+            model.grab.begin(workID: work.id)
+        }
+        if work.id == workspaceWork?.id { return begin() }
+        Task { await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) { begin() } }
     }
 
     private func openLineageExport(_ request: LineageExportRequest) {
@@ -1002,7 +1059,7 @@ public struct ContentView: View {
             }.padding()
     }
 
-    private func exportWorkPack(_ ids: [String]) {
+    private func exportWorkPack(_ ids: [String], remembers: LastExport? = nil) {
         guard !ids.isEmpty, !model.isBusy, !automation.isOccupied else { return }
         Task {
             do {
@@ -1029,9 +1086,41 @@ public struct ContentView: View {
                 let host = "apple-ios"
                 #endif
                 try await database.exportWorkPack(ids: ids, to: url, host: host, appVersion: version, build: build)
-                _ = await NativeFilePanels.handOff([url], dialogs: fileDialogs, share: true)
+                if await NativeFilePanels.handOff([url], dialogs: fileDialogs, share: true) != nil { remembers?.remember() }
             } catch { model.errorText = model.failureMessage(error) }
         }
+    }
+
+    private func exportWAV(_ work: SavedWork) {
+        guard canUseWork || canWriteOutWork, !work.trashed else { return }
+        let started = ui.onpuWavExport.start(
+            workID: work.id,
+            prepare: { try await model.savedOnpu(workID: work.id) },
+            destination: {
+                NativeFilePanels.exportFile(title: model.display.webCopy("onpuExportWav", "音譜（ループする WAV）"), type: .wav,
+                                            name: savedWorkFilename(work, extension: "wav"))
+            },
+            save: { wav, url in
+                try await Task.detached(priority: .userInitiated) {
+                    try InkuSecurityScope.access(url) { try wav.write(to: url, options: .atomic) }
+                }.value
+                return await NativeFilePanels.handOff([url], dialogs: fileDialogs, share: true) != nil
+            },
+            finish: { outcome in
+                switch outcome {
+                case .saved:
+                    LastExport.wav.remember()
+                    model.reportExportStatus("1ファイルを書き出しました。")
+                case .declined: model.reportExportStatus("保存を取り消しました。")
+                case .dropped: model.reportExportStatus("書き出しを中止しました。")
+                case .failed(let error):
+                    model.reportExportStatus("")
+                    // The composer's and the synth's codes say nothing to the author; a disk's own words do.
+                    model.errorText = error is HostError || error is OnpuSynth.Refusal
+                        ? model.display.localized("この作品からは音譜を作れません。") : model.failureMessage(error)
+                }
+            })
+        if started { model.reportExportStatus(model.display.webCopy("onpuPreparing", "音譜を用意しています…")) }
     }
 
     /// Every work outside the trash (the iPhone's settings).
@@ -1044,7 +1133,16 @@ public struct ContentView: View {
 
     private func openSelectionExport(_ ids: [String], action: String) {
         guard !ids.isEmpty, !model.isBrowsingLocked else { return }
-        if action == "export-workpack" { exportWorkPack(ids); return }
+        let remembers = ids.count == 1 ? LastExport(action: action) : nil
+        if action == "export-workpack" { exportWorkPack(ids, remembers: remembers); return }
+        if action == "export-wav" {
+            guard ids.count == 1 else { return }
+            Task {
+                do { exportWAV(try await model.library.fullWork(id: ids[0])) }
+                catch { model.errorText = error.localizedDescription }
+            }
+            return
+        }
         let format: SavedExportFormat?
         var profile: String?
         var height: Int?
@@ -1053,7 +1151,7 @@ public struct ContentView: View {
             guard ["display", "editable", "compat", "live"].contains(requested) else { return }
             format = .svg; profile = requested
         } else if ids.count == 1, action.hasPrefix("export-png:") {
-            guard let requested = Int(action.dropFirst("export-png:".count)), (64...12000).contains(requested) else { return }
+            guard let requested = LastExport.pngHeight(action) else { return }
             format = .png; height = requested
         } else if ids.count == 1, action == "export-line-animation" {
             format = nil
@@ -1073,7 +1171,7 @@ public struct ContentView: View {
                 }
                 guard !Task.isCancelled, !model.isBrowsingLocked else { return }
                 dialog = .export(ExportSession(works: works, preserveOrder: false, lineAnimation: action == "export-line-animation", initialFormat: format,
-                                               initialSVGProfile: profile, initialPixelHeight: height))
+                                               initialSVGProfile: profile, initialPixelHeight: height, remembers: remembers))
             } catch { model.errorText = error.localizedDescription }
         }
     }
@@ -1124,6 +1222,7 @@ public struct ContentView: View {
             .buttonStyle(InkuGhostButtonStyle())
             .padding(.horizontal, 16).padding(.bottom, 10)
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(.background)
+            .libraryChangeNotice(presentationNotice, display: model.display)
     }
     private func preparePresentation(work target: SavedWork? = nil) async {
         guard canReadWork, !ui.settingsOpen, let work = target ?? workTarget, !work.svg.isEmpty else { return }
@@ -1142,7 +1241,7 @@ public struct ContentView: View {
         work.starred = model.library.works.first { $0.id == work.id }?.starred ?? work.starred
         let target = work
         Task {
-            await model.library.toggleStar(target)
+            await presentationNotice.change(model.library) { await $0.toggleStar(target) }
             if let saved = try? await model.auxiliaryDatabase().work(id: target.id), presentationWork?.id == target.id {
                 presentationWork?.starred = saved.starred
             }

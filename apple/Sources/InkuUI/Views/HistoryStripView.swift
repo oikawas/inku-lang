@@ -16,6 +16,7 @@ import SwiftUI
     /// The library's work menu on a long press (iPad). The strip has no menu without it, as on the Web and the Mac.
     var workMenu: HistoryStripWorkMenu? = nil
     @State private var deletion: LibraryDeletion?
+    @State private var notice = LibraryChangeNotice()
     @State private var measuredWindowWidth: CGFloat = 0
     @State private var providers: [ProviderSettings] = []
     @FocusState private var focusedWorkID: String?
@@ -77,20 +78,22 @@ import SwiftUI
         .task(id: library.filter) { await history.locate(app: model, workID: selectionID) }
         .task(id: model.providerSettingsRevision) { providers = await model.hostSettings().providers }
         .onChange(of: library.total, initial: true) { _, total in if total > 0, !heldWorks { heldWorks = true } }
-        .libraryDeletionAlert($deletion, model: model, writingDisabled: workMenu?.writingDisabled ?? true)
+        .libraryDeletionAlert($deletion, model: model, writingDisabled: workMenu?.writingDisabled ?? true, after: { _ in await model.displayedWorkLeft(next: library.works) })
+        .libraryChangeNotice(notice, display: display)
     }
 
     // MARK: Head (Web .history-head)
 
     private var head: some View {
-        // Web wraps the head under 920px; the native strip wraps whenever the row does not fit.
+        // Web tightens the head under 1340px and wraps it under 920px; the native strip does each when the row does not fit.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { headLeft; Spacer(minLength: 8); headActions }
-            VStack(alignment: .leading, spacing: 7) { headLeft; HStack { Spacer(minLength: 0); headActions } }
+            HStack(spacing: 8) { headLeft(tight: false); Spacer(minLength: 8); headActions(tight: false) }
+            HStack(spacing: 8) { headLeft(tight: true); Spacer(minLength: 8); headActions(tight: true) }
+            VStack(alignment: .leading, spacing: 7) { headLeft(tight: true); HStack { Spacer(minLength: 0); headActions(tight: false) } }
         }
     }
 
-    private var headLeft: some View {
+    private func headLeft(tight: Bool) -> some View {
         HStack(spacing: 6) {
             // HistoryStrip.svelte:235: btn-history before the words, 5 apart; "▸" stays a character as on the Web.
             Button { openLibrary() } label: {
@@ -99,16 +102,24 @@ import SwiftUI
                     Text(display.webCopy("historyTitle", fallback: "履歴"))
                         + Text(" (\(library.total))").fontWeight(.regular).foregroundStyle(.tertiary)
                         + Text(" ▸")
+                    // Folded, the strip shows none of its filters, so the button says they are on.
+                    if collapsed, history.filtered {
+                        Text(display.webCopy("historyFiltering", fallback: "絞り込み中")).inkuFont(11).foregroundStyle(.white)
+                            .padding(.horizontal, 7).background(Color.accentColor, in: Capsule())
+                    }
                 }
             }
             .buttonStyle(HistoryTitleButtonStyle())
             .disabled(locked)
             .inkuTooltip(tip("ライブラリを開き、検索や複数選択を使えます。"))
+            if collapsed, history.filtered { clearButton }
             if !collapsed {
-                filters.padding(.leading, 12)
+                filters(tight: tight).padding(.leading, tight ? 4 : 12)
                 // Web c265e28bb: the work search sits right of the filters (it was right of the canvas's lineage tab).
                 CanvasWorkSearchView(library: library, display: display)
-                    .frame(minWidth: 100, idealWidth: 180, maxWidth: 286).padding(.horizontal, 8)
+                    .frame(minWidth: 100, idealWidth: tight ? 120 : 180, maxWidth: 286).padding(.horizontal, tight ? 2 : 8)
+                // Always holds its place, so turning a condition on moves nothing.
+                clearButton.libraryPlaceholder(!history.filtered)
             }
             if locked {
                 HStack(spacing: 6) {
@@ -124,9 +135,15 @@ import SwiftUI
         }
     }
 
-    private var headActions: some View {
+    private var clearButton: some View {
+        Button(display.webCopy("historyClearConditions", fallback: "条件を解除")) { library.clearConditions() }
+            .buttonStyle(LibraryGhostButtonStyle())
+            .disabled(locked)
+    }
+
+    private func headActions(tight: Bool) -> some View {
         HStack(spacing: 8) {
-            if !collapsed { pageNavigation }
+            if !collapsed { pageNavigation(tight: tight) }
             // Web Build 1593 `.history-collapse-btn`: the icon alone in a 28 x 24 face with no side padding.
             Button { display.preferences.historyStripCollapsed = !collapsed } label: { InkuIcon(name: collapsed ? .historyExpand : .historyCollapse) }
                 .buttonStyle(LibraryGhostButtonStyle(minWidth: 28, minHeight: 24, horizontalPadding: 0))
@@ -139,27 +156,29 @@ import SwiftUI
         ModelNaming(providers: providers, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language)
     }
 
-    private var filters: some View {
+    private func filters(tight: Bool) -> some View {
         HStack(spacing: 4) {
-            Text(display.webCopy("historyFilterLabel", fallback: "絞り込み")).inkuFont(12).foregroundStyle(.tertiary).fixedSize()
+            if !tight {
+                Text(display.webCopy("historyFilterLabel", fallback: "絞り込み")).inkuFont(12).foregroundStyle(.tertiary).fixedSize()
+            }
             filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
                          isOn: Binding(get: { library.starredOnly }, set: { library.starredOnly = $0 }),
-                         tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
-            filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
+                         tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"), tight: tight)
+            filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnFlag,
                          isOn: Binding(get: { library.revisionOnly }, set: { library.revisionOnly = $0 }),
-                         tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
-            LibraryModelFilterMenu(library: library, display: display, displayName: modelNaming.displayName)
+                         tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"), tight: tight)
+            LibraryModelFilterMenu(library: library, display: display, displayName: modelNaming.displayName, maxWidth: tight ? 136 : 240)
                 .inkuTooltip(display.tooltip("選んだモデルを使った作品だけを表示します。", serverKey: "tooltipHistoryModelFilter"), placement: .bottom, wide: true)
         }
         .disabled(locked)
     }
 
-    private func filterButton(_ title: String, icon: InkuIconName, isOn: Binding<Bool>, tooltip: String) -> some View {
-        LibraryFilterButton(title: title, icon: icon, isOn: isOn, minWidth: 76, minHeight: 28)
+    private func filterButton(_ title: String, icon: InkuIconName, isOn: Binding<Bool>, tooltip: String, tight: Bool) -> some View {
+        LibraryFilterButton(title: title, icon: icon, isOn: isOn, minWidth: tight ? nil : 76, minHeight: 28, horizontalPadding: tight ? 7 : 10)
             .inkuTooltip(tooltip)
     }
 
-    private var pageNavigation: some View {
+    private func pageNavigation(tight: Bool) -> some View {
         HStack(spacing: 6) {
             Button(display.webCopy("historyLatest", fallback: "最新")) { Task { await library.setPage(0) } }
                 .buttonStyle(LibraryGhostButtonStyle(minWidth: 54))
@@ -170,7 +189,7 @@ import SwiftUI
             Button { Task { await library.setPage(library.page - 1) } } label: {
                 HStack(spacing: 5) { InkuIcon(name: .navArrowLeft); Text(display.label("新しい\(library.pageSize)件", "newer \(library.pageSize)")) }
             }
-                .buttonStyle(LibraryGhostButtonStyle(minWidth: 92))
+                .buttonStyle(LibraryGhostButtonStyle(minWidth: tight ? nil : 92))
                 .disabled(locked || library.page == 0)
                 .inkuTooltip(display.tooltip("前のページ", serverKey: "tooltipHistoryNewerPage"))
             // Web Build 1272 (60dfcf2db): the page is the Library's field. It moves as the arrows here do, and takes
@@ -182,7 +201,7 @@ import SwiftUI
             Button { Task { await library.setPage(library.page + 1) } } label: {
                 HStack(spacing: 5) { Text(display.label("古い\(library.pageSize)件", "older \(library.pageSize)")); InkuIcon(name: .navArrowRight) }
             }
-                .buttonStyle(LibraryGhostButtonStyle(minWidth: 92))
+                .buttonStyle(LibraryGhostButtonStyle(minWidth: tight ? nil : 92))
                 .disabled(locked || library.page + 1 >= library.pageCount)
                 .inkuTooltip(display.tooltip("次のページ", serverKey: "tooltipHistoryOlderPage"))
             Button(display.webCopy("historyOldest", fallback: "最古")) { Task { await library.setPage(library.pageCount - 1) } }
@@ -201,7 +220,8 @@ import SwiftUI
         // The count follows the window width (Web); a narrower strip clips the last tiles instead of widening the window.
         return ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 7) {
+                // Not lazy: a lazy row takes its height from the first tile, and cuts a later one whose model has two lines.
+                HStack(alignment: .top, spacing: 7) {
                     ForEach(library.works, id: \.id) { work in tile(work).id(work.id) }
                     if let placeholder { emptyTile(placeholder, height: max(58, kept)) }
                 }
@@ -244,9 +264,8 @@ import SwiftUI
                 ArtworkThumbnail(work: work, thumbnails: model.thumbnails)
                     .frame(width: 82, height: 58)
                     .overlay(alignment: .topLeading) {
-                        // HistoryStrip.svelte:264-266: a work held by its edited DDL carries a lock, a mark rather than a control.
-                        if model.workActionState(for: work) == .lockedDescription {
-                            let mark = display.webCopy("descriptionLockedMark", fallback: "ロック")
+                        // HistoryStrip.svelte:367: a work whose description is held carries a lock, a mark rather than a control.
+                        if let mark = model.stripHeldWords(for: work)?.badge {
                             Image(systemName: "lock.fill").font(.system(size: 8 * display.preferences.textScale))
                                 .foregroundStyle(.secondary)
                                 .padding(2)
@@ -275,8 +294,8 @@ import SwiftUI
                                 .tracking(line.model ? -0.2 : 0)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(line.model ? nil : 1)
-                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(minHeight: 13 * display.preferences.textScale, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                                 // HistoryStrip.svelte:282: each field names itself in full.
                                 .inkuTooltip(display.tooltipValue(line.full))
                         }
@@ -302,7 +321,8 @@ import SwiftUI
                 LibraryWorkMenu(model: model, work: work, writingDisabled: workMenu.writingDisabled, actions: menuActions(workMenu))
             }
         }
-        .inkuTooltip(display.tooltipValue(detailsTip(work)))
+        // Web: the strip has no other place that says which work this is, so hiding the tooltips keeps this one.
+        .inkuTooltip(detailsTip(work))
         .accessibilityLabel(display.localizedFormat("作品を開く: %@", title(work)))
     }
 
@@ -312,9 +332,7 @@ import SwiftUI
             do {
                 let full = try await library.fullWork(id: work.id)
                 guard !locked, !Task.isCancelled else { return }
-                onSelectWork(full)
-                await model.selectWork(full)
-                then?(full)
+                await model.openWorkForAuthor(full, leaving: { onSelectWork(full) }, then: { then?(full) })
             } catch { model.errorText = error.localizedDescription }
         }
     }
@@ -340,6 +358,7 @@ import SwiftUI
     private func moveFocus(from id: String, delta: Int) -> KeyPress.Result {
         guard !locked else { return .handled }
         guard focusedWorkID == id else { return .ignored }
+        let page = library.page
         Task {
             let next: SavedWork?
             if let index = library.works.firstIndex(where: { $0.id == id }),
@@ -349,10 +368,14 @@ import SwiftUI
                 next = await history.navigate(app: model, fromWorkID: id, delta: delta, selectWork: false)
             }
             guard let next, !locked else { return }
-            onSelectWork(next)
-            await model.selectWork(next)
-            guard !locked else { return }
-            focusedWorkID = next.id
+            if await !model.openWorkForAuthor(next, leaving: { onSelectWork(next) }, then: {
+                if !locked { focusedWorkID = next.id }
+            }) {
+                // The strip goes back to the page it was on, and the arrow keys to the picture they were pressed on.
+                await history.locate(app: model, workID: selectionID)
+                if library.page != page { await library.setPage(page) }
+                if !locked { focusedWorkID = id }
+            }
         }
         return .handled
     }
@@ -360,7 +383,7 @@ import SwiftUI
     /// Web `.thumb-star`: an 18px plate on the picture that stars or unstars the work.
     private func starButton(_ work: SavedWork) -> some View {
         Button {
-            Task { await model.library.toggleStar(work); await library.refresh() }
+            Task { await notice.change(model.library) { await $0.toggleStar(work) }; await library.refresh() }
         } label: {
             // HistoryStrip.svelte:340: btn-star, or btn-star-filled when starred, on the 18pt plate.
             InkuIcon(name: work.starred ? .btnStarFilled : .btnStar)
@@ -440,10 +463,11 @@ import SwiftUI
                 display.webCopy("historyModelCompletion", fallback: "補完のモデル") + ": " + (SavedWorkFacts.recordedModel(work.stage2Model).map(naming.displayName) ?? unrecorded),
                 display.webCopy("historyTooltipSavedAt", fallback: "保存時間") + ": " + saved,
                 display.webCopy("historyStripFieldGeneration", fallback: "世代") + ": " + generationLabel(work),
+                model.stripHeldWords(for: work).map { display.webCopy("inputSectionLabel", fallback: "記述") + ": " + $0.mark },
                 display.webCopy("historyTooltipColorCatalog", fallback: "色カタログ") + ": " + (ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName) ?? unrecorded),
-                "Render: " + (work.renderEngineVersion ?? display.webCopy("historyVersionNotRecorded", fallback: "記録なし")),
+                display.webCopy("historyPreviewRenderVersion", fallback: "描画版") + ": " + (work.renderEngineVersion ?? display.webCopy("historyVersionNotRecorded", fallback: "記録なし")),
                 display.localized("SVG容量") + ": " + ByteCountFormatter.string(fromByteCount: library.svgSizes[work.id] ?? SavedWorkFacts.svgBytes(work), countStyle: .file)]
-            .joined(separator: "\n")
+            .compactMap { $0 }.joined(separator: "\n")
     }
 
     private struct GenerationRequest: Equatable {

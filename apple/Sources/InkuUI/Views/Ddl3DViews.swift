@@ -10,13 +10,16 @@ extension Ddl3DInstallation {
 struct Ddl3DModeButton: View {
     let display: DisplaySettings
     @Binding var threeDimensional: Bool
+    /// Things of the picture are moved: the button waits, and says so.
+    var waitsForGrab = false
 
     var body: some View {
         Button { threeDimensional.toggle() } label: { Text(threeDimensional ? "2D" : "3D") }
             .buttonStyle(Ddl3DModeButtonStyle(active: threeDimensional))
             .accessibilityLabel(display.webCopy("ddl3dMode", "2D / 3D表示"))
             .accessibilityAddTraits(threeDimensional ? .isSelected : [])
-            .inkuTooltip(threeDimensional ? display.tooltip("2Dに戻る", serverKey: "ddl3dReturn") : display.tooltip("3D表示（実験）", serverKey: "ddl3dTitle"))
+            .disabled(waitsForGrab)
+            .inkuTooltip(waitsForGrab ? display.tooltipValue(display.webCopy("grabBlocksUse", "")) : threeDimensional ? display.tooltip("2Dに戻る", serverKey: "ddl3dReturn") : display.tooltip("3D表示（実験）", serverKey: "ddl3dTitle"))
     }
 }
 

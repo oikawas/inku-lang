@@ -42,6 +42,52 @@ import InkuPersistence
         XCTAssertEqual(calls, 0)
     }
 
+    private static let paletteSource = """
+    画面比1:1。
+    カンバス。
+    背景を白で埋める。
+    青のガッシュの線を3個引く。
+    直径0.36の赤の円を1個置く。
+    """
+
+    /// Web `passPage`: a page with one failed option is drawn again, and only a page shown whole is passed.
+    func testColorPageWithAFailedOptionIsDrawnAgain() async throws {
+        let (app, _, _, parent) = try await work(Self.paletteSource)
+        let change = SavedScoreVariantModel(work: parent, kind: .colorArrangement)
+        await change.generate(app: app) { plan, token in
+            if plan.index == 3 { throw HostError("comparison_candidate_requires_edit") }
+            return try await app.prepareSavedScoreVariant(plan, token: token)
+        }
+        XCTAssertEqual(change.candidates.count, 7)
+        XCTAssertEqual(change.failures.count, 1)
+        XCTAssertEqual(indices(change).first, "0")
+        await change.generate(app: app)
+        XCTAssertEqual(indices(change), (0..<8).map(String.init))
+        await change.generate(app: app)
+        XCTAssertEqual(indices(change), (8..<16).map(String.init))
+        change.discardCandidates()
+    }
+
+    func testStoppedColorPageIsDrawnAgain() async throws {
+        let (app, _, _, parent) = try await work(Self.paletteSource)
+        let change = SavedScoreVariantModel(work: parent, kind: .colorArrangement)
+        var stop: Task<Void, Never>?
+        await change.generate(app: app) { plan, token in
+            if plan.index == 3 { stop = Task { await change.stop(app: app) } }
+            // The stop cancels this wait.
+            if stop != nil { try await Task.sleep(for: .seconds(30)) }
+            return try await app.prepareSavedScoreVariant(plan, token: token)
+        }
+        await stop?.value
+        XCTAssertTrue(change.candidates.isEmpty)
+        XCTAssertFalse(change.exhausted)
+        await change.generate(app: app)
+        XCTAssertEqual(indices(change), (0..<8).map(String.init), change.errorText ?? change.failures.joined())
+        change.discardCandidates()
+    }
+
+    private func indices(_ change: SavedScoreVariantModel) -> [String] { change.candidates.compactMap { $0.plan.index?.rawValue } }
+
     private func place(_ app: AppModel, _ work: SavedWork) async throws -> SavedWork {
         let request = try await app.makeCompositionPlaceRequest(work: work, chunk: "月", at: "golden_ur")
         return try await save(app) { try await app.generateCandidate(request: request, token: $0) }

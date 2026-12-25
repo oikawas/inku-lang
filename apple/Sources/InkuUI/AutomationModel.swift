@@ -353,6 +353,17 @@ public final class AutomationModel {
     @ObservationIgnored private var demoPreferencesTask: Task<Void, Never>?
     @ObservationIgnored private var demoSaveOperation: Task<SavedWork?, Never>?
     @ObservationIgnored private var batchObservationToken = UUID()
+    /// The batch text the app last put in the box: a resumed batch's, or one picked from the past ones.
+    private var settledBatchText = ""
+
+    /// The box's text, unsaved while it is neither among the past batches nor the text of a run that can go on
+    /// (Web `unsavedInput`).
+    var batchWriting: WritingBox {
+        func comparable(_ text: String) -> String { WritingBox.trimmed(text).replacingOccurrences(of: "\r\n", with: "\n") }
+        let text = comparable(batchText)
+        let kept = (batchPromptHistory + [journal?.originalText].compactMap { $0 }).contains { comparable($0) == text }
+        return WritingBox(text: text, settled: kept ? text : comparable(settledBatchText), drawing: (running || preparing) && mode == "batch")
+    }
 
     public init() {}
     public var isOccupied: Bool { running || preparing || imageFolderBatch.running }
@@ -370,7 +381,7 @@ public final class AutomationModel {
         do {
             try await store?.clear()
             rows = []; journal = nil; batchConditions = nil; observedRowID = nil; observedWork = nil
-            batchText = ""; app.newWork(resetTab: "batch_text")
+            batchText = ""; settledBatchText = ""; app.newWork(resetTab: "batch_text")
             return true
         } catch { errorText = error.localizedDescription; return false }
     }
@@ -397,6 +408,9 @@ public final class AutomationModel {
     }
 
     public func connect(app: AppModel) async {
+        app.writingSources[.batch] = { [weak self] in self?.batchWriting }
+        app.ending.demoRunning = { [weak self] in self.map { $0.running && $0.mode == "demo" } ?? false }
+        app.writingSources[.folder] = { [weak self] in self?.imageFolderBatch.writing }
         guard store == nil, let directory = app.localDataDirectory() else { return }
         let preferencesURL = directory.appendingPathComponent("demo-settings.json")
         do {
@@ -442,7 +456,7 @@ public final class AutomationModel {
 
     public func restoreBatchInput(_ text: String) {
         guard !isOccupied else { return }
-        batchText = BatchInputLines.normalizedText(text)
+        batchText = BatchInputLines.normalizedText(text); settledBatchText = batchText
     }
 
     /// The external batch journal stays authoritative; only in-memory artwork observations expire.
@@ -572,6 +586,7 @@ public final class AutomationModel {
             for row in rows where row.line > 0 { originalLines[row.line - 1] = row.input }
             batchText = originalLines.joined(separator: "\n")
         }
+        settledBatchText = batchText
         for index in rows.indices where rows[index].state == .failed { rows[index].state = .waiting }
         journal?.round = 0
         do { try await saveJournal() } catch { errorText = error.localizedDescription; return }
@@ -587,7 +602,7 @@ public final class AutomationModel {
         preparing = true
         batchObservationToken = UUID()
         defer { preparing = false }
-        if let originalText = journal?.originalText { batchText = BatchInputLines.normalizedText(originalText) }
+        if let originalText = journal?.originalText { batchText = BatchInputLines.normalizedText(originalText); settledBatchText = batchText }
         let failed = Set(rows.filter { $0.state == .failed }.map(\.id))
         for index in rows.indices where failed.contains(rows[index].id) { rows[index].state = .waiting }
         journal?.round = 0
@@ -598,6 +613,7 @@ public final class AutomationModel {
 
     private func runBatch(app: AppModel, only scope: Set<String>? = nil, startedAt: Date = Date()) async {
         guard let initial = journal else { return }
+        app.giveUpInstructions()
         let runToken = UUID()
         token = runToken; running = true; stopping = false; mode = "batch"; errorText = nil; app.runStops.track(self)
         batchStartedAt = startedAt; batchRowStartedAt = nil
@@ -724,7 +740,7 @@ public final class AutomationModel {
                         request.saveHistory = saveWorks
                         self.status = "デモの作品を生成中"
                         self.demoDrawing = true
-                        let drawing = await app.runAutomation(request: request, locksBrowsing: true)
+                        let drawing = await app.runAutomation(request: request, locksBrowsing: true, writing: .demo)
                         self.demoDrawing = false
                         guard let work = drawing else {
                             try Task.checkCancellation(); throw HostError(app.errorText ?? "demo_generation_failed")

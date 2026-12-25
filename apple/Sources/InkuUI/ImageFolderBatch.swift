@@ -36,6 +36,11 @@ private struct ImageFolderJournal: Codable, Sendable {
     private(set) var error: String?
     private var stopRequested = false
     var hasJournal: Bool { journal != nil }
+    /// The chosen folder while pictures of it are left to draw.
+    var writing: WritingBox? {
+        guard let journal, journal.rows.contains(where: { $0.state != "succeeded" }) else { return nil }
+        return WritingBox(text: folder.isEmpty ? "/" : folder, drawing: running)
+    }
 
     /// The chosen folder, opened from its choice until another choice or a new work (iOS plan §3 #5): the run reads
     /// its images one by one, long after the dialog. Reopening a stopped run chooses the folder again, as before.
@@ -131,6 +136,7 @@ private struct ImageFolderJournal: Codable, Sendable {
             }
         }
         journal = current
+        app.giveUpInstructions()
         let options = app.drawSelections["batch_image"]
         running = true; stopRequested = false; error = nil; app.runStops.track(self)
         // image-folder.svelte.ts:165-175: the plan is every picture, the round the ones left to draw.

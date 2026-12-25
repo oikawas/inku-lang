@@ -14,7 +14,10 @@ struct RefinementDialog<Controls: View, Options: View>: View {
     var targetModelName: String? = nil
     var columnWidth: CGFloat = 280
     var targetUnit: ExactJSON? = nil
+    /// Above everything and outside what slides: the model comparison's draw and stop buttons (Web `.compare-top`).
+    var pinnedControls: AnyView? = nil
     var topControls: AnyView? = nil
+    /// What draws the options and stops it. Outside the part of the column that slides (Web `.refine-paint-actions`).
     var bottomControls: AnyView? = nil
     var revealOptions = 0
     @ViewBuilder let controls: () -> Controls
@@ -27,11 +30,16 @@ struct RefinementDialog<Controls: View, Options: View>: View {
             HStack {
                 Text(model.display.localized(title)).inkuFont(16, weight: .semibold)
                 Spacer()
-                Button(action: onClose) { InkuIcon(name: .btnClose).frame(minWidth: 26, minHeight: 26).inkuPhoneTarget() }
-                    .buttonStyle(.bordered).accessibilityLabel(model.display.localized("閉じる"))
+                InkuCloseButton(label: model.display.localized("閉じる"), action: onClose)
                     .disabled(closeDisabled).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 16).inkuPhoneMinimumHeight(48)
             Divider()
+            if let pinnedControls { pinnedControls.padding(.horizontal, 16).padding(.top, 12) }
+            if !phone, topControls == nil {
+                GeometryReader { geometry in
+                    columns(targetHeight: columnWidth == 280 ? geometry.size.height * 0.4 : targetUnit == nil ? 150 : nil)
+                }.padding(16)
+            } else {
             ScrollViewReader { reader in
               GeometryReader { geometry in
                 ScrollView {
@@ -57,16 +65,8 @@ struct RefinementDialog<Controls: View, Options: View>: View {
                                 options().frame(maxWidth: .infinity).id("refinement-options")
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         } else {
-                            HStack(alignment: .top, spacing: 14) {
-                                ScrollView {
-                                        VStack(alignment: .leading, spacing: 12) {
-                                            RefinementTargetCard(model: model, work: work, title: targetTitle, modelName: targetModelName, unit: targetUnit, wide: columnWidth == 388)
-                                            controls()
-                                            if let bottomControls { bottomControls }
-                                        }.frame(maxWidth: .infinity, alignment: .leading)
-                                }.frame(width: columnWidth)
-                                options().frame(maxWidth: .infinity, maxHeight: .infinity)
-                            }.frame(height: max(360, geometry.size.height - 32 - (topControls == nil ? 0 : topControlsHeight + 12)))
+                            columns(targetHeight: nil)
+                                .frame(height: max(360, geometry.size.height - 32 - (topControls == nil ? 0 : topControlsHeight + 12)))
                         }
                     }.padding(16)
                 }
@@ -76,8 +76,63 @@ struct RefinementDialog<Controls: View, Options: View>: View {
                 }
               }
             }
+            }
         }.background(InkuColor.panel)
         .inkuDialogFrame(minWidth: 700, idealWidth: 1200, minHeight: 520, idealHeight: 780)
+    }
+
+    private func columns(targetHeight: CGFloat?) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            RefinementColumnLayout {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        RefinementTargetCard(model: model, work: work, title: targetTitle, modelName: targetModelName, unit: targetUnit,
+                                             wide: columnWidth == 388, artworkHeight: targetHeight)
+                        controls()
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if let bottomControls {
+                    ScrollView { bottomControls.frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
+                }
+            }.frame(width: columnWidth)
+            options().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// The target's column: the choices take what is left and slide; what draws keeps its whole height below them. Only in
+/// a box too low for both (an iPad's keyboard) does the second slide too, leaving the first a strip.
+struct RefinementColumnLayout: Layout {
+    static let spacing: CGFloat = 12
+    static let leastChoices: CGFloat = 96
+
+    static func heights(choices: CGFloat, drawing: CGFloat?, available: CGFloat) -> (choices: CGFloat, drawing: CGFloat) {
+        guard let drawing else { return (min(choices, available), 0) }
+        let kept = min(drawing, max(0, available - spacing - min(choices, leastChoices)))
+        return (min(choices, max(0, available - spacing - kept)), kept)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+        let height = ideal.map(\.height).reduce(0, +) + Self.spacing * CGFloat(max(0, subviews.count - 1))
+        return CGSize(width: proposal.width ?? ideal.map(\.width).max() ?? 0, height: proposal.height ?? height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let ideal = subviews.map { $0.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height }
+        guard let choices = ideal.first else { return }
+        let heights = Self.heights(choices: choices, drawing: ideal.count > 1 ? ideal[1] : nil, available: bounds.height)
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: heights.choices))
+        guard subviews.count > 1 else { return }
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + heights.choices + Self.spacing),
+                          proposal: ProposedViewSize(width: bounds.width, height: heights.drawing))
+    }
+}
+
+extension View {
+    /// Four options wear the paint, one the frame (Web `PaintButton outline`).
+    @ViewBuilder func refinementDrawButton(outline: Bool) -> some View {
+        if outline { buttonStyle(.bordered) } else { buttonStyle(.borderedProminent) }
     }
 }
 
@@ -89,17 +144,19 @@ private struct RefinementTargetCard: View {
     let modelName: String?
     var unit: ExactJSON? = nil
     var wide = false
+    /// A tall work leaves room for the choices below it.
+    var artworkHeight: CGFloat? = nil
     @State private var composition: CompositionRecordSnapshot?
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(model.display.localized(title)).inkuFont(11).foregroundStyle(.secondary)
             if wide {
                 HStack(alignment: .top, spacing: 12) {
-                    artwork.frame(width: 150)
+                    artwork.frame(maxHeight: artworkHeight).frame(width: 150)
                     compositionDetails
                 }
             } else {
-                artwork
+                artwork.frame(maxWidth: .infinity, maxHeight: artworkHeight)
                 compositionDetails
             }
             if let modelName, !modelName.isEmpty {
@@ -156,6 +213,17 @@ private struct RefinementTargetCard: View {
     return summary
 }
 
+/// The seeds that tell these options apart: one all of them share says nothing on their cards (Web `candidateSeedLine`).
+func refinementSeedLine(_ work: SavedWork, among all: [SavedWork], base: String) -> String {
+    func interpretation(_ work: SavedWork) -> String? { work.interpretationSeed.flatMap { $0.isEmpty ? nil : $0 } }
+    func differs(_ read: (SavedWork) -> String?) -> Bool { all.contains { read($0) != read(all[0]) } }
+    var parts: [String] = []
+    if differs(\.renderSeed) { parts.append("r \(work.renderSeed ?? "-")") }
+    if differs(\.compositionSeed) { parts.append("v \(work.compositionSeed ?? base)") }
+    if differs(interpretation), let seed = interpretation(work) { parts.append("i \(seed.prefix(8))") }
+    return parts.joined(separator: " / ")
+}
+
 struct RefinementOption: Identifiable {
     let id: String
     let work: SavedWork
@@ -178,16 +246,34 @@ struct RefinementOptionsGrid: View {
     var errors: [String] = []
     var status: String = ""
     var compactPlaceholder = false
-    var targetWork: SavedWork? = nil
+    /// The work being refined, set beside a pressed option.
+    let targetWork: SavedWork
     var targetComposition: ExactJSON? = nil
+    /// Only the refinements that read the description again name each option's composition; the others keep the work's
+    /// own record, so every card would repeat it.
+    var namesComposition = false
+    /// iPhone: the target beside the pressed option too.
+    var pairsOnPhone = false
     let onPreview: (String?) -> Void
     let onSelect: (String, Bool) -> Void
     let onDiscard: () -> Void
     let onSave: () -> Void
     @State private var observationID: String?
     @Environment(\.inkuPhoneLayout) private var phone
+    @Environment(\.inkuTextScale) private var textScale
 
     private var shown: [RefinementOption] { options.filter { previewID == nil || $0.id == previewID } }
+    private var pressedIndex: Int? { previewID.flatMap { id in options.firstIndex { $0.id == id } } }
+
+    /// The option `by` places from the pressed one; nil at the ends.
+    static func neighbor(of id: String?, by: Int, in ids: [String]) -> String? {
+        guard let id, let index = ids.firstIndex(of: id), ids.indices.contains(index + by) else { return nil }
+        return ids[index + by]
+    }
+    private func neighbor(_ by: Int) -> String? { Self.neighbor(of: previewID, by: by, in: options.map(\.id)) }
+    private func step(_ by: Int) {
+        if !busy, let id = neighbor(by) { onPreview(id) }
+    }
 
     var body: some View {
         if phone { phoneBody } else { wideBody }
@@ -245,6 +331,8 @@ struct RefinementOptionsGrid: View {
                                 .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: compactPlaceholder ? 180 : max(180, viewport.size.height - 4))
                                 .background(InkuColor.bg2)
                                 .overlay(Rectangle().stroke(InkuColor.border, style: StrokeStyle(dash: [4])))
+                        } else if let index = pressedIndex {
+                            comparison(options[index], number: index + 1, viewport: viewport.size)
                         } else {
                             let count = previewID == nil ? max(1, min(maxColumns, shown.count)) : 1
                             let rows = (shown.count + count - 1) / count
@@ -254,10 +342,89 @@ struct RefinementOptionsGrid: View {
                             }
                         }
                     }.padding(2)
-                  }.id(previewID.map { "preview:" + $0 } ?? "grid:" + (options.first?.id ?? "empty"))
+                  }.id(previewID == nil ? "grid:" + (options.first?.id ?? "empty") : "preview")
                 }
             }
         }
+    }
+
+    /// Web `.compare-grid`: the target and the pressed option side by side, the same size, each with its record.
+    private func comparison(_ option: RefinementOption, number: Int, viewport: CGSize) -> some View {
+        // Where a side cannot hold its head on one line, both heads take two, so the pictures still start together.
+        let width = max(1, (viewport.width - 18) / 2 - 20)
+        let narrow = width < 270 * textScale
+        let headHeight: CGFloat = (narrow ? 72 : 34) * max(1, textScale)
+        let aspect = CGFloat(targetWork.renderCanvasAspectRatio ?? 1)
+        // Low enough that the names and the thesis below stay in view.
+        let artHeight = min(width / aspect, max(180, viewport.height - headHeight - 120))
+        return HStack(alignment: .top, spacing: 14) {
+            side {
+                Text(model.display.webCopy("refineCompareTarget", "対象")).inkuFont(11).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: headHeight, alignment: .leading)
+                art(targetWork, height: artHeight)
+                if namesComposition { compositionFacts(targetComposition, compare: nil, showReason: true) }
+            }
+            side {
+                Group {
+                    if narrow {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) { stepButtons(number) }
+                            pickButton(option)
+                        }
+                    } else {
+                        HStack(spacing: 6) { stepButtons(number); Spacer(minLength: 0); pickButton(option) }
+                    }
+                }.frame(maxWidth: .infinity, minHeight: headHeight, alignment: .leading)
+                Button { onPreview(nil) } label: { art(option.work, height: artHeight).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).disabled(busy)
+                    .accessibilityLabel(model.display.webCopy("refinePreviewBack", "一覧へ戻る"))
+                    .modifier(observationMenu(option))
+                ForEach(Array(([option.label] + option.details).enumerated()), id: \.offset) { _, line in
+                    Text(line).inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if namesComposition { compositionFacts(option.observation?.composition, compare: targetComposition, showReason: true) }
+            }
+        }
+        #if os(macOS)
+        .background(MacRefinementArrows(step: step))
+        #else
+        .modifier(IOSRefinementArrows(shown: option.id, step: step))
+        #endif
+    }
+
+    private func side(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content)
+            .padding(10).frame(maxWidth: .infinity, alignment: .topLeading)
+            .overlay(Rectangle().stroke(InkuColor.border))
+    }
+
+    private func art(_ work: SavedWork, height: CGFloat) -> some View {
+        ArtworkCanvas(svg: work.svg, renderer: model.displayRenderer, style: .viewer, showsZoomControls: false,
+                      aspectRatio: work.renderCanvasAspectRatio)
+            .allowsHitTesting(false).accessibilityHidden(true)
+            .frame(maxWidth: .infinity).frame(height: height).background(InkuColor.bg2)
+    }
+
+    @ViewBuilder private func stepButtons(_ number: Int) -> some View {
+        Text(model.display.webCopyFormat("refineCompareOption", "候補 %@", String(number))).inkuFont(11).foregroundStyle(.secondary)
+            .lineLimit(1).fixedSize()
+        stepButton(-1, icon: .navArrowLeft, label: model.display.webCopy("refinePreviousOption", "前の候補"))
+        stepButton(1, icon: .navArrowRight, label: model.display.webCopy("refineNextOption", "次の候補"))
+    }
+
+    private func stepButton(_ by: Int, icon: InkuIconName, label: String) -> some View {
+        Button { step(by) } label: { InkuIcon(name: icon).frame(minWidth: 18, minHeight: 20) }
+            .buttonStyle(.bordered).disabled(busy || neighbor(by) == nil).accessibilityLabel(label)
+    }
+
+    @ViewBuilder private func pickButton(_ option: RefinementOption) -> some View {
+        let picked = option.selected && !option.saved
+        let button = Button { onSelect(option.id, !option.selected) } label: {
+            Text(option.saved ? model.display.webCopy("refineOptionSaved", "保存済み")
+                 : picked ? model.display.webCopy("refineOptionPicked", "選択中") : model.display.webCopy("refinePickOption", "この候補を選ぶ"))
+                .inkuFont(12).lineLimit(1).fixedSize().frame(minHeight: 20)
+        }.disabled(busy || option.saved).accessibilityAddTraits(option.selected ? [.isSelected] : [])
+        if picked { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
     }
 
     @ViewBuilder private var actions: some View {
@@ -274,19 +441,11 @@ struct RefinementOptionsGrid: View {
 
     /// A card with its observation menu. `height` nil: the picture sets the height (iPhone).
     private func optionCell(_ option: RefinementOption, height: CGFloat?) -> some View {
-        optionCard(option, height: height)
-            .contextMenu {
-                if option.observation != nil {
-                    Button(model.display.localized("モデルの実測記録")) { observationID = option.id }
-                }
-            }
-            .popover(isPresented: Binding(get: { observationID == option.id }, set: { if !$0 { observationID = nil } })) {
-                if let observation = option.observation {
-                    ProviderObservationView(model: model, metrics: observation.providerMetrics,
-                        workID: option.saved ? option.work.id : nil, executionID: observation.executionID)
-                        .padding(16).inkuFixedWidth(360).inkuPopoverContent()
-                }
-            }
+        optionCard(option, height: height).modifier(observationMenu(option))
+    }
+
+    private func observationMenu(_ option: RefinementOption) -> RefinementObservationMenu {
+        RefinementObservationMenu(model: model, option: option, shownID: $observationID)
     }
 
     private func optionCard(_ option: RefinementOption, height: CGFloat?) -> some View {
@@ -296,7 +455,7 @@ struct RefinementOptionsGrid: View {
                     let canvas = ArtworkCanvas(svg: option.work.svg, renderer: model.displayRenderer, style: .workspace, showsZoomControls: false,
                         aspectRatio: option.work.renderCanvasAspectRatio)
                         .allowsHitTesting(false).accessibilityHidden(true)
-                    if let targetWork {
+                    if pairsOnPhone {
                         HStack(alignment: .top, spacing: 8) {
                             VStack(alignment: .leading) {
                                 ArtworkCanvas(svg: targetWork.svg, renderer: model.displayRenderer, style: .workspace, showsZoomControls: false,
@@ -324,10 +483,12 @@ struct RefinementOptionsGrid: View {
                     ForEach(Array(option.details.enumerated()), id: \.offset) { _, line in
                         Text(line).inkuFont(10).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
-                    if previewID != option.id, let composition = option.observation?.composition {
+                    if phone || namesComposition, previewID != option.id, let composition = option.observation?.composition {
                         compositionFacts(composition, compare: targetComposition, showReason: false)
                     }
-                    Text(refinementSeedSummary(option.work, display: model.display)).inkuFont(10).foregroundStyle(.secondary).lineLimit(1)
+                    let seeds = phone ? refinementSeedSummary(option.work, display: model.display)
+                        : refinementSeedLine(option.work, among: options.map(\.work), base: model.display.webCopy("seedBaseLabel", "base"))
+                    if !seeds.isEmpty { Text(seeds).inkuFont(10).foregroundStyle(.secondary).lineLimit(1) }
                 }.padding(.horizontal, 8).padding(.vertical, 6)
             }.frame(maxWidth: .infinity, alignment: .leading).frame(height: height).contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(busy)
@@ -364,15 +525,42 @@ struct RefinementOptionsGrid: View {
 
     private func selectButton(_ option: RefinementOption) -> some View {
         let symbol = option.saved ? "✔" : (option.selected ? "✓" : "+")
-        let label = option.saved ? "保存済み" : (option.selected ? "選択を外す" : "この候補を保存")
+        let number = (options.firstIndex { $0.id == option.id } ?? 0) + 1
+        let label = phone ? model.display.localized(option.saved ? "保存済み" : option.selected ? "選択を外す" : "この候補を保存")
+            : option.saved ? model.display.webCopy("refineOptionSaved", "保存済み")
+            : model.display.webCopyFormat("refinePickOptionNumber", "候補 %@ を選ぶ", String(number))
         return Button { onSelect(option.id, !option.selected) } label: {
             Text(symbol).inkuFont(15, weight: .semibold).frame(width: 30, height: 30).inkuPhoneTarget()
         }.buttonStyle(.bordered).buttonBorderShape(.circle)
             .tint(option.selected ? Color.accentColor : Color.secondary).padding(6)
             .disabled(busy || option.saved)
-            .accessibilityLabel(model.display.localized(label) + ": " + option.label)
+            .accessibilityLabel(label + ": " + option.label)
             .accessibilityValue(model.display.localized(option.selected ? "選択済み" : "未選択"))
             .inkuTooltip(option.saved ? model.display.tooltip("保存済み") : "")
+    }
+}
+
+/// The measured record of an option's model, from the right-click menu.
+@MainActor
+private struct RefinementObservationMenu: ViewModifier {
+    let model: AppModel
+    let option: RefinementOption
+    @Binding var shownID: String?
+
+    func body(content: Content) -> some View {
+        content
+            .contextMenu {
+                if option.observation != nil {
+                    Button(model.display.localized("モデルの実測記録")) { shownID = option.id }
+                }
+            }
+            .popover(isPresented: Binding(get: { shownID == option.id }, set: { if !$0 { shownID = nil } })) {
+                if let observation = option.observation {
+                    ProviderObservationView(model: model, metrics: observation.providerMetrics,
+                        workID: option.saved ? option.work.id : nil, executionID: observation.executionID)
+                        .padding(16).inkuFixedWidth(360).inkuPopoverContent()
+                }
+            }
     }
 }
 

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Web AppRail.svelte: a 44pt icon rail that expands to 164pt. The single-user app has no user menu or login.
+/// Web AppRail.svelte: a 44pt icon rail that expands to 174pt, more with larger text. The single-user app has no
+/// user menu or login.
 @MainActor
 struct AppRailView: View {
     @Bindable var model: AppModel
@@ -14,6 +15,11 @@ struct AppRailView: View {
     /// toggle, so the canvas keeps room for its tools. The stored choice is kept for the wider window.
     var canExpand = true
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.inkuTextScale) private var textScale
+    /// The side of every square in the rail (`.rail-toggle`, `.rail-logo`, `.rail-action`, `.rail-lang button`).
+    fileprivate static let side: CGFloat = 30
+    /// `<InkuIcon rail>`: the 16-unit shapes at 20.
+    private static let iconScale = 20.0 / 16
     @State private var uiModeOpen = false
 
     private var display: DisplaySettings { model.display }
@@ -34,7 +40,7 @@ struct AppRailView: View {
                            active: false) {
                     display.preferences.showTooltips.toggle()
                 } icon: {
-                    InkuIcon(name: display.preferences.showTooltips ? .railTooltipsOn : .railTooltipsOff)
+                    railIcon(display.preferences.showTooltips ? .railTooltipsOn : .railTooltipsOff)
                 }
                 // AppRail.svelte:174-181: the user help, between the tooltips switch and the settings, opened in the
                 // default browser in the display language. macOS only: the iPad and iPhone rails have no help yet.
@@ -45,16 +51,16 @@ struct AppRailView: View {
                            active: false) {
                     UserHelp.open(language: display.preferences.language)
                 } icon: {
-                    InkuIcon(name: .railHelp)
+                    railIcon(.railHelp)
                 }
                 #endif
                 railButton(display.webCopy("settingsTitle", "設定"),
                            help: display.tooltip("設定を開く", serverKey: "tooltipAppRailSettings"),
-                           active: settingsOpen, action: onOpenSettings) { InkuIcon(name: .railSettings) }
+                           active: settingsOpen, action: onOpenSettings) { railIcon(.railSettings) }
                 // Native: the drawing log keeps every success, failure and stop, which the Web has no page for.
                 railButton(display.localized("描画ログ"),
                            help: display.tooltip("成功・失敗・停止した描画の記録を確認します。"),
-                           active: false, action: onOpenDrawingLogs) { Image(systemName: "list.bullet.rectangle") }
+                           active: false, action: onOpenDrawingLogs) { Image(systemName: "list.bullet.rectangle").inkuFont(15) }
                     .disabled(drawingLogsDisabled)
                 if showAuxiliary {
                     railButton(display.webCopy(darkMode ? "themeLight" : "themeDark", darkMode ? "ライトモード" : "ダークモード"),
@@ -62,8 +68,7 @@ struct AppRailView: View {
                                active: false) {
                         display.preferences.theme = darkMode ? "light" : "dark"
                     } icon: {
-                        // AppRail.svelte: the sun takes the rail icon's colour (`.rail-icon`, --fg2) like the moon.
-                        InkuIcon(name: darkMode ? .railThemeLight : .railThemeDark)
+                        railIcon(darkMode ? .railThemeLight : .railThemeDark)
                     }
                     languageButtons
                 }
@@ -72,7 +77,7 @@ struct AppRailView: View {
             versionFoot
         }
         .padding(.vertical, 10).padding(.horizontal, 6)
-        .frame(width: expanded ? 164 : 44, alignment: .leading)
+        .frame(width: expanded ? 60 + 114 * textScale : 44, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(InkuColor.bg)
         .overlay(alignment: .trailing) { Rectangle().fill(InkuColor.border).frame(width: 1) }
@@ -83,12 +88,9 @@ struct AppRailView: View {
         VStack(alignment: .leading, spacing: 0) {
             if canExpand {
             Button { expanded.toggle() } label: {
-                InkuIcon(name: expanded ? .railCollapse : .railExpand)
-                    .frame(width: 30, height: 30)
-                    .foregroundStyle(.secondary)
-                    .background(RoundedRectangle(cornerRadius: 4).fill(InkuColor.panel))
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(InkuColor.border2))
-                    .contentShape(Rectangle())
+                InkuIcon(name: expanded ? .railCollapse : .railExpand).scaled(Self.iconScale)
+                    .frame(width: Self.side, height: Self.side)
+                    .modifier(RailSquare())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(display.webCopy(expanded ? "railCollapseLabel" : "railExpandLabel",
@@ -100,15 +102,13 @@ struct AppRailView: View {
             #if !os(macOS)
             Button(action: onOpenAbout) {
                 HStack(spacing: 0) {
-                    InkuIcon(heading: .railLogoInku).frame(width: 30)
+                    InkuIcon(heading: .railLogoInku).frame(width: Self.side)
                     if expanded { Text("inku-lang").padding(.trailing, 9) }
                 }
                 .inkuFont(15, weight: .light)
                 .lineLimit(1)
-                .frame(height: 30)
-                .background(RoundedRectangle(cornerRadius: 4).fill(InkuColor.panel))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(InkuColor.border2))
-                .contentShape(Rectangle())
+                .frame(height: Self.side)
+                .modifier(RailSquare())
             }
             .buttonStyle(.plain)
             .padding(.top, 6)
@@ -139,7 +139,7 @@ struct AppRailView: View {
         .padding(.vertical, 4).padding(.horizontal, 2)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
-        .inkuTooltip(display.tooltipValue("Build \(build)"), placement: .right)
+        .inkuTooltip(display.tooltipValue("\(display.webCopy("appInfoBuildLabel", "ビルド")) \(build)"), placement: .right)
     }
 
     private var uiModeLabel: String {
@@ -162,7 +162,7 @@ struct AppRailView: View {
     /// AppRail.svelte:121-150: the rail button opens a three-item menu to its right.
     private var uiModeMenu: some View {
         Button { uiModeOpen.toggle() } label: {
-            railLabel(uiModeLabel, active: uiModeOpen) { InkuIcon(name: uiModeIcon) }
+            railLabel(uiModeLabel, active: uiModeOpen) { railIcon(uiModeIcon) }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(display.webCopy("uiModeLabel", "UIモード"))
@@ -199,9 +199,9 @@ struct AppRailView: View {
         let languages = [("ja", "日本語"), ("en", "English")]
         return Group {
             if expanded {
-                HStack(spacing: 4) { ForEach(languages, id: \.0) { languageButton($0.0, label: $0.1, name: $0.1) } }
+                HStack(spacing: 6) { ForEach(languages, id: \.0) { languageButton($0.0, label: $0.1, name: $0.1) } }
             } else {
-                VStack(spacing: 4) { ForEach(languages, id: \.0) { languageButton($0.0, label: $0.0.uppercased(), name: $0.1) } }
+                VStack(spacing: 6) { ForEach(languages, id: \.0) { languageButton($0.0, label: $0.0.uppercased(), name: $0.1) } }
             }
         }
     }
@@ -210,12 +210,9 @@ struct AppRailView: View {
     private func languageButton(_ code: String, label: String, name: String) -> some View {
         let active = display.preferences.language == code
         return Button { display.preferences.language = code } label: {
-            Text(label).inkuFont(10).lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 20)
-                .foregroundStyle(active ? InkuColor.panel : Color.secondary)
-                .background(RoundedRectangle(cornerRadius: 4).fill(active ? Color.primary : InkuColor.panel))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(active ? Color.primary : InkuColor.border2))
-                .contentShape(Rectangle())
+            Text(label).inkuFont(11).lineLimit(1)
+                .frame(maxWidth: expanded ? .infinity : Self.side).frame(height: Self.side)
+                .modifier(RailSquare(state: active ? .chosen : .plain))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -231,26 +228,41 @@ struct AppRailView: View {
             .inkuTooltip(help, placement: .right)
     }
 
+    private func railIcon(_ name: InkuIconName) -> InkuIcon { InkuIcon(name: name).scaled(Self.iconScale) }
+
+    /// `.rail-action`: the same 30pt square as the toggle; open, the square becomes the row and the icon stays where
+    /// it was.
     private func railLabel<Icon: View>(_ title: String, active: Bool, @ViewBuilder icon: () -> Icon) -> some View {
-        HStack(spacing: 8) {
-            // `.rail-icon`: the 22pt circle keeps --fg2 for its icon, also while the button is active.
-            icon()
-                .inkuFont(11)
-                .foregroundStyle(Color.secondary)
-                .frame(width: 22, height: 22)
-                .background(Circle().fill(InkuColor.panel))
-                .overlay(Circle().stroke(InkuColor.border2))
+        HStack(spacing: 5) {
+            icon().frame(width: Self.side, height: Self.side)
             if expanded {
                 Text(title).inkuFont(11).lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
             }
         }
-        .foregroundStyle(active ? Color.primary : Color.secondary)
-        .padding(4)
-        .frame(minHeight: 30)
-        .frame(maxWidth: expanded ? .infinity : nil, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 4).fill(active ? InkuColor.panel : Color.clear))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(active ? InkuColor.border2 : Color.clear))
-        .contentShape(Rectangle())
+        .frame(maxWidth: expanded ? .infinity : Self.side, alignment: .leading)
+        .frame(height: Self.side)
+        .modifier(RailSquare(state: active ? .open : .plain))
+    }
+}
+
+/// The frame and ground every button of the rail has; what a button opened is on the screen, so that one is coloured.
+private struct RailSquare: ViewModifier {
+    enum State { case plain, open, chosen }
+    var state = State.plain
+    @Environment(\.isEnabled) private var isEnabled
+    @SwiftUI.State private var hovering = false
+
+    func body(content: Content) -> some View {
+        let lit = state == .plain && hovering && isEnabled
+        let shape = RoundedRectangle(cornerRadius: 4)
+        content
+            .foregroundStyle(state == .chosen ? InkuColor.panel : Color.primary)
+            .background(shape.fill(state == .open ? Color.accentColor.opacity(0.12) : lit ? InkuColor.bg2 : Color.clear))
+            .background(shape.fill(state == .chosen ? Color.primary : InkuColor.panel))
+            .overlay(shape.strokeBorder(state == .open ? Color.accentColor : state == .chosen ? Color.primary
+                                        : lit ? Color.primary.opacity(0.35) : InkuColor.border2))
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
     }
 }

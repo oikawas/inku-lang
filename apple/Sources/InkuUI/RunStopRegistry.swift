@@ -41,6 +41,12 @@ public final class RunStopRegistry {
         return owners.values.compactMap(\.owner).filter(\.isStoppableRunActive)
     }
 
+    /// A window whose runs made options shows some that are not saved.
+    var holdsCandidates: Bool {
+        _ = revision
+        return owners.values.contains { ($0.owner as? any HoldsCandidates)?.hasUnsaved == true }
+    }
+
     public var anyActive: Bool { !active.isEmpty }
 
     /// The first active owner's rows (the batch), if one runs rows.

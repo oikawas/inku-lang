@@ -36,7 +36,7 @@ import InkuPersistence
         let display = DisplaySettings()
         for (language, show, vertical, hide) in [
             ("ja", "詞書を横書きで表示", "詞書を縦書きに切り替え", "詞書を隠す"),
-            ("en", "Show caption horizontally", "Switch caption to vertical", "Hide caption")
+            ("en", "Show headnote horizontally", "Switch headnote to vertical", "Hide headnote")
         ] {
             display.preferences.language = language
             XCTAssertEqual(display.webCopy("canvasCaptionShowHorizontal", ""), show)

@@ -138,6 +138,9 @@ func runLibraryBrowsingChecks() async throws {
           SavedWorkFacts.svgBytes(inspected) == Int64(inspected.svg.utf8.count) else {
         throw CheckFailure.message("Saved model roles/unknown interpretation/SVG UTF8 size were inferred or conflated")
     }
+    // With a draft the window asks first, and here nobody answers: this step is about opening, so the draft goes back.
+    app.ddlText = original.ddl ?? ""
+    app.descriptionText = original.effectiveSourceText
     guard try await preview.openInCreate(app: app), app.selectedWork == inspected,
           app.ddlText == inspected.ddl, app.descriptionText == inspected.effectiveSourceText,
           try await reopened.list() == rows, try await reopened.lineage(focusNodeID: original.lineageNodeID!) == lineage,

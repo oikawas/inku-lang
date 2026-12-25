@@ -71,7 +71,9 @@ struct InkuTooltipModifier: ViewModifier {
     }
 
     private func sync() {
+        if !token.engaged { token.pressed = false }
         token.text = text
+        token.explains = focus == .none
         token.placement = placement
         token.wide = wide
         token.scale = scale
@@ -84,7 +86,8 @@ struct InkuTooltipModifier: ViewModifier {
 
 @MainActor
 final class InkuTooltipToken {
-    var text = ""
+    /// New words are an answer to the press ("Copied").
+    var text = "" { didSet { if text != oldValue { pressed = false } } }
     var placement = InkuTooltipPlacement.top
     var wide = false
     var scale = 1.0
@@ -93,6 +96,10 @@ final class InkuTooltipToken {
     var overBackground = false
     var overTracked = false
     var focusVisible = false
+    /// Put away by a press, until its words change or the pointer and the focus have left.
+    var pressed = false
+    /// Words or a mark: a press on it does nothing the bubble would cover, so it keeps its bubble.
+    var explains = false
     weak var view: NSView?
     var engaged: Bool { overContent || overBackground || overTracked || focusVisible }
 }
@@ -173,6 +180,7 @@ final class InkuTooltipPresenter {
     }()
     private let host = NSHostingView(rootView: InkuTooltipBubble.empty)
     private var resignObserver: NSObjectProtocol?
+    private var pressMonitor: Any?
 
     func activate(_ token: InkuTooltipToken) {
         if !engaged.contains(where: { $0 === token }) { engaged.append(token) }
@@ -186,7 +194,7 @@ final class InkuTooltipPresenter {
 
     /// An anchor placed on arrival reached its window or its frame; a bubble waiting for it can be shown.
     func anchorPlaced() {
-        guard let token = engaged.last(where: { !$0.text.isEmpty }), token.view != nil, !placing else { return }
+        guard let token = Self.front(engaged), token.view != nil, !placing else { return }
         placing = true
         // After this layout pass, when the anchor has its final frame.
         DispatchQueue.main.async { [weak self] in
@@ -197,10 +205,37 @@ final class InkuTooltipPresenter {
         }
     }
 
+    /// The innermost bubble that has words and was not put away.
+    static func front(_ tokens: [InkuTooltipToken]) -> InkuTooltipToken? {
+        tokens.last { !$0.text.isEmpty && !$0.pressed }
+    }
+
+    /// Web tooltipLayer.ts: pressing the control puts the bubble away, since what the press opened is what the author
+    /// reads next. A press elsewhere does too.
+    private func watchPresses() {
+        guard pressMonitor == nil else { return }
+        pressMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
+            MainActor.assumeIsolated { self?.press(event) }
+            return event
+        }
+    }
+
+    private func press(_ event: NSEvent) {
+        // Space, Return and Enter press the control the keyboard is on.
+        if event.type == .keyDown, shown?.focusVisible != true || ![36, 49, 76].contains(event.keyCode) { return }
+        for token in engaged {
+            let inside = event.type == .keyDown || token.view.map {
+                event.window === $0.window && $0.bounds.contains($0.convert(event.locationInWindow, from: nil))
+            } ?? false
+            if !(token.explains && inside) { token.pressed = true }
+        }
+        present()
+    }
+
     private func present() {
         // Only the key window shows bubbles, as with native tool tips: ordering the child bubble front would
         // also bring an inactive parent window in front of the window the author is using.
-        guard let token = engaged.last(where: { !$0.text.isEmpty }) else { hide(); return }
+        guard let token = Self.front(engaged) else { hide(); return }
         // The innermost tooltip's anchor is placed in this update; show nothing else meanwhile.
         if token.view == nil { return }
         guard let view = token.view, let window = view.window, window.isVisible, window.isKeyWindow,
@@ -230,6 +265,7 @@ final class InkuTooltipPresenter {
         panel.setFrame(placed.frame, display: true)
         panel.invalidateShadow()
         shown = token
+        watchPresses()
         if appearing {
             panel.alphaValue = 0
             panel.orderFront(nil)
@@ -242,6 +278,8 @@ final class InkuTooltipPresenter {
 
     private func hide() {
         shown = nil
+        if let pressMonitor { NSEvent.removeMonitor(pressMonitor) }
+        pressMonitor = nil
         guard panel.isVisible || panel.parent != nil else { return }
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)

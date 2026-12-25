@@ -65,11 +65,15 @@ struct CreationCanvasControls: View {
     /// The 2D/3D switch, present only for a work with a bundled viewer (CanvasPanel `ddl3dViewer && result`).
     var threeDimensional: Binding<Bool>? = nil
     var placement: PlacementDraft? = nil
+    /// Why the picture's things cannot be moved.
+    var grabBlocked: String? = nil
+    var onGrab: () -> Void = {}
     let onReplayWork: (SavedWork) -> Void
     let onWorkAction: (SavedWork, String) -> Void
     let onShowSaijiki: () -> Void
     @State private var starTargetID: String?
     @State private var starredOverride: Bool?
+    @State private var notice = LibraryChangeNotice()
 
     private var caption: String { work?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace) ?? "" }
     private var starred: Bool {
@@ -88,35 +92,49 @@ struct CreationCanvasControls: View {
         .onChange(of: work?.id, initial: true) { _, id in
             starTargetID = id; starredOverride = nil
         }
+        .libraryChangeNotice(notice, display: model.display)
     }
 
-    @ViewBuilder private var captionAndMarks: some View {
+    /// Things are moved: what cannot be used meanwhile is out of the picture's way, and comes back after.
+    private var moving: Bool { model.grab.isOpen }
+
+    private var captionAndMarks: some View {
         HStack(spacing: 6) {
-            CanvasCaptionButton(display: model.display, caption: caption, disabled: browsingDisabled || caption.isEmpty)
-            // CanvasArtworkWorkspace.svelte:308: btn-star, or btn-star-filled when starred, alone in the circle.
-            Button { toggleStar() } label: { InkuIcon(name: starred ? .btnStarFilled : .btnStar) }
-                .buttonStyle(InkuFloatingCircleButtonStyle(active: starred, tint: starred ? Color(red: 0.84, green: 0.61, blue: 0.13) : nil))
-                .accessibilityLabel(model.display.localized(starred ? "スターを外す" : "スターを付ける"))
-                .accessibilityValue(model.display.localized(starred ? "オン" : "オフ"))
-                .disabled(!saved || browsingDisabled || model.library.mutating)
-                .inkuTooltip(model.display.tooltip(starred ? "スターを外す" : "スターを付ける", serverKey: starred ? "starOn" : "starOff"))
-            if let work, saved {
-                LibraryAnnotationMarkButton(model: model, work: work, mark: .revision).disabled(disabled)
-            } else {
-                Button {} label: { Image(systemName: "pencil.circle") }
-                    .accessibilityLabel(model.display.localized("推敲の印"))
-                    .disabled(true)
-            }
-            if let placement, placement.showsCanvasControl(workID: work?.id) {
-                let key = placement.visible ? "placementHide" : "placementShow"
-                Button { placement.visible.toggle() } label: { InkuIcon(name: .btnPlacement) }
-                    .buttonStyle(InkuFloatingCircleButtonStyle(active: placement.visible))
-                    .disabled(disabled || browsingDisabled)
-                    .accessibilityLabel(model.display.webCopy(key, placement.visible ? "置きを隠す" : "置きを見せる"))
-                    .accessibilityValue(model.display.localized(placement.visible ? "オン" : "オフ"))
-                    .inkuTooltip(model.display.tooltip(placement.visible ? "置きを隠す" : "置きを見せる", serverKey: key))
-            }
+            if !moving { marks }
+            Button(action: onGrab) { InkuIcon(name: .btnGrab) }
+                .buttonStyle(InkuFloatingCircleButtonStyle(active: moving))
+                .disabled(!moving && grabBlocked != nil)
+                .accessibilityLabel(model.display.webCopy("grabMoveThing", ""))
+                .accessibilityAddTraits(moving ? .isSelected : [])
+                .inkuTooltip(model.display.tooltipValue(moving ? model.display.webCopy("grabMoveThing", "") : grabBlocked ?? model.display.webCopy("grabMoveThing", "")))
         }.fixedSize()
+    }
+
+    @ViewBuilder private var marks: some View {
+        CanvasCaptionButton(display: model.display, caption: caption, disabled: browsingDisabled || caption.isEmpty)
+        // CanvasArtworkWorkspace.svelte:308: btn-star, or btn-star-filled when starred, alone in the circle.
+        Button { toggleStar() } label: { InkuIcon(name: starred ? .btnStarFilled : .btnStar) }
+            .buttonStyle(InkuFloatingCircleButtonStyle(active: starred, tint: starred ? Color(red: 0.84, green: 0.61, blue: 0.13) : nil))
+            .accessibilityLabel(model.display.localized(starred ? "スターを外す" : "スターを付ける"))
+            .accessibilityValue(model.display.localized(starred ? "オン" : "オフ"))
+            .disabled(!saved || browsingDisabled || model.library.mutating)
+            .inkuTooltip(model.display.tooltip(starred ? "スターを外す" : "スターを付ける", serverKey: starred ? "starOn" : "starOff"))
+        if let work, saved {
+            LibraryAnnotationMarkButton(model: model, work: work, mark: .revision).disabled(disabled)
+        } else {
+            Button {} label: { InkuIcon(name: .btnFlag) }
+                .accessibilityLabel(model.display.localized("推敲の印"))
+                .disabled(true)
+        }
+        if let placement, placement.showsCanvasControl(workID: work?.id) {
+            let key = placement.visible ? "placementHide" : "placementShow"
+            Button { placement.visible.toggle() } label: { InkuIcon(name: .btnPlacement) }
+                .buttonStyle(InkuFloatingCircleButtonStyle(active: placement.visible))
+                .disabled(disabled || browsingDisabled)
+                .accessibilityLabel(model.display.webCopy(key, placement.visible ? "置きを隠す" : "置きを見せる"))
+                .accessibilityValue(model.display.localized(placement.visible ? "オン" : "オフ"))
+                .inkuTooltip(model.display.tooltip(placement.visible ? "置きを隠す" : "置きを見せる", serverKey: key))
+        }
     }
 
     private var outputControls: some View {
@@ -124,7 +142,8 @@ struct CreationCanvasControls: View {
             if showsListen && !compactCanvas {
                 OnpuListenButton(model: model, ui: ui, work: work, saved: saved, disabled: disabled || browsingDisabled, inMenu: false)
             }
-            if let threeDimensional { Ddl3DModeButton(display: model.display, threeDimensional: threeDimensional) }
+            // The 3D view would take the place of the picture being moved.
+            if let threeDimensional { Ddl3DModeButton(display: model.display, threeDimensional: threeDimensional, waitsForGrab: moving) }
             if compactCanvas {
                 Menu {
                     Group {
@@ -143,7 +162,7 @@ struct CreationCanvasControls: View {
             } else {
                 workActions(inMenu: false)
             }
-            if model.display.visible("work_tools") {
+            if model.display.visible("work_tools"), !moving {
                 Button { perform("presentation") } label: { InkuIcon(name: .btnPresentation) }
                     .accessibilityLabel(model.display.localized("プレゼンテーションモードを開く"))
                     .disabled(work?.svg.isEmpty != false || browsingDisabled)
@@ -164,9 +183,9 @@ struct CreationCanvasControls: View {
                 .modifier(CanvasActionStyle(inMenu: inMenu, active: model.library.copiedHash == id))
                 .accessibilityLabel(model.display.webCopy("historyIdCopyTitle", "クリックで作品のUUIDをコピーします"))
                 .disabled(browsingDisabled)
-                .inkuTooltip(model.display.tooltip("", serverKey: model.library.copiedHash == id ? "historyHashCopied" : "historyIdCopyTitle"))
+                .inkuTooltip(model.display.tooltip("", serverKey: model.library.copiedHash == id ? "promptCopied" : "historyIdCopyTitle"))
         }
-        if model.display.visible("work_tools") {
+        if model.display.visible("work_tools"), !moving {
             Button { if let work { onReplayWork(work) } } label: { actionLabel("再現を比較", icon: "arrow.clockwise", inMenu: inMenu) }
                 .accessibilityLabel(model.display.localized("再現を比較"))
                 .disabled(!saved || disabled)
@@ -188,14 +207,19 @@ struct CreationCanvasControls: View {
                     ? model.display.tooltip("歳時記で語の作例と説明を確認します。語をクリックすると、編集中の指示書に挿入します。")
                     : model.display.tooltip("歳時記の語と説明を参照します。", serverKey: "tooltipSaijikiToggle"))
         }
+        if !moving { leavingActions(inMenu: inMenu) }
+    }
+
+    /// The ways the saved picture leaves.
+    @ViewBuilder private func leavingActions(inMenu: Bool) -> some View {
         if model.display.visible("work_tools") {
             SavedWorkExportMenu(model: model, count: saved ? 1 : 0, symbolOnly: !inMenu, onAction: perform)
-                .disabled(!saved || disabled)
+                .disabled(exportDisabled)
                 .inkuTooltip(exportTooltip)
         } else {
             Button { perform("export-card") } label: { actionLabel("共有カード", icon: "square.and.arrow.down", inMenu: inMenu) }
                 .accessibilityLabel(model.display.localized("共有カード"))
-                .disabled(!saved || disabled)
+                .disabled(exportDisabled)
         // CanvasArtworkWorkspace.svelte:340,359 and SavedWorkExportMenu.svelte:173: the share card in a simple UI,
         // the export menu for a saved work, and why an unsaved one cannot leave yet.
         .inkuTooltip(exportTooltip)
@@ -217,6 +241,9 @@ struct CreationCanvasControls: View {
         else { Image(systemName: icon) }
     }
 
+    /// The work on the canvas can be written out also while another is drawn.
+    private var exportDisabled: Bool { !saved || browsingDisabled || !model.canReadSavedWorks }
+
     private var exportTooltip: String {
         if !saved {
             return work == nil ? model.display.tooltip("書き出す", serverKey: "exportLabel")
@@ -228,7 +255,8 @@ struct CreationCanvasControls: View {
 
     private func perform(_ action: String) {
         guard let work else { return }
-        let allowed = SavedWorkActionState.isBrowsingAction(action) ? !browsingDisabled : !disabled
+        let allowed = SavedWorkActionState.isBrowsingAction(action) ? !browsingDisabled
+            : action.hasPrefix("export-") ? !exportDisabled : !disabled
         guard allowed else { return }
         onWorkAction(work, action)
     }
@@ -238,7 +266,7 @@ struct CreationCanvasControls: View {
         target.starred = starred
         let pinnedTarget = target
         Task {
-            await model.library.toggleStar(pinnedTarget)
+            await notice.change(model.library) { await $0.toggleStar(pinnedTarget) }
             do {
                 let value = try await model.auxiliaryDatabase().work(id: pinnedTarget.id)
                 guard starTargetID == pinnedTarget.id, !Task.isCancelled else { return }
@@ -485,12 +513,13 @@ struct CreationDisplayedProcess: View {
     private var hasDDL: Bool { !ddl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// The box's draft: what "Draw from instructions" draws.
     private var boxText: String { model.ddlBoxText(for: work) }
-    private var boxEditable: Bool { saved && !disabled && !work.trashed && !model.isBusy }
+    private var boxEditable: Bool { saved && !disabled && !work.trashed && !model.isBusy && !model.grab.isOpen }
     @State private var confirmingDiscard = false
     @State private var beforeReviewPending: Int?
     @State private var beforeReviewFailed = false
     @State private var displayedContext: SavedAuthoringContext?
     @State private var composition: CompositionRecordSnapshot?
+    @State private var movedThings: Set<Int> = []
     private var readRecord: Data? { displayedContext?.descriptionDDL ?? (model.selectedWorkID == work.id ? model.savedDescriptionDDL : nil) }
     /// The language of the instructions is decided by core; it is asked again only when the text, the recorded
     /// language or the display language changes, not on every redraw of this panel.
@@ -537,12 +566,15 @@ struct CreationDisplayedProcess: View {
         .task(id: work.id) {
             displayedContext = nil
             composition = nil
+            movedThings = []
             guard saved else { return }
             let context = try? await model.savedConfiguration(workID: work.id)
             let record = try? await model.compositionRecord(work: work)
+            let moved = record?.own == nil ? await model.thingsMovedByHand(in: work, since: record?.inherited?["history_id"].string) : []
             guard !Task.isCancelled else { return }
             displayedContext = context
             composition = record
+            movedThings = moved
         }
     }
 
@@ -576,31 +608,39 @@ struct CreationDisplayedProcess: View {
                 } label: { Text(readRecord != nil ? model.display.webCopy("readDrawReadingLabel", "写生（読み）") : model.display.webCopy("sketchLabel", "写生")).inkuFont(12, weight: .semibold) }
                 .inkuTooltip(model.display.tooltip("写生層が書いた文章を表示します。", serverKey: "tooltipSketchToggle"))
             }
-            CompositionSection(model: model, work: work, snapshot: composition, saved: saved, disabled: !saved || disabled,
+            CompositionSection(model: model, work: work, snapshot: composition, movedThings: movedThings, saved: saved, disabled: !saved || disabled,
                                onAction: onWorkAction)
         }
     }
 
     @Environment(\.inkuPhoneLayout) private var phone
 
-    private var ddlHeader: some View {
-        let layout = phone ? AnyLayout(WrappingHStack(spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-        return layout {
-            InkuIconLabel(icon: .labelDdl, title: work.ddl == nil ? model.display.localized("指示書") : model.display.localized(ddlHeading))
-                .inkuFont(12, weight: .semibold)
-                .inkuTooltip(model.display.tooltip("指示書はこの言語の文法で読みます。", serverKey: "tooltipDdlLang"))
-            if !phone { Spacer(minLength: 4) }
-            if let onNewDDL {
-                Button(action: onNewDDL) { InkuIconLabel(icon: .btnDdlNew, title: model.display.webCopy("ddlNewButton", "指示書を新規作成")) }
-                    .buttonStyle(InkuGhostButtonStyle()).disabled(disabled)
-                    .inkuTooltip(model.display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
-            }
-            if work.ddl != nil {
+    /// One row while everything fits; the English words take a second one.
+    @ViewBuilder private var ddlHeader: some View {
+        if phone {
+            WrappingHStack(spacing: 8) { ddlHeaderTitle; ddlHeaderButtons }
+        } else {
+            InstructionsHeadingRow { ddlHeaderTitle } buttons: { ddlHeaderButtons }
+        }
+    }
+
+    private var ddlHeaderTitle: some View {
+        InkuIconLabel(icon: .labelDdl, title: work.ddl == nil ? model.display.localized("指示書") : model.display.localized(ddlHeading))
+            .inkuFont(12, weight: .semibold)
+            .inkuTooltip(model.display.tooltip("指示書はこの言語の文法で読みます。", serverKey: "tooltipDdlLang"))
+    }
+
+    @ViewBuilder private var ddlHeaderButtons: some View {
+        if let onNewDDL {
+            Button(action: onNewDDL) { InkuIconLabel(icon: .btnDdlNew, title: model.display.webCopy("ddlNewButton", "指示書を新規作成")) }
+                .buttonStyle(InkuGhostButtonStyle()).disabled(disabled)
+                .inkuTooltip(model.display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
+        }
+        if work.ddl != nil {
             Button { onWorkAction(work, "ddl") } label: { InkuIconLabel(icon: .btnDdlEditor, title: model.display.localized("指示書エディタ")) }
                 .buttonStyle(InkuGhostButtonStyle())
-                .disabled(!saved || !hasDDL || disabled)
+                .disabled(!saved || !hasDDL || disabled || model.grab.isOpen)
                 .inkuTooltip(model.display.tooltip("表示中の作品の指示書を編集して、その子として描き直します", serverKey: "tooltipDdlEdit"))
-            }
         }
     }
 
@@ -615,7 +655,7 @@ struct CreationDisplayedProcess: View {
                 }
                 Button(model.display.localized("この指示書で子を描く")) {
                     Task { _ = await model.drawEditedDDL(work: work, source: beforeReview, forceEdit: true) }
-                }.disabled(disabled || beforeReviewPending == nil)
+                }.disabled(disabled || model.grab.isOpen || beforeReviewPending == nil)
             }
             .task(id: [work.id, beforeReview, model.placementRecordKey]) {
                 beforeReviewPending = nil
@@ -651,7 +691,7 @@ struct CreationDisplayedProcess: View {
                     }
                     Button { onWorkAction(work, "draw-ddl") } label: { InkuIconLabel(icon: .btnReplayDdl, title: model.display.localized("指示書から描画")) }
                         .buttonStyle(InkuGhostButtonStyle())
-                        .disabled(!saved || !DDLSource.hasBody(boxText) || disabled || model.ddlBoxRangeBlocked)
+                        .disabled(!saved || !DDLSource.hasBody(boxText) || disabled || model.grab.isOpen || model.ddlBoxRangeBlocked)
                         .inkuTooltip(model.display.tooltip(model.display.label("表示中の指示書（正規化DDL）を必要に応じて補完して描き直します。記述から指示書を書き直さないので、読みは変わりません。", "Completes the shown instructions (normalized DDL) if needed and redraws them. It does not rewrite them from the description, so the reading stays unchanged."), serverKey: "tooltipDdlPaint"))
                 }
     }

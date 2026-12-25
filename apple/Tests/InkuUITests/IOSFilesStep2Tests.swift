@@ -15,6 +15,7 @@ final class IOSFilesStep2Tests: XCTestCase {
         let exportTime = Date(timeIntervalSince1970: 1_794_704_460)
         XCTAssertEqual(workPackFilename(work: work, now: exportTime, timeZone: zone),
                        "inku-b1123432-64b-20261115-0855.inkupack")
+        XCTAssertEqual(savedWorkFilename(work, extension: "wav", timeZone: zone), "inku-b1123432-64b-20261115-0855.wav")
         XCTAssertEqual(workPackFilename(work: nil, now: exportTime, timeZone: zone),
                        "inku-works-20261115-1001.inkupack")
     }

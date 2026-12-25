@@ -27,20 +27,26 @@ struct LibraryPreviewPanel: View {
                 .contentShape(Rectangle()).onTapGesture(count: 2) { open() }
                 .focusable().onKeyPress(.return) { open(); return .handled }
                 .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-                .accessibilityLabel(display.webCopy("historyPreviewOpenArtwork", "作品で開く"))
+                .accessibilityLabel(display.webCopy("historyPreviewOpenArtwork", "作品を開く"))
                 .accessibilityAction { open() }
-                .inkuTooltip(display.tooltip("ダブルクリックで作品を開く", serverKey: "historyPreviewOpenHint"))
-            Text(InkuPlatform.touchOpenHint.map(display.localized) ?? display.webCopy("historyPreviewOpenHint", "ダブルクリックで作品を開く"))
+                .inkuTooltip(display.tooltip("ダブルクリックで作品を開く"))
+            Text(display.localized(InkuPlatform.touchOpenHint ?? "ダブルクリックで作品を開く"))
                 .inkuFont(10).foregroundStyle(.tertiary).frame(maxWidth: .infinity, alignment: .trailing)
             Text(work.effectiveSourceText).inkuFont(14).lineSpacing(6).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             WrappingHStack(spacing: 6) {
+                Button(display.webCopy("historyPreviewRefine", "推敲する")) { onWorkAction(work, "refine-menu") }
+                    .buttonStyle(LibraryGhostButtonStyle()).disabled(disabled || writingLocked)
+                SavedWorkExportMenu(model: model, count: 1, title: display.webCopy("exportLabel", "書き出す"), includesWorkPack: true) {
+                    onWorkAction(work, $0)
+                }
+                .modifier(LibraryGhostSurface())
+                .disabled(disabled || writingLocked)
+                Button(display.webCopy("historyPreviewOpenArtwork", "作品を開く")) { open() }
+                    .buttonStyle(LibraryGhostButtonStyle()).disabled(disabled)
                 Button(display.webCopy("historyPreviewOpenLineage", "系譜で開く")) { onLineage(work) }
                     .disabled(disabled || work.lineageNodeID == nil)
                     .buttonStyle(LibraryGhostButtonStyle())
-                Button(display.webCopy("historyPreviewRefine", "推敲する")) { onWorkAction(work, "refine-menu") }
-                    .buttonStyle(LibraryGhostButtonStyle()).disabled(disabled || writingLocked)
-                exportMenu
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(display.webCopy("historyPreviewDetails", "作品情報")).inkuFont(12, weight: .semibold).padding(.bottom, 8)
@@ -48,7 +54,7 @@ struct LibraryPreviewPanel: View {
                      Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(date: .numeric, time: .shortened))
                 ForEach(Array(naming.cardLines(stage1: work.stage1Model, stage2: work.stage2Model).enumerated()), id: \.offset) { _, line in
                     fact(line.role == nil ? display.webCopy("historyModelHeader", "モデル")
-                         : display.localized(line.role == .interpretation ? "解釈モデル" : "描画モデル"), line.full ?? display.localized("未記録"))
+                         : LibraryModelLinesView.roleName(line.role, display: display), line.full ?? display.localized("未記録"))
                 }
                 fact(display.webCopy("historyCatalogHeader", "色カタログ"), ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName)
                      ?? display.localized("未記録"))
@@ -63,11 +69,11 @@ struct LibraryPreviewPanel: View {
                         HStack(spacing: 8) {
                             Text(String(work.id.prefix(8))).textSelection(.enabled)
                                 .inkuTooltip(display.tooltipValue(work.id))
-                            Button { model.library.copyHash(work.id) } label: { Image(systemName: "doc.on.doc").frame(width: 22, height: 22) }
+                            Button { model.library.copyHash(work.id) } label: { Text("#").inkuFont(12, design: .monospaced).frame(width: 22, height: 22).contentShape(Rectangle()) }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(display.webCopy("historyIdCopyTitle", "作品 UUID をコピー"))
-                                .inkuTooltip(model.library.copiedHash == work.id ? display.webCopy("historyHashCopied", "コピーしました")
-                                             : display.webCopy("historyIdCopyTitle", "作品 UUID をコピー"))
+                                .inkuTooltip(display.tooltipValue(model.library.copiedHash == work.id ? display.webCopy("promptCopied", "コピーしました")
+                                                                  : display.webCopy("historyIdCopyTitle", "作品 UUID をコピー")))
                         }
                     }
                 note.padding(.top, 10)
@@ -89,37 +95,6 @@ struct LibraryPreviewPanel: View {
         if bytes < 1024 { return "\(Int(bytes)) B" }
         if bytes < 1024 * 1024 { return String(format: "%.1f KB", bytes / 1024) }
         return String(format: "%.1f MB", bytes / (1024 * 1024))
-    }
-
-    private var exportMenu: some View {
-        Menu {
-            Button(display.label("作品パックに書き出す", "Export work pack")) { onWorkAction(work, "export-workpack") }
-            Text(display.webCopy("savedWorkExportCurrentScope", "表示中の作品") + " · " + work.id.prefix(8))
-            Section("SVG") {
-                ForEach(["Display", "Editable", "Compat", "Live"], id: \.self) { profile in
-                    Button(display.webCopy("svgExport" + profile + "Name", profile) + "　" + display.webCopy("svgExport" + profile + "Sub", "")) {
-                        onWorkAction(work, "export-svg:" + profile.lowercased())
-                    }
-                    .help(display.webCopy("svgExport" + profile + "Feature", ""))
-                }
-            }
-            Section("PNG") {
-                ForEach(model.display.preferences.savedPNGTemplates) { template in
-                    Button(template.name + "　\(template.pixelHeight)px") { onWorkAction(work, "export-png:\(template.pixelHeight)") }
-                        .help(display.pngTemplateDescription(template))
-                }
-            }
-            Button(display.localized("共有カード")) { onWorkAction(work, "export-format:shareCard") }
-            Button(display.webCopy("savedWorkExportDdl", "DDL（プラグイン定義付き）")) { onWorkAction(work, "export-format:ddl") }
-            Button(display.webCopy("savedWorkExportLayerAnimation", "行ごとのアニメーション")) { onWorkAction(work, "export-line-animation") }
-        } label: { menuLabel(display.localized("書き出す")) }
-        .inkuBorderlessMenu(includingIOS: true).fixedSize().disabled(disabled || writingLocked)
-    }
-
-    private func menuLabel(_ title: String) -> some View {
-        Text(title).inkuFont(12).padding(.vertical, 4).padding(.horizontal, 8)
-            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(LibraryChrome.border))
     }
 
     private var note: some View {

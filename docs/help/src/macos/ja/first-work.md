@@ -15,4 +15,4 @@
 {{capture:first-work-result}}
 
 > **ヒント**
-> 作品を出したまま{{ui:apple:submitBtn}}を押すと、その作品の子として描く。新しい作品を描くときは、先に{{ui:apple:clearInputBtn}}を押す。
+> 作品を出したまま{{ui:apple:submitBtn}}を押すと、その作品の子として描く。新しい作品を描くときは、先に{{ui:apple:clearInputBtn}}を押す。書きかけがあるときは、捨ててよいかを聞かれる。

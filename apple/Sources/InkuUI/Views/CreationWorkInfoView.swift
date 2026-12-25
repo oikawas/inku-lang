@@ -65,10 +65,8 @@ struct CreationWorkInfoView: View {
                 if loading { ProgressView().controlSize(.small) }
                 // Web CanvasGenerationInfo.svelte:348: the icon alone; the word moves to the VoiceOver name (the bubble
                 // already says it).
-                Button(action: close) { InkuIcon(name: .btnClose).inkuPhoneTarget() }
+                InkuCloseButton(label: model.display.localized("閉じる"), action: close)
                     .keyboardShortcut(.cancelAction)
-                    .buttonStyle(InkuGhostButtonStyle())
-                    .accessibilityLabel(model.display.localized("閉じる"))
                     .inkuTooltip(model.display.tooltip("閉じる"))
             }
             if let work {
@@ -171,8 +169,11 @@ struct CreationWorkInfoView: View {
                     }
                     }
                 }
+                if !pluginOffers.isEmpty {
+                    row(model.display.localized("提示したプラグイン"), pluginOffers.joined(separator: "\n"), hint: "provenanceHintPluginOffers")
+                }
                 if let record = descriptionRecord {
-                    ReadDrawInfoView(record: effectiveReading(record), display: model.display, pluginOffers: pluginOffers,
+                    ReadDrawInfoView(record: effectiveReading(record), display: model.display,
                                      compositionSnapshot: compositionSnapshot)
                 } else if compositionSnapshot?.inherited != nil {
                     ReadDrawInfoView(record: effectiveReading(.object([:])), display: model.display,
@@ -214,7 +215,7 @@ struct CreationWorkInfoView: View {
                     if let amplitude = work.variationAmplitude { row(copy("provenanceLabelVariation", "変奏"), amplitude, hint: "provenanceHintVariation") }
                     if let seed = work.variationSeed { row(copy("provenanceLabelVariationSeed", "変奏 seed"), seed, hint: "provenanceHintVariationSeed") }
                     row(model.display.localized("配置 seed"), work.compositionSeed, hint: "provenanceHintCompositionSeed")
-                    row("render seed", work.renderSeed, hint: "provenanceHintRenderSeed")
+                    row(model.display.label("描画 seed", "Render seed"), work.renderSeed, hint: "provenanceHintRenderSeed")
                     row(copy("provenanceLabelSeedText", "種テキスト"), work.seedText, hint: "provenanceHintSeedText")
                     row(copy("provenanceLabelWild", "筆致制限を外す"), work.renderWild.map { copy($0 ? "provenanceWildOn" : "provenanceWildOff", $0 ? "外した" : "外さない") }, hint: "provenanceHintWild")
                     row(model.display.localized("色カタログ"), catalogText(work), hint: "provenanceHintCatalog")
@@ -255,18 +256,20 @@ struct CreationWorkInfoView: View {
                     hashRow("rh", work.renderHash, hint: "provenanceHintRenderHash", copyable: true)
                     hashRow("dh", work.descriptionHash, hint: "provenanceHintDescriptionHash", copyable: false)
                     // CanvasGenerationInfo.svelte:587-592: DDL Spec, DDL engine, Score, Render engine, Build.
-                    row(copy("provenanceLabelDdlSpec", "DDL version"), provenance?.ddlVersion, hint: "provenanceHintDdlSpec")
-                    row(copy("provenanceLabelTransformLayer", "DDL engine version"), provenance?.ddlEngineVersion, hint: "provenanceHintTransformLayer")
-                    row("Score version", ScoreVersionDisplay.text(scoreJSON: work.score,
+                    row(copy("provenanceLabelDdlSpec", "DDL仕様の版"), provenance?.ddlVersion, hint: "provenanceHintDdlSpec")
+                    row(copy("provenanceLabelTransformLayer", "DDLエンジンの版"), provenance?.ddlEngineVersion, hint: "provenanceHintTransformLayer")
+                    row(copy("provenanceLabelScoreVersion", "Scoreの版"), ScoreVersionDisplay.text(scoreJSON: work.score,
                         notRecorded: copy("historyVersionNotRecorded", "記録なし")), hint: "provenanceHintScoreVersion")
-                    row("Render engine version", work.renderEngineVersion, hint: "provenanceHintRenderEngine")
+                    row(copy("provenanceLabelRenderEngine", "描画エンジンの版"), work.renderEngineVersion, hint: "provenanceHintRenderEngine")
                     // The work's own device and build (2026-12-07), not the saved provenance: a replay child's
                     // provenance is its parent's.
-                    row("Build", RenderBuild.text(platform: work.renderPlatform, build: work.renderBuildNumber), hint: "provenanceHintBuild")
+                    row(copy("appInfoBuildLabel", "ビルド"), RenderBuild.text(platform: work.renderPlatform, build: work.renderBuildNumber), hint: "provenanceHintBuild")
                 }
                 group(copy("provenanceSectionOrigin", "由来")) {
                     row(copy("provenanceLabelGeneration", "世代"), information?.generation.map(String.init), hint: "provenanceHintGeneration")
-                    row(copy("provenanceLabelDerivation", "派生"), information.map { derivation($0.edge?.derivationKind) }, hint: "provenanceHintDerivation")
+                    row(copy("provenanceLabelDerivation", "派生"), information.map {
+                        model.usesDrawDefaults ? derivationKindLabel($0.edge?.derivationKind, display: model.display) : derivationText($0.edge, display: model.display)
+                    }, hint: "provenanceHintDerivation", whole: model.usesDrawDefaults ? "" : derivationWhole(information?.edge, display: model.display))
                     if let detail = compositionDerivationDetail(information?.edge, display: model.display) {
                         row(model.display.label("変更", "Change"), detail, hint: "provenanceHintDerivation")
                     }
@@ -274,11 +277,9 @@ struct CreationWorkInfoView: View {
                     if let line = provenance?.batchLineNumber { row(copy("provenanceLabelBatchLine", "バッチ行番号"), String(line), hint: "provenanceHintBatchLine") }
                 }
                 group(copy("provenanceSectionRun", "実行")) {
-                    let offers = pluginOffers
-                    if !offers.isEmpty { row(model.display.localized("提示したプラグイン"), offers.joined(separator: "\n"), hint: "provenanceHintPluginOffers") }
                     row(model.display.localized("作成日"), Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(date: .numeric, time: .standard), hint: "provenanceHintCreated")
                     row(model.display.localized("処理時間"), work.elapsedMS.map { $0 > 0 ? String(format: "%.1fs", Double($0) / 1000) : copy("provenanceElapsedNotRecorded", "記録なし") }, hint: "provenanceHintElapsed")
-                    row("tokens in / out", (information?.tokenTotal(input: true) ?? absent) + " / " + (information?.tokenTotal(input: false) ?? absent), hint: "provenanceHintTokens")
+                    row(model.display.label("トークン 入力 / 出力", "Tokens in / out"), (information?.tokenTotal(input: true) ?? absent) + " / " + (information?.tokenTotal(input: false) ?? absent), hint: "provenanceHintTokens")
                     // CanvasGenerationInfo.svelte: the stages' rows follow the total only when the detail is chosen.
                     if model.display.preferences.generationInfoTokenDetail {
                         ForEach(SavedGenerationInformation.tokenStageRows(information?.providerUsage), id: \.stage) { stage in
@@ -404,11 +405,13 @@ struct CreationWorkInfoView: View {
         }
     }
 
-    private func row(_ label: String, _ value: String?, hint: String) -> some View {
+    /// `whole` is the value uncut, where the row cuts it.
+    private func row(_ label: String, _ value: String?, hint: String, whole: String = "") -> some View {
         (inkuLabelValueLayout(phone: phone)) {
             Text(label).foregroundStyle(.secondary).inkuFixedWidth(190, alignment: .leading)
                 .inkuTooltip(model.display.tooltip(label, serverKey: hint))
-            Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? absent).frame(maxWidth: .infinity, alignment: .leading)
+            Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? absent).inkuTooltip(model.display.tooltipValue(whole), focus: .none)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }.inkuFont(13)
     }
 
@@ -417,7 +420,7 @@ struct CreationWorkInfoView: View {
         let count = SavedGenerationInformation.tokenCount
         let label = SavedGenerationInformation.tokenStageLabels[stage.stage].map { copy($0.key, $0.fallback) } ?? stage.stage
         var value = Text(count(stage.inputTokens) + " / " + count(stage.outputTokens))
-            + Text("（" + tokenSends(stage.sends, unreported: stage.unreportedSends) + "）").foregroundStyle(.secondary)
+            + Text(model.display.inParentheses(tokenSends(stage.sends, unreported: stage.unreportedSends))).foregroundStyle(.secondary)
         if let thinking = stage.thinkingSent, !thinking.isEmpty {
             value = value + Text(" · " + copy("provenanceThinkingSent", "思考レベル") + ": ").foregroundStyle(.secondary)
                 + Text(thinking.joined(separator: ", "))
@@ -548,21 +551,6 @@ struct CreationWorkInfoView: View {
     private func composeFallback(_ work: SavedWork) -> String {
         guard let raw = work.composeFallback?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return absent }
         return raw == "none" ? model.display.localized("なし") : raw
-    }
-    private func derivation(_ kind: String?) -> String {
-        if kind == "placement_change" { return model.display.label("置き直し", "Reposition") }
-        if kind == "composition_form_change" { return model.display.label("構図と法則", "Composition and laws") }
-        if kind == "laws_change" { return model.display.preferences.language == "en" ? "Laws" : "法則" }
-        if kind == "chunk_move" { return model.display.webCopy("aiRefineKindChunks", "まとまりの手") }
-        // The child that moved one thing to another place (Web 3a90dea84, the author's choice 2026-11-13). The key
-        // 配置 reads "Composition" in English elsewhere, so both words are given here.
-        if kind == "layout_change" { return model.display.label("配置", "Layout") }
-        let titles = ["tool_change": "てざわり", "touch_change": "タッチ", "catalog_change": "色", "reinterpretation": "解釈",
-            "model_comparison": "モデル", "language_comparison": "言語", "ddl_edit": "DDL編集", "description_edit": "記述編集",
-            "replay": "再描画", "canvas_aspect_change": "キャンバス変更", "canvas_fit": "はめ込み", "variation": "変奏（旧）", "sketch_grain_change": "写生の有無",
-            "composition_form_change": "構図の形"]
-        guard let kind, kind != "new" else { return model.display.localized("起点") }
-        return model.display.localized(titles[kind] ?? kind)
     }
     private func swatch(_ code: String) -> Color {
         let hex = code.hasPrefix("#") ? String(code.dropFirst()) : code

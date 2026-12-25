@@ -5,7 +5,6 @@ import InkuHost
 struct ReadDrawInfoView: View {
     let record: ExactJSON
     let display: DisplaySettings
-    var pluginOffers: [String] = []
     var compositionSnapshot: CompositionRecordSnapshot?
     var showsReading = true
     @Environment(\.inkuPhoneLayout) private var phoneLayout
@@ -45,7 +44,7 @@ struct ReadDrawInfoView: View {
         let name = r["stage"].string == "review_description_ddl" ? l("見比べ", "Review") : l("書く", "Writing")
         let again = r["asked_again"].bool == true ? l("（聞き直し）", " (asked again)") : ""
         let instructions = r["instructions"].number ?? "0", problems = r["problems"].number ?? "0"
-        let count = l("指示 \(instructions)・直す行 \(problems)", "\(instructions) instructions, \(problems) lines to fix")
+        let count = l("指示 \(instructions)・直す行 \(problems)", "\(instructions) \(instructions == "1" ? "instruction" : "instructions"), \(problems) \(problems == "1" ? "line" : "lines") to fix")
         let list = (r["figures"].array ?? []).map { label($0["who"].string, figures) + ": " + ($0["what"].string ?? "") }.joined(separator: sep)
         return name + again + " · " + count + (list.isEmpty ? "" : " · " + list)
     }
@@ -94,7 +93,6 @@ struct ReadDrawInfoView: View {
         let reviewed = rounds.contains { $0["stage"].string == "review_description_ddl" }
         let labels = record["source_labels"].array?.compactMap(\.string) ?? []
         VStack(alignment: .leading, spacing: 16) {
-            if !pluginOffers.isEmpty { row(l("提示したプラグイン", "Plugins offered"), pluginOffers.joined(separator: "\n"), "provenanceHintPluginOffers") }
             if showsReading { group(l("言葉で描く", "In words")) {
                 row(l("描き方", "Drawing"), l("言葉で描く", "In words"), "provenanceHintDrawRoute")
                 row(l("読み", "Reading"), reading, "provenanceHintReading")
@@ -117,7 +115,7 @@ struct ReadDrawInfoView: View {
             row(l("状態", "State"), compositionState(c), "provenanceHintComposition")
             if answer.object != nil {
                 if compositionSnapshot?.own == nil, let inherited = compositionSnapshot?.inherited {
-                    let via = compositionDerivationName(inherited["via"].array?.first?.string ?? "", display: display)
+                    let via = derivationKindLabel(inherited["via"].array?.first?.string ?? "", display: display)
                     let at = inherited["at"].number.flatMap(Double.init).map { Date(timeIntervalSince1970: $0 / 1000).formatted(date: .abbreviated, time: .shortened) } ?? "—"
                     Text(display.label("この作品は「\(via)」の子です。下は、親の作品（\(at)）の構図と法則です。", "This work is a child of \(via). Below is the parent’s composition (\(at)).")).inkuFont(12).foregroundStyle(.secondary)
                 }
@@ -140,11 +138,11 @@ struct ReadDrawInfoView: View {
             list(l("法則が決めた目標", "Targets the laws set"), c["targets"].array?.compactMap(\.string) ?? [])
             list(l("合わなかった組", "Pairs that did not fit"), misses.map { m in
                 let number = m["thing"].number ?? m["thing"].array?.compactMap(\.number).joined(separator: "・") ?? ""
-                let thing = things.first { $0["thing"].number == number }.map { number + "（" + ($0["what"].string ?? "") + "）" } ?? number
+                let thing = things.first { $0["thing"].number == number }.map { number + display.inParentheses($0["what"].string ?? "") } ?? number
                 return (m["law"].string ?? "") + " · " + l("物", "thing") + " " + thing + " · " + label(m["state"].string, measures)
             })
             list(l("カード", "Cards"), (c["cards"].array ?? []).map { card in
-                (card["law"].string ?? "") + " · " + (card["built"].bool == true ? l("作った", "built") : l("作らなかった", "not built") + (card["reason"].string.map { "（\($0)）" } ?? "")) + (card["motif"].string.map { " · \($0)" } ?? "")
+                (card["law"].string ?? "") + " · " + (card["built"].bool == true ? l("作った", "built") : l("作らなかった", "not built") + (card["reason"].string.map(display.inParentheses) ?? "")) + (card["motif"].string.map { " · \($0)" } ?? "")
             })
             if colors.object != nil {
                 Text(l("配色", "Colors")).inkuFont(12).foregroundStyle(.secondary)
@@ -165,7 +163,7 @@ struct ReadDrawInfoView: View {
                 DisclosureGroup(l("文ごとの物", "The thing each sentence draws")) {
                     ForEach(Array(known.enumerated()), id: \.offset) { index, sentence in
                         let number = sentence["thing"].number ?? ""
-                        let thing = things.first { $0["thing"].number == number }.map { number + "（" + ($0["what"].string ?? "") + "）" } ?? number
+                        let thing = things.first { $0["thing"].number == number }.map { number + display.inParentheses($0["what"].string ?? "") } ?? number
                         Text("\(index + 1). " + l("物", "thing") + " " + thing + ": " + (sentence["text"].string ?? "")).inkuFont(13)
                     }
                 }

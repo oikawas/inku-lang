@@ -17,7 +17,6 @@ public enum SavedWorkActionState: Sendable, Equatable {
         } else { self = .unavailable }
     }
 
-    var showsDescriptionActions: Bool { self != .userDDL }
     var canReadDescription: Bool { self == .description }
     /// A work without saved conditions (an old work) cannot open the layout options either: the dialog pins them first.
     var canVaryLayout: Bool { self != .unavailable }
@@ -34,6 +33,8 @@ struct PlacementMenu {
         let id: String
         let title: String
         let sends: Bool
+        /// The Web marks only 置き直す, the one that sends.
+        var icon: InkuIconName { sends ? .btnPlacement : .btnChangeLayout }
     }
     struct Group: Identifiable {
         let id: String
@@ -65,7 +66,7 @@ struct PlacementMenu {
             all.append(Item(id: "placement-refit", title: display.webCopy("placementFit", "法則に合わせ直す"), sends: false))
         }
         all.append(Item(id: "placement-all", title: again, sends: true))
-        groups.append(Group(id: "all", title: display.webCopy("placementAll", "すべての句"), items: all))
+        groups.append(Group(id: "all", title: display.webCopy("placementAll", "位置の句（すべて）"), items: all))
         self.groups = groups
     }
 }
@@ -77,9 +78,12 @@ struct SavedWorkRefinementPopover: View {
     let title: String
     let onAction: (SavedWork, String) -> Void
     var writingLocked = false
+    /// Why the work's things cannot be moved.
+    var grabBlocked: String? = nil
     private var state: SavedWorkActionState? { model.workActionState(for: work) }
-    private var disabled: Bool { model.isBusy || writingLocked || work.trashed }
+    private var disabled: Bool { model.isBusy || writingLocked || work.trashed || model.grab.isOpen }
     private var reason: String {
+        if let held = model.heldWords(for: work) { return held.reason }
         if state == .lockedDescription { return model.display.webCopy("descriptionLockedReason", "編集した指示書で確定した作品です。記述を読み直す操作は使えません。") }
         if state == .image { return model.display.label("画像から作った作品では、記述から描き直せません。", "A work made from an image cannot be redrawn from a description.") }
         return model.display.localized(state == nil ? "保存条件を読み込み中です。" : SavedWorkActionState.missingSavedConditionsReason)
@@ -96,7 +100,7 @@ struct SavedWorkRefinementPopover: View {
                     ForEach(section.items) { entry in
                         Button { onAction(work, entry.id) } label: {
                             HStack {
-                                InkuIcon(name: .btnChangeLayout)
+                                InkuIcon(name: entry.icon)
                                 Text(entry.title).inkuFont(12)
                                 Spacer(minLength: 0)
                                 if entry.sends { Text("LLM").inkuFont(10, weight: .semibold) }
@@ -114,10 +118,12 @@ struct SavedWorkRefinementPopover: View {
             }
             Divider()
             group("workActionGroupForm", "形と指示書") {
+                item("grabMoveThing", "", "grab", .btnGrab, held: grabBlocked != nil, why: grabBlocked)
+                if let grabBlocked { Text(grabBlocked).inkuFont(10).foregroundStyle(.tertiary).padding(.horizontal, 13).padding(.vertical, 4) }
                 item("canvasVaryComposition", "配置を変える", "layout", .btnChangeLayout, held: state?.canVaryLayout == false)
                 item("workActionInstructions", "指示書エディタ", "ddl", .btnDdlEditor, held: work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
             }
-            if state?.showsDescriptionActions != false {
+            if !model.drawnFromInstructions(work) {
                 Divider()
                 group("workActionGroupDescription", "記述から描き直す") {
                     item("workActionDescription", "記述を変える", "description", .tabDescribe, llm: true, held: state?.canReadDescription != true)
@@ -137,7 +143,7 @@ struct SavedWorkRefinementPopover: View {
     }
     /// WorkActionMenu.svelte `ACTION_ICON`: the icon by the action, at the left in the row's own colour (not dim),
     /// 6 from the word (`button[role='menuitem']` gap); the LLM mark stays 12 from the word (gap 6 + margin 6).
-    private func item(_ key: String, _ fallback: String, _ action: String, _ icon: InkuIconName, llm: Bool = false, held: Bool = false) -> some View {
+    private func item(_ key: String, _ fallback: String, _ action: String, _ icon: InkuIconName, llm: Bool = false, held: Bool = false, why: String? = nil) -> some View {
         Button { onAction(work, action) } label: {
             HStack(spacing: 6) {
                 InkuIcon(name: icon)
@@ -147,7 +153,7 @@ struct SavedWorkRefinementPopover: View {
                     if llm { Text("LLM").inkuFont(9, weight: .semibold).foregroundStyle(.secondary).padding(.horizontal, 4).overlay(RoundedRectangle(cornerRadius: 3).stroke(InkuColor.border2)) }
                 }
             }.padding(.horizontal, 13).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(RefinementMenuRowStyle()).disabled(disabled || held).inkuTooltip(held ? reason : "")
+        }.buttonStyle(RefinementMenuRowStyle()).disabled(disabled || held).inkuTooltip(held ? model.display.tooltipValue(why ?? reason) : "")
     }
 }
 
@@ -166,8 +172,15 @@ struct SavedWorkRefinementActions: View {
     let work: SavedWork
     let onAction: (SavedWork, String) -> Void
     var writingLocked = false
+    /// The lineage's menus offer to move the work's things; the strip's and the Library's do not, as on the Web.
+    var offersGrab = false
+    @Environment(WorkspaceUIState.self) private var ui: WorkspaceUIState?
+    private var grabBlocked: String? {
+        model.grabBlock(for: work, locked: writingLocked, threeDimensional: ui?.showsThreeDimensions == true)?.text(model.display)
+    }
     private var state: SavedWorkActionState? { model.workActionState(for: work) }
     private var reason: String {
+        if let held = model.heldWords(for: work) { return model.display.tooltipValue(held.reason) }
         if state == .lockedDescription {
             return model.display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason")
         }
@@ -204,9 +217,9 @@ struct SavedWorkRefinementActions: View {
                         Section(section.title) {
                             ForEach(section.items) { entry in
                                 if entry.sends {
-                                    llm(entry.title, icon: .btnChangeLayout) { onAction(work, entry.id) }
+                                    llm(entry.title, icon: entry.icon) { onAction(work, entry.id) }
                                 } else {
-                                    Button(entry.title, inkuIcon: .btnChangeLayout) { onAction(work, entry.id) }
+                                    Button(entry.title, inkuIcon: entry.icon) { onAction(work, entry.id) }
                                 }
                             }
                         }
@@ -219,13 +232,17 @@ struct SavedWorkRefinementActions: View {
                     Button(model.display.webCopy("workActionTool", "てざわりを変える"), inkuIcon: .menuTool) { onAction(work, "tool") }
                 }
                 Section(model.display.webCopy("workActionGroupForm", "形と指示書")) {
+                    if offersGrab {
+                        Button(model.display.webCopy("grabMoveThing", ""), inkuIcon: .btnGrab) { onAction(work, "grab") }.disabled(grabBlocked != nil)
+                        if let grabBlocked { Text(grabBlocked) }
+                    }
                     // Layout keeps its own dialog after the reading and touch parameters are retired.
                     Button(model.display.webCopy("canvasVaryComposition", "配置を変える"), inkuIcon: .btnChangeLayout) { onAction(work, "layout") }
                         .disabled(state?.canVaryLayout == false).help(state?.canVaryLayout == false ? reason : "")
                     Button(model.display.webCopy("workActionInstructions", "指示書エディタ"), inkuIcon: .btnDdlEditor) { onAction(work, "ddl") }
                         .disabled(work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
                 }
-                if state?.showsDescriptionActions != false {
+                if !model.drawnFromInstructions(work) {
                     Section(model.display.webCopy("workActionGroupDescription", "記述から描き直す")) {
                         llm(model.display.webCopy("workActionDescription", "記述を変える"), icon: .tabDescribe) { onAction(work, "description") }
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription == true ? model.display.tooltip("記述を変える") : reason)
@@ -236,10 +253,10 @@ struct SavedWorkRefinementActions: View {
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription == true ? model.display.tooltip("写生なし／ありで描き直す") : reason)
                         llm(model.display.webCopy("workActionModels", "モデルを変える"), icon: .drawingModel) { onAction(work, "model") }
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription == true ? model.display.tooltip("モデルを変える") : reason)
-                        if state?.canReadDescription != true { Text(reason) }
+                        if state?.canReadDescription != true { Text(model.heldWords(for: work)?.reason ?? reason) }
                     }
                 }
-            }.disabled(model.isBusy || writingLocked || work.trashed)
+            }.disabled(model.isBusy || writingLocked || work.trashed || model.grab.isOpen)
         }
     }
 }

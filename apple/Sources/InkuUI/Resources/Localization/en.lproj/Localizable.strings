@@ -60,10 +60,7 @@
 "Y軸" = "Pixel height";
 "Y軸の高さ" = "Pixel height";
 "Y軸（64〜12000px）" = "Pixel height (64–12000 px)";
-"スターを付ける" = "Star";
-"スターを外す" = "Remove star";
 "この候補を保存" = "Save this candidate";
-"この奥書を削除しますか？" = "Delete this colophon?";
 "この接続のAPIキーを削除します" = "Remove this connection's API key";
 "この節点を中心に表示" = "Focus on this node";
 "この系譜の奥書はまだありません。" = "No colophons have been saved for this lineage.";
@@ -117,7 +114,6 @@
 "ランダム" = "Random";
 "レート制限" = "Rate limits";
 "一覧" = "List";
-"一致する作品がありません" = "No matching works";
 "上限" = "Limit";
 "上限を保存" = "Save limits";
 "中" = "Medium";
@@ -129,7 +125,6 @@
 "作品の操作" = "Work actions";
 "作品の表示時間（0.1〜30秒）" = "Work duration (0.1–30 seconds)";
 "作品を作る" = "Create a work";
-"作品を復元することはできません。系譜には削除済みの節点が残ります。" = "Works cannot be restored. Their deleted nodes remain in the lineage.";
 "作品を表示できません" = "Cannot display this work";
 "作品を表示中" = "Displaying artwork";
 "作品を選択" = "Select a work";
@@ -195,7 +190,7 @@
 "接続先URL" = "Base URL";
 "接続設定を保存" = "Save connection settings";
 "推敲" = "Refinement";
-"推敲の印" = "Refinement mark";
+"推敲の印" = "To refine";
 "描画ハッシュ全体をコピー" = "Copy the full render hash";
 "描画モデル" = "Drawing model";
 "描画中のマスコット" = "Drawing mascot";
@@ -224,7 +219,6 @@
 "未読語台帳" = "Unread-word ledger";
 "未読語台帳を読み込めませんでした: " = "Could not load the unread-word ledger: ";
 "検査" = "Inspect";
-"検索や印の条件を変えてください。" = "Try different search terms or marks.";
 "次のページ" = "Next page";
 "次の生成条件" = "Next generation settings";
 "次の記述を作るための種になる文章" = "Seed phrase for the next description";
@@ -272,7 +266,6 @@
 "言語" = "Language";
 "記述" = "Description";
 "記述からDDLへの解釈で直接対応を確認できなかった語の集計です。この台帳から辞書へ自動昇格することはありません。" = "Collects words without a confirmed direct mapping from description to DDL. Words are never added to the dictionary automatically.";
-"記述から作り直す" = "Generate again from description";
 "記述から選択" = "Choose from description";
 "記録された未読語はありません。" = "No unread words have been recorded.";
 "設定を変更できませんでした" = "Could not update settings";
@@ -320,8 +313,6 @@
 "未記録" = "Not recorded";
 "オン" = "On";
 "オフ" = "Off";
-"ごみ箱を空にしますか？" = "Empty Trash?";
-"選択した作品を完全に削除しますか？" = "Permanently delete the selected works?";
 "展開" = "Expand";
 "削除された作品" = "Deleted work";
 "保存作品がありません" = "No saved work";
@@ -418,7 +409,6 @@
 "%ld作品" = "%ld works";
 "%ld行" = "Line %ld";
 "%ld回" = "%ld attempts";
-"実行時間: %ld秒" = "Duration: %ld seconds";
 /* Native status templates, localized at display time. */
 "画像をコピーしました（Y軸 %@px）" = "Image copied (height %@ px)";
 "モデルの応答待ち（期限 %@）" = "Waiting for the model (deadline %@)";
@@ -509,7 +499,6 @@
 "ライブラリに作品がありません" = "No works in the library";
 "ごみ箱へ移した作品をここから戻せます。" = "Restore works moved to Trash here.";
 "制作画面で保存した作品がここに表示されます。" = "Works saved in Create appear here.";
-"検索条件を解除" = "Clear filters";
 "制作へ" = "Go to Create";
 "表示中" = "Displayed";
 "%@ を開く" = "Open %@";
@@ -554,7 +543,7 @@
 "この作品には保存された写生がありません。" = "This work has no saved sketch from life.";
 "描く" = "Draw";
 "推敲する" = "Refine";
-"配置を変える" = "Another composition";
+"配置を変える" = "Change the placement";
 "未設定" = "Not set";
 "元の作品の条件を確認中" = "Checking the original work’s settings";
 "変更条件を固定しました。候補を用意してください。" = "The original settings are pinned. Paint options to compare.";
@@ -666,8 +655,6 @@
 "プレビューを閉じる" = "Close preview";
 "制作で開く" = "Open in Paint";
 "コメントを取得できません" = "Comment unavailable";
-"解釈モデル" = "Interpretation model";
-"解釈モデル: %@" = "Interpretation model: %@";
 "SVG容量" = "SVG size";
 "チェック" = "Select";
 "保存日時" = "Saved at";
@@ -840,7 +827,6 @@
 "描画の実行記録はまだありません。" = "No performances have been recorded yet.";
 "直近100件の実行記録です。開いても描画や再送信は行いません。" = "The latest 100 execution records. Opening this log does not perform or resend requests.";
 "DDLからの描画" = "Performance from DDL";
-"補完モデル: %@" = "Completion model: %@";
 "この実行は詳細な通信理由を保存する前の記録です。" = "This record predates detailed connection diagnostics.";
 "描画の経過" = "Performance progress";
 "実行ID" = "Execution ID";
@@ -909,7 +895,7 @@
 "補助モデルの処理を完了できませんでした。" = "The auxiliary model operation could not be completed.";
 "この作品には比較用の保存設定がありません: %@" = "This work has no saved settings for comparison: %@";
 "スターを更新しました" = "Updated the star";
-"推敲の印を更新しました" = "Updated the revision mark";
+"推敲の印を更新しました" = "Updated the To refine mark";
 "APIキーの状態を確認できません。" = "Could not check the API key status.";
 "記述を作るモデル" = "Description model";
 "現在の作品を保存" = "Save the current work";
@@ -918,7 +904,6 @@
 "保存先のアクセス権を更新するため、設定でフォルダーを選び直してください。" = "Choose the folder again in settings to renew access to the destination.";
 "応答待ち" = "Waiting for a response";
 "記述に足りない場所の広がりや季節・時刻の光を補って描いた" = "The layer supplemented the extent of place or the seasonal or time-of-day light the description left out";
-"描画間隔: %ld秒" = "Painting interval: %ld s";
 "%@作品を表示しました。" = "Displayed %@ works.";
 "デモの生成に失敗しました。次の生成を準備します。" = "Could not paint the demo work. Preparing the next work.";
 "Visionモデルを選択" = "Choose a vision model";
@@ -929,7 +914,6 @@
 "値を変えるとすぐに保存します。記述と記述のバッチは次に「新規作成」を押すと反映されます。" = "Changes are saved right away. The description and description batch use them when you next press New.";
 "画像" = "Image";
 "カード" = "Card";
-"実行時間: %ld分" = "Duration: %ld minutes";
 "生成作品をファイルへ保存" = "Save works to files";
 "生成した記述" = "Sample description";
 "生成した指示書" = "Resulting instructions";
@@ -944,7 +928,7 @@
 "選択中: %ld / 4" = "Selected: %ld / 4";
 "元の作品のモデル" = "Used by the source work";
 "このモデルの候補を用意できませんでした。" = "Could not prepare an option with this model.";
-"色カタログを変える" = "Another catalog";
+"色カタログを変える" = "Change the color catalog";
 "指示書を編集" = "Edit instructions";
 "モデルを変える" = "Change the model";
 "中心の作品" = "Focused work";
@@ -1101,7 +1085,7 @@
 "作者が指定した範囲を保つため、構図を動かせない。" = "The ranges the author specified keep the composition in place.";
 "今と違う構図が見つからない。" = "No other composition was found.";
 "偶然が今と同じ構図の範囲を選んだ。" = "Chance chose the same composition ranges.";
-"置きの控えがないため、配置を変えられない。" = "The placement record is missing. The layout cannot be changed.";
+"置きの控えがないため、配置を変えられない。" = "The placement record is missing. The placement cannot be changed.";
 "選び直せる置きがない。" = "No placement can be changed.";
 "法則が置いた層と、記述が場所を言った層だけなので、動かせる層が無い。" = "Every layer was placed by the laws or at a place the description states, so no layer can move.";
 "構図を選ぶ機能を利用できない。" = "The composition tool is unavailable.";
@@ -1112,7 +1096,7 @@
 "別の構図を選ぶ処理に失敗した。" = "The attempt to choose another composition failed.";
 "組み合わせが多すぎて別の構図を探せない。" = "There are too many combinations to find another composition.";
 "変更後の指示書を確かめられないため、構図を動かせない。" = "The changed instructions could not be checked, so the composition cannot move.";
-"別の構図を使えないため、構図の範囲を保つ。" = "Another composition is unavailable, so the composition ranges are kept.";
+"別の構図を使えないため、構図の範囲を保つ。" = "No other composition can be used, so the composition ranges are kept.";
 "指示書は変えず、配置の seed を変えて描き直しました。" = "Redrawn with a new composition seed; the instructions are unchanged.";
 "保存した指示書の数で書いた範囲を、原理に沿うか偶然に委ねるかで選び直します。明示したかたむきと「隅」も候補のseedで選び直します。動かせないときは理由を示し、元の指示書を配置の seed だけ変えて描き直します" = "Chooses the saved instructions' numeric ranges By principle or By chance. The option's seed also reselects explicit tilts and corners. When the ranges cannot move, it explains why and redraws the original instructions with only the composition seed changed";
 "指示書エディタ" = "Instruction editor";
@@ -1236,3 +1220,4 @@
 "ごみ箱に移動" = "Move to trash";
 "使い方をブラウザで開く" = "Open the help in your browser";
 "ブラウザで開く" = "Open in your browser";
+"ダブルクリックで作品を開く" = "Double-click to open the work";

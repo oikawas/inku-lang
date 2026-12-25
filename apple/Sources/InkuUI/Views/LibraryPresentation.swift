@@ -174,11 +174,16 @@ struct LibraryModelLinesView: View {
         self.display = display
     }
 
+    /// Web `modelLines`: `drawOptionsStage1Short` and `historyModelDrawing`, on the card and in the preview.
+    static func roleName(_ role: ModelNaming.Line.Role?, display: DisplaySettings) -> String {
+        role == .interpretation ? display.webCopy("drawOptionsStage1Short", fallback: "指示書")
+            : display.webCopy("historyModelDrawing", fallback: "補完")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                let role = line.role.map { display.webCopy($0 == .interpretation ? "historyModelInterpretation" : "historyModelDrawing",
-                                                            fallback: $0 == .interpretation ? "解釈" : "描画") }
+                let role = line.role.map { Self.roleName($0, display: display) }
                 let unrecorded = display.webCopy("historyModelUnrecorded", fallback: "未記録")
                 (Text(role.map { $0 + ":" } ?? "").foregroundStyle(.secondary) + Text(line.compact ?? unrecorded))
                     .lineLimit(phone ? nil : 1).truncationMode(.tail)
@@ -194,6 +199,7 @@ struct LibraryModelLinesView: View {
 @MainActor
 struct LibraryWorkMarks: View {
     @Environment(\.inkuPhoneLayout) private var phone
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
     @Bindable var model: AppModel
     let work: SavedWork
     var spacing: CGFloat = 12
@@ -205,7 +211,7 @@ struct LibraryWorkMarks: View {
         HStack(spacing: spacing) {
             if showStar {
                 // HistoryManager.svelte:1357・1426・1489: btn-star, or btn-star-filled when starred.
-                Button { Task { await library.toggleStar(work) } } label: {
+                Button { Task { await library.change(notice: notice) { await $0.toggleStar(work) } } } label: {
                     InkuIcon(name: work.starred ? .btnStarFilled : .btnStar)
                         .foregroundStyle(work.starred ? (phone ? Color.yellow : Color.accentColor) : Color.secondary)
                 }
@@ -222,6 +228,7 @@ struct LibraryWorkMarks: View {
 
 @MainActor
 struct LibraryAnnotationMarkButton: View {
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
     @Bindable var model: AppModel
     let work: SavedWork
     let mark: LibraryAnnotationMark
@@ -238,10 +245,9 @@ struct LibraryAnnotationMarkButton: View {
         case .revision: return "推敲の印"
         }
     }
-    private var symbol: String {
-        guard let marked else { return "questionmark.circle" }
+    private var symbol: InkuIconName {
         switch mark {
-        case .revision: return marked ? "pencil.circle.fill" : "pencil.circle"
+        case .revision: return marked == true ? .btnFlagFilled : .btnFlag
         }
     }
     private var accessibilityState: String {
@@ -263,14 +269,16 @@ struct LibraryAnnotationMarkButton: View {
         Button {
             Task {
                 switch mark {
-                case .revision: await library.toggleRevision(work)
+                case .revision: await library.change(notice: notice) { await $0.toggleRevision(work) }
                 }
             }
         } label: {
             if loading {
                 ProgressView().controlSize(.small).frame(width: 16, height: 16)
+            } else if marked == nil {
+                Image(systemName: "questionmark.circle").foregroundStyle(Color.secondary)
             } else {
-                Image(systemName: symbol)
+                InkuIcon(name: symbol)
                     .foregroundStyle(marked == true ? Color.accentColor : Color.secondary)
             }
         }
@@ -436,7 +444,17 @@ enum LibraryChrome {
     }
 }
 
-/// Web `.ghost-btn` at `--btn-sm-*`: 12px, padding 4×10, radius 4, 1px border; `active` is `.ghost-active`.
+/// The icon before its word, 5 apart, or the icon alone in a narrow row; the button then names itself.
+struct LibraryBarLabel: View {
+    let icon: InkuIconName
+    let title: String
+    var showsWord = true
+
+    var body: some View {
+        if showsWord { InkuIconLabel(icon: icon, title: title) } else { InkuIcon(name: icon) }
+    }
+}
+
 /// Web `.history-filter-btn` (HistoryStrip.svelte:245・251, HistoryManager.svelte:1069・1077): the filter's icon before
 /// its word, 5 apart, in place of the "✓" that marked an active filter. The star filter's icon fills while it is on;
 /// the revision filter's stays the same (as on the Web), and the ghost's active face says it is on.
@@ -446,16 +464,24 @@ struct LibraryFilterButton: View {
     @Binding var isOn: Bool
     var minWidth: CGFloat? = nil
     var minHeight: CGFloat? = nil
+    var showsWord = true
+    var horizontalPadding: CGFloat = 10
 
     var body: some View {
-        Button { isOn.toggle() } label: { HStack(spacing: 5) { InkuIcon(name: icon); Text(title) } }
-            .buttonStyle(LibraryGhostButtonStyle(active: isOn, minWidth: minWidth, minHeight: minHeight))
+        Button { isOn.toggle() } label: { LibraryBarLabel(icon: icon, title: title, showsWord: showsWord) }
+            .buttonStyle(LibraryGhostButtonStyle(active: isOn, minWidth: minWidth, minHeight: minHeight,
+                                                 horizontalPadding: horizontalPadding))
+            .accessibilityLabel(title)
             .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
+/// Web `.ghost-btn` at `--btn-sm-*`: 12px, padding 4×10, radius 4, 1px border.
 struct LibraryGhostButtonStyle: ButtonStyle {
+    /// `.ghost-active`: filled, for a condition that narrows the listing.
     var active = false
+    /// Switched on without narrowing anything (the trash view): the accent on a light ground.
+    var marked = false
     var minWidth: CGFloat? = nil
     var minHeight: CGFloat? = nil
     /// Web `.danger-btn`.
@@ -463,7 +489,7 @@ struct LibraryGhostButtonStyle: ButtonStyle {
     /// 10, Web `.ghost-btn`; an icon alone sets its own (the history strip's open and close, Web `padding: 0`).
     var horizontalPadding: CGFloat = 10
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.modifier(LibraryGhostSurface(active: active, minWidth: minWidth, minHeight: minHeight,
+        configuration.label.modifier(LibraryGhostSurface(active: active, marked: marked, minWidth: minWidth, minHeight: minHeight,
                                                           danger: danger, pressed: configuration.isPressed,
                                                           horizontalPadding: horizontalPadding))
     }
@@ -472,6 +498,7 @@ struct LibraryGhostButtonStyle: ButtonStyle {
 /// The same label surface also lets a Menu match adjacent library buttons.
 struct LibraryGhostSurface: ViewModifier {
     var active = false
+    var marked = false
     var minWidth: CGFloat? = nil
     var minHeight: CGFloat? = nil
     var danger = false
@@ -487,10 +514,11 @@ struct LibraryGhostSurface: ViewModifier {
             .padding(.vertical, 4).padding(.horizontal, horizontalPadding)
             .frame(minWidth: minimumFontSize > 0 ? max(minWidth ?? 0, 44) : minWidth,
                    minHeight: minimumFontSize > 0 ? max(minHeight ?? 0, 44) : minHeight)
-            .foregroundStyle(active || danger ? Color.white : Color.primary)
-            .background(danger ? Color.red : active ? Color.accentColor : Color.primary.opacity(pressed ? 0.12 : 0.04),
+            .foregroundStyle(active || danger ? Color.white : marked ? Color.accentColor : Color.primary)
+            .background(danger ? Color.red : active ? Color.accentColor : marked ? Color.accentColor.opacity(0.14)
+                            : Color.primary.opacity(pressed ? 0.12 : 0.04),
                         in: RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(danger ? Color.red : active ? Color.accentColor : LibraryChrome.border))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(danger ? Color.red : active || marked ? Color.accentColor : LibraryChrome.border))
             .opacity(isEnabled ? 1 : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: 4))
     }
@@ -499,20 +527,41 @@ struct LibraryGhostSurface: ViewModifier {
 /// Web `.library-segments` (Build 1583): the library's three switches drawn as the input panel's 描き方 switch, a
 /// framed track whose chosen button is filled; each button fits its word and keeps its own bubble. Build 1584 puts
 /// an Inku icon before the word on the Display and Group by buttons (`icon`); the Order buttons have none (nil).
+/// A narrow library hides words: those of every button with an icon, or of the ones not chosen.
 struct LibrarySegments<Value: Hashable>: View {
     let options: [(value: Value, icon: InkuIconName?, title: String, tooltip: String)]
     @Binding var selection: Value
+    enum Words { case all, chosen, none }
+    var words = Words.all
 
     var body: some View {
         InkuSegmentTrack {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                InkuSegmentButton(title: option.title, selected: selection == option.value, fillsWidth: false, icon: option.icon) {
-                    selection = option.value
+                let selected = selection == option.value
+                Group {
+                    if let icon = option.icon, words == .none || words == .chosen && !selected {
+                        iconButton(icon, selected: selected) { selection = option.value }
+                    } else {
+                        InkuSegmentButton(title: option.title, selected: selected, fillsWidth: false, icon: option.icon) {
+                            selection = option.value
+                        }
+                    }
                 }
+                .accessibilityLabel(option.title)
                 .inkuTooltip(option.tooltip, placement: .bottom)
             }
         }
         .fixedSize()
+    }
+
+    /// `InkuSegmentButton` without its word.
+    private func iconButton(_ icon: InkuIconName, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            InkuIcon(name: icon).foregroundStyle(Color.primary).padding(.horizontal, 8).frame(minHeight: 26)
+                .background(selected ? InkuColor.bg2 : .clear, in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

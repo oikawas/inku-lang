@@ -45,13 +45,16 @@ struct LineageDetailsView: View {
                             if let notation = model.display.positionNotationLabel(work.positionNotation) {
                                 row(model.display.webCopy("drawDefaultsPlacement", "位置の書き方"), notation)
                             }
-                            row("Render engine version", work.renderEngineVersion)
-                            row(model.display.webCopy("provenanceLabelTransformLayer", "DDL engine version"), information?.presentation?.provenance?.ddlEngineVersion)
-                            row("Build", Optional(RenderBuild.text(platform: work.renderPlatform, build: work.renderBuildNumber)).flatMap { $0.isEmpty ? nil : $0 })
+                            row(model.display.webCopy("provenanceLabelRenderEngine", "描画エンジンの版"), work.renderEngineVersion)
+                            row(model.display.webCopy("provenanceLabelTransformLayer", "DDLエンジンの版"), information?.presentation?.provenance?.ddlEngineVersion)
+                            row(model.display.webCopy("appInfoBuildLabel", "ビルド"), Optional(RenderBuild.text(platform: work.renderPlatform, build: work.renderBuildNumber)).flatMap { $0.isEmpty ? nil : $0 })
                             row(model.display.webCopy("historyModelInterpretation", "指示書のモデル"), work.stage1Model.map(naming.displayName))
                             row(model.display.webCopy("historyModelCompletion", "補完のモデル"), work.stage2Model.map(naming.displayName))
-                            row("seed", [work.renderSeed, work.compositionSeed, work.interpretationSeed].map { $0 ?? "—" }.joined(separator: " / "))
-                            row(model.display.localized("派生"), operation)
+                            row(model.display.label("seed", "Seeds"), [work.renderSeed, work.compositionSeed, work.interpretationSeed].map { $0 ?? "—" }.joined(separator: " / "))
+                            if let edge = information?.edge, !model.usesDrawDefaults {
+                                row(model.display.localized("派生"), derivationText(edge, display: model.display),
+                                    whole: derivationWhole(edge, display: model.display))
+                            } else { row(model.display.localized("派生"), operation) }
                             if let detail = compositionDerivationDetail(information?.edge, display: model.display) {
                                 row(model.display.label("変更", "Change"), detail)
                             }
@@ -75,7 +78,7 @@ struct LineageDetailsView: View {
                         HStack {
                             // LineagePanel.svelte WorkActionMenu: btn-refine.
                             Menu {
-                                SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked)
+                                SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked, offersGrab: true)
                             } label: { InkuMenuIcon.label(model.display.localized("推敲する"), .btnRefine) }.disabled(writingLocked || work.trashed)
                             Spacer()
                             Button(model.display.localized(note.saving ? "保存中…" : "保存")) { Task { await save(work) } }
@@ -105,10 +108,12 @@ struct LineageDetailsView: View {
         }
     }
 
-    private func row(_ label: String, _ value: String?) -> some View {
+    /// `whole` is the value uncut, where the row cuts it.
+    private func row(_ label: String, _ value: String?, whole: String = "") -> some View {
         GridRow {
             Text(label).foregroundStyle(.secondary).frame(minWidth: phone ? nil : 135, alignment: .leading)
-            Text(value ?? "—").textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            Text(value ?? "—").textSelection(.enabled).inkuTooltip(model.display.tooltipValue(whole), focus: .none)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

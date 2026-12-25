@@ -9,6 +9,7 @@ public struct UnreadWordsView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var requestID = UUID()
+    @State private var showsPurpose = false
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
@@ -18,10 +19,17 @@ public struct UnreadWordsView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(model.display.localized("未読語台帳")).inkuFont(14, weight: .semibold)
-                Image(systemName: "questionmark.circle")
+                // Pressed, it explains also from the keyboard and with the tooltips off (InfoMark.svelte).
+                Button { showsPurpose = true } label: { Image(systemName: "questionmark.circle") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(model.display.localizedFormat("%@の説明", model.display.localized("未読語台帳")))
                     // UnreadWordsPanel.svelte:48: the purpose, in the Web's paragraphs.
                     .inkuTooltip(model.display.tooltip("固有名詞・専門語・造語など、記述からDDLへの直接の対応を確認できなかった語を集めます。頻度と文脈を人間が確認し、語彙追加を判断します。辞書への自動追加は行いません。",
                                                        serverKey: "settingsUnreadWordsPurposeTooltip"), wide: true)
+                    .popover(isPresented: $showsPurpose) {
+                        Text(model.display.webCopy("settingsUnreadWordsPurposeTooltip", "固有名詞・専門語・造語など、記述からDDLへの直接の対応を確認できなかった語を集めます。頻度と文脈を人間が確認し、語彙追加を判断します。辞書への自動追加は行いません。"))
+                            .inkuFont(13).textSelection(.enabled).padding(16).inkuFixedWidth(380).inkuPopoverContent()
+                    }
                 Spacer()
                 Button { Task { await reload() } } label: { InkuIconLabel(icon: .btnRefresh, title: model.display.localized("再読込")) }.disabled(loading)
             }

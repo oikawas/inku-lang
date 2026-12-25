@@ -97,8 +97,8 @@ struct DrawingLogView: View {
             Text(model.display.localized(phase(record.phase))).inkuFont(16, weight: .semibold)
             Text(record.startedAt.formatted(date: .complete, time: .standard)).foregroundStyle(.secondary)
             if !record.description.isEmpty { Text(record.description).textSelection(.enabled) }
-            Text(model.display.localizedFormat("解釈モデル: %@", model.modelDisplayName(record.stage1Model)))
-            Text(model.display.localizedFormat("補完モデル: %@", model.modelDisplayName(record.stage2Model)))
+            Text(model.display.webCopy("historyModelInterpretation", "指示書のモデル") + ": " + model.modelDisplayName(record.stage1Model))
+            Text(model.display.webCopy("historyModelCompletion", "補完のモデル") + ": " + model.modelDisplayName(record.stage2Model))
             if let reason = record.failureReason {
                 VStack(alignment: .leading, spacing: 5) {
                     if DrawingFailureMessage.isSVGRefusal(reason), let limit = record.failureSVGLimitMiB {

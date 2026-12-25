@@ -1,5 +1,6 @@
 // Run with: npm run test:unit  (node:test, no test dependency)
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { derivationText } from '../../derivation.ts';
@@ -122,4 +123,35 @@ test('the lineage is read where it tells more than the work', () => {
 	const own = { lineage_node_id: 'b', lineage_parent_node_id: 'a', derivation_kind: 'ddl_edit', input: '松', description_locked: true };
 	assert.equal(asksItsLineage(own), true, 'its things may have been moved before');
 	for (const work of [{ ...own, description_locked: false }, { ...own, lineage_parent_node_id: null }, { ...own, input: '' }, null]) assert.equal(asksItsLineage(work), false);
+});
+
+type SharedStart = { node_id?: string; parent_node_id?: string; derivation_kind?: string; metadata?: unknown; picture?: boolean; written?: boolean };
+type SharedNode = SharedStart & { node_id: string; history_id?: string; deleted?: boolean; description_locked?: boolean };
+
+test('the core answers the same cases', () => {
+	const { cases } = JSON.parse(readFileSync(new URL('../../../../../core/crates/inku-pipeline/tests/fixtures/held-by.json', import.meta.url), 'utf8')) as {
+		cases: { id: string; request: { start: SharedStart; nodes?: SharedNode[]; ancestor_history_id?: string }; result: { held_by: string; things: number[] } }[];
+	};
+	assert.ok(cases.length > 0);
+	const says = ({ picture, written }: SharedStart) => ({
+		...(picture === undefined ? {} : { image_ddl: picture ? {} : null }), ...(written === undefined ? {} : { input: written ? '' : '松' })
+	});
+	for (const { id, request: { start, nodes = [], ancestor_history_id: ancestor }, result } of cases) {
+		const graph = {
+			focus_node_id: start.node_id ?? '',
+			nodes: nodes.map((node, at) => ({
+				id: node.node_id, state: node.deleted ? 'tombstone' : 'active', at,
+				redacted: node.history_id ? null : node.deleted ? 'deleted' : 'not_permitted',
+				history: node.history_id ? { id: node.history_id, description_locked: node.description_locked, ...says(node) } : null
+			})),
+			edges: nodes.filter((node) => node.parent_node_id).map((node, index) => ({
+				id: `e${index}`, parent_node_id: node.parent_node_id, child_node_id: node.node_id, derivation_kind: node.derivation_kind, metadata: node.metadata
+			}))
+		} as unknown as LineageGraph;
+		const work = { lineage_node_id: start.node_id, lineage_parent_node_id: start.parent_node_id, derivation_kind: start.derivation_kind,
+			derivation_metadata: start.metadata, ...says(start) };
+		assert.equal(heldBy(work, nodes.length ? graph : null), result.held_by, id);
+		const things = ancestor ? [...thingsMovedByHand(work, nodes.length ? graph : null, ancestor)] : [];
+		assert.deepEqual(things.sort((a, b) => a - b), result.things, id);
+	}
 });

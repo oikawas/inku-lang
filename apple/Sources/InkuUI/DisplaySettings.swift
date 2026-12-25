@@ -180,7 +180,14 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
 public final class DisplaySettings {
     public var preferences = DisplayPreferences() { didSet { persist() } }
     public private(set) var saveError: String?
+    /// Grows with every save that failed, also when the reason is the same as the last one's.
+    private(set) var saveFailures = 0
     private(set) var drawDefaultsSaveFailed = false
+    /// What the file holds.
+    @ObservationIgnored private var savedPreferences = DisplayPreferences()
+    @ObservationIgnored private var savedRevision = 0
+    @ObservationIgnored private var failedRevision: Int?
+    @ObservationIgnored private var returning = false
     @ObservationIgnored private var drawDefaultsPending = false
     @ObservationIgnored private var fileURL: URL?
     @ObservationIgnored private var previewingTextSize = false
@@ -206,6 +213,9 @@ public final class DisplaySettings {
             saveError = "表示設定を読み込めませんでした: \(error.localizedDescription)"
         }
         fileURL = url
+        savedPreferences = preferences
+        savedRevision = saveRevision
+        failedRevision = nil
         rememberedSettingsTab = nil
         rememberedInputTab = nil
         rememberedWorkspaceTab = nil
@@ -276,6 +286,20 @@ public final class DisplaySettings {
     public func saveTextSize() { persist() }
     public func resetTextSize() { preferences.textSizeStep = 1 }
     public func retrySave() { persist() }
+    /// After a save that failed: the preferences go back to what the file holds, and nothing is written, so this
+    /// cannot fail in turn. The drawing defaults stay as chosen; their page says so itself and saves them again.
+    /// Returns whether anything went back.
+    func returnToSavedPreferences() -> Bool {
+        guard failedRevision == saveRevision else { return false }
+        var saved = savedPreferences
+        if drawDefaultsPending { saved.drawDefaults = preferences.drawDefaults }
+        guard saved != preferences else { return false }
+        returning = true
+        preferences = saved
+        returning = false
+        saveError = nil
+        return true
+    }
     func saveDrawDefaults(_ defaults: [String: DrawOptions]) {
         drawDefaultsPending = true
         preferences.drawDefaults = defaults
@@ -284,6 +308,8 @@ public final class DisplaySettings {
 
     private func finishSave(error: String?) {
         saveError = error
+        failedRevision = error == nil ? nil : saveRevision
+        if error != nil { saveFailures += 1 }
         if drawDefaultsPending {
             drawDefaultsSaveFailed = error != nil
             drawDefaultsPending = error != nil
@@ -291,7 +317,7 @@ public final class DisplaySettings {
     }
 
     private func persist() {
-        guard !previewingTextSize, let fileURL else { return }
+        guard !previewingTextSize, !returning, let fileURL else { return }
         do {
             var snapshot = preferences.forPersistence()
             if let rememberedSettingsTab { snapshot.settingsTab = rememberedSettingsTab }
@@ -301,10 +327,11 @@ public final class DisplaySettings {
             if let rememberedLibraryGrouped { snapshot.libraryGrouped = rememberedLibraryGrouped }
             let data = try JSONEncoder().encode(snapshot)
             saveRevision += 1
-            let revision = saveRevision
+            let revision = saveRevision, written = preferences
             Task {
-                let error = await fileWriter.write(data, to: fileURL, revision: revision)
-                if saveRevision == revision { finishSave(error: error) }
+                let result = await fileWriter.write(data, to: fileURL, revision: revision)
+                if result == .written, revision > savedRevision { savedPreferences = written; savedRevision = revision }
+                if saveRevision == revision { finishSave(error: result.error) }
             }
         } catch { finishSave(error: "表示設定を保存できませんでした: \(error.localizedDescription)") }
     }
@@ -313,16 +340,20 @@ public final class DisplaySettings {
 /// Atomic file replacement can stall the main thread when a tab choice changes.
 /// The actor serializes writes and skips an older snapshot if a newer one arrived first.
 private actor DisplayPreferencesFileWriter {
+    enum Result: Equatable {
+        case written, skipped, failed(String)
+        var error: String? { if case .failed(let reason) = self { reason } else { nil } }
+    }
     private var latestRevision = 0
 
-    func write(_ data: Data, to url: URL, revision: Int) -> String? {
-        guard revision > latestRevision else { return nil }
+    func write(_ data: Data, to url: URL, revision: Int) -> Result {
+        guard revision > latestRevision else { return .skipped }
         latestRevision = revision
         do {
             try data.write(to: url, options: .atomic)
-            return nil
+            return .written
         } catch {
-            return "表示設定を保存できませんでした: \(error.localizedDescription)"
+            return .failed("表示設定を保存できませんでした: \(error.localizedDescription)")
         }
     }
 }

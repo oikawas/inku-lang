@@ -12,20 +12,30 @@ public final class DdlEditingSession: Identifiable {
     private let sourceWorkID: String?
     private let sourceRevision: String
     private let sourceWork: SavedWork?
+    /// The text the window opened with, and the draft kept of its work.
+    let window: DdlWindowDraft
     public var work: SavedWork? { sourceWork }
 
     public init(model: AppModel) {
         initialText = model.ddlText
         draft = initialText
+        window = DdlWindowDraft(nil, nil, initial: initialText)
         sourceWorkID = model.displayedWork?.id
         sourceRevision = model.authoringRevision
         sourceWork = nil
     }
 
-    public init(work: SavedWork, draft: String? = nil, placementRecord: Data? = nil) {
-        placement.record = placementRecord
+    public convenience init(work: SavedWork, draft: String? = nil, placementRecord: Data? = nil) {
+        self.init(work: work, draft: draft, placementRecord: placementRecord, drafts: nil)
+    }
+
+    /// The draft kept of this work opens in place of the box's text. The box's placement belongs to that text and
+    /// does not come with it.
+    init(work: SavedWork, draft: String? = nil, placementRecord: Data? = nil, drafts: DdlDraftStore?) {
         initialText = work.ddl ?? ""
-        self.draft = draft ?? initialText
+        window = DdlWindowDraft(drafts, .work(work.id), initial: draft ?? initialText)
+        placement.record = window.openedFromDraft ? nil : placementRecord
+        self.draft = window.opened
         sourceWorkID = work.id
         sourceRevision = "0"
         sourceWork = work

@@ -20,11 +20,31 @@ extension DisplaySettings {
 
     /// A Web function text such as `chatgptModelsLoaded(count)`, exported as a `%@` template.
     func webCopyFormat(_ key: String, _ fallback: String, _ arguments: CVarArg...) -> String {
-        let templateKey = key == "ddlImportMigrated" && preferences.language == "en" && arguments.count == 1 && String(describing: arguments[0]) == "1"
-            ? "ddlImportMigrated.one" : key
-        let template = ServerTips.template(templateKey, language: preferences.language, argumentCount: arguments.count) ?? localized(fallback)
-        return String(format: template, locale: Locale(identifier: preferences.language),
-                      arguments: arguments.map { String(describing: $0) })
+        webCopyFormat(key, fallback, count: arguments.count == 1 ? arguments[0] : nil, arguments: arguments)
+    }
+
+    /// The text of a sentence with several arguments, of which `count` is the one its noun counts.
+    func webCopyFormat(_ key: String, _ fallback: String, counting count: CVarArg, _ arguments: CVarArg...) -> String {
+        webCopyFormat(key, fallback, count: count, arguments: arguments)
+    }
+
+    /// `<key>.one` is the singular, exported only where it differs (English).
+    private func webCopyFormat(_ key: String, _ fallback: String, count: CVarArg?, arguments: [CVarArg]) -> String {
+        let language = preferences.language
+        let singular = count.map { String(describing: $0) } == "1"
+            ? ServerTips.template(key + ".one", language: language, argumentCount: arguments.count) : nil
+        let template = singular ?? ServerTips.template(key, language: language, argumentCount: arguments.count) ?? localized(fallback)
+        return String(format: template, locale: Locale(identifier: language), arguments: arguments.map { String(describing: $0) })
+    }
+
+    /// A Web function text over a list of names, such as `leaveWritingUndrawn(names)`.
+    func webCopyList(_ key: String, _ names: [String]) -> String {
+        let separator = ServerTips.text(key + ".separator", language: preferences.language) ?? label("・", ", ")
+        return webCopyFormat(key, "%@", names.joined(separator: separator))
+    }
+
+    /// Web `inParens`: the display language's parentheses, with the space English puts before them.
+    func inParentheses(_ text: String) -> String { label("（\(text)）", " (\(text))")
     }
 }
 
@@ -111,8 +131,7 @@ struct ChatGPTModelsSheet: View {
                 Text(display.localizedFormat("サービスID: %@", "chatgpt")).inkuFont(12).foregroundStyle(.secondary)
             }
             Spacer()
-            Button { dismiss() } label: { InkuIcon(name: .btnClose) }
-                .buttonStyle(.plain).accessibilityLabel(display.localized("閉じる"))
+            InkuCloseButton(label: display.localized("閉じる")) { dismiss() }
                 .disabled(working)
         }.padding(20)
     }

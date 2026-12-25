@@ -60,7 +60,7 @@ struct SavedGenerationInformation: Sendable {
             let stage: String = switch record["stage"].string {
             case "generate_normalized_ddl": japanese ? "下絵" : "Underdrawing"
             case "write_description_ddl": japanese ? "書く" : "Writing"
-            case "review_description_ddl": japanese ? "見直す" : "Review"
+            case "review_description_ddl": japanese ? "見比べ" : "Review"
             case "chunk_rewrite": japanese ? "まとまりの書き直し" : "Chunk rewrite"
             default: record["stage"].string ?? ""
             }
@@ -71,7 +71,7 @@ struct SavedGenerationInformation: Sendable {
                 case "name": japanese ? "名が記述に現れた" : "name appeared in the description"
                 default: ""
                 }
-                return reason.isEmpty ? name(item) : "\(name(item))（\(reason)）"
+                return reason.isEmpty ? name(item) : name(item) + (japanese ? "（\(reason)）" : " (\(reason))")
             }
             let separator = japanese ? "、" : ", "
             var lines = ["\(stage): " + (rendered.isEmpty ? (japanese ? "提示なし" : "None offered") : rendered.joined(separator: separator))]
@@ -219,7 +219,7 @@ struct CatalogReadingDetails: Equatable {
         text = record["reading_text"].string ?? ""
         let axes = record["dropped_axes"].number.flatMap(Int.init) ?? 0
         let colors = record["dropped_colors"].number.flatMap(Int.init) ?? 0
-        dropped = axes + colors > 0 ? (japanese ? "記述に無いため落とした項目：軸 \(axes)・色 \(colors)" : "Dropped as not in the description: \(axes) axes, \(colors) colors") : nil
+        dropped = axes + colors > 0 ? (japanese ? "記述に無いため落とした項目：軸 \(axes)・色 \(colors)" : "Dropped as not in the description: \(axes) \(axes == 1 ? "axis" : "axes"), \(colors) \(colors == 1 ? "color" : "colors")") : nil
     }
 }
 

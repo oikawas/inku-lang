@@ -288,10 +288,10 @@ import XCTest
 
     func testTheCardsNameColorsAlikeAndTheTool() async throws {
         let (app, _, _, _) = try await drawn()
-        for (language, color, tool) in [("ja", "色", "デジタル"), ("en", "Color", "digital")] {
+        for (language, color, arrangement, tool) in [("ja", "色", "色", "デジタル"), ("en", "Color catalog", "Color arrangement", "digital")] {
             app.display.preferences.language = language
             XCTAssertEqual(PhoneSeriesView.name("catalog_change", display: app.display), color)
-            XCTAssertEqual(PhoneSeriesView.name("color_arrangement_change", display: app.display), color)
+            XCTAssertEqual(PhoneSeriesView.name("color_arrangement_change", display: app.display), arrangement)
             func edge(_ tools: String) -> LineageEdge {
                 LineageEdge(id: "e", parentNodeID: "p", childNodeID: "c", derivationKind: "tool_change", metadataJSON: #"{"tools":\#(tools)}"#, at: 0)
             }

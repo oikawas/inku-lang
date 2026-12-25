@@ -53,6 +53,10 @@ struct ArtworkCanvas: View {
     var compositionQuotes: [String: String] = [:]
     /// The work tab's 3D view in place of the picture (workspace style only). The picture stays drawn behind it.
     var replacement: ArtworkReplacement? = nil
+    /// Things of the picture are moved on it once the session is begun; without it the canvas is as it was.
+    var grab: GrabCanvas? = nil
+    /// Leaves the caption out, and its room to the picture, without touching the zoom as the caption's own setting does.
+    var hidesCaption = false
     @Environment(DisplaySettings.self) private var display
     @Environment(\.displayScale) private var displayScale
     @Environment(\.inkuTooltipsCovered) private var covered
@@ -70,7 +74,9 @@ struct ArtworkCanvas: View {
     @State private var verticalCaption = false
     @State private var captionSize = CGSize.zero
 
-    private var captionShown: Bool { display.preferences.captionVisible && !caption.isEmpty }
+    private var captionWanted: Bool { display.preferences.captionVisible && !caption.isEmpty }
+    private var captionShown: Bool { captionWanted && !hidesCaption }
+    private var grabbing: GrabSession? { grab.flatMap { $0.session.isOpen ? $0.session : nil } }
     private var captionOnRight: Bool { display.preferences.captionPosition == "right" }
     private var captionIsVertical: Bool { display.preferences.captionVertical && verticalCaption }
 
@@ -90,10 +96,10 @@ struct ArtworkCanvas: View {
         case .viewer: viewerBody
         } }
         .onChange(of: caption, initial: true) { _, value in verticalCaption = CanvasInteraction.supportsVerticalCaption(value) }
-        .onChange(of: captionShown) { if replacement == nil { reset() } }
-        .onChange(of: display.preferences.captionVertical) { if captionShown, replacement == nil { reset() } }
+        .onChange(of: captionWanted) { if replacement == nil { reset() } }
+        .onChange(of: display.preferences.captionVertical) { if captionWanted, replacement == nil { reset() } }
         .onChange(of: display.preferences.captionPosition) {
-            if captionShown, replacement == nil, captionIsVertical || style == .embedded { reset() }
+            if captionWanted, replacement == nil, captionIsVertical || style == .embedded { reset() }
         }
     }
 
@@ -107,7 +113,12 @@ struct ArtworkCanvas: View {
                 .onChange(of: ratio, initial: true) { _, ratio in onViewerAspect?(ratio) }
         }
         .onAppear { svgKey = svg.hashValue; adoptViewport() }
-        .onChange(of: svg) { _, value in svgKey = value.hashValue; picture.clear(); reset() }
+        .onChange(of: svg) { _, value in svgKey = value.hashValue; showAnother() }
+    }
+
+    /// Another picture starts fitted. The one just kept from moved things comes where it is, under the moved picture.
+    private func showAnother() {
+        if grab?.session.phase == .saved { viewport?.wrappedValue.svgKey = svgKey } else { picture.clear(); reset() }
     }
 
     /// A kept viewport belongs to one picture; the gesture origins resume from it.
@@ -128,7 +139,7 @@ struct ArtworkCanvas: View {
                     let current = viewport.map { $0.wrappedValue.svgKey == svgKey } ?? true
                     ZStack {
                         replacement.content(geometry.size, fit.box, current ? scale : 1, current ? offset : .zero)
-                        if display.preferences.captionVisible, !caption.isEmpty { workspaceCaption(size: geometry.size) }
+                        if captionShown { workspaceCaption(size: geometry.size) }
                     }
                     .frame(width: geometry.size.width, height: geometry.size.height)
                 } else {
@@ -143,7 +154,7 @@ struct ArtworkCanvas: View {
             if showsZoomControls { zoomCapsule.padding(zoomControlsAtTop ? .top : .bottom, 14) }
         }
         .onAppear { svgKey = svg.hashValue; adoptViewport() }
-        .onChange(of: svg) { _, value in svgKey = value.hashValue; picture.clear(); reset() }
+        .onChange(of: svg) { _, value in svgKey = value.hashValue; showAnother() }
     }
 
     /// The Web fit for this canvas: the saved proportion, or the picture's own until a saved one is known.
@@ -179,12 +190,12 @@ struct ArtworkCanvas: View {
                 .inkuTooltip(display.tooltip("縮小", serverKey: "tooltipCanvasZoomOut"))
             Text("\(Int((fitZoom * zoom * 100).rounded()))%").inkuFont(11, weight: .medium).monospacedDigit()
                 .frame(minWidth: 38)
-            Button { stepZoom(1.25) } label: { Text("＋").inkuFont(16).frame(width: 32, height: 28).contentShape(Rectangle()) }
+            Button { stepZoom(1.25) } label: { Text("+").inkuFont(16).frame(width: 32, height: 28).contentShape(Rectangle()) }
                 .accessibilityLabel(display.localized("拡大"))
                 .disabled(zoom >= CanvasInteraction.maximumScale)
                 .inkuTooltip(display.tooltip("拡大", serverKey: "tooltipCanvasZoomIn"))
             Rectangle().fill(InkuColor.border).frame(width: 1, height: 28)
-            Button { if let replacement { replacement.fit() } else { reset() } } label: {
+            Button { if let replacement { replacement.fit() } else if grabbing?.dragging != true { reset() } } label: {
                 Text("⊙").inkuFont(11).foregroundStyle(.secondary).frame(width: 32, height: 28).contentShape(Rectangle())
             }
                 .accessibilityLabel(display.localized("用紙に合わせる"))
@@ -199,6 +210,8 @@ struct ArtworkCanvas: View {
     }
 
     private func stepZoom(_ factor: CGFloat) {
+        // The paper stays as it is under a pull.
+        guard grabbing?.dragging != true else { return }
         if let replacement { replacement.setZoom(CanvasInteraction.boundedScale(replacement.zoom * factor)) } else { setScale(scale * factor) }
     }
 
@@ -233,7 +246,7 @@ struct ArtworkCanvas: View {
             .inkuFont(12)
             .disabled(picture.image == nil)
         }
-        .onChange(of: svg) { _, _ in picture.clear(); reset() }
+        .onChange(of: svg) { _, _ in showAnother() }
     }
 
     @ViewBuilder private func interactiveCanvas(size: CGSize, box: CGSize?) -> some View {
@@ -258,7 +271,8 @@ struct ArtworkCanvas: View {
 
     private func canvasContent(size: CGSize, box: CGSize?) -> some View {
               let pictureRect = fittedRect(in: size, box: box)
-              let plan = hidesDetail ? nil : pictureRect.flatMap {
+              // The moved picture covers it.
+              let plan = hidesDetail || grabbing?.picture != nil ? nil : pictureRect.flatMap {
                   CanvasInteraction.detailPlan(picture: $0, area: size, scale: scale, offset: offset, pixelScale: displayScale,
                                                limits: InkuCore.displayLayout)
               }
@@ -289,9 +303,20 @@ struct ArtworkCanvas: View {
                     detailLayer(size: size, box: box)
                     rangeFrame(size: size, box: box)
                     compositionFrame(size: size, box: box)
-                    if let pictureRect, let placement, let placementText, placement.visible {
+                    if let pictureRect, let placement, let placementText, placement.visible, grabbing == nil {
                         PlacementOverlay(draft: placement,
                             paper: CanvasInteraction.zoomedPicture(pictureRect, area: size, scale: scale, offset: offset), text: placementText)
+                            .frame(width: size.width, height: size.height)
+                    }
+                    if let grabbing, let pictureRect {
+                        let pixels = Self.wholePixels(box: box ?? CGSize(width: size.width - 36, height: size.height - 36), displayScale: displayScale)
+                        GrabCanvasLayer(session: grabbing, paper: CanvasInteraction.zoomedPicture(pictureRect, area: size, scale: scale, offset: offset),
+                                        canvas: .init(width: pixels.width, height: pixels.height, zoom: scale), canPan: scale > 1,
+                                        onPan: { way in
+                                            offset = CGSize(width: offset.width + way.width, height: offset.height + way.height)
+                                            dragOrigin = offset
+                                        },
+                                        onPinch: { setScale(scale * $0) })
                             .frame(width: size.width, height: size.height)
                     }
                 } else if picture.loading || (picture.error == nil && style == .viewer && !svg.isEmpty) {
@@ -303,7 +328,7 @@ struct ArtworkCanvas: View {
                         // The workspace's history arrows (38pt circles, 14pt from each edge) stay clear of the text.
                         .padding(.horizontal, box == nil ? 0 : 56)
                 }
-                if picture.image != nil, display.preferences.captionVisible, !caption.isEmpty {
+                if picture.image != nil, captionShown {
                     if case .viewer = style, phone {
                         phoneViewerCaption(size: size, fittedPicture: pictureRect)
                     } else if box == nil { captionOverlay(size: size, fittedPicture: pictureRect) } else { workspaceCaption(size: size, fittedPicture: pictureRect) }
@@ -313,13 +338,16 @@ struct ArtworkCanvas: View {
               .frame(width: size.width, height: size.height)
               .onContinuousHover { phase in
                   switch phase {
-                  case .active(let point): activeCompositionThing?.wrappedValue = thing(at: point, size: size, box: box)
+                  case .active(let point): if grabbing == nil { activeCompositionThing?.wrappedValue = thing(at: point, size: size, box: box) }
                   case .ended: activeCompositionThing?.wrappedValue = nil
                   }
               }
               .simultaneousGesture(SpatialTapGesture().onEnded { value in
                   if phone { activeCompositionThing?.wrappedValue = thing(at: value.location, size: size, box: box) }
               })
+              .onChange(of: GrabShown(workID: grab?.workID, shown: picture.error != nil || picture.imageSVG == svg && !picture.loading), initial: true) { _, now in
+                  if now.shown { grab?.session.pictureShown(workID: now.workID) }
+              }
               .task(id: DetailRequest(svg: svg, plan: plan)) {
                   await picture.loadWindow(svg: svg, plan: plan, renderer: renderer)
               }
@@ -341,7 +369,7 @@ struct ArtworkCanvas: View {
     }
 
     @ViewBuilder private func compositionFrame(size: CGSize, box: CGSize?) -> some View {
-        if let active = activeCompositionThing?.wrappedValue {
+        if grabbing == nil, let active = activeCompositionThing?.wrappedValue {
           ForEach(Array(compositionUnits.enumerated()), id: \.offset) { _, unit in
            if unit["thing"].number == active, let rect = thingRect(unit, size: size, box: box) {
             Rectangle().strokeBorder(Color.accentColor, lineWidth: 2).background(Color.accentColor.opacity(0.08))
@@ -411,6 +439,8 @@ struct ArtworkCanvas: View {
         let height: UInt32
         let picture: ObjectIdentifier
     }
+    /// Whether the whole of this work's picture stands on the canvas, or never will.
+    private struct GrabShown: Equatable { let workID: String?, shown: Bool }
     private struct DetailRequest: Equatable { let svg: String; let plan: CanvasDetailPlan? }
     private func requestKey(box: CGSize) -> RequestKey {
         let pixels = Self.wholePixels(box: box, displayScale: displayScale)
@@ -657,7 +687,11 @@ public final class CanvasPicture {
             // A cancelled request with no request after it leaves no progress mark behind.
             guard generation == mine else { return }
             loading = false
-            if !(error is CancellationError), !Task.isCancelled { self.error = error.localizedDescription }
+            if !(error is CancellationError), !Task.isCancelled {
+                // Another work's picture may still stand here (`showAnother`).
+                if imageSVG != svg { clear() }
+                self.error = error.localizedDescription
+            }
         }
     }
 }

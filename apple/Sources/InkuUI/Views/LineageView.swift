@@ -11,32 +11,26 @@ private struct LineageNodeRefinementMenu: View {
     let onAction: (SavedWork, String) -> Void
     let writingLocked: Bool
 
-    private var title: String {
-        let title = model.display.webCopy("workActionMenuTitle", "作品編集")
-        switch model.workActionState(for: work) {
-        case .userDDL: return title + " " + model.display.webCopy("workActionDdlOrigin", "（DDL直接生成作品）")
-        case .lockedDescription: return title + " " + model.display.webCopy("descriptionLockedMark", "ロック")
-        default: return title
-        }
-    }
-
     var body: some View {
         Section {
-            SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked)
+            SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked, offersGrab: true)
         } header: {
-            Text(title)
+            Text(model.workActionMenuTitle(work))
         }
     }
 }
 
-/// The lock of a work fixed by an edited DDL, read here for the same reason as the menu above.
+/// The lock of a work whose description is held (LineagePanel.svelte `held-mark`), read here for the same reason as the menu above.
 @MainActor
 private struct LineageNodeLockMark: View {
     let model: AppModel
     let work: SavedWork
 
     var body: some View {
-        if model.workActionState(for: work) == .lockedDescription {
+        if let held = model.heldWords(for: work) {
+            Label(model.display.webCopy("descriptionLockedShort", "ロック"), systemImage: "lock.fill").inkuFont(10)
+                .inkuTooltip(model.display.tooltipValue(held.reason))
+        } else if model.workActionState(for: work) == .lockedDescription {
             Label(model.display.webCopy("descriptionLockedMark", "ロック"), systemImage: "lock.fill").inkuFont(10)
                 .inkuTooltip(model.display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason"))
         }
@@ -80,6 +74,8 @@ struct LineageView: View {
     @State private var noteEditors: [String: LibraryNoteEditorModel] = [:]
     @State private var actionAfterDetails: (work: SavedWork, action: String)?
     @State private var trashConfirmation: LineageTrashConfirmation?
+    @State private var notice = LibraryChangeNotice()
+    @State private var overviewNotice = LibraryChangeNotice()
     @State private var providers: [ProviderSettings] = []
     @FocusState private var focusedNodeID: String?
     private var library: LibraryModel { model.library }
@@ -143,6 +139,15 @@ struct LineageView: View {
         .overlay(alignment: .topTrailing) {
             if overview { overviewCloseButton.padding(12) }
         }
+        // The panel and the map in its sheet each ask and answer for themselves: one behind a sheet is not seen.
+        .libraryConfirmation(Binding(get: { library.lineageBrowsing.overviewOpen == overview ? trashConfirmation : nil },
+                                     set: { trashConfirmation = $0 }), display: model.display, question: {
+            LibraryDeletion(ids: $0.ids, movesToTrash: true).question(display: model.display, trashed: 0)
+        }) { request in
+            guard !library.mutating, !writingDisabled else { return }
+            Task { await library.trash(ids: request.ids); await model.displayedWorkLeft(next: library.lineageDisplayGraph?.nodes.compactMap(\.work) ?? []) }
+        }
+        .libraryChangeNotice(overview ? overviewNotice : notice, display: model.display)
     }
 
     /// Web LineagePanel.svelte:707-719 and 1025-1028 (Build 1592): the one way out of the map besides Esc, a round × 12
@@ -192,13 +197,6 @@ struct LineageView: View {
         .task(id: model.providerSettingsRevision) { providers = await model.hostSettings().providers }
         .task(id: library.lineageDisplayGraph?.nodes.compactMap(\.work).map(\.id) ?? []) {
             await model.loadWorkActionStates(workIDs: library.lineageDisplayGraph?.nodes.compactMap(\.work).map(\.id) ?? [])
-        }
-        .alert(item: $trashConfirmation) { request in
-            Alert(title: Text(model.display.localizedFormat("%ld件をごみ箱に移動しますか？", request.ids.count)),
-                  primaryButton: .default(Text(model.display.localized("実行"))) {
-                      guard !library.mutating, !writingDisabled else { return }
-                      Task { await library.trash(ids: request.ids) }
-                  }, secondaryButton: .cancel(Text(model.display.localized("キャンセル"))))
         }
     }
 
@@ -255,7 +253,7 @@ struct LineageView: View {
                 // LineagePanel.svelte:738 WorkActionMenu (header): btn-refine before the word.
                 Menu {
                     if let work = focusWork {
-                        SavedWorkRefinementActions(model: model, work: work, onAction: dispatchWorkAction, writingLocked: writingDisabled)
+                        SavedWorkRefinementActions(model: model, work: work, onAction: dispatchWorkAction, writingLocked: writingDisabled, offersGrab: true)
                     }
                 } label: { InkuMenuIcon.label(model.display.localized("推敲する"), .btnRefine) }.disabled(focusWork == nil || writingDisabled)
                 Button(model.display.localized("作品を大きく見る")) { if let work = focusWork { openInCanvas(work) } }
@@ -498,10 +496,13 @@ struct LineageView: View {
     private func openWork(_ item: LineageItem) {
         guard let work = item.work, !model.isBrowsingLocked,
               work.id != model.selectedWorkID || item.id != library.lineageDisplayGraph?.focusNodeID else { return }
-        onBrowseWork(work)
         Task {
-            if work.id == model.selectedWorkID { await library.loadLineage(work: work) }
-            else { await model.selectWork(work) }
+            if work.id == model.selectedWorkID {
+                // The canvas may show a batch's work instead.
+                guard await model.mayLeaveMoves(for: work.id) else { return }
+                onBrowseWork(work); await library.loadLineage(work: work)
+            }
+            else { await model.openWorkForAuthor(work, leaving: { onBrowseWork(work) }, then: {}) }
         }
     }
 
@@ -544,29 +545,7 @@ struct LineageView: View {
 
     private func operation(_ kind: String?) -> String { Self.operation(kind, display: model.display) }
 
-    static func operation(_ kind: String?, display: DisplaySettings) -> String {
-        if kind == "placement_change" { return display.label("置き直し", "Reposition") }
-        if kind == "laws_change" { return display.preferences.language == "en" ? "Laws" : "法則" }
-        if kind == "chunk_move" { return display.webCopy("aiRefineKindChunks", "まとまりの手") }
-        if display.preferences.language == "en" {
-            if kind == nil { return "Origin" }
-            let labels = ["touch_change": "Touch", "layout_change": "Layout", "catalog_change": "Color",
-                          "color_arrangement_change": "Color arrangement", "ground_change": "Ground", "tool_change": "Touches",
-                          "reinterpretation": "Reading", "model_comparison": "Model", "language_comparison": "Language",
-                          "ddl_edit": "DDL edit", "description_edit": "Description edit", "replay": "Replay",
-                          "canvas_aspect_change": "Canvas change", "canvas_fit": "Fit", "variation": "Variation (retired)", "sketch_grain_change": "Sketch from life",
-                          "composition_form_change": "Composition and laws"]
-            if let kind, let label = labels[kind] { return label }
-        }
-        // layout_change: the child that moved one thing to another place (Web 3a90dea84, author 2026-11-13).
-        let labels = ["tool_change": "てざわり", "touch_change": "タッチ", "layout_change": "配置", "catalog_change": "色",
-                      "color_arrangement_change": "配色", "ground_change": "支持体",
-                      "reinterpretation": "解釈", "model_comparison": "モデル", "language_comparison": "言語",
-                      "ddl_edit": "DDL編集", "description_edit": "記述編集", "replay": "再描画",
-                      "canvas_aspect_change": "キャンバス変更", "canvas_fit": "はめ込み", "variation": "変奏（旧）", "sketch_grain_change": "写生の有無",
-                      "composition_form_change": "構図と法則", "render_engine_change": "描画エンジン", "external_seed_change": "シード", "renga_reply": "連歌"]
-        return display.localized(kind.flatMap { labels[$0] ?? $0 } ?? "起点")
-    }
+    static func operation(_ kind: String?, display: DisplaySettings) -> String { derivationKindLabel(kind, display: display) }
 }
 
 /// One layout pass of the lineage plot, worked out once (`LineageView.plotContext`).
@@ -623,6 +602,7 @@ private struct LineageNodeCard: View, Equatable {
     let modelTitle: String
     let focus: FocusState<String?>.Binding
     let actions: LineageNodeCardActions
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
     private var library: LibraryModel { model.library }
     private var display: DisplaySettings { model.display }
 
@@ -645,7 +625,7 @@ private struct LineageNodeCard: View, Equatable {
                         .disabled(state.mutating || state.browsingLocked)
                     }
                     // LineagePanel.svelte:862: btn-star, or btn-star-filled when starred, in the 22pt circle.
-                    Button { Task { await library.toggleStar(work) } } label: {
+                    Button { Task { await library.change(notice: notice) { await $0.toggleStar(work) } } } label: {
                         InkuIcon(name: work.starred ? .btnStarFilled : .btnStar).frame(width: 22, height: 22)
                             .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
                             .inkuPhoneTarget()
@@ -653,8 +633,8 @@ private struct LineageNodeCard: View, Equatable {
                         .foregroundStyle(work.starred ? Color.orange : Color.secondary)
                         .accessibilityLabel(display.localized(work.starred ? "スターを外す" : "スターを付ける"))
                         .disabled(state.writingDisabled || state.mutating)
-                    Button { Task { await library.toggleRevision(work) } } label: {
-                        Image(systemName: "flag.fill").inkuFont(12).frame(width: 24, height: 24)
+                    Button { Task { await library.change(notice: notice) { await $0.toggleRevision(work) } } } label: {
+                        InkuIcon(name: state.forRevision ? .btnFlagFilled : .btnFlag).frame(width: 24, height: 24)
                             .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
                             .inkuPhoneTarget()
                     }
@@ -726,8 +706,15 @@ private struct LineageNodeCard: View, Equatable {
     }
 
     private var operationRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(operation).fixedSize()
+        let moved = model.usesDrawDefaults ? operation : derivationText(parentEdge, display: display)
+        return HStack(alignment: .firstTextBaseline, spacing: 5) {
+            if moved == operation {
+                Text(operation).fixedSize()
+            } else {
+                // Things moved by hand: "配置（椿を右へ）", whole in the tooltip where a name is cut.
+                Text(moved).lineLimit(1)
+                    .inkuTooltip(display.tooltipValue(derivationWhole(parentEdge, display: display)), focus: .none)
+            }
             if let detail = compositionDerivationDetail(parentEdge, display: display) {
                 Text(detail).lineLimit(1)
             }
@@ -770,6 +757,7 @@ private struct LineageNodeMenu: View {
     let pathOnly: Bool
     let state: LineageNodeCardState
     let actions: LineageNodeCardActions
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
     private var library: LibraryModel { model.library }
     private var display: DisplaySettings { model.display }
     private func tip(_ key: String) -> String { display.tooltip(key) }
@@ -797,21 +785,25 @@ private struct LineageNodeMenu: View {
             Button(display.localized("作品を大きく見る"), systemImage: "eye") { actions.openInCanvas(work) }.disabled(state.browsingLocked)
             Button(display.localized("生成情報"), systemImage: "info.circle") { actions.dispatch(work, "info") }.disabled(state.browsingLocked || work.trashed)
             Button(display.localized("制作で編集"), systemImage: "pencil") {
-                Task { await model.selectWork(work); NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": work.id]) }
+                Task {
+                    await model.openWorkForAuthor(work) {
+                        NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": work.id])
+                    }
+                }
             }.disabled(state.browsingLocked || work.trashed)
-            SavedWorkRefinementActions(model: model, work: work, onAction: actions.dispatch, writingLocked: state.writingDisabled)
+            SavedWorkRefinementActions(model: model, work: work, onAction: actions.dispatch, writingLocked: state.writingDisabled, offersGrab: true)
             Button(display.localized("書き出す")) { actions.dispatch(work, "export") }.disabled(state.writingDisabled || work.trashed)
             Button(display.localized(state.checked ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
                 actions.setChecked(work.id, !state.checked)
             }.disabled(state.mutating || state.browsingLocked || work.trashed)
-            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.toggleStar(work) } }
+            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.change(notice: notice) { await $0.toggleStar(work) } } }
                 .disabled(state.mutating || state.writingDisabled)
-            Button(display.localized("推敲の印"), systemImage: state.forRevision ? "pencil.circle.fill" : "pencil.circle") { Task { await library.toggleRevision(work) } }
+            Button(display.localized("推敲の印"), inkuIcon: state.forRevision ? .btnFlagFilled : .btnFlag) { Task { await library.change(notice: notice) { await $0.toggleRevision(work) } } }
                 .disabled(state.mutating || state.writingDisabled)
             if let hash = work.renderHash { Button(display.localized("描画ハッシュ全体をコピー"), systemImage: "doc.on.doc") { library.copyHash(hash) } }
             Divider()
             if work.trashed {
-                Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(state.mutating || state.writingDisabled)
+                Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.change(notice: notice) { await $0.restore(ids: [work.id]) } } }.disabled(state.mutating || state.writingDisabled)
             } else {
                 Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll) { actions.trash([work.id]) }
                     .disabled(state.mutating || state.writingDisabled)

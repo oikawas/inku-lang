@@ -6,7 +6,6 @@ public struct SavedModelFact: Sendable, Equatable, Identifiable {
     public let role: Role
     public let reference: String?
     public var id: String { role.rawValue }
-    public var label: String { role == .interpretation ? "解釈モデル" : "描画モデル" }
 }
 
 public enum SavedWorkFacts {

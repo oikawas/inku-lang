@@ -1,3 +1,4 @@
+import AVFoundation
 import CryptoKit
 import Foundation
 import InkuHost
@@ -35,6 +36,79 @@ final class OnpuPlaybackTests: XCTestCase {
             let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
             XCTAssertEqual(hash, expected, id)
         }
+    }
+
+    /// The saved work's own WAV: one whole cycle that the system's reader opens and finds a sound in.
+    func testASavedWorksWAVHoldsOneCycle() async throws {
+        let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let input = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("core/crates/inku-onpu-compose/tests/fixtures/works/w01_black_pen_circles.json")))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let work = SavedWork(id: "wav", at: 1, input: "onpu", score: input["request"]["score"].text, svg: "<svg/>",
+                             ddl: input["ddl"].string, catalogID: "default", renderCanvasAspectID: "square",
+                             instructionLangResolved: input["language"].string, lineageNodeID: "wav")
+        try await database.save(work, node: LineageNode(id: work.id, historyID: work.id, at: 1))
+        let onpu = try await PipelineHost(database: database).onpu(workID: work.id, drawingLimits: nil)
+        let frames = try XCTUnwrap(ExactJSON(data: onpu)["cycle"]["length_samples"].number.flatMap { Int($0) })
+        let wav = try await OnpuWavExport.render(onpu)
+        XCTAssertEqual(wav.prefix(4), Data("RIFF".utf8))
+        XCTAssertEqual(wav[8..<16], Data("WAVEfmt ".utf8))
+        XCTAssertEqual(wav.count, 112 + frames * 6)
+
+        let url = folder.appendingPathComponent("work.wav")
+        try wav.write(to: url)
+        let file = try AVAudioFile(forReading: url)
+        XCTAssertEqual(file.length, AVAudioFramePosition(frames))
+        XCTAssertEqual(file.fileFormat.sampleRate, 48_000)
+        XCTAssertEqual(file.fileFormat.channelCount, 2)
+        file.framePosition = file.length / 2
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 480_000))
+        try file.read(into: buffer)
+        let samples = UnsafeBufferPointer(start: try XCTUnwrap(buffer.floatChannelData)[0], count: Int(buffer.frameLength))
+        XCTAssertGreaterThan(samples.map(abs).max() ?? 0, 0.001)
+    }
+
+    /// Failure: a second export starts beside the first, or a sound is saved after its work has gone.
+    func testAWAVRunsOnceAndIsDroppedWithItsWork() async {
+        let export = OnpuWavExport()
+        var rendering: CheckedContinuation<Data, Never>?
+        var saved: [String] = [], ends: [String] = []
+        func start(_ id: String, place: URL? = URL(fileURLWithPath: "/dev/null"), fails: Bool = false) -> Bool {
+            export.start(workID: id, prepare: { if fails { throw HostError("onpu_unavailable") }; return Data() }, destination: { place },
+                         render: { _ in await withCheckedContinuation { rendering = $0 } },
+                         save: { _, _ in export.follow([]); saved.append(id); return true },
+                         finish: { outcome in
+                             switch outcome {
+                             case .saved: ends.append("saved"); case .declined: ends.append("declined")
+                             case .dropped: ends.append("dropped"); case .failed: ends.append("failed")
+                             }
+                         })
+        }
+        XCTAssertTrue(start("a"))
+        XCTAssertFalse(start("a"))
+        await until { rendering != nil }
+        export.follow(["a", "b"])
+        XCTAssertTrue(export.preparing)
+        export.follow(["b"])
+        XCTAssertFalse(export.preparing)
+        let late = rendering
+        rendering = nil
+
+        XCTAssertTrue(start("b"))
+        await until { rendering != nil }
+        late?.resume(returning: Data())
+        rendering?.resume(returning: Data())
+        await until { !export.preparing }
+        XCTAssertEqual(saved, ["b"])
+
+        XCTAssertTrue(start("c", place: nil))
+        await until { !export.preparing }
+        XCTAssertTrue(start("d", fails: true))
+        await until { !export.preparing }
+        XCTAssertEqual(saved, ["b"])
+        XCTAssertEqual(ends, ["dropped", "saved", "declined", "failed"])
     }
 
     func testAWorkChangeDiscardsLatePreparationAndStaleAudioEvents() async {
@@ -118,8 +192,8 @@ final class OnpuPlaybackTests: XCTestCase {
     }
 
     func testAboutShowsTheLinkedCoreOnpuVersion() {
-        XCTAssertEqual(AboutInkuView.onpuVersionRow.title, "Onpu engine ver.")
-        XCTAssertEqual(AboutInkuView.onpuVersionRow.value, "12")
+        XCTAssertEqual(AboutInkuView.onpuVersionRow(DisplaySettings()).title, "音譜エンジンの版")
+        XCTAssertEqual(AboutInkuView.onpuVersionRow(DisplaySettings()).value, "12")
     }
 
     private func until(_ done: () -> Bool) async {

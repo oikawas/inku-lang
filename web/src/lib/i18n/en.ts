@@ -835,7 +835,7 @@ export const en: LangPack = {
 	grabBlockedShared: 'Things can’t be moved in someone else’s work.',
 	grabBlocksRefine: 'Refinement is unavailable while things are being moved.',
 	grabBlocksUse: 'Unavailable while things are being moved.',
-	grabLostHeading: 'What you moved could not be kept.',
+	grabLostHeading: 'What you moved could not be kept',
 	grabLostMessage: 'The original has not changed. To keep it, open the original and move the things again.',
 	grabLostUnheard: 'The server did not answer. If the new work is not in the history, open the original and move the things again.',
 	grabLeaveHeading: 'Discard the moves and go back to the saved picture?',

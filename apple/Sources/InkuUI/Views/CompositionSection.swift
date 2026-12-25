@@ -21,6 +21,8 @@ struct CompositionSection: View {
         guard inherited || record?["state"].string == "used", record?["answer"].object != nil else { return nil }
         return record?["answer"]
     }
+    /// CompositionSection.svelte `busy`: things of the picture are moved.
+    private var waitsForGrab: String { display.tooltipValue(display.webCopy("grabBlocksUse", "")) }
     private var fallback: Bool { record?["state"].string == "fallback" }
     private var open: Binding<Bool> { Binding(get: { display.preferences.compositionExpanded ?? false }, set: { display.preferences.compositionExpanded = $0 }) }
 
@@ -34,15 +36,16 @@ struct CompositionSection: View {
                             Button { onAction(work, "composition-form") } label: {
                                 InkuIconLabel(icon: .btnChangeComp, title: display.webCopy("workActionComposition", "構図と法則を変える"))
                             }
-                                .disabled(disabled || model.workActionState(for: work)?.canReadDescription != true)
+                                .disabled(disabled || model.grab.isOpen || model.workActionState(for: work)?.canReadDescription != true)
                                 // CompositionSection.svelte:89: the reason shows only for a work whose description is held.
-                                .inkuTooltip(model.heldWords(for: work).map { display.tooltipValue($0.reason) }
+                                .inkuTooltip(model.grab.isOpen ? waitsForGrab : model.heldWords(for: work).map { display.tooltipValue($0.reason) }
                                              ?? (model.workActionState(for: work) == .lockedDescription ? display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason") : ""))
                         }
                         Button { onAction(work, "layout") } label: {
                             InkuIconLabel(icon: .btnChangeLayout, title: display.webCopy("canvasVaryComposition", "配置を変える"))
                         }
-                            .disabled(disabled || model.workActionState(for: work)?.canVaryLayout == false)
+                            .disabled(disabled || model.grab.isOpen || model.workActionState(for: work)?.canVaryLayout == false)
+                            .inkuTooltip(model.grab.isOpen ? waitsForGrab : "")
                       }.buttonStyle(InkuGhostButtonStyle())
                     }
                     details(answer).padding(.top, 6)

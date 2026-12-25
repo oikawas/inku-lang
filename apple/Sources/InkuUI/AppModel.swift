@@ -389,6 +389,8 @@ public final class AppModel {
     /// The questions asked over the window, and over an instruction window (`canvasFitConfirmation` shows both).
     let windowConfirmer = InkuConfirmer()
     let editorConfirmer = InkuConfirmer()
+    /// Moving things on the canvas of the Mac and the iPad; the iPhone's work page has its own.
+    @ObservationIgnored private(set) lazy var grab = GrabSession.canvas(self)
     /// The creation screen's own window of new instructions covers the workspace.
     var newInstructionsOpen = false
     @ObservationIgnored private var awaitingRun: (executionID: String, boxes: RunBoxes)?

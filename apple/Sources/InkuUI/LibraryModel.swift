@@ -205,6 +205,7 @@ public final class LibraryModel {
     public var awaitingRead: Bool { loading || readScheduled }
     public private(set) var mutating = false
     public private(set) var errorText: String?
+    @ObservationIgnored private var mutationFailure: String?
     public private(set) var status = ""
     /// Web `lineage_generation` of listed works, by lineage node.
     public private(set) var generations: [String: Int] = [:]
@@ -341,6 +342,16 @@ public final class LibraryModel {
     public var filter: LibraryQuery {
         LibraryQuery(text: query, trashed: isTrash, starred: starredOnly,
                      forRevision: revisionOnly, order: order, canvasSearch: canvasSearch, modelFilter: modelFilter?.filter)
+    }
+
+    /// Web `historyFiltered` with the search: a condition narrows the listing. The trash is a place, not a condition.
+    public var conditioned: Bool {
+        starredOnly || revisionOnly || modelFilter != nil || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Web `clearConditions`: every filter and the search, at once.
+    public func clearConditions() {
+        query = ""; starredOnly = false; revisionOnly = false; modelFilter = nil
     }
 
     /// Read the model filter's counts again when a work was saved, changed or removed since they were read (the Web asks
@@ -931,6 +942,16 @@ public final class LibraryModel {
         }
     }
 
+    /// Why `operation` could not change the saved works, nil when it did. The caller says it, so it leaves `errorText`.
+    func failure(of operation: (LibraryModel) async -> Void) async -> String? {
+        mutationFailure = nil
+        await operation(self)
+        guard let reason = mutationFailure else { return nil }
+        mutationFailure = nil
+        if errorText == reason { errorText = nil }
+        return reason
+    }
+
     @discardableResult
     private func mutate(ids: [String]? = nil, _ operation: (InkuDatabase) async throws -> String) async -> Bool {
         guard let database, !mutating else { return false }
@@ -943,7 +964,7 @@ public final class LibraryModel {
             else { allWorksMutationRevision &+= 1 }
             return true
         }
-        catch { errorText = error.localizedDescription; return false }
+        catch { errorText = error.localizedDescription; mutationFailure = errorText; return false }
     }
 
     public func toggleGroup(_ root: String) async {

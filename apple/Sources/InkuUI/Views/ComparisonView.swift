@@ -9,7 +9,9 @@ public struct ComparisonView: View {
     @State private var namingProviders: [ProviderSettings] = []
     @State private var revealOptions = 0
     @State private var closedByButton = false
+    @State private var composition: ExactJSON?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkuPhoneLayout) private var phone
     private let onCommitted: (SavedWork) -> Void
     /// Set when the dialog sits over the window instead of in a sheet (iPad), where `dismiss` does nothing.
     private let onClose: (@MainActor () -> Void)?
@@ -29,29 +31,17 @@ public struct ComparisonView: View {
                     closeDisabled: comparison.running || comparison.hasUnsaved || model.isBusy, onClose: { closeWithButton() },
                     targetTitle: comparison.kind == .model ? model.display.webCopy("modelCompareTargetTitle", "対象作品") : "推敲対象",
                     targetModelName: comparison.kind == .model ? ModelNaming(providers: namingProviders, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language).displayName(work.stage1Model ?? work.stage2Model) : nil,
-                    topControls: comparison.kind == .model ? AnyView(modelChoices) : nil,
-                    revealOptions: revealOptions) {
+                    pinnedControls: comparison.kind == .model && !phone ? AnyView(VStack(spacing: 8) {
+                        modelHead
+                        if comparison.running { runStatus }
+                    }) : nil,
+                    topControls: comparison.kind == .model ? AnyView(VStack(alignment: .leading, spacing: 8) {
+                        if phone { modelHead }
+                        modelChoices
+                    }) : nil,
+                    bottomControls: AnyView(drawing), revealOptions: revealOptions) {
                     VStack(alignment: .leading, spacing: 12) {
                         if comparison.kind == .catalog { catalogControls }
-                        if !comparison.running && comparison.kind == .catalog && comparison.candidates.isEmpty {
-                            Button { Task { await comparison.generate(app: model) } } label: {
-                                InkuPaintLabel(title: model.display.webCopy("colorCatalogChangeDraw", "ほかの色カタログで描く"))
-                            }.buttonStyle(.borderedProminent).disabled(!comparison.canGenerate || model.isBusy)
-                        }
-                        Label(model.display.localized(comparison.kind == .catalog ? "超高速（LLM不要）" : "低速（LLM・API使用）"), systemImage: "clock")
-                            .inkuFont(11).foregroundStyle(.secondary)
-                        if comparison.running {
-                            RunStatusView(display: model.display, label: comparison.status, stopping: comparison.stopping,
-                                onStop: { Task { await comparison.stop(app: model) } }, journalModel: model,
-                                journalActive: !comparison.saving && comparison.kind == .model) {
-                                if !comparison.saving && comparison.kind == .model { ProviderProgressView(model: model, embedded: true) }
-                            }
-                            if !comparison.saving {
-                                VariationLanesView(display: model.display, states: comparison.laneStates.map {
-                                    switch $0 { case .waiting: .waiting; case .running: .running; case .done: .done }
-                                }, labels: comparison.laneLabels, named: comparison.kind == .model)
-                            }
-                        }
                     }
                 } options: {
                     RefinementOptionsGrid(model: model, options: comparison.candidates.map {
@@ -61,6 +51,7 @@ public struct ComparisonView: View {
                         busy: comparison.running || model.isBusy,
                         placeholder: comparison.kind == .catalog ? "色カタログを替えた候補を並べます。" : "モデルを選んで描くと、候補をここに並べます。",
                         errors: comparison.failures + [comparison.errorText].compactMap { $0 }, status: comparison.status,
+                        targetWork: work, targetComposition: composition, namesComposition: comparison.kind == .model,
                         onPreview: { comparison.preview($0) }, onSelect: { comparison.selectCandidate($0, selected: $1) },
                         onDiscard: { closeWithButton() },
                         onSave: { Task {
@@ -80,6 +71,10 @@ public struct ComparisonView: View {
         }
         .task {
             await comparison.initialize(app: model)
+            if comparison.kind == .model, let work = comparison.original {
+                let record = try? await model.compositionRecord(work: work)
+                composition = record?.own ?? record?.inherited
+            }
             if comparison.kind == .model, comparison.contextAvailable, let saved = model.display.preferences.comparisonModels {
                 let kept = Array(saved.filter(comparison.isModelChoice).prefix(4))
                 if kept != saved { model.display.preferences.comparisonModels = kept }
@@ -90,6 +85,34 @@ public struct ComparisonView: View {
         .task(id: model.providerSettingsRevision) { namingProviders = (await model.hostSettings()).providers }
         .interactiveDismissDisabled(comparison.running || comparison.hasUnsaved || model.isBusy)
         .onDisappear { if !closedByButton { Task { await comparison.stop(app: model); comparison.discardCandidates() } } }
+    }
+
+    var drawing: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !comparison.running && comparison.kind == .catalog && comparison.candidates.isEmpty {
+                Button { Task { await comparison.generate(app: model) } } label: {
+                    InkuPaintLabel(title: model.display.webCopy("colorCatalogChangeDraw", "ほかの色カタログで描く"))
+                }.buttonStyle(.borderedProminent).disabled(!comparison.canGenerate || model.isBusy)
+            }
+            Label(model.display.localized(comparison.kind == .catalog ? "超高速（LLM不要）" : "低速（LLM・API使用）"), systemImage: "clock")
+                .inkuFont(11).foregroundStyle(.secondary)
+            if comparison.running {
+                if phone || comparison.kind == .catalog { runStatus }
+                if !comparison.saving {
+                    VariationLanesView(display: model.display, states: comparison.laneStates.map {
+                        switch $0 { case .waiting: .waiting; case .running: .running; case .done: .done }
+                    }, labels: comparison.laneLabels, named: comparison.kind == .model)
+                }
+            }
+        }
+    }
+
+    private var runStatus: some View {
+        RunStatusView(display: model.display, label: comparison.status, stopping: comparison.stopping,
+            onStop: { Task { await comparison.stop(app: model) } }, journalModel: model,
+            journalActive: !comparison.saving && comparison.kind == .model) {
+            if !comparison.saving && comparison.kind == .model { ProviderProgressView(model: model, embedded: true) }
+        }
     }
 
     /// The buttons tidy before the dialog goes away, so nothing changes while it leaves; a swipe still tidies in
@@ -109,29 +132,32 @@ public struct ComparisonView: View {
         }
     }
 
+    private var modelHead: some View {
+        HStack {
+            Button(model.display.localized("筆致制限を外す")) {
+                comparison.wildOverride = !effectiveWild; comparison.inheritWild = false
+            }.disabled(comparison.running || model.isBusy)
+                .buttonStyle(.bordered).tint(effectiveWild ? Color.accentColor : Color.secondary)
+                .accessibilityValue(model.display.localized(effectiveWild ? "入" : "切"))
+            Spacer()
+            Button {
+                revealOptions += 1
+                Task {
+                    let previousID = comparison.candidates.first?.id
+                    await comparison.generate(app: model)
+                    if let firstID = comparison.candidates.first?.id, firstID != previousID {
+                        revealOptions += 1
+                    }
+                }
+            } label: {
+                InkuPaintLabel(title: model.display.webCopy("modelCompareButton", "選んだモデルで描く"))
+            }.buttonStyle(.borderedProminent).disabled(!comparison.canGenerate || model.isBusy)
+                .inkuTooltip(model.display.tooltip("選んだモデルで記述から描き直し、候補を並べます。記述、色カタログ、キャンバスは保ちます。", serverKey: "tooltipModelCompare"))
+        }
+    }
+
     private var modelChoices: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Button(model.display.localized("筆致制限を外す")) {
-                    comparison.wildOverride = !effectiveWild; comparison.inheritWild = false
-                }.disabled(comparison.running || model.isBusy)
-                    .buttonStyle(.bordered).tint(effectiveWild ? Color.accentColor : Color.secondary)
-                    .accessibilityValue(model.display.localized(effectiveWild ? "入" : "切"))
-                Spacer()
-                Button {
-                    revealOptions += 1
-                    Task {
-                        let previousID = comparison.candidates.first?.id
-                        await comparison.generate(app: model)
-                        if let firstID = comparison.candidates.first?.id, firstID != previousID {
-                            revealOptions += 1
-                        }
-                    }
-                } label: {
-                    InkuPaintLabel(title: model.display.webCopy("modelCompareButton", "選んだモデルで描く"))
-                }.buttonStyle(.borderedProminent).disabled(!comparison.canGenerate || model.isBusy)
-                    .inkuTooltip(model.display.tooltip("選んだモデルで記述から描き直し、候補を並べます。記述、色カタログ、キャンバスは保ちます。", serverKey: "tooltipModelCompare"))
-            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 8)], alignment: .leading, spacing: 8) {
                 ForEach(comparison.modelProviders) { provider in
                     ForEach(SettingsModel.batchModels(for: provider, facts: model.routingFacts)) { entry in comparisonModelCard(entry, provider: provider) }

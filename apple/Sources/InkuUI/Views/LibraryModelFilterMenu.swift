@@ -13,6 +13,8 @@ struct LibraryModelFilterMenu: View {
     let display: DisplaySettings
     let displayName: (String) -> String
     var minHeight: CGFloat? = 28
+    /// Web `max-width: 15rem`; less in a narrow row.
+    var maxWidth: CGFloat = 240
 
     var body: some View {
         surfacedMenu
@@ -35,8 +37,7 @@ struct LibraryModelFilterMenu: View {
         #if os(macOS)
         Menu { picker } label: { Text(title).lineLimit(1).truncationMode(.tail) }
             .inkuBorderlessMenu()
-            // Web `max-width: 15rem`.
-            .frame(maxWidth: 240)
+            .frame(maxWidth: maxWidth)
             .fixedSize(horizontal: false, vertical: true)
             .tint(active ? Color.white : Color.primary)
             .modifier(LibraryGhostSurface(active: active, minHeight: minHeight))
@@ -45,8 +46,7 @@ struct LibraryModelFilterMenu: View {
         Menu { picker } label: {
             Text(title)
                 .lineLimit(1).truncationMode(.tail)
-                // Web `max-width: 15rem`.
-                .frame(maxWidth: 240)
+                .frame(maxWidth: maxWidth)
                 .modifier(LibraryGhostSurface(active: active, minHeight: minHeight))
         }
         .inkuBorderlessMenu(includingIOS: true).fixedSize()

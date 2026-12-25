@@ -33,13 +33,12 @@ public final class HistoryModel {
     @ObservationIgnored private var navigationToken = UUID()
     public init() { library.pageSize = 20; library.canvasSearch = true }
 
-    public var canMoveNewer: Bool { (selectedIndex ?? 0) > 0 }
-    public var canMoveOlder: Bool { library.total > 0 && (selectedIndex ?? 0) < library.total - 1 }
+    /// The work on screen may be outside the list (a filter leaves it out); either arrow then opens the first one.
+    public var canMoveNewer: Bool { selectedIndex.map { $0 > 0 } ?? (library.total > 0) }
+    public var canMoveOlder: Bool { selectedIndex.map { $0 < library.total - 1 } ?? (library.total > 0) }
 
     /// Web `filtered`: a search or a mark narrows the strip, so none found is an answer, not an empty history.
-    public var filtered: Bool {
-        library.starredOnly || library.revisionOnly || library.modelFilter != nil || !library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
+    public var filtered: Bool { library.conditioned }
 
     /// The strip's empty tile now. `heldWorks` is whether the strip has held works since it appeared (Web `heldWorks`).
     public func placeholder(heldWorks: Bool) -> HistoryStripPlaceholder? {
@@ -119,7 +118,7 @@ public final class HistoryModel {
             let index: Int
             if boundary == "latest" { index = 0 }
             else if boundary == "oldest" { index = library.total - 1 }
-            else { index = min(library.total - 1, max(0, (current ?? 0) + delta)) }
+            else { index = current.map { min(library.total - 1, max(0, $0 + delta)) } ?? 0 }
             await library.setPage(index / library.pageSize)
             guard navigationToken == token, !app.isBrowsingLocked,
                   app.selectedWorkID == initialSelection, library.filter == query else { return nil }

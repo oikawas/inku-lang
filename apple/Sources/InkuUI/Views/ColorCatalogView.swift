@@ -30,9 +30,8 @@ struct ColorCatalogView: View {
             HStack {
                 Text(model.display.localized("色カタログ")).inkuFont(14, weight: .semibold)
                 Spacer()
-                Button { confirm() } label: { InkuIcon(name: .btnClose).inkuPhoneTarget() }
+                Button { dismiss() } label: { InkuIcon(name: .btnClose).inkuPhoneTarget() }
                     .buttonStyle(.plain)
-                    .disabled(!canConfirm)
                     .accessibilityLabel(model.display.localized("閉じる"))
                     .inkuTooltip(model.display.tooltip("閉じる"))
             }
@@ -57,6 +56,13 @@ struct ColorCatalogView: View {
         .inkuDialogFrame(width: sheetSize.width, height: sheetSize.height)
     }
 
+    /// Web ColorCatalogModal.svelte `choose`: pressing the catalog already chosen settles on it.
+    private func choose(mode: String, catalogID: String? = nil) {
+        if draftMode == mode, catalogID == nil || catalogID == draftCatalogID { confirm(); return }
+        if let catalogID { draftCatalogID = catalogID }
+        draftMode = mode
+    }
+
     private func confirm() {
         guard canConfirm else { return }
         model.catalogID = draftCatalogID
@@ -75,7 +81,7 @@ struct ColorCatalogView: View {
     }
 
     private var automaticCard: some View {
-        Button { draftMode = "auto" } label: {
+        Button { choose(mode: "auto") } label: {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 5) {
                     Text(model.display.webCopy("colorCatalogAuto", "記述から自動選択")).inkuFont(12, weight: .semibold)
@@ -95,10 +101,7 @@ struct ColorCatalogView: View {
 
     private func catalogCard(_ catalog: ColorCatalogOption, width: CGFloat) -> some View {
         let selected = draftMode == "fixed" && draftCatalogID == catalog.id
-        return Button {
-            draftCatalogID = catalog.id
-            draftMode = "fixed"
-        } label: {
+        return Button { choose(mode: "fixed", catalogID: catalog.id) } label: {
             Group {
                 if width >= 640 {
                     HStack(alignment: .top, spacing: 12) {

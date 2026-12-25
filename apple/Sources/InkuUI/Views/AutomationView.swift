@@ -87,17 +87,24 @@ private enum DemoModelPicker: String, Identifiable {
                             }
                         }.padding(6)
                     }
-                    Stepper(value: Binding(get: { automation.demoInterval },
-                        set: { _ = automation.setDemoIntervalFromUI($0) }), in: 1...999) {
-                        HStack {
-                            Text(model.display.localizedFormat("描画間隔: %ld秒", automation.demoInterval))
-                            if automation.demoInterval > 999 { Text(model.display.localized("保存済み")).foregroundStyle(.secondary) }
+                    let interval = model.display.webCopy("demoInterval", "表示間隔（秒）"), duration = model.display.webCopy("demoTimeout", "タイムアウト（分）")
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(interval)
+                        if automation.demoInterval > 999 { Text(model.display.localized("保存済み")).foregroundStyle(.secondary) }
+                        Spacer()
+                        InkuNumberField(display: model.display, label: interval, value: automation.demoInterval, rule: InkuNumberRule(range: 1...999)) {
+                            if let seconds = $0 { _ = automation.setDemoIntervalFromUI(seconds) }
                         }
                     }
-                    Stepper(model.display.localizedFormat("実行時間: %ld分", automation.demoDuration / 60), value: Binding(
-                        get: { automation.demoDuration / 60 }, set: { automation.demoDuration = $0 * 60 }), in: 1...1440)
-                    Toggle(model.display.localized("生成作品をライブラリへ保存"), isOn: $automation.demoSaveWorks)
-                    Toggle(model.display.localized("生成作品をファイルへ保存"), isOn: $automation.demoSaveFiles)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(duration)
+                        Spacer()
+                        InkuNumberField(display: model.display, label: duration, value: automation.demoDuration / 60, rule: InkuNumberRule(range: 1...1440)) {
+                            if let minutes = $0 { automation.demoDuration = minutes * 60 }
+                        }
+                    }
+                    Toggle(model.display.localized("生成作品をライブラリへ保存"), isOn: $automation.demoSaveWorks).inkuCheckboxStyle()
+                    Toggle(model.display.localized("生成作品をファイルへ保存"), isOn: $automation.demoSaveFiles).inkuCheckboxStyle()
                     if let directory = model.localDataDirectory() {
                         Text(directory.appendingPathComponent("demo-output").path).inkuFont(12).textSelection(.enabled)
                     }

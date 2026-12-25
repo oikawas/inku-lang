@@ -29,10 +29,12 @@ struct ExportView: View {
     private let directCard: Bool
     private let directFormat: Bool
     private let lineAnimation: Bool
+    /// What the export menu offers next time, once this export is saved.
+    private let remembers: LastExport?
     @State private var restorationRevision: UInt64
 
     init(model: AppModel, works: [SavedWork], preserveOrder: Bool = false, directCard: Bool = false, initialFormat: SavedExportFormat? = nil,
-         initialSVGProfile: String? = nil, initialPixelHeight: Int? = nil, lineAnimation: Bool = false) {
+         initialSVGProfile: String? = nil, initialPixelHeight: Int? = nil, lineAnimation: Bool = false, remembers: LastExport? = nil) {
         self.model = model
         _restorationRevision = State(initialValue: model.restorationRevision)
         let candidates = works
@@ -53,6 +55,7 @@ struct ExportView: View {
         self.preserveOrder = preserveOrder
         self.directCard = directCard
         self.lineAnimation = lineAnimation
+        self.remembers = remembers
         self.directFormat = !directCard && initialFormat != nil
     }
 
@@ -332,6 +335,7 @@ struct ExportView: View {
                     if directFormat { model.reportExportStatus(status); dismiss() }
                     return
                 }
+                remembers?.remember()
                 exportedURLs = urls; status = "\(urls.count)ファイルを書き出しました。"
                 if capturedWorks.count == 1, let matches = saved.matches {
                     var warnings: [String] = []

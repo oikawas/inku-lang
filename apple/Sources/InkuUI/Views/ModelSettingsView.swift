@@ -12,6 +12,7 @@ struct ModelSettingsView: View {
     @State private var sheetRoute: SheetRoute?
     @State private var confirmation: Confirmation?
     @State private var saving = false
+    @Environment(\.inkuPhoneLayout) private var phone
     /// The active ChatGPT profile's saved publication; nil hides the ChatGPT plan service, as the Web does when
     /// `/api/me/chatgpt/models/settings` fails (no connected, plan-scoped active profile).
     @State private var chatGPT: ChatGPTPlanPublication?
@@ -77,7 +78,7 @@ struct ModelSettingsView: View {
                 Button(model.display.localized("キャンセル"), role: .cancel) { confirmation = nil }
             } message: {
                 if let action = confirmation {
-                    Text(model.display.localizedFormat("サービスID: %@", action.providerID))
+                    Text(confirmationMessage(action))
                 }
             }
         .task {
@@ -278,6 +279,10 @@ struct ModelSettingsView: View {
             // No "i" button and no floating explanation (author 2026-11-12, as on the Web); VoiceOver reads the help.
             Text(model.display.localized(title)).inkuFont(13)
             TextField(model.display.localized(title), text: draftBinding(provider, key))
+                .onSubmit {
+                    let draft = draft(for: provider)
+                    if !phone, draft.limits != nil, draft.ratesChanged(from: provider) { saveRates(provider) }
+                }
                 .textFieldStyle(.roundedBorder).autocorrectionDisabled()
                 .accessibilityHint(model.display.localized(help))
         }
@@ -291,6 +296,7 @@ struct ModelSettingsView: View {
                 Text(model.display.localized("接続先URL")).inkuFont(13)
                 HStack(spacing: 8) {
                     TextField(model.display.localized("接続先URL"), text: draftBinding(provider, \.url))
+                        .onSubmit { if !phone, self.draft(for: provider).url != provider.baseURL.absoluteString { saveURL(provider) } }
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled()
                     Button { saveURL(provider) } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("保存")) }
                         .disabled(draft.url == provider.baseURL.absoluteString)
@@ -302,6 +308,10 @@ struct ModelSettingsView: View {
                     SecureField(model.display.localized(configured == true ? "設定済みのAPIキーを保持" : "APIキー"),
                                 text: configured == true ? .constant("") : draftBinding(provider, \.credential))
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled()
+                        .onSubmit {
+                            let key = self.draft(for: provider).credential.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !phone, !key.isEmpty { saveCredential(provider) }
+                        }
                         .disabled(configured != false || credentialActionsDisabled)
                     if configured == true {
                         Button(model.display.localized("削除…"), role: .destructive) {
@@ -332,15 +342,20 @@ struct ModelSettingsView: View {
     private var drawingDefaults: some View {
         DisclosureGroup(model.display.localized("描画の既定値")) {
             VStack(alignment: .leading, spacing: 12) {
-                Stepper(model.display.localizedFormat("解釈の出力上限: %ld", drawingModels.stage1MaxTokens),
-                        value: drawingBinding(\.stage1MaxTokens), in: 256...65536, step: 256)
-                Stepper(model.display.localizedFormat("補完の出力上限: %ld", drawingModels.holeMaxTokens),
-                        value: drawingBinding(\.holeMaxTokens), in: 256...65536, step: 256)
-                HStack {
-                    Spacer()
-                    Button(model.display.localized("取消")) { drawingDraft = settings.host.models }.disabled(!drawingChanged)
-                    Button(model.display.localized("既定値を保存")) { saveDrawingDefaults() }
-                        .disabled(!drawingChanged)
+                if phone {
+                    Stepper(model.display.localizedFormat("解釈の出力上限: %ld", drawingModels.stage1MaxTokens),
+                            value: drawingBinding(\.stage1MaxTokens), in: 256...65536, step: 256)
+                    Stepper(model.display.localizedFormat("補完の出力上限: %ld", drawingModels.holeMaxTokens),
+                            value: drawingBinding(\.holeMaxTokens), in: 256...65536, step: 256)
+                    HStack {
+                        Spacer()
+                        Button(model.display.localized("取消")) { drawingDraft = settings.host.models }.disabled(!drawingChanged)
+                        Button(model.display.localized("既定値を保存")) { saveDrawingDefaults() }
+                            .disabled(!drawingChanged)
+                    }
+                } else {
+                    tokenLimit(model.display.label("解釈の出力上限", "Interpretation output limit"), \.stage1MaxTokens)
+                    tokenLimit(model.display.label("補完の出力上限", "Completion output limit"), \.holeMaxTokens)
                 }
             }
             .padding(.top, 10)
@@ -351,6 +366,23 @@ struct ModelSettingsView: View {
         .overlay { RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.15)) }
     }
 
+    /// The Mac and the iPad: a number is saved when it is taken, and a refused one says why under its field.
+    private func tokenLimit(_ label: String, _ key: WritableKeyPath<ModelSelection, Int>) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+            Spacer()
+            InkuNumberField(display: model.display, label: label, value: drawingModels[keyPath: key],
+                            rule: InkuNumberRule(range: 256...65536, step: 256), width: 90) { number in
+                guard let number else { return }
+                guard !actionsDisabled else { throw HostError("settings_busy_or_unavailable") }
+                var next = drawingModels
+                next[keyPath: key] = number
+                try await settings.saveTokenLimits(stage1: next.stage1MaxTokens, hole: next.holeMaxTokens, model: model)
+                drawingDraft = settings.host.models
+            }
+        }
+    }
+
     private var drawingChanged: Bool {
         let saved = settings.host.models
         return drawingDraft != nil && (drawingModels.stage1MaxTokens != saved.stage1MaxTokens || drawingModels.holeMaxTokens != saved.holeMaxTokens)
@@ -358,6 +390,19 @@ struct ModelSettingsView: View {
 
     private var confirmationTitle: String {
         model.display.localized(confirmation?.title ?? "")
+    }
+
+    /// What is lost, and whether it comes back. Unlike the Web, deleting a service leaves its key in the Keychain.
+    private func confirmationMessage(_ action: Confirmation) -> String {
+        let name = settings.host.providers.first { $0.id == action.providerID }?.displayName ?? action.providerID
+        let lost = switch action {
+        case .clearCredential:
+            model.display.webCopyFormat("settingsModelClearApiKeyConfirm", "%@ の保存済みAPIキーを削除しますか？ 削除したキーは元に戻せません。", name)
+        case .deleteService:
+            model.display.label("\(name) を接続サービス一覧から削除しますか？ 接続先・モデルの設定・メモも消え、元に戻せません。保存済みのAPIキーは Keychain に残ります。",
+                                "Remove \(name) from the connection services? Its address, model settings and memo are deleted too. This cannot be undone. A saved API key stays in the Keychain.")
+        }
+        return lost + "\n" + model.display.localizedFormat("サービスID: %@", action.providerID)
     }
 
     private func credentialStatus(_ providerID: String) -> String {

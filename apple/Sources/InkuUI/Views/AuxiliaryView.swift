@@ -71,9 +71,11 @@ public struct AuxiliaryView: View {
         }
         .onDisappear { Task { await auxiliary.stop(app: model) } }
         .interactiveDismissDisabled(auxiliary.running || auxiliary.selectingSource || model.isBusy)
-        .alert(model.display.localized("この奥書を削除しますか？"), isPresented: Binding(get: { deleteRecordID != nil }, set: { if !$0 { deleteRecordID = nil } })) {
+        .alert(model.display.webCopy("okugakiDelete", "この奥書を削除"), isPresented: Binding(get: { deleteRecordID != nil }, set: { if !$0 { deleteRecordID = nil } })) {
             Button(model.display.localized("削除"), role: .destructive) { if let id = deleteRecordID { Task { await auxiliary.deleteColophon(id, app: model) } }; deleteRecordID = nil }
             Button(model.display.localized("キャンセル"), role: .cancel) { deleteRecordID = nil }
+        } message: {
+            Text(model.display.webCopy("okugakiDeleteConfirm", "この奥書を削除しますか？読みは編集できず、削除後は戻せません。"))
         }
     }
 

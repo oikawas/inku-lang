@@ -2136,6 +2136,7 @@ public final class AppModel {
         return try await host.makeToolVariantPlans(workID: work.id, mode: mode)
     }
 
+    /// The page the work's place points at. Reading it does not move the place; `passColorArrangementPage` does.
     public func nextColorArrangementPage(work: SavedWork) async throws -> ColorArrangementPage? {
         guard !isPreview, !stopping, let host else { throw HostError("authoring_busy_or_unavailable") }
         _ = try await checkedSavedAdjustmentParent(work)
@@ -2144,10 +2145,13 @@ public final class AppModel {
         case .exhausted: return nil
         case .next(let value): cursor = value
         }
-        let page = try await host.makeColorArrangementPage(workID: work.id, cursor: cursor)
-        // Reserve before drawing, including failed/stopped options, as the Web coordinator does.
+        return try await host.makeColorArrangementPage(workID: work.id, cursor: cursor)
+    }
+
+    /// Web `passPage`: moves the work's place past a page once every option of it is on screen. A stopped or
+    /// failed page keeps its place, and the next press draws it again.
+    func passColorArrangementPage(_ page: ColorArrangementPage, work: SavedWork) {
         colorArrangementCursors[work.id] = page.nextCursor.map(ColorArrangementCursor.next) ?? .exhausted
-        return page
     }
 
     /// A page read at `cursor`; `nextColorArrangementPage`'s own place does not move.

@@ -571,7 +571,7 @@
               },
               "width": {
                 "expr": "exact_decimal",
-                "value": "3.600"
+                "value": "4.800"
               },
               "height": {
                 "expr": "exact_decimal",

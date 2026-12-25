@@ -66,8 +66,8 @@ def rain():
 
 # ---------------------------------------------------------------- Sky.Snow
 def snow():
-    """White snow in a sky of thin ink: a very pale gray covers the canvas, so the flakes are white on white paper too."""
-    air = emit("square", position_x=0.5, position_y=0.5, width=1.7, height=1.85, angle="horizontal", **GRAIN, **GRAY)
+    """White snow in a sky of thin ink: a very pale gray covers the canvas in every aspect ratio, so the flakes are white on white paper too."""
+    air = emit("square", position_x=0.5, position_y=0.5, width=2.5, height=5.2, angle="horizontal", **GRAIN, **GRAY)
     f = {"touch": "gouache", **WHITE}
     body = [air, emit("point", "scatter", count=param("flake_count"), radius=0.0036, **f), emit("point", "scatter", count=22, radius=0.0062, **f),
             emit("cloudform", "scatter", count=9, width=0.024, height=0.021, surface="solid", **f)]

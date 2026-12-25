@@ -21,8 +21,9 @@ def river():
 # ---------------------------------------------------------------- Water.Sea
 def sea():
     """The top edge of the face is the horizon. The face is deep offshore, light in the middle and deep again near the viewer;
-    the waves are short and close far away, long and sparse in front."""
-    face = emit("square", position_x=1.0, position_y=0.8, width=3.6, height=0.78, angle="horizontal", color="blue", **TONE, **FAINT)
+    the waves are short and close far away, long and sparse in front.
+    The face is wide enough for a 2.35:1 canvas."""
+    face = emit("square", position_x=1.0, position_y=0.8, width=4.8, height=0.78, angle="horizontal", color="blue", **TONE, **FAINT)
     horizon = band("line", 14, 0.462, length=0.30, touch="silverpoint")
     far = band("line", 22, 0.497, length=0.09, touch="pencil", thinness="fine", **SWAY)
     mid = band("arc", 10, 0.61, chord=0.18, sagitta=0.005, **FINE, **FAINT)

@@ -212,6 +212,7 @@ struct GrabPictureView: View {
     /// Raised when a thing goes back by itself, so that only that movement is animated.
     let returns: Int
     let paper: CGRect
+    var light = Color.accentColor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -222,7 +223,7 @@ struct GrabPictureView: View {
                     ZStack {
                         if glows, picture.rest == nil, let glow = picture.glow {
                             part(glow.rim, tinted: true).foregroundStyle(.white.opacity(0.85))
-                            part(glow.color, tinted: true).foregroundStyle(Color.accentColor)
+                            part(glow.color, tinted: true).foregroundStyle(light)
                         }
                         part(picture.held)
                     }
@@ -234,8 +235,8 @@ struct GrabPictureView: View {
             if picture == nil || picture?.rest != nil, let box {
                 let frame = CGRect(x: box.minX * paper.width, y: box.minY * paper.height,
                                    width: max(2, box.width * paper.width), height: max(2, box.height * paper.height))
-                RoundedRectangle(cornerRadius: 4).stroke(Color.accentColor, lineWidth: 2)
-                    .shadow(color: .accentColor, radius: 5)
+                RoundedRectangle(cornerRadius: 4).stroke(light, lineWidth: 2)
+                    .shadow(color: light, radius: 5)
                     .frame(width: frame.width, height: frame.height)
                     .offset(x: frame.minX, y: frame.minY).offset(offset(move))
             }

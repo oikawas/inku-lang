@@ -1,6 +1,22 @@
 import InkuPersistence
 import SwiftUI
 
+/// The heading over instructions and its buttons: one row while every word fits, else the buttons under the heading,
+/// and one under the other where even they do not fit beside each other.
+struct InstructionsHeadingRow<Title: View, Buttons: View>: View {
+    var alignment = VerticalAlignment.firstTextBaseline
+    @ViewBuilder let title: Title
+    @ViewBuilder let buttons: Buttons
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: alignment) { title.fixedSize(); Spacer(minLength: 4); buttons.fixedSize() }
+            VStack(alignment: .leading, spacing: 6) { title; WrappingHStack(spacing: 8) { buttons } }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// The instructions that belong to no work: what the author had unfinished when the work shown went away, or a drawing
 /// that ended without one. Drawing them makes a new work without a parent.
 @MainActor
@@ -18,9 +34,9 @@ struct LooseInstructionsBox: View {
     var body: some View {
         let display = model.display
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            InstructionsHeadingRow {
                 InkuIconLabel(icon: .labelDdl, title: display.localized("指示書")).inkuFont(12, weight: .semibold)
-                Spacer(minLength: 4)
+            } buttons: {
                 if let onNewDDL {
                     Button(action: onNewDDL) { InkuIconLabel(icon: .btnDdlNew, title: display.webCopy("ddlNewButton", "指示書を新規作成")) }
                         .buttonStyle(InkuGhostButtonStyle()).disabled(disabled)

@@ -44,8 +44,11 @@
 // Onpu adds the Listen/Stop bubble. The Web-only seek debug control is excluded.
 // 2026-12-25 (Web Build 1761): 223 sites. The limits' and the unread words' "i" are one component (InfoMark), so their
 // own rows are gone; the nine places moved to PlacePads; the importing button, the derivation in the lineage card, its
-// details and the generation information carry a bubble. The four sites of moving things in the picture are excluded
-// until the Apple screens have the controls. Only the rows changed that day carry that Web's lines.
+// details and the generation information carry a bubble. Moving things in the picture has four sites: the dot on the Work
+// tab, the menu item, the hand button and "Change the placement" while things are moved. Only the rows changed that day
+// carry that Web's lines.
+// Bubbles of moving things that Swift has and the Web has no row for: the nine places of the list (one PlacePads row for
+// both users on the Web), and Keep this while something is drawn.
 
 /// One Web tooltip site and the Swift source that carries it, or why the single-user app has none.
 struct TooltipParityEntry {
@@ -97,7 +100,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "CanvasPanel.svelte:1034", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavOldest\""),
     .init(web: "CanvasPanel.svelte:1021", swift: "Views/CreationControls.swift", marker: "display.tooltip(\"選択中作品の生成情報を表示\")"),
     .init(web: "CanvasPanel.svelte:1037", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavOlder\""),
-    .init(web: "CanvasPanel.svelte:845", excluded: "絵の中の物を動かす画面が Apple にまだ無い"),
+    .init(web: "CanvasPanel.svelte:845", swift: "Views/CreationView.swift", marker: "markTooltip: display.tooltipValue(display.webCopy(\"grabTabMark\""),
     .init(web: "DdlEditor.svelte:128", swift: "Views/DdlEditorPane.swift", marker: "serverKey: \"tooltipDdlLang\""),
     .init(web: "DdlViewer.svelte:74", swift: "Views/CreationControls.swift", marker: "serverKey: \"tooltipDdlLang\""),
     .init(web: "DdlViewer.svelte:82", swift: "Views/CreationControls.swift", marker: "serverKey: \"tooltipDdlEdit\""),
@@ -218,7 +221,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "UnreadWordsPanel.svelte:90", swift: "Views/UnreadWordsView.swift", marker: "tooltipValue(context)"),
     .init(web: "VariationLanes.svelte:85", swift: "Views/RunStatusView.swift", marker: ".inkuTooltip(display.tooltipValue(label))"),
     .init(web: "WorkActionMenu.svelte:141", swift: "Views/CreationView.swift", marker: "serverKey: \"workActionGenerationLocked\""),
-    .init(web: "WorkActionMenu.svelte:186", excluded: "絵の中の物を動かす画面が Apple にまだ無い"),
+    .init(web: "WorkActionMenu.svelte:186", swift: "SavedWorkActionState.swift", marker: "inkuTooltip(held ? model.display.tooltipValue(why ?? reason)"),
     .init(web: "WorkActionMenu.svelte:194", swift: "SavedWorkActionState.swift", marker: "tooltip(\"記述を変える\") : reason"),
     .init(web: "WorkActionMenu.svelte:195", swift: "SavedWorkActionState.swift", marker: ".help(state?.canReadDescription != true ? reason : \"\")"),
     .init(web: "WorkActionMenu.svelte:196", swift: "SavedWorkActionState.swift", marker: "tooltip(\"写生なし／ありで描き直す\") : reason"),
@@ -233,7 +236,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "CanvasArtworkWorkspace.svelte:321", swift: "Views/CreationControls.swift", marker: "serverKey: model.library.copiedHash == id ? \"promptCopied\" : \"historyIdCopyTitle\""),
     .init(web: "CanvasArtworkWorkspace.svelte:331", swift: "Views/CreationControls.swift", marker: "serverKey: \"historyReplayTitle\""),
     .init(web: "CanvasArtworkWorkspace.svelte:345", swift: "Views/CreationControls.swift", marker: "tooltip(\"選択中作品の生成情報を表示\")"),
-    .init(web: "CanvasArtworkWorkspace.svelte:355", excluded: "絵の中の物を動かす画面が Apple にまだ無い"),
+    .init(web: "CanvasArtworkWorkspace.svelte:355", swift: "Views/CreationControls.swift", marker: "tooltipValue(moving ? model.display.webCopy(\"grabMoveThing\""),
     .init(web: "CanvasArtworkWorkspace.svelte:362", swift: "Views/CreationControls.swift", marker: "tooltip(\"歳時記の語と説明を参照します。\", serverKey: \"tooltipSaijikiToggle\")"),
     .init(web: "CanvasArtworkWorkspace.svelte:383", swift: "Views/CreationControls.swift", marker: "serverKey: \"historyCardExport\""),
     .init(web: "CanvasArtworkWorkspace.svelte:402", swift: "Views/CreationControls.swift", marker: "serverKey: \"exportSaveFirst\""),
@@ -262,8 +265,8 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "RefinementModelCompareView.svelte:55", swift: "Views/ComparisonView.swift", marker: "serverKey: \"tooltipModelCompare\""),
     .init(web: "CompositionChips.svelte:26", swift: "Views/RefinementDialog.swift", marker: "inkuTooltip(compositionChipTitle(.form, display: model.display, against: compare))"),
     .init(web: "CompositionChips.svelte:29", swift: "Views/RefinementDialog.swift", marker: "inkuTooltip(compositionChipTitle(.law, display: model.display, against: compare))"),
-    .init(web: "CompositionSection.svelte:97", swift: "Views/CompositionSection.swift", marker: "inkuTooltip(model.heldWords(for: work).map { display.tooltipValue($0.reason) }"),
-    .init(web: "CompositionSection.svelte:101", excluded: "絵の中の物を動かす画面が Apple にまだ無い"),
+    .init(web: "CompositionSection.svelte:97", swift: "Views/CompositionSection.swift", marker: "inkuTooltip(model.grab.isOpen ? waitsForGrab : model.heldWords(for: work).map { display.tooltipValue($0.reason) }"),
+    .init(web: "CompositionSection.svelte:101", swift: "Views/CompositionSection.swift", marker: "inkuTooltip(model.grab.isOpen ? waitsForGrab : \"\")"),
     .init(web: "RefinementModelSelection.svelte:12", swift: "Views/CompositionFormView.swift", marker: "inkuTooltip(model.display.tooltipValue(form.modelReference"),
     .init(web: "RefinementCompositionView.svelte:112", swift: "Views/CompositionFormView.swift", marker: "inkuTooltip(model.display.tooltipValue(CompositionNames.lawSummary"),
     .init(web: "PlacePads.svelte:27", swift: "Views/RefinementPlaceView.swift", marker: "inkuTooltip(model.display.tooltipValue(PlacePresentation.title"),

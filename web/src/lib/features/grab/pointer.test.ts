@@ -69,6 +69,20 @@ test('told later that nothing is here, the paper goes on from where the pointer 
 	assert.ok(!it.told.some((entry) => (entry as unknown[])[0] === 'lift'), 'the thing\'s press is over');
 });
 
+test('another finger does not move the paper, nor stop it', () => {
+	const it = over({ known: true });
+	const second = { pointerId: 2, isPrimary: false };
+	it.pointer.down(it.at(400, 200));
+	it.pointer.move(it.at(410, 210));
+	it.pointer.down(it.at(700, 400, second));
+	it.pointer.move(it.at(720, 420, second));
+	it.pointer.up(it.at(720, 420, second));
+	assert.deepEqual([it.viewport.panX, it.viewport.panY, it.pointer.panning], [10, 10, true]);
+	it.pointer.move(it.at(420, 215));
+	it.pointer.up(it.at(420, 215));
+	assert.deepEqual([it.viewport.panX, it.viewport.panY, it.pointer.panning], [20, 15, false]);
+});
+
 test('a whole picture stays where it is, and the press is still the thing\'s', () => {
 	const it = over({ zoom: 1, known: true });
 	it.pointer.down(it.at(400, 200));

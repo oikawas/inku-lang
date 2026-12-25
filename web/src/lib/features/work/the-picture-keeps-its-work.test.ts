@@ -861,7 +861,7 @@ async function signedIn(run: (page: Expiry) => Promise<void>): Promise<void> {
 			work.result = projectHistoryCurrentWork(item).result;
 			void work.selectHistoryAuthority(item.id!, 'variation');
 		};
-		Object.assign(scope, { work, session, batch, titleEdit: title, keptWriting: kept, apiFetch, accountEpoch: 0, historyItems: [newest], ddlDialogOpen: false, descriptionWindow: { toKeep: null },
+		Object.assign(scope, { work, session, batch, titleEdit: title, keptWriting: kept, apiFetch, accountEpoch: 0, historyItems: [newest], ddlDialogOpen: false, descriptionWindow: { toKeep: null }, grab: { toKeep: () => null, forget() {} },
 			loadIteration: () => show(newest), loadIterationItem: show, tick: async () => flush(),
 			loadBatchSavedWork: (_fetch: unknown, id: string) => apiFetch(`/api/history?anchor_id=${id}`).then(async (response) => {
 				const found = (await response.json() as { items: Item[] }).items.find((item) => item.id === id);

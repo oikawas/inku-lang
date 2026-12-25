@@ -78,7 +78,11 @@ test('T-301: primary pointer drag keeps capture, delta, and release semantics', 
 	assert.deepEqual(captured, [4]);
 	assert.equal(prevented, true);
 
-	viewport.moveDrag({ clientX: 35, clientY: 5 } as PointerEvent);
+	viewport.startDrag({ ...start, clientX: 90, pointerId: 5, isPrimary: false } as PointerEvent, true);
+	viewport.moveDrag({ clientX: 99, clientY: 99, pointerId: 5 } as PointerEvent);
+	viewport.endDrag({ pointerId: 5, currentTarget: target } as unknown as PointerEvent);
+	assert.deepEqual([viewport.panX, viewport.panY, viewport.dragging], [0, 0, true], 'another finger is not the one that moves it');
+	viewport.moveDrag({ clientX: 35, clientY: 5, pointerId: 4 } as PointerEvent);
 	assert.deepEqual([viewport.panX, viewport.panY], [25, -15]);
 	viewport.endDrag({ pointerId: 4, currentTarget: target } as unknown as PointerEvent);
 	assert.equal(viewport.dragging, false);
@@ -131,11 +135,11 @@ test('zoom keeps the artwork point at the visible viewport center after pan, lim
 	viewport.setZoom(2);
 	viewport.startDrag({ button: 0, clientX: 10, clientY: 20, pointerId: 1,
 		currentTarget: { setPointerCapture() {} }, preventDefault() {} } as unknown as PointerEvent, true);
-	viewport.moveDrag({ clientX: 30, clientY: 10 } as PointerEvent);
+	viewport.moveDrag({ clientX: 30, clientY: 10, pointerId: 1 } as PointerEvent);
 	viewport.setZoom(4);
 	assert.deepEqual([viewport.panX, viewport.panY], [40, -20]);
-	viewport.moveDrag({ clientX: 30, clientY: 10 } as PointerEvent);
+	viewport.moveDrag({ clientX: 30, clientY: 10, pointerId: 1 } as PointerEvent);
 	assert.deepEqual([viewport.panX, viewport.panY], [40, -20], 'a stationary pointer cannot restore the pre-zoom pan');
-	viewport.moveDrag({ clientX: 35, clientY: 12 } as PointerEvent);
+	viewport.moveDrag({ clientX: 35, clientY: 12, pointerId: 1 } as PointerEvent);
 	assert.deepEqual([viewport.panX, viewport.panY], [45, -18]);
 });

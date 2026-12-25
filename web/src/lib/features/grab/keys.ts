@@ -8,11 +8,15 @@ const OWN_ESCAPE = 'input:not([type="radio"]), textarea, select, [contenteditabl
 /** What opens over the page and closes by an Escape, wherever the focus is. */
 const OPENED = '[role="menu"], [role="listbox"], dialog[open], [role="dialog"]';
 
+/** The things' own list closes by an Escape as a whole, also from the choice in it. */
+const GRAB_LIST = '.grab-list';
+
 /** Whether an Escape belongs to something nearer than the picture: a word still being composed, a field, an open menu or window. */
 export function hasOwnEscape(event: KeyboardEvent, page: Pick<Document, 'querySelectorAll'> = document): boolean {
 	// 229: the key ends a composition, which some browsers have closed already.
 	if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return true;
 	const target = event.target as Partial<Element> | null;
-	if (target?.closest?.(OWN_ESCAPE)) return true;
-	return [...page.querySelectorAll(OPENED)].some((opened) => opened.checkVisibility());
+	if (target?.closest?.(OWN_ESCAPE) && !target.closest(GRAB_LIST)) return true;
+	// A browser without `checkVisibility` still tells what takes no room.
+	return [...page.querySelectorAll(OPENED)].some((opened) => opened.checkVisibility?.() ?? opened.getClientRects().length > 0);
 }

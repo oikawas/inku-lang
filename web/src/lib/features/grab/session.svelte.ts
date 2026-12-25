@@ -15,6 +15,10 @@ type Deps = {
 	loadPicture: (svg: string) => Promise<GrabPicture>;
 	/** Puts the saved work on the canvas. */
 	onSaved: (item: HistoryItem) => void;
+	/** The author went on to something else while it was saved: it is there, and is not opened. */
+	onSavedAway: () => void;
+	/** The same, and it could not be saved. */
+	onKeepLost: (notice: GrabNotice) => void;
 	newKey?: () => string;
 	/** Runs later; the answer takes it back. */
 	after?: (ms: number, run: () => void) => () => void;
@@ -35,6 +39,15 @@ type Press = {
 	lifted: 'no' | 'dropped' | 'cancelled';
 	/** Nothing to hold is here: true when the pointer does something else instead. `down` says whether it is still pressed. */
 	onNothing: (down: boolean) => boolean;
+};
+
+/** A move sent as the place it goes to. */
+type PlacedMove = Extract<SentMove, { at: string }>;
+/** Moves to be laid over the saved picture. */
+type Laid = {
+	moves: readonly SentMove[];
+	/** Those of the last picture that was drawn: where a place that is refused leaves it. */
+	before: readonly GrabMove[];
 };
 
 const HOVER_REST = 120;
@@ -88,8 +101,12 @@ export class GrabSession {
 	chosen = $state.raw<GrabUnit | null>(null);
 
 	/** Moves asked for and not answered yet: lost with the session like the drawn ones. */
-	private pending = $state.raw<readonly SentMove[] | null>(null);
+	private pending = $state.raw<Laid | null>(null);
 	private epoch = 0;
+	/** Whose work it is: another after a sign-out, who hears nothing of the saves before it. */
+	private owner = {};
+	/** Saves not answered yet, also those the author did not wait for. */
+	private saves = $state(0);
 	private savedId: string | null = null;
 	private entered: readonly GrabUnit[] = [];
 	private press: Press | null = null;
@@ -128,28 +145,33 @@ export class GrabSession {
 	get writing(): WritingBox {
 		const { press } = this;
 		const pulled = !!press && press.lifted !== 'cancelled' && !isStill(press.way);
-		const count = this.phase === 'saved' ? 0 : (this.pending ?? this.moves).length || Number(pulled);
+		// What is being kept is saved also when the author goes on to something else.
+		const count = this.phase === 'saving' || this.phase === 'saved' ? 0 : (this.pending?.moves ?? this.moves).length || Number(pulled);
 		return { text: count > 0 ? String(count) : null, settled: null };
 	}
 
+	/** A new work is on its way to the Server: leaving the page now may lose it. */
+	get keeping(): boolean { return this.saves > 0; }
+
 	// ── In and out ──────────────────────────────────────────
 
-	async begin(workId: string, moves: readonly SentMove[] = []): Promise<void> {
+	async begin(workId: string, laid: Laid = { moves: [], before: [] }): Promise<void> {
 		if (this.open) return;
 		this.workId = workId;
-		await this.enter(moves);
+		await this.enter(laid);
 	}
 
 	/** Enters once more, with the moves that were to be laid. */
 	async again(): Promise<void> {
-		if (this.stalled && this.phase === 'on') await this.enter(this.pending ?? []);
+		if (this.stalled && this.phase === 'on') await this.enter(this.pending ?? { moves: [], before: [] });
 	}
 
-	private async enter(moves: readonly SentMove[]): Promise<void> {
-		const epoch = ++this.epoch;
+	/** `refused` is the place that was taken off these moves, and why. */
+	private async enter(laid: Laid, refused: PlacedMove | null = null): Promise<void> {
+		const { moves } = laid, epoch = ++this.epoch;
 		this.phase = 'entering';
 		this.stalled = false;
-		this.pending = moves;
+		this.pending = laid;
 		this.quiet();
 		try {
 			const answer = await this.ask(moves.length ? { moves, draw: 'whole' } : {});
@@ -158,9 +180,15 @@ export class GrabSession {
 			this.adopt(answer, whole);
 			this.pending = null;
 			if (!this.canMove) this.say({ kind: 'nothingToMove' });
+			else if (refused) this.sayRefused(refused);
 		} catch (cause) {
 			if (epoch !== this.epoch) return;
-			const notice = this.said(cause);
+			const notice = this.said(cause), last = moves.at(-1);
+			// Only the last step was asked for a place that cannot be: what was moved before it stays.
+			if (last && 'at' in last && (notice.kind === 'alreadyThere' || notice.kind === 'cannotPlace')) {
+				const rest = notice.kind === 'alreadyThere' ? moves.slice(0, -1) as readonly GrabMove[] : laid.before;
+				return await this.enter({ moves: rest, before: rest }, last);
+			}
 			// What may pass keeps the moves for another try.
 			this.stalled = notice.kind === 'busy' || notice.kind === 'failed';
 			if (!this.stalled) this.pending = null;
@@ -169,7 +197,21 @@ export class GrabSession {
 		this.phase = 'on';
 	}
 
-	/** Puts the saved picture back. A save already sent still completes, but opens nothing. */
+	/** Why the last place was not taken, over the picture as it is now. */
+	private sayRefused({ about, at }: PlacedMove): void {
+		const unit = this.units.find((one) => one.alone && one.alone.lines.join() === about.join());
+		const there = !!unit && isAtPlace(heldAfter(null, unit, this.moves), STILL, at as PlaceId);
+		this.say({ kind: there ? 'alreadyThere' : 'cannotPlace' }, unit?.id ?? null);
+	}
+
+	/** The author signed out: a save still under way tells the next one nothing. */
+	forget(): void {
+		this.end();
+		this.owner = {};
+		this.saves = 0;
+	}
+
+	/** Puts the saved picture back. A save already sent goes on, but opens nothing. */
 	end(): void {
 		this.epoch += 1;
 		this.asking?.abort();
@@ -205,9 +247,9 @@ export class GrabSession {
 		if (this.phase === 'saved' && workId === this.savedId) this.end();
 	}
 
-	toKeep(): { workId: string; moves: readonly SentMove[] } | null {
-		const moves = this.pending ?? this.moves;
-		return this.workId && this.phase !== 'saved' && moves.length ? { workId: this.workId, moves } : null;
+	toKeep(): { workId: string; laid: Laid } | null {
+		const laid = this.pending ?? { moves: this.moves, before: this.moves };
+		return this.workId && this.phase !== 'saved' && laid.moves.length ? { workId: this.workId, laid } : null;
 	}
 
 	// ── The pointer ─────────────────────────────────────────
@@ -448,7 +490,7 @@ export class GrabSession {
 		this.hit = null;
 		const at = typeof to === 'string' ? to : null;
 		const moves = at ? [...next.base, { lines: pieceOf(next).lines, at, about: next.unit.alone!.lines }] : movesWith(next, to as GrabWay);
-		this.pending = moves;
+		this.pending = { moves, before: this.moves };
 		const calm = this.hurry = this.deps.after(SLOW, () => { if (epoch === this.epoch && this.settling) this.slow = true; });
 		try {
 			if (moves.length === 0) {
@@ -490,47 +532,62 @@ export class GrabSession {
 		}
 	}
 
-	/** One new work with every move. A question whose answer never came is asked again under the same key, so there is only one work. */
+	/** One new work with every move. The author may go on to something else meanwhile; it is saved all the same. */
 	async keep(): Promise<void> {
 		if (!this.canKeep) return;
 		this.arrive();
-		const epoch = this.epoch, workId = this.workId!, moves = this.moves;
+		const { epoch, owner, moves } = this, workId = this.workId!;
 		this.phase = 'saving';
 		this.listOpen = false;
 		this.quiet();
 		const of = JSON.stringify(moves);
 		if (this.saveKey?.of !== of) this.saveKey = { of, key: this.deps.newKey() };
+		this.saves += 1;
+		let item: HistoryItem | null = null, notice: GrabNotice | null = null;
+		try {
+			item = await this.save(workId, moves, this.saveKey, owner);
+		} catch (cause) {
+			notice = this.said(cause);
+		}
+		if (owner !== this.owner) return;
+		this.saves -= 1;
+		if (epoch !== this.epoch) {
+			if (notice) this.deps.onKeepLost(notice);
+			else this.deps.onSavedAway();
+			return;
+		}
+		if (notice) {
+			// The work kept under this key is in the trash: the next one is another work.
+			if (notice.kind === 'keptInTrash') this.saveKey = null;
+			this.say(notice, null, true);
+			this.phase = 'on';
+			return;
+		}
+		this.savedId = item!.id ?? null;
+		this.phase = 'saved';
+		this.deps.onSaved(item!);
+		if (this.phase === 'saved') this.back = this.deps.after(SHOWN_AT_LATEST, () => this.end());
+	}
+
+	/** A question whose answer never came is asked again under the same key, so there is only one work. */
+	private async save(workId: string, moves: readonly GrabMove[], under: { key: string }, owner: object): Promise<HistoryItem> {
 		let renewed = false;
 		for (let attempt = 0; ;) {
 			const controller = new AbortController();
 			const heard = this.deps.after(SAVE_ANSWER, () => controller.abort());
 			try {
-				const item = await saveGrab(this.deps.apiFetch, workId, moves, this.saveKey.key, controller.signal).finally(heard);
-				if (epoch !== this.epoch) return;
-				this.savedId = item.id ?? null;
-				this.phase = 'saved';
-				this.deps.onSaved(item);
-				if (this.phase === 'saved') this.back = this.deps.after(SHOWN_AT_LATEST, () => this.end());
-				return;
+				return await saveGrab(this.deps.apiFetch, workId, moves, under.key, controller.signal).finally(heard);
 			} catch (cause) {
-				if (epoch !== this.epoch) return;
+				if (owner !== this.owner) throw cause;
 				if (cause instanceof GrabRefused && cause.code === 'idempotency_conflict' && !renewed) {
 					renewed = true;
-					this.saveKey = { of, key: this.deps.newKey() };
+					under.key = this.deps.newKey();
 					continue;
 				}
-				const notice = this.said(cause);
-				if (isUnheard(notice) && attempt < SAVE_WAITS.length) {
-					await new Promise<void>((resolve) => this.deps.after(SAVE_WAITS[attempt], resolve));
-					attempt = controller.signal.aborted ? SAVE_WAITS.length : attempt + 1;
-					if (epoch !== this.epoch) return;
-					continue;
-				}
-				// The work kept under this key is in the trash: the next one is another work.
-				if (notice.kind === 'keptInTrash') this.saveKey = null;
-				this.say(notice, null, true);
-				this.phase = 'on';
-				return;
+				if (!isUnheard(this.said(cause)) || attempt >= SAVE_WAITS.length) throw cause;
+				await new Promise<void>((resolve) => this.deps.after(SAVE_WAITS[attempt], resolve));
+				if (owner !== this.owner) throw cause;
+				attempt = controller.signal.aborted ? SAVE_WAITS.length : attempt + 1;
 			}
 		}
 	}

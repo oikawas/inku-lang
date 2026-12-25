@@ -18,7 +18,7 @@ const settled = async () => { for (let turn = 0; turn < 12; turn += 1) await Pro
 /** A session whose questions wait until the test answers them. */
 function open(options: { units?: GrabUnit[] } = {}) {
 	const units = options.units ?? [MOON, BOAT, SEA];
-	const sent: Sent[] = [], shown: string[] = [], released: string[] = [], saved: unknown[] = [];
+	const sent: Sent[] = [], shown: string[] = [], released: string[] = [], saved: unknown[] = [], away: string[] = [];
 	const timers: { run: () => void; ms: number }[] = [];
 	let keys = 0;
 	const session = new GrabSession({
@@ -32,6 +32,8 @@ function open(options: { units?: GrabUnit[] } = {}) {
 		}) }),
 		loadPicture: async (svg) => { shown.push(svg); return { url: svg, release: () => { released.push(svg); } }; },
 		onSaved: (item) => { saved.push(item); },
+		onSavedAway: () => { away.push('saved'); },
+		onKeepLost: (notice) => { away.push(notice.kind); },
 		newKey: () => `key-${++keys}`,
 		after: (ms, run) => { const timer = { run, ms }; timers.push(timer); return () => { const at = timers.indexOf(timer); if (at >= 0) timers.splice(at, 1); }; },
 	});
@@ -62,7 +64,7 @@ function open(options: { units?: GrabUnit[] } = {}) {
 		await reply();
 	};
 	const run = async (ms: number) => { for (const timer of timers.filter((entry) => entry.ms === ms)) { timers.splice(timers.indexOf(timer), 1); timer.run(); } await settled(); };
-	return { session, sent, shown, released, saved, timers, last, reply, refuse, enter, press, move, run, nothing };
+	return { session, sent, shown, released, saved, away, timers, last, reply, refuse, enter, press, move, run, nothing };
 }
 
 test('a thing is pointed at, taken, moved and let go, and each picture is let go of in its turn', async () => {
@@ -391,16 +393,42 @@ test('keeping: an answer that never came is asked for again under the same key; 
 	assert.equal(it.shown.length, it.released.length);
 });
 
-test('a save given up on opens nothing when it completes', async () => {
-	const it = open();
+test('the author may go on while it is saved: nothing is asked, nothing opens, and only a failure is told', async () => {
+	const leave = async () => {
+		const it = open();
+		await it.enter();
+		await it.move(1, 0.1, 0);
+		assert.ok(it.session.writing.text);
+		void it.session.keep();
+		await settled();
+		assert.deepEqual([it.session.writing.text, it.session.keeping], [null, true]);
+		it.session.follow('other');
+		assert.deepEqual([it.session.phase, it.session.keeping], ['off', true], 'the browser still asks before the page is closed');
+		return it;
+	};
+	const it = await leave();
+	// Moving things in the other work is not disturbed by the answer.
 	await it.enter();
-	await it.move(1, 0.1, 0);
-	void it.session.keep();
+	it.sent.find((entry) => entry.path.endsWith('/save'))!.answer({ id: 'child' });
 	await settled();
-	it.session.follow(null);
-	it.last().answer({ id: 'child' });
+	assert.deepEqual([it.saved, it.away, it.session.phase, it.session.keeping], [[], ['saved'], 'on', false]);
+
+	const lost = await leave();
+	for (const wait of [500, 1500]) { lost.last().fail(); await settled(); await lost.run(wait); }
+	assert.deepEqual([lost.last().key, lost.away], ['key-1', []], 'asked again under the same key, as when the author waits');
+	lost.last().fail();
 	await settled();
-	assert.deepEqual([it.saved, it.session.phase], [[], 'off']);
+	assert.deepEqual([lost.away, lost.session.phase, lost.session.notice, lost.session.keeping], [['failed'], 'off', null, false]);
+
+	for (const answer of ['saved', 'lost']) {
+		const out = await leave();
+		out.session.forget();
+		assert.equal(out.session.keeping, false);
+		if (answer === 'saved') out.last().answer({ id: 'child' });
+		else out.last().fail();
+		await settled();
+		assert.deepEqual([out.saved, out.away, out.timers], [[], [], []], 'the next author hears nothing of it');
+	}
 });
 
 test('the moves are held over an expired sign-in and laid on the work again', async () => {
@@ -411,12 +439,13 @@ test('the moves are held over an expired sign-in and laid on the work again', as
 	assert.equal(it.session.writing.text, null);
 	await it.move(1, 0.1, 0);
 	const kept = it.session.toKeep()!;
-	assert.deepEqual(kept, { workId: 'work', moves: [{ lines: [1], dx: 0.1, dy: 0 }] });
+	const moves = [{ lines: [1], dx: 0.1, dy: 0 }];
+	assert.deepEqual(kept, { workId: 'work', laid: { moves, before: moves } });
 	assert.ok(it.session.writing.text);
 	it.session.end();
-	void it.session.begin(kept.workId, kept.moves);
+	void it.session.begin(kept.workId, kept.laid);
 	await settled();
-	assert.deepEqual(it.last().body, { moves: kept.moves, draw: 'whole' });
+	assert.deepEqual(it.last().body, { moves, draw: 'whole' });
 	await it.reply();
 	assert.ok(it.session.canKeep);
 	assert.ok(it.session.whole);
@@ -550,7 +579,7 @@ test('a first move still being drawn is unsaved like the drawn ones, and waits o
 	await it.enter();
 	it.session.place(MOON, 'center');
 	assert.ok(it.session.writing.text);
-	assert.deepEqual(it.session.toKeep(), { workId: 'work', moves: [{ lines: [1], at: 'center', about: [1] }] });
+	assert.deepEqual(it.session.toKeep(), { workId: 'work', laid: { moves: [{ lines: [1], at: 'center', about: [1] }], before: [] } });
 	await settled();
 	await it.refuse('undrawable');
 	assert.deepEqual([it.session.writing.text, it.session.toKeep()], [null, null]);
@@ -563,15 +592,15 @@ test('a first move still being drawn is unsaved like the drawn ones, and waits o
 });
 
 test('entering again after a sign-in: what may pass keeps the moves and is tried again; what will not lets them go', async () => {
-	const moves = [{ lines: [1], dx: 0.1, dy: 0 }];
+	const moves = [{ lines: [1], dx: 0.1, dy: 0 }], laid = { moves, before: moves };
 	const it = open();
-	void it.session.begin('work', moves);
+	void it.session.begin('work', laid);
 	await settled();
 	it.last().fail();
 	await settled();
 	assert.deepEqual([it.session.phase, it.session.stalled, it.session.notice?.kind, it.session.canKeep], ['on', true, 'failed', false]);
 	assert.ok(it.session.writing.text);
-	assert.deepEqual(it.session.toKeep(), { workId: 'work', moves });
+	assert.deepEqual(it.session.toKeep(), { workId: 'work', laid });
 	assert.ok(!it.timers.some((timer) => timer.ms === 7000), 'said until it is tried again');
 	void it.session.again();
 	await settled();
@@ -579,10 +608,38 @@ test('entering again after a sign-in: what may pass keeps the moves and is tried
 	await it.reply();
 	assert.deepEqual([it.session.stalled, it.session.notice, it.session.canKeep, it.session.moves], [false, null, true, moves]);
 	it.session.end();
-	void it.session.begin('work', moves);
+	void it.session.begin('work', laid);
 	await settled();
 	await it.refuse('trashed');
 	assert.deepEqual([it.session.stalled, it.session.toKeep()], [false, null]);
+});
+
+test('entering again with a last place that is refused: only that step goes, and is told', async () => {
+	const boat = { lines: [2, 3], dx: 0.2, dy: 0 }, moon = { lines: [1], dx: 0.1, dy: 0 };
+	const sentTo = (at: string) => ({ lines: [1], at, about: [1] });
+	const it = open();
+	// The moon had been moved before: a place it cannot take leaves it there.
+	void it.session.begin('work', { moves: [boat, sentTo('third_top')], before: [boat, moon] });
+	await settled();
+	await it.refuse('no_numeric_place');
+	assert.deepEqual(it.last().body, { moves: [boat, moon], draw: 'whole' });
+	await it.reply();
+	assert.deepEqual([it.session.moves, it.session.notice?.kind, it.session.canKeep, it.session.stalled], [[boat, moon], 'cannotPlace', true, false]);
+	it.session.end();
+	// Where it stood before it was moved: without its own move it is there.
+	void it.session.begin('work', { moves: [boat, sentTo('center')], before: [boat, moon] });
+	await settled();
+	await it.refuse('unchanged');
+	const there = { ...MOON, alone: { ...MOON.alone!, box: [0.4, 0.4, 0.6, 0.6] as GrabPiece['box'] } };
+	await it.reply({ units: [there, BOAT] });
+	assert.deepEqual([it.session.moves, it.session.notice?.kind], [[boat], 'alreadyThere']);
+	it.session.end();
+	// Refused for another reason, nothing is tried again.
+	void it.session.begin('work', { moves: [boat, sentTo('center')], before: [boat] });
+	await settled();
+	const asked = it.sent.length;
+	await it.refuse('trashed');
+	assert.deepEqual([it.sent.length, it.session.toKeep()], [asked, null]);
 });
 
 test('a save that says nothing is given back to the author, under the same key', async () => {

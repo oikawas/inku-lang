@@ -28,7 +28,7 @@ export class GrabPointer {
 
 	down(event: PointerEvent, paper = false): void {
 		event.stopPropagation();
-		if (event.button !== 0 || !event.isPrimary || this.pressed) return;
+		if (event.button !== 0 || !event.isPrimary || this.pressed || this.viewport.dragging) return;
 		if (paper || (this.session.phase === 'on' && !this.session.canMove)) { this.pan(event); return; }
 		const { at, reach } = this.on(event);
 		// Set before the session is told: it may know already that nothing is here.
@@ -50,7 +50,7 @@ export class GrabPointer {
 	}
 
 	up(event: PointerEvent, cancelled = false): void {
-		if (this.panning) { event.stopPropagation(); this.panning = false; this.viewport.endDrag(event); return; }
+		if (this.panning) { event.stopPropagation(); this.viewport.endDrag(event); this.panning = this.viewport.dragging; return; }
 		if (event.pointerId !== this.pressed?.id) return;
 		this.pressed = null;
 		this.session.lift(cancelled);

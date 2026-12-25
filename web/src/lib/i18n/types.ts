@@ -678,6 +678,9 @@ export interface LangPack {
 	grabBlockedShared: string;
 	grabBlocksRefine: string;
 	grabBlocksUse: string;
+	grabLostHeading: string;
+	grabLostMessage: string;
+	grabLostUnheard: string;
 	grabLeaveHeading: string;
 	grabLeaveRun: string;
 	grabLeaveStay: string;

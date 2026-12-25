@@ -9,6 +9,11 @@ export function grabBlockedBy(work: { id?: string | null; trashed?: boolean; sha
 	return work.trashed ? labels.grabBlockedTrashed : work.shared ? labels.grabBlockedShared : null;
 }
 
+/** What to do about moves that could not be kept, said when the author is at something else already. */
+export function grabLostText(notice: GrabNotice, labels: LangPack): string {
+	return notice.kind === 'gone' ? labels.grabNotice('gone') : isUnheard(notice) ? labels.grabLostUnheard : labels.grabLostMessage;
+}
+
 /** A reason in the page's words. The sentence the Server wrote for its records is not shown. */
 export function grabNoticeText(notice: GrabNotice, labels: LangPack): string {
 	if (notice.kind !== 'failed') return labels.grabNotice(notice.kind);

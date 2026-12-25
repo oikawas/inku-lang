@@ -56,17 +56,23 @@ test('an Escape with a use of its own does not end the moving of things', () => 
 	type Target = { closest: (selector: string) => unknown } | null;
 	/** What is at an element, itself and around it, by the words its selector is made of. */
 	const inside = (...is: string[]): Target => ({ closest: (selector) => selector.split(', ').some((part) => is.includes(part)) || null });
-	const opened: { checkVisibility: () => boolean }[] = [];
+	const opened: { checkVisibility?: () => boolean; getClientRects?: () => unknown[] }[] = [];
 	const page = { querySelectorAll: () => opened } as unknown as Document;
 	const pressed = (target: Target, more: Partial<KeyboardEvent> = {}) => hasOwnEscape({ key: 'Escape', defaultPrevented: false, isComposing: false, keyCode: 27, target, ...more } as unknown as KeyboardEvent, page);
 	assert.equal(pressed(inside()), false);
 	assert.equal(pressed(null), false);
 	assert.equal(pressed(inside(), { defaultPrevented: true }), true);
 	for (const field of ['input:not([type="radio"])', 'textarea', 'select', '[contenteditable]:not([contenteditable="false"])', '[role="menu"]', '[role="listbox"]', 'dialog', '[role="dialog"]']) assert.equal(pressed(inside(field)), true, field);
+	assert.equal(pressed(inside('select', '.grab-list')), false, 'the things\' own list closes as a whole');
 	assert.equal(pressed(inside(), { isComposing: true }), true);
 	assert.equal(pressed(inside(), { keyCode: 229 }), true);
 	opened.push({ checkVisibility: () => false });
 	assert.equal(pressed(inside()), false);
+	opened.push({ getClientRects: () => [] });
+	assert.equal(pressed(inside()), false, 'a browser without checkVisibility');
+	opened.push({ getClientRects: () => [{}] });
+	assert.equal(pressed(inside()), true, 'a browser without checkVisibility');
+	opened.pop();
 	opened.push({ checkVisibility: () => true });
 	assert.equal(pressed(inside()), true, 'an open menu closes first, wherever the focus is');
 });

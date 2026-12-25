@@ -35,7 +35,7 @@
 	import type { KeptWriting } from '$lib/features/work/state.svelte';
 	import { GrabSession } from '$lib/features/grab/session.svelte';
 	import { loadPicture } from '$lib/features/grab/picture';
-	import { grabBlockedBy } from '$lib/features/grab/words';
+	import { grabBlockedBy, grabLostText } from '$lib/features/grab/words';
 	import type { DdlEditorEdit } from '$lib/features/ddl-editor/ddl-draft';
 	import CanvasPanel from '$lib/components/CanvasPanel.svelte';
 	import { CanvasViewportState } from '$lib/features/canvas/viewport-state.svelte';
@@ -472,7 +472,16 @@
 	const lineageBrowsingState = new LineageBrowsingState();
 	const lineageState = new LineageQueryState(apiFetch, lineageBrowsingState);
 	const titleEdit = new WorkTitleEdit();
-	const grab = new GrabSession({ apiFetch, loadPicture, onSaved: (item) => showGrabbedWork(item) });
+	const grab = new GrabSession({ apiFetch, loadPicture, onSaved: (item) => showGrabbedWork(item),
+		// The author went on meanwhile: the new work is in the strip, and the canvas stays theirs.
+		onSavedAway: () => void history.refreshAfterServerSave(),
+		onKeepLost: (notice) => {
+			// An ended session has its own words, on the sign-in screen.
+			if (!session.currentUser || (notice.kind === 'failed' && notice.status === 401)) return;
+			void history.refreshExternal();
+			requestConfirmation({ heading: t().grabLostHeading, message: grabLostText(notice, t()), hideCancel: true, run: () => {} });
+		},
+	});
 	const keptWriting = new KeptOverExpiry<KeptPageWriting>();
 	const descriptionWindow: DescriptionWindow = { toKeep: null };
 	setContext(DESCRIPTION_WINDOW, descriptionWindow);
@@ -1409,7 +1418,7 @@
 		ddlDialogInitial = '';
 		restoredDescription = null;
 		titleEdit.close();
-		grab.end();
+		grab.forget();
 		ddlRangePreview = null;
 		userMenuOpen = false;
 		demo.resetForSignedOut();
@@ -1441,10 +1450,11 @@
 		const writing = work.writingToKeep();
 		const edit = ddlDialogOpen ? ddlDialogComponent?.editToKeep() ?? null : null;
 		const description = descriptionWindow.toKeep?.() ?? null;
-		const written = writing.fields.length > 0 || !!edit || !!description;
+		const moved = grab.toKeep();
+		const written = writing.fields.length > 0 || !!edit || !!description || !!moved;
 		// The choices for the next drawing come back too, but are not called writing.
 		keptWriting.keep(userId, !written && !writing.choices ? null : {
-			writing, description, title: titleEdit.toKeep(), moved: grab.toKeep(),
+			writing, description, title: titleEdit.toKeep(), moved,
 			editor: edit && { edit, mode: ddlDialogMode, node: ddlDialogNode, initial: ddlDialogInitial, placements: dialogPlacements },
 		}, written);
 	}
@@ -1464,7 +1474,7 @@
 		}
 		work.putWritingBack(kept.writing, item !== null);
 		if (kept.title) titleEdit.putBack(kept.title);
-		if (item && kept.moved && kept.moved.workId === item.id) void grab.begin(kept.moved.workId, kept.moved.moves);
+		if (item && kept.moved && kept.moved.workId === item.id) void grab.begin(kept.moved.workId, kept.moved.laid);
 		if (kept.editor) {
 			ddlDialogReturnFocus = null;
 			ddlDialogMode = editorItem ? kept.editor.mode : 'new';
@@ -3191,7 +3201,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	});
 </script>
 
-<svelte:window onclick={handleDocClick} onbeforeunload={(event) => askBeforeUnload(event, writingLostByUnload())} />
+<svelte:window onclick={handleDocClick} onbeforeunload={(event) => askBeforeUnload(event, writingLostByUnload() || grab.keeping)} />
 
 <!-- ══════════════════════════════════════════════════════════ -->
 <!--  ROOT                                                       -->

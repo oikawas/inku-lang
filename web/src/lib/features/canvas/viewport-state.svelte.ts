@@ -1,5 +1,5 @@
 /** What a drag of the picture starts from: a pointer event, or what is left of one that was looked at first. */
-type DragStart = Pick<PointerEvent, 'button' | 'clientX' | 'clientY' | 'pointerId' | 'currentTarget' | 'preventDefault'>;
+type DragStart = Pick<PointerEvent, 'button' | 'clientX' | 'clientY' | 'pointerId' | 'currentTarget' | 'preventDefault'> & Partial<Pick<PointerEvent, 'isPrimary'>>;
 
 export type CanvasViewport = {
 	readonly zoom: number;
@@ -26,6 +26,8 @@ export class CanvasViewportState implements CanvasViewport {
 	panY = $state(0);
 	dragging = $state(false);
 
+	/** The pointer that moves the picture; another finger that comes down meanwhile does not. */
+	private dragPointer: number | null = null;
 	private dragStartX = 0;
 	private dragStartY = 0;
 	private dragStartPanX = 0;
@@ -69,8 +71,9 @@ export class CanvasViewportState implements CanvasViewport {
 	}
 
 	startDrag(event: DragStart, canvasActive: boolean): void {
-		if (!canvasActive || this.zoom <= 1 || event.button !== 0) return;
+		if (!canvasActive || this.zoom <= 1 || event.button !== 0 || event.isPrimary === false) return;
 		this.dragging = true;
+		this.dragPointer = event.pointerId;
 		this.dragStartX = event.clientX;
 		this.dragStartY = event.clientY;
 		this.dragStartPanX = this.panX;
@@ -80,13 +83,13 @@ export class CanvasViewportState implements CanvasViewport {
 	}
 
 	moveDrag(event: PointerEvent): void {
-		if (!this.dragging) return;
+		if (!this.dragging || event.pointerId !== this.dragPointer) return;
 		this.panX = this.dragStartPanX + event.clientX - this.dragStartX;
 		this.panY = this.dragStartPanY + event.clientY - this.dragStartY;
 	}
 
 	endDrag(event: PointerEvent): void {
-		if (!this.dragging) return;
+		if (!this.dragging || event.pointerId !== this.dragPointer) return;
 		this.dragging = false;
 		const target = event.currentTarget as HTMLElement;
 		if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);

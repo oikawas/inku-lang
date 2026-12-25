@@ -569,9 +569,15 @@ public final class AppModel {
                                     svgLimitBytes: { try await store.svgLimitBytes() })
             // The search for interrupted runs writes marks, so it finishes before the long background read starts.
             await host.cancelInterruptedExecutionsAtStartup()
+            do { try await database.renumberAdoptedSaves() }
+            catch { NSLog("Could not look for misnumbered saves: %@", error.localizedDescription) }
+            // Runs written after this moment are this process's own; nothing has been drawn or resumed yet.
+            let startedAt = Int64(Date().timeIntervalSince1970 * 1000)
             // Startup checked the schema only. Every row is checked here on its own read-only connection in
             // short reads, so drawing and saving are never held up. A finding is shown in the error field.
+            // What earlier deletions left goes first: a write can meet one of the check's reads.
             Task.detached(priority: .utility) { [weak self] in
+                await database.cleanUpAfterDeletedWorks(before: startedAt)
                 do { try await InkuDatabase.verifyInBackground(url: url) }
                 catch is CancellationError { return }
                 catch { await self?.reportDatabaseVerificationFailure() }

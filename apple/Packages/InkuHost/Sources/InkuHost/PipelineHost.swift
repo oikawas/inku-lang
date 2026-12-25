@@ -1901,7 +1901,7 @@ private actor ExecutionDriver {
         savedState.saveHistory = true
         let context = try SavedPerformance.candidateContext(candidate, executionID: executionID())
         let committed = try await database.commitEffect(id: executionID(), expectedRevision: revision,
-            effectID: "save-render:" + (try snapshot.requiredString("sequence")), snapshot: encoded(savedState),
+            effectID: WorkIdentity.location(candidate.work.id).effectID, snapshot: encoded(savedState),
             acknowledgement: SavedPerformance.acknowledgement(workID: candidate.work.id, context: context),
             work: candidate.work, node: candidate.node, edge: candidate.edge, savedContext: context.data)
         state = savedState; databaseRevision = committed.execution.revision

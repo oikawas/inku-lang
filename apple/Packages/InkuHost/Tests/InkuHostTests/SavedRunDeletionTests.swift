@@ -4,15 +4,19 @@ import InkuPersistence
 @testable import InkuHost
 
 /// A run whose picture on the way was saved goes on without a new picture; deleting its works takes the run's text too.
-struct SavedRunDeletionTests {
+final class SavedRunDeletionTests: Sendable {
+    /// Every library of a test; it goes with the test.
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("inku-saved-run-\(UUID())")
+    deinit { try? FileManager.default.removeItem(at: root) }
+
     private static let source = "scatter 10 orange circles diameter 0.12 randomly at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
 
     private func run(_ answer: HoleProvider.Answer, in folder: URL? = nil,
                      then continueRun: (PipelineHost, PipelineView) async throws -> PipelineView) async throws -> (InkuDatabase, PipelineView) {
-        let folder = folder ?? FileManager.default.temporaryDirectory.appendingPathComponent("inku-saved-run-\(UUID())")
+        let folder = folder ?? root.appendingPathComponent(UUID().uuidString)
         let url = folder.appendingPathComponent("works.sqlite")
         let database = try InkuDatabase(url: url)
-        let host = PipelineHost(database: database, transport: HoleProvider(answer: answer), credentials: NoCredentials())
+        let host = PipelineHost(database: database, transport: HoleProvider(answer: answer), credentials: HoleCredentials())
         let view = try await continueRun(host, try await host.generate(fixture(.directDDL(Self.source))))
         // Another opening of the library, where nothing uses the run.
         return (try InkuDatabase(url: url), view)
@@ -66,7 +70,7 @@ struct SavedRunDeletionTests {
 
     /// The app stopped after the author's new text, before the answer to its commit or before its picture was saved.
     @Test(arguments: [true, false]) func aRunStoppedOnNewTextStays(beforeItsCommit: Bool) async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-saved-run-\(UUID())")
+        let folder = root.appendingPathComponent(UUID().uuidString)
         let stopped = folder.appendingPathExtension("stopped")
         let (_, view) = try await run(.fails, in: folder) { host, saved in
             try await host.perform(executionID: saved.executionID,
@@ -85,9 +89,9 @@ struct SavedRunDeletionTests {
     private typealias Library = (url: URL, database: InkuDatabase, host: PipelineHost)
 
     private func library(_ transport: any ProviderTransport, at folder: URL? = nil) throws -> Library {
-        let folder = folder ?? FileManager.default.temporaryDirectory.appendingPathComponent("inku-cancelled-run-\(UUID())")
+        let folder = folder ?? root.appendingPathComponent(UUID().uuidString)
         let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
-        return (folder, database, PipelineHost(database: database, transport: transport, credentials: NoCredentials()))
+        return (folder, database, PipelineHost(database: database, transport: transport, credentials: HoleCredentials()))
     }
 
     /// Whether the run goes once its works are deleted one by one, in another opening of the library.
@@ -133,7 +137,7 @@ struct SavedRunDeletionTests {
     }
 
     @Test func aRunRefusedBeforeItsCompletionWasSentGoesWithItsWork() async throws {
-        let runtime = ChatGPTPlanRuntime(directory: FileManager.default.temporaryDirectory.appendingPathComponent("inku-plan-\(UUID())"))
+        let runtime = ChatGPTPlanRuntime(directory: root.appendingPathComponent("plan"))
         let (folder, database, host) = try library(PersonalPlanRoutingTransport(ordinary: HoleProvider(answer: .fails), runtime: runtime))
         do {
             _ = try await host.generate(fixture(.directDDL(Self.source)))
@@ -219,11 +223,11 @@ struct SavedRunDeletionTests {
     }
 }
 
-private struct NoCredentials: CredentialStore {
+struct HoleCredentials: CredentialStore {
     func key(for credentialID: String) async throws -> String? { nil }
 }
 
-private struct HoleProvider: ProviderTransport {
+struct HoleProvider: ProviderTransport {
     enum Answer { case fails, proposes, waits, draws, drawsThenWaits }
     let answer: Answer
     private let waiting = AsyncStream<Void>.makeStream()

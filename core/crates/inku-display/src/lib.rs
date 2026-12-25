@@ -20,6 +20,7 @@ mod check;
 #[cfg(any(feature = "skia", test))]
 mod composite;
 pub mod geometry;
+mod mask_region;
 mod rewrite;
 #[cfg(feature = "skia")]
 mod scene;
@@ -183,7 +184,7 @@ pub fn display_svg(svg: &str) -> Result<DisplaySvg, DisplayError> {
         .map_err(|error| DisplayError::Parse(error.to_string()))?;
     check::check(&document, svg)?;
     let (width, height) = intrinsic_size(document.root_element())?;
-    let (svg, rewrites) = rewrite::rewrite(&document, svg)?;
+    let (svg, rewrites) = rewrite::rewrite(&document, svg, width.max(height))?;
     Ok(DisplaySvg {
         svg,
         width,

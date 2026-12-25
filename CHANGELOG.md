@@ -8,20 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- On the Web canvas, you can take hold of a thing in the picture of your own saved work and move it.
-  - Start with the hand button at the lower left, or with **Move a thing** in the **Refine** menu or a lineage card's menu, and pull the thing. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things.
-  - **Choose from a list** moves a thing to one of nine places without touching the picture. It works with the keyboard alone. The caption and the canvas buttons that cannot be used are hidden while you move things.
-  - **Keep this** saves the result as one new work in the lineage of the original. The original does not change, and no LLM is used. **Cancel** or Esc returns to the saved picture, asking first if anything was moved. You can go on to another work while it is being saved.
-  - One work takes up to 32 moves. Moving the same thing again and again counts as one.
-  - Works fitted onto another paper, and older works that lack the record of how they were made, cannot be changed this way.
-  - The lineage and provenance of the new work name the thing and its direction, as in “camellia: to the right”. The reason its description is held and the places in **Composition and laws** also say that things were moved.
-  - The server APIs are `POST /api/history/{item_id}/grab` (move) and `POST /api/history/{item_id}/grab/save` (keep).
-
-- Fixed on the server:
-  - The description and instructions of a permanently deleted work could stay in the database.
-  - Permanently deleting a work could unlock the description of works made from it, or lock one that was not locked.
-  - Permanently deleting more than about 16,000 works at once could fail.
-
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.
@@ -1186,6 +1172,22 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.663 (2026-12-25 / Build 1755)
+
+- On the Web canvas, you can take hold of a thing in the picture of your own saved work and move it.
+  - Start with the hand button at the lower left, or with **Move a thing** in the **Refine** menu or a lineage card's menu, and pull the thing. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things.
+  - **Choose from a list** moves a thing to one of nine places without touching the picture. It works with the keyboard alone. The caption and the canvas buttons that cannot be used are hidden while you move things.
+  - **Keep this** saves the result as one new work in the lineage of the original. The original does not change, and no LLM is used. **Cancel** or Esc returns to the saved picture, asking first if anything was moved. You can go on to another work while it is being saved.
+  - One work takes up to 32 moves. Moving the same thing again and again counts as one.
+  - Works fitted onto another paper, and older works that lack the record of how they were made, cannot be changed this way.
+  - The lineage and provenance of the new work name the thing and its direction, as in “camellia: to the right”. The reason its description is held and the places in **Composition and laws** also say that things were moved.
+  - The server APIs are `POST /api/history/{item_id}/grab` (move) and `POST /api/history/{item_id}/grab/save` (keep).
+
+- Fixed on the server:
+  - The description and instructions of a permanently deleted work could stay in the database.
+  - Permanently deleting a work could unlock the description of works made from it, or lock one that was not locked.
+  - Permanently deleting more than about 16,000 works at once could fail.
 
 ## v2.15.662 (2026-12-25 / Build 1754)
 

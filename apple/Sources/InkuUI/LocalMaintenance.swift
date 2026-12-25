@@ -283,7 +283,8 @@ public final class LocalMaintenance {
             await app.restore(from: source)
             await refreshBackupInfo(app: app)
             if app.restorationRevision != revision {
-                backupStatus = app.display.webCopyFormat("settingsDbBackupRestoreDone", "リカバリしました。置き換える前の DB は %@ として保存しました。", safety.lastPathComponent)
+                backupStatus = app.display.label("リカバリしました。置き換える前の DB は \(safety.lastPathComponent) として保存しました。",
+                                                 "Restored. The database it replaced was saved as \(safety.lastPathComponent).")
                 backupError = nil
             }
         } catch { backupError = error.localizedDescription }

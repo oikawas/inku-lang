@@ -74,6 +74,8 @@ public final class MacAppDelegate: NSObject, NSApplicationDelegate {
     static func ask(_ question: InkuConfirmation) -> InkuConfirmation.Answer {
         NSApp.activate()
         let alert = make(question)
+        // The app's own light or dark, which can be other than the system's.
+        alert.window.appearance = NSApp.windows.first { $0.isVisible && $0.canBecomeMain && $0 !== alert.window }?.effectiveAppearance
         // Return and Escape both stay; a button has one key, and this one's is Return.
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.keyCode == 53, event.window === alert.window else { return event }
@@ -105,8 +107,9 @@ private struct MacMainWindowEnding: ViewModifier {
         let question = model.ending.letGo ? nil : model.endingQuestion()
         content
             .dismissalConfirmationDialog(Text(verbatim: question?.heading ?? ""), shouldPresent: question != nil) {
+                // In the order of the app's other questions; Return stays, as Escape does.
+                Button(question?.stayLabel ?? "", role: .cancel) {}.keyboardShortcut(.defaultAction)
                 Button(question?.runLabel ?? "", role: .destructive) { model.ending.letGoNow() }
-                Button(question?.stayLabel ?? "", role: .cancel) {}
             } message: { Text(verbatim: question?.message ?? "") }
             .onAppear { [openWindow] in model.ending.mainWindowOpened { openWindow(id: "main") } }
             // Closing the main window does not end an app that has a second one; the button said it ends.

@@ -8,6 +8,12 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
+  - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
+  - On the iPhone, it is to the left of the camera in the **Create** window.
+  - There are 10 examples each in Japanese and English. On the **Examples** page of the settings you can rewrite, add, remove and reorder them, and restore the original ones. Your changes are saved on that device only.
+  - The Mac app asks before it quits with unsaved examples.
+
 - The Mac and iPad screens now follow the Web. The iPhone's screens do not change.
   - With unsaved writing, you are asked before opening another work, pressing **New**, starting the demo or a batch, and similar steps. After a painting, unsaved writing in the fields it was not painted from stays.
   - The instruction editor and the window of new instructions can save a draft on the device. When you close one with changes, you can discard them, keep writing, or save a draft and close.

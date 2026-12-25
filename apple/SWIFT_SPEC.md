@@ -1,3 +1,14 @@
+## 2026-12-26 Examples
+
+A description can be chosen from a list of texts (the Web's `features/examples`, v2.15.673). The rules are the same on macOS, iPad and iPhone; the screens differ as described here.
+
+- **What is kept** (`ExampleTexts`, one in `AppModel.examples`): the first texts, the limits on their number and length, and the normalization are the shared core's (`settings_defaults`, `normalize_example_descriptions`). Swift copies neither texts nor numbers. The device keeps only the languages the author changed, as `exampleDescriptions` in `interface.json`; a language left alone follows the core's first texts. The texts pass through `round` when read and `refuse` when saved. They are not in the database, so no backup or work pack holds them and a restore does not change them.
+- **Saving**: "The examples are saved." appears only after the file has been written (`DisplaySettings.saveExampleDescriptions`). If it cannot be written, the page says why and keeps the edited texts. The window that reports other failed settings does not open.
+- **The list** (`ExamplePickerView`, macOS and iPad): **Examples**, at the right of the description's heading, opens it. It stands beside **New**, and the two move under the heading together when they do not fit (`wraps` of `LibraryBarRow`). The tab of the screen's language opens first. Escape, × and a press outside close it, and the focus returns to the **Examples** button.
+- **Choosing a text** (`startFromExample`): the question about unsaved writing, the same steps as **New**, then the text goes into the description. Painting does not start. The question stands in front of the list, and choosing to stay leaves the list, the text and the work as they were. The text does not count as unsaved writing until it is rewritten.
+- **The Examples page** (`ExampleTextsSettingsView`): in the Making group, after Drawing defaults. Rewriting, adding, removing, reordering and restoring the original examples take effect only when **Save** is pressed. The row with **Save** and **Reset changes** always stays in sight under the list. Edited texts stay when the settings close. On macOS, unsaved changes are part of the question before the app quits, also during the demo.
+- **iPhone**: **Examples** is to the left of the camera in the top row of the **Create** window. Choosing a text puts it in the box, shown from its start without the keyboard, and only words the author wrote there are asked about first. Closing the list without choosing returns to the box as it was. The settings list has the **Examples** page too. **Edit examples** closes the **Create** window and opens that page; the words in the box stay.
+
 ## 2026-12-25 The macOS and iPad screens follow the Web
 
 This section describes the current macOS and iPad screens. The iPhone's screens do not change; only the wording it shares does. Where a dated section below differs, this section takes precedence. Everything here holds for both macOS and iPad unless it says macOS only.
@@ -32,7 +43,7 @@ This section describes the current macOS and iPad screens. The iPhone's screens 
 
 ### Quitting and closing the window (macOS only)
 
-- ⌘Q, Quit in the Dock, a log out and a restart ask once when unsaved writing, the text of an open instruction window, a title being typed, unsaved refinement options or things moved and not kept would go (`AppEnding`, `MacAppDelegate`). Choosing to stay keeps the open window too, and calls the log out or restart off. It also asks while moved things are being saved, since quitting then may lose them. The demo is not asked about.
+- ⌘Q, Quit in the Dock, a log out and a restart ask once when unsaved writing, the text of an open instruction window, a title being typed, unsaved refinement options or things moved and not kept would go (`AppEnding`, `MacAppDelegate`). Choosing to stay keeps the open window too, and calls the log out or restart off. It also asks while moved things are being saved, since quitting then may lose them. During the demo it asks only about unsaved examples.
 - The main window's close button asks the same, and **Discard and quit** ends the app. With nothing to ask, only the window closes.
 - The app does not quit while a window whose work cannot be cut short is open, such as an export or an import.
 - The iPad does not ask when the app is left. Drafts stay.
@@ -46,7 +57,7 @@ This section describes the current macOS and iPad screens. The iPhone's screens 
 
 ### Settings
 
-- The list on the left has four groups (`SettingsGroup`): Viewing (Display), Making (Drawing defaults, Demo, Export), Connections and administration (ChatGPT, Model settings, Database, Other, and Limits when details are shown), and Extensions and details (only when details are shown: Plugins and Unread words). The iPad adds About inku at the end.
+- The list on the left has four groups (`SettingsGroup`): Viewing (Display), Making (Drawing defaults, Examples, Demo, Export), Connections and administration (ChatGPT, Model settings, Database, Other, and Limits when details are shown), and Extensions and details (only when details are shown: Plugins and Unread words). The iPad adds About inku at the end.
 - The batch retry and what goes into an image's source note are in Drawing defaults, the clipboard is a tab of Export, the theme, language and tooltips are on Display, and the run records are on the database page. A remembered page that is gone opens the one that took it in.
 - A number is saved when it is taken. On macOS, on and off are checkboxes and a few choices are radio buttons. The automatic backup saves only the item that was changed, when it is changed; looking at the page leaves an earlier schedule as it was. A failed save is told in a window.
 

@@ -21,6 +21,20 @@ import XCTest
         XCTAssertEqual(title("", ddl: ddl, fromPhoto: true).text, "From a photo")
     }
 
+    func testATileIsReadWithItsCountAndItsStar() {
+        let display = DisplaySettings()
+        for (language, both, starred, count, words) in [
+            ("ja", "3 枚、スター、赤い椿", "スター、赤い椿", "2 枚、赤い椿", "赤い椿"),
+            ("en", "3 works, Star, 赤い椿", "Star, 赤い椿", "2 works, 赤い椿", "赤い椿")
+        ] {
+            display.preferences.language = language
+            XCTAssertEqual(PhoneTileTitle.spoken(count: 3, starred: true, "赤い椿", display: display), both)
+            XCTAssertEqual(PhoneTileTitle.spoken(starred: true, "赤い椿", nil, display: display), starred)
+            XCTAssertEqual(PhoneTileTitle.spoken(count: 2, starred: false, "赤い椿", display: display), count)
+            XCTAssertEqual(PhoneTileTitle.spoken(count: 1, starred: false, "赤い椿", display: display), words)
+        }
+    }
+
     func testMakeLeadsToTheGuideTheReviewOrTheWords() {
         for state in [PhoneDrawState.noConnection, .keyMissing, .signIn, .modelUnavailable] { XCTAssertEqual(state.makeTarget, .guide) }
         XCTAssertEqual(PhoneDrawState.needsReview.makeTarget, .review)

@@ -127,7 +127,8 @@ struct PhoneReadingBar<Trailing: View>: View {
                 .accessibilityLabel(display.localized("戻る"))
             Text(title).inkuFont(14, weight: .semibold).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
-            trailing.frame(minWidth: 44, minHeight: 44)
+            // A stack of its own: a frame put on an empty view takes no room, and the name would leave the middle.
+            ZStack { trailing }.frame(minWidth: 44, minHeight: 44)
         }.buttonStyle(.plain).padding(.horizontal, 8)
     }
 }

@@ -237,8 +237,7 @@ struct PhoneDrawingReplayView: View {
                 PhoneStorySceneView(model: model, story: story, scene: current, moving: moving) {
                     ZStack {
                         if let image = (assembled ? whole.image : nil) ?? frame?.image ?? whole.image {
-                            Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFit()
-                                .accessibilityLabel(model.display.localized("作品"))
+                            Image(image, scale: 1, label: Text(model.display.label("作品", "Work"))).resizable().interpolation(.high).scaledToFit()
                         }
                     }.frame(width: paper.width, height: paper.height)
                 }.frame(height: side)

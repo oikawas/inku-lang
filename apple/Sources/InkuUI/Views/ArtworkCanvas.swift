@@ -241,14 +241,15 @@ struct ArtworkCanvas: View {
     }
 
     @ViewBuilder private func fitted(_ image: CGImage, box: CGSize?) -> some View {
+        let name = Text(display.label("作品", "Work"))
         if let box {
             // Web `.canvas-box`: the work's own box with `0 8px 32px rgba(0,0,0,.18)`.
-            Image(decorative: image, scale: 1)
+            Image(image, scale: 1, label: name)
                 .resizable().interpolation(.high).scaledToFit()
                 .frame(width: box.width, height: box.height)
                 .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
         } else {
-            Image(decorative: image, scale: 1)
+            Image(image, scale: 1, label: name)
                 .resizable().interpolation(.high).scaledToFit()
                 .padding(18)
                 .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
@@ -285,7 +286,6 @@ struct ArtworkCanvas: View {
                                                 height: dragOrigin.height + value.translation.height)
                             }
                             .onEnded { _ in dragOrigin = offset })
-                        .accessibilityLabel(display.localized("作品"))
                     detailLayer(size: size, box: box)
                     rangeFrame(size: size, box: box)
                     compositionFrame(size: size, box: box)

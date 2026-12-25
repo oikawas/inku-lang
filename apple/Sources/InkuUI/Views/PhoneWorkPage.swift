@@ -44,7 +44,9 @@ struct PhoneWorkPage: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            page.opacity(cover == nil ? 1 : 0).allowsHitTesting(cover == nil).accessibilityHidden(cover != nil)
+            // A container of its own for VoiceOver: a picture alone on the page would take the page's frame and keep it.
+            page.accessibilityElement(children: .contain)
+                .opacity(cover == nil ? 1 : 0).allowsHitTesting(cover == nil).accessibilityHiddenWhile(cover != nil)
             switch cover {
             case .replay: PhoneDrawingReplayView(model: model, work: work, onFinish: { cover = nil })
             case .exhibit: PhoneExhibitView(model: model, work: work, onClose: { cover = nil })
@@ -233,6 +235,8 @@ private struct PhoneWorkPicture: View {
                 }
             })
             .accessibilityElement(children: .combine)
+            // The layers of a held thing are hidden, and would leave the picture without a name.
+            .accessibilityLabel(Text(model.display.label("作品", "Work")), isEnabled: picture.image != nil)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { if grab.leavesGestures { onTap() } }
             .onChange(of: work.id) { _, _ in viewport = CanvasViewport() }

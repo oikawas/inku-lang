@@ -449,6 +449,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 Text(title(section))
             }
             .inkuFont(20, weight: .semibold)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             if !pageHint.isEmpty {
                 Text(pageHint).inkuFont(13).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 620, alignment: .leading)

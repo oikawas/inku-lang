@@ -119,6 +119,12 @@ import XCTest
         XCTAssertEqual(asked.count, 4)
     }
 
+    func testAMeaningThatOnlySaysTheNameAgainIsLeftOut() {
+        XCTAssertEqual(PhoneRefineChoice.note("格子", of: "格子"), "")
+        XCTAssertEqual(PhoneRefineChoice.note("横の帯を重ねる", of: "帯"), "横の帯を重ねる")
+        XCTAssertEqual(PhoneRefineChoice.note("", of: "帯"), "")
+    }
+
     func testAWrittenThesisIsDrawnOnce() async throws {
         let (app, _, work, series) = try await drawn()
         let thesis = await form(app, work)

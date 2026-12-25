@@ -53,10 +53,10 @@ struct PhoneHomeView: View {
 
     var body: some View {
         NavigationStack(path: Binding(get: { path.routes }, set: setPath)) {
-            home.inkuHidesNavigationBar().accessibilityHidden(covered)
+            home.inkuHidesNavigationBar().accessibilityHiddenWhile(covered)
                 .navigationDestination(for: PhoneRoute.self) { route in
                     destination(route)
-                        .navigationBarBackButtonHidden(true).inkuHidesNavigationBar().accessibilityHidden(covered)
+                        .navigationBarBackButtonHidden(true).inkuHidesNavigationBar().accessibilityHiddenWhile(covered)
                 }
         }
         .inkuPhoneFrontText(true, textScale: display.preferences.textScale)
@@ -184,10 +184,11 @@ struct PhoneHomeView: View {
     /// The tile takes values read here, so SwiftUI rebuilds it only when what it shows changed.
     private func tile(_ work: SavedWork) -> some View {
         let count = library.seriesCounts[work.id] ?? 1
+        let title = PhoneTileTitle(work, fromPhoto: model.imageWorkProvenance[work.id] != nil, display: display)
         return PhoneHomeTile(
-            work: work, thumbnails: model.thumbnails,
-            title: PhoneTileTitle(work, fromPhoto: model.imageWorkProvenance[work.id] != nil, display: display),
+            work: work, thumbnails: model.thumbnails, title: title,
             count: count > 1 ? display.label("\(count) 枚", "\(count)") : nil,
+            spoken: PhoneTileTitle.spoken(count: count, starred: work.starred, title.text, display: display),
             menu: .init(star: display.localized(work.starred ? "スターを外す" : "スターを付ける"), refine: display.label("推敲", "Refine"),
                         share: display.localized("共有"), trash: display.localized("ごみ箱へ"),
                         canStar: !library.mutating, canRefine: !drawing && !model.isBrowsingLocked, canShare: !sharing,
@@ -466,6 +467,8 @@ private struct PhoneHomeTile: View, Equatable {
     let title: PhoneTileTitle
     /// nil for a series of one work.
     let count: String?
+    /// The count is a bare number in English and the star is a picture, so VoiceOver has words of its own.
+    let spoken: String
     let menu: Menu
     let locked: Bool
     let onOpen: () -> Void
@@ -476,7 +479,7 @@ private struct PhoneHomeTile: View, Equatable {
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.work == rhs.work && lhs.thumbnails === rhs.thumbnails && lhs.title == rhs.title && lhs.count == rhs.count
-            && lhs.menu == rhs.menu && lhs.locked == rhs.locked
+            && lhs.spoken == rhs.spoken && lhs.menu == rhs.menu && lhs.locked == rhs.locked
     }
 
     var body: some View {
@@ -497,6 +500,7 @@ private struct PhoneHomeTile: View, Equatable {
             Button(menu.trash, role: .destructive, action: onTrash).disabled(!menu.canTrash)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(spoken)
     }
 
     private var picture: some View {

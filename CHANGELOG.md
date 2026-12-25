@@ -8,13 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- **Exhibit** on the Web shows unfilled circles in a new way and moves the work as a whole. Films saved from it do the same. Saved works and ordinary listening do not change.
-  - Unfilled circles and ellipses are no longer balls. They become rings that follow the drawn outline, or wire globes. Works with up to 30 clear circles get wire globes, and works with only faint circles, or with many, get rings.
-  - A large filled circle under an unfilled one is not shown as a ball. Small ones, such as a moon or a sun, stay.
-  - In works made mostly of lines, a wave runs along them in drawing order. It gathers speed, and every line springs at the head of the next phrase.
-  - In works with many small scattered shapes, their order in depth breaks up and returns. Where they are arranged instead, whole groups trade places in depth.
-  - Every movement keeps to the bars of the music and follows the new tempo when you change the viewing style.
-
 - The Mac and iPad screens now follow the Web. The iPhone's screens do not change.
   - With unsaved writing, you are asked before opening another work, pressing **New**, starting the demo or a batch, and similar steps. After a painting, unsaved writing in the fields it was not painted from stays.
   - The instruction editor and the window of new instructions can save a draft on the device. When you close one with changes, you can discard them, keep writing, or save a draft and close.
@@ -1222,6 +1215,15 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.674 (2026-12-26 / Build 1766)
+
+- **Exhibit** on the Web shows unfilled circles in a new way and moves the work as a whole. Films saved from it do the same. Saved works and ordinary listening do not change.
+  - Unfilled circles and ellipses are no longer balls. They become rings that follow the drawn outline, or wire globes. Works with up to 30 clear circles get wire globes, and works with only faint circles, or with many, get rings.
+  - A large filled circle under an unfilled one is not shown as a ball. Small ones, such as a moon or a sun, stay.
+  - In works made mostly of lines, a wave runs along them in drawing order. It gathers speed, and every line springs at the head of the next phrase.
+  - In works with many small scattered shapes, their order in depth breaks up and returns. Where they are arranged instead, whole groups trade places in depth.
+  - Every movement keeps to the bars of the music and follows the new tempo when you change the viewing style.
 
 ## v2.15.673 (2026-12-26 / Build 1765)
 

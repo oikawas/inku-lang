@@ -613,7 +613,8 @@ class PipelineService:
         Takes no lock: the caller holds the database's write lock, which a
         thread that holds the service lock may be waiting for.
         """
-        if self._starting:
+        # A run that is starting has a variation of its own, new, and may name any parent.
+        if forks and self._starting:
             return True
         for key, run in list(self._runs.items()):
             if key[0] != owner:

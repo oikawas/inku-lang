@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Permanently deleting a work now removes its description and instructions from the database at once, even when works refined from it remain. Until now they stayed until the last of those works was gone. The refined works are not affected and keep their own descriptions and instructions. What was left by works deleted before this version stays as it is.
+- Permanently deleting a work now removes its description and instructions from the database at once, even when works refined from it remain. Until now they stayed until the last of those works was gone. The refined works are not affected and keep their own descriptions and instructions. As before, the text stays while another work saved from the same draft remains, or when the draft was written on after the save.
 - After a work was permanently deleted, **Change the placement** stopped working on some of the works that remained. It now keeps working. Works that had already lost it do not get it back.
 
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).

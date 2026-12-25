@@ -233,6 +233,10 @@ def test_a_variation_a_run_needs_is_in_use() -> None:
     # A fork names its parent and reads nothing in it.
     assert not PipelineService.variation_in_use(service, "me", "source", forks=False)
     assert PipelineService.variation_in_use(service, "me", "drawing", forks=False)
+    # A run that is starting may name any parent, and is nobody's own yet.
+    service._starting = 1
+    assert PipelineService.variation_in_use(service, "me", "old")
+    assert not PipelineService.variation_in_use(service, "me", "old", forks=False)
 
 
 def test_a_draft_its_own_run_is_writing_keeps_its_text(fresh_db, monkeypatch) -> None:
@@ -248,3 +252,20 @@ def test_a_draft_its_own_run_is_writing_keeps_its_text(fresh_db, monkeypatch) ->
     assert db.delete_items(owner, [work]) == 1
     with db.SessionLocal() as session:
         assert _written(session, owner) == {"written": True, "fork": True}
+
+
+def test_a_parent_stays_empty_for_a_run_that_has_not_committed(fresh_db, monkeypatch) -> None:
+    """Its saved fork goes with it, but a run still names it for its first commit."""
+    owner = db.add_user("running", "running@example.test", "password-1", ["admins"], None)["id"]
+    parent, fork = _work(owner, 1), _work(owner, 2)
+    with db.SessionLocal() as session:
+        _draft(session, owner, "parent", "1")
+        _saved(session, owner, parent, "parent", "1")
+        _draft(session, owner, "fork", "1", parent="parent")
+        _saved(session, owner, fork, "fork", "1")
+        session.commit()
+    monkeypatch.setattr("inku_server.pipeline_runtime.variation_in_use",
+                        lambda _owner, variation, *, forks=True: forks and variation == "parent")
+    assert db.delete_items(owner, [parent, fork]) == 2
+    with db.SessionLocal() as session:
+        assert _written(session, owner) == {"parent": False}

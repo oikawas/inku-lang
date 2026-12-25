@@ -239,7 +239,7 @@ In the administrator's `DB settings`, `Database maintenance` offers `Compact dat
 | `POST /api/settings/database/vacuum` | Runs the compaction and returns `before_bytes` and `after_bytes`. 400 if another restore or maintenance is running |
 | `GET` / `PUT /api/settings/execution-retention` | Reads or saves the retention (`retention_days` is 1 to 36500, `null` for indefinite). Saving a number prunes at that moment, and then once a day |
 
-Lineage connects only explicit creation operations. It is never inferred from similarity, identical descriptions, or timestamps. Permanent removal of a regular-history work may leave a content-free tombstone so the lineage path remains recorded. The removed work's own description and instructions are deleted from the database even when works refined from it remain. Those works keep what is in their own descriptions, instructions, and records.
+Lineage connects only explicit creation operations. It is never inferred from similarity, identical descriptions, or timestamps. Permanent removal of a regular-history work may leave a content-free tombstone so the lineage path remains recorded. The removed work's own description and instructions are deleted from the database even when works refined from it remain, unless another work was saved from the same draft or the draft was written on after the save. Those works keep what is in their own descriptions, instructions, and records.
 
 ## 4. Authentication, Permission Groups, and Scope
 

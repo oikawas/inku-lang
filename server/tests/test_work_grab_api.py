@@ -462,6 +462,9 @@ def test_a_moved_work_keeps_its_colors_and_stays_held_without_its_parent(world):
             assert json.loads(edge.metadata_json) == {"moves": moves, "laws_layers": LAWS}
         # The moved work goes too: the color child stays held, with its own record of the laws.
         assert db.delete_items(world.owner["id"], [child["id"]]) == 1
+        with db.SessionLocal() as session:
+            edge = session.query(LineageEdgeRow).filter_by(child_node_id=child["lineage_node_id"]).one()
+            assert edge.metadata_json == "{}"
         again = db.get_items(world.owner["id"], [again["id"]])[0]
         assert again["description_locked"] is True and again["derivation_metadata"] == {"description_locked": True, "laws_layers": LAWS}
 

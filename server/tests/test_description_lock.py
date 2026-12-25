@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -153,3 +155,19 @@ def test_what_a_deleted_work_held_stays_held_and_what_it_did_not_stays_free():
     session.get(LineageNodeRow, "n-held").history_id = "held"
     session.commit()
     assert locked_history_ids(session, ["redrawn"]) == set()
+
+
+def test_more_works_than_a_statement_has_variables_stay_held():
+    session = _session()
+    _work(session, "held", authority="ddl_authoritative")
+    children = [f"c{index}" for index in range(1200)]
+    for name in children:
+        _work(session, name, "held", "color_arrangement_change")
+    session.commit()
+    session.connection().connection.driver_connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 1100)
+    keep = keep_holds_below(session, ["n-held"])
+    session.get(LineageNodeRow, "n-held").history_id = None
+    keep()
+    session.commit()
+    marks = [text for text, in session.query(LineageEdgeRow.metadata_json)]
+    assert marks == ['{"description_locked":true}'] * len(children)

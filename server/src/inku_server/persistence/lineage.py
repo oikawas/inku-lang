@@ -357,6 +357,10 @@ class LineageStore:
                 for node in nodes
             ]
             _attach_position_notation(session, node_payloads, history_by_id)
+            for payload in node_payloads:
+                work = history_by_id.get((payload.get("history") or {}).get("id"))
+                if work is not None and work.user_id != actor["id"]:
+                    payload["history"]["shared"] = True  # as the listing marks another's work
             return {
                 "focus_node_id": focus.id,
                 "truncated": window["truncated"],

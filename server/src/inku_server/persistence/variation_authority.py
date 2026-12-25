@@ -12,9 +12,10 @@ import hashlib
 import json
 import time
 from contextlib import nullcontext
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import batched
 from typing import Any
 
 from sqlalchemy import (
@@ -1813,35 +1814,87 @@ def drop_drafts_left_by_deleted_works(session, saved_from: list[tuple[str, str, 
         key = (owner_id, variation_id)
         saved_at[key] = max(saved_at.get(key, -1), int(revision))
     dropped = 0
-    waiting = list(saved_at)
+    # Read and deleted a few hundred at a time: this holds the write lock. Each
+    # draft is judged once; one that only forks keep waits for the last of them.
+    judged: set[tuple[str, str]] = set()
+    parents: dict[tuple[str, str], str | None] = {}
+    forks: dict[tuple[str, str], int] = {}
+    waiting = set(saved_at)
     while waiting:
-        owner_id, variation_id = key = waiting.pop()
-        mine = {"owner_id": owner_id, "variation_id": variation_id}
-        draft = session.get(VariationAuthorityRow, key)
-        if (draft is None or in_use(owner_id, variation_id)
-                or session.query(PipelineHistoryLinkRow.history_id).filter_by(**mine).first() is not None):
-            continue
-        executions = [
-            execution_id
-            for (execution_id,) in session.query(PipelineCandidateExecutionRow.execution_id).filter_by(**mine)
-        ]
-        if int(draft.revision) != saved_at[key] if key in saved_at else executions:
-            continue
-        if executions:
-            session.query(ProviderObservationRow).filter(
-                ProviderObservationRow.owner_id == owner_id,
-                ProviderObservationRow.execution_id.in_(executions),
+        judged |= waiting
+        free = []
+        for owner_id, variation_ids in _few_hundred_by_owner(waiting):
+            for variation_id, parent in _drafts_nothing_uses(session, owner_id, variation_ids, saved_at, in_use):
+                parents[owner_id, variation_id] = parent
+        for owner_id, variation_ids in _few_hundred_by_owner(waiting & parents.keys()):
+            _drop_draft_records(session, owner_id, variation_ids)
+            counted = dict(session.query(VariationAuthorityRow.parent_variation_id, func.count()).filter(
+                VariationAuthorityRow.owner_id == owner_id, VariationAuthorityRow.parent_variation_id.in_(variation_ids),
+            ).group_by(VariationAuthorityRow.parent_variation_id).all())
+            for variation_id in variation_ids:
+                forks[owner_id, variation_id] = counted.get(variation_id, 0)
+                if variation_id not in counted:
+                    free.append((owner_id, variation_id))
+        waiting, gone = set(), []
+        while free:
+            key = free.pop()
+            gone.append(key)
+            if parents[key] is None:
+                continue
+            parent = (key[0], parents[key])
+            if parent in forks:
+                forks[parent] -= 1
+                if forks[parent] == 0:
+                    free.append(parent)
+            elif parent not in judged:
+                waiting.add(parent)
+        for owner_id, variation_ids in _few_hundred_by_owner(gone):
+            session.query(VariationAuthorityRow).filter(
+                VariationAuthorityRow.owner_id == owner_id, VariationAuthorityRow.variation_id.in_(variation_ids),
             ).delete(synchronize_session=False)
-            session.query(PipelineCandidateExecutionRow).filter_by(**mine).delete(synchronize_session=False)
-        session.query(VariationAuthorityActionRow).filter_by(**mine).delete(synchronize_session=False)
-        forked = session.query(VariationAuthorityRow.variation_id).filter_by(
-            owner_id=owner_id, parent_variation_id=variation_id
-        ).first()
-        if forked is not None:
-            continue
-        if draft.parent_variation_id:
-            waiting.append((owner_id, draft.parent_variation_id))
-        session.delete(draft)
-        session.flush()
-        dropped += 1
+        dropped += len(gone)
     return dropped
+
+
+def _few_hundred_by_owner(keys) -> Iterator[tuple[str, tuple[str, ...]]]:
+    by_owner: dict[str, list[str]] = {}
+    for owner_id, variation_id in keys:
+        by_owner.setdefault(owner_id, []).append(variation_id)
+    for owner_id, variation_ids in by_owner.items():
+        for some in batched(variation_ids, 500):
+            yield owner_id, some
+
+
+def _drafts_nothing_uses(session, owner_id: str, variation_ids: tuple[str, ...], saved_at: dict[tuple[str, str], int],
+                         in_use: Callable[[str, str], bool]) -> list[tuple[str, str | None]]:
+    """Of the drafts, those no work, no run and no writing needs, each with the draft it was forked from.
+
+    Drafts forked from them are not looked at here."""
+    def with_a(table) -> set[str]:
+        return {variation_id for variation_id, in session.query(table.variation_id).filter(
+            table.owner_id == owner_id, table.variation_id.in_(variation_ids)).distinct()}
+
+    linked, resumable = with_a(PipelineHistoryLinkRow), with_a(PipelineCandidateExecutionRow)
+    unused = []
+    for variation_id, revision, parent in session.query(
+        VariationAuthorityRow.variation_id, VariationAuthorityRow.revision, VariationAuthorityRow.parent_variation_id,
+    ).filter(VariationAuthorityRow.owner_id == owner_id, VariationAuthorityRow.variation_id.in_(variation_ids)):
+        if variation_id in linked or in_use(owner_id, variation_id):
+            continue
+        saved = saved_at.get((owner_id, variation_id))
+        written_on = variation_id in resumable if saved is None else int(revision) != saved
+        if not written_on:
+            unused.append((variation_id, parent))
+    return unused
+
+
+def _drop_draft_records(session, owner_id: str, variation_ids: tuple[str, ...]) -> None:
+    """Delete the drafts' acknowledgments, resumable executions and captured provider I/O."""
+    executions = session.query(PipelineCandidateExecutionRow.execution_id).filter(
+        PipelineCandidateExecutionRow.owner_id == owner_id, PipelineCandidateExecutionRow.variation_id.in_(variation_ids))
+    session.query(ProviderObservationRow).filter(
+        ProviderObservationRow.owner_id == owner_id, ProviderObservationRow.execution_id.in_(executions.scalar_subquery()),
+    ).delete(synchronize_session=False)
+    for table in (PipelineCandidateExecutionRow, VariationAuthorityActionRow):
+        session.query(table).filter(table.owner_id == owner_id, table.variation_id.in_(variation_ids),
+                                    ).delete(synchronize_session=False)

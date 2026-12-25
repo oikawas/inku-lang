@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from inku_server import db
@@ -133,6 +133,25 @@ def test_a_line_of_drafts_goes_with_its_last_work_in_any_order(fresh_db, monkeyp
     with db.SessionLocal() as session:
         assert {row.variation_id for row in session.query(VariationAuthorityRow).filter_by(owner_id=owner)} == {"open", "going"}
         assert [row.variation_id for row in session.query(PipelineCandidateExecutionRow).filter_by(owner_id=owner)] == ["open"]
+
+
+def test_the_statements_do_not_grow_with_the_works(fresh_db) -> None:
+    """The deletion holds the write lock, so it does not ask for each draft by itself."""
+    from inku_server.persistence.variation_authority import drop_drafts_left_by_deleted_works
+
+    asked: list[str] = []
+    event.listen(db.engine, "before_cursor_execute", lambda _c, _cursor, statement, *_rest: asked.append(statement))
+    counts = []
+    for number in (10, 300):
+        with db.SessionLocal() as session:
+            for index in range(number):
+                _draft(session, "owner", f"d{index}", "1", parent=f"d{index - 1}" if index % 10 else None)
+            session.commit()
+            asked.clear()
+            assert drop_drafts_left_by_deleted_works(session, [("owner", f"d{index}", "1") for index in range(number)]) == number
+            counts.append(len(asked))
+            session.commit()
+    assert counts[0] == counts[1]
 
 
 def test_a_variation_a_run_needs_is_in_use() -> None:

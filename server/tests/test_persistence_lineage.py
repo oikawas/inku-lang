@@ -395,7 +395,7 @@ def test_graph_clamps_budget_deduplicates_and_sorts(
     child = _node("child", 3)
     later_edge = _edge("edge-2", "parent", "focus", 2)
     earlier_edge = _edge("edge-1", "focus", "child", 1)
-    history = SimpleNamespace(id="history:focus")
+    history = SimpleNamespace(id="history:focus", user_id="user")
     session = SequentialSession(
         [
             focus,

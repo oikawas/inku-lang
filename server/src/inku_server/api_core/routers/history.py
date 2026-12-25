@@ -38,7 +38,7 @@ from ...persistence.description_lock import DESCRIPTION_READING_KINDS
 from ...persistence.history import WRITABLE_DERIVATION_KINDS
 from ...persistence.schema import LineageNodeRow
 from ...persistence.variation_authority import LAWS_RECORD_KEYS
-from ..deps import _current_user, _model_filter, _request_login_bound
+from ..deps import _current_user, _logger, _model_filter, _request_login_bound
 from ...persistence.model_filter import ModelFilter
 from ..state import _render_capacity
 from ..thumbnails import submit_thumbnail_build
@@ -1213,6 +1213,7 @@ _GRAB_REFUSALS: dict[int | str, dict] = {
     404: {"description": "The work is not found among the caller's own."},
     422: {"description": "The work or a move is refused (detail.code grab_refused; detail.reason names why and detail.move "
                          "which move), the picture exceeds the SVG limit (generated_svg_too_large), or the body is invalid."},
+    500: {"description": "The server failed to draw it; detail.code names the fault."},
     503: {"description": "Render capacity is full (render_capacity_full, with Retry-After), or this server cannot draw it."},
 }
 
@@ -1265,6 +1266,21 @@ def _grab_work(actor: dict, item_id: str) -> tuple[dict, Any, Any, dict]:
     return item, facts, linked, {name: getattr(row, name) for name in _GRAB_DRAWN_WITH}
 
 
+# What the server failed at, whatever the work is.
+_GRAB_SERVER_FAULTS = frozenset({"invalid_render_boundary", "binding_saved_performance_unavailable", "internal_invariant"})
+
+
+def _grab_not_drawn(error: Exception) -> HTTPException:
+    """A drawing refused for what the work is, or failed for what the server is."""
+    from ...work_grab import GrabRefused
+
+    code = str(error)
+    if code in _GRAB_SERVER_FAULTS:
+        _logger.error("grab drawing failed: %s", code)
+        return HTTPException(status_code=500, detail=coded_detail(code, "the server could not draw the picture"))
+    return HTTPException(status_code=422, detail=GrabRefused(code).detail)
+
+
 def _grab_render_input(actor: dict, item: dict, linked, request: dict):
     """What the moved picture is drawn from."""
     from ...pipeline_runtime import get_service
@@ -1315,7 +1331,7 @@ def api_history_grab(
     except GrabRefused as error:
         raise HTTPException(status_code=422, detail=error.detail) from error
     except CandidateHostError as error:
-        raise HTTPException(status_code=422, detail=GrabRefused(str(error)).detail) from error
+        raise _grab_not_drawn(error) from error
     return GrabResponse(moves=scene.moves, units=found["units"], picked=found["picked"], layers=layers, svg=svg)
 
 
@@ -1387,7 +1403,7 @@ def api_history_grab_save(
     try:
         replayed = get_service().replay_for(actor["id"], request, item, _grab_render_input(actor, item, linked, request))
     except CandidateHostError as error:
-        raise HTTPException(status_code=422, detail=GrabRefused(str(error)).detail) from error
+        raise _grab_not_drawn(error) from error
     store = VariationAuthorityStore(_db.engine)
     metadata: dict[str, object] = {"moves": scene.records}
     authoring = None

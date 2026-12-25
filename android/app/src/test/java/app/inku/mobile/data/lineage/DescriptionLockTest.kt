@@ -20,12 +20,12 @@ class DescriptionLockTest {
         val links = mutableListOf<DescriptionLock.HistoryLink>()
         val authorityRows = mutableListOf<DescriptionLock.Authority>()
 
-        override suspend fun nodesOfHistories(historyIds: Collection<String>) = nodes.filter { it.historyId in historyIds }
-        override suspend fun nodesByIds(nodeIds: Collection<String>) = nodes.filter { it.id in nodeIds }
-        override suspend fun edgesOfChildren(childNodeIds: Collection<String>) = edges.filter { it.childNodeId in childNodeIds }
-        override suspend fun ddlOfHistories(historyIds: Collection<String>) = histories.filter { it.historyId in historyIds }
-        override suspend fun historyLinks(historyIds: Collection<String>) = links.filter { it.historyId in historyIds }
-        override suspend fun authorities(variationIds: Collection<String>) = authorityRows.filter { it.variationId in variationIds }
+        override fun nodesOfHistories(historyIds: Collection<String>) = nodes.filter { it.historyId in historyIds }
+        override fun nodesByIds(nodeIds: Collection<String>) = nodes.filter { it.id in nodeIds }
+        override fun edgesOfChildren(childNodeIds: Collection<String>) = edges.filter { it.childNodeId in childNodeIds }
+        override fun ddlOfHistories(historyIds: Collection<String>) = histories.filter { it.historyId in historyIds }
+        override fun historyLinks(historyIds: Collection<String>) = links.filter { it.historyId in historyIds }
+        override fun authorities(variationIds: Collection<String>) = authorityRows.filter { it.variationId in variationIds }
 
         fun work(
             historyId: String,

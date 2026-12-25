@@ -2,9 +2,9 @@ package app.inku.mobile.data.db
 
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.inku.mobile.data.lineage.LineagePlanner
+import app.inku.mobile.data.lineage.movesByHand
 import app.inku.mobile.data.model.DerivationKindRegistry
 import app.inku.mobile.pipeline.LAWS_RECORD_KEYS
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -30,9 +30,6 @@ internal fun metadataKeptForChild(derivationKind: String, metadataJson: String):
     if (DerivationKindRegistry.carriesLawsRecord(derivationKind)) {
         LAWS_RECORD_KEYS.forEach { key -> metadata.optJSONObject(key)?.let { kept.put(key, it) } }
     }
-    metadata.optJSONArray("moves")?.takeIf { derivationKind == "layout_change" && it.movedByHand() }?.let { kept.put("moves", it) }
+    movesByHand(derivationKind, metadataJson)?.let { kept.put("moves", it) }
     return LineagePlanner.canonicalJson(kept)
 }
-
-private fun JSONArray.movedByHand(): Boolean =
-    (0 until length()).any { index -> optJSONObject(index)?.let { it.has("dx") && it.has("dy") } == true }

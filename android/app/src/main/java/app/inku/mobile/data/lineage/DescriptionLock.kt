@@ -4,24 +4,38 @@ import app.inku.mobile.pipeline.NativePipelineBridge
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** On the edge of the nearest work left below a deleted one: whether it was held, where the lineage no longer tells it. */
+internal const val DESCRIPTION_LOCKED_KEY = "description_locked"
+
+private fun keptHold(metadataJson: String): Boolean? = metadataJson.takeIf { "\"$DESCRIPTION_LOCKED_KEY\"" in it }
+    ?.let { runCatching { JSONObject(it) }.getOrNull() }?.opt(DESCRIPTION_LOCKED_KEY) as? Boolean
+
+/** The things moved by hand that made an edge's child (the server's `moves_by_hand`), or null when it was not made so. */
+internal fun movesByHand(derivationKind: String, metadataJson: String): JSONArray? {
+    if (derivationKind != "layout_change" || "\"moves\"" !in metadataJson) return null
+    return runCatching { JSONObject(metadataJson) }.getOrNull()?.optJSONArray("moves")?.takeIf { moves ->
+        (0 until moves.length()).any { index -> moves.optJSONObject(index)?.let { it.has("dx") && it.has("dy") } == true }
+    }
+}
+
 /** Reads the available ancestry and asks core to decide which descriptions are held. */
 object DescriptionLock {
     data class Node(val id: String, val historyId: String?)
-    data class Edge(val parentNodeId: String, val childNodeId: String, val derivationKind: String)
+    data class Edge(val parentNodeId: String, val childNodeId: String, val derivationKind: String, val metadataJson: String = "{}")
     data class HistoryDdl(val historyId: String, val ddl: String?, val ddlSourceOrigin: String?, val metadata: String? = null)
     data class HistoryLink(val ownerId: String, val historyId: String, val variationId: String, val context: ByteArray? = null)
     data class Authority(val ownerId: String, val variationId: String, val authority: String)
 
     interface Store {
-        suspend fun nodesOfHistories(historyIds: Collection<String>): List<Node>
-        suspend fun nodesByIds(nodeIds: Collection<String>): List<Node>
-        suspend fun edgesOfChildren(childNodeIds: Collection<String>): List<Edge>
-        suspend fun ddlOfHistories(historyIds: Collection<String>): List<HistoryDdl>
-        suspend fun historyLinks(historyIds: Collection<String>): List<HistoryLink>
-        suspend fun authorities(variationIds: Collection<String>): List<Authority>
+        fun nodesOfHistories(historyIds: Collection<String>): List<Node>
+        fun nodesByIds(nodeIds: Collection<String>): List<Node>
+        fun edgesOfChildren(childNodeIds: Collection<String>): List<Edge>
+        fun ddlOfHistories(historyIds: Collection<String>): List<HistoryDdl>
+        fun historyLinks(historyIds: Collection<String>): List<HistoryLink>
+        fun authorities(variationIds: Collection<String>): List<Authority>
     }
 
-    suspend fun lockedHistoryIds(store: Store, historyIds: Iterable<String>): Set<String> {
+    fun lockedHistoryIds(store: Store, historyIds: Iterable<String>): Set<String> {
         val starts = historyIds.filter { it.isNotEmpty() }.distinct()
         if (starts.isEmpty()) return emptySet()
         val nodes = store.nodesOfHistories(starts).associateByTo(linkedMapOf()) { it.id }
@@ -67,9 +81,18 @@ object DescriptionLock {
         }
         val nodeRows = JSONArray()
         nodes.values.forEach { node ->
-            val edge = edges[node.id]
-            nodeRows.put(facts(node.historyId).put("node_id", node.id)
-                .put("parent_node_id", edge?.parentNodeId ?: JSONObject.NULL)
+            val row = facts(node.historyId).put("node_id", node.id)
+            var edge = edges[node.id]
+            // What a permanent deletion kept is read while the edge's parent is deleted.
+            val kept = edge?.takeIf { nodes[it.parentNodeId]?.historyId == null }?.let { keptHold(it.metadataJson) }
+            if (kept == false) {
+                // Not held when its parent was deleted: nothing of its own or above it says otherwise.
+                row.put("variation_authority", JSONObject.NULL).put("image_ddl", false)
+                edge = null
+            } else if (kept == true || edge?.let { movesByHand(it.derivationKind, it.metadataJson) } != null) {
+                row.put("variation_authority", "ddl_authoritative")
+            }
+            nodeRows.put(row.put("parent_node_id", edge?.parentNodeId ?: JSONObject.NULL)
                 .put("derivation_kind", edge?.derivationKind ?: JSONObject.NULL))
         }
         val request = JSONObject().put("action", "description_lock").put("starts", startRows).put("nodes", nodeRows).put("complete", complete)
@@ -79,7 +102,7 @@ object DescriptionLock {
         return starts.filterTo(mutableSetOf()) { locked.opt(it) == true }
     }
 
-    suspend fun nodeIsLocked(store: Store, nodeId: String): Boolean {
+    fun nodeIsLocked(store: Store, nodeId: String): Boolean {
         val historyId = store.nodesByIds(listOf(nodeId)).firstOrNull()?.historyId ?: return false
         return historyId in lockedHistoryIds(store, listOf(historyId))
     }

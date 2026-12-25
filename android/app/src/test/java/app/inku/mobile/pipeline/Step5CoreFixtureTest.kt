@@ -44,12 +44,12 @@ class Step5CoreFixtureTest {
             val nodes = request.getJSONArray("nodes").objects()
             val facts = (starts + nodes).mapNotNull { value -> value.text("history_id")?.let { it to value } }.toMap()
             val store = object : DescriptionLock.Store {
-                override suspend fun nodesOfHistories(historyIds: Collection<String>) = nodes.filter { it.text("history_id") in historyIds }.map { DescriptionLock.Node(it.getString("node_id"), it.text("history_id")) }
-                override suspend fun nodesByIds(nodeIds: Collection<String>) = nodes.filter { it.getString("node_id") in nodeIds }.map { DescriptionLock.Node(it.getString("node_id"), it.text("history_id")) }
-                override suspend fun edgesOfChildren(childNodeIds: Collection<String>) = nodes.filter { it.getString("node_id") in childNodeIds && it.text("parent_node_id") != null && it.text("derivation_kind") != null }.map { DescriptionLock.Edge(it.getString("parent_node_id"), it.getString("node_id"), it.getString("derivation_kind")) }
-                override suspend fun ddlOfHistories(historyIds: Collection<String>) = historyIds.mapNotNull { id -> facts[id]?.let { DescriptionLock.HistoryDdl(id, it.text("ddl"), it.text("ddl_source_origin"), if (it.optBoolean("image_ddl")) "{\"image_ddl\":{}}" else null) } }
-                override suspend fun historyLinks(historyIds: Collection<String>) = historyIds.filter { facts[it]?.text("variation_authority") != null }.map { DescriptionLock.HistoryLink("owner", it, it) }
-                override suspend fun authorities(variationIds: Collection<String>) = variationIds.map { DescriptionLock.Authority("owner", it, facts.getValue(it).getString("variation_authority")) }
+                override fun nodesOfHistories(historyIds: Collection<String>) = nodes.filter { it.text("history_id") in historyIds }.map { DescriptionLock.Node(it.getString("node_id"), it.text("history_id")) }
+                override fun nodesByIds(nodeIds: Collection<String>) = nodes.filter { it.getString("node_id") in nodeIds }.map { DescriptionLock.Node(it.getString("node_id"), it.text("history_id")) }
+                override fun edgesOfChildren(childNodeIds: Collection<String>) = nodes.filter { it.getString("node_id") in childNodeIds && it.text("parent_node_id") != null && it.text("derivation_kind") != null }.map { DescriptionLock.Edge(it.getString("parent_node_id"), it.getString("node_id"), it.getString("derivation_kind")) }
+                override fun ddlOfHistories(historyIds: Collection<String>) = historyIds.mapNotNull { id -> facts[id]?.let { DescriptionLock.HistoryDdl(id, it.text("ddl"), it.text("ddl_source_origin"), if (it.optBoolean("image_ddl")) "{\"image_ddl\":{}}" else null) } }
+                override fun historyLinks(historyIds: Collection<String>) = historyIds.filter { facts[it]?.text("variation_authority") != null }.map { DescriptionLock.HistoryLink("owner", it, it) }
+                override fun authorities(variationIds: Collection<String>) = variationIds.map { DescriptionLock.Authority("owner", it, facts.getValue(it).getString("variation_authority")) }
             }
             val expected = row.getJSONObject("result").getJSONObject("locked")
             val ids = starts.map { it.getString("history_id") }

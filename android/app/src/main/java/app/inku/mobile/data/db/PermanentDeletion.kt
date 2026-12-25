@@ -9,7 +9,8 @@ internal class DeletedWorkRows(val thumbnailPath: String?)
  * The rows of one permanently deleted work, as the server's
  * `HistoryPermanentDeleteWriter` leaves them: the lineage node becomes a
  * tombstone that keeps its place, the edges touching it keep only what a child
- * that stays was made by (`metadataKeptForChild`), and the work, its annotation,
+ * that stays was made by (`metadataKeptForChild`) and whether it was held where the
+ * lineage no longer tells it (`keepHoldsBelow`), and the work, its annotation,
  * its link to the draft it was saved from and, when nothing else uses it, that
  * draft go.
  *
@@ -31,8 +32,10 @@ internal fun deleteWorkInTransaction(
         Triple(it.getString(0), it.getString(1), it.getString(2))
     }
     if (nodeId != null) {
-        db.execSQL("UPDATE lineage_nodes SET state = 'tombstone', history_id = NULL, description_hash = NULL, render_hash = NULL, deleted_at = ? WHERE id = ?", arrayOf<Any>(at, nodeId))
-        emptyEdgeMetadataTouching(db, nodeId)
+        keepHoldsBelow(db, nodeId) {
+            db.execSQL("UPDATE lineage_nodes SET state = 'tombstone', history_id = NULL, description_hash = NULL, render_hash = NULL, deleted_at = ? WHERE id = ?", arrayOf<Any>(at, nodeId))
+            emptyEdgeMetadataTouching(db, nodeId)
+        }
     }
     for (table in listOf("work_annotations" to "history_id", "history_payloads" to "id", "history_items" to "id"))
         db.execSQL("DELETE FROM ${table.first} WHERE ${table.second} = ?", arrayOf<Any>(id))

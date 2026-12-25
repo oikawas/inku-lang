@@ -8,7 +8,9 @@ import app.inku.mobile.data.db.LineageNodeEntity
 import app.inku.mobile.data.db.PipelineHistoryLinkEntity
 import app.inku.mobile.data.db.SavedContextStorage
 import app.inku.mobile.data.db.VariationAuthorityEntity
+import app.inku.mobile.data.db.DescriptionLockRows
 import app.inku.mobile.data.db.deleteWorkInTransaction
+import app.inku.mobile.data.lineage.DescriptionLock
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -156,9 +158,12 @@ class WorkPackReimportTest {
     @Test fun aPermanentlyDeletedWorkComesBackOnItsLiveNode() = withStore { store, pack ->
         assertEquals(3, store.import(pack).size)
         val edgesBefore = store.host.rows("SELECT id,parent_node_id,child_node_id,derivation_kind,at FROM lineage_edges ORDER BY id")
+        fun held() = DescriptionLock.lockedHistoryIds(DescriptionLockRows(store.db), listOf("work-0", "work-2"))
+        assertEquals("work-2 is drawn from work-1, which was written from an image", setOf("work-2"), held())
         store.deletePermanently("work-1")
         assertEquals("[[\"tombstone\",null]]", store.host.rows("SELECT state,history_id FROM lineage_nodes WHERE id = 'node-1'"))
-        assertEquals(2, store.count("SELECT COUNT(*) FROM lineage_edges WHERE metadata_json = '{}'"))
+        assertEquals("""[["edge-1","{}"],["edge-2","{\"description_locked\":true}"]]""", store.host.rows("SELECT id,metadata_json FROM lineage_edges ORDER BY id"))
+        assertEquals(setOf("work-2"), held())
 
         val plan = pack.planFor(store.db)
         assertEquals(listOf("work-1"), plan.getJSONArray("works").strings())
@@ -175,6 +180,7 @@ class WorkPackReimportTest {
         // The lineage stays as stored; only the metadata the deletion emptied comes back.
         assertEquals(edgesBefore, store.host.rows("SELECT id,parent_node_id,child_node_id,derivation_kind,at FROM lineage_edges ORDER BY id"))
         assertEquals(2, store.count("SELECT COUNT(*) FROM lineage_edges WHERE metadata_json = '{\"note\":\"kept\"}'"))
+        assertEquals(setOf("work-2"), held())
         assertEquals(3, store.count("SELECT COUNT(*) FROM lineage_nodes WHERE state = 'active'"))
         assertEquals(3, pack.planFor(store.db).getInt("skipped"))
     }

@@ -1,6 +1,7 @@
 package app.inku.mobile.data
 
 import app.inku.mobile.data.db.completedRunWasSaved
+import app.inku.mobile.data.db.DescriptionLockRows
 import app.inku.mobile.data.db.deleteWorkInTransaction
 import app.inku.mobile.data.db.dropLinkOfDeletedWork
 import app.inku.mobile.data.db.dropUncommittedExecutions
@@ -582,8 +583,9 @@ class InkuRepository(
      * server's `description_locked` mark, from the same lineage, DDL and
      * variation authority rows (`DescriptionLock`).
      */
-    suspend fun isDescriptionLocked(item: HistoryItemEntity): Boolean =
-        item.id in DescriptionLock.lockedHistoryIds(descriptionLockStore, listOf(item.id))
+    suspend fun isDescriptionLocked(item: HistoryItemEntity): Boolean = withContext(Dispatchers.IO) {
+        item.id in DescriptionLock.lockedHistoryIds(DescriptionLockRows(database.openHelper.readableDatabase), listOf(item.id))
+    }
 
     /**
      * The metadata a `layout_change` or `composition_form_change` edge from
@@ -611,21 +613,6 @@ class InkuRepository(
             descriptionLocked = isDescriptionLocked(parent),
         )
         return app.inku.mobile.pipeline.CompositionEdgeMetadata.ask(NativePipelineBridge::compositionRules, request)
-    }
-
-    private val descriptionLockStore = object : DescriptionLock.Store {
-        override suspend fun nodesOfHistories(historyIds: Collection<String>) =
-            database.lineageDao().lockNodesOfHistories(historyIds)
-        override suspend fun nodesByIds(nodeIds: Collection<String>) =
-            database.lineageDao().lockNodesByIds(nodeIds)
-        override suspend fun edgesOfChildren(childNodeIds: Collection<String>) =
-            database.lineageDao().lockEdgesOfChildren(childNodeIds)
-        override suspend fun ddlOfHistories(historyIds: Collection<String>) =
-            database.historyDao().lockDdlOfHistories(historyIds)
-        override suspend fun historyLinks(historyIds: Collection<String>) =
-            database.sharedPipelineDao().lockHistoryLinks(historyIds)
-        override suspend fun authorities(variationIds: Collection<String>) =
-            database.sharedPipelineDao().lockAuthorities(variationIds)
     }
 
     /**

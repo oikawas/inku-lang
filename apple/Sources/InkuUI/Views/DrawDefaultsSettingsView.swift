@@ -241,6 +241,8 @@ import InkuHost
                         Button(copy("editButton", "変更")) { pickerTab = tab }
                     }
                     saveMessage(tab)
+                    // DrawDefaultsSettings.svelte: what belongs to one tab only, under that tab.
+                    if tab == "image" { imageProvenance } else if tab == "batch_text" { batchRetry }
                 }.padding(.vertical, 8)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -253,6 +255,41 @@ import InkuHost
                 }
             }.padding(.vertical, 8)
         }
+    }
+
+    /// ImageProvenanceSettings.svelte.
+    private var imageProvenance: some View {
+        let display = model.display
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(copy("imageProvenanceLabel", "来歴")).inkuFont(13, weight: .semibold)
+            Text(copy("settingsImageProvenanceDescription", "画像を選ぶと、来歴の欄に次の内容が入ります。入った文は描く前に書き換えられます。"))
+                .inkuFont(12).foregroundStyle(.secondary)
+            Toggle(copy("settingsImageProvenanceFileName", "ファイル名を来歴に入れる"), isOn: Binding(
+                get: { display.preferences.imageIncludeFileName ?? true },
+                set: { display.preferences.imageIncludeFileName = $0 }))
+            Toggle(copy("settingsImageProvenanceExif", "Exifを来歴に入れる"), isOn: Binding(
+                get: { display.preferences.imageIncludeExif ?? true },
+                set: { display.preferences.imageIncludeExif = $0 }))
+            Text(copy("settingsImageProvenanceExifNote", "撮影した位置（GPS）は入れません。来歴は作品と一緒に保存され、共有した相手にも見えます。"))
+                .inkuFont(12).foregroundStyle(.secondary)
+        }.padding(.top, 8)
+    }
+
+    /// BatchRetrySettings.svelte.
+    private var batchRetry: some View {
+        @Bindable var display = model.display
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(copy("settingsBatchRetryLabel", "バッチの再試行")).inkuFont(13, weight: .semibold)
+            Text(copy("settingsBatchRetryDescription", "バッチが一巡したあと、失敗した行だけをもう一度描きます。0なら再試行しません。中断したときは再試行しません。"))
+                .inkuFont(12).foregroundStyle(.secondary)
+            HStack {
+                Text(copy("settingsBatchRetryCount", "再試行の回数"))
+                Spacer()
+                Stepper(value: $display.preferences.batchRetries, in: 0...5) {
+                    Text("\(display.preferences.batchRetries)").monospacedDigit()
+                }.fixedSize()
+            }
+        }.padding(.top, 8)
     }
 
     /// Web `autoTitleSettings.setEnabled`: saved at once, off by default.

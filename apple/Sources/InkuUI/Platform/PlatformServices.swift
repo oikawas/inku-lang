@@ -164,13 +164,6 @@ enum InkuPlatform {
     static let chatGPTPlanIntro = "本人のChatGPTプランで描画できます。APIキー接続とは別に、使うアカウントを接続します。描画に使うモデルはモデル設定で選びます。保存作品はこの端末の同じライブラリに残ります。"
     #endif
 
-    /// The settings page of this system's own extras (appearance, local records), named after the system.
-    #if os(macOS)
-    static let nativeSettingsTitle = (ja: "macOS補助", en: "Additional macOS settings")
-    #else
-    static let nativeSettingsTitle = (ja: "iOS補助", en: "Additional iOS settings")
-    #endif
-
     /// The preview's hint for opening the work with a finger; nil keeps the Web's double-click hint.
     #if os(macOS)
     static let touchOpenHint: String? = nil

@@ -26,14 +26,15 @@ struct ExportSettingsView: View {
     @State private var animationConfiguration: ExportConfiguration
     @State private var templates: [ExportTemplate]
     @State private var savedTemplates: [ExportTemplate]
-    @State private var page = "destination"
+    @State private var page: String
     @Environment(\.inkuPhoneLayout) private var phone
     @State private var animationMode = "layer"
     @State private var templateError: String?
     @State private var pendingSavedTemplateID: String?
 
-    init(model: AppModel) {
+    init(model: AppModel, openingClipboard: Bool = false) {
         self.model = model
+        _page = State(initialValue: openingClipboard ? "clipboard" : "destination")
         _configuration = State(initialValue: model.display.preferences.exportDefaults)
         _animationConfiguration = State(initialValue: model.display.preferences.animationDefaults)
         _templates = State(initialValue: ExportTemplate.normalized(model.display.preferences.exportTemplates))
@@ -73,7 +74,7 @@ struct ExportSettingsView: View {
             Section {
                 InkuSegmentedButtons(options: [("destination", model.display.webCopy("settingsExportNavDestination", "保存先")), ("png", model.display.webCopy("settingsExportNavPng", "PNG")),
                                                ("animation", model.display.webCopy("settingsExportNavAnimation", "アニメーション")), ("card", model.display.webCopy("settingsExportNavCard", "共有カード")),
-                                               ("watermark", model.display.label("電子透かし", "Watermark"))],
+                                               ("watermark", model.display.label("電子透かし", "Watermark")), ("clipboard", model.display.webCopy("settingsTabClipboard", "クリップボード"))],
                                      selection: $page)
             }
             }
@@ -191,6 +192,7 @@ struct ExportSettingsView: View {
                 }
             }
             }
+            if shows("clipboard") { clipboard }
             if let templateError { Text(model.display.message(templateError)).foregroundStyle(.red).textSelection(.enabled) }
             if let error = model.display.saveError {
                 Text(model.display.message(error)).foregroundStyle(.red).textSelection(.enabled)
@@ -211,6 +213,45 @@ struct ExportSettingsView: View {
         .onChange(of: animationConfiguration) { _, _ in
             model.display.preferences.animationExportConfiguration = animationConfiguration.normalized()
         }
+    }
+
+    @ViewBuilder private var clipboard: some View {
+        let display = model.display
+        Section(display.webCopy("settingsTabClipboard", "クリップボード")) {
+            Text(display.webCopy("settingsClipboardHint", "")).inkuFont(13).foregroundStyle(.secondary)
+        }
+        Section(display.webCopy("clipboardFormatLabel", "形式")) {
+            Picker(display.webCopy("clipboardFormatLabel", "形式"), selection: Binding(
+                get: { display.preferences.clipboardFormat ?? "image" }, set: { display.preferences.clipboardFormat = $0 })) {
+                Text(display.webCopy("clipboardFormatImage", "画像だけ")).tag("image")
+                Text(display.webCopy("clipboardFormatCard", "カード形式")).tag("card")
+            }.labelsHidden()
+            .inkuChoicePickerStyle()
+            if display.preferences.clipboardFormat == "card" {
+                Text(display.webCopy("clipboardFormatCardNote", "カードの印は、「共有カード」の設定を使います。カード形式は保存した作品だけコピーできます。"))
+                    .inkuFont(13).foregroundStyle(.secondary)
+            }
+        }
+        Section(display.webCopy("clipboardHeightLabel", "画像の高さ（px）")) {
+            Text(display.webCopy("clipboardHeightDescription", "256〜4096。幅は作品やカードの形に合わせて決まります。"))
+                .inkuFont(13).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Button { stepClipboardHeight(by: -64) } label: { Image(systemName: "minus") }
+                    .accessibilityLabel(display.label("高さを減らす", "Decrease height"))
+                TextField(display.webCopy("clipboardHeightLabel", "画像の高さ（px）"), value: Binding(
+                    get: { display.preferences.clipboardHeight },
+                    set: { display.preferences.clipboardHeight = min(4096, max(256, $0)) }), format: .number)
+                    .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 90)
+                Button { stepClipboardHeight(by: 64) } label: { Image(systemName: "plus") }
+                    .accessibilityLabel(display.label("高さを増やす", "Increase height"))
+                Spacer()
+            }.buttonStyle(.borderless)
+        }
+    }
+
+    private func stepClipboardHeight(by amount: Int) {
+        let current = min(4096, max(256, model.display.preferences.clipboardHeight))
+        model.display.preferences.clipboardHeight = min(4096, max(256, current + amount))
     }
 
     private func resolutionFields(_ configuration: Binding<ExportConfiguration>, animation: Bool = false) -> some View {

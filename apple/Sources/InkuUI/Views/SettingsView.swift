@@ -3,11 +3,20 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case display, making, drawDefaults, demo, models, personalPlan, database, export, clipboard, plugins, unread, limits, other, native
-    case image
+    case display, drawDefaults, demo, models, personalPlan, database, export, plugins, unread, limits, other
     #if !os(macOS)
     case about
     #endif
+    /// Names of pages that are now a part of another page (settings-pages.ts `MOVED`): a device that remembers one
+    /// opens the page that took it in.
+    private static let moved: [String: SettingsSection] = [
+        "making": .drawDefaults, "image": .drawDefaults, clipboardName: .export, "native": .display]
+    /// The remembered name that also opens the Export page's Clipboard tab.
+    static let clipboardName = "clipboard"
+    init?(rawValue: String) {
+        guard let page = Self.moved[rawValue] ?? Self.allCases.first(where: { $0.rawValue == rawValue }) else { return nil }
+        self = page
+    }
     /// The iPhone's settings, in the order of its list. A page left out keeps its saved values.
     static let phone: [SettingsSection] = {
         var pages: [SettingsSection] = [.display, .drawDefaults, .models, .personalPlan, .export, .database]
@@ -25,16 +34,14 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .display: "表示と操作"; case .making: "バッチの再試行"; case .drawDefaults: "描くときのデフォルト"; case .models: "モデル設定"
+        case .display: "表示と操作"; case .drawDefaults: "描画デフォルト"; case .models: "モデル設定"
         case .demo: "デモ"
-        case .image: "画像"
         case .personalPlan: "ChatGPT でサインイン"
-        case .database: "DB設定"; case .clipboard: "クリップボード"; case .plugins: "プラグイン"
-        case .export: "エクスポート"
+        case .database: "DB設定"; case .plugins: "プラグイン"
+        case .export: "書き出し"
         case .unread: "未読語台帳"
         case .limits: "制限値"
         case .other: "その他"
-        case .native: InkuPlatform.nativeSettingsTitle.ja
         #if !os(macOS)
         case .about: "inkuについて"
         #endif
@@ -42,11 +49,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 
     /// SettingsModal.svelte:302-353, the 16 shape before the tab's word. The sections the Web has no tab for
-    /// (other, this device, About inku) have none and keep the icon's width blank, so every word starts in line.
+    /// (other, About inku) have none and keep the icon's width blank, so every word starts in line.
     var navIcon: InkuIconName? {
         switch self {
-        case .display: .setDisplay; case .drawDefaults: .btnChange; case .making: .setBatchRetry; case .demo: .setDemo
-        case .image: .tabImage; case .personalPlan: .setChatgpt; case .export: .setFileSave; case .clipboard: .setClipboard
+        case .display: .setDisplay; case .drawDefaults: .btnChange; case .demo: .setDemo
+        case .personalPlan: .setChatgpt; case .export: .setFileSave
         case .models: .drawingModel; case .database: .setDb; case .limits: .setLimits; case .plugins: .setPlugins
         case .unread: .setUnread
         default: nil
@@ -55,6 +62,43 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     /// SettingsModal.svelte:183-203 `settingsPage.icon`: the same name's 22 × 22 heading shape before the page title.
     var headingIcon: InkuHeadingIconName? { navIcon.flatMap { InkuHeadingIconName(rawValue: $0.rawValue) } }
+}
+
+/// The Mac's and the iPad's pages in their groups (settings-pages.ts `SETTINGS_GROUPS`), without the Web's exhibit,
+/// users and log retention, which these apps do not have. "Other" stands where the Web has "Other (server)".
+enum SettingsGroup: CaseIterable {
+    case display, making, administration, extensions
+    #if !os(macOS)
+    /// The Mac opens About inku from its menu.
+    case about
+    #endif
+
+    func pages(detailed: Bool) -> [SettingsSection] {
+        switch self {
+        case .display: [.display]
+        case .making: [.drawDefaults, .demo, .export]
+        case .administration: [.personalPlan, .models, .database, .other] + (detailed ? [.limits] : [])
+        case .extensions: detailed ? [.plugins, .unread] : []
+        #if !os(macOS)
+        case .about: [.about]
+        #endif
+        }
+    }
+
+    /// The heading over the pages; none over a page that stands alone.
+    @MainActor func label(_ display: DisplaySettings) -> String? {
+        switch self {
+        case .display: display.webCopy("settingsCategoryDisplay", "表示")
+        case .making: display.webCopy("settingsCategoryMaking", "制作")
+        case .administration: display.webCopy("settingsCategoryAdministration", "接続と管理")
+        case .extensions: display.webCopy("settingsCategoryExtensions", "拡張と詳細")
+        #if !os(macOS)
+        case .about: nil
+        #endif
+        }
+    }
+
+    static func shown(detailed: Bool) -> [SettingsGroup] { allCases.filter { !$0.pages(detailed: detailed).isEmpty } }
 }
 
 @MainActor struct SettingsView: View {
@@ -322,41 +366,20 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 
     /// SettingsModal.svelte:270-318: categories with a 12px label and 14px items, 208pt wide.
-    private var groups: [(label: String, items: [SettingsSection])] {
-        var result: [(label: String, items: [SettingsSection])] = [
-            (model.display.webCopy("settingsCategoryDisplayOperation", "表示と操作"), [.display]),
-            (model.display.webCopy("settingsCategoryMaking", "制作"), makingSections),
-            (title(.personalPlan), [.personalPlan]),
-            (model.display.webCopy("settingsTabExport", "エクスポート"), [.export, .clipboard]),
-            (model.display.webCopy("settingsCategoryAdministration", "接続と管理"), [.models, .database] + (detailed ? [.limits] : [])),
-        ]
-        result.insert(("", [.image]), at: 2)
-        if detailed { result.append((model.display.webCopy("settingsCategoryExtensions", "拡張と詳細"), [.plugins, .unread])) }
-        result.append((model.display.label("この端末", "This device"), [.other, .native]))
-        #if !os(macOS)
-        result.append((model.display.localized("inkuについて"), [.about]))
-        #endif
-        return result
-    }
-
-    private var makingSections: [SettingsSection] {
-        [.drawDefaults, .making, .demo]
-    }
-
     private var navigation: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                ForEach(groups, id: \.label) { group in
+                ForEach(SettingsGroup.shown(detailed: detailed), id: \.self) { group in
                     VStack(alignment: .leading, spacing: 3) {
-                        if group.label.isEmpty || (group.items.count == 1 && group.label == title(group.items[0])) {
+                        if group.label(model.display) == nil {
                             Rectangle().fill(InkuColor.border).frame(height: 1).padding(.horizontal, 10).padding(.bottom, 3)
                         } else {
                             HStack(spacing: 8) {
-                                Text(group.label).inkuFont(11, weight: .semibold).tracking(0.88).foregroundStyle(.secondary)
+                                Text(group.label(model.display) ?? "").inkuFont(11, weight: .semibold).tracking(0.88).foregroundStyle(.secondary)
                                 Rectangle().fill(InkuColor.border).frame(height: 1)
                             }.padding(.horizontal, 10).padding(.bottom, 3)
                         }
-                        ForEach(group.items) { item in navigationItem(item).padding(.leading, 10) }
+                        ForEach(group.pages(detailed: detailed)) { item in navigationItem(item).padding(.leading, 10) }
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
@@ -400,28 +423,20 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .display where phoneLayout: model.display.label("文字の大きさと描画の動き", "Text size and drawing motion")
         case .export where phoneLayout: model.display.label("共有カードと電子透かし", "Share cards and watermark")
         case .database where phoneLayout: model.display.label("データ", "Data")
-        case .display: model.display.webCopy("settingsCategoryDisplayOperation", item.title)
-        case .making: model.display.webCopy("settingsBatchRetryLabel", item.title)
+        case .display: model.display.webCopy("settingsNavDisplayOperation", item.title)
         case .drawDefaults: model.display.webCopy("drawDefaultsTitle", item.title)
         case .personalPlan: model.display.signInLabel()
-        case .export: model.display.webCopy("settingsTabFileSaving", "ファイル保存")
+        case .export: model.display.webCopy("settingsTabExport", item.title)
+        case .unread: model.display.webCopy("settingsNavUnreadWords", item.title)
         case .plugins: model.display.webCopy("settingsTabPlugins", item.title)
         case .other: model.display.label("その他", "Other")
-        case .native: model.display.label(InkuPlatform.nativeSettingsTitle.ja, InkuPlatform.nativeSettingsTitle.en)
         default: model.display.localized(item.title)
         }
     }
 
-    /// The list's short name (Web `settingsNav*`, used only in SettingsModal.svelte's navigation); the page title,
-    /// the iPhone's rows and the category labels keep `title(_:)`, so `navigation`'s heading test is unchanged.
+    /// The name in the list is the page's title. ChatGPT alone has a title of its own, its official name.
     private func navigationTitle(_ item: SettingsSection) -> String {
-        switch item {
-        case .display: model.display.webCopy("settingsNavDisplayOperation", title(item))
-        case .drawDefaults: model.display.webCopy("settingsNavDrawDefaults", title(item))
-        case .personalPlan: model.display.webCopy("settingsNavChatgpt", title(item))
-        case .unread: model.display.webCopy("settingsNavUnreadWords", title(item))
-        default: title(item)
-        }
+        item == .personalPlan ? model.display.webCopy("settingsNavChatgpt", title(item)) : title(item)
     }
 
     private var pageHint: String {
@@ -429,20 +444,16 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         // The iPhone's pages hold less than these describe.
         case .display where phoneLayout, .drawDefaults where phoneLayout, .database where phoneLayout, .export where phoneLayout: ""
         case .display: model.display.webCopy("settingsDisplayHint", "")
-        case .making: model.display.webCopy("settingsMakingHint", "")
         case .drawDefaults: model.display.webCopy("drawDefaultsHint", "")
-        case .image: ""
         case .demo: model.display.webCopy("tooltipInputTabDemo", "")
         case .models: model.display.webCopy("settingsModelsHint", "")
         case .personalPlan: model.display.webCopy("chatgptPlanNotice", "")
         case .database: model.display.webCopy("settingsDatabaseHint", "")
         case .export: model.display.webCopy("settingsExportHint", "")
-        case .clipboard: model.display.webCopy("settingsClipboardHint", "")
         case .plugins: model.display.webCopy("settingsPluginsHint", "")
         case .unread: model.display.webCopy("settingsUnreadHint", "")
         case .limits: model.display.webCopy("settingsLimitsHint", "")
         case .other: model.display.label("この端末で行う判定と推敲候補の同時処理数を設定します。", "Set local text analysis and the number of refinement candidates processed at once.")
-        case .native: model.display.label("端末の表示とローカル記録を設定します。", "Set the device appearance and local records.")
         #if !os(macOS)
         case .about: ""
         #endif
@@ -479,25 +490,17 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 switch section {
                 case .display:
                     if phoneLayout { textSizeSettings; drawingMotionSettings; preferenceSaveError } else { appearance }
-                case .making: making
                 case .drawDefaults: DrawDefaultsSettingsView(model: model)
-                case .image:
-                    Toggle(model.display.localized("ファイル名を来歴に入れる"), isOn: Binding(
-                        get: { model.display.preferences.imageIncludeFileName ?? true },
-                        set: { model.display.preferences.imageIncludeFileName = $0 }))
-                    Toggle(model.display.localized("Exifを来歴に入れる"), isOn: Binding(
-                        get: { model.display.preferences.imageIncludeExif ?? true },
-                        set: { model.display.preferences.imageIncludeExif = $0 }))
                 case .other: localOther
-                case .native: nativeSettings
                 case .demo, .models: EmptyView()
                 case .personalPlan:
                     ChatGPTPlanSettingsView(model: model) { section = .models }.disabled(model.isBusy || automation.isOccupied)
                 case .database:
                     if phoneLayout { phoneData }
                     database
-                case .export: ExportSettingsView(model: model)
-                case .clipboard: clipboard
+                    if !phoneLayout { runRecords }
+                case .export:
+                    ExportSettingsView(model: model, openingClipboard: model.display.settingsTab == SettingsSection.clipboardName)
                 case .plugins:
                     PluginSettingsView(model: model).disabled(model.isBusy || automation.isOccupied)
                     Section(model.display.localized("歳時記")) { SaijikiView(model: model).frame(minHeight: 480) }
@@ -521,6 +524,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             generationInfoTokenSettings
             mascotSettings
             drawingMotionSettings
+            deviceAppearance
             preferenceSaveError
         }
     }
@@ -680,22 +684,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         }
     }
 
-    private var making: some View {
-        @Bindable var display = model.display
-        return Section(model.display.webCopy("settingsBatchRetryLabel", "バッチの再試行")) {
-            Text(model.display.webCopy("settingsBatchRetryDescription", "バッチが一巡したあと、失敗した行だけをもう一度描きます。0なら再試行しません。中断したときは再試行しません。"))
-                .inkuFont(13).foregroundStyle(.secondary)
-            HStack {
-                Text(model.display.webCopy("settingsBatchRetryCount", "再試行の回数"))
-                Spacer()
-                Stepper(value: $display.preferences.batchRetries, in: 0...5) {
-                    Text("\(model.display.preferences.batchRetries)").monospacedDigit()
-                }.fixedSize()
-            }
-            preferenceSaveError
-        }
-    }
-
     private var localOther: some View {
         Group {
             Section(model.display.label("詩型・形式の判定", "Verse and form analysis")) {
@@ -739,21 +727,22 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         fanoutError = nil
     }
 
-    private func stepClipboardHeight(by amount: Int) {
-        let current = min(4096, max(256, model.display.preferences.clipboardHeight))
-        model.display.preferences.clipboardHeight = min(4096, max(256, current + amount))
+    /// The Mac and the iPad only; the iPhone has the theme and the language on its list.
+    private var deviceAppearance: some View {
+        @Bindable var display = model.display
+        return Section(model.display.label("表示の補助設定", "Additional appearance settings")) {
+            Picker(model.display.localized("テーマ"), selection: $display.preferences.theme) {
+                Text(model.display.localized("システム")).tag("system"); Text(model.display.localized("ライト")).tag("light"); Text(model.display.localized("ダーク")).tag("dark")
+            }
+            Picker(model.display.localized("表示言語"), selection: $display.preferences.language) { Text(model.display.localized("日本語")).tag("ja"); Text("English").tag("en") }
+            Toggle(model.display.localized("ツールチップ"), isOn: $display.preferences.showTooltips)
+        }
     }
 
-    private var nativeSettings: some View {
+    /// The Mac and the iPad only.
+    private var runRecords: some View {
         @Bindable var display = model.display
         return Group {
-            Section(model.display.label("表示の補助設定", "Additional appearance settings")) {
-                Picker(model.display.localized("テーマ"), selection: $display.preferences.theme) {
-                    Text(model.display.localized("システム")).tag("system"); Text(model.display.localized("ライト")).tag("light"); Text(model.display.localized("ダーク")).tag("dark")
-                }
-                Picker(model.display.localized("表示言語"), selection: $display.preferences.language) { Text(model.display.localized("日本語")).tag("ja"); Text("English").tag("en") }
-                Toggle(model.display.localized("ツールチップ"), isOn: $display.preferences.showTooltips)
-            }
             Section(model.display.localized("結果ログ")) {
                 Toggle(model.display.localized("生成結果のログを保存"), isOn: $display.preferences.saveResultLog)
                     .disabled(model.isBusy || automation.isOccupied)
@@ -774,7 +763,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                         .inkuFont(13).foregroundStyle(.secondary)
                 }
             }
-            preferenceSaveError
         }
     }
     /// The iPhone's trash has no list: it comes back whole or is emptied. The log is where a failed drawing says why.
@@ -918,39 +906,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             }
                 .inkuTooltip(model.display.tooltip("自動バックアップの状態と保存済みファイルの情報を読み直します。バックアップは作成しません。"))
         }.inkuFont(13).task { await maintenance.refreshBackupInfo(app: model) }
-    }
-    private var clipboard: some View {
-        @Bindable var display = model.display
-        return Group {
-            Section(display.webCopy("clipboardFormatLabel", "形式")) {
-            Picker(display.webCopy("clipboardFormatLabel", "形式"), selection: Binding(get: { display.preferences.clipboardFormat ?? "image" },
-                  set: { display.preferences.clipboardFormat = $0 })) {
-                Text(display.webCopy("clipboardFormatImage", "画像だけ")).tag("image")
-                Text(display.webCopy("clipboardFormatCard", "カード形式")).tag("card")
-            }.labelsHidden()
-            .inkuChoicePickerStyle()
-            if display.preferences.clipboardFormat == "card" {
-                Text(display.webCopy("clipboardFormatCardNote", "カードの印は、「エクスポート」の共有カードの設定を使います。カード形式は保存した作品だけコピーできます。"))
-                    .inkuFont(13).foregroundStyle(.secondary)
-            }
-            }
-            Section(display.webCopy("clipboardHeightLabel", "画像の高さ（px）")) {
-            Text(display.webCopy("clipboardHeightDescription", "256〜4096。幅は作品やカードの形に合わせて決まります。"))
-                .inkuFont(13).foregroundStyle(.secondary)
-            HStack(spacing: 6) {
-                Button { stepClipboardHeight(by: -64) } label: { Image(systemName: "minus") }
-                    .accessibilityLabel(display.label("高さを減らす", "Decrease height"))
-                TextField(display.webCopy("clipboardHeightLabel", "画像の高さ（px）"), value: Binding(
-                    get: { display.preferences.clipboardHeight },
-                    set: { display.preferences.clipboardHeight = min(4096, max(256, $0)) }), format: .number)
-                    .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 90)
-                Button { stepClipboardHeight(by: 64) } label: { Image(systemName: "plus") }
-                    .accessibilityLabel(display.label("高さを増やす", "Increase height"))
-                Spacer()
-            }.buttonStyle(.borderless)
-            }
-            preferenceSaveError
-        }
     }
     private func membership(_ item: String, in selection: Binding<Set<String>>, maximum: Int = .max) -> Binding<Bool> {
         Binding(get: { selection.wrappedValue.contains(item) }, set: { enabled in

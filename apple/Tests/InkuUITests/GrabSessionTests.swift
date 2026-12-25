@@ -315,6 +315,21 @@ import XCTest
         XCTAssertEqual(it.session.escape(), .none)
     }
 
+    func testTheChosenThingIsFramedWhereItIsNowAndOnlyWhileTheListIsOpen() async {
+        await it.enter()
+        it.session.showList(true)
+        XCTAssertEqual(it.session.chosen?.id, 1)
+        // The chosen thing is moved, then another is pulled: what was chosen stands elsewhere than when it was chosen.
+        let moved = Bench.unit(1, box: CGRect(x: 0.5, y: 0.1, width: 0.2, height: 0.2))
+        it.board.units[0] = moved
+        await it.move(2, 0.1, 0)
+        XCTAssertEqual(it.session.chosen?.id, 1)
+        XCTAssertEqual(it.session.frame, .init(box: moved.together.box, move: .zero, rests: false))
+        it.session.showList(false)
+        XCTAssertEqual(it.session.frame, .init(box: Bench.boat.together.box, move: CGSize(width: 0.1, height: 0), rests: true),
+                       "the thing moved last, which the band's two choices act on")
+    }
+
     func testOneWorkTakesSoManyMoves() async {
         it.board.units = (0...32).map { Bench.unit($0) }
         await it.enter()

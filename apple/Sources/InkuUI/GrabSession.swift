@@ -119,9 +119,11 @@ final class GrabSession {
     /// Over the saved picture; nil while that one is right as it is.
     var picture: GrabPicture? { layers ?? whole }
     var frame: Frame? {
+        // The chosen thing as it is now: it may have been moved since it was chosen.
+        let listed = listOpen ? units.first { $0.id == chosen?.id } : nil
         guard phase == .on, layers == nil else { return nil }
         if dragging, let held { return Frame(box: held.piece.box, move: move, rests: false) }
-        if let other = pointed ?? chosen, other.id != held?.unit.id { return Frame(box: other.together.box, move: .zero, rests: false) }
+        if let other = pointed ?? listed, other.id != held?.unit.id { return Frame(box: other.together.box, move: .zero, rests: false) }
         guard let held, pointed != nil || settling || showsScope else { return nil }
         return Frame(box: held.piece.box, move: move, rests: pointed == nil && !settling)
     }

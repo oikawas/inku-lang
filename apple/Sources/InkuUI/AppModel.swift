@@ -335,6 +335,10 @@ public final class AppModel {
         guard !usesDrawDefaults, displayedWork == nil, let box = instructionsBox, box.workID == nil else { return nil }
         return box
     }
+    /// A batch takes the canvas: the author let the unsaved instructions go when starting it.
+    func giveUpInstructions() {
+        if !usesDrawDefaults, instructionsBox?.holdsWriting == true { instructionsBox = nil }
+    }
     func setLooseInstructions(_ text: String) {
         if looseInstructions != nil { instructionsBox?.text = text }
     }
@@ -382,6 +386,11 @@ public final class AppModel {
     @ObservationIgnored private var leftListing: [SavedWork]?
     /// The title being typed, and the work it is for.
     let titleEdit = WorkTitleEdit()
+    /// The questions asked over the window, and over an instruction window (`canvasFitConfirmation` shows both).
+    let windowConfirmer = InkuConfirmer()
+    let editorConfirmer = InkuConfirmer()
+    /// The creation screen's own window of new instructions covers the workspace.
+    var newInstructionsOpen = false
     @ObservationIgnored private var awaitingRun: (executionID: String, boxes: RunBoxes)?
     /// The boxes other models hold: the batch and the folder (`AutomationModel.connect`), and what a screen adds.
     @ObservationIgnored var writingSources: [WritingField: @MainActor () -> WritingBox?] = [:]
@@ -1801,12 +1810,13 @@ public final class AppModel {
 
     /// The window of new instructions replaces the description too; it is asked about before drawing.
     public func drawNewDDL(_ source: String, imported: DDLPackageImport? = nil, placementDraft: Data? = nil,
-                           presentation: CanvasFitPresentation = .editor, writing: RunWriting = .newInstructions) async -> Bool {
+                           presentation: CanvasFitPresentation = .editor, writing: RunWriting = .newInstructions,
+                           losing: [WritingField] = []) async -> Bool {
         guard !isBusy, canvasFitQuestion == nil, let bootstrap,
               !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         do {
             let paperID = canvasID
-            let fit = await chooseCanvasFit(source: source, language: imported?.language, paperID: paperID, presentation: presentation)
+            let fit = await chooseCanvasFit(source: source, language: imported?.language, paperID: paperID, presentation: presentation, losing: losing)
             guard fit != .cancel, !isBusy, canvasID == paperID else { return false }
             var request = try bootstrap.request(inputMode: "ddl", source: source, description: "",
                 language: imported?.language ?? instructionLanguage(for: source), catalogID: catalogID, canvasID: paperID,
@@ -1825,7 +1835,8 @@ public final class AppModel {
     /// own text. Instructions from elsewhere (another work's editor, the ones before a review) leave the box alone.
     public func drawEditedDDL(work: SavedWork, source: String,
                               paperID: String? = nil, presentation: CanvasFitPresentation = .workspace,
-                              forceEdit: Bool = false, placementDraft: Data? = nil, reposition: [Int]? = nil) async -> Bool {
+                              forceEdit: Bool = false, placementDraft: Data? = nil, reposition: [Int]? = nil,
+                              losing: [WritingField] = []) async -> Bool {
         guard !isBusy, canvasFitQuestion == nil, !work.trashed,
               !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         let sendsBox = selectedWorkID == work.id && (presentation == .editor || source.utf8.elementsEqual(ddlBoxText(for: work).utf8))
@@ -1838,7 +1849,7 @@ public final class AppModel {
                 && (work.stage1Model == nil || work.stage1Model == nextDrawingModelReference)
                 && (work.stage2Model == nil || work.stage2Model == nextDrawingModelReference)
             let fit = await chooseCanvasFit(source: source, language: work.instructionLangResolved, recordedWork: unchanged ? work : nil,
-                                             paperID: target, presentation: presentation)
+                                             paperID: target, presentation: presentation, losing: losing)
             guard fit != .cancel, !isBusy else { return false }
             if fit == .contain, unchanged { return await drawFittedSavedWork(work, paperID: target) }
             guard let bootstrap, let catalog = work.renderColorCatalogID ?? work.catalogID ?? options["catalog_id"].string,
@@ -3105,7 +3116,7 @@ public final class AppModel {
         guard stillLeft() else { return }
         guard !isBusy, !isBrowsingLocked else { leftListing = listed; return }
         leftWorkID = nil; leftListing = nil
-        if let next, UnfinishedWriting.lostByOpening(writing, imageWork: isImage, batch: activeDrawTab.hasPrefix("batch")).isEmpty {
+        if let next, UnfinishedWriting.lostByOpening(writing, imageWork: isImage, batch: false).isEmpty {
             await showWork(next, taking: .everything)
         } else { clearWorkOutput(emptying: []) }
     }
@@ -3885,16 +3896,19 @@ extension AppModel {
         return value
     }
 
+    /// `losing` is the writing the drawing takes away: the question about the paper names it, and where there is none it is
+    /// asked about by itself.
     private func chooseCanvasFit(source: String, language: String? = nil, recordedWork: SavedWork? = nil, paperID: String,
-                                 presentation: CanvasFitPresentation) async -> CanvasFitChoice {
+                                 presentation: CanvasFitPresentation, losing: [WritingField]) async -> CanvasFitChoice {
+        func unasked() async -> CanvasFitChoice { await mayLose(losing, .new, in: presentation) ? .unchanged : .cancel }
         guard let paper = canvases.first(where: { $0.id == paperID }),
-              let target = CanvasRatio(width: Int(paper.widthRatio), height: Int(paper.heightRatio)) else { return .unchanged }
+              let target = CanvasRatio(width: Int(paper.widthRatio), height: Int(paper.heightRatio)) else { return await unasked() }
         let recorded = recordedWork.flatMap { work in
             canvases.first { $0.id == (work.renderCanvasAspectID ?? work.renderCanvasAspect) }
         }.flatMap { CanvasRatio(width: Int($0.widthRatio), height: Int($0.heightRatio)) }
-        guard let basis = CoreCanvasRatio.declared(in: source, language: language ?? instructionLanguage(for: source)) ?? recorded, basis != target else { return .unchanged }
+        guard let basis = CoreCanvasRatio.declared(in: source, language: language ?? instructionLanguage(for: source)) ?? recorded, basis != target else { return await unasked() }
         guard canvasFitQuestion == nil else { return .cancel }
-        let question = CanvasFitQuestion(ratio: basis, paper: paper, presentation: presentation)
+        let question = CanvasFitQuestion(ratio: basis, paper: paper, presentation: presentation, losing: losing)
         if let handler = canvasFitChoiceHandler {
             canvasFitQuestion = question
             let choice = await handler(question)

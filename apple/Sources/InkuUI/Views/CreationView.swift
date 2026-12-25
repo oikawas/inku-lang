@@ -284,14 +284,12 @@ struct CreationView: View {
     @State private var showColorCatalogs = false
     @State private var showModelPicker = false
     @State private var showImageModelPicker = false
-    @State private var showImageNotice = false
     @State private var editorComposing = false
     @State private var imageLoadError: String?
     @State private var imagePreview: CGImage?
     @State private var savedImageRecord: ExactJSON?
     private var imageBatch: ImageFolderBatch { automation.imageFolderBatch }
     @State private var batchKind = "description"
-    @State private var pendingImageBatchRestart: Bool?
     @State private var showConditionDetails = false
     @State private var showPaperPicker = false
     @State private var newDDL: NewDDLWindow?
@@ -364,19 +362,6 @@ struct CreationView: View {
                     model.selectImageVisionModel(reference)
                 }).environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.modelSelection)
         }
-        .alert(display.webCopy("imageTab", "画像"), isPresented: $showImageNotice) {
-            Button(display.webCopy("imageUploadNoticeContinue", "了解して描画する")) {
-                InkuEditorComposition.commitAll()
-                model.imageWarningAcknowledged = true
-                if let restart = pendingImageBatchRestart {
-                    pendingImageBatchRestart = nil
-                    Task { await imageBatch.run(app: model, restart: restart, provenance: imageProvenance) }
-                } else { Task { await model.generate() } }
-            }
-            Button(display.localized("キャンセル"), role: .cancel) { pendingImageBatchRestart = nil }
-        } message: {
-            Text(display.webCopy("imageUploadNoticeMessage", "画像から描画を行う場合、画像データがAIにアップロードされます。アップロードされたデータの扱いは、ユーザーが指定したモデルと、それをホストするプロバイダの規約に準じます。\nセンシティブなデータをアップロードしないでください。"))
-        }
         .sheet(item: $newDDL) { window in
             NewDdlAuthoringSheet(model: model, box: window.box, onPendingReview: {
                 batchWorkspace.showHistory()
@@ -387,6 +372,7 @@ struct CreationView: View {
             })
                 .environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.ddlEditor)
         }
+        .onChange(of: newDDL?.id) { _, id in model.newInstructionsOpen = id != nil }
         .onChange(of: automation.workspaceInputMode) { previous, mode in
             if mode == "batch" { returnToBatch() }
             else if previous == "batch" { leaveBatch() }
@@ -755,9 +741,10 @@ struct CreationView: View {
     }
 
     private func startImageBatch(restart: Bool) {
-        InkuEditorComposition.commitAll()
-        if model.imageWarningAcknowledged { Task { await imageBatch.run(app: model, restart: restart, provenance: imageProvenance) } }
-        else { pendingImageBatchRestart = restart; showImageNotice = true }
+        Task {
+            guard await model.mayStartFolder() else { return }
+            await imageBatch.run(app: model, restart: restart, provenance: imageProvenance)
+        }
     }
 
     private var imageInputPanel: some View {
@@ -811,11 +798,7 @@ struct CreationView: View {
                     ?? display.webCopy("imageWritingDdl", "画像から指示書を書いています…")
                 runStatus(label: label, onStop: { Task { await model.cancel() } }, stopping: false)
             } else {
-                Button {
-                    InkuEditorComposition.commitAll()
-                    if model.imageWarningAcknowledged { Task { await model.generate() } }
-                    else { showImageNotice = true }
-                } label: { InkuPaintLabel(title: display.webCopy("submitBtn", "描画する")) }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
+                Button { draw(fromPicture: true) } label: { InkuPaintLabel(title: display.webCopy("submitBtn", "描画する")) }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
             }
     }
 
@@ -864,6 +847,22 @@ struct CreationView: View {
                              includeExif: display.preferences.imageIncludeExif ?? true, language: display.preferences.language)
     }
 
+    /// "Draw" of the description's tab and of the picture's; edited instructions can be drawn instead.
+    private func draw(fromPicture: Bool) {
+        Task {
+            switch await model.askBeforeDrawing(fromPicture: fromPicture) {
+            case .stay: return
+            case .draw:
+                batchWorkspace.showHistory()
+                if fromPicture { await model.generate() } else { await model.generateDescription() }
+            case .instructions:
+                batchWorkspace.showHistory()
+                if model.looseInstructions != nil { await model.drawLooseInstructions() }
+                else if let work = model.selectedWork { onWorkAction(work, "draw-ddl") }
+            }
+        }
+    }
+
     private var descriptionLocked: Bool { model.sourceLocked && model.selectedWork != nil }
 
     /// InputPanel.svelte:271-305: a 14px heading with a 12px hint, the box (14px, line 1.65), then the meter row.
@@ -881,9 +880,12 @@ struct CreationView: View {
                 }
                 Spacer(minLength: 0)
                 Button {
-                    batchWorkspace.showHistory()
-                    importer.clearMessage()
-                    model.newWork()
+                    Task {
+                        guard await model.mayStartNew() else { return }
+                        batchWorkspace.showHistory()
+                        importer.clearMessage()
+                        model.newWork()
+                    }
                 } label: { InkuIconLabel(icon: .btnNew, title: display.webCopy("clearInputBtn", "新規")) }
                 .buttonStyle(InkuGhostButtonStyle())
                 .disabled(controlsDisabled)
@@ -997,7 +999,13 @@ struct CreationView: View {
                 runStatus(label: model.status, onStop: { Task { await model.cancel() } }, stopping: false)
             } else if descriptionLocked {
                 // InputPanel.svelte:326-334: a held work is drawn from its description only as a new work, named as such.
-                Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.forkDescription() } } label: {
+                Button {
+                    Task {
+                        guard await model.mayStart(.fork) else { return }
+                        batchWorkspace.showHistory()
+                        await model.forkDescription()
+                    }
+                } label: {
                     InkuPaintLabel(title: display.webCopy("pipelineForkDescription", "この記述から新しい作品を作る"))
                 }
                 .buttonStyle(InkuPaintButtonStyle())
@@ -1005,7 +1013,7 @@ struct CreationView: View {
                 .disabled(!model.canForkDescription || automation.isOccupied || workspaceCovered)
                 .inkuTooltip(display.tooltip("この記述をそのまま使って、新しい作品として描き直します。", serverKey: "tooltipForkDescription"))
             } else {
-                Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.generateDescription() } } label: {
+                Button { draw(fromPicture: false) } label: {
                     InkuPaintLabel(title: display.webCopy("submitBtn", "生成"))
                 }
                 .buttonStyle(InkuPaintButtonStyle())
@@ -1576,6 +1584,7 @@ struct CreationView: View {
         let boundary = boundary ?? (listedIndex == nil ? "latest" : nil)
         batchWorkspace.invalidateReads()
         let revision = batchWorkspace.revision
+        let page = history.library.page
         Task {
             guard let work = await history.navigate(app: model, fromWorkID: workID, delta: delta,
                                                    boundary: boundary, selectWork: false) else { return }
@@ -1584,7 +1593,9 @@ struct CreationView: View {
                 return
             }
             if await !model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }, then: {}) {
+                // The strip goes back to where it was, also when that was not the page of the work shown.
                 await history.locate(app: model, workID: workspaceWork?.id)
+                if history.library.page != page { await history.library.setPage(page) }
             }
         }
     }

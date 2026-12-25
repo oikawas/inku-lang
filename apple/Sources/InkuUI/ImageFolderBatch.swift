@@ -136,6 +136,7 @@ private struct ImageFolderJournal: Codable, Sendable {
             }
         }
         journal = current
+        app.giveUpInstructions()
         let options = app.drawSelections["batch_image"]
         running = true; stopRequested = false; error = nil; app.runStops.track(self)
         // image-folder.svelte.ts:165-175: the plan is every picture, the round the ones left to draw.

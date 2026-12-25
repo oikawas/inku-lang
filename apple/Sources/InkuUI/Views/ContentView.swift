@@ -481,7 +481,7 @@ public struct ContentView: View {
     private var importing: Bool { importer.isReading }
     private var canNavigateSections: Bool { !importing && dialog == nil && !presentation }
     private var canReadWork: Bool { !model.isBrowsingLocked && !importing && dialog == nil && !presentation }
-    private var canUseWork: Bool { !model.isBusy && !automation.isOccupied && !importing && dialog == nil && !presentation }
+    private var canUseWork: Bool { !model.isBusy && !model.newInstructionsOpen && !automation.isOccupied && !importing && dialog == nil && !presentation }
     /// The work on the canvas can be written out also while another is drawn.
     private var canWriteOutWork: Bool { canReadWork && model.canReadSavedWorks }
     private var workTarget: SavedWork? {
@@ -532,11 +532,12 @@ public struct ContentView: View {
                                   onpuPlaying: listening, perform: performCommand)
     }
     private func performCommand(_ action: InkuCommandAction) {
-        guard commandContext.isEnabled(action) else { return }
+        // A menu's key also reaches the window behind a question.
+        guard commandContext.isEnabled(action), !model.windowConfirmer.isAsking else { return }
         switch action {
         case .newWork:
             if model.activeDrawTab == "batch_text" && automation.canResume { confirmNewBatch = true }
-            else { completeNewWork() }
+            else { Task { if await model.mayStartNew() { completeNewWork() } } }
         case .openDDL:
             showCreation(tab: nil)
             importer.read(app: model, dialogs: fileDialogs, onImported: openImportedDDL)
@@ -813,7 +814,8 @@ public struct ContentView: View {
                 let previous = model.patchReview, previousIssues = model.completionIssues
                 let previousExecution = model.completionNoticeExecutionID
                 let saved = await model.drawEditedDDL(work: work, source: source, paperID: model.canvasID,
-                    placementDraft: model.placementBox.owner == work.id ? model.placementBox.record : nil)
+                    placementDraft: model.placementBox.owner == work.id ? model.placementBox.record : nil,
+                    losing: model.lostByRun(.draw))
                 if !saved && model.shouldReturnToCreation(afterSaving: false, previousReview: previous,
                                                          previousIssues: previousIssues, previousNoticeExecutionID: previousExecution) {
                     showCompletionInCreation()

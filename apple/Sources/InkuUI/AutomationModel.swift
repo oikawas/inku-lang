@@ -612,6 +612,7 @@ public final class AutomationModel {
 
     private func runBatch(app: AppModel, only scope: Set<String>? = nil, startedAt: Date = Date()) async {
         guard let initial = journal else { return }
+        app.giveUpInstructions()
         let runToken = UUID()
         token = runToken; running = true; stopping = false; mode = "batch"; errorText = nil; app.runStops.track(self)
         batchStartedAt = startedAt; batchRowStartedAt = nil

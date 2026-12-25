@@ -1,3 +1,6 @@
+import ImageIO
+import InkuHost
+import InkuPersistence
 import XCTest
 @testable import InkuUI
 
@@ -77,5 +80,185 @@ import XCTest
         display.preferences.language = "en"
         XCTAssertEqual(display.leaveWritingMessage([.description, .instructions]), "Not saved yet: Description, Instructions.")
         XCTAssertEqual(asked([.moved], .open), ["Discard the moves and open the other work?", "Discard and open", "Keep moving things"])
+    }
+}
+
+/// What each entrance of the window asks, and what staying leaves. No drawing starts here.
+@MainActor final class LeavingQuestionTests: XCTestCase {
+    private static let ddl = "place one blue circle at horizontal 0.5, vertical 0.5."
+    private var root: URL!
+    private var app: AppModel!
+    private var work: SavedWork!
+    private var asked: [InkuConfirmation] = []
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("leaving-\(UUID())")
+        app = try await WritingFixture.app(root: root, transport: WritingFixture())
+        app.display.preferences.language = "ja"
+        app.descriptionText = "a red circle"
+        await app.generate()
+        work = try XCTUnwrap(app.selectedWork)
+    }
+    override func tearDown() async throws { app = nil; try? FileManager.default.removeItem(at: root) }
+
+    /// Runs one step and gives each question it asks this answer.
+    private func press<T: Sendable>(_ answer: InkuConfirmation.Answer, _ step: @escaping @MainActor () async -> T) async -> T {
+        asked = []
+        let app = app!
+        let answering = Task { @MainActor in
+            while !Task.isCancelled {
+                for confirmer in [app.windowConfirmer, app.editorConfirmer] where confirmer.isAsking {
+                    asked.append(confirmer.question!); confirmer.answer(answer)
+                }
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+        }
+        let value = await step()
+        answering.cancel(); _ = await answering.value
+        return value
+    }
+    private func write() { app.descriptionText = "still writing"; app.setDdlBoxText(Self.ddl, for: work) }
+    private func picture() { app.setImageInput(PreparedImageInput.fixture, fileName: "a.jpg", automaticProvenance: "auto") }
+
+    func testNothingIsAskedWithoutWriting() async {
+        let work = work!, app = app!
+        for step in [{ await app.openWorkForAuthor(work, then: {}) }, { await app.mayStartNew() }, { await app.mayStart(.fork) },
+                     { await app.mayStart(.demo) }, { await app.mayStart(.batch) }, { await app.mayStart(.batchAgain) },
+                     { await app.mayReplaceBatchText() }, { await app.askBeforeDrawing(fromPicture: false) == .draw }] as [@MainActor () async -> Bool] {
+            let goes = await press(.stay, step)
+            XCTAssertTrue(goes); XCTAssertEqual(asked, [])
+        }
+    }
+
+    func testStayingLeavesTheWorkAndTheWords() async throws {
+        let app = app!, first = work!
+        app.descriptionText = "a blue circle"
+        await app.generate()
+        work = try XCTUnwrap(app.selectedWork)
+        write()
+        var steps = 0
+        let stayed = await press(.stay) { await app.openWorkForAuthor(first, leaving: { steps += 1 }) { steps += 1 } }
+        XCTAssertFalse(stayed); XCTAssertEqual(steps, 0)
+        XCTAssertEqual(asked.map(\.heading), ["書きかけを捨てて移りますか？"])
+        XCTAssertEqual(asked.first?.stayLabel, "書き続ける")
+        XCTAssertEqual(app.selectedWorkID, work.id)
+        XCTAssertEqual(app.descriptionText, "still writing"); XCTAssertEqual(app.ddlBoxText(for: work), Self.ddl)
+        let went = await press(.run) { await app.openWorkForAuthor(first, leaving: { steps += 1 }) { steps += 1 } }
+        XCTAssertTrue(went); XCTAssertEqual(steps, 2); XCTAssertEqual(asked.count, 1)
+        // Looking on through the works asks no more.
+        let next = work!
+        let on = await press(.stay) { await app.openWorkForAuthor(next, then: {}) }
+        XCTAssertTrue(on); XCTAssertEqual(asked, [])
+    }
+
+    func testAPictureIsAskedAboutOnlyWhereAPicturesWorkTakesItsTab() async {
+        let app = app!, work = work!
+        picture()
+        let opened = await press(.stay) { await app.openWorkForAuthor(work, then: {}) }
+        XCTAssertTrue(opened); XCTAssertEqual(asked, [])
+        XCTAssertEqual(app.unfinishedWriting(), [.picture])
+        app.activeDrawTab = "image"
+        let new = await press(.stay) { await app.mayStartNew() }
+        XCTAssertFalse(new); XCTAssertEqual(asked.count, 1)
+    }
+
+    func testEachStartAsksOnceAboutWhatItReplaces() async {
+        let app = app!
+        write()
+        let starts: [(UnfinishedWriting.StartedRun, Int)] = [(.draw, 0), (.fork, 1), (.demo, 1), (.batch, 1), (.batchAgain, 1), (.folder, 1)]
+        for (run, questions) in starts {
+            let goes = await press(.stay) { await app.mayStart(run) }
+            XCTAssertEqual(goes, questions == 0, "\(run)")
+            XCTAssertEqual(asked.map(\.heading), Array(repeating: "書きかけを捨てて新しく始めますか？", count: questions), "\(run)")
+        }
+        XCTAssertEqual(app.unfinishedWriting(), [.description, .instructions])
+    }
+
+    func testEditedInstructionsCanBeDrawnInstead() async {
+        let app = app!
+        write()
+        for (answer, start) in [(.stay, .stay), (.secondary, .instructions), (.run, .draw)] as [(InkuConfirmation.Answer, AppModel.DrawStart)] {
+            let result = await press(answer) { await app.askBeforeDrawing(fromPicture: false) }
+            XCTAssertEqual(result, start)
+            XCTAssertEqual(asked.map(\.heading), ["編集した指示書"])
+            XCTAssertEqual(asked.first?.secondaryLabel, "指示書から描画")
+        }
+        app.ddlBoxRangeBlocked = true
+        _ = await press(.stay) { await app.askBeforeDrawing(fromPicture: false) }
+        XCTAssertNil(asked.first?.secondaryLabel, "instructions that cannot be drawn are not offered")
+        XCTAssertEqual(app.unfinishedWriting(), [.description, .instructions])
+    }
+
+    func testTheNoticeAboutPicturesIsTheSameQuestion() async {
+        let app = app!
+        write()
+        app.imageWarningAcknowledged = false
+        let stayed = await press(.stay) { await app.askBeforeDrawing(fromPicture: true) }
+        XCTAssertEqual(stayed, .stay); XCTAssertFalse(app.imageWarningAcknowledged)
+        XCTAssertEqual(asked.map(\.heading), ["画像のアップロード"])
+        XCTAssertTrue(asked[0].message.contains("指示書の編集結果が失われます"))
+        let folder = await press(.run) { await app.mayStartFolder() }
+        XCTAssertTrue(folder); XCTAssertEqual(asked.map(\.heading), ["画像のアップロード"])
+        XCTAssertTrue(asked[0].message.contains("続けると、書きかけは消えます。")); XCTAssertTrue(app.imageWarningAcknowledged)
+        _ = await press(.stay) { await app.mayStartFolder() }
+        XCTAssertEqual(asked.map(\.heading), ["書きかけを捨てて新しく始めますか？"])
+    }
+
+    func testTheWindowOfNewInstructionsAsksOnce() async {
+        let app = app!
+        write()
+        var papers: [[WritingField]] = []
+        app.canvasFitChoiceHandler = { papers.append($0.losing); return .cancel }
+        let stayed = await press(.stay) { await app.drawNewDDLForAuthor(Self.ddl, imported: nil, placementDraft: nil, writing: .newInstructions) }
+        XCTAssertFalse(stayed); XCTAssertEqual(asked.count, 1); XCTAssertTrue(papers.isEmpty)
+        // With a question about the paper, that one names the writing.
+        let other = await press(.stay) { await app.drawNewDDLForAuthor("Aspect ratio 16:9. " + Self.ddl, imported: nil, placementDraft: nil, writing: .newInstructions) }
+        XCTAssertFalse(other)
+        XCTAssertEqual(papers, [[.description, .instructions]]); XCTAssertEqual(asked, [])
+        XCTAssertEqual(app.unfinishedWriting(), [.description, .instructions])
+        XCTAssertEqual(app.selectedWorkID, work.id)
+    }
+
+    func testAPastBatchAndTheBatchsStart() async {
+        let app = app!, work = work!
+        let automation = AutomationModel()
+        await automation.connect(app: app)
+        automation.batchText = "a circle\na square"
+        let stayed = await press(.stay) { await app.mayReplaceBatchText() }
+        XCTAssertFalse(stayed)
+        XCTAssertEqual(asked.map(\.heading), ["書きかけを捨てて入れ替えますか？"])
+        XCTAssertEqual(automation.batchText, "a circle\na square")
+        // What the author let go does not stay behind the batch's pictures.
+        write()
+        app.activeDrawTab = "batch_text"
+        try? await app.selectSharedDrawingModel("fixture:model")
+        app.selectDrawRoute("stages"); app.sketchMode = "off"; app.catalogMode = "fixed"
+        await automation.startBatch(app: app)
+        XCTAssertEqual(app.unfinishedWriting(), [.description])
+        XCTAssertEqual(app.ddlBoxText(for: work), work.ddl)
+    }
+
+    func testTheIPhoneIsNotAsked() async {
+        let app = app!, work = work!
+        write()
+        app.usesDrawDefaults = true
+        let goes = await press(.stay) {
+            let new = await app.mayStartNew(), demo = await app.mayStart(.demo), draw = await app.askBeforeDrawing(fromPicture: false)
+            let open = await app.openWorkForAuthor(work, then: {})
+            return new && demo && draw == .draw && open
+        }
+        XCTAssertTrue(goes); XCTAssertEqual(asked, [])
+    }
+}
+
+private extension PreparedImageInput {
+    static var fixture: PreparedImageInput {
+        let context = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        let data = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        CGImageDestinationFinalize(destination)
+        return try! ImageInput.prepare(data as Data)
     }
 }

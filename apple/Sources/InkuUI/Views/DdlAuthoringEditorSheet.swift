@@ -151,8 +151,8 @@ struct NewDdlAuthoringSheet: View {
                                     let previous = model.patchReview
                                     let previousIssues = model.completionIssues
                                     let previousExecution = model.completionNoticeExecutionID
-                                    let saved = await model.drawNewDDL(draft, imported: importedDocument, placementDraft: placement.record,
-                                                                       writing: opensBox ? .instructions : .newInstructions)
+                                    let saved = await model.drawNewDDLForAuthor(draft, imported: importedDocument, placementDraft: placement.record,
+                                                                                writing: opensBox ? .instructions : .newInstructions)
                                     if model.shouldReturnToCreation(afterSaving: saved, previousReview: previous, previousIssues: previousIssues, previousNoticeExecutionID: previousExecution),
                                        saved || model.creationHolds(draft) {
                                         if !saved { onPendingReview() }

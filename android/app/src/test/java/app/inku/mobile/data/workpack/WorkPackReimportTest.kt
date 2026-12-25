@@ -8,6 +8,7 @@ import app.inku.mobile.data.db.LineageNodeEntity
 import app.inku.mobile.data.db.PipelineHistoryLinkEntity
 import app.inku.mobile.data.db.SavedContextStorage
 import app.inku.mobile.data.db.VariationAuthorityEntity
+import app.inku.mobile.data.db.deleteWorkInTransaction
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -17,8 +18,8 @@ import org.junit.Test
 
 /**
  * Importing a pack again after its works were trashed or permanently deleted
- * (2026-12-11), on the production schema in a host SQLite. The stored lookup,
- * the stale-link cleanup and the edge metadata restore are the production SQL;
+ * (2026-12-11), on the production schema in a host SQLite. The deletion, the
+ * stored lookup, the stale-link cleanup and the edge metadata restore are the production SQL;
  * the rows are written as Room writes them (REPLACE for nodes, ABORT for links).
  */
 class WorkPackReimportTest {
@@ -66,19 +67,27 @@ class WorkPackReimportTest {
             } finally { db.endTransaction() }
         }
 
-        /**
-         * `InkuRepository.deleteHistoryPermanently`'s rows; [withLinks] false is a build
-         * from before the links went with the work.
-         */
-        fun deletePermanently(id: String, withLinks: Boolean = true) {
-            val node = db.query("SELECT lineage_node_id FROM history_items WHERE id = ?", arrayOf(id)).use { it.moveToFirst(); it.getString(0) }
-            db.execSQL("UPDATE lineage_nodes SET state = 'tombstone', history_id = NULL, description_hash = NULL, render_hash = NULL, deleted_at = ? WHERE id = ?",
-                arrayOf(1_800_000_000_000L, node))
-            db.execSQL("UPDATE lineage_edges SET metadata_json = '{}' WHERE parent_node_id = ? OR child_node_id = ?", arrayOf(node, node))
-            db.execSQL("DELETE FROM work_annotations WHERE history_id = ?", arrayOf(id))
-            db.execSQL("DELETE FROM history_payloads WHERE id = ?", arrayOf(id))
-            db.execSQL("DELETE FROM history_items WHERE id = ?", arrayOf(id))
-            if (withLinks) SavedContextStorage.deleteHistoryLinks(db, listOf(id))
+        fun deletePermanently(id: String) {
+            db.beginTransaction()
+            try {
+                assertNotNull(deleteWorkInTransaction(db, id, requireTrashed = false, draftIdle = true, at = 1_800_000_000_000L))
+                db.setTransactionSuccessful()
+            } finally { db.endTransaction() }
+        }
+
+        /** What a build from before the links went with the work left behind. */
+        fun deletePermanentlyKeepingLinks(id: String) {
+            val link = db.query("SELECT owner_id,variation_id,revision,ddl_digest,fork_context_bytes,fork_context_digest FROM pipeline_history_links WHERE history_id = ?", arrayOf(id)).use {
+                it.moveToFirst(); listOf(it.getString(0), it.getString(1), it.getString(2), it.getString(3), it.getBlob(4), it.getString(5))
+            }
+            val bodies = host.rows("SELECT b.sha256,b.text FROM saved_context_bodies b JOIN saved_context_body_refs r ON r.sha256 = b.sha256 WHERE r.history_id = '$id'")
+            deletePermanently(id)
+            db.execSQL("INSERT INTO pipeline_history_links (owner_id,variation_id,revision,ddl_digest,fork_context_bytes,fork_context_digest,history_id) VALUES (?,?,?,?,?,?,?)",
+                (link + id).toTypedArray<Any?>())
+            JSONArray(bodies).let { rows -> (0 until rows.length()).map { rows.getJSONArray(it) } }.forEach { body ->
+                db.execSQL("INSERT OR IGNORE INTO saved_context_bodies(sha256,text) VALUES (?,?)", arrayOf<Any?>(body.getString(0), body.getString(1)))
+                db.execSQL("INSERT INTO saved_context_body_refs(owner_id,history_id,sha256) VALUES (?,?,?)", arrayOf<Any?>(link[0], id, body.getString(0)))
+            }
         }
 
         fun count(sql: String): Int = JSONArray(host.rows(sql)).getJSONArray(0).getInt(0)
@@ -205,7 +214,7 @@ class WorkPackReimportTest {
         store.import(pack)
         val other = store.addBodies()
         val stale = store.host.rows("SELECT * FROM pipeline_history_links WHERE history_id = 'work-1'")
-        store.deletePermanently("work-1", withLinks = false)
+        store.deletePermanentlyKeepingLinks("work-1")
         assertEquals(stale, store.host.rows("SELECT * FROM pipeline_history_links WHERE history_id = 'work-1'"))
         assertEquals(2, store.count("SELECT COUNT(*) FROM saved_context_body_refs WHERE history_id = 'work-1'"))
 

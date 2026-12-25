@@ -9,27 +9,27 @@ class DraftCleanupTest {
             "CREATE TABLE variation_authority(owner_id TEXT, variation_id TEXT, revision TEXT, updated_at INTEGER, parent_variation_id TEXT, " +
                 "source TEXT, description TEXT, document_json TEXT, ddl_digest TEXT, authority_digest TEXT, authority TEXT)",
             "CREATE TABLE variation_authority_actions(owner_id TEXT, variation_id TEXT, revision TEXT, ddl_digest TEXT)",
-            "CREATE TABLE pipeline_candidate_executions(owner_id TEXT, variation_id TEXT, execution_id TEXT, updated_at INTEGER)",
-            "CREATE TABLE pipeline_history_links(owner_id TEXT, variation_id TEXT, history_id TEXT)",
+            "CREATE TABLE pipeline_candidate_executions(owner_id TEXT, variation_id TEXT, execution_id TEXT, updated_at INTEGER, state_bytes BLOB)",
+            "CREATE TABLE pipeline_history_links(owner_id TEXT, variation_id TEXT, history_id TEXT, revision TEXT)",
             "CREATE TABLE history_items(id TEXT)",
         ).forEach(host.db::execSQL)
     }
     private fun draft(host: HostSqlite, id: String = "v", parent: String? = null, updated: Int = 1) {
         host.db.execSQL("INSERT INTO variation_authority VALUES ('o', ?, '1', ?, ?, 'ddl', 'words', '{\"source\":\"ddl\"}', 'd', 'a', 'ddl_authoritative')", arrayOf<Any?>(id, updated, parent))
         host.db.execSQL("INSERT INTO variation_authority_actions VALUES ('o', ?, '1', 'd')", arrayOf<Any>(id))
-        host.db.execSQL("INSERT INTO pipeline_candidate_executions VALUES ('o', ?, ?, ?)", arrayOf<Any>(id, "e-$id", updated))
+        host.db.execSQL("INSERT INTO pipeline_candidate_executions VALUES ('o', ?, ?, ?, NULL)", arrayOf<Any>(id, "e-$id", updated))
     }
     private fun discard(host: HostSqlite, id: String = "v", revision: String? = null, before: Long? = null,
-                        restored: String? = null, excluded: String? = null): DraftDiscardResult {
+                        restored: String? = null): DraftDiscardResult {
         host.db.beginTransaction()
         return try {
-            val answer = discardDraftInTransaction(host.db, "o", id, revision, before, restored, excluded)
+            val answer = discardDraftInTransaction(host.db, "o", id, revision, before, restored)
             host.db.setTransactionSuccessful(); answer
         } finally { host.db.endTransaction() }
     }
 
     @Test fun linkedDraftIsKept() = HostSqlite().use { h ->
-        schema(h); draft(h); h.db.execSQL("INSERT INTO pipeline_history_links VALUES ('o','v','h')")
+        schema(h); draft(h); h.db.execSQL("INSERT INTO pipeline_history_links VALUES ('o','v','h','1')")
         h.db.execSQL("INSERT INTO history_items VALUES ('h')")
         assertEquals(DraftDiscardResult.Kept("linked"), discard(h))
     }
@@ -60,7 +60,7 @@ class DraftCleanupTest {
         assertEquals(DraftDiscardResult.Kept("revision_moved"), discard(h, revision = "2"))
         assertEquals(DraftDiscardResult.Kept("too_recent"), discard(h, before = 1))
         assertEquals(DraftDiscardResult.Kept("busy"), discard(h, before = 10, restored = "e-v"))
-        h.db.execSQL("INSERT INTO pipeline_history_links VALUES ('o','v','other')")
+        h.db.execSQL("INSERT INTO pipeline_history_links VALUES ('o','v','other','1')")
         h.db.execSQL("INSERT INTO history_items VALUES ('other')")
         assertEquals(DraftDiscardResult.Kept("linked"), discard(h))
         assertEquals(whole, text(h))
@@ -74,7 +74,7 @@ class DraftCleanupTest {
         schema(h); draft(h); assertEquals(DraftDiscardResult.Kept("busy"), discard(h, before = 10, restored = "e-v"))
     }
     @Test fun anyNewExecutionProtectsOldDocument() = HostSqlite().use { h ->
-        schema(h); draft(h); h.db.execSQL("INSERT INTO pipeline_candidate_executions VALUES ('o','v','new',10)")
+        schema(h); draft(h); h.db.execSQL("INSERT INTO pipeline_candidate_executions VALUES ('o','v','new',10,NULL)")
         assertEquals(DraftDiscardResult.Kept("too_recent"), discard(h, before = 10))
     }
     @Test fun oldUnfinishedDraftAndItsRecordsAreRemoved() = HostSqlite().use { h ->
@@ -97,31 +97,6 @@ class DraftCleanupTest {
         assertEquals(1, h.db.query("SELECT * FROM variation_authority").use { it.count })
         assertEquals(1, h.db.query("SELECT * FROM variation_authority_actions").use { it.count })
         assertEquals(1, h.db.query("SELECT * FROM pipeline_candidate_executions").use { it.count })
-    }
-    @Test fun permanentDeletionKeepsOtherWorksAndTombstoneLinks() = HostSqlite().use { h ->
-        schema(h); draft(h)
-        h.db.execSQL("INSERT INTO pipeline_history_links VALUES ('o','v','deleted'),('o','v','other')")
-        h.db.execSQL("INSERT INTO history_items VALUES ('other')")
-        assertEquals(DraftDiscardResult.Kept("linked"), discard(h, revision = "1", excluded = "deleted"))
-        h.db.execSQL("DELETE FROM history_items WHERE id = 'other'")
-        assertEquals(DraftDiscardResult.Kept("revision_moved"), discard(h, revision = "0", excluded = "other"))
-        assertEquals(DraftDiscardResult.Discarded, discard(h, revision = "1", excluded = "other"))
-        assertEquals(2, h.db.query("SELECT * FROM pipeline_history_links").use { it.count })
-    }
-    @Test fun startupRemovesDraftLeftByPermanentDeleteAndKeepsRestorationMarker() = HostSqlite().use { h ->
-        schema(h); draft(h)
-        h.db.execSQL("INSERT INTO pipeline_history_links VALUES ('o','v','deleted')")
-        h.db.execSQL("INSERT INTO history_items VALUES ('deleted')")
-        h.db.beginTransaction()
-        try {
-            h.db.execSQL("DELETE FROM history_items WHERE id = 'deleted'")
-            assertEquals(DraftDiscardResult.Kept("revision_moved"),
-                discardDraftInTransaction(h.db, "o", "v", revision = "0", excludedHistoryId = "deleted"))
-            h.db.setTransactionSuccessful()
-        } finally { h.db.endTransaction() }
-        assertEquals(DraftDiscardResult.Discarded, discard(h, before = 10))
-        assertEquals("[[\"deleted\"]]", h.rows("SELECT history_id FROM pipeline_history_links"))
-        assertEquals("[]", h.rows("SELECT * FROM variation_authority"))
     }
     @Test fun deletedAuthorityCannotBeSavedAfterEarlierCheck() = HostSqlite().use { h ->
         schema(h); draft(h); requireCommittedVariation(h.db, "o", "v", "1", "d")

@@ -207,8 +207,8 @@ class LineageWiringTest {
 
     /**
      * The server's permanent delete: the history row goes, its node stays as a
-     * tombstone in the same place, and the edges touching it lose their
-     * metadata. Deleting only the row left an active node pointing at nothing.
+     * tombstone in the same place, and the edge of a child that stays keeps
+     * only what was moved by hand. Deleting only the row left an active node pointing at nothing.
      */
     @Test
     fun aPermanentDeleteLeavesATombstoneInTheLineage() = runBlocking<Unit> {
@@ -217,8 +217,8 @@ class LineageWiringTest {
             "残る子",
             lineage = LineageDeclaration(
                 parentNodeId = parent.lineageNodeId!!,
-                derivationKind = "touch_change",
-                derivationMetadata = mapOf("a" to 1),
+                derivationKind = "layout_change",
+                derivationMetadata = mapOf("a" to 1, "moves" to listOf(mapOf("dx" to 1, "dy" to 2))),
             ),
         )
 
@@ -233,7 +233,7 @@ class LineageWiringTest {
         assertNotNull(node.deletedAt)
         val edge = database.lineageDao().getEdgeByChildId(child.lineageNodeId!!)!!
         assertEquals(parent.lineageNodeId, edge.parentNodeId)
-        assertEquals("{}", edge.metadataJson)
+        assertEquals("""{"moves":[{"dx":1,"dy":2}]}""", edge.metadataJson)
         // Nothing can descend from the deleted work any more.
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {

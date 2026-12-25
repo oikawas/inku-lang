@@ -105,20 +105,9 @@ class RoomSharedPipelineStore(
         revision: String? = null,
         before: Long? = null,
         restoredExecutionId: String? = null,
-        excludedHistoryId: String? = null,
     ): DraftDiscardResult = database.withTransaction {
-        discardUnlinkedDraftInTransaction(ownerId, variationId, revision, before, restoredExecutionId, excludedHistoryId)
+        discardDraftInTransaction(database.openHelper.writableDatabase, ownerId, variationId, revision, before, restoredExecutionId)
     }
-
-    internal suspend fun discardUnlinkedDraftInTransaction(
-        ownerId: String,
-        variationId: String,
-        revision: String? = null,
-        before: Long? = null,
-        restoredExecutionId: String? = null,
-        excludedHistoryId: String? = null,
-    ): DraftDiscardResult = discardDraftInTransaction(database.openHelper.writableDatabase, ownerId, variationId,
-        revision, before, restoredExecutionId, excludedHistoryId)
 
     /**
      * Applies the core's commit action. An action id seen before answers with

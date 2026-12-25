@@ -1,8 +1,11 @@
 package app.inku.mobile.data
 
-import app.inku.mobile.data.db.deletePermanently
-import app.inku.mobile.data.db.emptyEdgeMetadataTouching
+import app.inku.mobile.data.db.completedRunWasSaved
+import app.inku.mobile.data.db.deleteWorkInTransaction
+import app.inku.mobile.data.db.dropLinkOfDeletedWork
+import app.inku.mobile.data.db.dropUncommittedExecutions
 import app.inku.mobile.data.db.insert
+import app.inku.mobile.data.db.linksOfDeletedWorks
 import app.inku.mobile.ui.export.PngExportSize
 import app.inku.mobile.ui.sourceTextOf
 import app.inku.mobile.ui.trimDescription
@@ -28,7 +31,6 @@ import app.inku.mobile.data.db.ModelAssetEntity
 import app.inku.mobile.data.db.PluginSettingEntity
 import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.data.db.RoomSharedPipelineStore
-import app.inku.mobile.data.db.SavedContextStorage
 import app.inku.mobile.data.lineage.DescriptionLock
 import app.inku.mobile.data.lineage.LineageDeclaration
 import app.inku.mobile.data.lineage.LineageGraph
@@ -418,13 +420,12 @@ class InkuRepository(
         }
         if (view.phaseReason == "svg_output_too_large") return view
         if (view.phaseTag == "completed") {
-            // A work the author deleted for good leaves its link behind: the
-            // run was saved once, so it is not brought back (and saving it
-            // again would collide with that link).
+            // A run whose work the author deleted for good was saved once, so it is not brought
+            // back. Its execution goes with the work; one that a refined work keeps stays.
             val historyId = pipelineHistoryId(view)
             return view.takeIf {
                 database.historyDao().getById(historyId) == null &&
-                    database.sharedPipelineDao().getAnyHistoryLink(historyId) == null
+                    !completedRunWasSaved(database.openHelper.writableDatabase, historyId, AndroidWorkPipeline.OWNER_ID, view.variationId, view.revision)
             }
         }
         return view.takeIf { !it.terminal }
@@ -434,6 +435,7 @@ class InkuRepository(
     suspend fun pruneSettledExecutions(restoredExecutionId: String? = null): Int {
         val dao = database.sharedPipelineDao()
         var removed = 0
+        database.withTransaction { dropUncommittedExecutions(database.openHelper.writableDatabase, AndroidWorkPipeline.OWNER_ID, processStartedAt, restoredExecutionId) }
         do {
             var pass = 0
             for (authority in dao.authorities(AndroidWorkPipeline.OWNER_ID)) {
@@ -460,6 +462,12 @@ class InkuRepository(
                 }
             }
             if (deleted) removed++
+        }
+        // Last: until here these links say that a deleted work's run was saved.
+        for (link in linksOfDeletedWorks(database.openHelper.writableDatabase)) {
+            pipeline.withIdleVariation(link.variationId, { }, link.ownerId) {
+                database.withTransaction { dropLinkOfDeletedWork(database.openHelper.writableDatabase, link, processStartedAt, restoredExecutionId) }
+            }
         }
         return removed
     }
@@ -505,11 +513,16 @@ class InkuRepository(
     /**
      * Ends a run for good, so that [restoreActivePipeline] does not bring it
      * back. A cancel does nothing to a run that has drawn; when its work was
-     * not saved, the draft goes instead.
+     * not saved, the draft goes instead, or its execution alone while a work keeps the draft.
      */
     suspend fun endPipeline(executionId: String): PipelineView {
         val view = pipeline.cancel(executionId)
-        if ((view.phaseTag == "completed" && savedPerformanceOf(view) == null) || view.phaseReason == "svg_output_too_large") discardUnlinkedDraft(view)
+        if ((view.phaseTag == "completed" && savedPerformanceOf(view) == null) || view.phaseReason == "svg_output_too_large") {
+            // Another work keeps the draft; the run would still be offered again.
+            if (discardUnlinkedDraft(view) == app.inku.mobile.data.db.DraftDiscardResult.Kept("linked")) {
+                database.sharedPipelineDao().deleteExecution(AndroidWorkPipeline.OWNER_ID, executionId)
+            }
+        }
         return view
     }
 
@@ -2268,28 +2281,9 @@ class InkuRepository(
      */
     suspend fun deleteHistoryPermanently(id: String, requireTrashed: Boolean = false): Boolean {
         val link = database.sharedPipelineDao().getAnyHistoryLink(id)
-        data class Deletion(val thumbnailPath: String?)
 
-        suspend fun remove(allowDraftCleanup: Boolean): Deletion? = database.withTransaction {
-            val history = database.historyDao()
-            val trashed = history.trashedOf(id)
-            if (requireTrashed && trashed != true) return@withTransaction null
-            val nodeId = history.lineageNodeIdOf(id)
-            val thumbnailPath = history.thumbnailPathOf(id)
-            if (nodeId != null) {
-                database.lineageDao().tombstoneNode(nodeId, System.currentTimeMillis())
-                emptyEdgeMetadataTouching(database.openHelper.writableDatabase, nodeId)
-            }
-            database.workAnnotationDao().delete(id)
-            history.deletePermanently(id)
-            // As the server: the link exists only so the work can be forked, and the work is going.
-            // Left behind, it kept the work's fork inputs and failed a later import of the same work.
-            SavedContextStorage.deleteHistoryLinks(database.openHelper.writableDatabase, listOf(id))
-            if (trashed != null && allowDraftCleanup && link != null) {
-                sharedPipelineStore.discardUnlinkedDraftInTransaction(link.ownerId, link.variationId,
-                    revision = link.revision, excludedHistoryId = id)
-            }
-            Deletion(thumbnailPath?.takeIf { history.countWithThumbnail(it) == 0 })
+        suspend fun remove(draftIdle: Boolean) = database.withTransaction {
+            deleteWorkInTransaction(database.openHelper.writableDatabase, id, requireTrashed, draftIdle, System.currentTimeMillis())
         }
         val deletion = if (link == null) {
             remove(false)

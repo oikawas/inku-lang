@@ -9,43 +9,72 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * (`drop_drafts_left_by_deleted_works`): the fork carries its own text. The row
  * goes at a later start, once its last fork has gone.
  *
+ * [revision] is what the caller knows the draft at: a deleted work's saved
+ * revision, or a run's that is put away. A draft written on past it stays while
+ * an execution still holds that writing; without one, the run ended in a work
+ * that was deleted before, whatever the order. While other works keep the
+ * draft, the executions go when none of those works was saved at [revision]:
+ * left, the next start would offer the run as a drawing never saved.
+ *
  * The caller holds the write transaction and the host's session gate.
  */
 internal fun discardDraftInTransaction(
     db: SupportSQLiteDatabase, ownerId: String, variationId: String, revision: String? = null,
-    before: Long? = null, restoredExecutionId: String? = null, excludedHistoryId: String? = null,
+    before: Long? = null, restoredExecutionId: String? = null,
 ): DraftDiscardResult {
     val args = arrayOf<Any>(ownerId, variationId)
     val authority = db.query("SELECT revision, updated_at FROM variation_authority WHERE owner_id = ? AND variation_id = ?", args).use {
         if (!it.moveToFirst()) return DraftDiscardResult.Absent
         it.getString(0) to it.getLong(1)
     }
-    fun exists(sql: String, values: Array<out Any?>) = db.query(sql, values).use { it.moveToFirst() }
-    val linked = exists(
-        "SELECT 1 FROM pipeline_history_links l JOIN history_items h ON h.id = l.history_id WHERE l.owner_id = ? AND l.variation_id = ? AND (? IS NULL OR l.history_id != ?) LIMIT 1",
-        arrayOf<Any?>(ownerId, variationId, excludedHistoryId, excludedHistoryId),
-    )
-    if (linked) return DraftDiscardResult.Kept("linked")
-    if (revision != null && authority.first != revision) return DraftDiscardResult.Kept("revision_moved")
-    if (before != null && (authority.second >= before || exists(
-            "SELECT 1 FROM pipeline_candidate_executions WHERE owner_id = ? AND variation_id = ? AND updated_at >= ? LIMIT 1",
-            arrayOf<Any>(ownerId, variationId, before),
-        ))) return DraftDiscardResult.Kept("too_recent")
-    if (restoredExecutionId != null && exists(
-            "SELECT 1 FROM pipeline_candidate_executions WHERE owner_id = ? AND variation_id = ? AND execution_id = ? LIMIT 1",
-            arrayOf(ownerId, variationId, restoredExecutionId),
-        )) return DraftDiscardResult.Kept("busy")
-    db.execSQL("DELETE FROM pipeline_candidate_executions WHERE owner_id = ? AND variation_id = ?", args)
+    fun exists(sql: String, vararg more: Any) = db.query(sql, arrayOf(*args, *more)).use { it.moveToFirst() }
+    val works = "SELECT 1 FROM pipeline_history_links l JOIN history_items h ON h.id = l.history_id WHERE l.owner_id = ? AND l.variation_id = ?"
+    val executions = "FROM pipeline_candidate_executions WHERE owner_id = ? AND variation_id = ?"
+    val recent = before != null && (authority.second >= before || exists("SELECT 1 $executions AND updated_at >= ? LIMIT 1", before))
+    val restored = restoredExecutionId != null && exists("SELECT 1 $executions AND execution_id = ? LIMIT 1", restoredExecutionId)
+    if (exists("$works LIMIT 1")) {
+        if (revision == authority.first && !recent && !restored && !exists("$works AND l.revision = ? LIMIT 1", revision))
+            db.execSQL("DELETE $executions", args)
+        return DraftDiscardResult.Kept("linked")
+    }
+    if (revision != null && authority.first != revision && exists("SELECT 1 $executions LIMIT 1")) return DraftDiscardResult.Kept("revision_moved")
+    if (recent) return DraftDiscardResult.Kept("too_recent")
+    if (restored) return DraftDiscardResult.Kept("busy")
+    db.execSQL("DELETE $executions", args)
     db.execSQL("DELETE FROM variation_authority_actions WHERE owner_id = ? AND variation_id = ?", args)
-    if (exists("SELECT 1 FROM variation_authority WHERE owner_id = ? AND parent_variation_id = ? LIMIT 1", args)) {
+    if (exists("SELECT 1 FROM variation_authority WHERE owner_id = ? AND parent_variation_id = ? LIMIT 1") || namedByAnUncommittedRun(db, ownerId, variationId)) {
         // Every start looks at the row again; one already empty is not written again.
-        if (exists("SELECT 1 FROM variation_authority WHERE owner_id = ? AND variation_id = ? AND $EMPTIED_DRAFT", args)) return DraftDiscardResult.Kept("has_child")
+        if (exists("SELECT 1 FROM variation_authority WHERE owner_id = ? AND variation_id = ? AND $EMPTIED_DRAFT")) return DraftDiscardResult.Kept("has_child")
         db.execSQL("UPDATE variation_authority SET source = '', description = '', document_json = '{}', ddl_digest = '', authority_digest = '' WHERE owner_id = ? AND variation_id = ?", args)
         return DraftDiscardResult.Emptied
     }
     db.execSQL("DELETE FROM variation_authority WHERE owner_id = ? AND variation_id = ?", args)
     return DraftDiscardResult.Discarded
 }
+
+private const val UNCOMMITTED = "NOT EXISTS (SELECT 1 FROM variation_authority v WHERE v.owner_id = e.owner_id AND v.variation_id = e.variation_id)"
+
+/**
+ * A fork that has not committed yet has no draft of its own; only the stored
+ * context of its execution names the parent, whose row its first commit asks
+ * for (`validateInitialContext`). Searched in SQL, so no large state is read.
+ */
+private fun namedByAnUncommittedRun(db: SupportSQLiteDatabase, ownerId: String, variationId: String): Boolean = db.query(
+    "SELECT 1 FROM pipeline_candidate_executions e WHERE e.owner_id = ? AND $UNCOMMITTED AND instr(CAST(e.state_bytes AS TEXT), ?) > 0 LIMIT 1",
+    arrayOf<Any>(ownerId, "\"parent_variation_id\":\"$variationId\""),
+).use { it.moveToFirst() }
+
+/**
+ * Removes the executions from before this process that never committed a draft:
+ * no work and no draft leads to them, and only the restored one can go on. The
+ * newest stays, as with the settled ones, so that an older run is not taken for
+ * the one to restore.
+ */
+internal fun dropUncommittedExecutions(db: SupportSQLiteDatabase, ownerId: String, before: Long, restoredExecutionId: String?) = db.execSQL(
+    "DELETE FROM pipeline_candidate_executions WHERE rowid IN (SELECT e.rowid FROM pipeline_candidate_executions e WHERE e.owner_id = ? AND e.updated_at < ? AND e.execution_id != ? AND $UNCOMMITTED " +
+        "AND e.execution_id != (SELECT n.execution_id FROM pipeline_candidate_executions n WHERE n.owner_id = e.owner_id ORDER BY n.updated_at DESC, n.created_at DESC LIMIT 1))",
+    arrayOf<Any>(ownerId, before, restoredExecutionId.orEmpty()),
+)
 
 /** What the row of an emptied draft holds: no document, so nothing that reads one takes it. */
 internal const val EMPTIED_DRAFT = "document_json = '{}'"

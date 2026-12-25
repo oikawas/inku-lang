@@ -100,25 +100,15 @@ interface HistoryDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPayload(payload: HistoryPayloadEntity)
 
-    @Query("DELETE FROM history_payloads WHERE id = :id")
-    suspend fun deletePayload(id: String)
-
     @Query("UPDATE history_items SET starred = :starred, updated_at = :updatedAt WHERE id = :id")
     suspend fun setStarred(id: String, starred: Boolean, updatedAt: Long)
 
     @Query("UPDATE history_items SET trashed = :trashed, updated_at = :updatedAt WHERE id = :id")
     suspend fun setTrashed(id: String, trashed: Boolean, updatedAt: Long)
 
-    @Query("SELECT history_items.trashed FROM history_items JOIN history_payloads ON history_payloads.id = history_items.id WHERE history_items.id = :id")
-    suspend fun trashedOf(id: String): Boolean?
-
     /** Returns the rows updated: 0 when the work was deleted while its thumbnail was drawn. */
     @Query("UPDATE history_items SET thumbnail_path = :path, thumbnail_width = :width, thumbnail_height = :height, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateThumbnail(id: String, path: String, width: Int, height: Int, updatedAt: Long): Int
-
-    // The two columns a permanent delete needs, without loading the SVG.
-    @Query("SELECT lineage_node_id FROM history_items WHERE id = :id")
-    suspend fun lineageNodeIdOf(id: String): String?
 
     @Query("SELECT thumbnail_path FROM history_items WHERE id = :id")
     suspend fun thumbnailPathOf(id: String): String?
@@ -130,9 +120,6 @@ interface HistoryDao {
     @Query("SELECT COUNT(*) FROM history_items WHERE thumbnail_path = :path")
     suspend fun countWithThumbnail(path: String): Int
 
-    @Query("DELETE FROM history_items WHERE id = :id")
-    suspend fun deleteRow(id: String)
-
     /** Each work's DDL and its origin, for the description lock's replay test. */
     @Query("SELECT h.id AS historyId, h.normalized_ddl AS ddl, h.ddl_source_origin AS ddlSourceOrigin, p.render_metadata_json AS metadata FROM history_items h LEFT JOIN history_payloads p ON p.id = h.id WHERE h.id IN (:ids)")
     suspend fun lockDdlOfHistories(ids: Collection<String>): List<DescriptionLock.HistoryDdl>
@@ -142,10 +129,4 @@ interface HistoryDao {
 suspend fun HistoryDao.insert(item: HistoryItemEntity) {
     insertRow(item.row())
     insertPayload(item.payload())
-}
-
-/** Removes both halves of a work; call it inside the transaction that deletes it. */
-suspend fun HistoryDao.deletePermanently(id: String) {
-    deletePayload(id)
-    deleteRow(id)
 }

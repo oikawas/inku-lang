@@ -8,6 +8,7 @@ when nothing else reaches or needs it.
 
 from __future__ import annotations
 
+import sqlite3
 import uuid
 
 import pytest
@@ -17,6 +18,10 @@ from sqlalchemy.orm import sessionmaker
 from inku_server import db
 from inku_server.persistence.schema import (
     Base,
+    HistoryAclRow,
+    HistoryRow,
+    LineageEdgeRow,
+    LineageNodeRow,
     PipelineCandidateExecutionRow,
     PipelineHistoryLinkRow,
     ProviderObservationRow,
@@ -152,6 +157,32 @@ def test_the_statements_do_not_grow_with_the_works(fresh_db) -> None:
             counts.append(len(asked))
             session.commit()
     assert counts[0] == counts[1]
+
+
+def test_more_works_than_a_statement_has_variables_are_deleted(fresh_db) -> None:
+    owner = db.add_user("many", "many@example.test", "password-1", ["admins"], None)["id"]
+    names = [f"w{index}" for index in range(1200)]
+    with db.SessionLocal() as session:
+        for name in names:
+            session.add(HistoryRow(id=name, user_id=owner, at=1, input="松", score="{}", svg="<svg/>", trashed=1,
+                                   lineage_node_id=f"n-{name}"))
+            session.add(LineageNodeRow(id=f"n-{name}", user_id=owner, history_id=name, state="active", at=1))
+            session.add(LineageEdgeRow(id=f"e-{name}", user_id=owner, parent_node_id=f"n-{name}", child_node_id=f"c-{name}",
+                                       derivation_kind="layout_change", metadata_json='{"place":{}}', at=1))
+            session.add(HistoryAclRow(id=f"a-{name}", history_id=name, subject_type="user", subject_id="guest",
+                                      permission="read", at=1))
+            _draft(session, owner, name, "1")
+            _saved(session, owner, name, name, "1")
+        session.commit()
+    db.engine.dispose()
+    event.listen(db.engine, "connect", lambda connection, _record: connection.setlimit(
+        sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 600))
+    assert db.delete_items(owner, names, require_trashed=True) == len(names)
+    with db.SessionLocal() as session:
+        for table in (HistoryRow, HistoryAclRow, PipelineHistoryLinkRow, VariationAuthorityRow):
+            assert session.query(table).count() == 0
+        assert {state for state, in session.query(LineageNodeRow.state)} == {"tombstone"}
+        assert {text for text, in session.query(LineageEdgeRow.metadata_json)} == {"{}"}
 
 
 def test_a_variation_a_run_needs_is_in_use() -> None:

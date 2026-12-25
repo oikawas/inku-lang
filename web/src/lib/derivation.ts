@@ -3,6 +3,7 @@
 // A work with no kind recorded is the origin of its lineage.
 import { formName, lawName, placeName } from './features/composition-record/composition-names.ts';
 import { thesisHead } from './features/canvas/composition-form.ts';
+import { handMoves, handMovesText } from './features/history/hand-moves.ts';
 
 export type DerivationKind =
 	| 'touch_change'
@@ -83,6 +84,9 @@ export function derivationKindLabel(kind: string | null | undefined, isJapanese:
  *  reads as its key. */
 export function derivationDetail(kind: string | null | undefined, metadata: unknown, isJapanese: boolean): string | null {
 	if (kind === 'layout_change' && metadata && typeof metadata === 'object') {
+		// Things moved by hand: "椿を右へ", "椿 ほか 2 つ".
+		const moves = handMoves({ derivation_kind: kind, metadata });
+		if (moves.length) return handMovesText(moves, isJapanese);
 		// One thing moved to a place (step 3): "磯の岩肌: 黄金分割・右下の交点 → 中心".
 		const place = (metadata as { place?: unknown }).place;
 		if (!place || typeof place !== 'object') return null;
@@ -107,6 +111,14 @@ export function derivationDetail(kind: string | null | undefined, metadata: unkn
 	if (typeof from !== 'string' || !from || typeof to !== 'string' || !to) return null;
 	const term = isJapanese ? '画の型: ' : 'Form: ';
 	return `${term}${formName(from, isJapanese)} → ${formName(to, isJapanese)}`;
+}
+
+/** The kind's label with what its edge recorded, if anything: "配置（椿を右へ）". */
+export function derivationText(kind: string | null | undefined, metadata: unknown, isJapanese: boolean): string {
+	const label = derivationKindLabel(kind, isJapanese);
+	const detail = derivationDetail(kind, metadata, isJapanese);
+	if (!detail) return label;
+	return isJapanese ? `${label}（${detail}）` : `${label} (${detail})`;
 }
 
 /** Which edge a redraw from the describe tab writes.

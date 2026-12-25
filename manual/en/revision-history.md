@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-25 — Moving things in the picture on the Web
+
+Added section 8.7, "Move Things in the Picture", to "Creating Images". It covers how to start, `Choose from a list`, keeping the result, the works where things cannot be moved, and the refinements a kept work can take. The passages on the held description (section 6), the places in `Composition and laws`, and the `Derived by` row in the lineage and the provenance now cover works whose things were moved.
+
 ## 2026-12-24 — Reorganized Web settings
 
 The settings described in "Creating Images" (sections 14, 16 and 18) and the settings table in "Server Configuration" now follow the Web's four groups and fourteen pages. They say where the batch retry count, the source-note choices for images, and `Clipboard` went, and which settings are saved when chosen and which wait for `Save`.

@@ -159,6 +159,17 @@ export const ja: LangPack = {
 	tooltipForkDescription: 'この記述のまま、表示中の作品の子として描き直します。指示書の編集は引き継ぎません。記述は、描き直した作品で書き換えられます。',
 	descriptionLockedMark: '固定（指示書を編集済み）',
 	descriptionLockedShort: '記述固定',
+	descriptionHeldBy: (by) => by === 'moved' ? {
+		mark: '固定（物を動かした作品）',
+		reason: '絵の中の物を動かした作品なので、記述は固定しています。記述から描き直すときは、記述タブの「この記述から描き直す」を使います（動かした位置は引き継ぎません）。',
+		note: '絵の中の物を動かした作品なので、記述は固定しています。描き直すと、動かした位置は引き継ぎません（この作品は残ります）。',
+		fork: 'この記述のまま、表示中の作品の子として描き直します。動かした位置は引き継ぎません。記述は、描き直した作品で書き換えられます。'
+	} : {
+		mark: '記述固定',
+		reason: '指示書を編集したか、絵の中の物を動かした作品なので、記述は固定しています。記述から描き直すときは、記述タブの「この記述から描き直す」を使います（指示書の編集も、動かした位置も引き継ぎません）。',
+		note: '指示書を編集したか、絵の中の物を動かした作品なので、記述は固定しています。描き直すと、指示書の編集も、動かした位置も引き継ぎません（この作品は残ります）。',
+		fork: 'この記述のまま、表示中の作品の子として描き直します。指示書の編集も、動かした位置も引き継ぎません。記述は、描き直した作品で書き換えられます。'
+	},
 	pipelineCancel: 'キャンセル',
 	pipelineWorking: '作品を準備しています…',
 	pipelineRequestFailed: '作品を更新できませんでした。',
@@ -646,6 +657,7 @@ export const ja: LangPack = {
 	compositionInheritedMark: '親の構図',
 	compositionInheritedNote: (kind, at) => `この作品は『${kind}』の子です。下は、親の作品（${at}）の構図と法則です。`,
 	compositionMovedNote: '（配置を変えて移した）',
+	compositionMovedByHand: '手で動かした',
 	compositionFallback: '構図なし',
 	compositionChipVersusTarget: (term, value) => `${term}（対象: ${value}）`,
 	compositionDdlTerm: '指示書',

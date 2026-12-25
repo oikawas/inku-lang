@@ -22,6 +22,7 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .persistence.config import PERSISTENCE_CONFIG, THUMBNAIL_DB_ENV, sqlite_database_path
 from .persistence.engine import THUMBNAIL_SQLITE_PRAGMAS, create_sqlite_engine
+from .persistence.in_batches import delete_in
 
 engine = create_sqlite_engine(
     PERSISTENCE_CONFIG.thumbnail_url,
@@ -159,11 +160,9 @@ def delete_for_history(history_ids: list[str]) -> int:
     if not history_ids:
         return 0
     with SessionLocal() as session:
-        rows = session.query(ThumbRow).filter(ThumbRow.history_id.in_(history_ids)).delete(
-            synchronize_session=False
-        )
+        rows = delete_in(session.query(ThumbRow), ThumbRow.history_id, history_ids)
         session.commit()
-    return int(rows)
+    return rows
 
 
 def counts_by_scale() -> dict[int, int]:

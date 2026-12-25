@@ -12,6 +12,7 @@
 	import { colorLawName, formName, lawName, roleName } from './composition-names';
 	import { compositionShown, quoteInDescription, shownRecordOf, shownThingPlaces } from './record';
 	import { derivationKindLabel } from '$lib/derivation';
+	import { heldWords, type HeldBy } from '$lib/features/history/hand-moves';
 	import { formatHistoryMinute } from '$lib/historyManagerPresentation';
 
 	type Props = {
@@ -22,6 +23,9 @@
 		offersDescriptionActions: boolean;
 		/** Held by its DDL: the actions that read the description again are greyed. */
 		descriptionLocked: boolean;
+		/** Why it is held, and the things moved by hand since the composition shown was made: both from the lineage. */
+		heldBy?: HeldBy;
+		movedByHand?: ReadonlySet<number>;
 		onChangeForm: () => void | Promise<void>;
 		/** Opens "Change the layout", which moves one thing to a place (step 3); it keeps the DDL, so a held work may use it. */
 		onChangeLayout?: () => void | Promise<void>;
@@ -34,7 +38,7 @@
 		onRevealThing?: (thing: number) => void;
 	};
 
-	let { work, description, isJapanese, offersDescriptionActions, descriptionLocked, onChangeForm, onChangeLayout, busy = false,
+	let { work, description, isJapanese, offersDescriptionActions, descriptionLocked, heldBy = 'edited', movedByHand = new Set(), onChangeForm, onChangeLayout, busy = false,
 		activeThing = null, onPointThing = () => {}, onRevealThing = () => {} }: Props = $props();
 
 	const view = $derived(shownRecordOf(work));
@@ -55,7 +59,8 @@
 		? (Array.isArray((colors as { laws?: unknown }).laws) ? ((colors as { laws: unknown[] }).laws.filter((code): code is string => typeof code === 'string')) : [])
 		: []);
 	// A thing "change the layout" moved shows its new place, not the parent's (step 3).
-	const places = $derived(shownThingPlaces(answer, inherited?.moved, isJapanese, t().compositionMovedNote));
+	const places = $derived(shownThingPlaces(answer, inherited?.moved, isJapanese, t().compositionMovedNote,
+		{ things: inherited ? movedByHand : [], note: t().compositionMovedByHand }));
 	const things = $derived((answer?.things ?? []).filter((thing) => Number.isInteger(thing.thing)));
 	const open = $derived(describePanelSettings.compositionOpen);
 </script>
@@ -89,7 +94,7 @@
 					<div class="comp-actions">
 						{#if offersDescriptionActions}
 							<button class="ghost-btn has-icon" type="button" disabled={busy} aria-disabled={descriptionLocked} class:held={descriptionLocked}
-								title={busy ? t().grabBlocksUse : descriptionLocked ? t().descriptionLockedReason : undefined}
+								title={busy ? t().grabBlocksUse : descriptionLocked ? heldWords(t(), heldBy).reason : undefined}
 								onclick={() => { if (!descriptionLocked) void onChangeForm(); }}><InkuIcon name="btn-change-comp" />{t().workActionComposition}</button>
 						{/if}
 						{#if onChangeLayout}

@@ -49,10 +49,12 @@ export function inheritedOf(work: { composition_inherited?: unknown } | null | u
 	return { historyId: fields.history_id, at: typeof fields.at === 'number' ? fields.at : null, via, record, moved };
 }
 
-/** Each thing's place as the work shows it: the record's, with a thing moved since at its new place, marked. */
+/** Each thing's place as the work shows it: the record's, with a thing moved since at its new place, marked.
+ *  One moved by hand is at no place with a name, and is no longer where a law put it. */
 export function shownThingPlaces(answer: CompositionRecord['answer'], moved: Map<number, string> | null | undefined,
-	isJapanese: boolean, movedNote: string): Map<number, string> {
+	isJapanese: boolean, movedNote: string, byHand: { things: Iterable<number>; note: string } = { things: [], note: '' }): Map<number, string> {
 	const places = thingPlaces(answer, isJapanese);
+	for (const thing of byHand.things) places.set(thing, byHand.note);
 	for (const [thing, at] of moved ?? []) places.set(thing, `${placeName(at, isJapanese)}${movedNote}`);
 	return places;
 }

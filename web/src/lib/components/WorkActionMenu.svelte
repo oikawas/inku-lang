@@ -16,11 +16,14 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import type { InkuIconName } from '$lib/icons/inkuIconShapes';
-	import type { LineageNode } from '$lib/features/history/types';
+	import { heldBy, heldWords } from '$lib/features/history/hand-moves';
+	import type { LineageGraph, LineageNode } from '$lib/features/history/types';
 
 	type Props = {
 		placements?: import('$lib/features/ddl-editor/placements.svelte').Placements;
 		node: LineageNode | null;
+		/** The lineage the node was read from: it tells why the description is held. */
+		graph: LineageGraph | null;
 		isJapanese: boolean;
 		variant: 'card' | 'header';
 		open: boolean;
@@ -33,7 +36,7 @@
 		onAction: (action: WorkAction, node: LineageNode) => void | Promise<void>;
 	};
 
-	let { placements, node, isJapanese, variant, open, available = undefined, unavailableReason, grabBlocked = null, onRequestOpen, onOpenChange, onAction }: Props = $props();
+	let { placements, node, graph, isJapanese, variant, open, available = undefined, unavailableReason, grabBlocked = null, onRequestOpen, onOpenChange, onAction }: Props = $props();
 	const ddlToolsVisible = getContext<(() => boolean) | undefined>('ddl-tools-visible');
 	// A decorative icon at the left of each choice, decided by the action and not by
 	// the shown word, so the English screen carries the same glyph (icon design data extra-v2).
@@ -67,6 +70,7 @@
 	// Held by its edited DDL: the actions that read the description again are
 	// shown, not offered, with the reason -- hiding them would read as missing.
 	const descriptionLocked = $derived(!ddlOrigin && node?.history?.description_locked === true);
+	const held = $derived(heldWords(t(), heldBy({ lineage_node_id: node?.id }, graph)));
 	const enabled = $derived(available ?? (!!node?.history?.id && !node?.history?.trashed));
 
 	function toggle(event: MouseEvent): void {
@@ -148,7 +152,7 @@
 			<div class="work-action-title">
 				{t().workActionMenuTitle}
 				{#if ddlOrigin}<span class="work-action-origin">{t().workActionDdlOrigin}</span>{/if}
-				{#if descriptionLocked}<span class="work-action-origin">{t().descriptionLockedMark}</span>{/if}
+				{#if descriptionLocked}<span class="work-action-origin">{held.mark}</span>{/if}
 			</div>
 			{#if placements?.offer && placements.rows.some(placementWord)}
 				<div class="work-action-group" role="group" aria-label={t().placementAll}>
@@ -187,11 +191,11 @@
 			{#if !ddlOrigin}
 				<div class="work-action-group" role="group" aria-label={t().workActionGroupDescription}>
 					<div class="work-action-group-label" aria-hidden="true">{t().workActionGroupDescription}</div>
-					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('description', event)}><InkuIcon name={ACTION_ICON['description']} /><span class="work-action-label">{t().workActionDescription}</span>{@render llmMark()}</button>
-					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('composition-form', event)}><InkuIcon name={ACTION_ICON['composition-form']} /><span class="work-action-label">{t().workActionComposition}</span>{@render llmMark()}</button>
-					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('sketch-grain', event)}><InkuIcon name={ACTION_ICON['sketch-grain']} /><span class="work-action-label">{t().workActionSketchGrain}</span>{@render llmMark()}</button>
-					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('models', event)}><InkuIcon name={ACTION_ICON['models']} /><span class="work-action-label">{t().workActionModels}</span>{@render llmMark()}</button>
-					{#if descriptionLocked}<p class="work-action-held-note">{t().descriptionLockedReason}</p>{/if}
+					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? held.reason : undefined} onclick={(event) => select('description', event)}><InkuIcon name={ACTION_ICON['description']} /><span class="work-action-label">{t().workActionDescription}</span>{@render llmMark()}</button>
+					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? held.reason : undefined} onclick={(event) => select('composition-form', event)}><InkuIcon name={ACTION_ICON['composition-form']} /><span class="work-action-label">{t().workActionComposition}</span>{@render llmMark()}</button>
+					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? held.reason : undefined} onclick={(event) => select('sketch-grain', event)}><InkuIcon name={ACTION_ICON['sketch-grain']} /><span class="work-action-label">{t().workActionSketchGrain}</span>{@render llmMark()}</button>
+					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? held.reason : undefined} onclick={(event) => select('models', event)}><InkuIcon name={ACTION_ICON['models']} /><span class="work-action-label">{t().workActionModels}</span>{@render llmMark()}</button>
+					{#if descriptionLocked}<p class="work-action-held-note">{held.reason}</p>{/if}
 				</div>
 			{/if}
 		</div>

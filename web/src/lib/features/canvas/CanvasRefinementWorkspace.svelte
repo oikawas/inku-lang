@@ -11,6 +11,7 @@
 	import './refinement-workspace.css';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { CompositionSummary } from '$lib/features/composition-record/record';
+	import { heldWords, type HeldBy } from '$lib/features/history/hand-moves';
 	import type { createModelInspection } from '$lib/features/model-inspection/state.svelte';
 	import type {
 		RefinementSession,
@@ -30,6 +31,7 @@
 		refinementSession: RefinementSession;
 		modelInspection: ModelInspection;
 		statusDescriptionLocked: boolean;
+		statusHeldBy: HeldBy;
 		compositionForm: string | null;
 		compositionFormSwitch: boolean;
 		/** The target's composition, beside the options that read the description again (2026-11-13). */
@@ -70,6 +72,7 @@
 		refinementSession,
 		modelInspection,
 		statusDescriptionLocked,
+		statusHeldBy,
 		compositionForm,
 		compositionFormSwitch,
 		targetComposition,
@@ -194,7 +197,7 @@
 	{:else if statusDescriptionLocked}
 		<!-- Comparing models reads the description again, which a work its DDL
 		     holds is not drawn from. -->
-		<p class="refine-held-note">{t().descriptionLockedReason}</p>
+		<p class="refine-held-note">{heldWords(t(), statusHeldBy).reason}</p>
 	{:else if view === 'composition-form'}
 		<RefinementCompositionView {isJapanese} {resultAvailable} {artworkUrl} {canvasAspectWidth} {canvasAspectHeight}
 			{refinementSession} {compositionForm} {compositionFormSwitch} {targetComposition}

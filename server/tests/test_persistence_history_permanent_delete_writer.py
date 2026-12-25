@@ -119,10 +119,9 @@ def test_history_permanent_delete_writer_owns_delete_and_db_delegates(
 
     owner_source = inspect.getsource(owner)
     assert "access._writable_by(actor, HistoryRow.user_id, HistoryRow.id)" in owner_source
-    assert "HistoryRow.id.in_(ids)" in owner_source
+    assert "rows_in(query, HistoryRow.id, dict.fromkeys(ids))" in owner_source
     assert "HistoryRow.trashed == 1" in owner_source
-    assert "LineageEdgeRow.parent_node_id.in_(node_ids)" in owner_source
-    assert "LineageEdgeRow.child_node_id.in_(node_ids)" in owner_source
+    assert "(LineageEdgeRow.parent_node_id, LineageEdgeRow.child_node_id)" in owner_source
     assert "self.delete_acl_for_histories_fn(session, [row.id for row in rows])" in owner_source
     assert "return len(rows)" in owner_source
     assert all(

@@ -118,8 +118,8 @@ export function describeApiErrorDetail(detail: unknown, status: number, strings:
 	}
 	if (structured?.code === 'svg_limit_binding_unavailable') return strings.errorSvgLimitBindingUnavailable;
 	if (typeof structured?.code === 'string' && (structured.code.startsWith('chatgpt_') || structured.code.startsWith('subscription_sharing_') || structured.code.startsWith('chatpass_'))) return strings.chatgptStatus(structured.code);
-	// A redraw from the description of a work its edited DDL holds.
-	if (structured?.code === 'description_locked') return strings.descriptionLockedReason;
+	// A redraw from the description of a work its DDL holds; the answer does not say why.
+	if (structured?.code === 'description_locked') return strings.descriptionHeldBy('either').reason;
 	// A work saved in the words of the retired Saijiki (v1), before its migration.
 	if (structured?.code === 'saijiki_migration_required') return strings.errorSaijikiMigrationRequired;
 	// The render core's reasons for not drawing a Score again; its own words

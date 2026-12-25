@@ -217,7 +217,7 @@ The left panel keeps its input tabs fixed and scrolls description or picture inp
 
 - The left panel of the Description tab is headed "Sketch from life, composition and instructions of the displayed work". Between `Sketch from life (reading)` and the instructions is the section `Composition and laws`. Folded, it still shows the thesis (up to two lines) and the names of the form and the main law. Pressing its heading opens it: the form, the main law, the other laws, the colors and the reason, and the list of things (number, role, what it is, where a law put it, the quoted words). A thing whose quoted words are not in the description carries the mark `From the reading`. `Change the composition form` inside it opens the same refinement. Whether it is open or folded is kept for your next login.
 - While `Composition and laws` is open on a saved work, the things are joined to the drawing, the instructions and the caption. Hovering a thing's row frames that thing on the drawing, gives the lines of its chunk in the instructions a background, and lights the words in the caption that called it. Hovering the drawing or a line of the instructions points at the same thing. Pressing a thing's row sends the instructions to its chunk. A thing with no position (one made of plugin words alone, for example) lights only its lines and caption words. A work fitted into its paper shows no frame on the drawing.
-- A child drawn without reading the description again (one whose touches, ground, catalog, color arrangement or layout changed, a redraw of the same instructions, a fit, and so on) keeps no composition record of its own. Such a child shows the composition and laws of the nearest ancestor that keeps one, marked `Parent's composition`. Opening the section says which kind of child it is and when the parent was made, as in "This work is a "Touches" child. Below are the composition and laws of its parent work (date)." The thesis line carries the same mark. In a child whose layout changed, a moved thing shows the place it is at now, not its parent's, as in "Center (moved by changing the layout)".
+- A child drawn without reading the description again (one whose touches, ground, catalog, color arrangement or layout changed, a redraw of the same instructions, a fit, and so on) keeps no composition record of its own. Such a child shows the composition and laws of the nearest ancestor that keeps one, marked `Parent's composition`. Opening the section says which kind of child it is and when the parent was made, as in "This work is a "Touches" child. Below are the composition and laws of its parent work (date)." The thesis line carries the same mark. In a child whose layout changed, a moved thing shows the place it is at now, not its parent's, as in "Center (moved by changing the layout)". A thing moved by hand (8.7) shows "Moved by hand" in place of a place.
 - A work whose composition and laws could not be decided shows `No composition` and the reason; a work with no composition record (drawn from a picture, drawn without the composition, drawn before 2026-10-26, and so on) shows `No record`.
 - Laws are shown by name everywhere (for example `Golden section`). The code (`B1`) stays only inside the `Details` of Generation Info, in parentheses after the name.
 
@@ -297,13 +297,14 @@ Call a word in braces, such as `{green leaves}`. While editing, the shared core 
 
 ### A work whose DDL was edited holds its description
 
-A work whose instructions (DDL) were edited follows its DDL, not its description. Drawing it again from the description would lose the edits, so **its description is held**.
+A work whose instructions (DDL) were edited follows its DDL, not its description. Drawing it again from the description would lose the edits, so **its description is held**. A work whose things were moved in the picture (8.7) is held in the same way, because the moves would be lost.
 
-- The Describe tab heading shows `Held (instructions edited)` and the description cannot be changed. In place of `Paint`, `Paint again from this description` appears: it uses the description as it stands and paints a child of the displayed work, without carrying the instruction edits over. This work stays as it is, and the description can be changed in the new work. A work without a description says so and points to `New`.
-- In the work's edit menu, `Change the description`, `Redraw with or without sketch from life` and `Change the model` are shown but not offered, with the reason.
+- The Describe tab heading shows `Held (instructions edited)` and the description cannot be changed. In place of `Paint`, `Paint again from this description` appears: it uses the description as it stands and paints a child of the displayed work, without carrying over the instruction edits or the places of moved things. This work stays as it is, and the description can be changed in the new work. A work without a description says so and points to `New`.
+- In the work's edit menu, `Change the description`, `Change the composition and laws`, `Redraw with or without sketch from life` and `Change the model` are shown but not offered, with the reason.
 - A child made by layout or color (or by touch, before it was removed) carries the DDL and is held as well. A child made by reading the description again is not.
 - A work painted from an image (§15) also follows its DDL, not a description, and is held in the same way.
-- The history strip shows a lock mark, and a lineage card shows `Held (instructions edited)`.
+- The history strip shows a lock mark, and a lineage card shows `Held`.
+- In a work whose things were moved, and in a child made from it by changing the color and the like, the Describe tab heading reads `Held (things moved)` and the reason says that things were moved. When it cannot be told which reason applies, it reads `Held`.
 
 ### Check placement phrases
 
@@ -472,6 +473,42 @@ Choose `Change the touches` in the work-editing menu to open a dialog that repla
 Pressing `Make four options` again first saves the options checked at that moment, then draws four new ones. Unchecked options are not saved. If saving fails, no new round starts; the options and unsaved selections remain. Placement, color, and ground stay the same, and no LLM is called. A saved option's instructions name the new touches; a sentence that named none (drawn with the pen) has the new word written before the shape's name.
 
 Choosing, saving, and discarding options work as in 8.2.
+
+### 8.7 Move Things in the Picture
+
+In your own saved work you can move the things in the picture with the mouse or a finger. The original does not change, and no LLM is used.
+
+1. On the Work tab, press `Move a thing` (the button with a hand) at the lower left of the picture. You can also start with `Move a thing` in the work-editing menu (`Refine` on the Work tab, or `…` on each work in the Lineage tab). A band appears under the picture.
+2. Drag a thing in the picture and let go where you want it. Resting the pointer on a thing you can take lights it up. A thing stops at the edge of the paper.
+3. Go on to move other things as well.
+4. Press `Keep this` to save everything you moved as one new work in the same series. Press `Cancel` to return to the saved picture.
+
+When something overlaps the thing, such as its shadow, choose `With overlaps` or `Only this` in the band. It starts with `With overlaps`. The choice applies to the thing you moved last.
+
+`Choose from a list` shows the things and nine places (the four golden section crossings, the four lines of thirds, the center). Choose a thing and press a place to move it there. This needs no touch on the picture, so it works with the keyboard alone.
+
+While the picture is zoomed in, dragging outside the things moves the picture as before. Hold Space to move the picture from on top of a thing. Esc undoes only the move in progress while you are dragging; otherwise it does the same as `Cancel`.
+
+Nothing is saved until you keep it. If you press `Cancel` or go to another work with things moved, a dialog asks first.
+
+One work takes up to 32 moves. Moving the same thing again and again counts as one.
+
+Things cannot be moved in these works:
+
+- A work not saved yet, a work in the trash, and someone else's work. Nothing can be moved while a drawing is in progress either.
+- A work fitted onto a different canvas, and an old work without the conditions it was drawn with. The band says why when you start.
+
+In other works too, backgrounds, things that spread over the whole paper, and things whose instructions give no position in numbers cannot be moved.
+
+A work you keep can be refined further.
+
+| Refinement | In a work you kept |
+|---|---|
+| `Move a thing`, `Change the color catalog`, `Change the color arrangement`, `Change the ground`, `Change the touches` | Available |
+| `Change the placement`, `Instruction editor` | Available. The work is drawn again from its instructions after the moves, so the fine shape of a thing may change |
+| `Change the description`, `Change the composition and laws`, `Redraw with or without sketch from life`, `Change the model` | Not available: drawing again from the description would lose the moves (6) |
+
+The `Derived by` row in the lineage `Details` and in the provenance names the thing and its direction, as in `Placement (camellia: to the right)`. With more than one thing it reads `Placement (camellia and 2 more)`, and for a thing without a name `Placement (to the right)`. Works whose things were moved on an iPhone or Android and then imported read the same.
 
 ## 9. Change the Model
 

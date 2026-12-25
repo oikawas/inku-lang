@@ -165,6 +165,17 @@ export const en: LangPack = {
 	tooltipForkDescription: 'Paints this description as it stands again, as a child of the displayed work. The edits to the instructions are not carried over; the description can be changed in the new work.',
 	descriptionLockedMark: 'Held (instructions edited)',
 	descriptionLockedShort: 'Held',
+	descriptionHeldBy: (by) => by === 'moved' ? {
+		mark: 'Held (things moved)',
+		reason: 'Things in this work’s picture were moved, so its description is held. To paint again from the description, use Paint again from this description on the Describe tab (the moves are not carried over).',
+		note: 'Things in this work’s picture were moved, so its description is held. Painting again does not carry the moves over (this work stays).',
+		fork: 'Paints this description as it stands again, as a child of the displayed work. The moves are not carried over; the description can be changed in the new work.'
+	} : {
+		mark: 'Held',
+		reason: 'This work’s instructions were edited or things in its picture were moved, so its description is held. To paint again from the description, use Paint again from this description on the Describe tab (neither the edits nor the moves are carried over).',
+		note: 'This work’s instructions were edited or things in its picture were moved, so its description is held. Painting again carries over neither the edits nor the moves (this work stays).',
+		fork: 'Paints this description as it stands again, as a child of the displayed work. Neither the edits to the instructions nor the moves are carried over; the description can be changed in the new work.'
+	},
 	pipelineCancel: 'Cancel',
 	pipelineWorking: 'Preparing the work…',
 	pipelineRequestFailed: 'The work could not be updated.',
@@ -652,6 +663,7 @@ export const en: LangPack = {
 	compositionInheritedMark: "Parent's composition",
 	compositionInheritedNote: (kind, at) => `This work is a "${kind}" child. Below are the composition and laws of its parent work (${at}).`,
 	compositionMovedNote: ' (moved by changing the placement)',
+	compositionMovedByHand: 'Moved by hand',
 	compositionFallback: 'No composition',
 	compositionChipVersusTarget: (term, value) => `${term} (target: ${value})`,
 	compositionDdlTerm: 'Instructions',

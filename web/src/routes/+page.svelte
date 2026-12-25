@@ -91,7 +91,8 @@
 	import { bindDescribePanelPersist, describePanelSettings } from '$lib/features/describe-panel/settings.svelte';
 	import CompositionSection from '$lib/features/composition-record/CompositionSection.svelte';
 	import { ThingLinks } from '$lib/features/composition-record/things.svelte';
-	import { shownRecordOf } from '$lib/features/composition-record/record';
+	import { inheritedOf, shownRecordOf } from '$lib/features/composition-record/record';
+	import { asksItsLineage, heldBy, thingsMovedByHand } from '$lib/features/history/hand-moves';
 	import { bindGenerationInfoSettingsPersist } from '$lib/features/canvas/generation-info-settings.svelte';
 	import { bindAutoTitleSettingsPersist } from '$lib/features/work-title/auto-title-settings.svelte';
 	import { bindCaptionSettingsPersist, captionSettings } from '$lib/features/canvas/caption-settings.svelte';
@@ -2247,8 +2248,21 @@ const canEditCurrentDdl = $derived(canWriteUnownedDdl || (!!currentLineageNodeId
 		ddlRangePreview = null;
 	});
 
+// Why the shown work's description is held, and which of its things were moved
+// by hand, can be further up its lineage than its own edge.
+const shownHeldBy = $derived(work.displayedHistoryItem?.description_locked ? heldBy(work.displayedHistoryItem, lineageState.graph) : 'edited');
+const shownMovedByHand = $derived.by(() => {
+	const ancestor = inheritedOf(work.displayedHistoryItem)?.historyId;
+	return ancestor ? thingsMovedByHand(work.displayedHistoryItem, lineageState.graph, ancestor) : new Set<number>();
+});
+
 $effect(() => {
 	if (outputTab === 'lineage' && currentLineageNodeId) void lineageState.load(currentLineageNodeId);
+});
+$effect(() => {
+	work.result; // Opening the same work again drops the lineage read for it.
+	const nodeId = currentLineageNodeId;
+	if (nodeId && asksItsLineage(work.displayedHistoryItem) && !lineageState.graph?.nodes.some((node) => node.id === nodeId)) void lineageState.load(nodeId);
 });
 
 	function resetTargetScopedState(options: { preserveVariationCandidates?: boolean; preserveLineageBrowsing?: boolean } = {}): void {
@@ -3303,6 +3317,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						{batchRunning}
 						singleRunning={work.singleRunning}
 						descriptionLocked={work.descriptionLocked}
+						heldBy={shownHeldBy}
 						hideRunStatus={work.reloading}
 						singleDdlReady={work.ddl !== null}
 						batchActiveLine={batch.activeLine}
@@ -3459,6 +3474,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 							isJapanese={getLang() === 'ja'}
 							offersDescriptionActions={work.displayedHistoryItem?.display_label !== 'DDL'}
 							descriptionLocked={!!work.displayedHistoryItem?.description_locked}
+							heldBy={shownHeldBy}
+							movedByHand={shownMovedByHand}
 							onChangeForm={() => canvasPanelHandle?.runCurrentWorkAction('composition-form')}
 								onChangeLayout={() => canvasPanelHandle?.runCurrentWorkAction('layout')}
 							activeThing={thingLinks.active}
@@ -3722,6 +3739,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				onCloseRefinement={refreshLineageAfterRefine}
 				statusDdlOrigin={work.statusDdlOrigin}
 				statusDescriptionLocked={work.descriptionLocked}
+				statusHeldBy={shownHeldBy}
 				statusTenkei={statusHistoryItem?.tenkei ?? null}
 				{developerMode}
 				refineWildValue={effectiveRefineWild}

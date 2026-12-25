@@ -46,7 +46,7 @@ A reed sets no color, so its lines are black or white, whichever is farther from
 - Three words are gone: `{rings}`, `{silver grass plume}` and `{silver grass field}`. A sentence that calls one of them is not drawn. Use `{ripples}` for rings, `{silver grass}` for a mass and `{reeds}` for stems placed one by one.
 - `{silver grass}` has changed from an object, a clump you place, to a scene, a mass along the bottom of the canvas. `Line up 3 {silver grass} at the bottom.` now draws a mass with three front plumes.
 
-Saved works do not change. Drawing a saved work's DDL again still uses the definitions saved with it. Drawing again from its description uses the new ones.
+Saved works do not change. Drawing a saved work's DDL again still uses the definitions saved with it. For that reason, water surface, mist and reeds are not drawn when you add them to the DDL of a work saved with the earlier version. Use them in a new work. Drawing again from the description uses the new definitions.
 
 ## DDL export examples
 
@@ -57,4 +57,4 @@ Every `*.ddl.json` is `inku.ddl-export.v2` (with `"saijiki": "inku.saijiki.v5"`)
 
 <img src="water.svg" width="420" alt="A pale indigo sea up to the horizon, with ripples spreading on the water, on a washi ground">
 
-The words refer to the empty space, the gradation and the varied brushwork of Japanese painting. Pale faces are in silverpoint, which leaves no outline, and lines in a fine gouache brush that tapers, so the words do not push forward when laid over other things. The river leaves the paper between its banks as water, the sky follows the gradation of woodblock prints, and the silver grass follows the windswept masses of Rinpa autumn-grass paintings. They use the core's `emit`, `repeat`, `vary`, `transform`, and meaning words rather than new primitives or executable code. The zip supplies each preview PNG. The Web package check draws both Japanese and English examples as well as validating definitions.
+The words refer to the empty space, the gradation and the varied brushwork of Japanese painting. Pale faces are in silverpoint, which leaves no outline, and most near lines in a fine gouache brush that tapers, so the words do not push forward when laid over other things. The river leaves the paper between its banks as water, the sky follows the gradation of woodblock prints, and the silver grass follows the windswept masses of Rinpa autumn-grass paintings. They use the core's `emit`, `repeat`, `vary`, `transform`, and meaning words rather than new primitives or executable code. The zip supplies each preview PNG. The Web package check draws both Japanese and English examples as well as validating definitions.

@@ -69,6 +69,13 @@ private enum WorkDialog: Identifiable {
     case export(ExportSession), edit(WorkEditSession), refinement(RefinementSession), replay(ReplaySession)
     case ddl(DdlEditingSession), newDDL(NewDdlSession), comparison(ComparisonSession), tool(RefinementSession), colophon(RefinementSession), information(RefinementSession), drawingLogs
     case scoreVariant(SavedScoreVariantSession), compositionForm(RefinementSession)
+    /// An export under way, or a colophon being written, still holds the app open.
+    var appMayEnd: Bool {
+        switch self {
+        case .export, .colophon: false
+        default: true
+        }
+    }
     var id: String {
         switch self {
         case .export(let session): session.id.uuidString
@@ -231,6 +238,7 @@ public struct ContentView: View {
                 #endif
                 // A sheet's own dialogs: the window's cannot present over it.
                 .inkuFileDialogs()
+                .inkuAppMayEnd(model, when: item.appMayEnd)
         }
         #if !os(macOS)
         .alert(model.display.localized("処理できませんでした"), isPresented: Binding(get: { model.errorText != nil }, set: { if !$0 { model.errorText = nil } })) {

@@ -409,6 +409,7 @@ public final class AutomationModel {
 
     public func connect(app: AppModel) async {
         app.writingSources[.batch] = { [weak self] in self?.batchWriting }
+        app.ending.demoRunning = { [weak self] in self.map { $0.running && $0.mode == "demo" } ?? false }
         app.writingSources[.folder] = { [weak self] in self?.imageFolderBatch.writing }
         guard store == nil, let directory = app.localDataDirectory() else { return }
         let preferencesURL = directory.appendingPathComponent("demo-settings.json")

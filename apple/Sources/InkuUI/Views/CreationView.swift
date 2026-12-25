@@ -370,7 +370,7 @@ struct CreationView: View {
                 ui.leftPanelCollapsed = false
                 ui.libraryOpen = false; ui.settingsOpen = false; ui.workspaceTab = "artwork"
             })
-                .environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.ddlEditor)
+                .environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.ddlEditor).inkuAppMayEnd(model)
         }
         .onChange(of: newDDL?.id) { _, id in model.newInstructionsOpen = id != nil }
         .onChange(of: automation.workspaceInputMode) { previous, mode in

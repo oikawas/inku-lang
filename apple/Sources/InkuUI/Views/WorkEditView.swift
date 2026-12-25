@@ -53,6 +53,7 @@ public struct WorkEditView: View {
                 .environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.modelSelection)
         }
         .inkuConfirmation(confirmer, display: model.display)
+        .inkuWindowWriting(model) { [editor] in editor.writing.holdsUnsavedWriting ? .description : nil }
         .interactiveDismissDisabled(editor.running || model.isBusy || asksBeforeClosing)
         .onDisappear { Task { await editor.stop(app: model) } }
     }

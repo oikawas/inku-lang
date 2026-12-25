@@ -84,6 +84,7 @@ struct DdlAuthoringEditorSheet: View {
             }
         }
         .interactiveDismissDisabled(model.isBusy || asksBeforeClosing)
+        .inkuWindowWriting(model) { [session] in session.window.question(session.draft) == .none ? nil : .instructions }
     }
 
     private var asksBeforeClosing: Bool { !model.usesDrawDefaults && session.window.question(session.draft) != .none }
@@ -195,6 +196,8 @@ struct NewDdlAuthoringSheet: View {
             }
         }
         .interactiveDismissDisabled(model.isBusy || importing || asksBeforeClosing)
+        .inkuWindowWriting(model) { [window] in window.question(window.text) == .none ? nil : .instructions }
+        .onChange(of: draft, initial: true) { _, text in window.text = text }
         .fileImporter(isPresented: $showImport,
             allowedContentTypes: [.json, .plainText, UTType(filenameExtension: "ddl") ?? .text], allowsMultipleSelection: false) { result in
                 switch result {

@@ -76,12 +76,15 @@ import Observation
     private var fromDraft: Bool
     private var kept: String?
     private(set) var refused = false
+    /// The text in the window now, where only its view holds it.
+    var text: String
 
     init(_ store: DdlDraftStore?, _ target: DdlDraftStore.Target?, initial: String, loads: Bool = true) {
         self.store = store; self.target = store == nil ? nil : target
         looked = loads
         let draft = loads ? target.flatMap { store?.read($0) } : nil
-        (opened, fromDraft) = DdlDraftStore.opening(initial, draft: draft)
+        let opening = DdlDraftStore.opening(initial, draft: draft)
+        opened = opening.text; fromDraft = opening.fromDraft; text = opening.text
     }
 
     var openedFromDraft: Bool { fromDraft }
@@ -124,7 +127,7 @@ extension AppModel {
 
     /// Works that are gone leave no draft; after a restore the database says which are left.
     func forgetDraftsOfMissingWorks() async {
-        guard let database = try? await auxiliaryDatabase() else { return }
+        guard let database = try? auxiliaryDatabase() else { return }
         for id in ddlDrafts.works {
             do { if try await database.work(id: id) == nil { ddlDrafts.clear(.work(id)) } }
             catch { NSLog("Could not look for a draft's work: %@", error.localizedDescription) }

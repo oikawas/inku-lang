@@ -720,6 +720,42 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(rows.count, 2)
     }
 
+    // Failure: a child of a batch's work says it is that batch's line, or loses the name on its card.
+    func testOnlyAReplayStaysInTheBatchOfItsParent() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-host-batch-child-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let host = PipelineHost(database: db, transport: ImmediateProvider(), credentials: EmptyCredentials())
+        for label in ["#8", nil] {
+            var request = try fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5."))
+            request.provenance = GenerationProvenance(ddlVersion: "16", ddlEngineVersion: "57", build: "42", uiLanguage: "ja",
+                                                      batchRunID: "fixture-batch", batchLineNumber: 8, displayLabel: label)
+            let generated = try await host.generate(request)
+            let id = try XCTUnwrap(generated.savedWorkID)
+            let draft = try await host.grabDraft(workID: id)
+            let unit = try await host.grabUnits(draft, at: nil, reach: nil).units[0]
+            let shifted = try await host.shifted(draft, lines: unit.alone.lines, to: .by(dx: 0.1, dy: 0))
+            let moved = try await host.previewGrab(shifted.draft)
+            let recolored = try await host.previewSavedScoreReplay(host.makeSavedScoreReplayPlan(workID: id, derivationKind: "color_arrangement_change"))
+            var children: [(work: SavedWork, inBatch: Bool)] = []
+            for candidate in [moved, recolored] { children.append((try await host.saveCandidate(executionID: candidate.executionID), false)) }
+            children.append((try await host.replay(workID: id), true))
+            for child in children {
+                let provenance = try await host.savedWorkPresentation(workID: child.work.id).provenance
+                XCTAssertEqual(provenance?.batchRunID, child.inBatch ? "fixture-batch" : nil)
+                XCTAssertEqual(provenance?.batchLineNumber, child.inBatch ? 8 : nil)
+                XCTAssertEqual(provenance?.build, "42"); XCTAssertEqual(provenance?.uiLanguage, "ja")
+                let executionID = try XCTUnwrap(child.work.id.split(separator: "_").first.map(String.init))
+                let locations = [(workID: child.work.id, executionID: executionID, effectID: "save-render:0")]
+                let labels = try await db.savedDisplayLabels(locations: locations), lines = try await db.savedBatchLineNumbers(locations: locations)
+                XCTAssertEqual(labels, [child.work.id: "#8"])
+                XCTAssertEqual(lines, child.inBatch ? [child.work.id: 8] : [:])
+            }
+            let parent = try await host.savedWorkPresentation(workID: id).provenance
+            XCTAssertEqual(parent?.batchRunID, "fixture-batch"); XCTAssertEqual(parent?.batchLineNumber, 8); XCTAssertEqual(parent?.displayLabel, label)
+        }
+    }
+
     // Failure: a replay child keeps its parent's device and build (the copied row) instead of this drawing's
     // (2026-12-07). The saved provenance is left as the parent's; only the columns are the child's.
     func testDrawnWorkAndReplayChildRecordThisDeviceAndBuild() async throws {

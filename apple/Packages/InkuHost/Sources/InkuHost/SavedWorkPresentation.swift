@@ -85,6 +85,19 @@ enum SavedPresentation {
         return record
     }
 
+    /// A child's record without the batch run and line its parent was drawn in. A parent that names its card by the line
+    /// alone ("#8", `savedDisplayLabels`) leaves the child that name.
+    static func leavingBatch(_ record: ExactJSON) -> ExactJSON {
+        guard var provenance = record["provenance"].object else { return record }
+        if (provenance["displayLabel"]?.string ?? "").isEmpty, let line = provenance["batchLineNumber"]?.number.flatMap(Int.init), line > 0 {
+            provenance["displayLabel"] = .string("#\(line)")
+        }
+        provenance["batchRunID"] = nil; provenance["batchLineNumber"] = nil
+        var record = record
+        record["provenance"] = .object(provenance)
+        return record
+    }
+
     /// Server keeps the core's render warnings with the work only when this render raised any.
     static func withRenderWarnings(_ diagnostics: ExactJSON, _ metadata: ExactJSON) -> ExactJSON {
         guard var fields = diagnostics.object else { return diagnostics }

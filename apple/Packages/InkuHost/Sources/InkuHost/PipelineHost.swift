@@ -689,6 +689,8 @@ public actor PipelineHost {
         }
         var host = context["host"]
         host["presentation"] = try SavedPresentation.replay(context: context, rendered: rendered)
+        // Only the same picture drawn again is still the batch's line; the name on its card stays with every child.
+        if plan.derivationKind != "replay" { host["presentation"] = SavedPresentation.leavingBatch(host["presentation"]) }
         changes["host"] = host
         let nextContext = try SavedPerformance.coreContext(.object(["action": .string("derive"),
             "parent": .string(context.text), "changes": changes]))

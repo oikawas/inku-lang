@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- On Android, iPhone, iPad and Mac, permanently deleting an original work no longer changes whether the works that remain can be drawn again from their descriptions. A work defined by its instructions or its picture is locked against that. Until now, mainly works imported from a Server work pack could lose the lock or gain it. One exception on iPhone, iPad and Mac: an older work without the conditions it was drawn with is treated as locked, because the app cannot tell. Deleting its original settles it to the Server's answer, which can unlock it. Also, Android now locks a work whose things were moved by hand even when the conditions it was drawn with are not saved, as on the Web.
+- On Android, iPhone, iPad and Mac, permanently deleting an original work no longer changes whether the works that remain can be drawn again from their descriptions. A work defined by its instructions or its picture is locked against that. Until now, mainly works imported from a Server work pack could lose the lock or gain it. One exception on iPhone, iPad and Mac: an older work without the conditions it was drawn with, and a work made from it by changing colors, touches and the like, are treated as locked, because the app cannot tell. Deleting a work above one of them settles it to the Server's answer, which can unlock it. Also, Android now locks a work whose things were moved by hand even when the conditions it was drawn with are not saved, as on the Web.
 
 - On Android, deleting a work permanently now erases its description, its instructions and the records of drawing it at once, even when works refined from it remain. Until now they stayed in the phone's database as long as those works did. What earlier deletions left behind is erased the next time the app opens. While a work that uses the same instructions remains, such as one with only its colors changed, they stay as that work's. The works that remain do not change.
 
@@ -16,7 +16,9 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On Android, the English names of two kinds of refinement now match the Web: Placement (was Layout) and Color catalog (was Color).
 
-- Fixed on iPhone, iPad and Mac: when one drawing made both an unfinished picture and the finished one, deleting them permanently one at a time could leave the records of drawing them. Deleting a work whose unreadable instructions were still being completed (the completion failed, was declined, waits for approval, was stopped, or the app ended during it) no longer leaves its records and instructions either.
+- Fixed on iPhone, iPad and Mac: when one drawing made both an unfinished picture and the finished one, deleting them permanently one at a time could leave the records of drawing them. Deleting a work whose unreadable instructions were still being completed (the completion failed, was declined, waits for approval, was stopped, or the app ended during it) no longer leaves its records and instructions either. What earlier deletions left goes the next time the app opens. Records of saved works that could not be drawn again because the picture was too large also leave the drawing log then. Drawings not saved yet and instructions still being written stay.
+
+- Fixed on iPhone, iPad and Mac: a picture offered on the way and saved later could lose the conditions it was drawn with. Works saved that way before can be read again the next time the app opens.
 
 - On Android, iPhone, iPad and Mac, a work saved by moving things in its picture now keeps the record of what was moved where after the original work is permanently deleted.
 

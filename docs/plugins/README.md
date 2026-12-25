@@ -15,7 +15,7 @@ These three installable examples follow the [authoring guide](../../PLUGIN.md) f
 | `Water.Stream` | 水流 | stream | scene | 横へ流れる水の筋。ゆるいS字で画面を横切り、数は筋の本数。 | Strands of water flowing across. They cross the picture in a gentle S; the count is the strands. |
 | `Water.Ripples` | 波紋 | ripples | scene | 斜めから見た、水に広がる輪。数は輪の数。 | Rings spreading on water, seen at a low angle. The count is the rings. |
 | `Sky.Clouds` | 雲 | clouds, cloud | scene | 空に浮かぶ白い雲のかたまり。数は雲の数。 | White masses of cloud. The count is the clouds. |
-| `Sky.Haze` | 霞、霧、靄 | mist, fog | scene | 横にたなびく薄い霞・霧・靄。ほかの物より後に置くと、手前にかかってよく見える。数は帯の数。 | Thin horizontal bands of mist, fog or haze. Best placed after other shapes; the count is the bands. |
+| `Sky.Haze` | 霞、霧、靄 | mist, fog | scene | ほかの物を描いた後に置く、横にたなびく薄い霞・霧・靄の帯。先に置くと、後の物に隠れる。数は帯の数。 | Thin bands of mist, fog or haze, placed after all the other shapes. The count is the bands. |
 | `Sky.Heavens` | 大空、青空、夜空 | sky, skies, heavens | scene | 上の端から下へ薄れる藍の空で、昼にも夜にも使える。数は摺り重ねる回数で、増やすと濃くなる。 | An indigo sky fading down from the top edge, for day or night. A higher count makes it deeper. |
 | `Sky.Rain` | 雨 | rain | scene | 斜めに降る細い雨。数は中くらいの雨脚の本数で、風の向きは種で替わる。 | Fine rain falling at a slant. The count is the mid-length streaks; the seed picks the slant. |
 | `Sky.Snow` | 雪 | snow | scene | 空から降る雪の粒（積もった雪ではない）。画面全体に淡い灰を敷く。数は小さい粒の数。 | Falling snowflakes, not snow on the ground. A pale gray covers the picture; the count is flakes. |

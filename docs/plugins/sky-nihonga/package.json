@@ -1305,8 +1305,8 @@
           }
         ]
       },
-      "note_ja": "横にたなびく薄い霞・霧・靄。ほかの物より後に置くと、手前にかかってよく見える。数は帯の数。",
-      "note_en": "Thin horizontal bands of mist, fog or haze. Best placed after other shapes; the count is the bands.",
+      "note_ja": "ほかの物を描いた後に置く、横にたなびく薄い霞・霧・靄の帯。先に置くと、後の物に隠れる。数は帯の数。",
+      "note_en": "Thin bands of mist, fog or haze, placed after all the other shapes. The count is the bands.",
       "example_ja": "背景を青で埋める。\n｛霞｝。",
       "example_en": "Fill the background with blue.\n{mist}.",
       "preview": "previews/haze.png"

@@ -208,9 +208,7 @@ public struct SaijikiView: View {
                 }
                 Spacer(minLength: 0)
                 if let onClose {
-                    Button(action: onClose) { InkuIcon(name: .btnClose).frame(minWidth: 24, minHeight: 24).inkuPhoneTarget() }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                        .accessibilityLabel(model.display.localized("閉じる"))
+                    InkuCloseButton(label: model.display.localized("閉じる"), action: onClose)
                 }
             }.padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 12)
             Divider()

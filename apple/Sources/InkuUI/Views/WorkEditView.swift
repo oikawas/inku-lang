@@ -25,8 +25,8 @@ public struct WorkEditView: View {
                 Text(model.display.localized(editor.mode == .description ? "記述を変える" : "写生なし／ありで描き直す"))
                     .inkuFont(16, weight: .semibold)
                     Spacer()
-                    Button(action: requestClose) { InkuIcon(name: .btnClose).inkuPhoneTarget() }
-                        .accessibilityLabel(model.display.localized("閉じる")).disabled(editor.running || model.isBusy)
+                    InkuCloseButton(label: model.display.localized("閉じる"), action: requestClose)
+                        .disabled(editor.running || model.isBusy)
                 }
                 Text(model.display.localized(editor.mode == .description
                     ? "変更した記述から、選択した作品の子を描画します。"

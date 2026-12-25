@@ -24,15 +24,14 @@ public struct AuxiliaryView: View {
                     Text(model.display.localized("系譜の奥書")).inkuFont(16, weight: .semibold)
                     Spacer()
                     // Web LineagePanel.svelte:998: the icon alone; the word moves to the VoiceOver name and the bubble.
-                    Button {
+                    InkuCloseButton(label: model.display.localized("閉じる")) {
                         Task {
                             await auxiliary.stop(app: model)
                             guard !model.isBusy else { return }
                             dismiss()
                         }
-                    } label: { InkuIcon(name: .btnClose) }
+                    }
                     .disabled(auxiliary.stopping || auxiliary.selectingSource || (model.isBusy && !auxiliary.running))
-                    .accessibilityLabel(model.display.localized("閉じる"))
                     .inkuTooltip(model.display.tooltip("閉じる"))
                 }
                 if let work = auxiliary.sourceWork ?? work {

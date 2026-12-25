@@ -51,11 +51,7 @@ struct BatchModelPickerView: View {
             HStack {
                 Text(model.display.localized(title)).inkuFont(14, weight: .semibold)
                 Spacer()
-                Button { dismiss() } label: {
-                    InkuIcon(name: .btnClose)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.display.localized("閉じる"))
+                InkuCloseButton(label: model.display.localized("閉じる")) { dismiss() }
                 .environment(\.isEnabled, true)
                 .disabled(committing)
             }.padding(16)

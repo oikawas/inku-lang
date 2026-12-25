@@ -377,11 +377,9 @@ extension DisplayPreferences {
             }
             .toggleStyle(.switch).controlSize(.mini)
             .accessibilityLabel(model.display.webCopy("settingsDetailLabel", "表示モード"))
-            Button(action: onClose) { InkuIcon(name: .btnClose).frame(minWidth: 32, minHeight: 32).contentShape(Rectangle()) }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
+            InkuCloseButton(label: model.display.localized("閉じる"), action: onClose)
                 .focusable().focused($closeFocused)
                 .keyboardShortcut(.cancelAction)
-                .accessibilityLabel(model.display.localized("閉じる"))
         }
         .padding(.horizontal, 22).padding(.vertical, 10)
         .overlay(alignment: .bottom) { Rectangle().fill(InkuColor.border).frame(height: 1) }

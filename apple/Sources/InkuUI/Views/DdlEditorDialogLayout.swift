@@ -34,9 +34,7 @@ struct DdlEditorDialogLayout<Footer: View>: View {
                     Text(subtitle).inkuFont(12).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Button(action: onClose) { InkuIcon(name: .btnClose).frame(minWidth: 26, minHeight: 26).inkuPhoneTarget() }
-                    .buttonStyle(InkuGhostButtonStyle())
-                    .accessibilityLabel(model.display.localized("閉じる")).disabled(disabled)
+                InkuCloseButton(label: model.display.localized("閉じる"), action: onClose).disabled(disabled)
             }.padding(.horizontal, 18).padding(.vertical, 14)
             Divider()
             GeometryReader { geometry in

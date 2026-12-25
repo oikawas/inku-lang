@@ -65,10 +65,8 @@ struct CreationWorkInfoView: View {
                 if loading { ProgressView().controlSize(.small) }
                 // Web CanvasGenerationInfo.svelte:348: the icon alone; the word moves to the VoiceOver name (the bubble
                 // already says it).
-                Button(action: close) { InkuIcon(name: .btnClose).inkuPhoneTarget() }
+                InkuCloseButton(label: model.display.localized("閉じる"), action: close)
                     .keyboardShortcut(.cancelAction)
-                    .buttonStyle(InkuGhostButtonStyle())
-                    .accessibilityLabel(model.display.localized("閉じる"))
                     .inkuTooltip(model.display.tooltip("閉じる"))
             }
             if let work {

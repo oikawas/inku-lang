@@ -30,9 +30,7 @@ struct ColorCatalogView: View {
             HStack {
                 Text(model.display.localized("色カタログ")).inkuFont(14, weight: .semibold)
                 Spacer()
-                Button { dismiss() } label: { InkuIcon(name: .btnClose).inkuPhoneTarget() }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(model.display.localized("閉じる"))
+                InkuCloseButton(label: model.display.localized("閉じる")) { dismiss() }
                     .inkuTooltip(model.display.tooltip("閉じる"))
             }
             .padding(.horizontal, 18).padding(.vertical, 14).background(.bar)

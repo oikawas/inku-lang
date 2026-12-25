@@ -746,9 +746,8 @@ mod tests {
             call(json!({"action":"check_start","document":document.to_string(),"taken_names":{}}));
         assert_eq!(start["outcome"], "ok", "{start}");
         let expected = [
-            ("｛すすき｝を置く。", "Place {silver grass}."),
-            ("｛尾花｝を置く。", "Place {silver grass plume}."),
-            ("｛すすき原｝。", "{silver grass field}."),
+            ("｛すすき｝。", "{silver grass}."),
+            ("｛葦｝を置く。", "Place {reeds}."),
         ];
         for (i, (ja, en)) in expected.iter().enumerate() {
             assert_eq!(start["draw"][i * 2]["ddl"], *ja);

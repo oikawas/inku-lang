@@ -341,7 +341,7 @@ Use `workpack plan` to inspect a pack before importing it. Packs are limited to 
 Each drawing prints one line: the word, seed, outcome (`ok`, `diagnostics`, `failed`), the number of figure instructions (and those inside objects), and the diagnostic reasons. The exit code is 1 when any drawing could not be made.
 
     uv run inku-cli plugin preview docs/plugins/akikusa-nihonga.zip --lang en --before Washi.
-    uv run inku-cli plugin preview my-word.json --ddl 'Place a large {stone} at the right edge.' --seed 1 --seed 2 --png
+    uv run inku-cli plugin preview my-word.json --ddl 'Place a side length 0.3 {stone} at "right edge" (horizontal 2/3 to 1, vertical 1/3 to 2/3).' --seed 1 --seed 2 --png
 
 ## Colophon
 

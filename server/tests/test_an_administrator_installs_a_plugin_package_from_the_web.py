@@ -95,8 +95,8 @@ def test_the_guide_file_passes_as_it_is(admin, guide):
 
 
 @pytest.mark.parametrize("guide, language, example", [
-    ("PLUGIN.ja.md", "ja", "画面の横0.5、縦0.5の位置に、｛星｝を3個置く。"),
-    ("PLUGIN.md", "en", "Place 3 {stars} at horizontal 0.5, vertical 0.5."),
+    ("PLUGIN.ja.md", "ja", "画面の横0.1〜0.9、縦0.2〜0.4の範囲に、｛星｝を3個並べる。"),
+    ("PLUGIN.md", "en", "Line up 3 {stars} in the range horizontal 0.1 to 0.9, vertical 0.2 to 0.4."),
 ])
 def test_the_guide_object_example_compiles_without_diagnostics(admin, guide, language, example):
     text = (ROOT / guide).read_text(encoding="utf-8")

@@ -342,7 +342,7 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 描画ごとに、語、種、結果（`ok`・`diagnostics`・`failed`）、図形の指示の数（物の中身の数も）、診断の理由を一行ずつ出します。描けなかった描画があれば終了コード 1 です。
 
     uv run inku-cli plugin preview docs/plugins/akikusa-nihonga.zip --before 和紙。
-    uv run inku-cli plugin preview my-word.json --ddl '右端に大きな｛石｝を置く。' --seed 1 --seed 2 --png
+    uv run inku-cli plugin preview my-word.json --ddl '「右端」（横2/3〜1、縦1/3〜2/3）に、一辺0.3の｛石｝を置く。' --seed 1 --seed 2 --png
 
 ## 奥書
 

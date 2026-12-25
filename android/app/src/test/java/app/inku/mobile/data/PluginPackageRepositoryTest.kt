@@ -53,8 +53,8 @@ class PluginPackageRepositoryTest {
         assertEquals(listOf("Broken.one", "Other.name", "Sky.nihonga"), listed.map { it.id })
         val sky = listed.single { it.id == "Sky.nihonga" }
         assertTrue(!sky.rejected)
-        assertEquals(4, sky.words.size)
-        assertEquals("1.1.0", sky.version)
+        assertEquals(5, sky.words.size)
+        assertEquals("2.0.0", sky.version)
         val broken = listed.single { it.id == "Broken.one" }
         assertTrue(broken.rejected)
         assertTrue(broken.problems.isNotEmpty())
@@ -118,7 +118,7 @@ class PluginPackageRepositoryTest {
         val onRequest = builder.workPluginContextRequest("new", "en", on)
         val sent = onRequest.getJSONArray("packages").getJSONObject(0)
         assertEquals("Sky.nihonga", sent.getString("id"))
-        assertEquals(4, sent.getJSONArray("words").length())
+        assertEquals(5, sent.getJSONArray("words").length())
         val firstWord = installed.single { it.id == "Sky.nihonga" }.words.first()
         assertEquals(firstWord.getString("note_en").ifEmpty { firstWord.getString("note_ja") },
             sent.getJSONArray("words").getJSONObject(0).getString("summary"))
@@ -169,8 +169,8 @@ class PluginPackageRepositoryTest {
         assertTrue(checked.problems.toString() + checked.words.map { it.optJSONArray("problems") }, checked.ok)
         assertEquals("Sky.nihonga", checked.id)
         assertFalse(checked.exists)
-        assertEquals(4, checked.words.size)
-        assertEquals(4, checked.previewKeys.size)
+        assertEquals(5, checked.words.size)
+        assertEquals(5, checked.previewKeys.size)
         assertTrue(checked.previewKeys.all { Regex("^[0-9a-f]{16}$").matches(it) })
         assertTrue(checked.preview(0)!!.isNotEmpty())
 

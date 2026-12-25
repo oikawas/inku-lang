@@ -117,9 +117,9 @@ inku began as a generator of abstract pictures (getting it to interpret a senten
 - **Composition** — the LLM can also choose a composition from general principles of painting, design, and music, decide the position and size of the motifs, and then write the DDL
 - **Starting from an image** — a model with Vision looks at a photo or a picture and writes DDL. It is an easy way to see what DDL can express. The result remains as editable DDL
 
-<table><tr><td><img src="docs/plugins/water.svg" width="420" alt="A plugin sample drawing water lines, ripples, and water rings in ultramarine and pale ink on a washi ground"></td></tr></table>
+<table><tr><td><img src="docs/plugins/water.svg" width="420" alt="A plugin sample drawing a pale indigo sea up to the horizon, with ripples spreading on the water, on a washi ground"></td></tr></table>
 
-This is the output of the plugin sample "water" (after the flowing-water motif of the Rinpa school and the ripples of Japanese painting). → [Plugin examples](docs/plugins/README.md)
+This is the output of the plugin sample "water" (after the sea and the ripples of Japanese painting, drawn from `{sea}.` and `3 {ripples}.`). → [Plugin examples](docs/plugins/README.md)
 
 Words of judgment or feeling, such as "beautifully" or "sadly", are not in the vocabulary. DDL can say only what can be checked by looking: shape, tool, position, motion, and relation. This is a design decision, to keep the LLM's nondeterminism out of DDL. What to express is up to the writer.
 

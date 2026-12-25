@@ -15,7 +15,7 @@ from inku_server.persistence.schema import (
     HistoryRow, LineageEdgeRow, LineageNodeRow, PipelineHistoryLinkRow, VariationAuthorityActionRow, VariationAuthorityRow,
 )
 from inku_server.persistence.variation_authority import AUTHORITY_PROTOCOL, VariationAuthorityStore, _core_value_digest
-from inku_server.pipeline_candidate import CandidateExecution, PipelineBinding
+from inku_server.pipeline_candidate import CandidateExecution, CandidateHostError, PipelineBinding
 from inku_server.pipeline_defaults import default_manifest
 from inku_server.pipeline_product import ProductPipelineEffects
 from inku_server.saved_work import saved_work
@@ -278,6 +278,10 @@ def test_what_cannot_be_moved_is_refused_with_its_reason(world):
         assert world.save(work, [right], who=who).status_code == 404
     assert world.client.get(f"/api/history/{work['id']}/svg",
                             headers={"Authorization": f"Bearer {world.tokens['admin']}"}).status_code == 200
+    # The lineage marks it as the listing does, and says nothing else new.
+    seen = {who: world.client.get(f"/api/lineage/{work['lineage_node_id']}", headers={
+        "Authorization": f"Bearer {world.tokens[who]}"}).json()["nodes"][0]["history"] for who in ("owner", "admin")}
+    assert "shared" not in seen["owner"] and seen["admin"] == {**seen["owner"], "shared": True}
 
     # A move that is none, one of a line the instructions do not have, and moves that come back.
     refused(world.grab(work, {"moves": [right, {"lines": lines, "dx": 0, "dy": 0}]}), "unchanged", 1)
@@ -380,6 +384,15 @@ def test_a_save_whose_work_is_in_the_trash_or_deleted_says_so(world, monkeypatch
         drawn = draw(*args)
         assert db.delete_items(owner, [work["id"]]) == 1
         return drawn
+
+    # A fault of the server is not a refusal of the work.
+    def broken(*_args):
+        raise CandidateHostError("invalid_render_boundary")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "replay_for", broken)
+        for answer in (world.grab(work, {"draw": "whole"}), world.save(work, moves)):
+            assert (answer.status_code, answer.json()["detail"]["code"]) == (500, "invalid_render_boundary")
 
     monkeypatch.setattr(service, "replay_for", deleted_meanwhile)
     assert world.save(work, moves).status_code == 404

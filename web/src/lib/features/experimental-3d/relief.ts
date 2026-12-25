@@ -286,8 +286,10 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				// Expand the space between pivots across the room. A brush
 				// mark retains its aspect even when the window is very wide.
 				const roomW=sw+(vw-sw)*open, roomH=sh+(vh-sh)*open;
+				let accent=0;
 				for(const m of layers){
 					m.energy=m.index<0?0:open*data[9+m.index];
+					if(m.alpha>0) accent=Math.max(accent,m.energy);
 					m.amount=m.index<0?0:open*data[9+sources.length+m.index];
 					m.end=m.stroke && (m.amount>0 || dialogue?.[7]) ? m.stroke(1-.86*m.amount):null;
 					const x=(m.x-.5)*roomW, y=(m.y-.5)*roomH;
@@ -326,7 +328,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					link.progress=u;
 					if(Math.hypot(dx,dy)>.04 && link.path.every((v,i)=>Math.abs(v)<.5*(i%2?vh:vw))) link.power=strength;
 				}
-				sky?.draw(background,time,width,height,light[0],link,reply,wakes);
+				sky?.draw(background,time,width,height,light[0],link,reply,wakes,sa,se,accent);
 				gl.useProgram(program);
 				for(const m of layers){
 					if(m.alpha<=0) continue;

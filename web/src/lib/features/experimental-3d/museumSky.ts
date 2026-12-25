@@ -40,7 +40,8 @@ void main(){
 
 const fragment = `#version 300 es
 precision highp float;
-uniform vec2 resolution;
+uniform vec2 resolution, parallax;
+uniform float accent;
 uniform float phase, tone;
 uniform float season,progress,progress2;
 uniform vec4 path,beam,path2,beam2,wakes[4];
@@ -131,16 +132,78 @@ vec3 leaves(vec2 p,float t){
 	return mix(moss,lime,.18+.42*shade+.25*spots)+
 		vec3(.32,.31,.14)*shafts*shafts*(.75+p.y)+vec3(.25,.22,.05)*smoothstep(.63,.82,shade);
 }
+// A second plane moves past the distant sky. All animation clocks are
+// integral turns, so neither a seek nor a loop needs accumulated state.
+vec3 foreground(vec3 c,vec2 p,float t,float border){
+	vec2 q=p+parallax;
+	float light=.55+.38*border+.32*accent;
+	if(style==1){
+		// Narrow moving caustics at the intersections of two wave trains.
+		vec2 uv=q*vec2(9.,19.);
+		uv+=vec2(sin(uv.y*.7+t)+.6*cos(uv.x+2.*t),cos(uv.x*.8-t)+.7*sin(uv.y-2.*t));
+		float net=abs(sin(uv.x*1.6+t)+cos(uv.y*1.3-t)+.35*sin(uv.x+uv.y+2.*t));
+		float caustic=1.-smoothstep(.01,.15+fwidth(net),net);
+		float shoal=smoothstep(.1,.86,noise(q*3.+vec2(cos(t),sin(t))*.42));
+		c+=light*shoal*(vec3(.09,.29,.31)*caustic+vec3(.02,.065,.08)*exp(-net*3.));
+	}else if(style==2){
+		// Silhouettes separated by layers of drifting valley fog.
+		for(int i=0;i<3;i++){
+			float z=float(i);
+			float x=p.x+parallax.x*(.3+.46*z);
+			float ridge=.19-.17*z+.11*sin(4.*x+2.4*z)+.07*cos(9.*x+z)
+				+.16*(noise(vec2(7.*x,17.*z))-.5)+.035*noise(vec2(33.*x,z));
+			float d=ridge-q.y;
+			float bank=smoothstep(-.012,.012,d)*exp(-max(d,0.)*5.);
+			vec3 peak=mix(vec3(.035,.09,.19),vec3(.22,.39,.55),tone);
+			c=mix(c,peak,bank*(.27+.12*z)*light);
+			c+=vec3(.15,.12,.08)*exp(-abs(d+.023)*26.)*(.5+.5*sin(t+6.*x+z));
+		}
+	}else if(style==3){
+		float g=cloud(q*4.+vec2(.14*sin(t),.09*cos(t)));
+		float arc=q.y+.57*q.x-.19+.24*(g-.5);
+		float dust=exp(-abs(arc)*7.)*smoothstep(.24,.76,g);
+		c+=light*dust*mix(vec3(.1,.36,.52),vec3(.62,.22,.33),g);
+		c+=vec3(.58,.75,1.)*stars(q+7.,t,56.)*dust;
+		vec2 cell=floor(q*5.), f=fract(q*5.)-.5;
+		float h=hash(cell+9.);
+		f-=.46*(vec2(h,hash(cell-3.))-.5);
+		float sparkle=exp(-length(f)*14.)*(.34+exp(-min(abs(f.x),abs(f.y))*140.));
+		c+=vec3(.94,.86,.67)*step(.62,h)*sparkle*light*(.7+.3*cos(4.*t+31.*h));
+	}else if(style==4){
+		float u=q.x+.24*q.y+.14*sin(3.*q.y+t)+.06*sin(5.*q.x-2.*t);
+		float seam=17.*u+1.7*sin(6.*u+t)+.6*cos(4.*q.y-t);
+		float yarn=cos(19.*seam+sin(q.y*12.+t));
+		float sheen=pow(max(0.,sin(seam+.47)),12.);
+		float glint=.5+.5*cos(13.*u+8.*q.y-3.*t);
+		c+=vec3(.52,.33,.12)*light*sheen*glint*(.65+.35*yarn);
+		c*=1.-.25*pow(max(0.,-sin(seam)),3.);
+	}else{
+		vec2 flow=vec2(.18*sin(t),.18*cos(t));
+		vec2 grid=q*vec2(5.,6.)+flow;
+		vec2 cell=floor(grid), f=fract(grid)-.5;
+		float h=hash(cell);
+		float angle=h*11.+.6*sin(2.*t+h*17.);
+		vec2 v=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*f;
+		float blade=abs(v.y+.05*sin(v.x*7.))+.82*v.x*v.x;
+		float leaf=1.-smoothstep(.075,.093,blade);
+		float vein=exp(-abs(v.y+.05*sin(v.x*7.))*155.);
+		c=mix(c,mix(vec3(.05,.23,.12),vec3(.83,.86,.28),h)+.14*vein,
+			leaf*light*(.13+.46*border)*smoothstep(.24,.6,h));
+		c+=vec3(.3,.24,.08)*light*exp(-24.*dot(f,f))*smoothstep(.62,.96,hash(cell+4.));
+	}
+	return c;
+}
 vec3 threadLight(vec3 c,vec2 p,vec4 path,vec4 beam,vec2 arc,float progress);
 void main(){
 	vec2 p=(gl_FragCoord.xy-.5*resolution)/min(resolution.x,resolution.y);
 	float t=phase*tau;
 	vec3 c;
-	if(style==1) c=water(p,t);
-	else if(style==2) c=mist(p,t);
-	else if(style==3) c=night(p,t);
-	else if(style==4) c=silk(p,t);
-	else if(style==5) c=leaves(p,t);
+	vec2 farPlane=p+parallax*.22;
+	if(style==1) c=water(farPlane,t);
+	else if(style==2) c=mist(farPlane,t);
+	else if(style==3) c=night(farPlane,t);
+	else if(style==4) c=silk(farPlane,t);
+	else if(style==5) c=leaves(farPlane,t);
 	else c=ground;
 	vec2 edge=gl_FragCoord.xy/resolution-.5;
 	if(style!=6){
@@ -165,7 +228,12 @@ void main(){
 		float ray=pow(max(0.,cos(11.*(p.x-.35*p.y)+sin(hour)*2.+.4*sin(t))),8.);
 		vec3 amber=style==3?vec3(.08,.02,.12):style==5?vec3(.14,.10,.01):vec3(.17,.06,.01);
 		c=c*mix(vec3(1.),vec3(.96,.86,.8),sun)+amber*sun*(.32+ray*(.58+p.y*.2));
-		c*=1.-.52*dot(edge,edge);
+		float border=smoothstep(.12,.59,length(edge));
+		c=foreground(c,p,t,border);
+		c*=1.-.58*dot(edge,edge);
+		// Roll off bright highlights instead of clipping them to white.
+		vec3 excess=max(c-.82,vec3(0.));
+		c=min(c,vec3(.82))+.18*excess/(.18+excess);
 	}
 	c=threadLight(c,p,path,beam,arc,progress);
 	color=vec4(threadLight(c,p,path2,beam2,arc2,progress2),1.);
@@ -213,14 +281,17 @@ export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
 	const resolution=loc('resolution'), phase=loc('phase'), style=loc('style'), light=loc('tone');
 	const tone=skyTone(ground);
 	const season=loc('season'),path=loc('path'),beam=loc('beam'),progress=loc('progress'),plain=loc('ground');
-	const arc=loc('arc');
+	const arc=loc('arc'), parallax=loc('parallax'), accent=loc('accent');
 	const path2=loc('path2'),beam2=loc('beam2'),arc2=loc('arc2'),progress2=loc('progress2'),rings=loc('wakes[0]');
 	return {
-		draw(choice:Sky,time:number,width:number,height:number,cycle:number,link:Link,reply:Link,wakes:Float32Array){
+		draw(choice:Sky,time:number,width:number,height:number,cycle:number,link:Link,reply:Link,wakes:Float32Array,
+			yawSine:number,pitchSine:number,energy:number){
 			if(choice==='plain' && !link.power && !reply.power) return;
 			gl.useProgram(program);
 			gl.uniform3fv(plain,ground);
 			gl.uniform1f(season,cycle);
+			gl.uniform2f(parallax,.085*yawSine,.09*pitchSine);
+			gl.uniform1f(accent,Math.min(1,energy));
 			gl.uniform4fv(path,link.path);
 			gl.uniform2f(arc,link.bend,Number(link.reunion));
 			gl.uniform4f(beam,...link.color,link.power);

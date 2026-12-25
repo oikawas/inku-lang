@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Five Web exhibition backdrops gain depth and light that responds to sound. Percussion has a deeper resonance.
+
 - Works with hundreds of small filled shapes appear sooner on Android and the Mac. The mask that gives a fill its texture now covers the area around each shape instead of nine canvases. Saved works and exported PNGs do not change.
 
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).

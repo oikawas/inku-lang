@@ -26,10 +26,17 @@ test('what the other screens have words for is said with them, and the rest with
 	assert.equal(said(503, { code: 'db_writes_locked', message: 'INTERNAL WORDS' }), ja.errorDbWriteLocked);
 	assert.equal(said(422, { code: 'generated_svg_too_large', limit_mib: 32 }), ja.errorGeneratedSvgTooLarge(32));
 	assert.equal(said(503, { code: 'svg_limit_binding_unavailable' }), ja.errorSvgLimitBindingUnavailable);
-	for (const [status, detail] of [[500, 'Internal Server Error'], [500, undefined], [422, { code: 'some_core_name', message: 'INTERNAL WORDS' }], [0, null]] as const) {
-		assert.equal(said(status, detail), ja.grabNotice('failed'));
-		assert.equal(said(status, detail, en), en.grabNotice('failed'));
+	// The Server's own failure is an answer; only silence, or a gateway's word for it, is none.
+	for (const [kind, status, detail] of [
+		['wentWrong', 500, 'Internal Server Error'], ['wentWrong', 500, undefined], ['wentWrong', 500, { code: 'invalid_render_boundary', message: 'INTERNAL WORDS' }],
+		['wentWrong', 422, { code: 'some_core_name', message: 'INTERNAL WORDS' }], ['wentWrong', 413, 'too large'], ['failed', 0, null], ['failed', 502, undefined], ['failed', 504, 'gateway'],
+	] as const) {
+		assert.equal(said(status, detail), ja.grabNotice(kind), String(status));
+		assert.equal(said(status, detail, en), en.grabNotice(kind), String(status));
 	}
+	const keeping = (status: number, detail: unknown) => grabNoticeText(noticeOf(status, detail, true), ja);
+	assert.equal(keeping(422, refused('saved_trashed')), ja.grabNotice('keptInTrash'));
+	for (const detail of ['lineage parent not found', 'history item not found']) assert.equal(keeping(404, detail), '元の作品が見つかりません。');
 });
 
 test('the words the phones have too are theirs, letter for letter', () => {

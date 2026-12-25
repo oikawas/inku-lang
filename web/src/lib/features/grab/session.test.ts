@@ -8,7 +8,7 @@ const identity = <T>(value: T): T => value;
 
 const { GrabSession } = await import('./session.svelte.ts');
 
-const piece = (lines: number[], range = 0.5): GrabPiece => ({ lines, instructions: lines.map((line) => line - 1), box: [0.2, 0.2, 0.4, 0.4], dx: [-range, range], dy: [-range, range] });
+const piece = (lines: number[], range = 0.5): GrabPiece => ({ lines, instructions: lines.map((line) => line - 1), box: [0.282, 0.282, 0.482, 0.482], dx: [-range, range], dy: [-range, range] });
 const unit = (id: number, over: number[] = []): GrabUnit => ({ id, title: `物${id}`, thing: id, text: '', alone: piece([id]), together: piece([id, ...over]), reason: null });
 const MOON = unit(1), BOAT = unit(2, [3]), SEA: GrabUnit = { ...unit(9), alone: null, together: null, reason: 'too_large' };
 
@@ -23,6 +23,7 @@ function open(options: { units?: GrabUnit[] } = {}) {
 	let keys = 0;
 	const session = new GrabSession({
 		apiFetch: createApiFetch({ sleep: async () => {}, fetch: (path, init) => new Promise((resolve, reject) => {
+			if (path.endsWith('/save')) init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
 			sent.push({
 				path, body: JSON.parse(String(init?.body)), key: new Headers(init?.headers).get('Idempotency-Key'), signal: init?.signal ?? null,
 				answer: (body, status = 200) => resolve(new Response(JSON.stringify(body), { status })),
@@ -47,7 +48,7 @@ function open(options: { units?: GrabUnit[] } = {}) {
 	const enter = async () => { void session.begin('work'); await settled(); await reply(); };
 	let nothing: boolean[] = [];
 	const press = async (id: number | null, at = { x: 0.3, y: 0.3 }) => {
-		assert.ok(session.down(at, 0.02, (down) => nothing.push(down)));
+		assert.ok(session.down(at, 0.02, (down) => { nothing.push(down); return false; }));
 		await settled();
 		await reply({ picked: id });
 	};
@@ -74,7 +75,7 @@ test('a thing is pointed at, taken, moved and let go, and each picture is let go
 	assert.deepEqual(it.last().body, { moves: [], reach: 0.02, point: [0.3, 0.3] });
 	await it.reply({ picked: 1 });
 	assert.equal(it.session.pointed?.id, 1);
-	it.session.down({ x: 0.3, y: 0.3 }, 0.02, () => {});
+	it.session.down({ x: 0.3, y: 0.3 }, 0.02, () => false);
 	await settled();
 	assert.deepEqual(it.last().body, { moves: [], draw: { layers: [0] } }, 'what is here was known already');
 	it.session.drag({ dx: 0.1, dy: 0 });
@@ -89,7 +90,7 @@ test('a thing is pointed at, taken, moved and let go, and each picture is let go
 	await settled();
 	assert.deepEqual(it.last().body, { moves: [{ lines: [1], dx: 0.2, dy: 0.5 }], draw: 'whole' });
 	assert.ok(it.session.layers, 'the three stay where they are until the one is ready');
-	assert.equal(it.session.down({ x: 0, y: 0 }, 0.02, () => {}), false, 'the next waits for it');
+	assert.equal(it.session.down({ x: 0, y: 0 }, 0.02, () => false), false, 'the next waits for it');
 	await it.reply();
 	assert.equal(it.session.layers, null);
 	assert.ok(it.session.whole);
@@ -161,7 +162,7 @@ test('with or without what lies over it: the same way, with the other lines of t
 test('a press without a move changes nothing, however early the pointer is let go', async () => {
 	const it = open();
 	await it.enter();
-	it.session.down({ x: 0.3, y: 0.3 }, 0.02, () => {});
+	it.session.down({ x: 0.3, y: 0.3 }, 0.02, () => false);
 	it.session.lift();
 	await settled();
 	const asked = it.sent.length;
@@ -173,7 +174,7 @@ test('a press without a move changes nothing, however early the pointer is let g
 test('let go before the thing is known, or before the three are here, the move still counts', async () => {
 	const it = open();
 	await it.enter();
-	it.session.down({ x: 0.3, y: 0.3 }, 0.02, () => {});
+	it.session.down({ x: 0.3, y: 0.3 }, 0.02, () => false);
 	it.session.drag({ dx: 0.1, dy: 0.1 });
 	it.session.lift();
 	await settled();
@@ -232,7 +233,7 @@ test('nothing to hold here: said, or the picture is moved instead', async () => 
 	await it.enter();
 	await it.press(null);
 	await it.press(9);
-	it.session.down({ x: 0.9, y: 0.9 }, 0.02, (down) => it.nothing.push(down));
+	it.session.down({ x: 0.9, y: 0.9 }, 0.02, (down) => { it.nothing.push(down); return true; });
 	it.session.lift();
 	await settled();
 	await it.reply();
@@ -315,7 +316,7 @@ test('a work nothing can be moved in says so in the band', async () => {
 		await settled();
 		await it.refuse(reason);
 		assert.deepEqual([it.session.phase, it.session.notice?.kind], ['on', kind]);
-		assert.equal(it.session.down({ x: 0.5, y: 0.5 }, 0.02, () => {}), false);
+		assert.equal(it.session.down({ x: 0.5, y: 0.5 }, 0.02, () => false), false);
 	}
 	const it = open({ units: [SEA] });
 	await it.enter();
@@ -434,7 +435,7 @@ test('one question at a time about what is under the pointer, and only the last 
 	assert.deepEqual(asked(), [0.1, 0.3]);
 	assert.equal(it.session.pointed, null, 'the pointer is no longer where the moon is');
 	// A press waits in the same place, and takes the last hover's with it.
-	it.session.down({ x: 0.7, y: 0.5 }, 0.02, () => {});
+	it.session.down({ x: 0.7, y: 0.5 }, 0.02, () => false);
 	await settled();
 	assert.deepEqual(asked(), [0.1, 0.3]);
 	await it.reply({ picked: 2 });
@@ -466,4 +467,173 @@ test('one work takes so many moves: the next thing is not taken, and the same on
 	assert.equal(it.session.moves.length, 32);
 	assert.deepEqual(it.session.moves.at(-1), { lines: [31], dx: 0.2, dy: 0 });
 	assert.ok(it.session.canKeep);
+});
+
+const LINE = (at: Partial<GrabPiece>): GrabUnit => { const only = { ...piece([1]), ...at }; return { ...MOON, alone: only, together: only }; };
+
+test('the words about a step go: in a while, with another thing, with the list; those about the picture stay', async () => {
+	const it = open();
+	await it.enter();
+	const refused = async () => { it.session.place(MOON, 'center'); await settled(); await it.refuse('undrawable'); assert.equal(it.session.notice?.kind, 'cannotPlace'); };
+	await refused();
+	await it.run(7000);
+	assert.equal(it.session.notice, null);
+	await refused();
+	it.session.choose(BOAT);
+	assert.equal(it.session.notice, null);
+	await refused();
+	it.session.showList(true, MOON);
+	assert.equal(it.session.notice, null);
+	await refused();
+	const over = async (id: number, x: number) => { it.session.hover({ x, y: 0.3 }, 0.02); await it.run(120); await it.reply({ picked: id }); };
+	await over(1, 0.3);
+	assert.equal(it.session.notice?.kind, 'cannotPlace', 'the pointer is over the refused thing itself');
+	await over(2, 0.4);
+	assert.equal(it.session.notice, null);
+	await it.press(null, { x: 0.9, y: 0.9 });
+	assert.equal(it.session.notice?.kind, 'nothingHere');
+	await over(1, 0.3);
+	assert.equal(it.session.notice, null);
+	const none = open({ units: [SEA] });
+	await none.enter();
+	none.session.choose(null);
+	none.session.hover({ x: 0.5, y: 0.5 }, 0.02);
+	assert.deepEqual([none.session.notice?.kind, none.timers.some((timer) => timer.ms === 7000)], ['nothingToMove', false]);
+});
+
+test('a place it cannot go toward is told apart from the one it is at, before asking and after', async () => {
+	// Up and down only as far as nothing at all.
+	const wide = LINE({ box: [0.1, 0.7, 0.5, 0.9], dx: [-0.1, 0.5], dy: [0, 0] });
+	const it = open({ units: [wide] });
+	await it.enter();
+	assert.deepEqual((['third_top', 'third_left', 'center'] as const).map((at) => it.session.reach(wide, at)), ['stuck', 'ok', 'short']);
+	const asked = it.sent.length;
+	it.session.place(wide, 'third_top');
+	assert.deepEqual([it.sent.length, it.session.notice], [asked, { kind: 'cannotPlace' }]);
+	// The Server says it does not move at all: that is not being there.
+	it.session.place(wide, 'center');
+	await settled();
+	await it.refuse('unchanged');
+	assert.deepEqual(it.session.notice, { kind: 'cannotPlace' });
+	// Stopped short, it has moved, but not to the place.
+	it.session.place(wide, 'center');
+	await settled();
+	await it.reply({ moves: [{ lines: [1], dx: 0.2, dy: 0 }] });
+	assert.deepEqual([it.session.result?.unit.id, it.session.result?.place], [1, null]);
+	assert.equal(it.session.reach(wide, 'center'), 'stuck', 'it is as near as it gets');
+	const there = LINE({ box: [0.4, 0.4, 0.6, 0.6] });
+	const at = open({ units: [there] });
+	await at.enter();
+	at.session.place(there, 'center');
+	await settled();
+	await at.refuse('unchanged');
+	assert.deepEqual(at.session.notice, { kind: 'alreadyThere' });
+});
+
+test('a move that takes its time is called drawing, a quick one is not', async () => {
+	const it = open();
+	await it.enter();
+	it.session.place(MOON, 'center');
+	assert.equal(it.session.slow, false);
+	await it.run(300);
+	assert.equal(it.session.slow, true);
+	await it.reply();
+	assert.equal(it.session.slow, false);
+	it.session.place(BOAT, 'center');
+	await settled();
+	await it.reply();
+	assert.deepEqual([it.session.slow, it.timers], [false, []]);
+});
+
+test('a first move still being drawn is unsaved like the drawn ones, and waits over a sign-in too', async () => {
+	const it = open();
+	await it.enter();
+	it.session.place(MOON, 'center');
+	assert.ok(it.session.writing.text);
+	assert.deepEqual(it.session.toKeep(), { workId: 'work', moves: [{ lines: [1], at: 'center', about: [1] }] });
+	await settled();
+	await it.refuse('undrawable');
+	assert.deepEqual([it.session.writing.text, it.session.toKeep()], [null, null]);
+	it.session.down({ x: 0.1, y: 0.1 }, 0.02, () => false);
+	it.session.drag({ dx: 0.1, dy: 0 });
+	it.session.lift();
+	assert.ok(it.session.writing.text, 'let go before the thing is known');
+	it.session.end();
+	assert.equal(it.session.writing.text, null);
+});
+
+test('entering again after a sign-in: what may pass keeps the moves and is tried again; what will not lets them go', async () => {
+	const moves = [{ lines: [1], dx: 0.1, dy: 0 }];
+	const it = open();
+	void it.session.begin('work', moves);
+	await settled();
+	it.last().fail();
+	await settled();
+	assert.deepEqual([it.session.phase, it.session.stalled, it.session.notice?.kind, it.session.canKeep], ['on', true, 'failed', false]);
+	assert.ok(it.session.writing.text);
+	assert.deepEqual(it.session.toKeep(), { workId: 'work', moves });
+	assert.ok(!it.timers.some((timer) => timer.ms === 7000), 'said until it is tried again');
+	void it.session.again();
+	await settled();
+	assert.deepEqual(it.last().body, { moves, draw: 'whole' });
+	await it.reply();
+	assert.deepEqual([it.session.stalled, it.session.notice, it.session.canKeep, it.session.moves], [false, null, true, moves]);
+	it.session.end();
+	void it.session.begin('work', moves);
+	await settled();
+	await it.refuse('trashed');
+	assert.deepEqual([it.session.stalled, it.session.toKeep()], [false, null]);
+});
+
+test('a save that says nothing is given back to the author, under the same key', async () => {
+	const it = open();
+	await it.enter();
+	await it.move(1, 0.1, 0);
+	const keep = it.session.keep();
+	await settled();
+	await it.run(30_000);
+	await it.run(500);
+	assert.equal(it.last().key, 'key-1');
+	await it.run(30_000);
+	await keep;
+	const saves = it.sent.filter((entry) => entry.path.endsWith('/save'));
+	assert.deepEqual([saves.length, saves.every((entry) => entry.signal?.aborted)], [2, true]);
+	assert.deepEqual([it.session.phase, it.session.notice?.kind, it.session.canKeep], ['on', 'failed', true]);
+	const again = it.session.keep();
+	await settled();
+	assert.equal(it.last().key, 'key-1');
+	it.last().answer({ id: 'child' });
+	await again;
+	assert.equal(it.session.phase, 'saved');
+	assert.ok(!it.timers.some((timer) => timer.ms === 30_000));
+});
+
+test('the work kept before is in the trash: said, and the next press keeps another', async () => {
+	const it = open();
+	await it.enter();
+	await it.move(1, 0.1, 0);
+	let keep = it.session.keep();
+	await settled();
+	await it.refuse('saved_trashed');
+	await keep;
+	assert.deepEqual([it.session.notice?.kind, it.last().key], ['keptInTrash', 'key-1']);
+	keep = it.session.keep();
+	await settled();
+	assert.equal(it.last().key, 'key-2');
+	it.last().answer({ detail: 'lineage parent not found' }, 404);
+	await keep;
+	assert.equal(it.session.notice?.kind, 'gone');
+	assert.ok(it.session.canKeep);
+});
+
+test('the glow does not stay behind where the pointer was', async () => {
+	const it = open();
+	await it.enter();
+	const over = async (x: number) => { it.session.hover({ x, y: 0.4 }, 0.02); await it.run(120); };
+	await over(0.4);
+	await it.reply({ picked: 1 });
+	it.session.hover({ x: 0.45, y: 0.4 }, 0.02);
+	assert.equal(it.session.pointed?.id, 1, 'still within the thing');
+	it.session.hover({ x: 0.6, y: 0.4 }, 0.02);
+	assert.equal(it.session.pointed, null, 'gone before the next answer');
 });

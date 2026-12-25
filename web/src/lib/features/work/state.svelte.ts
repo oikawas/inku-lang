@@ -3,7 +3,7 @@ import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 import { hasDdlBody } from '$lib/ddl-source';
 import { randomId } from '$lib/randomId';
 import type { Confirmation } from '$lib/confirmation';
-import { leaveWritingMessage, unfinishedWriting, writingLostByNew, writingLostByRun, type StartedRun, type WritingBox, type WritingField } from '$lib/features/work/unfinished-writing';
+import { leaveQuestion, leaveWritingMessage, lossByGoingOn, unfinishedWriting, writingLostByNew, writingLostByRun, type StartedRun, type WritingBox, type WritingField } from '$lib/features/work/unfinished-writing';
 import { limitNotesToShow } from '$lib/limitNotes';
 import { t, getLang } from '$lib/i18n/index.svelte';
 import { describeDrawingApiErrorDetail } from '$lib/apiError';
@@ -275,8 +275,8 @@ export function createWorkState(deps: WorkStateDeps) {
 	/** Runs `run` once the author let go of the unsaved writing it would replace. */
 	function afterLeavingWriting(lost: readonly WritingField[], run: () => void, also: readonly string[] = []): void {
 		if (lost.length === 0) { run(); return; }
-		deps.requestConfirmation({ heading: t().leaveWritingNewHeading, message: [leaveWritingMessage(lost, t()), ...also].join('\n'),
-			runLabel: t().leaveWritingNewRun, cancelLabel: t().leaveWritingStay, destructive: true, run });
+		const question = leaveQuestion(lost, 'new', t());
+		deps.requestConfirmation({ ...question, message: [question.message, ...also].join('\n'), destructive: true, run });
 	}
 
 	/** The same for a run the author starts. */
@@ -637,7 +637,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		deps.requestConfirmation({
 			heading: t().imageUploadNoticeHeading,
 			// One question for one press: the writing that would go is named here too.
-			message: [t().imageUploadNoticeMessage, ...(lost.length ? [leaveWritingMessage(lost, t()), t().leaveWritingGoes] : [])].join('\n'),
+			message: [t().imageUploadNoticeMessage, ...lossByGoingOn(lost, t())].join('\n'),
 			runLabel: t().imageUploadNoticeContinue,
 			run: () => { notice.acknowledge(); run(); },
 		});
@@ -1634,7 +1634,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			deps.requestConfirmation({
 				heading: t().canvasFitHeading,
 				message: [t().canvasFitMessage(canvasRatioLabel(basis), `${option.label} ${option.ratio}`),
-					...(lost.length ? [leaveWritingMessage(lost, t()), t().leaveWritingGoes] : [])].join('\n'),
+					...lossByGoingOn(lost, t())].join('\n'),
 				runLabel: t().canvasFitRun,
 				run: () => resolve('fit'),
 				secondaryLabel: t().canvasFitStretch,

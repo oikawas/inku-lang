@@ -661,9 +661,12 @@ export interface LangPack {
 	grabCancel: string;
 	grabKeep: string;
 	grabKeeping: string;
+	grabDrawing: string;
+	grabAgain: string;
+	grabTabMark: string;
 	grabHint: string;
 	grabChooseFromList: string;
-	grabNotice: (kind: 'nothingHere' | 'nothingToMove' | 'fitted' | 'unrecorded' | 'cannotPlace' | 'alreadyThere' | 'full' | 'busy' | 'failed') => string;
+	grabNotice: (kind: 'nothingHere' | 'nothingToMove' | 'fitted' | 'unrecorded' | 'cannotPlace' | 'alreadyThere' | 'full' | 'busy' | 'failed' | 'wentWrong' | 'keptInTrash' | 'gone') => string;
 	grabMoved: (name: string) => string;
 	grabMovedTo: (name: string, place: string) => string;
 	grabBlockedUnsaved: string;
@@ -671,10 +674,15 @@ export interface LangPack {
 	grabBlockedTrashed: string;
 	grabBlockedShared: string;
 	grabBlocksRefine: string;
+	grabBlocksUse: string;
 	grabLeaveHeading: string;
 	grabLeaveRun: string;
 	grabLeaveStay: string;
 	grabLeaveMessage: string;
+	grabLeaveGoes: string;
+	grabLeaveOpenHeading: string;
+	grabLeaveNewHeading: string;
+	grabLeaveSignOutHeading: string;
 	recomposeByPrinciple: string;
 	recomposeByChance: string;
 	recomposeReason: (reason?: string | null) => string;
@@ -1772,6 +1780,7 @@ export interface LangPack {
 	leaveWritingCloseRun: string;
 	leaveWritingKeepDraft: string;
 	leaveWritingStay: string;
+	leaveWritingStayHere: string;
 	leaveWritingInstructions: string;
 	leaveWritingMessage: (names: string[]) => string;
 	leaveWritingReplaceHeading: string;

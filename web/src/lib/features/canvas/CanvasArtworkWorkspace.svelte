@@ -153,6 +153,8 @@
 	// The motif is authored in one square and placed with one uniform scale. This
 	// keeps circles and angles intact on every canvas proportion.
 	const placeholderTransform = $derived(placeholderMotifTransform(placeholderWidth, placeholderHeight));
+	/** Said by a button that is off only while things are moved. */
+	const blockedByGrab = $derived(grab?.open ? t().grabBlocksUse : null);
 	const shareTarget = $derived(shareTargetOf(statusHistoryItem));
 	const activeZoom = $derived(zoomControls ?? viewport);
 	const fittingCaption = $derived(instructionCaptionVisible && canShowInstructionCaption && viewport.zoom === 1);
@@ -287,7 +289,7 @@
 							<InkuIcon name={instructionCaptionVisible && instructionCaptionVertical ? 'btn-caption-vertical' : 'btn-caption-horizontal'} />
 						</button>
 					</Tooltip>
-					<Tooltip placement="top-right" text={statusHistoryItem?.starred ? t().starOn : t().starOff}>
+					<Tooltip placement="top-right" text={blockedByGrab ?? (statusHistoryItem?.starred ? t().starOn : t().starOff)}>
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-star-btn"
@@ -301,7 +303,7 @@
 							}}
 						><InkuIcon name={statusHistoryItem?.starred ? 'btn-star-filled' : 'btn-star'} /></button>
 					</Tooltip>
-					<Tooltip placement="top-right" text={statusHistoryItem?.for_revision ? t().forRevisionOn : t().forRevisionOff}>
+					<Tooltip placement="top-right" text={blockedByGrab ?? (statusHistoryItem?.for_revision ? t().forRevisionOn : t().forRevisionOff)}>
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-revision-btn"
@@ -316,7 +318,7 @@
 						><InkuIcon name={statusHistoryItem?.for_revision ? 'btn-flag-filled' : 'btn-flag'} /></button>
 					</Tooltip>
 					{#if !singleUserMode && shareTarget.supported && onToggleForShare}
-						<Tooltip placement="top-right" text={shareTarget.marked ? t().shareTargetOn : t().shareTargetOff}>
+						<Tooltip placement="top-right" text={blockedByGrab ?? (shareTarget.marked ? t().shareTargetOn : t().shareTargetOff)}>
 							<button
 								type="button"
 								class="canvas-icon-btn canvas-share-btn"
@@ -339,7 +341,7 @@
 						</Tooltip>
 					{/if}
 					{#if placements && placements.rows.some(p => placementWord(p) || p.overlay?.shape === 'turn')}
-						<Tooltip placement="top-right" text={placements.show ? t().placementHide : t().placementShow}>
+						<Tooltip placement="top-right" text={blockedByGrab ?? (placements.show ? t().placementHide : t().placementShow)}>
 							<button type="button" class="canvas-icon-btn canvas-placement-btn" class:active={placements.show}
 								disabled={!!grab?.open} aria-pressed={placements.show} aria-label={placements.show ? t().placementHide : t().placementShow}
 								onclick={(event) => { event.stopPropagation(); if (placements) placements.show = !placements.show; }}>
@@ -375,7 +377,7 @@
 							>#</button>
 						</Tooltip>
 					{/if}
-					<Tooltip placement="top-left" text={t().historyReplayTitle}>
+					<Tooltip placement="top-left" text={blockedByGrab ?? t().historyReplayTitle}>
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-replay-btn"
@@ -427,7 +429,7 @@
 						{#if exportCardOnly}
 							<!-- A simple UI keeps one way out, the share card (ruled
 							     2026-08-16): the button calls it, and opens no menu. -->
-							<Tooltip placement="top-left" text={t().historyCardExport}>
+							<Tooltip placement="top-left" text={blockedByGrab ?? t().historyCardExport}>
 								<button
 									type="button"
 									class="canvas-icon-btn canvas-export-btn"
@@ -446,7 +448,7 @@
 							<SavedWorkExportMenu {...savedWorkExport} variant="canvas" />
 						{:else}
 							<!-- With nothing drawn there is nothing to save first. -->
-							<Tooltip placement="top-left" text={result && !grab?.open ? t().exportSaveFirst : t().exportLabel}>
+							<Tooltip placement="top-left" text={blockedByGrab ?? (result ? t().exportSaveFirst : t().exportLabel)}>
 								<button type="button" class="canvas-icon-btn canvas-export-btn" disabled aria-label={t().exportLabel}>
 									<svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true">
 										<path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18h14" />
@@ -455,7 +457,7 @@
 							</Tooltip>
 						{/if}
 					</div>
-					<Tooltip placement="top-left" text={clipboardMessage ?? t().canvasCopyToClipboard} wide={!!clipboardMessage}>
+					<Tooltip placement="top-left" text={blockedByGrab ?? (clipboardMessage ?? t().canvasCopyToClipboard)} wide={!!clipboardMessage}>
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-clipboard-btn"
@@ -469,7 +471,7 @@
 							</svg>
 						</button>
 					</Tooltip>
-					<Tooltip placement="top-left" text={t().tooltipCanvasPresentation}>
+					<Tooltip placement="top-left" text={blockedByGrab ?? t().tooltipCanvasPresentation}>
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-presentation-btn"

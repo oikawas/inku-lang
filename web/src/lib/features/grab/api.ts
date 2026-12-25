@@ -4,7 +4,7 @@ import type { GrabMove, GrabPoint, GrabUnit } from './moves.ts';
 
 /** What the band says when something does not go through. `failed` carries what the other screens say in words. */
 export type GrabNotice =
-	| { kind: 'nothingHere' | 'nothingToMove' | 'fitted' | 'unrecorded' | 'cannotPlace' | 'alreadyThere' | 'full' | 'busy' }
+	| { kind: 'nothingHere' | 'nothingToMove' | 'fitted' | 'unrecorded' | 'cannotPlace' | 'alreadyThere' | 'full' | 'busy' | 'keptInTrash' | 'gone' }
 	| { kind: 'failed'; detail: unknown; status: number };
 
 export class GrabRefused extends Error {
@@ -39,9 +39,11 @@ const PLACED = new Set(['no_numeric_place', 'undrawable', 'unknown_place']);
 const UNREADABLE = new Set(['unknown_color_catalog', 'unknown_canvas_format', 'linked_history_context_unavailable', 'binding_unavailable', 'old_score', 'no_ddl', 'no_seed', 'trashed']);
 
 /** The reason in the page's own words. The Server's sentence is for its records. */
-export function noticeOf(status: number, detail: unknown): GrabNotice {
+export function noticeOf(status: number, detail: unknown, keeping = false): GrabNotice {
 	const { code, reason } = (detail && typeof detail === 'object' ? detail : {}) as { code?: unknown; reason?: unknown };
+	if (keeping && status === 404) return { kind: 'gone' };
 	if (code === 'grab_refused') {
+		if (reason === 'saved_trashed') return { kind: 'keptInTrash' };
 		if (reason === 'fitted') return { kind: 'fitted' };
 		if (reason === 'unchanged') return { kind: 'alreadyThere' };
 		return { kind: PLACED.has(String(reason)) ? 'cannotPlace' : 'unrecorded' };
@@ -53,10 +55,16 @@ export function noticeOf(status: number, detail: unknown): GrabNotice {
 	return { kind: 'failed', detail, status };
 }
 
-async function refusal(response: Response): Promise<GrabRefused> {
+/** Nothing was heard, or only from a gateway in between: what was asked may still have been done. */
+export function isUnheard(notice: GrabNotice): boolean {
+	return notice.kind === 'failed' && (notice.status === 0
+		|| (notice.status >= 502 && typeof (notice.detail as { code?: unknown } | null | undefined)?.code !== 'string'));
+}
+
+async function refusal(response: Response, keeping = false): Promise<GrabRefused> {
 	const body = await response.json().catch(() => null) as { detail?: unknown } | null;
 	const code = (body?.detail as { code?: unknown } | null | undefined)?.code;
-	return new GrabRefused(noticeOf(response.status, body?.detail), typeof code === 'string' ? code : null);
+	return new GrabRefused(noticeOf(response.status, body?.detail, keeping), typeof code === 'string' ? code : null);
 }
 
 const path = (workId: string): string => `/api/history/${encodeURIComponent(workId)}/grab`;
@@ -78,6 +86,6 @@ export async function saveGrab(apiFetch: ApiFetch, workId: string, moves: readon
 		method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, signal,
 		body: JSON.stringify({ moves }),
 	});
-	if (!response.ok) throw await refusal(response);
+	if (!response.ok) throw await refusal(response, true);
 	return await response.json() as HistoryItem;
 }

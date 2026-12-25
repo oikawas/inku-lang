@@ -31,6 +31,7 @@
 	import type { LineageBrowsingState, LineageOrientation } from '$lib/features/history/lineage-state.svelte';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 	import type { RefinementView } from '$lib/features/canvas/refinement-session.svelte';
+	import { grabBlockedBy } from '$lib/features/grab/words';
 	import WorkActionMenu, { type WorkAction } from './WorkActionMenu.svelte';
 	export type OkugakiItem = { id?: string; target_node_id: string; branch_snapshot: string[]; model: string; at: number; language: 'ja' | 'en'; body: string; warnings: string[] };
 
@@ -45,6 +46,8 @@
 		onOpenNodeInCanvas: (node: LineageNode) => Promise<boolean>;
 		/** Opens the node's work in the canvas, ready for its things to be moved. */
 		onMoveThings: (node: LineageNode) => Promise<boolean>;
+		/** Something is being drawn: no work's things can be moved. */
+		grabLocked: boolean;
 		onToggleStar: (node: LineageNode, event?: Event) => void | Promise<void>;
 		onToggleForRevision: (node: LineageNode, event?: Event) => void | Promise<void>;
 		onOpenRefinement: (node: LineageNode, view: RefinementView) => void | Promise<void>;
@@ -102,7 +105,7 @@
 	}
 
 	type ArrowPath = { id: string; path: string; tombstone: boolean };
-	let { graph, loading, focusRequest = 0, error, isJapanese, onOpenNode, onOpenNodeInCanvas, onMoveThings, onToggleStar, onToggleForRevision, onOpenRefinement, onDrawDescription, onOpenDdlEditor, onDrawSketchGrain, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, runTokensIn, runTokensOut, runAttempt = null, runProgress = null, onSaveOkugakiModel, onSaveNote, onAskTrash, onRequestConfirmation, onDetach, onLoadOverview, onLoadBranch, visionModel, okugakiModel, visionProviderGroups, animationExportSettings, pngTemplates = [], onDownloadSavedWorkSVG, onDownloadSavedWorkPNG, onDownloadSavedWorkCard, onDownloadSavedWorkDdl, onDownloadSavedWorkAnimation, onDownloadSavedWorkContactSheet, onValidateSavedWorkExport, browsingState }: Props = $props();
+	let { graph, loading, focusRequest = 0, error, isJapanese, onOpenNode, onOpenNodeInCanvas, onMoveThings, grabLocked, onToggleStar, onToggleForRevision, onOpenRefinement, onDrawDescription, onOpenDdlEditor, onDrawSketchGrain, stageLabel, refinementInitialModel, refinementModelLabel, onChooseRefinementModel, runTokensIn, runTokensOut, runAttempt = null, runProgress = null, onSaveOkugakiModel, onSaveNote, onAskTrash, onRequestConfirmation, onDetach, onLoadOverview, onLoadBranch, visionModel, okugakiModel, visionProviderGroups, animationExportSettings, pngTemplates = [], onDownloadSavedWorkSVG, onDownloadSavedWorkPNG, onDownloadSavedWorkCard, onDownloadSavedWorkDdl, onDownloadSavedWorkAnimation, onDownloadSavedWorkContactSheet, onValidateSavedWorkExport, browsingState }: Props = $props();
 
 	let handledFocusRequest = 0;
 	$effect(() => {
@@ -755,6 +758,7 @@ $effect(() => {
 					node={focusNode}
 					{isJapanese}
 					variant="header"
+					grabBlocked={grabBlockedBy(focusNode?.history, grabLocked, t())}
 					open={headerWorkMenuOpen}
 					onOpenChange={(open) => (headerWorkMenuOpen = open)}
 					onAction={runWorkAction}
@@ -901,6 +905,7 @@ $effect(() => {
 		{node}
 		{isJapanese}
 		variant="card"
+		grabBlocked={grabBlockedBy(node.history, grabLocked, t())}
 		open={activeMenuNodeId === node.id}
 		onOpenChange={(open) => (activeMenuNodeId = open ? node.id : null)}
 		onAction={runWorkAction}

@@ -33,14 +33,19 @@ export type PlaceId = typeof PLACES[number]['id'];
 /** How near a center is to a place for the place to be its own (the core's 0.02). */
 const NEAR = 0.02;
 
+/** Whether a box's center is at a place; a line asks for one direction alone. */
+export function boxIsAt(box: readonly [number, number, number, number], at: PlaceId): boolean {
+	const place = PLACES.find((entry) => entry.id === at)!;
+	const near = (to: number | null, value: number) => to === null || Math.abs(to - value) <= NEAR;
+	return near(place.x, (box[0] + box[2]) / 2) && near(place.y, (box[1] + box[3]) / 2);
+}
+
 /** The place a box's center is at: a point before a line, as the core reads it. */
 export function placeOfBox(box: readonly [number, number, number, number] | null): PlaceId | null {
 	if (!box) return null;
-	const [cx, cy] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
-	const near = (place: number | null, value: number) => place === null || Math.abs(place - value) <= NEAR;
 	let line: PlaceId | null = null;
 	for (const place of PLACES) {
-		if (!near(place.x, cx) || !near(place.y, cy)) continue;
+		if (!boxIsAt(box, place.id)) continue;
 		if (place.x !== null && place.y !== null) return place.id;
 		line ??= place.id;
 	}

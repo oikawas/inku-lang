@@ -306,7 +306,7 @@ test('the picture, replay, library and canvas buttons carry their extra-v4 icon 
 		['./components/InputPanel.svelte', /class="ghost-btn has-icon image-pick-button"[^\n]*><InkuIcon name="btn-choose-image" \/>\{t\(\)\.imageChooseButton\}<\/button>/],
 		['./components/ReplayComparisonModal.svelte', /class="save-child-btn has-icon"[^\n]*>\s*<InkuIcon name="btn-save-child" \/>\{saving \? t\(\)\.replayComparisonSaving : t\(\)\.replayComparisonSaveChild\}/],
 		['./components/HistoryManager.svelte', /<button class="ghost-btn has-icon" aria-label=\{t\(\)\.historySelectAll\} onclick=\{selectAllVisible\}><InkuIcon name="btn-select-all" \/><span class="bar-word">\{t\(\)\.historySelectAll\}<\/span><\/button>/],
-		['./components/CanvasPanel.svelte', /<button class="rtab" role="tab"[^\n]*><InkuIcon name="tab-work" \/>\{t\(\)\.tabCanvas\}<\/button>/],
+		['./components/CanvasPanel.svelte', /<button class="rtab" role="tab"[^\n]*><InkuIcon name="tab-work" \/>\{t\(\)\.tabCanvas\}(?:<\/button>|\{#if grab\.open)/],
 		['./components/CanvasPanel.svelte', /<button class="rtab lineage-tab" role="tab"[^\n]*><InkuIcon name="btn-lineage-vertical" \/>\{lineageTab\.label\}<\/button>/]
 	];
 	for (const [file, pattern] of places) assert.match(read(file), pattern, `${file}: ${pattern}`);

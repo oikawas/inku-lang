@@ -1,4 +1,5 @@
 // The moves of one picture, as numbers. Everything here is in fractions of the paper.
+import { boxIsAt, PLACES, type PlaceId } from '../canvas/place.ts';
 
 /** What moves when a thing is held: the instruction lines, the drawn instructions, where it is and how far it may go. */
 export type GrabPiece = {
@@ -64,6 +65,23 @@ export function heldAfter(before: GrabHeld | null, unit: GrabUnit, moves: readon
 /** Whether what lies over the thing makes a difference to what moves. */
 export function overlaps(unit: GrabUnit): boolean {
 	return !!unit.alone && !!unit.together && unit.alone.lines.join() !== unit.together.lines.join();
+}
+
+const shifted = ([left, top, right, bottom]: GrabPiece['box'], way: GrabWay): GrabPiece['box'] => [left + way.dx, top + way.dy, right + way.dx, bottom + way.dy];
+
+/** Whether the held thing's own middle is at a place, once moved this way. */
+export const isAtPlace = (held: GrabHeld, way: GrabWay, at: PlaceId): boolean => boxIsAt(shifted(held.unit.alone!.box, way), at);
+
+/** What asking for a place would come to, from where the thing is now: it goes
+ *  there, stops short of it at the paper's edge, or cannot move toward it. */
+export function placeReach(held: GrabHeld, now: GrabWay, at: PlaceId): 'ok' | 'short' | 'stuck' {
+	const place = PLACES.find((entry) => entry.id === at)!, [left, top, right, bottom] = held.unit.alone!.box;
+	const way = bounded({
+		dx: place.x === null ? 0 : place.x - (left + right) / 2,
+		dy: place.y === null ? 0 : place.y - (top + bottom) / 2,
+	}, pieceOf(held));
+	if (isAtPlace(held, way, at)) return 'ok';
+	return isStill(way) || sameWay(way, now) ? 'stuck' : 'short';
 }
 
 export const unitName = (unit: GrabUnit): string => unit.title || unit.text;

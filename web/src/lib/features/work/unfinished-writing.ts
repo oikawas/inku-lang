@@ -38,6 +38,27 @@ export function leaveWritingMessage(lost: readonly WritingField[], labels: LangP
 	].join('\n');
 }
 
+/** The lines another question takes over, when going on from it loses something too. */
+export function lossByGoingOn(lost: readonly WritingField[], labels: LangPack): string[] {
+	if (!lost.length) return [];
+	return [leaveWritingMessage(lost, labels), lost.every((field) => field === 'moved') ? labels.grabLeaveGoes : labels.leaveWritingGoes];
+}
+
+/** The question asked before such a step. What was moved is not writing: where it goes alone, the words say so. */
+export function leaveQuestion(lost: readonly WritingField[], step: 'open' | 'new' | 'sign-out' | 'replace', labels: LangPack): { heading: string; message: string; runLabel: string; cancelLabel: string } {
+	const moved = lost.includes('moved'), only = moved && lost.length === 1;
+	const [heading, movedHeading, runLabel] = {
+		open: [labels.leaveWritingOpenHeading, labels.grabLeaveOpenHeading, labels.leaveWritingOpenRun],
+		new: [labels.leaveWritingNewHeading, labels.grabLeaveNewHeading, labels.leaveWritingNewRun],
+		'sign-out': [labels.leaveWritingSignOutHeading, labels.grabLeaveSignOutHeading, labels.leaveWritingSignOutRun],
+		replace: [labels.leaveWritingReplaceHeading, labels.leaveWritingReplaceHeading, labels.leaveWritingReplaceRun],
+	}[step];
+	return {
+		heading: only ? movedHeading : heading, message: leaveWritingMessage(lost, labels), runLabel,
+		cancelLabel: only ? labels.grabLeaveStay : moved ? labels.leaveWritingStayHere : labels.leaveWritingStay,
+	};
+}
+
 const trimmed = (text: string | null): string => (text ?? '').trim();
 
 /** Whether the box holds writing that exists nowhere else. An emptied box holds none. */

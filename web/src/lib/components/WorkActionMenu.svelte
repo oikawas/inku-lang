@@ -26,12 +26,14 @@
 		open: boolean;
 		available?: boolean;
 		unavailableReason?: string;
+		/** Why the things of this work cannot be moved; null when they can. */
+		grabBlocked?: string | null;
 		onRequestOpen?: () => void | Promise<void>;
 		onOpenChange: (open: boolean) => void;
 		onAction: (action: WorkAction, node: LineageNode) => void | Promise<void>;
 	};
 
-	let { placements, node, isJapanese, variant, open, available = undefined, unavailableReason, onRequestOpen, onOpenChange, onAction }: Props = $props();
+	let { placements, node, isJapanese, variant, open, available = undefined, unavailableReason, grabBlocked = null, onRequestOpen, onOpenChange, onAction }: Props = $props();
 	const ddlToolsVisible = getContext<(() => boolean) | undefined>('ddl-tools-visible');
 	// A decorative icon at the left of each choice, decided by the action and not by
 	// the shown word, so the English screen carries the same glyph (icon design data extra-v2).
@@ -81,6 +83,7 @@
 		event.stopPropagation();
 		if (!node) return;
 		if (descriptionLocked && READS_THE_DESCRIPTION.has(action)) return;
+		if (action === 'grab' && grabBlocked) return;
 		lastWorkActionTrigger = triggerEl;
 		triggerEl?.focus();
 		onOpenChange(false);
@@ -176,7 +179,8 @@
 			</div>
 			<div class="work-action-group" role="group" aria-label={t().workActionGroupForm}>
 				<div class="work-action-group-label" aria-hidden="true">{t().workActionGroupForm}</div>
-				<button type="button" role="menuitem" onclick={(event) => select('grab', event)}><InkuIcon name={ACTION_ICON['grab']} /><span class="work-action-label">{t().grabMoveThing}</span></button>
+				<button type="button" role="menuitem" aria-disabled={!!grabBlocked} class:held={!!grabBlocked} title={grabBlocked ?? undefined} onclick={(event) => select('grab', event)}><InkuIcon name={ACTION_ICON['grab']} /><span class="work-action-label">{t().grabMoveThing}</span></button>
+				{#if grabBlocked}<p class="work-action-held-note">{grabBlocked}</p>{/if}
 				<button type="button" role="menuitem" onclick={(event) => select('layout', event)}><InkuIcon name={ACTION_ICON['layout']} /><span class="work-action-label">{t().canvasVaryComposition}</span></button>
 				{#if ddlToolsVisible?.() !== false}<button type="button" role="menuitem" onclick={(event) => select('instructions', event)}><InkuIcon name={ACTION_ICON['instructions']} /><span class="work-action-label">{t().workActionInstructions}</span></button>{/if}
 			</div>

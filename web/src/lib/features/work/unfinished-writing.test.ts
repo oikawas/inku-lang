@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { en } from '../../i18n/en.ts';
 import { ja } from '../../i18n/ja.ts';
-import { editorCloseQuestion, holdsUnsavedWriting, leaveWritingMessage, unfinishedWriting, writingLostByNew, writingLostByOpening, writingLostByRun } from './unfinished-writing.ts';
+import { editorCloseQuestion, holdsUnsavedWriting, leaveQuestion, leaveWritingMessage, lossByGoingOn, unfinishedWriting, writingLostByNew, writingLostByOpening, writingLostByRun } from './unfinished-writing.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const PAGE = read('../../../routes/+page.svelte');
@@ -115,4 +116,20 @@ test('what was moved in the picture goes with the picture, and every way to lose
 	assert.equal((PAGE.match(/confirmFallbackRefine\(parent\)\) \|\| !\(await leaveMoved\(\)\)\) return false;/g) ?? []).length, 3);
 	assert.match(PAGE, /destination === 'refine' && !\(await leaveMoved\(\)\)/);
 	assert.match(PAGE, /movedWriting: \(\) => grab\.writing/);
+});
+
+test('the question is about what goes: the moves alone, the writing alone, or both', () => {
+	for (const labels of [ja, en]) {
+		const asked = (lost: Parameters<typeof leaveQuestion>[0], step: Parameters<typeof leaveQuestion>[1]) => { const { heading, cancelLabel } = leaveQuestion(lost, step, labels); return [heading, cancelLabel]; };
+		assert.deepEqual(asked(['moved'], 'open'), [labels.grabLeaveOpenHeading, labels.grabLeaveStay]);
+		assert.deepEqual(asked(['moved'], 'new'), [labels.grabLeaveNewHeading, labels.grabLeaveStay]);
+		assert.deepEqual(asked(['moved'], 'sign-out'), [labels.grabLeaveSignOutHeading, labels.grabLeaveStay]);
+		assert.deepEqual(asked(['description'], 'open'), [labels.leaveWritingOpenHeading, labels.leaveWritingStay]);
+		assert.deepEqual(asked(['description', 'moved'], 'open'), [labels.leaveWritingOpenHeading, labels.leaveWritingStayHere]);
+		assert.equal(leaveQuestion(['description', 'moved'], 'open', labels).message.split('\n').length, 2);
+	}
+	assert.equal(ja.grabLeaveOpenHeading, '動かした物を捨てて移りますか？');
+	assert.deepEqual(lossByGoingOn([], ja), []);
+	assert.equal(lossByGoingOn(['moved'], ja).at(-1), ja.grabLeaveGoes);
+	assert.equal(lossByGoingOn(['moved', 'description'], ja).at(-1), ja.leaveWritingGoes);
 });

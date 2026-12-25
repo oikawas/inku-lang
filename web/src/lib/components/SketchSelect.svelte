@@ -28,6 +28,8 @@
 	}
 </script>
 
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && !event.isComposing) open = false; }} />
+
 {#if compact}
 	<div class="sketch-inline" role="group" aria-label={title}>
 		<span class="sketch-inline-label"

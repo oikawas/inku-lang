@@ -35,6 +35,7 @@
 	import type { KeptWriting } from '$lib/features/work/state.svelte';
 	import { GrabSession } from '$lib/features/grab/session.svelte';
 	import { loadPicture } from '$lib/features/grab/picture';
+	import { grabBlockedBy } from '$lib/features/grab/words';
 	import type { DdlEditorEdit } from '$lib/features/ddl-editor/ddl-draft';
 	import CanvasPanel from '$lib/components/CanvasPanel.svelte';
 	import { CanvasViewportState } from '$lib/features/canvas/viewport-state.svelte';
@@ -52,7 +53,7 @@
 	import { CanvasWork } from '$lib/features/history/canvas-work.svelte';
 	import { askBeforeUnload } from '$lib/features/work/page-leave';
 	import { WorkTitleEdit } from '$lib/features/work-title/edit.svelte';
-	import { leaveWritingMessage, writingLostByOpening, writingLostByRun, type WritingField } from '$lib/features/work/unfinished-writing';
+	import { leaveQuestion, writingLostByOpening, writingLostByRun, type WritingField } from '$lib/features/work/unfinished-writing';
 	import { holeCompletionIssues } from '$lib/features/pipeline/hole-completion';
 	import { normalizeSketchGrain, sketchGrainLabel, sketchModeLabel, sketchModeOf, sketchStateNote, type SketchMode } from '$lib/sketch';
 	import { readingStateNote } from '$lib/draw-route';
@@ -2038,7 +2039,7 @@ async function drawNewDdl(rawDdl: string, signal?: AbortSignal, importedPlugins?
 	const fit = await work.chooseCanvasFit(
 		await readDeclaredCanvasRatio(apiFetch, nextDdl, resolveInstructionLang(nextDdl, instructionLangOf(getLang())), describeApiError, signal), paperId, lost);
 	if (fit === null) return false;
-	if (fit === 'inherit' && !(await askToLeave(lost, t().leaveWritingNewHeading, t().leaveWritingNewRun))) return false;
+	if (fit === 'inherit' && !(await askToLeave(lost, 'new'))) return false;
 	work.beginNewAuthoring();
 	await work.authorDdl(nextDdl, {
 		canvasAspectId: paperId,
@@ -2308,7 +2309,7 @@ $effect(() => {
 		work.showSavedWorkNumbers(projectHistoryCurrentWork(listed).result);
 	}
 
-	function loadIterationItem(it: Iteration, options: { preserveAuthoring?: boolean } = {}) {
+	function loadIterationItem(it: Iteration, options: { preserveAuthoring?: boolean; /** The picture stays as large, and where, it is. */ keepView?: boolean } = {}) {
 		if (demoRunning) return;
 		// Opened over itself, a work shows as it is saved.
 		if (grab.phase !== 'saved') grab.end();
@@ -2347,22 +2348,22 @@ $effect(() => {
 		work.error = null;
 		outputTab = preserveLineageTab ? 'lineage' : 'canvas';
 		if (preserveLineageTab && it.lineage_node_id) void lineageState.load(it.lineage_node_id, true);
-		canvasViewport.fit();
+		if (!options.keepView) canvasViewport.fit();
 		// The listing carries thumbnails, not drawings, so the work being put on
 		// the canvas fetches its own. One request for the one work being looked
 		// at, rather than a page of them for the one that gets opened.
-		if (!it.svg && it.id) void fillCanvasSvg(it, signal);
+		if (!it.svg && it.id) void fillCanvasSvg(it, signal, options.keepView);
 	}
 
 	/** Put the fetched drawing on the canvas, unless the reader has moved on. */
-	async function fillCanvasSvg(it: Iteration, signal: AbortSignal): Promise<void> {
+	async function fillCanvasSvg(it: Iteration, signal: AbortSignal, keepView = false): Promise<void> {
 		const target = it.id;
 		const svg = await ensureIterationSvg(it, signal);
 		if (signal.aborted || !svg || canvasWork.shown?.id !== target || !work.result) return;
 		const filled = { ...work.result, svg };
 		canvasWork.keepFor(filled);
 		work.result = filled;
-		canvasViewport.fit();
+		if (!keepView) canvasViewport.fit();
 	}
 
 	const currentRenderedAt = $derived.by(() => {
@@ -2386,7 +2387,7 @@ $effect(() => {
 	/** True to go on. `item` is the work to be opened, when it is known already. */
 	function leaveWriting(item?: Iteration): Promise<boolean> {
 		if (demoRunning) return Promise.resolve(true);
-		return askToLeave(writingLostByShowing(item), t().leaveWritingOpenHeading, t().leaveWritingOpenRun);
+		return askToLeave(writingLostByShowing(item), 'open');
 	}
 
 	/** What showing a work in the boxes would replace; the work may not be known yet. */
@@ -2397,12 +2398,11 @@ $effect(() => {
 		});
 	}
 
-	function askToLeave(lost: readonly WritingField[], heading: string, runLabel: string): Promise<boolean> {
+	function askToLeave(lost: readonly WritingField[], step: Parameters<typeof leaveQuestion>[1]): Promise<boolean> {
 		if (lost.length === 0) return Promise.resolve(true);
 		return new Promise((resolve) => {
 			requestConfirmation({
-				heading, message: leaveWritingMessage(lost, t()),
-				runLabel, cancelLabel: t().leaveWritingStay, destructive: true,
+				...leaveQuestion(lost, step, t()), destructive: true,
 				run: () => resolve(true), cancelRun: () => resolve(false),
 			});
 		});
@@ -2410,7 +2410,7 @@ $effect(() => {
 
 	/** A drawing asked for in a window leaves the boxes alone, but takes the picture. */
 	function leaveMoved(): Promise<boolean> {
-		return askToLeave(work.unfinishedWriting.filter((field) => field === 'moved'), t().leaveWritingNewHeading, t().leaveWritingNewRun);
+		return askToLeave(work.unfinishedWriting.filter((field) => field === 'moved'), 'new');
 	}
 
 	/** Out of moving things, back to the saved picture. */
@@ -2427,7 +2427,7 @@ $effect(() => {
 
 	/** The work saved from the moved picture takes the canvas. What the author has unfinished in the boxes stays there. */
 	function showGrabbedWork(item: Iteration): void {
-		loadIterationItem(item, { preserveAuthoring: writingLostByShowing(item).length > 0 });
+		loadIterationItem(item, { preserveAuthoring: writingLostByShowing(item).length > 0, keepView: true });
 		outputTab = 'canvas';
 		void canvasPanelHandle?.focusCurrentWork();
 	}
@@ -2440,7 +2440,7 @@ $effect(() => {
 
 	/** The next sign-in opens the newest work over the boxes. */
 	async function signOut(): Promise<void> {
-		if (writingLostByUnload() && !(await askToLeave(work.unfinishedWriting, t().leaveWritingSignOutHeading, t().leaveWritingSignOutRun))) return;
+		if (writingLostByUnload() && !(await askToLeave(work.unfinishedWriting, 'sign-out'))) return;
 		await session.logout();
 		keptWriting.drop();
 	}
@@ -2448,7 +2448,7 @@ $effect(() => {
 	/** A past batch picked from the list replaces the text in the box. */
 	async function replaceBatchText(text: string): Promise<boolean> {
 		const lost = work.unfinishedWriting.filter((field) => field === 'batch');
-		if (!(await askToLeave(lost, t().leaveWritingReplaceHeading, t().leaveWritingReplaceRun))) return false;
+		if (!(await askToLeave(lost, 'replace'))) return false;
 		if (batch.running || batch.resuming) return false;
 		batch.input = text;
 		return true;
@@ -2868,14 +2868,12 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		untrack(() => history.markDisplayed());
 	});
 	/** Why the things of the picture on the canvas cannot be moved now. */
-	const grabBlockedReason = $derived(
-		demoRunning || work.loading || work.reloading || refinementSession.gridBusy || batch.running || batch.resuming || work.imageFolder.running ? t().grabBlockedDrawing
-			: !work.result || !canvasHistoryId || unsavedRefinementPreview ? t().grabBlockedUnsaved
-			: statusHistoryItem?.trashed ? t().grabBlockedTrashed
-			// A work opened from the lineage does not say whose it is; the listing does.
-			: statusHistoryItem?.shared ?? historyItems.some((item) => item.id === canvasHistoryId && item.shared) ? t().grabBlockedShared
-			: null
-	);
+	const grabLocked = $derived(demoRunning || work.loading || work.reloading || refinementSession.gridBusy || batch.running || batch.resuming || work.imageFolder.running);
+	const grabBlockedReason = $derived(grabBlockedBy(!work.result || unsavedRefinementPreview ? null : {
+		id: canvasHistoryId, trashed: statusHistoryItem?.trashed,
+		// Only another's work says that it is shared, in the listing and in the lineage.
+		shared: statusHistoryItem?.shared ?? historyItems.some((item) => item.id === canvasHistoryId && item.shared),
+	}, grabLocked, t()));
 	$effect(() => {
 		const workId = grabBlockedReason === null ? canvasHistoryId : null;
 		untrack(() => grab.follow(workId));
@@ -3628,6 +3626,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				captionQuote={pointedThing?.quote ?? null}
 				{grab}
 				{grabBlockedReason}
+				{grabLocked}
 				onLeaveGrab={leaveGrab}
 				{unsavedRefinementPreview}
 				allowEmptyOutputTabs={work.showingDemo}

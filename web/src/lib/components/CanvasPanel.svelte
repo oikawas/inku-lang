@@ -28,6 +28,8 @@
 	import CanvasRefinementWorkspace from '$lib/features/canvas/CanvasRefinementWorkspace.svelte';
 	import GrabBand from '$lib/features/grab/GrabBand.svelte';
 	import GrabLayer from '$lib/features/grab/GrabLayer.svelte';
+	import GrabList from '$lib/features/grab/GrabList.svelte';
+	import { hasOwnEscape } from '$lib/features/grab/keys';
 	import type { GrabSession } from '$lib/features/grab/session.svelte';
 	import type { LineageGraph, LineageNode } from '$lib/features/history/types';
 	import type { HistoryMutations } from '$lib/features/history/mutations';
@@ -79,6 +81,8 @@
 		/** Moving the things of the picture, why it cannot be done now, and the question before the moves are thrown away. */
 		grab: GrabSession;
 		grabBlockedReason: string | null;
+		/** Something is being drawn: no work's things can be moved. */
+		grabLocked: boolean;
 		onLeaveGrab: () => Promise<boolean>;
 		unsavedRefinementPreview: boolean;
 		allowEmptyOutputTabs: boolean;
@@ -238,6 +242,7 @@
 		captionQuote = null,
 		grab,
 		grabBlockedReason,
+		grabLocked,
 		onLeaveGrab,
 		unsavedRefinementPreview = false,
 		allowEmptyOutputTabs,
@@ -516,6 +521,17 @@
 
 	let canvasAreaEl: HTMLDivElement | null = null;
 	let grabBand = $state<ReturnType<typeof GrabBand> | null>(null);
+	let grabList = $state<ReturnType<typeof GrabList> | null>(null);
+	let panelWidth = $state(0);
+	/** Room for the list of things beside the picture. Under it, the list would take the picture's height. */
+	const grabListBeside = $derived(panelWidth > 760);
+
+	async function openGrabList(): Promise<void> {
+		grab.showList(true, grab.held?.unit ?? grab.units.find((unit) => unit.alone) ?? null);
+		await tick();
+		if (grabListBeside) grabList?.focus();
+		else grabBand?.focusList();
+	}
 
 	/** Things of the work on the canvas can be moved from here on. */
 	async function startGrab(): Promise<void> {
@@ -774,8 +790,8 @@
 		else if (generationInfoOpen) closeGenerationInfo();
 		else if (presentationMode) closePresentationMode();
 		else if (outputTab === 'canvas' && grab.open) {
-			// The page closed something of its own with this press.
-			if (event.defaultPrevented || (event.target instanceof Element && event.target.closest('dialog[open]'))) return;
+			// A field's, a menu's or a window's own: moving things goes on.
+			if (hasOwnEscape(event)) return;
 			// Not the browser's as well: it would close the question this press opens.
 			event.preventDefault();
 			if (grab.cancelPull()) return;
@@ -801,7 +817,7 @@
 	}}
 />
 
-<div class="right-panel">
+<div class="right-panel" bind:clientWidth={panelWidth}>
 	<!-- One row: the tabs, which are pressed, then the displayed work's
 	     conditions, which are only read. The tabs stand the row's full height on
 	     an accent underline like the input panel's tabs; the conditions are bare
@@ -811,7 +827,7 @@
 	<div class="right-tabs">
 		<div class="rtab-group" role="tablist">
 			<Tooltip placement="bottom-right" text={t().tooltipCanvasTabCanvas}>
-				<button class="rtab" role="tab" aria-selected={outputTab === 'canvas'} data-generation-info-tab class:active={outputTab === 'canvas'} onclick={() => (outputTab = 'canvas')}><InkuIcon name="tab-work" />{t().tabCanvas}</button>
+				<button class="rtab" role="tab" aria-selected={outputTab === 'canvas'} data-generation-info-tab class:active={outputTab === 'canvas'} onclick={() => (outputTab = 'canvas')}><InkuIcon name="tab-work" />{t().tabCanvas}{#if grab.open && outputTab !== 'canvas'}<span class="grab-mark" role="img" aria-label={t().grabTabMark} title={t().grabTabMark}></span>{/if}</button>
 			</Tooltip>
 			<Tooltip placement="bottom-right" text={lineageTab.tooltip}>
 				<button class="rtab lineage-tab" role="tab" aria-selected={outputTab === 'lineage'} data-generation-info-tab class:active={outputTab === 'lineage'} onclick={() => (outputTab = 'lineage')} disabled={!result}><InkuIcon name="btn-lineage-vertical" />{lineageTab.label}</button>
@@ -902,6 +918,7 @@
 					variant="header"
 					open={directActionMenuOpen}
 					available={!interactionLocked && !generationLocked && !grab.open}
+					grabBlocked={grabBlockedReason}
 					unavailableReason={grab.open ? t().grabBlocksRefine : t().workActionGenerationLocked}
 					onRequestOpen={openDirectActionMenu}
 					onOpenChange={(open) => (directActionMenuOpen = open)}
@@ -927,6 +944,7 @@
 		{/if}
 	{/snippet}
 
+	<div class="canvas-row">
 	<div class="canvas-area" bind:this={canvasAreaEl} tabindex="-1">
 		<div class="nav-left">
 			<Tooltip placement="right" text={t().tooltipCanvasNavLatest}>
@@ -1053,7 +1071,7 @@
 				{#await import('./LineagePanel.svelte') then { default: LineagePanel }}
 					<LineagePanel bind:this={lineagePanel} browsingState={lineageBrowsingState} graph={lineageGraph} loading={lineageLoading} error={lineageError} focusRequest={libraryFocusRequest}
 						{isJapanese} onOpenNode={onOpenLineageNode}
-						onOpenNodeInCanvas={onOpenLineageNodeInCanvas} onMoveThings={grabLineageNode} onToggleStar={onToggleLineageStar}
+						onOpenNodeInCanvas={onOpenLineageNodeInCanvas} onMoveThings={grabLineageNode} {grabLocked} onToggleStar={onToggleLineageStar}
 						onToggleForRevision={onToggleLineageForRevision} onOpenRefinement={openLineageRefinement}
 						onDrawDescription={onDrawLineageDescription} onOpenDdlEditor={onOpenLineageDdlEditor}
 						onDrawSketchGrain={onDrawLineageSketchGrain} {stageLabel} {refinementInitialModel} {refinementModelLabel} {onChooseRefinementModel}
@@ -1101,8 +1119,13 @@
 		</div>
 	</div>
 
+	{#if grab.open && grab.listOpen && grabListBeside && outputTab === 'canvas'}
+		<GrabList bind:this={grabList} session={grab} beside />
+	{/if}
+	</div>
+
 	{#if grab.open && outputTab === 'canvas'}
-		<GrabBand bind:this={grabBand} session={grab} onQuit={() => void quitGrab()} />
+		<GrabBand bind:this={grabBand} session={grab} listBeside={grabListBeside} onOpenList={() => void openGrabList()} onQuit={() => void quitGrab()} />
 	{/if}
 
 	<CanvasGenerationInfo
@@ -1229,6 +1252,8 @@
 		font-family: inherit;
 		white-space: nowrap;
 	}
+	/* Things are still being moved behind the other tab. */
+	.grab-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 	.rtab.active { border-bottom-color: var(--accent); color: var(--fg); font-weight: 500; }
 	.lineage-tab { font-variant-numeric: tabular-nums; }
 	.rtab:hover:not(.active):not(:disabled) { color: var(--fg); background: var(--bg2); }
@@ -1336,8 +1361,11 @@
 		.work-header-toggle,
 		.render-meta-strip + .work-header-toggle { order: 1; margin-left: auto; }
 	}
+	/* The picture, and beside it the list of the things that can be moved. */
+	.canvas-row { flex: 1; min-height: 0; display: flex; }
 	.canvas-area {
 		flex: 1;
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		justify-content: center;

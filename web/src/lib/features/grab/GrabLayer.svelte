@@ -3,64 +3,16 @@
 	// picture, and the frame of the thing pointed at or held.
 	import type { CanvasViewport } from '../canvas/viewport-state.svelte';
 	import { isTextOrControl } from './keys';
-	import { pieceOf, STILL, type GrabPoint, type GrabUnit, type GrabWay } from './moves';
+	import { pieceOf, STILL, type GrabUnit, type GrabWay } from './moves';
+	import { GrabPointer } from './pointer.svelte';
 	import type { GrabSession } from './session.svelte';
 
 	let { session, viewport }: { session: GrabSession; viewport: CanvasViewport } = $props();
 
-	/** How far from a thing the pointer still takes it, in pixels: the phones' finger, in points. */
-	const REACH = 14;
-	/** Less than this is a press, not a pull. */
-	const SLOP = 3;
-
 	let layer: HTMLDivElement;
 	let space = $state(false);
-	let panning = $state(false);
-	let pressed: { id: number; at: GrabPoint; x: number; y: number; pulled: boolean } | null = null;
-
-	function paper(event: PointerEvent): { at: GrabPoint; reach: number } {
-		// The box's rectangle already carries the zoom and the pan.
-		const rect = layer.getBoundingClientRect();
-		return { at: { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }, reach: REACH / Math.min(rect.width, rect.height) };
-	}
-
-	function pan(event: PointerEvent): void {
-		viewport.startDrag({ button: 0, clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId, currentTarget: layer, preventDefault: () => {} }, true);
-		panning = viewport.dragging;
-	}
-
-	function down(event: PointerEvent): void {
-		event.stopPropagation();
-		if (event.button !== 0 || !event.isPrimary || pressed) return;
-		if (space || (session.phase === 'on' && !session.canMove)) { pan(event); return; }
-		const { at, reach } = paper(event);
-		if (!session.down(at, reach, (still) => {
-			if (still && viewport.canPan && latest) { pressed = null; pan(latest); }
-			else session.notice = { kind: 'nothingHere' };
-		})) return;
-		event.preventDefault();
-		latest = event;
-		pressed = { id: event.pointerId, at, x: event.clientX, y: event.clientY, pulled: false };
-		layer.setPointerCapture(event.pointerId);
-	}
-
-	let latest: PointerEvent | null = null;
-	function move(event: PointerEvent): void {
-		if (panning) { event.stopPropagation(); viewport.moveDrag(event); return; }
-		const { at, reach } = paper(event);
-		if (!pressed) { if (event.pointerType !== 'touch') session.hover(at, reach); return; }
-		if (event.pointerId !== pressed.id) return;
-		latest = event;
-		pressed.pulled ||= Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > SLOP;
-		if (pressed.pulled) session.drag({ dx: at.x - pressed.at.x, dy: at.y - pressed.at.y });
-	}
-
-	function up(event: PointerEvent, cancelled = false): void {
-		if (panning) { event.stopPropagation(); panning = false; viewport.endDrag(event); return; }
-		if (event.pointerId !== pressed?.id) return;
-		pressed = null;
-		session.lift(cancelled);
-	}
+	// svelte-ignore state_referenced_locally
+	const pointer = new GrabPointer(session, viewport, () => layer);
 
 	const framed = $derived.by((): { box: readonly [number, number, number, number]; way: GrabWay; rest: boolean } | null => {
 		const { held, pointed, chosen, total, dragging } = session;
@@ -89,18 +41,19 @@
 	bind:this={layer}
 	class="grab-layer"
 	class:over={!!session.pointed && !space}
-	class:dragging={session.dragging || panning}
+	class:dragging={session.dragging || pointer.panning}
 	class:pans={space && viewport.canPan}
 	class:back={session.goingBack}
+	class:waits={session.slow}
 	style:--px="calc(1px / {viewport.actualZoom})"
 	role="presentation"
 	data-grab={session.phase}
-	onpointerdown={down}
-	onpointermove={move}
-	onpointerup={(event) => up(event)}
-	onpointercancel={(event) => up(event, true)}
-	onlostpointercapture={(event) => up(event, true)}
-	onpointerleave={() => { if (!pressed && !panning) session.hover(null); }}
+	onpointerdown={(event) => pointer.down(event, space)}
+	onpointermove={(event) => pointer.move(event)}
+	onpointerup={(event) => pointer.up(event)}
+	onpointercancel={(event) => pointer.up(event, true)}
+	onlostpointercapture={(event) => pointer.up(event, true)}
+	onpointerleave={() => pointer.leave()}
 	ondragstart={(event) => event.preventDefault()}
 >
 	{#if session.layers}
@@ -126,6 +79,7 @@
 	.grab-layer { position: absolute; inset: 0; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; }
 	.grab-layer.over, .grab-layer.pans { cursor: grab; }
 	.grab-layer.dragging { cursor: grabbing; }
+	.grab-layer.waits { cursor: wait; }
 	img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 	/* A layer of its own: without it the browser paints the whole drawing again at every step (measured 2026-12-25). */
 	.moving {

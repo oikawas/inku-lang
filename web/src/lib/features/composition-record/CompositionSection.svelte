@@ -89,11 +89,11 @@
 					<div class="comp-actions">
 						{#if offersDescriptionActions}
 							<button class="ghost-btn has-icon" type="button" disabled={busy} aria-disabled={descriptionLocked} class:held={descriptionLocked}
-								title={descriptionLocked ? t().descriptionLockedReason : undefined}
+								title={busy ? t().grabBlocksUse : descriptionLocked ? t().descriptionLockedReason : undefined}
 								onclick={() => { if (!descriptionLocked) void onChangeForm(); }}><InkuIcon name="btn-change-comp" />{t().workActionComposition}</button>
 						{/if}
 						{#if onChangeLayout}
-							<button class="ghost-btn has-icon" type="button" disabled={busy} onclick={() => void onChangeLayout()}><InkuIcon name="btn-change-layout" />{t().canvasVaryComposition}</button>
+							<button class="ghost-btn has-icon" type="button" disabled={busy} title={busy ? t().grabBlocksUse : undefined} onclick={() => void onChangeLayout()}><InkuIcon name="btn-change-layout" />{t().canvasVaryComposition}</button>
 						{/if}
 					</div>
 				{/if}

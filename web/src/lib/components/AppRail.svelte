@@ -82,6 +82,8 @@
 
 <svelte:window onclick={(event) => {
 	if (uiModeOpen && !uiModeWrapEl?.contains(event.target as Node)) uiModeOpen = false;
+}} onkeydown={(event) => {
+	if (event.key === 'Escape' && !event.isComposing) userMenuOpen = uiModeOpen = false;
 }} />
 
 <aside class="app-rail" class:expanded>

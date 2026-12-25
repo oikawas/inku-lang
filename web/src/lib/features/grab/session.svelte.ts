@@ -2,9 +2,9 @@ import type { HistoryItem } from '../../historyManagerState.svelte.ts';
 import type { ApiFetch } from '../../transport/api-fetch.ts';
 import type { PlaceId } from '../canvas/place.ts';
 import type { WritingBox } from '../work/unfinished-writing.ts';
-import { askGrab, GrabRefused, saveGrab, type GrabAnswer, type GrabNotice, type GrabQuestion } from './api.ts';
+import { askGrab, GrabRefused, isUnheard, saveGrab, type GrabAnswer, type GrabNotice, type GrabQuestion, type SentMove } from './api.ts';
 import {
-	bounded, heldAfter, isStill, movesWith, overlaps, pieceOf, sameWay, STILL,
+	bounded, heldAfter, isAtPlace, isStill, movesWith, overlaps, pieceOf, placeReach, sameWay, STILL,
 	type GrabHeld, type GrabMove, type GrabPoint, type GrabUnit, type GrabWay,
 } from './moves.ts';
 import type { GrabPicture } from './picture.ts';
@@ -33,14 +33,22 @@ type Press = {
 	/** What was held before, to go back to. */
 	before: { held: GrabHeld | null; total: GrabWay } | null;
 	lifted: 'no' | 'dropped' | 'cancelled';
-	/** Nothing to hold is here. `down` says whether the pointer is still pressed. */
-	onNothing: (down: boolean) => void;
+	/** Nothing to hold is here: true when the pointer does something else instead. `down` says whether it is still pressed. */
+	onNothing: (down: boolean) => boolean;
 };
 
 const HOVER_REST = 120;
 const GO_BACK = 200;
 const SAVE_WAITS = [500, 1500];
+/** A save that says nothing for so long is asked about once more, then given back to the author. */
+const SAVE_ANSWER = 30_000;
 const SHOWN_AT_LATEST = 8000;
+/** A move drawn faster than this is not called drawing. */
+const SLOW = 300;
+/** Long enough for the longest refusal to be read out. */
+const NOTICE_SHOWN = 7000;
+/** What is true of the whole picture, not of the last step. */
+const LASTING = new Set<GrabNotice['kind']>(['nothingToMove', 'fitted', 'unrecorded', 'full']);
 /** As many moves as one work takes (the Server's limit). */
 export const MOST_MOVES = 32;
 
@@ -70,11 +78,17 @@ export class GrabSession {
 	dragging = $state(false);
 	/** A move is being drawn; the next waits for it. */
 	settling = $state(false);
+	/** That move is taking its time. */
+	slow = $state(false);
+	/** Entering failed for now; it can be tried again. */
+	stalled = $state(false);
 	/** The list of things and places is open. */
 	listOpen = $state(false);
 	/** The thing chosen in it. */
 	chosen = $state.raw<GrabUnit | null>(null);
 
+	/** Moves asked for and not answered yet: lost with the session like the drawn ones. */
+	private pending = $state.raw<readonly SentMove[] | null>(null);
 	private epoch = 0;
 	private savedId: string | null = null;
 	private entered: readonly GrabUnit[] = [];
@@ -86,6 +100,11 @@ export class GrabSession {
 	private resting: object | null = null;
 	private drawing: AbortController | null = null;
 	private rest: (() => void) | null = null;
+	private hurry: (() => void) | null = null;
+	/** Takes the notice of a step away in a while; null for one that stays. */
+	private fading: (() => void) | null = null;
+	/** The thing the notice is about. */
+	private noticeUnit: number | null = null;
 	private back: (() => void) | null = null;
 	private isBack: (() => void) | null = null;
 	private saveKey: { of: string; key: string } | null = null;
@@ -107,27 +126,45 @@ export class GrabSession {
 	get canKeep(): boolean { return this.ready && this.moves.length > 0; }
 	/** The moves the author has not kept, as unsaved writing. */
 	get writing(): WritingBox {
-		return { text: this.phase !== 'saved' && this.moves.length > 0 ? String(this.moves.length) : null, settled: null };
+		const { press } = this;
+		const pulled = !!press && press.lifted !== 'cancelled' && !isStill(press.way);
+		const count = this.phase === 'saved' ? 0 : (this.pending ?? this.moves).length || Number(pulled);
+		return { text: count > 0 ? String(count) : null, settled: null };
 	}
 
 	// ── In and out ──────────────────────────────────────────
 
-	async begin(workId: string, moves: readonly GrabMove[] = []): Promise<void> {
+	async begin(workId: string, moves: readonly SentMove[] = []): Promise<void> {
 		if (this.open) return;
-		const epoch = ++this.epoch;
 		this.workId = workId;
+		await this.enter(moves);
+	}
+
+	/** Enters once more, with the moves that were to be laid. */
+	async again(): Promise<void> {
+		if (this.stalled && this.phase === 'on') await this.enter(this.pending ?? []);
+	}
+
+	private async enter(moves: readonly SentMove[]): Promise<void> {
+		const epoch = ++this.epoch;
 		this.phase = 'entering';
-		this.moves = moves;
+		this.stalled = false;
+		this.pending = moves;
+		this.quiet();
 		try {
 			const answer = await this.ask(moves.length ? { moves, draw: 'whole' } : {});
 			const whole = answer.svg ? await this.deps.loadPicture(answer.svg) : null;
 			if (epoch !== this.epoch) { whole?.release(); return; }
 			this.adopt(answer, whole);
-			if (!this.canMove) this.notice = { kind: 'nothingToMove' };
+			this.pending = null;
+			if (!this.canMove) this.say({ kind: 'nothingToMove' });
 		} catch (cause) {
 			if (epoch !== this.epoch) return;
-			this.moves = [];
-			this.notice = this.said(cause);
+			const notice = this.said(cause);
+			// What may pass keeps the moves for another try.
+			this.stalled = notice.kind === 'busy' || notice.kind === 'failed';
+			if (!this.stalled) this.pending = null;
+			this.say(notice, null, true);
 		}
 		this.phase = 'on';
 	}
@@ -139,17 +176,19 @@ export class GrabSession {
 		this.drawing?.abort();
 		this.rest?.();
 		this.back?.();
+		this.hurry?.();
+		this.quiet();
 		this.waiting?.tell(undefined);
 		this.waiting = this.resting = null;
-		this.asking = this.drawing = this.rest = this.back = null;
+		this.asking = this.drawing = this.rest = this.back = this.hurry = this.pending = null;
 		this.press = null;
 		this.hit = null;
 		this.saveKey = null;
 		this.savedId = this.workId = null;
 		this.moves = this.units = this.entered = [];
-		this.held = this.pointed = this.chosen = this.notice = this.result = null;
+		this.held = this.pointed = this.chosen = null;
 		this.total = STILL;
-		this.dragging = this.settling = this.listOpen = this.goingBack = false;
+		this.dragging = this.settling = this.slow = this.stalled = this.listOpen = this.goingBack = false;
 		this.dropLayers();
 		this.show(null);
 		this.phase = 'off';
@@ -166,8 +205,9 @@ export class GrabSession {
 		if (this.phase === 'saved' && workId === this.savedId) this.end();
 	}
 
-	toKeep(): { workId: string; moves: readonly GrabMove[] } | null {
-		return this.workId && this.phase !== 'saved' && this.moves.length ? { workId: this.workId, moves: this.moves } : null;
+	toKeep(): { workId: string; moves: readonly SentMove[] } | null {
+		const moves = this.pending ?? this.moves;
+		return this.workId && this.phase !== 'saved' && moves.length ? { workId: this.workId, moves } : null;
 	}
 
 	// ── The pointer ─────────────────────────────────────────
@@ -178,21 +218,34 @@ export class GrabSession {
 		this.rest?.();
 		this.rest = null;
 		const resting = this.resting = {};
-		if (!at) { this.pointed = null; return; }
-		if (!this.ready) return;
-		if (this.fresh(at)) { this.pointed = this.hit!.unit; return; }
+		if (!at || !this.isOverPointed(at, reach)) this.pointed = null;
+		if (!at || !this.ready) return;
+		if (this.fresh(at)) { this.point(this.hit!.unit); return; }
 		this.rest = this.deps.after(HOVER_REST, () => {
-			if (this.ready) void this.pick(at, reach).then((unit) => { if (unit !== undefined && this.ready && this.resting === resting) this.pointed = unit; }, () => {});
+			if (this.ready) void this.pick(at, reach).then((unit) => { if (unit !== undefined && this.ready && this.resting === resting) this.point(unit); }, () => {});
 		});
 	}
 
-	down(at: GrabPoint, reach: number, onNothing: (down: boolean) => void): boolean {
+	private point(unit: GrabUnit | null): void {
+		this.pointed = unit;
+		if (unit && unit.id !== this.noticeUnit) this.hush();
+	}
+
+	/** The pointer is still where the pointed thing may be; past that, its glow goes before the next answer. */
+	private isOverPointed(at: GrabPoint, reach: number): boolean {
+		if (!this.pointed) return false;
+		const [left, top, right, bottom] = pieceOf({ unit: this.pointed, together: true }).box;
+		return at.x >= left - reach && at.x <= right + reach && at.y >= top - reach && at.y <= bottom + reach;
+	}
+
+	/** `onNothing` may be called before this returns: what is here can be known already. */
+	down(at: GrabPoint, reach: number, onNothing: (down: boolean) => boolean): boolean {
 		if (!this.ready || !this.canMove) return false;
 		this.arrive();
 		this.rest?.();
 		this.rest = null;
 		const press: Press = this.press = { way: STILL, start: null, before: null, lifted: 'no', onNothing };
-		this.notice = this.result = null;
+		this.quiet();
 		if (this.fresh(at)) this.take(press, this.hit!.unit);
 		else void this.pick(at, reach).then((unit) => {
 			if (unit !== undefined) this.take(press, unit);
@@ -200,7 +253,7 @@ export class GrabSession {
 		}, (cause) => {
 			if (this.press !== press) return;
 			this.press = null;
-			this.notice = this.said(cause);
+			this.say(this.said(cause));
 		});
 		return true;
 	}
@@ -232,7 +285,7 @@ export class GrabSession {
 		if (!unit?.alone) {
 			this.press = null;
 			this.pointed = null;
-			if (press.lifted !== 'cancelled') press.onNothing(press.lifted === 'no');
+			if (press.lifted !== 'cancelled' && !press.onNothing(press.lifted === 'no')) this.say({ kind: 'nothingHere' });
 			return;
 		}
 		if (press.lifted === 'cancelled') { this.press = null; return; }
@@ -251,7 +304,7 @@ export class GrabSession {
 	/** Another thing would be one move more than a work takes. The same thing's go on being one. */
 	private isFull(next: GrabHeld): boolean {
 		if (next === this.held || this.moves.length < MOST_MOVES) return false;
-		this.notice = { kind: 'full' };
+		this.say({ kind: 'full' });
 		return true;
 	}
 
@@ -348,13 +401,30 @@ export class GrabSession {
 
 	// ── The band and the list ───────────────────────────────
 
+	showList(open: boolean, chosen: GrabUnit | null = this.chosen): void {
+		this.listOpen = open;
+		this.choose(chosen);
+	}
+
+	/** Names a thing in the list; it is not moved. */
+	choose(unit: GrabUnit | null): void {
+		this.chosen = unit;
+		this.hush();
+	}
+
+	/** What a place would come to for this thing, before it is asked for. */
+	reach(unit: GrabUnit, at: PlaceId): ReturnType<typeof placeReach> {
+		const next = heldAfter(this.held, unit, this.moves);
+		return placeReach(next, next === this.held ? this.total : STILL, at);
+	}
+
 	/** The same move with, or without, what lies over the thing. */
 	setTogether(together: boolean): void {
 		if (!this.ready) return;
 		this.arrive();
 		if (!this.held || this.held.together === together) return;
 		const next = { ...this.held, together };
-		this.notice = this.result = null;
+		this.quiet();
 		if (isStill(this.total)) { this.held = next; return; }
 		void this.settle(next, bounded(this.total, pieceOf(next)), { held: this.held, total: this.total }, null);
 	}
@@ -363,9 +433,10 @@ export class GrabSession {
 	place(unit: GrabUnit, at: PlaceId): void {
 		if (!this.ready || !unit.alone) return;
 		this.arrive();
-		this.notice = this.result = null;
+		this.quiet();
 		const next = heldAfter(this.held, unit, this.moves);
 		if (this.isFull(next)) return;
+		if (this.reach(unit, at) === 'stuck') { this.say({ kind: 'cannotPlace' }, unit.id); return; }
 		void this.settle(next, at, { held: this.held, total: this.total }, at);
 	}
 
@@ -377,6 +448,8 @@ export class GrabSession {
 		this.hit = null;
 		const at = typeof to === 'string' ? to : null;
 		const moves = at ? [...next.base, { lines: pieceOf(next).lines, at, about: next.unit.alone!.lines }] : movesWith(next, to as GrabWay);
+		this.pending = moves;
+		const calm = this.hurry = this.deps.after(SLOW, () => { if (epoch === this.epoch && this.settling) this.slow = true; });
 		try {
 			if (moves.length === 0) {
 				this.adopt({ moves: [], units: [...this.entered] }, null);
@@ -387,7 +460,7 @@ export class GrabSession {
 				if (epoch !== this.epoch) return;
 				const last = moves.length > next.base.length ? answer.moves.at(-1)! : STILL;
 				if (at && before.held?.unit.id === next.unit.id && sameWay(last, before.total) && !isStill(before.total)) {
-					this.notice = { kind: 'alreadyThere' };
+					this.say({ kind: isAtPlace(next, last, at) ? 'alreadyThere' : 'cannotPlace' }, next.unit.id);
 					return;
 				}
 				const whole = answer.svg ? await this.deps.loadPicture(answer.svg) : null;
@@ -396,16 +469,24 @@ export class GrabSession {
 				this.held = next;
 				this.total = { dx: last.dx, dy: last.dy };
 			}
-			this.result = { unit: next.unit, place };
+			// Stopped at the paper's edge, it is not at the place that was asked for.
+			this.result = { unit: next.unit, place: at && !isAtPlace(next, this.total, at) ? null : place };
 		} catch (cause) {
 			if (epoch !== this.epoch) return;
-			const notice = this.said(cause);
-			// The place is where it stood before it was ever moved.
-			if (at && notice.kind === 'alreadyThere' && before.held === next && !isStill(before.total)) return await this.settle(next, STILL, before, place);
-			this.notice = notice;
+			let notice = this.said(cause);
+			// No move at all: the place is where it stood before it was ever moved, or it cannot go toward it.
+			if (at && notice.kind === 'alreadyThere') {
+				if (!isAtPlace(next, STILL, at)) notice = { kind: 'cannotPlace' };
+				else if (before.held === next && !isStill(before.total)) return await this.settle(next, STILL, before, place);
+			}
+			this.say(notice, next.unit.id);
 			this.goBack(before);
 		} finally {
-			if (epoch === this.epoch) this.settling = false;
+			calm();
+			if (epoch === this.epoch) {
+				this.settling = this.slow = false;
+				this.pending = null;
+			}
 		}
 	}
 
@@ -416,13 +497,15 @@ export class GrabSession {
 		const epoch = this.epoch, workId = this.workId!, moves = this.moves;
 		this.phase = 'saving';
 		this.listOpen = false;
-		this.notice = this.result = null;
+		this.quiet();
 		const of = JSON.stringify(moves);
 		if (this.saveKey?.of !== of) this.saveKey = { of, key: this.deps.newKey() };
 		let renewed = false;
 		for (let attempt = 0; ;) {
+			const controller = new AbortController();
+			const heard = this.deps.after(SAVE_ANSWER, () => controller.abort());
 			try {
-				const item = await saveGrab(this.deps.apiFetch, workId, moves, this.saveKey.key);
+				const item = await saveGrab(this.deps.apiFetch, workId, moves, this.saveKey.key, controller.signal).finally(heard);
 				if (epoch !== this.epoch) return;
 				this.savedId = item.id ?? null;
 				this.phase = 'saved';
@@ -436,15 +519,16 @@ export class GrabSession {
 					this.saveKey = { of, key: this.deps.newKey() };
 					continue;
 				}
-				// Nothing was heard, or only from a gateway in between.
-				const unheard = !(cause instanceof GrabRefused) || (cause.code === null && cause.notice.kind === 'failed' && cause.notice.status >= 502);
-				if (unheard && attempt < SAVE_WAITS.length) {
+				const notice = this.said(cause);
+				if (isUnheard(notice) && attempt < SAVE_WAITS.length) {
 					await new Promise<void>((resolve) => this.deps.after(SAVE_WAITS[attempt], resolve));
-					attempt += 1;
+					attempt = controller.signal.aborted ? SAVE_WAITS.length : attempt + 1;
 					if (epoch !== this.epoch) return;
 					continue;
 				}
-				this.notice = this.said(cause);
+				// The work kept under this key is in the trash: the next one is another work.
+				if (notice.kind === 'keptInTrash') this.saveKey = null;
+				this.say(notice, null, true);
 				this.phase = 'on';
 				return;
 			}
@@ -476,6 +560,27 @@ export class GrabSession {
 		const old = this.layers;
 		this.layers = null;
 		if (old) for (const picture of [old.below, old.held, old.above]) picture?.release();
+	}
+
+	private say(notice: GrabNotice, unit: number | null = null, stays = LASTING.has(notice.kind)): void {
+		this.quiet();
+		this.notice = notice;
+		this.noticeUnit = unit;
+		this.fading = stays ? null : this.deps.after(NOTICE_SHOWN, () => this.hush());
+	}
+
+	/** Takes back what was said about the last step; what is true of the whole picture stays. */
+	private hush(): void {
+		if (!this.fading) return;
+		this.fading();
+		this.fading = this.notice = null;
+	}
+
+	/** A new step: nothing said before it holds. */
+	private quiet(): void {
+		this.fading?.();
+		this.fading = this.notice = this.result = null;
+		this.noticeUnit = null;
 	}
 
 	private said(cause: unknown): GrabNotice {

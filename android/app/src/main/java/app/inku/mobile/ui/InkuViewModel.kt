@@ -655,6 +655,8 @@ enum class HistoryGroupMode {
 enum class SettingsPane {
     Home,
     DrawDefaults,
+    /** The texts 「作る」 of the phone offers. */
+    Examples,
     DrawingLog,
     Models,
     ChatGpt,

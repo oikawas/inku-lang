@@ -24,6 +24,8 @@ sealed interface PhoneRoute {
 /** A window over the pages. */
 sealed interface PhoneSheet {
     data object Make : PhoneSheet
+    /** The texts [Make] may start from; it gives way to that window. */
+    data object Examples : PhoneSheet
     /** What is missing before [purpose] can draw. */
     data class Guide(val purpose: DrawDefaultPurpose) : PhoneSheet
     data object Review : PhoneSheet

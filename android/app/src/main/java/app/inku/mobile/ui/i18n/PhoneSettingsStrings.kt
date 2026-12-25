@@ -3,6 +3,7 @@ package app.inku.mobile.ui.i18n
 /** The words of the phone's settings and of taking in and writing out work packs. */
 internal data class PhoneSettingsStrings(
     val display: String,
+    val examples: String,
     val export: String,
     val data: String,
     val about: String,
@@ -46,6 +47,7 @@ internal data class PhoneSettingsStrings(
 
 private val JA = PhoneSettingsStrings(
     display = "文字の大きさと描画の動き",
+    examples = "例文",
     export = "共有カードと電子透かし",
     data = "データ",
     about = "inkuについて",
@@ -89,6 +91,7 @@ private val JA = PhoneSettingsStrings(
 
 private val EN = PhoneSettingsStrings(
     display = "Text size and drawing motion",
+    examples = "Examples",
     export = "Share cards and watermark",
     data = "Data",
     about = "About inku",

@@ -45,6 +45,24 @@ class PhoneNavigationTest {
     }
 
     @Test
+    fun theExamplesGoBackToTheWordsAndNothingElseDoes() {
+        navigation.open(PhoneRoute.Saijiki)
+        navigation.openSheet(PhoneSheet.Examples)
+        assertTrue(navigation.back()); assertEquals(PhoneSheet.Make, state.sheet)
+        assertTrue(navigation.back()); assertNull(state.sheet)
+        assertEquals(listOf(PhoneRoute.Saijiki), state.path)
+        // The dismissal of a window that has already gone.
+        navigation.closeExamples()
+        assertNull(state.sheet)
+        navigation.openSheet(PhoneSheet.Review)
+        navigation.closeExamples()
+        assertEquals(PhoneSheet.Review, state.sheet)
+        navigation.openSheet(PhoneSheet.Examples)
+        navigation.closeSheet()
+        assertNull("closing for the settings leaves no window", state.sheet)
+    }
+
+    @Test
     fun aWorkKeepsTheOrderOfItsViewingAndANewSeriesComesFirst() {
         navigation.openWork(entry("b"))
         navigation.move(1)

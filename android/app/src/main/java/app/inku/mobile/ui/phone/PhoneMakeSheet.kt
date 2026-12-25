@@ -3,8 +3,8 @@ package app.inku.mobile.ui.phone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -41,7 +41,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
 import app.inku.mobile.ui.hasDescription
+import app.inku.mobile.ui.i18n.phoneExamplesStrings
 import app.inku.mobile.ui.i18n.phoneHomeStrings
+import app.inku.mobile.ui.icons.IconBeside
 import app.inku.mobile.ui.icons.InkuIcon
 import app.inku.mobile.ui.settings.DrawDefaultPurpose
 import app.inku.mobile.ui.theme.PhoneHomeTokens
@@ -53,8 +55,10 @@ internal fun PhoneMakeSheet(session: PhoneSession, state: InkuUiState, viewModel
     val strings = phoneHomeStrings(state.uiLanguage)
     val drawing = session.drawing
     val draft by drawing.words.collectAsState()
+    // An example is read from its beginning; the author's own words go on from their end.
+    val arrived = remember { drawing.exampleArrived }
     // The field keeps its own text: a value that comes back a frame later breaks a word being composed.
-    var field by remember { mutableStateOf(TextFieldValue(drawing.words.value, TextRange(drawing.words.value.length))) }
+    var field by remember { mutableStateOf(TextFieldValue(drawing.words.value, TextRange(if (arrived) 0 else drawing.words.value.length))) }
     LaunchedEffect(draft) {
         val now = drawing.words.value
         if (now != field.text) field = TextFieldValue(now, TextRange(now.length))
@@ -69,13 +73,17 @@ internal fun PhoneMakeSheet(session: PhoneSession, state: InkuUiState, viewModel
                 .testTag("PhoneSheet:Make"),
             Arrangement.spacedBy(PhoneHomeTokens.sheetGap),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // With large text the second group goes to a line of its own.
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                 TextButton(session.navigation::closeSheet, Modifier.sizeIn(minHeight = PhoneHomeTokens.touch)) {
                     Text(strings.cancel, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.weight(1f))
-                IconButton({ session.startPhoto() }, Modifier.semantics { contentDescription = strings.fromPhoto }.testTag("PhoneMake:Camera"),
-                    enabled = !state.isRunning) { InkuIcon("btn-camera", Modifier.size(PhoneHomeTokens.icon)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({ session.navigation.openSheet(PhoneSheet.Examples) }, Modifier.sizeIn(minHeight = PhoneHomeTokens.touch).testTag("PhoneMake:Examples"),
+                        enabled = !state.isRunning) { IconBeside("btn-examples") { Text(phoneExamplesStrings(state.uiLanguage).title) } }
+                    IconButton({ session.startPhoto() }, Modifier.semantics { contentDescription = strings.fromPhoto }.testTag("PhoneMake:Camera"),
+                        enabled = !state.isRunning) { InkuIcon("btn-camera", Modifier.size(PhoneHomeTokens.icon)) }
+                }
             }
             BasicTextField(
                 value = field,
@@ -99,7 +107,7 @@ internal fun PhoneMakeSheet(session: PhoneSession, state: InkuUiState, viewModel
             PhoneMainButton(strings.draw, { drawing.draw(field.text) }, PhoneHomeTokens.drawHeight, PhoneHomeTokens.drawSide,
                 Modifier.align(Alignment.End).testTag("PhoneMake:Draw"), enabled = hasDescription(field.text) && !state.isRunning)
         }
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        LaunchedEffect(Unit) { if (arrived) drawing.exampleArrived = false else focus.requestFocus() }
     }
 }
 

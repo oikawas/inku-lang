@@ -290,6 +290,7 @@ import app.inku.mobile.ui.i18n.messageFor
 import app.inku.mobile.ui.i18n.LocalUiLanguage
 import app.inku.mobile.ui.i18n.stringsFor
 import app.inku.mobile.ui.i18n.UiLanguage
+import app.inku.mobile.ui.i18n.phoneExamplesStrings
 import app.inku.mobile.ui.i18n.savedWorkParityStrings
 import app.inku.mobile.ui.camera.CameraCaptureState
 import app.inku.mobile.ui.camera.CameraFailure
@@ -5522,6 +5523,10 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
                         developerNotice = if (enabled) strings.developerModeOn else strings.developerModeOff
                     })
                 SettingsPane.DrawDefaults -> DrawDefaultsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Examples -> Column(Modifier.fillMaxSize()) {
+                    SettingsHeader(state.settingsPane, viewModel)
+                    app.inku.mobile.ui.phone.PhoneExamplesPage(viewModel.phone, state.uiLanguage, Modifier.weight(1f))
+                }
                 SettingsPane.DrawingLog -> DrawingLogSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Models -> ModelSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.ChatGpt -> ChatGptSettingsPanel(state, viewModel, Modifier.fillMaxSize())
@@ -7394,6 +7399,7 @@ internal fun settingsPaneIcon(pane: SettingsPane): String? = when (pane) {
     SettingsPane.Home -> null
     SettingsPane.Misc -> "set-display"
     SettingsPane.DrawDefaults -> "btn-change"
+    SettingsPane.Examples -> "btn-examples"
     SettingsPane.Models -> "drawing-model"
     SettingsPane.ChatGpt -> "set-chatgpt"
     SettingsPane.Demo -> "set-demo"
@@ -7426,6 +7432,7 @@ internal fun SettingsHeadingTitle(pane: SettingsPane, title: String) {
 private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Home -> S.settings
     SettingsPane.DrawDefaults -> S.drawDefaultsTitle
+    SettingsPane.Examples -> phoneExamplesStrings(LocalUiLanguage.current).title
     SettingsPane.DrawingLog -> S.drawingLogTitle
     SettingsPane.Models -> S.modelSettings
     SettingsPane.ChatGpt -> S.chatGptPlan
@@ -7444,6 +7451,7 @@ private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
 private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Home -> "List + Detail"
     SettingsPane.DrawDefaults -> S.drawDefaultsPaneSubtitle
+    SettingsPane.Examples -> phoneExamplesStrings(LocalUiLanguage.current).settingsHint
     SettingsPane.DrawingLog -> S.drawingLogPaneSubtitle
     SettingsPane.Models -> "OpenAI / Claude / Gemini / NVIDIA"
     SettingsPane.ChatGpt -> S.chatGptConnectionSubtitle

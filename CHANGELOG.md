@@ -70,6 +70,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On the Android work page, long-press a thing in the picture to hold it and move it with your finger. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things. **Keep this** then saves the result as one new work in the same series, without an LLM. **Cancel** or the phone's back returns to the saved picture. The original does not change. The new work can be refined by its colors and touch only.
 
+- The **Create** window on Android now has **Examples**. Choosing one of the Japanese or English texts puts it in the description. Drawing does not start, and with unsaved writing you are asked first. On the **Examples** page in Settings you can rewrite, add, delete and reorder them, up to 10 in each language. They are kept on the phone, and each language can go back to the original examples.
+
 
 - Added shared core rules for choosing color and touch options on phones and linking words in a description to sections of the instructions.
 

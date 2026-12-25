@@ -202,6 +202,21 @@ class PhoneDrawing internal constructor(private val session: PhoneSession) {
         mutableWords.value = text
     }
 
+    /** The example put in last. It outlives a drawing, whose failure or review brings the words back. */
+    private var example = ""
+
+    /** Until 「作る」 shows the example just put in: from its beginning, without the keyboard. */
+    internal var exampleArrived = false
+
+    internal fun putExample(text: String) {
+        setWords(text)
+        example = text
+        exampleArrived = true
+    }
+
+    /** The author's own words are in 「作る」: an example can be chosen again and is not among them. */
+    internal val hasWriting: Boolean get() = trimDescription(words.value).let { it.isNotEmpty() && it != trimDescription(example) }
+
     fun draw(words: String) {
         val text = trimDescription(words)
         if (!hasDescription(text)) return session.showMessage(session.strings.promptEmpty)

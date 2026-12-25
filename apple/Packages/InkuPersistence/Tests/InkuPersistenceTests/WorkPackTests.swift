@@ -296,10 +296,19 @@ final class WorkPackTests: XCTestCase {
             }
         }
         let original = try lineage()
-
+        // Drawn from work-1, which was written from an image, work-2 is held through it alone.
+        try await DatabaseQueue(path: url.path).write { db in
+            for (id, image) in [("work-1", #","image_ddl":{}"#), ("work-2", "")] {
+                try db.execute(sql: "INSERT INTO imported_performance_contexts (work_id, context) VALUES (?, ?)", arguments: [id,
+                    Data(#"{"schema":"inku.saved-work-context.v2","authority":{"authority":"description_authoritative"}\#(image)}"#.utf8)])
+            }
+        }
         // The middle work: its node is the child of one stored edge and the parent of another, toward a live work.
         _ = try await db.permanentlyDelete(ids: ["work-1"], requireTrashed: false)
         XCTAssertEqual(try lineage().nodes[1]["state"], "tombstone")
+        XCTAssertEqual(try lineage().edges.map { $0["metadata"] }, ["{}", #"{"description_locked":true}"#])
+        let held = try await db.descriptionLocks(workIDs: ["work-2"])
+        XCTAssertEqual(held, ["work-2": true])
         let middle = try await db.importWorkPack(reader)
         XCTAssertEqual(middle.workIDs, ["work-1"])
         XCTAssertEqual(middle.skipped, 2)

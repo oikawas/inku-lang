@@ -331,35 +331,9 @@ public actor InkuDatabase {
         }
     }
 
-    /// One snapshot for a page and all of its shared ancestors.
-    public func descriptionLockNodes(workIDs: [String]) throws -> DescriptionLockStoredBatch {
-        try queue.read { db in
-            func work(_ id: String) throws -> DescriptionLockWork? {
-                try Row.fetchOne(db, sql: "SELECT lineage_node_id, ddl, ddl_source_origin FROM history WHERE id = ?", arguments: [id]).map {
-                    DescriptionLockWork(lineageNodeID: $0["lineage_node_id"], ddl: $0["ddl"], ddlSourceOrigin: $0["ddl_source_origin"])
-                }
-            }
-            var starts: [String: DescriptionLockWork] = [:]
-            var walked: [String: (node: LineageNode, edge: LineageEdge?, work: DescriptionLockWork?)] = [:]
-            var unlinked = Set<String>(), missing = Set<String>()
-            for workID in Set(workIDs) {
-                guard let start = try work(workID) else { continue }
-                starts[workID] = start
-                guard let startNode = start.lineageNodeID else { unlinked.insert(workID); continue }
-                var current: String? = startNode, seen = Set<String>()
-                while let id = current, seen.insert(id).inserted, walked[id] == nil, !missing.contains(id) {
-                    guard let node = try LineageNode.fetchOne(db, key: id) else { missing.insert(id); break }
-                    let edge = try LineageEdge.fetchOne(db, sql: "SELECT * FROM lineage_edges WHERE child_node_id = ?", arguments: [id])
-                    walked[id] = (node, edge, try node.historyID.flatMap(work))
-                    current = edge?.parentNodeID
-                }
-            }
-            let facts = try Self.descriptionLockFacts(workIDs: walked.values.compactMap(\.node.historyID) + unlinked, in: db)
-            let nodes = walked.mapValues { row in
-                DescriptionLockStoredNode(node: row.node, edge: row.edge, work: row.work, facts: row.node.historyID.flatMap { facts[$0] })
-            }
-            return DescriptionLockStoredBatch(starts: starts, nodes: nodes, unlinkedFacts: facts.filter { unlinked.contains($0.key) })
-        }
+    /// Whether each work is held by its DDL rather than by its description; missing ancestry or records are treated as held.
+    public func descriptionLocks(workIDs: [String]) throws -> [String: Bool] {
+        try queue.read { try DescriptionLocks.locked(workIDs: workIDs, in: $0) }
     }
 
     /// A page's ancestry and authoring records from one read snapshot, sharing common ancestors.
@@ -908,6 +882,11 @@ public actor InkuDatabase {
         let result = try queue.write { db in
             var deleted: [String] = []
             var executions: Set<String> = []
+            // Read before anything goes: a held child may be held only by its parent's records.
+            let below = try DescriptionLocks.Below(nodeIDs: String.fetchAll(db, sql: """
+                SELECT lineage_node_id FROM history
+                WHERE id IN (SELECT value FROM json_each(?)) AND lineage_node_id IS NOT NULL AND (trashed OR NOT ?)
+                """, arguments: [String(decoding: JSONEncoder().encode(ids), as: UTF8.self), requireTrashed]), in: db)
             for id in Set(ids) {
                 guard let row = try Row.fetchOne(db, sql: "SELECT trashed, lineage_node_id FROM history WHERE id = ?", arguments: [id]),
                       !requireTrashed || row["trashed"] as Bool else { continue }
@@ -930,6 +909,7 @@ public actor InkuDatabase {
                                    arguments: [location.executionID, location.effectID])
                 }
             }
+            try below.keep(in: db)
             for executionID in executions {
                 guard activeExecutionUsers[executionID] == nil else { continue }
                 guard let row = try Row.fetchOne(db, sql: "SELECT revision, snapshot FROM execution_snapshots WHERE id = ?", arguments: [executionID]),
@@ -1489,14 +1469,14 @@ public actor InkuDatabase {
 
     /// Each work's variation authority and whether its context holds an image DDL, from a v1 or v2 context whose
     /// authority is text; nothing else of the context is checked.
-    private static func descriptionLockFacts(workIDs: [String], in db: Database) throws -> [String: DescriptionLockContextFacts] {
+    static func descriptionLockFacts(workIDs: [String], in db: Database) throws -> [String: DescriptionLocks.ContextFacts] {
         let rows = try savedContextFields(workIDs: workIDs, fields: """
             json_extract(context, '$.authority.authority') AS authority, json_type(context, '$.image_ddl') = 'object' AS is_image
             """, condition: """
             json_extract(context, '$.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
             AND json_type(context, '$.authority.authority') = 'text'
             """, in: db)
-        return Dictionary(rows.map { ($0["work_id"], DescriptionLockContextFacts(authority: $0["authority"], isImage: $0["is_image"] as Bool? ?? false)) },
+        return Dictionary(rows.map { ($0["work_id"], DescriptionLocks.ContextFacts(authority: $0["authority"], isImage: $0["is_image"] as Bool? ?? false)) },
                           uniquingKeysWith: { first, _ in first })
     }
 

@@ -21,32 +21,9 @@ public enum CoreDerivations {
 }
 
 extension PipelineHost {
-    /// A single core traversal for the requested works, with missing ancestry treated as locked.
+    /// Whether each work is held by its DDL, with missing ancestry treated as held.
     public func descriptionLocks(workIDs: [String]) async throws -> [String: Bool] {
-        let batch = try await database.descriptionLockNodes(workIDs: workIDs)
-        var starts: [ExactJSON] = [], nodes: [ExactJSON] = [], unknownStarts = Set<String>()
-        // The database reads a v1 or v2 context's text authority and whether it holds an image DDL (`facts`).
-        for (id, work) in batch.starts {
-            let f = work.lineageNodeID.flatMap { batch.nodes[$0] }.flatMap(\.facts) ?? batch.unlinkedFacts[id]
-            if work.lineageNodeID == nil && f == nil { unknownStarts.insert(id) }
-            starts.append(.object(["history_id": .string(id), "node_id": work.lineageNodeID.map(ExactJSON.string) ?? .null,
-                                   "variation_authority": f.map { .string($0.authority) } ?? .null, "image_ddl": .bool(f?.isImage ?? false)]))
-        }
-        for (id, stored) in batch.nodes {
-            let f = stored.facts
-            // A missing historical work or unreadable context leaves a gap for core to report as unknown.
-            if stored.node.historyID != nil && (stored.work == nil || f == nil) { continue }
-            nodes.append(.object(["node_id": .string(id), "history_id": stored.node.historyID.map(ExactJSON.string) ?? .null,
-                "parent_node_id": stored.edge.map { .string($0.parentNodeID) } ?? .null,
-                "derivation_kind": stored.edge.map { .string($0.derivationKind) } ?? .null,
-                "ddl": stored.work?.ddl.map(ExactJSON.string) ?? .null,
-                "ddl_source_origin": stored.work?.ddlSourceOrigin.map(ExactJSON.string) ?? .null,
-                "variation_authority": f.map { .string($0.authority) } ?? .null, "image_ddl": .bool(f?.isImage ?? false)]))
-        }
-        let request: ExactJSON = .object(["action": .string("description_lock"), "starts": .array(starts), "nodes": .array(nodes), "complete": .bool(false)])
-        let answer = try ExactJSON(data: InkuCore.compositionRules(request.data))
-        guard answer["outcome"].string == "ok", let locked = answer["result"]["locked"].object else { throw HostError("description_lock_unavailable") }
-        return Dictionary(uniqueKeysWithValues: Set(workIDs).map { ($0, unknownStarts.contains($0) || locked[$0] != .bool(false)) })
+        try await database.descriptionLocks(workIDs: workIDs)
     }
 
     public func descriptionLocked(workID: String) async throws -> Bool {

@@ -736,6 +736,11 @@
 	@container canvas-area (max-width: 435px) {
 		.canvas-corner-right.moving { max-width: 34px; }
 	}
+	/* A low window with the list beside the picture. */
+	@container canvas-area (max-width: 435px) and (max-height: 215px) {
+		.canvas-corner-right.moving { right: 10px; max-width: 74px; }
+		.zoom-controls.moving { bottom: 2px; }
+	}
 	.zoom-reset { border-left: 1px solid var(--border) !important; font-size: var(--ui-font-size-11) !important; color: var(--floating-control-muted) !important; }
 	.download-icon {
 		width: 14px;

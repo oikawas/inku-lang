@@ -3,40 +3,58 @@
 These three installable examples follow the [authoring guide](../../PLUGIN.md) for `inku.plugin-package.v2` and can be added to Server (Web) or the macOS app. Each zip holds `package.json` at its root and Saijiki PNGs. Switch the Settings dialog to "Detailed" mode to install or manage plugin packages in Web and macOS. The examples are not bundled with the product.
 
 - [Five water words (zip)](water-nihonga.zip) and [JSON](water-nihonga/package.json)
-- [Four sky words (zip)](sky-nihonga.zip) and [JSON](sky-nihonga/package.json)
-- [Three autumn grass words (zip)](akikusa-nihonga.zip) and [JSON](akikusa-nihonga/package.json)
+- [Five sky words (zip)](sky-nihonga.zip) and [JSON](sky-nihonga/package.json)
+- [Two autumn grass words (zip)](akikusa-nihonga.zip) and [JSON](akikusa-nihonga/package.json)
 - [Scripts that make the word definitions](scripts/README.md) (Python; they build the twelve words' v2 definitions and check them against the files above)
 
-| id | Primary Japanese name | Primary English name | Kind | Japanese note | English note |
+| id | Japanese names (the first is primary) | English names (the first is primary) | Kind | Japanese note | English note |
 |---|---|---|---|---|---|
-| `Water.Stream` | 水流 | stream | scene | 琳派の流水のように、渦を伴って流れるS字の水流。 | An S-shaped stream with eddies, like Rinpa flowing water. |
-| `Water.Ripples` | 波紋 | ripples | scene | 真上から見た波紋。滲む雫と、外ほど途切れる輪。 | A ripple seen from above: a bleeding drop and rings that break toward the outside. |
-| `Water.Rings` | 水輪 | rings | scene | 斜めから見た波紋。横長の輪と、水面の映り。 | A ripple seen at a low angle: flattened rings and reflections on the water. |
-| `Water.River` | 川 | river | scene | 遠くへ曲がりながら細まる川。 | A river bending as it narrows into the distance. |
-| `Water.Sea` | 海 | sea | scene | 水平線まで続く海原と波頭。 | Open sea to the horizon, with crests. |
-| `Sky.Clouds` | 雲 | clouds | scene | すやり霞の雲。金の芯を通した横長の帯。 | Suyari-gasumi clouds: long bands with gold cores. |
-| `Sky.Heavens` | 大空 | heavens | scene | 一文字ぼかしの空。上端から暈す群青。 | An ichimonji-bokashi sky: ultramarine shaded down from the top. |
-| `Sky.Rain` | 雨 | rain | scene | 風に斜めに降る夕立。三層の雨脚に雨雲と雨霞を添える。 | A sudden shower slanting on the wind: three layers of rain with a rain cloud and mist. |
-| `Sky.Snow` | 雪 | snow | scene | 胡粉の牡丹雪。暗い地に向く。 | Gofun peony snow, for a dark ground. |
-| `Akikusa.Susuki` | すすき | silver grass | object | 風に靡くすすきの株。銀の穂を付けた茎三本と、根元から弧を描く葉。色の語で穂の色が替わる。 | A clump of silver grass in the wind: three stems with silvery ears and arching blades. |
-| `Akikusa.Obana` | 尾花 | silver grass plume | object | すすきの穂ひとつの近景。細い小穂が扇に開き、風下へ弓なりに垂れる。 | A close view of one silver grass ear: fine spikelets fanning and bowing downwind. |
-| `Akikusa.SusukiField` | すすき原 | silver grass field | scene | 画面の下に並び、風にそろって靡くすすきの群れ。武蔵野図のように。 | Silver grass along the bottom of the picture, all bowing together in the wind. |
+| `Water.River` | 川、大河 | river | scene | 奥から手前へ曲がりながら広がる水の流れ。淡い岸の間に残した余白が水で、数は手前の水の筋。 | Water winding from the distance and widening toward the viewer. The count is the near strands. |
+| `Water.Sea` | 海、わたの原 | sea | scene | 水平線まで続く海の面（海の中や深海ではない）。数は手前の波。 | Open sea up to the horizon, not underwater. The count is the near waves. |
+| `Water.WaterSurface` | 水面 | water surface | scene | 水平線も岸も無い、静かな水の面。淡い横の線だけで描き、数は手前の筋。 | A calm water surface with no horizon or bank. Pale level strokes; the count is the near ones. |
+| `Water.Stream` | 水流 | stream | scene | 横へ流れる水の筋。ゆるいS字で画面を横切り、数は筋の本数。 | Strands of water flowing across. They cross the picture in a gentle S; the count is the strands. |
+| `Water.Ripples` | 波紋 | ripples | scene | 斜めから見た、水に広がる輪。数は輪の数。 | Rings spreading on water, seen at a low angle. The count is the rings. |
+| `Sky.Clouds` | 雲 | clouds, cloud | scene | 空に浮かぶ白い雲のかたまり。数は雲の数。 | White masses of cloud. The count is the clouds. |
+| `Sky.Haze` | 霞、霧、靄 | mist, fog | scene | 横にたなびく薄い霞・霧・靄。ほかの物より後に置くと、手前にかかってよく見える。数は帯の数。 | Thin horizontal bands of mist, fog or haze. Best placed after other shapes; the count is the bands. |
+| `Sky.Heavens` | 大空、青空、夜空 | sky, skies, heavens | scene | 上の端から下へ薄れる藍の空で、昼にも夜にも使える。数は摺り重ねる回数で、増やすと濃くなる。 | An indigo sky fading down from the top edge, for day or night. A higher count makes it deeper. |
+| `Sky.Rain` | 雨 | rain | scene | 斜めに降る細い雨。数は中くらいの雨脚の本数で、風の向きは種で替わる。 | Fine rain falling at a slant. The count is the mid-length streaks; the seed picks the slant. |
+| `Sky.Snow` | 雪 | snow | scene | 空から降る雪の粒（積もった雪ではない）。画面全体に淡い灰を敷く。数は小さい粒の数。 | Falling snowflakes, not snow on the ground. A pale gray covers the picture; the count is flakes. |
+| `Akikusa.Susuki` | すすき、ススキ、芒 | silver grass, pampas grass, susuki | scene | 画面の下に群れて靡くすすき。三列の丈と傾きを違え、数は手前の穂の本数。 | Silver grass massed along the bottom, bowing in the wind. The count is the front plumes. |
+| `Akikusa.Reed` | 葦、芦、蘆 | reeds, reed | object | 水辺に立つ細い葦の一本で、置き場・大きさ・本数を書いて並べる。色は背景に合わせて黒か白になる。 | One slender reed standing by water; write its place, size and number. Black, or white on dark. |
 
-The name `空` conflicts with a core word, so `Sky.Heavens` now uses `大空`. DDL calls the braced primary name, such as `{stream}.` or `{heavens}.` The old qualified spelling remains readable during the saved-work migration period.
+The name `空` conflicts with a core word, so the primary name of `Sky.Heavens` is `大空`. DDL calls any of a word's names in braces, such as `{stream}.` or `{skies}.` The old qualified spelling, such as `Water.Stream`, is not drawn.
 
-**Objects and scenes.** `{silver grass}` and `{silver grass plume}` are objects: like a square, they take a place, a size and a count, as in `Place a large {silver grass} at the right edge.` or `Line up 3 {silver grass} at the bottom.` A color word replaces their main color (the gray of the ears and stems): `yellow {silver grass}` is gold in the evening light, and `white {silver grass}` on an ink wash ground gives white ears like Hōitsu's autumn grasses. The other words are scenes: the definition decides where they lie on the canvas, and their count is an inner count (lines, rings, plants and so on).
+**Objects and scenes.** Only `{reeds}` is an object. Like a shape, it takes a place, a size and a number.
 
-**Saijiki v3 (current is v4).** These example definitions use Saijiki v3 tool words, which remain readable under the current Saijiki v4. The v2 thick and thin brushes became gouache, and a thick brush written directly carries the thickness `thick`. Where a `cycle` table chooses the tool (the lines of stream, the rings of ripples, the strokes of heavens), the migration cannot carry the thickness, so only the name became gouache. The Saijiki pictures were redrawn with the v3 renderer.
+```
+Line up 9 width 0.072, height 0.36 {reeds} at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Place a width 0.16, height 0.8 {reeds} at horizontal 0.5, vertical 0.5.
+```
 
-**Figure count.** A work holds at most 64 figure instructions. An object word counts as one figure instruction toward the 64 limit, while its content counts toward the work-wide template-node and primitive-mark limits (in these examples, {silver grass} has 29, {silver grass plume} 14, and the scene {silver grass field} 7 per plant). With many words in one work, write counts to stay within the limits (see [PLUGIN §3.10](../../PLUGIN.md)).
+A reed sets no color, so its lines are black or white, whichever is farther from the background. A color word does not change it. The other eleven words are scenes: the definition decides their place, size and color. A place, a size or a color written in the sentence is dropped and the picture stays the same. A numeric range shifts the whole picture to that range, so do not write one for a scene. A number, as in `5 {silver grass}.`, is an inner count (front plumes, rings, streaks of rain and so on; see the notes in the table). Without a number, one is chosen from the word's own few.
+
+**Range of the number.** River 1–9; sea, water surface, stream and sky 1–12; ripples and clouds 1–8; mist 1–5; rain and snow 1–80; silver grass 1–30. A word with a number outside its range is not drawn.
+
+**Order.** Words lie over one another in the order written. Write a word that serves as background (sea, sky, snow and the like) first; mist shows better when written late.
+
+**Saijiki v5.** The words for tools, surfaces, variation and the like in these definitions are read by the current Saijiki v5. Place and angle words are retired from documents but remain valid inside definitions.
+
+**Figure count.** A work holds at most 64 figure instructions. Without a number, the scenes use: river 6, sea 5, water surface 4, stream 5, ripples 6–8, clouds 8, mist 4, sky 2, rain 3, snow 4, silver grass 8. Ripples use 2 per ring, clouds 4 per cloud, mist 2 per band, and sky as many as its number. Reeds, an object, count as one however many are lined up; their content counts toward the work-wide template nodes (19 per sentence, at most 128 per work) and marks (9 per reed, at most 400 per work). See [PLUGIN §3.10](../../PLUGIN.md).
+
+**If you have an earlier version (1.x).** Replacing it with the new zip changes two things in new works drawn afterward.
+
+- Three words are gone: `{rings}`, `{silver grass plume}` and `{silver grass field}`. A sentence that calls one of them is not drawn. Use `{ripples}` for rings, `{silver grass}` for a mass and `{reeds}` for stems placed one by one.
+- `{silver grass}` has changed from an object, a clump you place, to a scene, a mass along the bottom of the canvas. `Line up 3 {silver grass} at the bottom.` now draws a mass with three front plumes.
+
+Saved works do not change. Drawing a saved work's DDL again still uses the definitions saved with it. For that reason, water surface, mist and reeds are not drawn when you add them to the DDL of a work saved with the earlier version. Use them in a new work. Drawing again from the description uses the new definitions.
 
 ## DDL export examples
 
-Every `*.ddl.json` is `inku.ddl-export.v2` (with `"saijiki": "inku.saijiki.v4"`). Its `plugins` carry `{definition,note}` and its DDL calls visible names in braces. Import through Web, macOS, or Android's new DDL dialog, or CLI `uv run --no-sync inku-cli paint --input-mode ddl --file`; definitions apply to that one new work without installation.
+Every `*.ddl.json` is `inku.ddl-export.v2` (with `"saijiki": "inku.saijiki.v5"`). Its `plugins` carry `{definition,note}` and its DDL calls visible names in braces. Import through Web, macOS, or Android's new DDL dialog, or CLI `uv run --no-sync inku-cli paint --input-mode ddl --file`; definitions apply to that one new work without installation.
 
 - All words: [water in Japanese](water.ja.ddl.json) / [English](water.en.ddl.json), [sky in Japanese](sky.ja.ddl.json) / [English](sky.en.ddl.json), [autumn grasses in Japanese](akikusa.ja.ddl.json) / [English](akikusa.en.ddl.json)
-- Single words: [stream](water-stream.en.ddl.json), [ripples](water-ripples.en.ddl.json), [rings](water-rings.en.ddl.json) (Japanese counterparts are also present)
+- Single words: [stream](water-stream.en.ddl.json) and [ripples](water-ripples.en.ddl.json) (Japanese counterparts are also present)
 
-<img src="water.svg" width="420" alt="Ultramarine and pale-ink water lines, ripples, and rings on washi ground">
+<img src="water.svg" width="420" alt="A pale indigo sea up to the horizon, with ripples spreading on the water, on a washi ground">
 
-The water words refer to Rinpa flowing water, bleeding ink, and the gaps in modern Japanese painting. The sky words refer to suyari-gasumi bands, ichimonji bokashi, rain strokes, and gofun snow. The autumn grasses refer to the windswept silver grass of Sakai Hōitsu's and Suzuki Kiitsu's autumn-grass paintings and the Musashino screens. They use the core's `emit`, `repeat`, `vary`, `transform`, and meaning words rather than new primitives or executable code. The zip supplies each preview PNG. The Web package check draws both Japanese and English examples as well as validating definitions.
+The words refer to the empty space, the gradation and the varied brushwork of Japanese painting. Pale faces are in silverpoint, which leaves no outline, and most near lines in a fine gouache brush that tapers, so the words do not push forward when laid over other things. The river leaves the paper between its banks as water, the sky follows the gradation of woodblock prints, and the silver grass follows the windswept masses of Rinpa autumn-grass paintings. They use the core's `emit`, `repeat`, `vary`, `transform`, and meaning words rather than new primitives or executable code. The zip supplies each preview PNG. The Web package check draws both Japanese and English examples as well as validating definitions.

@@ -9,7 +9,7 @@
   （公開アーキテクチャ文書）の 2 枚の私家版ノートに分かれていた。三者の行はすべて本表へ移した。
 - **文体規則・禁止語と制限語・機械検査（`web/scripts/i18n-lint.mjs`）との対**は、引き続き
   `web/src/lib/i18n/GLOSSARY.md` が正本である。訳語を引くのは本表、書き方の規則を引くのはあちら。
-- **対象外**: 歳時記の語彙（正本は `core/crates/inku-ddl/assets/saijiki-v4.json`。`sumi` / `washi` は DDL の語彙値）、
+- **対象外**: 歳時記の語彙（正本は `core/crates/inku-ddl/assets/saijiki-v5.json`。`sumi` / `washi` は DDL の語彙値）、
   JSON Score の鍵・API フィールド名・DB 列名・`rh3` 等の識別子（表示層の語で動かさない）。
 - **★印**は、裁定待ちだった対応を 2026-08-17 に上記方針の適用で確定させた行である。
 

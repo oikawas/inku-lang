@@ -24,9 +24,9 @@
 | 座標の基準 | 見えない箱（`aspect` の縦横比）の `(0.0, 0.0)`〜`(1.0, 1.0)` | キャンバス全体の `(0.0, 0.0)`〜`(1.0, 1.0)` |
 | `aspect` 欄 | **必須**（`1`〜`16` の整数二つを `:` でつなぐ。例 `"1:1"`, `"2:3"`） | 書けません（書くと `scene_has_aspect`） |
 | `counter` 欄 | 任意（`flat` 枚 / `long` 本 / `general` 個） | 最上位には書けません（`receives: "count"` 引数内でのみ指定可） |
-| 呼出し時の位置・数・大きさ・傾き | 外側の箱に自動で働きます（`画面の横0.5、縦0.5の位置に、｛星｝を3個置く。`） | 原則として中身の座標固定。個数だけ内部で受けたい場合は `receives: "count"` を使います |
+| 呼出し時の位置・数・大きさ・傾き | 外側の箱に自動で働きます（`画面の横0.1〜0.9、縦0.2〜0.4の範囲に、｛星｝を3個並べる。`） | 原則として中身の座標固定。個数だけ内部で受けたい場合は `receives: "count"` を使います |
 | 呼出し時の色 | 色引数を宣言しなくても、最も多い literal 色（主の色）が自動で替わります | 色の引数を宣言したときだけ受けます |
-| 例文の書き方 | **置く動詞が必須**（例：`画面の横0.5、縦0.5の位置に、｛星｝を3個置く。`）。名だけの `｛星｝。` は何も描きません | 名だけで描けます（例：`｛星原｝。`） |
+| 例文の書き方 | **置く動詞が必須**（例：`画面の横0.1〜0.9、縦0.2〜0.4の範囲に、｛星｝を3個並べる。`）。名だけの `｛星｝。` は何も描きません | 名だけで描けます（例：`｛星原｝。`） |
 
 ### AI エージェントでプラグインを作成するときの進め方
 
@@ -34,7 +34,7 @@ AI エージェントがユーザーの指示を受けて新しいプラグイ�
 
 1. **要件の確認**: 作りたいモチーフが `object` か `scene` か、日本語名・英語名（`names.ja` / `names.en`）、色や個数の引数が必要かを決めます。
 2. **表現の分解**: 使用できる図形は §3.5 の **9 種類**（`circle`, `ellipse`, `triangle`, `square`, `polygon`, `line`, `arc`, `point`, `cloudform`）のみです。定義内に算術は無いため、対称配置・円周配置・傾けた弧（§3.9 図 2）などは外部スクリプト（Python など）で計算し、`exact_decimal` と `cycle` 表の JSON へ出力します（参考：[docs/plugins/scripts/helpers.py](docs/plugins/scripts/helpers.py)）。
-3. **厳格ルールの自己検査**: §3.10 のチェックリスト（特に `saijiki-v4` の `semantic_ref` ID、`fluctuation_amplitude` と `fluctuation_quality` の併用、並列 `repeat`/`vary` のローカル変数名の一意性、`example_ja` の全角 `｛｝` と `example_en` の半角 `{}`、画面／箱からの非はみ出し、§8 のリソース上限）をすべて確認します。
+3. **厳格ルールの自己検査**: §3.10 のチェックリスト（特に §3.8 の `semantic_ref` ID、`fluctuation_amplitude` と `fluctuation_quality` の併用、並列 `repeat`/`vary` のローカル変数名の一意性、`example_ja` の全角 `｛｝` と `example_en` の半角 `{}`、画面／箱からの非はみ出し、§8 のリソース上限）をすべて確認します。
 4. **自動検査と視覚確認**:
    - 利用可能な環境で `inku-cli plugin validate package.json` を実行し、エラーコードが 0 件であることを確認します。
    - `inku-cli plugin preview package.json` で複数 seed の SVG（必要なら `--png` で PNG）を生成し、意図した見た目・はみ出しの有無を確認します。
@@ -72,7 +72,7 @@ AI エージェントがユーザーの指示を受けて新しいプラグイ�
 }
 ```
 
-物の語の使用例は、位置と数を含めて `画面の横0.5、縦0.5の位置に、｛星｝を3個置く。` のように書くことを勧めます。外側の個数は物全体を繰り返します。
+物の語の使用例は、位置と数を含めて `画面の横0.1〜0.9、縦0.2〜0.4の範囲に、｛星｝を3個並べる。` のように書くことを勧めます。外側の個数は物全体を繰り返します。
 
 ---
 
@@ -367,7 +367,7 @@ AI エージェントがユーザーの指示を受けて新しいプラグイ�
 | `radius`, `diameter`, `length`, `side`, `width`, `height`, `chord`, `sagitta` | `exact_decimal` | 数値寸法（`relative_scale` と排他）。`width` と `height`、`chord` と `sagitta` は必ず組で書きます |
 | `relative_scale` | `semantic_ref` (`relative_scale`) | 普通の大きさに対する倍率（数値寸法と排他） |
 | `color` | `semantic_ref` (`color`) | 色（9 抽象色） |
-| `touch` | `semantic_ref` (`touch`) | 画材（11 種） |
+| `touch` | `semantic_ref` (`touch`) | 画材（12 種） |
 | `continuity` | `semantic_ref` (`continuity`) | 線の連なり（`solid`・`dashed`・`dotted`）。`dashed`/`dotted` は `line` のみ有効（弧・閉図形では診断で除外） |
 | `surface` | `semantic_ref` (`surface`) | 面の塗り・質感。`none`（輪郭のみ）、`solid`（塗りつぶし）、`sweep`、`brushmarks`、`grain`、`stipple`、`hatch`、`crosshatch`、`aquatint`（メゾチント） |
 | `surface_intensity` | `semantic_ref` (`handling`) | 濃淡（`dense`・`temperate`・`faint`）。デジタル（`computer`）の線・輪郭には効きません |
@@ -399,7 +399,7 @@ AI エージェントがユーザーの指示を受けて新しいプラグイ�
 | `arc` | `chord` + `sagitta`（組必須。三日月は `relative_scale` または所定比の `width`+`height`） | `none` / `sweep` / `grain`（2 弧を `touching` で閉じるとき、または `proportion_arc_form: crescent` のときは `solid` 可・三日月は `solid`/省略のみ） | `sagitta <= chord / 2` 必須。`dashed`/`dotted` 不可 |
 | `point` | `radius` または `diameter` | 面・質感の指定不可 | `angle`、揺らぎ（`fluctuation_*`）指定不可 |
 
-### 3.8 意味の語（`semantic_ref`）完全リファレンス（歳時記 v4）
+### 3.8 意味の語（`semantic_ref`）完全リファレンス（歳時記 v5）
 
 本文の語彙は `saijiki-v5.json` にある。定義の `semantic_ref` は次の閉じた一覧を使う。本文で退役した位置・向き・寸法・関係の識別子も、定義の中では有効である。
 
@@ -419,13 +419,13 @@ AI エージェントがユーザーの指示を受けて新しいプラグイ�
 | `movement` | `place`（置く）, `line_up`（並べる）, `draw`（引く）, `scatter`（散らす）, `fill`（埋める）, `tile`（敷き詰める） | 6 語受理（標準的には `place`・`scatter` を推奨） |
 | `ratio` | `tall`（縦長）, `wide`（横長）, `full_width`（全幅）, `half_width`（半幅）, `semicircle`（半円）, `crescent`（三日月） | それぞれ対応する `proportion_*` 欄へ指定 |
 | `thinness` | `extra_fine`（ごく細い）, `fine`（細い）, `thick`（太い）, `extra_thick`（ごく太い） | 省略時は画材の標準幅 |
-| `relative_scale` | `very_small`（ごく小さな）, `small`（小さな）, `normal`（普通の大きさ）, `large`（大きな）, `very_large`（ごく大きな） | 現行 v4 推奨 5 語（互換のため `slightly_small`, `slightly_large`, `extra_large`, `huge` も内部受理） |
+| `relative_scale` | `very_small`（ごく小さな）, `small`（小さな）, `normal`（普通の大きさ）, `large`（大きな）, `very_large`（ごく大きな） | 本文では退役した語。この 5 語を推奨（互換のため `slightly_small`, `slightly_large`, `extra_large`, `huge` も内部受理） |
 | `shape_form` | `regular`（正形） | 歳時記外の閉じた語（`shape_form` 欄用） |
 | `relation`（`op: "relation"` の `kind`） | `along`（沿う）, `not_touching`（触れない）, `touching`（触れる）, `cutting`（切る）, `between`（間に）, `connected`（つながる） | 左の **6 語のみ**マクロ `relation` で使用可（`resting_on`, `inside`, `overlapping`, `crossing`, `mirrored` は非対応） |
 
-> `ground`（地）・`fineness`（きめ）・`underlayer`（下塗り）・`sequence`（じゅん）は歳時記 v4 には存在しますが、マクロの `emit` 欄からは指定できません。
+> `ground`（地）・`fineness`（きめ）・`underlayer`（下塗り）・`sequence`（じゅん）・`process`（こうてい。`scraped`・`reserved`・`restated`）は歳時記 v5 には存在しますが、マクロの `emit` 欄からは指定できません。
 
-リポジトリの手元 checkout で最新の `saijiki-v4.json` から直接一覧を出したい場合は、リポジトリ最上位で次のコマンドを実行します。
+リポジトリの手元 checkout で最新の `saijiki-v5.json` と、本文で退役した語を持つ `saijiki-v4.json` から直接一覧を出したい場合は、リポジトリ最上位で次のコマンドを実行します。
 
 ```sh
 python3 - <<'PY'
@@ -436,18 +436,26 @@ names = {
     "katachi": "shape", "katamuki": "angle", "tezawari": "touch", "tsuranari": "continuity",
     "omote": "surface", "sabaki": "handling", "kime": "fineness", "ji": "ground",
     "iro": "color", "yuragi": "variation", "basho": "place", "ugoki": "movement",
-    "jun": "sequence", "wariai": "ratio", "futosa": "thinness", "ookisa": "relative_scale",
+    "jun": "sequence", "wariai": "ratio", "futosa": "thinness", "ookisa": "relative_scale", "kotei": "process",
 }
-asset = json.load(open("core/crates/inku-ddl/assets/saijiki-v4.json", encoding="utf-8"))
-by_cat = defaultdict(list)
-for cat in asset["categories"]:
-    default_cat = names[cat["key"]]
-    for w in cat["words"]:
-        target = w.get("semantic_category") or default_cat
-        by_cat[target].append(f"{w['id']}（{w['surface_ja']} / {w['surface_en']}）")
-for cat, items in by_cat.items():
-    print(f"{cat}: " + ", ".join(items))
-print("relation: " + ", ".join(f"{r['relation_type']}（{r['surface_ja']} / {r['surface_en']}）" for r in asset["relations"]))
+def words(edition):
+    """category -> {id: names} of one Saijiki edition."""
+    asset = json.load(open(f"core/crates/inku-ddl/assets/saijiki-{edition}.json", encoding="utf-8"))
+    by_cat = defaultdict(dict)
+    for cat in asset["categories"]:
+        for w in cat["words"]:
+            by_cat[w.get("semantic_category") or names[cat["key"]]][w["id"]] = f"{w['surface_ja']} / {w['surface_en']}"
+    for r in asset["relations"]:
+        by_cat["relation"][r["relation_type"]] = f"{r['surface_ja']} / {r['surface_en']}"
+    return by_cat
+
+current, before = words("v5"), words("v4")
+for title, now, other in (("v5", current, {}), ("本文で退役した語", before, current)):
+    print(f"[{title}]")
+    for cat, items in now.items():
+        left = [f"{i}（{n}）" for i, n in items.items() if i not in other.get(cat, {})]
+        if left:
+            print(f"{cat}: " + ", ".join(left))
 PY
 ```
 
@@ -492,7 +500,7 @@ PY
 - [ ] パッケージの `namespace` と各定義の `namespace` が一致しているか
 - [ ] `names.ja` / `names.en` が両方 1 件以上あり、日本語名に空白が無く、記号や基本語と衝突していないか
 - [ ] `object` に `aspect` があり、`scene` に `aspect` / `counter` が入っていないか
-- [ ] すべての `semantic_ref` が §3.8 の v4 一覧と一致しているか（`computer`, `aquatint` 等に注意）
+- [ ] すべての `semantic_ref` が §3.8 の一覧と一致しているか（`computer`, `aquatint` 等に注意）
 - [ ] `fluctuation_amplitude` を書いた `emit` に `fluctuation_quality` も書かれているか
 - [ ] 同一本体内の `repeat` `index` と `vary` `binding` に重複名が無いか
 - [ ] `example_ja` に**全角** `｛主の名｝`、`example_en` に**半角** `{primary name}` が入っており、物の例文に配置動詞（`置く` / `Place`）があるか
@@ -599,15 +607,15 @@ uv run --no-sync inku-cli plugin --base-url http://127.0.0.1:8100 preview packag
 
 ### 5.3 DDL の書き出しファイル（`inku.ddl-export.v2`）
 
-作品の `GET /api/pipeline/history/{id}/ddl-export` は `inku.ddl-export.v2` を返します。`plugins` 配列には保存済み lock が選んだ定義が `{definition, note}` で入り、読み込むとその新しい作品だけで一時的に使えます（サーバーへ永続導入はしません）。同じ ID の導入済み定義より優先され、内容に差があれば診断が出ます（v1 の書き出しは読み込めないため v2 で書き出し直してください）。`"saijiki": "inku.saijiki.v4"` を省略すると旧 v2 扱いとして移行処理が走り、v4 専用語を含む定義は `migration_refused` になるため必ず明記してください。
+作品の `GET /api/pipeline/history/{id}/ddl-export` は `inku.ddl-export.v2` を返します。`plugins` 配列には保存済み lock が選んだ定義が `{definition, note}` で入り、読み込むとその新しい作品だけで一時的に使えます（サーバーへ永続導入はしません）。同じ ID の導入済み定義より優先され、内容に差があれば診断が出ます（v1 の書き出しは読み込めないため v2 で書き出し直してください）。`"saijiki": "inku.saijiki.v5"` を省略すると旧 v2 扱いとして移行処理が走り、v4 以降で足した語を含む定義は `migration_refused` になるため必ず明記してください。
 
 最小構成の例（Web の「指示書を新規作成」→「読み込む」で試せます）：
 
 ```json
 {
   "schema": "inku.ddl-export.v2",
-  "saijiki": "inku.saijiki.v4",
-  "ddl": "画面の横0.5、縦0.5の位置に、｛星｝を3個置く。",
+  "saijiki": "inku.saijiki.v5",
+  "ddl": "画面の横0.1〜0.9、縦0.2〜0.4の範囲に、｛星｝を3個並べる。",
   "plugins": [{
     "definition": { "...": "inku.macro-definition.v2 の中身" },
     "note": "夜空に黄色い星を描く。"

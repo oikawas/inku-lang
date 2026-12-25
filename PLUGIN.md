@@ -24,9 +24,9 @@ Plugins are **data-only vocabulary macros** with no executable code. Every defin
 | Coordinate frame | Invisible box (with declared `aspect`) from `(0.0, 0.0)` to `(1.0, 1.0)` | Whole canvas from `(0.0, 0.0)` to `(1.0, 1.0)` |
 | `aspect` field | **Required** (two integers 1–16 joined by `:`, e.g. `"1:1"`, `"2:3"`) | Forbidden (`scene_has_aspect`) |
 | `counter` field | Optional (`flat`, `long`, `general`) | Forbidden at top level (allowed only inside a `receives: "count"` parameter) |
-| Caller position / count / size / angle | Applied automatically to the outer box (`Place 3 {stars} at horizontal 0.5, vertical 0.5.`) | Inner coordinates stay fixed; declare `receives: "count"` to accept an inner count |
+| Caller position / count / size / angle | Applied automatically to the outer box (`Line up 3 {stars} in the range horizontal 0.1 to 0.9, vertical 0.2 to 0.4.`) | Inner coordinates stay fixed; declare `receives: "count"` to accept an inner count |
 | Caller color | Replaces the primary literal color automatically even without a color parameter | Applied only when a color parameter is declared |
-| Example syntax | **Needs a placing verb** (e.g. `Place 3 {stars} at horizontal 0.5, vertical 0.5.`); bare `{stars}.` draws nothing | Bare name works (e.g. `{star field}.`) |
+| Example syntax | **Needs a placing verb** (e.g. `Line up 3 {stars} in the range horizontal 0.1 to 0.9, vertical 0.2 to 0.4.`); bare `{stars}.` draws nothing | Bare name works (e.g. `{star field}.`) |
 
 ### Workflow for AI Agents Authoring a Plugin
 
@@ -34,7 +34,7 @@ When an AI agent creates a new plugin from a user's prompt, follow this sequence
 
 1. **Clarify requirements**: Determine `object` vs `scene`, Japanese and English names (`names.ja` / `names.en`), and whether color or count parameters are needed.
 2. **Decompose geometry**: Only the **9 shapes** in §3.5 (`circle`, `ellipse`, `triangle`, `square`, `polygon`, `line`, `arc`, `point`, `cloudform`) are available. Because definitions have no arithmetic, compute symmetrical coordinates, circular layouts, or tilted arcs (§3.9 Figure 2) in an external script (e.g. Python) and emit `exact_decimal` values and `cycle` tables (see [docs/plugins/scripts/helpers.py](docs/plugins/scripts/helpers.py)).
-3. **Self-check strict rules**: Verify every item in the §3.10 checklist—especially `saijiki-v4` `semantic_ref` IDs, pairing `fluctuation_amplitude` with `fluctuation_quality`, unique local variable names across parallel `repeat`/`vary` blocks, full-width `｛｝` in `example_ja` and ASCII `{}` in `example_en`, staying inside `[0, 1]`, and keeping within §8 resource limits.
+3. **Self-check strict rules**: Verify every item in the §3.10 checklist—especially the `semantic_ref` IDs of §3.8, pairing `fluctuation_amplitude` with `fluctuation_quality`, unique local variable names across parallel `repeat`/`vary` blocks, full-width `｛｝` in `example_ja` and ASCII `{}` in `example_en`, staying inside `[0, 1]`, and keeping within §8 resource limits.
 4. **Validate and preview**:
    - Run `inku-cli plugin validate package.json` where available and confirm zero problems.
    - Run `inku-cli plugin preview package.json` to inspect rendered SVGs across multiple seeds (add `--png` if needed) and verify visual intent and bounds.
@@ -72,7 +72,7 @@ This definition draws one yellow star. `id` is the stable lock identity; `names`
 }
 ```
 
-For an object example, write a position and a count, such as `Place 3 {stars} at horizontal 0.5, vertical 0.5.` The outer count repeats the whole object.
+For an object example, write a position and a count, such as `Line up 3 {stars} in the range horizontal 0.1 to 0.9, vertical 0.2 to 0.4.` The outer count repeats the whole object.
 
 ---
 
@@ -367,7 +367,7 @@ An `emit` accepts exactly these **32 fields** and no others (`surface_fineness`,
 | `radius`, `diameter`, `length`, `side`, `width`, `height`, `chord`, `sagitta` | `exact_decimal` | Numeric dimensions (mutually exclusive with `relative_scale`). `width`+`height` and `chord`+`sagitta` must be pairs |
 | `relative_scale` | `semantic_ref` (`relative_scale`) | Scale factor on normal size (mutually exclusive with numeric dimensions) |
 | `color` | `semantic_ref` (`color`) | Abstract color (9 colors) |
-| `touch` | `semantic_ref` (`touch`) | Drawing medium (11 tools) |
+| `touch` | `semantic_ref` (`touch`) | Drawing medium (12 tools) |
 | `continuity` | `semantic_ref` (`continuity`) | Stroke continuity (`solid`, `dashed`, `dotted`). `dashed`/`dotted` work on `line` only (dropped with diagnostics on arcs and closed shapes) |
 | `surface` | `semantic_ref` (`surface`) | Fill/texture: `none` (outline only), `solid` (flat fill), `sweep`, `brushmarks`, `grain`, `stipple`, `hatch`, `crosshatch`, `aquatint` (mezzotint) |
 | `surface_intensity` | `semantic_ref` (`handling`) | Density (`dense`, `temperate`, `faint`). Does not apply to `computer` (digital) lines/outlines |
@@ -399,7 +399,7 @@ An `emit` accepts exactly these **32 fields** and no others (`surface_fineness`,
 | `arc` | `chord` + `sagitta` (pair required; crescents take `relative_scale` or aspect-matched `width`+`height`) | `none`, `sweep`, `grain` (`solid` allowed when closing two arcs via `touching` or with `proportion_arc_form: crescent`, where only `solid` or omitted is allowed) | `sagitta <= chord / 2` required; `dashed` / `dotted` forbidden |
 | `point` | `radius` or `diameter` | No surface words | `angle` and `fluctuation_*` forbidden |
 
-### 3.8 Complete `semantic_ref` Reference (Saijiki v4)
+### 3.8 Complete `semantic_ref` Reference (Saijiki v5)
 
 The document vocabulary is in `saijiki-v5.json`. Macro definitions use the closed list of `semantic_ref` identifiers below. Position, angle, size and relation IDs retired from documents remain valid inside definitions.
 
@@ -419,13 +419,13 @@ The document vocabulary is in `saijiki-v5.json`. Macro definitions use the close
 | `movement` | `place` (置く), `line_up` (並べる), `draw` (引く), `scatter` (散らす), `fill` (埋める), `tile` (敷き詰める) | All 6 accepted (`place` and `scatter` recommended) |
 | `ratio` | `tall` (縦長), `wide` (横長), `full_width` (全幅), `half_width` (半幅), `semicircle` (半円), `crescent` (三日月) | Map to the matching `proportion_*` field |
 | `thinness` | `extra_fine` (very thin / ごく細い), `fine` (thin / 細い), `thick` (太い), `extra_thick` (very thick / ごく太い) | Omitting uses the tool's normal width |
-| `relative_scale` | `very_small` (ごく小さな), `small` (小さな), `normal` (普通の大きさ), `large` (大きな), `very_large` (ごく大きな) | Current v4 5 words (`slightly_small`, `slightly_large`, `extra_large`, `huge` also accepted internally for compatibility) |
+| `relative_scale` | `very_small` (ごく小さな), `small` (小さな), `normal` (普通の大きさ), `large` (大きな), `very_large` (ごく大きな) | Retired from documents. These 5 words are recommended (`slightly_small`, `slightly_large`, `extra_large`, `huge` also accepted internally for compatibility) |
 | `shape_form` | `regular` (正形) | Closed core category outside Saijiki |
 | `relation` (`op: "relation"` `kind`) | `along` (沿う), `not_touching` (触れない), `touching` (触れる), `cutting` (切る), `between` (間に), `connected` (つながる) | **Only these 6** in macro `relation` (`resting_on`, `inside`, `overlapping`, `crossing`, `mirrored` unsupported) |
 
-> `ground`, `fineness`, `underlayer`, and `sequence` exist in Saijiki v4, but cannot be emitted from macro `emit` fields.
+> `ground`, `fineness`, `underlayer`, `sequence`, and `process` (`scraped`, `reserved`, `restated`) exist in Saijiki v5, but cannot be emitted from macro `emit` fields.
 
-To print the live list directly from `saijiki-v4.json` at the root of a repository checkout:
+To print the live list directly from `saijiki-v5.json`, and from `saijiki-v4.json` for the words retired from documents, at the root of a repository checkout:
 
 ```sh
 python3 - <<'PY'
@@ -436,18 +436,26 @@ names = {
     "katachi": "shape", "katamuki": "angle", "tezawari": "touch", "tsuranari": "continuity",
     "omote": "surface", "sabaki": "handling", "kime": "fineness", "ji": "ground",
     "iro": "color", "yuragi": "variation", "basho": "place", "ugoki": "movement",
-    "jun": "sequence", "wariai": "ratio", "futosa": "thinness", "ookisa": "relative_scale",
+    "jun": "sequence", "wariai": "ratio", "futosa": "thinness", "ookisa": "relative_scale", "kotei": "process",
 }
-asset = json.load(open("core/crates/inku-ddl/assets/saijiki-v4.json", encoding="utf-8"))
-by_cat = defaultdict(list)
-for cat in asset["categories"]:
-    default_cat = names[cat["key"]]
-    for w in cat["words"]:
-        target = w.get("semantic_category") or default_cat
-        by_cat[target].append(f"{w['id']} ({w['surface_ja']} / {w['surface_en']})")
-for cat, items in by_cat.items():
-    print(f"{cat}: " + ", ".join(items))
-print("relation: " + ", ".join(f"{r['relation_type']} ({r['surface_ja']} / {r['surface_en']})" for r in asset["relations"]))
+def words(edition):
+    """category -> {id: names} of one Saijiki edition."""
+    asset = json.load(open(f"core/crates/inku-ddl/assets/saijiki-{edition}.json", encoding="utf-8"))
+    by_cat = defaultdict(dict)
+    for cat in asset["categories"]:
+        for w in cat["words"]:
+            by_cat[w.get("semantic_category") or names[cat["key"]]][w["id"]] = f"{w['surface_ja']} / {w['surface_en']}"
+    for r in asset["relations"]:
+        by_cat["relation"][r["relation_type"]] = f"{r['surface_ja']} / {r['surface_en']}"
+    return by_cat
+
+current, before = words("v5"), words("v4")
+for title, now, other in (("v5", current, {}), ("retired from documents", before, current)):
+    print(f"[{title}]")
+    for cat, items in now.items():
+        left = [f"{i} ({n})" for i, n in items.items() if i not in other.get(cat, {})]
+        if left:
+            print(f"{cat}: " + ", ".join(left))
 PY
 ```
 
@@ -492,7 +500,7 @@ Validation verifies structure and rules, not aesthetics. The following practices
 - [ ] Every definition's `namespace` matches the package's `namespace`
 - [ ] Both `names.ja` and `names.en` are non-empty, `names.ja` contains no spaces, and no name collides with core words or forbidden characters
 - [ ] `object` definitions include `aspect`; `scene` definitions omit both `aspect` and `counter`
-- [ ] All `semantic_ref` entries match §3.8 (`saijiki-v4`—watch `computer` and `aquatint`)
+- [ ] All `semantic_ref` entries match §3.8 (watch `computer` and `aquatint`)
 - [ ] Every `emit` with `fluctuation_amplitude` also specifies `fluctuation_quality`
 - [ ] All `repeat` `index` and `vary` `binding` names are unique within each body
 - [ ] `example_ja` wraps the primary name in **full-width** `｛…｝`, `example_en` uses **ASCII** `{…}`, and object examples include a placing verb (`置く` / `Place`)
@@ -599,15 +607,15 @@ uv run --no-sync inku-cli plugin --base-url http://127.0.0.1:8100 preview packag
 
 ### 5.3 DDL Export Files (`inku.ddl-export.v2`)
 
-`GET /api/pipeline/history/{id}/ddl-export` returns `inku.ddl-export.v2`. Its `plugins` array carries `{definition, note}` entries selected by the work's saved locks. Importing applies them to one new work without installing them globally; an imported definition takes precedence over an installed one with the same id (emitting a diagnostic if they differ). Re-export `v1` files as `v2` before importing. Always include `"saijiki": "inku.saijiki.v4"`; omitting it triggers legacy v2 migration and fails with `migration_refused` when a definition uses v4-only vocabulary.
+`GET /api/pipeline/history/{id}/ddl-export` returns `inku.ddl-export.v2`. Its `plugins` array carries `{definition, note}` entries selected by the work's saved locks. Importing applies them to one new work without installing them globally; an imported definition takes precedence over an installed one with the same id (emitting a diagnostic if they differ). Re-export `v1` files as `v2` before importing. Always include `"saijiki": "inku.saijiki.v5"`; omitting it triggers legacy v2 migration and fails with `migration_refused` when a definition uses words added in v4 or later.
 
 Minimal example (loadable in the Web via "New instructions" → "Load"):
 
 ```json
 {
   "schema": "inku.ddl-export.v2",
-  "saijiki": "inku.saijiki.v4",
-  "ddl": "Place 3 {stars} at horizontal 0.5, vertical 0.5.",
+  "saijiki": "inku.saijiki.v5",
+  "ddl": "Line up 3 {stars} in the range horizontal 0.1 to 0.9, vertical 0.2 to 0.4.",
   "plugins": [{
     "definition": { "...": "inku.macro-definition.v2 body" },
     "note": "Draws a yellow star in the night sky."

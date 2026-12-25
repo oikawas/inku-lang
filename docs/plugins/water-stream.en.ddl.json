@@ -1,1316 +1,13 @@
 {
   "schema": "inku.ddl-export.v2",
   "language": "en",
-  "saijiki": "inku.saijiki.v4",
+  "saijiki": "inku.saijiki.v5",
   "ddl": "Washi.\n8 {stream}.",
   "plugins": [
     {
       "definition": {
         "schema": "inku.macro-definition.v2",
         "namespace": "Water",
-        "version": "1.0.0",
-        "parameters": {
-          "line_count": {
-            "type": "integer",
-            "receives": "count",
-            "minimum": 1,
-            "maximum": 12,
-            "omitted": [
-              7,
-              8,
-              9
-            ],
-            "counter": "long"
-          }
-        },
-        "components": {
-          "eddy": {
-            "parameters": {
-              "dx": {
-                "type": "number"
-              },
-              "dy": {
-                "type": "number"
-              },
-              "turn": {
-                "type": "number"
-              },
-              "size": {
-                "type": "number"
-              }
-            },
-            "body": [
-              {
-                "op": "transform",
-                "transform": {
-                  "translate_x": {
-                    "expr": "parameter",
-                    "name": "dx"
-                  },
-                  "translate_y": {
-                    "expr": "parameter",
-                    "name": "dy"
-                  },
-                  "rotate_degrees": {
-                    "expr": "parameter",
-                    "name": "turn"
-                  },
-                  "scale_x": {
-                    "expr": "parameter",
-                    "name": "size"
-                  },
-                  "scale_y": {
-                    "expr": "parameter",
-                    "name": "size"
-                  }
-                },
-                "body": [
-                  {
-                    "op": "emit",
-                    "binding": null,
-                    "fields": {
-                      "movement": {
-                        "expr": "semantic_ref",
-                        "category": "movement",
-                        "id": "place"
-                      },
-                      "shape": {
-                        "expr": "semantic_ref",
-                        "category": "shape",
-                        "id": "arc"
-                      },
-                      "position_x": {
-                        "expr": "exact_decimal",
-                        "value": "0.500"
-                      },
-                      "position_y": {
-                        "expr": "exact_decimal",
-                        "value": "0.500"
-                      },
-                      "chord": {
-                        "expr": "exact_decimal",
-                        "value": "0.100"
-                      },
-                      "sagitta": {
-                        "expr": "exact_decimal",
-                        "value": "0.050"
-                      },
-                      "color": {
-                        "expr": "semantic_ref",
-                        "category": "color",
-                        "id": "blue"
-                      },
-                      "touch": {
-                        "expr": "semantic_ref",
-                        "category": "touch",
-                        "id": "gouache"
-                      },
-                      "fluctuation_amplitude": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "narrowly"
-                      },
-                      "fluctuation_frequency": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "loosely"
-                      },
-                      "fluctuation_quality": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "swaying"
-                      }
-                    }
-                  },
-                  {
-                    "op": "transform",
-                    "transform": {
-                      "rotate_degrees": {
-                        "expr": "number",
-                        "value": 180
-                      }
-                    },
-                    "body": [
-                      {
-                        "op": "emit",
-                        "binding": null,
-                        "fields": {
-                          "movement": {
-                            "expr": "semantic_ref",
-                            "category": "movement",
-                            "id": "place"
-                          },
-                          "shape": {
-                            "expr": "semantic_ref",
-                            "category": "shape",
-                            "id": "arc"
-                          },
-                          "position_x": {
-                            "expr": "exact_decimal",
-                            "value": "0.510"
-                          },
-                          "position_y": {
-                            "expr": "exact_decimal",
-                            "value": "0.540"
-                          },
-                          "chord": {
-                            "expr": "exact_decimal",
-                            "value": "0.080"
-                          },
-                          "sagitta": {
-                            "expr": "exact_decimal",
-                            "value": "0.040"
-                          },
-                          "color": {
-                            "expr": "semantic_ref",
-                            "category": "color",
-                            "id": "blue"
-                          },
-                          "touch": {
-                            "expr": "semantic_ref",
-                            "category": "touch",
-                            "id": "gouache"
-                          },
-                          "fluctuation_amplitude": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "narrowly"
-                          },
-                          "fluctuation_frequency": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "loosely"
-                          },
-                          "fluctuation_quality": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "swaying"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "op": "emit",
-                    "binding": null,
-                    "fields": {
-                      "movement": {
-                        "expr": "semantic_ref",
-                        "category": "movement",
-                        "id": "place"
-                      },
-                      "shape": {
-                        "expr": "semantic_ref",
-                        "category": "shape",
-                        "id": "arc"
-                      },
-                      "position_x": {
-                        "expr": "exact_decimal",
-                        "value": "0.500"
-                      },
-                      "position_y": {
-                        "expr": "exact_decimal",
-                        "value": "0.500"
-                      },
-                      "chord": {
-                        "expr": "exact_decimal",
-                        "value": "0.060"
-                      },
-                      "sagitta": {
-                        "expr": "exact_decimal",
-                        "value": "0.030"
-                      },
-                      "color": {
-                        "expr": "semantic_ref",
-                        "category": "color",
-                        "id": "blue"
-                      },
-                      "touch": {
-                        "expr": "semantic_ref",
-                        "category": "touch",
-                        "id": "gouache"
-                      },
-                      "fluctuation_amplitude": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "narrowly"
-                      },
-                      "fluctuation_frequency": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "loosely"
-                      },
-                      "fluctuation_quality": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "swaying"
-                      }
-                    }
-                  },
-                  {
-                    "op": "transform",
-                    "transform": {
-                      "rotate_degrees": {
-                        "expr": "number",
-                        "value": 180
-                      }
-                    },
-                    "body": [
-                      {
-                        "op": "emit",
-                        "binding": null,
-                        "fields": {
-                          "movement": {
-                            "expr": "semantic_ref",
-                            "category": "movement",
-                            "id": "place"
-                          },
-                          "shape": {
-                            "expr": "semantic_ref",
-                            "category": "shape",
-                            "id": "arc"
-                          },
-                          "position_x": {
-                            "expr": "exact_decimal",
-                            "value": "0.510"
-                          },
-                          "position_y": {
-                            "expr": "exact_decimal",
-                            "value": "0.520"
-                          },
-                          "chord": {
-                            "expr": "exact_decimal",
-                            "value": "0.040"
-                          },
-                          "sagitta": {
-                            "expr": "exact_decimal",
-                            "value": "0.020"
-                          },
-                          "color": {
-                            "expr": "semantic_ref",
-                            "category": "color",
-                            "id": "blue"
-                          },
-                          "touch": {
-                            "expr": "semantic_ref",
-                            "category": "touch",
-                            "id": "gouache"
-                          },
-                          "fluctuation_amplitude": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "narrowly"
-                          },
-                          "fluctuation_frequency": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "loosely"
-                          },
-                          "fluctuation_quality": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "swaying"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "op": "emit",
-                    "binding": null,
-                    "fields": {
-                      "movement": {
-                        "expr": "semantic_ref",
-                        "category": "movement",
-                        "id": "place"
-                      },
-                      "shape": {
-                        "expr": "semantic_ref",
-                        "category": "shape",
-                        "id": "arc"
-                      },
-                      "position_x": {
-                        "expr": "exact_decimal",
-                        "value": "0.500"
-                      },
-                      "position_y": {
-                        "expr": "exact_decimal",
-                        "value": "0.500"
-                      },
-                      "chord": {
-                        "expr": "exact_decimal",
-                        "value": "0.020"
-                      },
-                      "sagitta": {
-                        "expr": "exact_decimal",
-                        "value": "0.010"
-                      },
-                      "color": {
-                        "expr": "semantic_ref",
-                        "category": "color",
-                        "id": "blue"
-                      },
-                      "touch": {
-                        "expr": "semantic_ref",
-                        "category": "touch",
-                        "id": "gouache"
-                      },
-                      "fluctuation_amplitude": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "narrowly"
-                      },
-                      "fluctuation_frequency": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "loosely"
-                      },
-                      "fluctuation_quality": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "swaying"
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        "body": [
-          {
-            "op": "vary",
-            "binding": "stream_lie",
-            "domain": "stream_lie",
-            "choices": [
-              {
-                "expr": "integer",
-                "value": 0
-              },
-              {
-                "expr": "integer",
-                "value": 1
-              },
-              {
-                "expr": "integer",
-                "value": 2
-              },
-              {
-                "expr": "integer",
-                "value": 3
-              },
-              {
-                "expr": "integer",
-                "value": 4
-              },
-              {
-                "expr": "integer",
-                "value": 5
-              }
-            ],
-            "body": [
-              {
-                "op": "transform",
-                "transform": {
-                  "rotate_degrees": {
-                    "expr": "cycle",
-                    "index": {
-                      "expr": "local",
-                      "name": "stream_lie"
-                    },
-                    "items": [
-                      {
-                        "expr": "number",
-                        "value": -12.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": 10.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": -6.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": 14.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": -16.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": 4.0
-                      }
-                    ]
-                  },
-                  "scale_x": {
-                    "expr": "cycle",
-                    "index": {
-                      "expr": "local",
-                      "name": "stream_lie"
-                    },
-                    "items": [
-                      {
-                        "expr": "number",
-                        "value": 1.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": 1.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": -1.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": -1.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": 1.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": -1.0
-                      }
-                    ]
-                  },
-                  "translate_y": {
-                    "expr": "cycle",
-                    "index": {
-                      "expr": "local",
-                      "name": "stream_lie"
-                    },
-                    "items": [
-                      {
-                        "expr": "number",
-                        "value": 0.0
-                      },
-                      {
-                        "expr": "number",
-                        "value": 0.04
-                      },
-                      {
-                        "expr": "number",
-                        "value": -0.04
-                      },
-                      {
-                        "expr": "number",
-                        "value": 0.02
-                      },
-                      {
-                        "expr": "number",
-                        "value": 0.05
-                      },
-                      {
-                        "expr": "number",
-                        "value": -0.05
-                      }
-                    ]
-                  }
-                },
-                "body": [
-                  {
-                    "op": "emit",
-                    "binding": null,
-                    "fields": {
-                      "movement": {
-                        "expr": "semantic_ref",
-                        "category": "movement",
-                        "id": "place"
-                      },
-                      "shape": {
-                        "expr": "semantic_ref",
-                        "category": "shape",
-                        "id": "arc"
-                      },
-                      "position_x": {
-                        "expr": "exact_decimal",
-                        "value": "0.300"
-                      },
-                      "position_y": {
-                        "expr": "exact_decimal",
-                        "value": "0.500"
-                      },
-                      "chord": {
-                        "expr": "exact_decimal",
-                        "value": "0.400"
-                      },
-                      "sagitta": {
-                        "expr": "exact_decimal",
-                        "value": "0.090"
-                      },
-                      "color": {
-                        "expr": "semantic_ref",
-                        "category": "color",
-                        "id": "blue"
-                      },
-                      "touch": {
-                        "expr": "semantic_ref",
-                        "category": "touch",
-                        "id": "gouache"
-                      },
-                      "thinness": {
-                        "expr": "semantic_ref",
-                        "category": "thinness",
-                        "id": "thick"
-                      },
-                      "fluctuation_amplitude": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "narrowly"
-                      },
-                      "fluctuation_frequency": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "loosely"
-                      },
-                      "fluctuation_quality": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "swaying"
-                      },
-                      "ink_spread": {
-                        "expr": "semantic_ref",
-                        "category": "variation",
-                        "id": "bleeding"
-                      }
-                    }
-                  },
-                  {
-                    "op": "transform",
-                    "transform": {
-                      "rotate_degrees": {
-                        "expr": "number",
-                        "value": 180
-                      }
-                    },
-                    "body": [
-                      {
-                        "op": "emit",
-                        "binding": null,
-                        "fields": {
-                          "movement": {
-                            "expr": "semantic_ref",
-                            "category": "movement",
-                            "id": "place"
-                          },
-                          "shape": {
-                            "expr": "semantic_ref",
-                            "category": "shape",
-                            "id": "arc"
-                          },
-                          "position_x": {
-                            "expr": "exact_decimal",
-                            "value": "0.700"
-                          },
-                          "position_y": {
-                            "expr": "exact_decimal",
-                            "value": "0.590"
-                          },
-                          "chord": {
-                            "expr": "exact_decimal",
-                            "value": "0.400"
-                          },
-                          "sagitta": {
-                            "expr": "exact_decimal",
-                            "value": "0.090"
-                          },
-                          "color": {
-                            "expr": "semantic_ref",
-                            "category": "color",
-                            "id": "blue"
-                          },
-                          "touch": {
-                            "expr": "semantic_ref",
-                            "category": "touch",
-                            "id": "gouache"
-                          },
-                          "thinness": {
-                            "expr": "semantic_ref",
-                            "category": "thinness",
-                            "id": "thick"
-                          },
-                          "fluctuation_amplitude": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "narrowly"
-                          },
-                          "fluctuation_frequency": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "loosely"
-                          },
-                          "fluctuation_quality": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "swaying"
-                          },
-                          "ink_spread": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "bleeding"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "op": "repeat",
-                    "count": {
-                      "expr": "parameter",
-                      "name": "line_count"
-                    },
-                    "maximum": 12,
-                    "index": "line_index",
-                    "body": [
-                      {
-                        "op": "emit",
-                        "binding": null,
-                        "fields": {
-                          "movement": {
-                            "expr": "semantic_ref",
-                            "category": "movement",
-                            "id": "place"
-                          },
-                          "shape": {
-                            "expr": "semantic_ref",
-                            "category": "shape",
-                            "id": "arc"
-                          },
-                          "position_x": {
-                            "expr": "exact_decimal",
-                            "value": "0.300"
-                          },
-                          "position_y": {
-                            "expr": "cycle",
-                            "index": {
-                              "expr": "local",
-                              "name": "line_index"
-                            },
-                            "items": [
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.500"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.516"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.484"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.532"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.468"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.548"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.452"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.564"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.436"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.580"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.420"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.596"
-                              }
-                            ]
-                          },
-                          "chord": {
-                            "expr": "exact_decimal",
-                            "value": "0.400"
-                          },
-                          "sagitta": {
-                            "expr": "cycle",
-                            "index": {
-                              "expr": "local",
-                              "name": "line_index"
-                            },
-                            "items": [
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.090"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.084"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.096"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.078"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.102"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.072"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.108"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.066"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.114"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.060"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.120"
-                              },
-                              {
-                                "expr": "exact_decimal",
-                                "value": "0.054"
-                              }
-                            ]
-                          },
-                          "color": {
-                            "expr": "cycle",
-                            "index": {
-                              "expr": "local",
-                              "name": "line_index"
-                            },
-                            "items": [
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "blue"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "blue"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "blue"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "blue"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "gray"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "blue"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "gray"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "gray"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "blue"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "gray"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "blue"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "color",
-                                "id": "gray"
-                              }
-                            ]
-                          },
-                          "touch": {
-                            "expr": "cycle",
-                            "index": {
-                              "expr": "local",
-                              "name": "line_index"
-                            },
-                            "items": [
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              },
-                              {
-                                "expr": "semantic_ref",
-                                "category": "touch",
-                                "id": "gouache"
-                              }
-                            ]
-                          },
-                          "fluctuation_amplitude": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "narrowly"
-                          },
-                          "fluctuation_frequency": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "loosely"
-                          },
-                          "fluctuation_quality": {
-                            "expr": "semantic_ref",
-                            "category": "variation",
-                            "id": "swaying"
-                          }
-                        }
-                      },
-                      {
-                        "op": "transform",
-                        "transform": {
-                          "rotate_degrees": {
-                            "expr": "number",
-                            "value": 180
-                          }
-                        },
-                        "body": [
-                          {
-                            "op": "emit",
-                            "binding": null,
-                            "fields": {
-                              "movement": {
-                                "expr": "semantic_ref",
-                                "category": "movement",
-                                "id": "place"
-                              },
-                              "shape": {
-                                "expr": "semantic_ref",
-                                "category": "shape",
-                                "id": "arc"
-                              },
-                              "position_x": {
-                                "expr": "exact_decimal",
-                                "value": "0.700"
-                              },
-                              "position_y": {
-                                "expr": "cycle",
-                                "index": {
-                                  "expr": "local",
-                                  "name": "line_index"
-                                },
-                                "items": [
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.590"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.612"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.568"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.634"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.546"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.656"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.524"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.678"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.502"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.700"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.480"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.722"
-                                  }
-                                ]
-                              },
-                              "chord": {
-                                "expr": "exact_decimal",
-                                "value": "0.400"
-                              },
-                              "sagitta": {
-                                "expr": "cycle",
-                                "index": {
-                                  "expr": "local",
-                                  "name": "line_index"
-                                },
-                                "items": [
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.090"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.096"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.084"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.102"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.078"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.108"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.072"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.114"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.066"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.120"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.060"
-                                  },
-                                  {
-                                    "expr": "exact_decimal",
-                                    "value": "0.126"
-                                  }
-                                ]
-                              },
-                              "color": {
-                                "expr": "cycle",
-                                "index": {
-                                  "expr": "local",
-                                  "name": "line_index"
-                                },
-                                "items": [
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "blue"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "blue"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "blue"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "blue"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "gray"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "blue"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "gray"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "gray"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "blue"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "gray"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "blue"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "color",
-                                    "id": "gray"
-                                  }
-                                ]
-                              },
-                              "touch": {
-                                "expr": "cycle",
-                                "index": {
-                                  "expr": "local",
-                                  "name": "line_index"
-                                },
-                                "items": [
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  },
-                                  {
-                                    "expr": "semantic_ref",
-                                    "category": "touch",
-                                    "id": "gouache"
-                                  }
-                                ]
-                              },
-                              "fluctuation_amplitude": {
-                                "expr": "semantic_ref",
-                                "category": "variation",
-                                "id": "narrowly"
-                              },
-                              "fluctuation_frequency": {
-                                "expr": "semantic_ref",
-                                "category": "variation",
-                                "id": "loosely"
-                              },
-                              "fluctuation_quality": {
-                                "expr": "semantic_ref",
-                                "category": "variation",
-                                "id": "swaying"
-                              }
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "op": "use",
-                    "component": "eddy",
-                    "arguments": {
-                      "dx": {
-                        "expr": "number",
-                        "value": -0.27
-                      },
-                      "dy": {
-                        "expr": "number",
-                        "value": 0.1
-                      },
-                      "turn": {
-                        "expr": "number",
-                        "value": 20.0
-                      },
-                      "size": {
-                        "expr": "number",
-                        "value": 1.0
-                      }
-                    }
-                  },
-                  {
-                    "op": "use",
-                    "component": "eddy",
-                    "arguments": {
-                      "dx": {
-                        "expr": "number",
-                        "value": 0.21
-                      },
-                      "dy": {
-                        "expr": "number",
-                        "value": -0.1
-                      },
-                      "turn": {
-                        "expr": "number",
-                        "value": 200.0
-                      },
-                      "size": {
-                        "expr": "number",
-                        "value": 0.8
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        ],
         "id": "Stream",
         "names": {
           "ja": [
@@ -1320,9 +17,494 @@
             "stream"
           ]
         },
-        "kind": "scene"
+        "kind": "scene",
+        "version": "2.0.0",
+        "parameters": {
+          "line_count": {
+            "type": "integer",
+            "receives": "count",
+            "minimum": 1,
+            "maximum": 12,
+            "omitted": [
+              5,
+              6
+            ],
+            "counter": "long"
+          }
+        },
+        "components": {},
+        "body": [
+          {
+            "op": "transform",
+            "transform": {
+              "rotate_degrees": {
+                "expr": "number",
+                "value": -4
+              }
+            },
+            "body": [
+              {
+                "op": "transform",
+                "transform": {
+                  "translate_x": {
+                    "expr": "number",
+                    "value": -0.41
+                  },
+                  "translate_y": {
+                    "expr": "number",
+                    "value": 0.0645
+                  },
+                  "scale_y": {
+                    "expr": "number",
+                    "value": 0.33
+                  }
+                },
+                "body": [
+                  {
+                    "op": "emit",
+                    "fields": {
+                      "shape": {
+                        "expr": "semantic_ref",
+                        "category": "shape",
+                        "id": "arc"
+                      },
+                      "movement": {
+                        "expr": "semantic_ref",
+                        "category": "movement",
+                        "id": "line_up"
+                      },
+                      "count": {
+                        "expr": "parameter",
+                        "name": "line_count"
+                      },
+                      "chord": {
+                        "expr": "exact_decimal",
+                        "value": "0.700"
+                      },
+                      "sagitta": {
+                        "expr": "exact_decimal",
+                        "value": "0.167"
+                      },
+                      "angle": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "horizontal"
+                      },
+                      "layout_direction": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "vertical"
+                      },
+                      "position_x": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "position_y": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "fluctuation_quality": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "swaying"
+                      },
+                      "fluctuation_amplitude": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "narrowly"
+                      },
+                      "fluctuation_frequency": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "loosely"
+                      },
+                      "touch": {
+                        "expr": "semantic_ref",
+                        "category": "touch",
+                        "id": "watercolor"
+                      },
+                      "surface_intensity": {
+                        "expr": "semantic_ref",
+                        "category": "handling",
+                        "id": "faint"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "transform",
+                "transform": {
+                  "rotate_degrees": {
+                    "expr": "number",
+                    "value": 180
+                  },
+                  "translate_x": {
+                    "expr": "number",
+                    "value": 0.03
+                  },
+                  "translate_y": {
+                    "expr": "number",
+                    "value": 0.1195
+                  },
+                  "scale_y": {
+                    "expr": "number",
+                    "value": 0.2
+                  }
+                },
+                "body": [
+                  {
+                    "op": "emit",
+                    "fields": {
+                      "shape": {
+                        "expr": "semantic_ref",
+                        "category": "shape",
+                        "id": "arc"
+                      },
+                      "movement": {
+                        "expr": "semantic_ref",
+                        "category": "movement",
+                        "id": "line_up"
+                      },
+                      "count": {
+                        "expr": "parameter",
+                        "name": "line_count"
+                      },
+                      "chord": {
+                        "expr": "exact_decimal",
+                        "value": "0.840"
+                      },
+                      "sagitta": {
+                        "expr": "exact_decimal",
+                        "value": "0.275"
+                      },
+                      "angle": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "horizontal"
+                      },
+                      "layout_direction": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "vertical"
+                      },
+                      "position_x": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "position_y": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "fluctuation_quality": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "swaying"
+                      },
+                      "fluctuation_amplitude": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "narrowly"
+                      },
+                      "fluctuation_frequency": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "loosely"
+                      },
+                      "touch": {
+                        "expr": "semantic_ref",
+                        "category": "touch",
+                        "id": "watercolor"
+                      },
+                      "surface_intensity": {
+                        "expr": "semantic_ref",
+                        "category": "handling",
+                        "id": "faint"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "transform",
+                "transform": {
+                  "translate_x": {
+                    "expr": "number",
+                    "value": 0.48
+                  },
+                  "translate_y": {
+                    "expr": "number",
+                    "value": 0.0645
+                  },
+                  "scale_y": {
+                    "expr": "number",
+                    "value": 0.35
+                  }
+                },
+                "body": [
+                  {
+                    "op": "emit",
+                    "fields": {
+                      "shape": {
+                        "expr": "semantic_ref",
+                        "category": "shape",
+                        "id": "arc"
+                      },
+                      "movement": {
+                        "expr": "semantic_ref",
+                        "category": "movement",
+                        "id": "line_up"
+                      },
+                      "count": {
+                        "expr": "parameter",
+                        "name": "line_count"
+                      },
+                      "chord": {
+                        "expr": "exact_decimal",
+                        "value": "0.700"
+                      },
+                      "sagitta": {
+                        "expr": "exact_decimal",
+                        "value": "0.157"
+                      },
+                      "angle": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "horizontal"
+                      },
+                      "layout_direction": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "vertical"
+                      },
+                      "position_x": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "position_y": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "fluctuation_quality": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "swaying"
+                      },
+                      "fluctuation_amplitude": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "narrowly"
+                      },
+                      "fluctuation_frequency": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "loosely"
+                      },
+                      "touch": {
+                        "expr": "semantic_ref",
+                        "category": "touch",
+                        "id": "watercolor"
+                      },
+                      "surface_intensity": {
+                        "expr": "semantic_ref",
+                        "category": "handling",
+                        "id": "faint"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "transform",
+                "transform": {
+                  "rotate_degrees": {
+                    "expr": "number",
+                    "value": 184
+                  },
+                  "translate_x": {
+                    "expr": "number",
+                    "value": -0.08
+                  },
+                  "translate_y": {
+                    "expr": "number",
+                    "value": 0.131
+                  },
+                  "scale_y": {
+                    "expr": "number",
+                    "value": 0.17
+                  }
+                },
+                "body": [
+                  {
+                    "op": "emit",
+                    "fields": {
+                      "shape": {
+                        "expr": "semantic_ref",
+                        "category": "shape",
+                        "id": "arc"
+                      },
+                      "movement": {
+                        "expr": "semantic_ref",
+                        "category": "movement",
+                        "id": "line_up"
+                      },
+                      "count": {
+                        "expr": "integer",
+                        "value": 3
+                      },
+                      "chord": {
+                        "expr": "exact_decimal",
+                        "value": "0.560"
+                      },
+                      "sagitta": {
+                        "expr": "exact_decimal",
+                        "value": "0.144"
+                      },
+                      "angle": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "horizontal"
+                      },
+                      "layout_direction": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "vertical"
+                      },
+                      "position_x": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "position_y": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "fluctuation_quality": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "swaying"
+                      },
+                      "fluctuation_amplitude": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "narrowly"
+                      },
+                      "fluctuation_frequency": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "loosely"
+                      },
+                      "touch": {
+                        "expr": "semantic_ref",
+                        "category": "touch",
+                        "id": "gouache"
+                      },
+                      "thinness": {
+                        "expr": "semantic_ref",
+                        "category": "thinness",
+                        "id": "fine"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "transform",
+                "transform": {
+                  "rotate_degrees": {
+                    "expr": "number",
+                    "value": -6
+                  },
+                  "translate_x": {
+                    "expr": "number",
+                    "value": 0.36
+                  },
+                  "translate_y": {
+                    "expr": "number",
+                    "value": 0.061
+                  },
+                  "scale_y": {
+                    "expr": "number",
+                    "value": 0.28
+                  }
+                },
+                "body": [
+                  {
+                    "op": "emit",
+                    "fields": {
+                      "shape": {
+                        "expr": "semantic_ref",
+                        "category": "shape",
+                        "id": "arc"
+                      },
+                      "movement": {
+                        "expr": "semantic_ref",
+                        "category": "movement",
+                        "id": "line_up"
+                      },
+                      "count": {
+                        "expr": "integer",
+                        "value": 3
+                      },
+                      "chord": {
+                        "expr": "exact_decimal",
+                        "value": "0.560"
+                      },
+                      "sagitta": {
+                        "expr": "exact_decimal",
+                        "value": "0.126"
+                      },
+                      "angle": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "horizontal"
+                      },
+                      "layout_direction": {
+                        "expr": "semantic_ref",
+                        "category": "angle",
+                        "id": "vertical"
+                      },
+                      "position_x": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "position_y": {
+                        "expr": "exact_decimal",
+                        "value": "0.500"
+                      },
+                      "fluctuation_quality": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "swaying"
+                      },
+                      "fluctuation_amplitude": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "narrowly"
+                      },
+                      "fluctuation_frequency": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "loosely"
+                      },
+                      "touch": {
+                        "expr": "semantic_ref",
+                        "category": "touch",
+                        "id": "gouache"
+                      },
+                      "thinness": {
+                        "expr": "semantic_ref",
+                        "category": "thinness",
+                        "id": "fine"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
-      "note": "An S-shaped stream with eddies, like Rinpa flowing water."
+      "note": "Strands of water flowing across. They cross the picture in a gentle S; the count is the strands."
     }
   ],
   "exported_from": {}

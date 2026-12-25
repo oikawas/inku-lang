@@ -1,8 +1,7 @@
-"""Small builders for MacroDefinition expressions, shared by the word scripts.
+"""Small builders for inku.macro-definition.v2, shared by the word scripts.
 
-The word scripts first build each definition in an internal form (a heading and
-an alias, as the first examples were written); build_v2.py turns that into
-inku.macro-definition.v2 with its id, names and kind.
+The first functions make expressions. The middle part holds the materials the words share and the
+builders of one instruction, of a scattered band and of a scene. Box places tilted arcs inside an object.
 """
 import math
 
@@ -27,39 +26,96 @@ def cyc(index, items):
     return {"expr": "cycle", "index": index if isinstance(index, dict) else loc(index), "items": items}
 
 
-def definition(heading, body, params=None, alias=None, version="1.0.0"):
-    """A definition in the internal form; build_v2.py rewrites it as v2."""
-    word = {"namespace": "Water", "heading": heading, "version": version,
-            "parameters": params or {}, "components": {}, "body": body}
-    if alias:
-        word["aliases"] = [alias]
-    return word
+CATEGORY = {"color": "color", "touch": "touch", "surface": "surface", "surface_intensity": "handling", "thinness": "thinness",
+            "fluctuation_amplitude": "variation", "fluctuation_frequency": "variation", "fluctuation_quality": "variation",
+            "ink_spread": "variation", "angle": "angle", "layout_direction": "angle", "place": "place"}
+
+# The one hand of the twelve words: pale faces in silverpoint, which leaves no outline, and tapering brush lines in gouache.
+GRAIN = {"touch": "silverpoint", "surface": "grain", "surface_intensity": "faint"}       # an even pale face
+TONE = {"touch": "silverpoint", "surface": "aquatint"}                                   # a face graded from light to dark
+SWAY = {"fluctuation_quality": "swaying", "fluctuation_amplitude": "narrowly", "fluctuation_frequency": "loosely"}
+WANDER = {**SWAY, "fluctuation_amplitude": "broadly"}                                    # an edge with a slow bay or two
+RAGGED = {**WANDER, "fluctuation_frequency": "tightly"}                                  # an edge with small notches
+BRUSH = {"touch": "gouache", **SWAY}
+FINE = {**BRUSH, "thinness": "fine"}
+FAINT = {"surface_intensity": "faint"}
+
+# Center height of the named regions that a scatter fills.
+REGION_Y = {"top_edge": 0.05, "center": 0.5, "bottom": 5 / 6, "bottom_edge": 0.95}
 
 
-def arc_circle(p1, p2, s, bulge_left=True):
-    """Center, radius and apex of the arc from p1 to p2 with sagitta s (y grows downward)."""
-    (x1, y1), (x2, y2) = p1, p2
-    c = math.hypot(x2 - x1, y2 - y1)
-    mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-    ux, uy = (x2 - x1) / c, (y2 - y1) / c
-    nx, ny = (uy, -ux)                      # the left of travel
-    if not bulge_left:
-        nx, ny = -nx, -ny
-    radius = (c * c / 4 + s * s) / (2 * s)
-    apex = (mx + nx * s, my + ny * s)
-    return (apex[0] - nx * radius, apex[1] - ny * radius), radius, apex
+def d3(x):
+    return dec(f"{x:.3f}")
 
 
-def arc_x_at(p1, p2, s, bulge_left, y):
-    """The x where that arc crosses height y, or None."""
-    (cx, cy), radius, apex = arc_circle(p1, p2, s, bulge_left)
-    d = radius * radius - (y - cy) ** 2
-    if d < 0:
-        return None
-    mx, my = (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2
-    nx, ny = apex[0] - mx, apex[1] - my
-    xs = [x for x in (cx + math.sqrt(d), cx - math.sqrt(d)) if (x - mx) * nx + (y - my) * ny >= -1e-9]
-    return min(xs, key=lambda x: abs(x - apex[0])) if xs else None
+def value(field, v):
+    if isinstance(v, dict):
+        return v
+    if field in CATEGORY:
+        return ref(CATEGORY[field], v)
+    return {"expr": "integer", "value": v} if field == "count" else d3(v)
+
+
+def emit(shape, movement="place", **fields):
+    """One instruction. Words become semantic_ref, lengths exact_decimal; fields left as None are not written."""
+    f = {"shape": ref("shape", shape), "movement": ref("movement", movement)}
+    f.update({k: value(k, v) for k, v in fields.items() if v is not None})
+    return {"op": "emit", "fields": f}
+
+
+def moved(body, deg=None, tx=None, ty=None, sx=None, sy=None):
+    """Scale, then turn (clockwise) about the center of the drawn extent, then shift (in fractions of the canvas)."""
+    names = (("rotate_degrees", deg), ("translate_x", tx), ("translate_y", ty), ("scale_x", sx), ("scale_y", sy))
+    t = {k: v if isinstance(v, dict) else num(round(v, 4)) for k, v in names if v is not None}
+    return {"op": "transform", "transform": t, "body": body if isinstance(body, list) else [body]}
+
+
+def band(shape, k, y, place="top_edge", x=0.0, sx=None, deg=None, **fields):
+    """k marks scattered level in a band whose center is at height y.
+
+    The band is as tall as its region (0.1 for an edge, a third for the others). It is never squeezed vertically: the
+    pivot is the center of the drawn marks, so squeezing would shift the band up or down with each seed.
+    """
+    e = emit(shape, "scatter", count=k, place=place, **{"angle": "horizontal", **fields})
+    return moved(e, deg=deg, tx=x or None, ty=y - REGION_Y[place], sx=sx)
+
+
+def table(index, field, values):
+    """A field that takes its value from the repeat index (or a vary binding)."""
+    return cyc(index, [value(field, v) for v in values])
+
+
+def numbers(index, values):
+    return cyc(index, [num(round(v, 4)) for v in values])
+
+
+def repeat(count_param, maximum, index, body):
+    return {"op": "repeat", "count": param(count_param), "maximum": maximum, "index": index, "body": body}
+
+
+def param(name):
+    return {"expr": "parameter", "name": name}
+
+
+def count(lo, hi, omitted, counter):
+    return {"type": "integer", "receives": "count", "minimum": lo, "maximum": hi, "omitted": omitted, "counter": counter}
+
+
+def choose(binding, n, body):
+    """Pick one of n lies from the composition seed; the body reads it with table(binding, ...)."""
+    return {"op": "vary", "binding": binding, "domain": binding,
+            "choices": [{"expr": "integer", "value": i} for i in range(n)], "body": body if isinstance(body, list) else [body]}
+
+
+def scene(namespace, word_id, ja, en, version, body, parameters):
+    return {"schema": "inku.macro-definition.v2", "namespace": namespace, "id": word_id, "names": {"ja": ja, "en": en},
+            "kind": "scene", "version": version, "parameters": parameters, "components": {}, "body": body}
+
+
+def thing(namespace, word_id, ja, en, version, aspect, counter, body):
+    """An object word: drawn inside a box of the given aspect, which the calling sentence places, sizes and counts."""
+    return {"schema": "inku.macro-definition.v2", "namespace": namespace, "id": word_id, "names": {"ja": ja, "en": en},
+            "kind": "object", "aspect": aspect, "counter": counter, "version": version, "parameters": {}, "components": {}, "body": body}
 
 
 class Box:
@@ -67,8 +123,7 @@ class Box:
 
     Inside an object, positions are fractions of the box's width and height, while sizes and
     transform translations follow the box (PLUGIN §3.5). A tilted arc is made flat at the box
-    center, shrunk if it would not fit before turning, then scaled back, turned and moved: an
-    arc placed as it is would leave the box before turning and be dropped.
+    center, shrunk when its chord is over 0.8 of the box's width, then scaled back, turned and moved.
     """
 
     def __init__(self, w, h):

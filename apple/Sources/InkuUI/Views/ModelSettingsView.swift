@@ -334,7 +334,7 @@ struct ModelSettingsView: View {
                 Button(model.display.localized("サービスメモ")) { sheetRoute = .service(.memo(provider.id)) }
                 Button(model.display.localized("サービスを削除…"), role: .destructive) {
                     confirmation = .deleteService(provider.id)
-                }
+                }.disabled(credentialActionsDisabled)
             }
         }
     }
@@ -392,15 +392,14 @@ struct ModelSettingsView: View {
         model.display.localized(confirmation?.title ?? "")
     }
 
-    /// What is lost, and whether it comes back. Unlike the Web, deleting a service leaves its key in the Keychain.
+    /// What is lost, and whether it comes back.
     private func confirmationMessage(_ action: Confirmation) -> String {
         let name = settings.host.providers.first { $0.id == action.providerID }?.displayName ?? action.providerID
         let lost = switch action {
         case .clearCredential:
             model.display.webCopyFormat("settingsModelClearApiKeyConfirm", "%@ の保存済みAPIキーを削除しますか？ 削除したキーは元に戻せません。", name)
         case .deleteService:
-            model.display.label("\(name) を接続サービス一覧から削除しますか？ 接続先・モデルの設定・メモも消え、元に戻せません。保存済みのAPIキーは Keychain に残ります。",
-                                "Remove \(name) from the connection services? Its address, model settings and memo are deleted too. This cannot be undone. A saved API key stays in the Keychain.")
+            model.display.webCopyFormat("settingsModelDeleteServiceConfirm", "%@ を接続サービス一覧から削除しますか？ 接続先・APIキー・モデルの設定・メモも消え、元に戻せません。", name)
         }
         return lost + "\n" + model.display.localizedFormat("サービスID: %@", action.providerID)
     }
@@ -507,7 +506,7 @@ struct ModelSettingsView: View {
     private func confirmationDisabled(_ action: Confirmation) -> Bool {
         switch action {
         case .clearCredential: credentialActionsDisabled
-        case .deleteService: actionsDisabled
+        case .deleteService: credentialActionsDisabled
         }
     }
 

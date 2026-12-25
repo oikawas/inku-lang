@@ -270,13 +270,26 @@ public final class SettingsModel {
         status = "サービスを追加しました。"
     }
 
+    /// Takes the service away with its saved key, as the Web does. The key goes first: when either step fails the service
+    /// is still listed, and deleting it again finishes.
     public func deleteProvider(providerID: String, model: AppModel) async throws {
-        try await saveSettings(model: model) { settings in
-            _ = try Self.editableProviderIndex(providerID, in: settings)
-            settings.providers.removeAll { $0.id == providerID }
-            if settings.models.stage1Model.hasPrefix(providerID + ":") { settings.models.stage1Model = "" }
-            if settings.models.stage2Model.hasPrefix(providerID + ":") { settings.models.stage2Model = "" }
+        guard !model.isSettingsInteractionLocked else { throw HostError("settings_busy_or_unavailable") }
+        try beginSaving(model: model, credentialMutation: true)
+        defer { isSaving = false }
+        var latest = await model.hostSettings()
+        let removed = latest.providers.remove(at: try Self.editableProviderIndex(providerID, in: latest))
+        if latest.models.stage1Model.hasPrefix(providerID + ":") { latest.models.stage1Model = "" }
+        if latest.models.stage2Model.hasPrefix(providerID + ":") { latest.models.stage2Model = "" }
+        // Another service may read the same key.
+        if !latest.providers.contains(where: { $0.credentialID == removed.credentialID }),
+           try await credentials.isConfigured(for: removed.credentialID) {
+            guard !model.isBusy else { throw HostError("settings_busy_or_unavailable") }
+            try await credentials.setKey(nil, for: removed.credentialID)
+            credentialStates[providerID] = false
+            routingFacts.keys[providerID] = false
         }
+        try await model.updateHostSettings(latest)
+        host = await model.hostSettings()
         credentialStates.removeValue(forKey: providerID)
         routingFacts.keys.removeValue(forKey: providerID)
         if selectedProviderID == providerID { selectedProviderID = orderedProviders.first?.id }

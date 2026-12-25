@@ -22,6 +22,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On the Mac, quitting with unsaved writing, text in an open instruction window, unsaved refinement options or things you moved and did not keep now asks first. This covers ⌘Q, the Dock, logging out, restarting and the main window's close button.
 
+- On Mac, iPad and iPhone, deleting a connection service in Settings now also deletes its saved API key from the Keychain, which used to stay. A key another service uses is kept.
+
 - Fixed on the Mac and iPad: when making color arrangements was stopped or failed partway, those eight options were skipped the next time.
 
 - On Android, iPhone, iPad and Mac, permanently deleting an original work no longer changes whether the works that remain can be drawn again from their descriptions. A work defined by its instructions or its picture is locked against that. Until now, mainly works imported from a Server work pack could lose the lock or gain it. One exception on iPhone, iPad and Mac: an older work without the conditions it was drawn with, and a work made from it by changing colors, touches and the like, are treated as locked, because the app cannot tell. Deleting a work above one of them settles it to the Server's answer, which can unlock it. Also, Android now locks a work whose things were moved by hand even when the conditions it was drawn with are not saved, as on the Web.

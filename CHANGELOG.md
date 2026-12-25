@@ -14,6 +14,7 @@ This file records changes chronologically. If a historical note conflicts with t
   - **Keep this** saves the result as one new work in the same series. The original does not change, and no LLM is used. **Cancel** or Esc returns to the saved picture, asking first if anything was moved.
   - One work takes up to 32 moves. Moving the same thing again and again counts as one.
   - Works fitted onto another paper, and older works that lack the record of how they were made, cannot be changed this way.
+  - The lineage and provenance of the new work name the thing and its direction, as in “camellia: to the right”. The reason its description is held and the places in **Composition and laws** also say that things were moved.
   - The server APIs are `POST /api/history/{item_id}/grab` (move) and `POST /api/history/{item_id}/grab/save` (keep).
 
 - Fixed on the server:

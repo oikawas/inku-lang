@@ -163,9 +163,53 @@ function tempo(score: Performance, factor: number) {
 	if (score.form) score.form.bpm_x100 = Math.floor(288000000 / beat);
 }
 
+// Only change the exhibition copy. Keep the original pitches, rhythm and
+// source attribution even when a different instrument plays a repeated line.
+function balanceVoices(score: Performance, mode: MuseumStyle) {
+	const length = score.cycle?.length_samples;
+	if (!length) return false;
+	const bed = (l: Layer) => l.role === 'Drone' || l.voice_id.startsWith('drone.');
+	const hasMusic = score.layers.some(l => !bed(l) && !['Rest','Noise'].includes(l.role)
+		&& l.gain_cdb > -12000 && l.events.some(e => e.velocity_milli > 0));
+	let changed = false;
+	let line = 0;
+	for (const layer of score.layers) {
+		if (bed(layer) && hasMusic && layer.events.some(e => e.dur >= length / 2 || e.dur >= 8*48000)) {
+			// Don't leave an inaudible oscillator occupying a voice or driving motion.
+			layer.events = [];
+			changed = true;
+		}
+		if (layer.voice_id === 'strings.low' && layer.role === 'Texture' &&
+			layer.events.reduce((n,e) => n+e.dur,0) > length/2) {
+			layer.gain_cdb = Math.max(-12000,layer.gain_cdb-550);
+			for (const e of layer.events) e.dur = Math.max(1,Math.round(e.dur*.72));
+			changed = true;
+		}
+		if (!layer.voice_id.startsWith('pluck.') || !['Melody','Ostinato'].includes(layer.role) || !layer.events.length) continue;
+		changed = true;
+		const attacks = layer.events.length;
+		if (attacks < 12) {
+			layer.gain_cdb = Math.max(-12000,layer.gain_cdb-450);
+			continue;
+		}
+		// A bowed attack needs time to speak. Use the soft keyboards for rapid runs.
+		const long = layer.events.filter(e => e.dur >= 18000 && e.dur < 96000).length > attacks/2;
+		const index = line++;
+		// A line that occupies most of the loop would turn into another sustained bed.
+		const space = layer.events.reduce((n,e) => n+e.dur,0) < length*.55;
+		const bowed = long && space && (mode === 'festival' || (mode === 'quiet' && index%2 === 0));
+		const keyboard = (index + Number(mode === 'beat'))%2 ? 'keys.soft' : 'modal.soft_keys';
+		layer.voice_id = bowed ? 'strings.soft' : keyboard;
+		const octave = layer.origin?.rule === 'form.min_layers.octave';
+		layer.gain_cdb = Math.max(-12000, layer.gain_cdb-(octave ? 680 : 260));
+	}
+	return changed;
+}
+
 export function exhibitionMix(text: string, mode: MuseumStyle): string {
 	const score: Performance = JSON.parse(text);
-	if (mode === 'quiet') return easeEntry(score) ? JSON.stringify(score) : text;
+	const balanced = balanceVoices(score,mode);
+	if (mode === 'quiet') return easeEntry(score) || balanced ? JSON.stringify(score) : text;
 	const sections = score.layers.map(section);
 	const drums = sections.includes('drum') || sections.includes('wood');
 	const solo = soloActivity(score.layers, score.cycle?.length_samples ?? Infinity);

@@ -26,8 +26,8 @@ export function project(m:Actor,v:View){
 		z=k*(f*v.ce+dy*v.se);
 	}
 	const d=Math.max(.65,1-(m.forward+z)*.27);
-	const px=(m.sx+x+Math.cos(m.direction)*.05*m.energy)/d;
-	const py=-(m.sy+y+(-.06+.025*Math.sin(m.direction))*m.energy)/d;
+	const px=(m.sx+x)/d;
+	const py=-(m.sy+y)/d;
 	const radius=tip ? .055 : Math.min(.22,Math.max(.025,Math.min(m.w*v.w,m.h*v.h)*v.scale*.52/d));
 	const margin=Math.min(v.vw/2-Math.abs(px),v.vh/2-Math.abs(py));
 	return {m,px,py,d,radius,tip:!!tip,visible:smooth(margin/.085)*smooth(m.alpha*4),

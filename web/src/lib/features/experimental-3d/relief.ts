@@ -4,6 +4,7 @@ import { paintBounds, strokeTip } from './museumBrush';
 import { backplate, composition, illumination, type Link } from './museumLight';
 import { skyAir } from './museumSky';
 import { interact } from './museumDialogue';
+import type { movement } from './museumMovement';
 
 // The same object coordinates drive paint on every face. No longitude cut,
 // per-face UV islands or discontinuous normals enter the texture lookup.
@@ -51,7 +52,7 @@ void main(){
 		local=vec3((brush.xy-.5)*rect.zw*size,0.);
 		eyeNormal=vec3(0.,0.,1.);
 	}
-	vec2 p=rect.xy+local.xy+vec2(cos(direction)*.05,-.06+.025*sin(direction))*energy;
+	vec2 p=rect.xy+local.xy;
 	float depth=voice.x+local.z;
 	float distanceToEye=max(.65,1.-depth*.27);
 	gl_Position=vec4(vec2(p.x,-p.y)*2./viewport,-.23*depth,distanceToEye);
@@ -117,6 +118,7 @@ export type Solid = {
 type Sheet = {tile:HTMLCanvasElement; mesh:Solid|null; source:number; x:number; y:number; w:number; h:number};
 type Motion = (sources:number[]) => {
 	pose:(frame:number)=>Float32Array;
+	move:ReturnType<typeof movement>;
 	finishes:Float32Array[]; notes:Float32Array[]; light:Float32Array;
 	dialogue:Float32Array|null;
 	counter:Float32Array|null;
@@ -244,7 +246,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				color:mesh?rgb(mesh.color):ground, alpha:mesh?.opacity??1,
 				order:i, sx:0, sy:0, forward:0, energy:0,
 				amount:0,end:null as ReturnType<NonNullable<ReturnType<typeof strokeTip>>>|null,
-				direction:(i+1)*2.39996};
+				direction:0};
 		});
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		const {cast,glass,tilt}=composition(layers);
@@ -290,10 +292,12 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					m.amount=m.index<0?0:open*data[9+sources.length+m.index];
 					m.end=m.stroke && (m.amount>0 || dialogue?.[7]) ? m.stroke(1-.86*m.amount):null;
 					const x=(m.x-.5)*roomW, y=(m.y-.5)*roomH;
-					const z=m.depth*open*roomW+.115*m.energy;
+					const path=motion.move(m.source,frame,m.energy);
+					m.direction=path?.turn??0;
+					const z=m.depth*open*roomW+.055*m.energy+(path?.z??0);
 					const forward=z*ca-x*sa;
-					m.sx=x*ca+z*sa;
-					m.sy=y*ce-forward*se;
+					m.sx=x*ca+z*sa+(path?.x??0);
+					m.sy=y*ce-forward*se+(path?.y??0);
 					m.forward=forward*ce+y*se;
 				}
 				// Transparent paint must be composited back to front from
@@ -314,8 +318,8 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					to.sx-=dx*pull; to.sy-=dy*pull;
 					for(const [i,m] of [from,to].entries()){
 						const d=Math.max(.65,1.-m.forward*.27);
-						link.path[2*i]=(m.sx+Math.cos(m.direction)*.05*m.energy)/d;
-						link.path[2*i+1]=-(m.sy+(-.06+.025*Math.sin(m.direction))*m.energy)/d;
+						link.path[2*i]=m.sx/d;
+						link.path[2*i+1]=-m.sy/d;
 					}
 					for(let i=0;i<3;i++) link.color[i]=from.color[i]*(1-u)+to.color[i]*u;
 					link.progress=u;

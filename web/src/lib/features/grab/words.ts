@@ -1,4 +1,4 @@
-import { describeApiErrorDetail } from '../../apiError.ts';
+import { describeApiErrorDetail, RENDER_REFUSAL_CODES } from '../../apiError.ts';
 import type { LangPack } from '../../i18n/types.ts';
 import { isUnheard, type GrabNotice } from './api.ts';
 
@@ -13,7 +13,9 @@ export function grabBlockedBy(work: { id?: string | null; trashed?: boolean; sha
 export function grabNoticeText(notice: GrabNotice, labels: LangPack): string {
 	if (notice.kind !== 'failed') return labels.grabNotice(notice.kind);
 	if (isUnheard(notice)) return labels.grabNotice('failed');
-	const text = notice.detail && typeof notice.detail === 'object'
-		? describeApiErrorDetail({ ...notice.detail, message: undefined }, notice.status, labels) : '';
+	const detail = notice.detail as { code?: unknown } | null | undefined;
+	// The render core's own reasons are said in words of its workings, which nothing here explains.
+	const text = detail && typeof detail === 'object' && !RENDER_REFUSAL_CODES.includes(String(detail.code))
+		? describeApiErrorDetail({ ...detail, message: undefined }, notice.status, labels) : '';
 	return !text || /^HTTP \d+$/.test(text) ? labels.grabNotice('wentWrong') : text;
 }

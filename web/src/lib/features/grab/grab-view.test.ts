@@ -16,8 +16,9 @@ test('Escape closes one thing at a time, and its question is not closed by the s
 	const from = PANEL.indexOf('grab.cancelPull()');
 	const branch = PANEL.slice(PANEL.lastIndexOf('else if', from), PANEL.indexOf('lineagePanel?.closeOverviewOnEscape', from));
 	const at = (words: string) => { const index = branch.indexOf(words); assert.ok(index >= 0, words); return index; };
-	assert.ok(at('hasOwnEscape(event)') < at('event.preventDefault()'));
+	assert.ok(at('escapeIsOwn') < at('event.preventDefault()'));
 	assert.ok(at('event.preventDefault()') < at('grab.cancelPull()'), 'the browser would close the question this press opens');
+	assert.match(PANEL, /onkeydowncapture=\{\(event\) => \{ escapeIsOwn = [^\n]*hasOwnEscape\(event\)/, 'before a menu closes itself with the same press');
 	assert.ok(at('grab.cancelPull()') < at('closeList()') && at('closeList()') < at('quitGrab()'));
 });
 

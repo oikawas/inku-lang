@@ -65,7 +65,7 @@
 			</div>
 		{/if}
 		<div class="grab-buttons">
-			{#if session.stalled}<button type="button" class="ghost-btn" onclick={() => void session.again()}>{t().grabAgain}</button>{/if}
+			{#if session.stalled}<button type="button" class="ghost-btn" onclick={() => { focus(); void session.again(); }}>{t().grabAgain}</button>{/if}
 			{#if session.canMove}
 				<button bind:this={listButton} type="button" class="ghost-btn" aria-expanded={session.listOpen} aria-controls="grab-list" aria-disabled={saving}
 					onclick={() => { if (saving) return; if (session.listOpen) closeList(); else onOpenList(); }}>{t().grabChooseFromList}</button>
@@ -99,10 +99,20 @@
 		.grab-buttons button, .grab-scope button { min-height: 40px; }
 		.grab-band { --choices: 46px; }
 	}
-	/* The band can be narrow in a wide window: the words and the two choices, then the buttons. */
-	@container grab-band (max-width: 760px) {
+	/* Wide enough, everything is in one line. The band can be narrow in a wide window: then the words and the two choices, and the buttons under them. */
+	@container grab-band (min-width: 680.02px) {
+		.grab-row, .grab-buttons { flex-wrap: nowrap; }
+		.grab-said { flex-basis: 0; }
+		.grab-scope, .grab-buttons { flex: 0 0 auto; }
+	}
+	@container grab-band (max-width: 680px) {
 		.grab-said { flex: 1 1 100px; min-height: var(--choices); align-content: center; }
 		.grab-buttons { width: 100%; margin-left: 0; }
 		.grab-buttons button { flex: 1 1 auto; padding-inline: 6px; }
+	}
+	/* A phone: the two choices stay beside the words. */
+	@container grab-band (max-width: 440px) {
+		.grab-said { flex-basis: 80px; }
+		.grab-scope button { padding-inline: 7px; }
 	}
 </style>

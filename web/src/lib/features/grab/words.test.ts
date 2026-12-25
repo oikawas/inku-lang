@@ -29,7 +29,7 @@ test('what the other screens have words for is said with them, and the rest with
 	// The Server's own failure is an answer; only silence, or a gateway's word for it, is none.
 	for (const [kind, status, detail] of [
 		['wentWrong', 500, 'Internal Server Error'], ['wentWrong', 500, undefined], ['wentWrong', 500, { code: 'invalid_render_boundary', message: 'INTERNAL WORDS' }],
-		['wentWrong', 422, { code: 'some_core_name', message: 'INTERNAL WORDS' }], ['wentWrong', 413, 'too large'], ['failed', 0, null], ['failed', 502, undefined], ['failed', 504, 'gateway'],
+		['wentWrong', 500, { code: 'internal_invariant' }], ['wentWrong', 422, { code: 'some_core_name', message: 'INTERNAL WORDS' }], ['wentWrong', 413, 'too large'], ['failed', 0, null], ['failed', 502, undefined], ['failed', 504, 'gateway'],
 	] as const) {
 		assert.equal(said(status, detail), ja.grabNotice(kind), String(status));
 		assert.equal(said(status, detail, en), en.grabNotice(kind), String(status));

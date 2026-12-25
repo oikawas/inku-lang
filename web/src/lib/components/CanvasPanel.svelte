@@ -521,10 +521,13 @@
 
 	let canvasAreaEl: HTMLDivElement | null = null;
 	let grabBand = $state<ReturnType<typeof GrabBand> | null>(null);
+	/** Looked at before anything on the page takes the press: a menu it closes is gone by the time this panel hears of it. */
+	let escapeIsOwn = false;
 	let grabList = $state<ReturnType<typeof GrabList> | null>(null);
 	let panelWidth = $state(0);
-	/** Room for the list of things beside the picture. Under it, the list would take the picture's height. */
-	const grabListBeside = $derived(panelWidth > 760);
+	let panelHeight = $state(0);
+	/** Room for the list of things beside the picture. Under it, the list takes the picture's height, which a low window has not. */
+	const grabListBeside = $derived(panelWidth > 760 || (panelWidth > 520 && panelHeight < 480));
 
 	async function openGrabList(): Promise<void> {
 		grab.showList(true, grab.held?.unit ?? grab.units.find((unit) => unit.alone) ?? null);
@@ -712,7 +715,8 @@
 		}
 	}
 
-	const fittedCaption = $derived(instructionCaptionVisible && canShowInstructionCaption && captionRect
+	// Moving things, the picture takes the caption's room too: the words lie over nothing, and the list costs no size.
+	const fittedCaption = $derived(instructionCaptionVisible && !grab.open && canShowInstructionCaption && captionRect
 			? { ...captionRect, vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right' }
 			: null);
 	const captionFit = $derived(captionArtworkFit(canvasSize,
@@ -784,6 +788,7 @@
 		// Reloading or closing the tab would lose them just the same.
 		askBeforeUnload(event, refinementSession.closeBlocked);
 	}}
+	onkeydowncapture={(event) => { escapeIsOwn = event.key === 'Escape' && grab.open && hasOwnEscape(event); }}
 	onkeydown={(event) => {
 		if (event.key !== 'Escape') return;
 		if (refineModalOpen) requestCloseRefineModal();
@@ -791,7 +796,7 @@
 		else if (presentationMode) closePresentationMode();
 		else if (outputTab === 'canvas' && grab.open) {
 			// A field's, a menu's or a window's own: moving things goes on.
-			if (hasOwnEscape(event)) return;
+			if (escapeIsOwn || event.defaultPrevented) return;
 			// Not the browser's as well: it would close the question this press opens.
 			event.preventDefault();
 			if (grab.cancelPull()) return;
@@ -817,7 +822,7 @@
 	}}
 />
 
-<div class="right-panel" bind:clientWidth={panelWidth}>
+<div class="right-panel" bind:clientWidth={panelWidth} bind:clientHeight={panelHeight}>
 	<!-- One row: the tabs, which are pressed, then the displayed work's
 	     conditions, which are only read. The tabs stand the row's full height on
 	     an accent underline like the input panel's tabs; the conditions are bare

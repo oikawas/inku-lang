@@ -273,12 +273,12 @@
 				     toggle rather than in a bar of their own, because all three are
 				     about the drawing on screen and nothing else. -->
 				<div class="canvas-corner-controls canvas-corner-left" bind:clientHeight={leftControlsHeight} onpointerdown={(event) => event.stopPropagation()}>
-					<Tooltip placement="top-right" text={!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide}>
+					<Tooltip placement="top-right" text={blockedByGrab ?? (!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide)}>
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-caption-btn"
 							class:active={instructionCaptionVisible}
-							disabled={!canShowInstructionCaption}
+							disabled={!canShowInstructionCaption || !!grab?.open}
 							aria-pressed={instructionCaptionVisible}
 							aria-label={!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide}
 							onclick={(event) => {
@@ -489,7 +489,7 @@
 						</button>
 					</Tooltip>
 				</div>
-				{#if instructionCaptionVisible && canShowInstructionCaption}
+				{#if instructionCaptionVisible && canShowInstructionCaption && !grab?.open}
 					<div class="instruction-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionVertical && instructionCaptionPosition === 'right'} style:--caption-bottom="{captionBottom}px" aria-live="polite"
 						style:translate={instructionCaptionVertical ? `${fitOffset.captionShift}px` : undefined}
 						use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: onCaptionMeasure, bottom: captionBottom }}><CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} highlight={captionHighlight} /></div>

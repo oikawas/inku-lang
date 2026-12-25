@@ -80,6 +80,13 @@
 	.grab-name { overflow: hidden; color: var(--fg); font-size: var(--ui-font-size-12); text-overflow: ellipsis; white-space: nowrap; }
 	.grab-at { min-height: 1.5em; color: var(--fg3); font-size: var(--ui-font-size-11); }
 	.grab-thing .grab-at { min-height: 0; white-space: nowrap; }
+	/* In the band, as low as it can be: a pad says itself which it is. */
+	.grab-list:not(.beside) :global(.pad-name) { display: none; }
+	@container grab-band (max-width: 440px) {
+		.grab-list:not(.beside) { flex-direction: column; align-items: stretch; gap: 8px; }
+		label.grab-things { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+		.grab-list:not(.beside) .grab-places { align-self: center; }
+	}
 	@media (pointer: coarse) {
 		select { min-height: 40px; }
 	}

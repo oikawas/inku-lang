@@ -22,6 +22,29 @@ import XCTest
         XCTAssertEqual(saved, [42], "the same number is not saved again")
     }
 
+    /// Web `change`: leaving the field takes what was typed, once; an untouched one, or one just taken, saves nothing.
+    func testLeavingTheFieldTakesTheTypedNumberOnce() async {
+        let field = entry(5)
+        var saved: [Int?] = []
+        await field.leave { saved.append($0) }
+        field.type("42")
+        await field.leave { saved.append($0) }
+        await field.leave { saved.append($0) }
+        XCTAssertEqual(saved, [42])
+        field.type("7")
+        await field.commit { _ in throw Refused() }
+        await field.leave { saved.append($0) }
+        XCTAssertEqual(saved, [42], "a refused save is not repeated by leaving")
+        field.type("500")
+        await field.leave { saved.append($0) }
+        XCTAssertEqual(field.text, "500")
+        XCTAssertEqual(field.reason, .problem(.outOfRange))
+        let open = entry(5, allowsEmpty: true)
+        open.type("")
+        await open.leave { saved.append($0) }
+        XCTAssertEqual(saved, [42], "a field with its own Save button takes nothing when left")
+    }
+
     func testATextThatIsNotTakenStaysWithItsReason() async {
         let field = entry(5)
         for (typed, problem) in [("0", InkuNumberRule.Problem.outOfRange), ("101", .outOfRange), ("99999999999999999999", .outOfRange),
@@ -124,6 +147,28 @@ import XCTest
     }
 
     #if os(macOS)
+    func testLeavingTheFieldOnScreenSaves() async throws {
+        var saved: [Int?] = []
+        let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 300, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: InkuNumberField(display: DisplaySettings(), label: "間隔", value: 5, rule: InkuNumberRule(range: 1...100)) { saved.append($0) })
+        window.orderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(100))
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        let field = try XCTUnwrap(window.contentView.map(all)?.compactMap { $0 as? NSTextField }.first { $0.isEditable })
+        XCTAssertTrue(window.makeFirstResponder(field))
+        try await Task.sleep(for: .milliseconds(100))
+        let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+        editor.selectAll(nil)
+        editor.insertText("42", replacementRange: editor.selectedRange())
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(saved, [])
+        window.makeFirstResponder(nil)
+        for _ in 0..<100 where saved.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(saved, [42])
+    }
+
     /// Web `.close-btn`: a 30 square, whatever the sheet around it.
     func testTheCloseButtonIsAThirtySquareWithItsName() {
         let button = InkuCloseButton(label: "設定を閉じる") {}

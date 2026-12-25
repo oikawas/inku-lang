@@ -47,6 +47,8 @@ final class InkuNumberEntry {
     private(set) var value: Int?
     private(set) var text: String
     private(set) var reason: Reason?
+    /// Typed since the text was last tried.
+    private var edited = false
     @ObservationIgnored private var saves = 0
     @ObservationIgnored private var last: Task<Void, Never>?
     private var saving = false
@@ -60,6 +62,7 @@ final class InkuNumberEntry {
     func type(_ typed: String) {
         guard typed != text else { return }
         text = typed
+        edited = true
         reason = nil
     }
 
@@ -73,10 +76,18 @@ final class InkuNumberEntry {
 
     /// Return: takes the typed number, or keeps the text and says why not.
     func commit(_ save: @escaping Save) async {
+        edited = false
         switch rule.parse(text) {
         case .failure(let error): reason = .problem(error.problem)
         case .success(let number): await take(number, save)
         }
+    }
+
+    /// The field was left: what was typed is taken as with Return, once (the Web input's `change`). A field that may
+    /// be empty is one the Web keeps with a Save button, and leaving it takes nothing.
+    func leave(_ save: @escaping Save) async {
+        guard edited, !rule.allowsEmpty else { return }
+        await commit(save)
     }
 
     /// − and ＋ start from the typed number, or from the taken one when the text is not a number.
@@ -97,6 +108,7 @@ final class InkuNumberEntry {
     /// Saves follow one another, and one that a later press has overtaken is left out.
     private func take(_ number: Int?, _ save: @escaping Save) async {
         text = InkuNumberRule.text(number)
+        edited = false
         reason = nil
         guard number != value || saving else { return }
         saves += 1
@@ -119,7 +131,7 @@ final class InkuNumberEntry {
 }
 
 /// A whole number with − before it and + after it (Web `NumberStepper.svelte`, `DemoPanel.svelte`). The typed text
-/// stays until Return takes it; a number out of the range, or one that could not be saved, keeps the text and says
+/// stays until Return or leaving the field takes it; a number out of the range, or one that could not be saved, keeps the text and says
 /// why under the field. `label` names the field, and the two buttons are named from it.
 @MainActor
 struct InkuNumberField: View {
@@ -134,6 +146,7 @@ struct InkuNumberField: View {
     var width: CGFloat = 72
     let save: InkuNumberEntry.Save
     @State private var entry: InkuNumberEntry
+    @FocusState private var focused: Bool
 
     init(display: DisplaySettings, label: String, value: Int?, rule: InkuNumberRule, placeholder: String = "",
          invalid: String? = nil, width: CGFloat = 72, save: @escaping InkuNumberEntry.Save) {
@@ -155,6 +168,7 @@ struct InkuNumberField: View {
                 stepButton("−", direction: -1)
                 TextField(label, text: Binding(get: { entry.text }, set: { entry.type($0) }), prompt: Text(placeholder))
                     .labelsHidden()
+                    .focused($focused)
                     .textFieldStyle(.roundedBorder).multilineTextAlignment(.center)
                     .inkuFont(12).monospacedDigit().inkuFixedWidth(width)
                     .accessibilityLabel(label)
@@ -164,10 +178,12 @@ struct InkuNumberField: View {
                     .onKeyPress(.downArrow) { step(-1); return .handled }
                 stepButton("+", direction: 1)
             }
+            .inkuEndsEditingOnOutsidePress(isActive: focused) { focused = false }
             if let reason {
                 Text(reason).inkuFont(12).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .onChange(of: focused) { _, focused in if !focused { Task { await entry.leave(save) } } }
         .onChange(of: value) { _, number in entry.show(number) }
         .onChange(of: rule) { _, rule in entry.rule = rule }
     }

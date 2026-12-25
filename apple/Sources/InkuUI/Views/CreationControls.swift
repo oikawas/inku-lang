@@ -591,24 +591,35 @@ struct CreationDisplayedProcess: View {
 
     @Environment(\.inkuPhoneLayout) private var phone
 
-    private var ddlHeader: some View {
-        let layout = phone ? AnyLayout(WrappingHStack(spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-        return layout {
-            InkuIconLabel(icon: .labelDdl, title: work.ddl == nil ? model.display.localized("指示書") : model.display.localized(ddlHeading))
-                .inkuFont(12, weight: .semibold)
-                .inkuTooltip(model.display.tooltip("指示書はこの言語の文法で読みます。", serverKey: "tooltipDdlLang"))
-            if !phone { Spacer(minLength: 4) }
-            if let onNewDDL {
-                Button(action: onNewDDL) { InkuIconLabel(icon: .btnDdlNew, title: model.display.webCopy("ddlNewButton", "指示書を新規作成")) }
-                    .buttonStyle(InkuGhostButtonStyle()).disabled(disabled)
-                    .inkuTooltip(model.display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
+    /// One row while everything fits; the English words take a second one.
+    @ViewBuilder private var ddlHeader: some View {
+        if phone {
+            WrappingHStack(spacing: 8) { ddlHeaderTitle; ddlHeaderButtons }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) { ddlHeaderTitle.fixedSize(); Spacer(minLength: 4); ddlHeaderButtons.fixedSize() }
+                VStack(alignment: .leading, spacing: 6) { ddlHeaderTitle; HStack { ddlHeaderButtons } }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            if work.ddl != nil {
+        }
+    }
+
+    private var ddlHeaderTitle: some View {
+        InkuIconLabel(icon: .labelDdl, title: work.ddl == nil ? model.display.localized("指示書") : model.display.localized(ddlHeading))
+            .inkuFont(12, weight: .semibold)
+            .inkuTooltip(model.display.tooltip("指示書はこの言語の文法で読みます。", serverKey: "tooltipDdlLang"))
+    }
+
+    @ViewBuilder private var ddlHeaderButtons: some View {
+        if let onNewDDL {
+            Button(action: onNewDDL) { InkuIconLabel(icon: .btnDdlNew, title: model.display.webCopy("ddlNewButton", "指示書を新規作成")) }
+                .buttonStyle(InkuGhostButtonStyle()).disabled(disabled)
+                .inkuTooltip(model.display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
+        }
+        if work.ddl != nil {
             Button { onWorkAction(work, "ddl") } label: { InkuIconLabel(icon: .btnDdlEditor, title: model.display.localized("指示書エディタ")) }
                 .buttonStyle(InkuGhostButtonStyle())
                 .disabled(!saved || !hasDDL || disabled)
                 .inkuTooltip(model.display.tooltip("表示中の作品の指示書を編集して、その子として描き直します", serverKey: "tooltipDdlEdit"))
-            }
         }
     }
 

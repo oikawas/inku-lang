@@ -1427,7 +1427,8 @@ struct CreationView: View {
             }
         }
         .overlay {
-            if inlinePanel == nil, ui.workspaceTab != "lineage" {
+            // The provenance lies over the button (Web z-index 90), which would hide its close button.
+            if inlinePanel == nil, ui.workspaceTab != "lineage", !ui.generationInfoOpen || ui.refinementMenuWorkID != nil {
                 CreationRefinementMenuOverlay(model: model, ui: ui, work: workspaceWork, saved: hasSavedWorkspaceWork,
                     writingLocked: automation.isOccupied, buttonHeight: $refinementMenuButtonHeight, onAction: onWorkAction)
             }
@@ -1447,7 +1448,7 @@ struct CreationView: View {
                         }, onDetach: {
                             Task {
                                 // The work leaves the canvas here, unlike on the Web.
-                                guard await model.mayLeaveMoves(for: nil), !controlsDisabled else { return }
+                                guard await model.mayLeaveMoves(for: nil, .new), !controlsDisabled else { return }
                                 batchWorkspace.showHistory(); model.detachLineage(); ui.workspaceTab = "artwork"
                             }
                         }))

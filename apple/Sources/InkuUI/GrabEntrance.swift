@@ -55,9 +55,9 @@ extension AppModel {
     }
 
     /// Before the canvas shows another work and the boxes stay as they are: only what was moved would go.
-    func mayLeaveMoves(for workID: String?) async -> Bool {
+    func mayLeaveMoves(for workID: String?, _ step: UnfinishedWriting.Step = .open) async -> Bool {
         guard grabInUse?.workID != workID else { return true }
-        return await mayLose(unfinishedWriting().filter { $0 == .moved }, .open)
+        return await mayLose(unfinishedWriting().filter { $0 == .moved }, step)
     }
 
     /// What replacing the database takes away: the pictures go, and the boxes keep their words.

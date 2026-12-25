@@ -1599,7 +1599,7 @@ DDLのdraft確認は読出しだけとし、変更確定を共通coreのrevision
 
 履歴stripはSQLite全件を対象に作品領域の幅からpage容量を決め、libraryは独立したpage容量を持つ。最新100件のapp内一覧を検索や作品移動の母集団にしない。最新／新しい／古い／最古への移動、記述・hash全文／先頭／末尾4桁・作品IDの検索、star・推敲のAND絞込、thumbnail／listと時系列／系譜groupの独立選択を提供する。
 
-comment、mark、trash／復元、明示した完全削除、複数選択、系譜graph／pathをSQLiteへ接続する。完全削除後は作品本文を消し、nodeのidentity、root、日時と親子関係をtombstoneとして保持する。ACL、group利用者やServerの共有権限は追加しない。
+comment、mark、trash／復元、明示した完全削除、複数選択、系譜graph／pathをSQLiteへ接続する。完全削除後は作品本文を消し、nodeのidentity、root、日時と親子関係をtombstoneとして保持する。触れる辺のmetadataは空にし、残る子へ来る辺には、手で動かした`moves`（`layout_change`だけ）と法則の記録（`laws_layers`・`laws_basis`）だけを残す（2026-12-25、`DeletedNodeEdges`。Serverと同じ）。ACL、group利用者やServerの共有権限は追加しない。
 
 履歴の世代はServerと同じくrootを1とし、primary parentのedgeごとに1加算する。削除済みの祖先も数え、nodeのない作品は独立作品と表示する。初期表示は世代とmodel、保存済みの表示項目は保持する。世代をvariationの種類や幅で代用しない。libraryでは表示中の作品と複数選択のcheckbox、系譜では表示作品と範囲を決めるfocusを区別する。記述のないDDL作品は保存DDLの先頭行を表示名へ使い、保存本文を補わない。hash、comment、mark、親子への移動はcardとmenuから操作できる。
 

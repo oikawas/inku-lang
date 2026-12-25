@@ -138,6 +138,36 @@ struct LibraryParityTests {
         #expect(try await db.libraryGroups().groups.first?.rootNodeID == rootNode.id)
     }
 
+    @Test func deletionKeepsTheRecordsOfAChildThatStays() async throws {
+        let moves = #"[{"dx":0.25,"dy":0.0,"lines":[2]}]"#
+        let laws = #""laws_basis":{"main_layer":null},"laws_layers":{"layers":[]}"#
+        let cases: [(id: String, kind: String, metadata: String, kept: String)] = [
+            ("moved", "layout_change", #"{\#(laws),"moves":\#(moves),"things":[1]}"#, #"{\#(laws),"moves":\#(moves)}"#),
+            ("placed", "layout_change", #"{"moves":[{"at":"left"},{"dx":1}]}"#, "{}"),
+            ("edited", "ddl_edit", #"{\#(laws),"moves":\#(moves)}"#, "{}"),
+            ("colored", "color_arrangement_change", #"{"color_arrangement_index":1,"laws_basis":{},"laws_layers":[]}"#, #"{"laws_basis":{}}"#),
+        ]
+        // The parent alone, then with its children in one call, after them, and before them.
+        for order in [[["root"]], [["root"] + cases.map(\.id)], [cases.map(\.id), ["root"]], [["root"], cases.map(\.id)]] {
+            let file = url()
+            defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+            let db = try InkuDatabase(url: file)
+            let (root, rootNode) = record("root", at: 1)
+            try await db.save(root, node: rootNode)
+            for item in cases {
+                let (child, childNode) = record(item.id, at: 2, root: rootNode.id)
+                try await db.save(child, node: childNode, edge: LineageEdge(id: "edge-" + item.id, parentNodeID: rootNode.id,
+                    childNodeID: childNode.id, derivationKind: item.kind, metadataJSON: item.metadata, at: 2))
+            }
+            for ids in order { #expect(try await db.permanentlyDelete(ids: ids, requireTrashed: false) == ids.count) }
+            let childrenGo = order.flatMap { $0 }.count > 1
+            for item in cases {
+                let edge = try await db.edge(childNodeID: record(item.id, at: 2).1.id)
+                #expect(edge?.metadataJSON == (childrenGo ? "{}" : item.kept), "\(item.id)")
+            }
+        }
+    }
+
     @Test func historyGenerationProjectionCountsPrimaryParentsAndTombstones() async throws {
         let file = url()
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }

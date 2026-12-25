@@ -916,9 +916,7 @@ public actor InkuDatabase {
                         UPDATE lineage_nodes SET state = 'tombstone', history_id = NULL,
                             description_hash = NULL, render_hash = NULL, deleted_at = ? WHERE id = ?
                         """, arguments: [deletedAt, nodeID])
-                    try db.execute(sql: """
-                        UPDATE lineage_edges SET metadata_json = '{}' WHERE parent_node_id = ? OR child_node_id = ?
-                        """, arguments: [nodeID, nodeID])
+                    try DeletedNodeEdges.emptyMetadata(touching: nodeID, in: db)
                 }
                 try db.execute(sql: "DELETE FROM history WHERE id = ?", arguments: [id])
                 if db.changesCount == 1 { deleted.append(id) }

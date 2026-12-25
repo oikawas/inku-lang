@@ -8,6 +8,9 @@ struct PhoneRefineChoice: Identifiable {
     let id = UUID()
     let kind: Kind
     let work: SavedWork
+
+    /// What a choice means, left out when it only says the name again.
+    static func note(_ note: String, of name: String) -> String { note == name ? "" : note }
 }
 
 /// The iPhone's windows that only choose. Drawing closes them: the options wait as cards in the series and are saved
@@ -182,7 +185,8 @@ private struct PhoneCompositionSheet: View {
             PhoneChoiceRow(selected: form.selectedForm == id, figure: id,
                 title: display.webCopy("compositionFormNames.\(index)", id)
                     + (id == form.currentForm ? " (" + display.webCopy("compositionFormCurrent", "今の形") + ")" : ""),
-                note: display.webCopy("compositionFormDescriptions.\(index)", "")) { form.selectedForm = id }
+                note: PhoneRefineChoice.note(display.webCopy("compositionFormDescriptions.\(index)", ""),
+                                             of: display.webCopy("compositionFormNames.\(index)", id))) { form.selectedForm = id }
         }
     }
 

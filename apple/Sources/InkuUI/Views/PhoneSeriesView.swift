@@ -99,13 +99,14 @@ struct PhoneSeriesView: View {
 
     private var topBar: some View {
         HStack {
-            Button(action: onClose) { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+            Button(action: onClose) { Image(systemName: "chevron.left").inkuPhoneTarget() }
                 .accessibilityLabel(display.localized("戻る"))
             Spacer()
-            Text(display.label("推敲", "Refine")).inkuFont(15, weight: .semibold)
+            Text(display.label("推敲", "Refine")).inkuFont(15, weight: .semibold).accessibilityAddTraits(.isHeader)
             Spacer()
             Color.clear.frame(width: 44, height: 44)
         }
+        .buttonStyle(.plain)
         .padding(.horizontal, 8)
     }
 
@@ -114,24 +115,25 @@ struct PhoneSeriesView: View {
     private func tile(_ item: LibrarySeriesWork) -> some View {
         let work = item.item.work
         let current = work.id == currentWorkID
+        let kind = item.edge?.derivationKind, change = detail(item)
         return Button { onOpen(work) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 picture { ArtworkThumbnail(work: work, thumbnails: model.thumbnails, fills: true) }
                     .overlay(alignment: .bottomLeading) {
                         if work.starred {
                             InkuIcon(name: .btnStarFilled).foregroundStyle(Color.yellow).shadow(radius: 1.5).padding(6)
-                                .accessibilityLabel(display.localized("スター"))
                         }
                     }
                     .overlay {
                         if current { RoundedRectangle(cornerRadius: 9).stroke(Color.primary, lineWidth: 2).padding(-4) }
                     }
-                label(item.edge?.derivationKind, detail: detail(item))
+                label(kind, detail: change)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .contextMenu { menu(work) }
+        .accessibilityLabel(PhoneTileTitle.spoken(starred: work.starred, Self.name(kind, display: display), change, display: display))
         .accessibilityAddTraits(current ? .isSelected : [])
     }
 

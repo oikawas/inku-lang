@@ -52,4 +52,10 @@ struct PhoneTileTitle: Equatable {
             isWords = !LibraryWorkPresentation.usesDDLTitle(work)
         }
     }
+
+    /// What VoiceOver reads for a tile: how many works a series has, its star, then the words.
+    @MainActor static func spoken(count: Int = 1, starred: Bool, _ texts: String?..., display: DisplaySettings) -> String {
+        ([count > 1 ? display.label("\(count) 枚", "\(count) works") : nil, starred ? display.label("スター", "Star") : nil] + texts)
+            .compactMap { $0 }.joined(separator: display.label("、", ", "))
+    }
 }

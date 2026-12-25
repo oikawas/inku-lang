@@ -74,12 +74,12 @@
 	.beside { box-sizing: border-box; flex: 0 0 auto; flex-direction: column; align-items: stretch; width: calc(242px + 2 * 14px + 1px); min-height: 0; padding: 12px 14px; border-left: 1px solid var(--border); background: var(--bg); overflow-y: auto; }
 	.beside .grab-head { margin-bottom: 6px; }
 	.beside .grab-things { flex: 0 1 auto; min-height: 96px; overflow-y: auto; }
-	.grab-thing { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r); cursor: pointer; }
+	.grab-thing { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; align-items: center; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r); cursor: pointer; }
 	.grab-thing.on { border-color: var(--accent); background: var(--accent-light); }
 	.grab-thing input { margin: 0; accent-color: var(--accent); }
 	.grab-name { overflow: hidden; color: var(--fg); font-size: var(--ui-font-size-12); text-overflow: ellipsis; white-space: nowrap; }
 	.grab-at { min-height: 1.5em; color: var(--fg3); font-size: var(--ui-font-size-11); }
-	.grab-thing .grab-at { min-height: 0; white-space: nowrap; }
+	.grab-thing .grab-at { grid-column: 2; min-height: 0; }
 	/* In the band, as low as it can be: a pad says itself which it is. */
 	.grab-list:not(.beside) :global(.pad-name) { display: none; }
 	@container grab-band (max-width: 440px) {

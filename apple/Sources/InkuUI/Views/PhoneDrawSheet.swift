@@ -5,9 +5,15 @@ import SwiftUI
 @MainActor struct PhoneDrawSheet: View {
     @Bindable var model: AppModel
     let onCamera: () -> Void
+    let onEditExamples: () -> Void
     let onDraw: () -> Void
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
+    @State private var examplesShown = false
+    @State private var writingBeforeExamples = false
+    /// A new box for each example chosen: it shows the text from its start, without the keyboard.
+    @State private var boxID = 0
+    @State private var confirmer = InkuConfirmer()
     private var display: DisplaySettings { model.display }
 
     var body: some View {
@@ -18,11 +24,16 @@ import SwiftUI
                         .frame(minWidth: 46, minHeight: 46).contentShape(Rectangle())
                 }
                 Spacer()
+                Button { writingBeforeExamples = focused; examplesShown = true } label: {
+                    InkuIconLabel(icon: .btnExamples, title: display.webCopy("examplesTitle", "例文")).inkuFont(14).lineLimit(1)
+                        .padding(.horizontal, 8).frame(minWidth: 46, minHeight: 46).contentShape(Rectangle())
+                }
                 Button(action: onCamera) {
                     InkuIcon(name: .btnCamera).inkuFont(20).frame(width: 46, height: 46).contentShape(Rectangle())
                 }.accessibilityLabel(display.label("写真から", "From a photo"))
             }.buttonStyle(.plain)
             TextEditor(text: $model.phoneDrawText)
+                .id(boxID)
                 .inkuFont(20.6, design: .serif).lineSpacing(8)
                 .scrollContentBackground(.hidden)
                 .focused($focused)
@@ -48,6 +59,20 @@ import SwiftUI
         .background(InkuColor.panel)
         .inkuPhoneWordSheet()
         .onAppear { focused = true }
+        .sheet(isPresented: $examplesShown, onDismiss: { focused = writingBeforeExamples }) {
+            ExamplePickerView(display: display, examples: model.examples, onChoose: { text in
+                Task {
+                    guard await model.putExampleInPhoneBox(text, asking: confirmer) else { return }
+                    writingBeforeExamples = false
+                    boxID += 1
+                    examplesShown = false
+                }
+            }, onEdit: onEditExamples, onClose: { examplesShown = false })
+            .background(InkuColor.panel)
+            .inkuConfirmation(confirmer, display: display)
+            .inkuPhoneSheet()
+            .inkuPhoneFrontText(true, textScale: display.preferences.textScale)
+        }
     }
 }
 

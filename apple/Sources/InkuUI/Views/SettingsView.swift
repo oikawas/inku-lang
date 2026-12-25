@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case display, drawDefaults, demo, models, personalPlan, database, export, plugins, unread, limits, other
+    case display, drawDefaults, examples, demo, models, personalPlan, database, export, plugins, unread, limits, other
     #if !os(macOS)
     case about
     #endif
@@ -19,7 +19,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
     /// The iPhone's settings, in the order of its list. A page left out keeps its saved values.
     static let phone: [SettingsSection] = {
-        var pages: [SettingsSection] = [.display, .drawDefaults, .models, .personalPlan, .export, .database]
+        var pages: [SettingsSection] = [.display, .drawDefaults, .examples, .models, .personalPlan, .export, .database]
         #if !os(macOS)
         pages.append(.about)
         #endif
@@ -35,6 +35,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .display: "表示と操作"; case .drawDefaults: "描画デフォルト"; case .models: "モデル設定"
+        case .examples: "例文"
         case .demo: "デモ"
         case .personalPlan: "ChatGPT でサインイン"
         case .database: "DB設定"; case .plugins: "プラグイン"
@@ -52,7 +53,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     /// (other, About inku) have none and keep the icon's width blank, so every word starts in line.
     var navIcon: InkuIconName? {
         switch self {
-        case .display: .setDisplay; case .drawDefaults: .btnChange; case .demo: .setDemo
+        case .display: .setDisplay; case .drawDefaults: .btnChange; case .examples: .btnExamples; case .demo: .setDemo
         case .personalPlan: .setChatgpt; case .export: .setFileSave
         case .models: .drawingModel; case .database: .setDb; case .limits: .setLimits; case .plugins: .setPlugins
         case .unread: .setUnread
@@ -76,7 +77,7 @@ enum SettingsGroup: CaseIterable {
     func pages(detailed: Bool) -> [SettingsSection] {
         switch self {
         case .display: [.display]
-        case .making: [.drawDefaults, .demo, .export]
+        case .making: [.drawDefaults, .examples, .demo, .export]
         case .administration: [.personalPlan, .models, .database, .other] + (detailed ? [.limits] : [])
         case .extensions: detailed ? [.plugins, .unread] : []
         #if !os(macOS)
@@ -450,6 +451,7 @@ extension DisplayPreferences {
         case .database where phoneLayout: model.display.label("データ", "Data")
         case .display: model.display.webCopy("settingsNavDisplayOperation", item.title)
         case .drawDefaults: model.display.webCopy("drawDefaultsTitle", item.title)
+        case .examples: model.display.webCopy("examplesTitle", item.title)
         case .personalPlan: model.display.signInLabel()
         case .export: model.display.webCopy("settingsTabExport", item.title)
         case .unread: model.display.webCopy("settingsNavUnreadWords", item.title)
@@ -470,6 +472,8 @@ extension DisplayPreferences {
         case .display where phoneLayout, .drawDefaults where phoneLayout, .database where phoneLayout, .export where phoneLayout: ""
         case .display: model.display.webCopy("settingsDisplayHint", "")
         case .drawDefaults: model.display.webCopy("drawDefaultsHint", "")
+        case .examples where phoneLayout: model.display.label("「作る」の「例文」に並ぶ文です。", "The texts listed under Examples in Create.")
+        case .examples: model.display.webCopy("examplesSettingsHint", "")
         case .demo: model.display.webCopy("tooltipInputTabDemo", "")
         case .models: model.display.webCopy("settingsModelsHint", "")
         case .personalPlan: model.display.webCopy("chatgptPlanNotice", "")
@@ -510,6 +514,8 @@ extension DisplayPreferences {
             ModelSettingsView(model: model, settings: settings, automation: automation)
         } else if section == .demo {
             AutomationView(model: model, automation: automation)
+        } else if section == .examples {
+            ExampleTextsSettingsView(display: model.display, examples: model.examples)
         } else {
             Form {
                 switch section {
@@ -517,7 +523,7 @@ extension DisplayPreferences {
                     if phoneLayout { textSizeSettings; drawingMotionSettings; preferenceSaveError } else { appearance }
                 case .drawDefaults: DrawDefaultsSettingsView(model: model)
                 case .other: localOther
-                case .demo, .models: EmptyView()
+                case .examples, .demo, .models: EmptyView()
                 case .personalPlan:
                     ChatGPTPlanSettingsView(model: model) { section = .models }.disabled(model.isBusy || automation.isOccupied)
                 case .database:

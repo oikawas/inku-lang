@@ -8,7 +8,7 @@ import XCTest
     }
 
     func testThePhoneListsItsOwnPagesAndCommands() {
-        XCTAssertEqual(Array(SettingsSection.phone.prefix(6)), [.display, .drawDefaults, .models, .personalPlan, .export, .database])
+        XCTAssertEqual(Array(SettingsSection.phone.prefix(7)), [.display, .drawDefaults, .examples, .models, .personalPlan, .export, .database])
         XCTAssertEqual(DrawDefaultsSettingsView.tabs(phone: true), ["describe", "image"])
         XCTAssertEqual(DrawDefaultsSettingsView.tabs(phone: false), ["describe", "image", "batch_text", "batch_image"])
         XCTAssertEqual(InkuCommandAction.phone, [.settings, .library, .drawingLogs])

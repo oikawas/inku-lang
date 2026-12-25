@@ -271,8 +271,9 @@ public struct ContentView: View {
                     phoneShell.disabled(!phoneWorkspaceInitialized)
                 } else {
                     mainShell
-                        .modifier(InkuCoveredView(covered: presentation || ui.libraryOpen || ui.settingsOpen || overlaidDialog != nil, hidden: presentation))
+                        .modifier(InkuCoveredView(covered: presentation || ui.libraryOpen || ui.settingsOpen || ui.examplesOpen || overlaidDialog != nil, hidden: presentation))
                     if ui.libraryOpen && !presentation { libraryOverlay.modifier(InkuCoveredView(covered: ui.settingsOpen || overlaidDialog != nil)) }
+                    if ui.examplesOpen && !presentation { examplesOverlay }
                     if ui.settingsOpen && !presentation { settingsOverlay }
                     if let overlaidDialog, !presentation { dialogOverlay(overlaidDialog) }
                 }
@@ -295,7 +296,7 @@ public struct ContentView: View {
         }
         .environment(\.inkuWindowSize, windowSize)
         .ddlImportDropTarget(model: model,
-                             enabled: !phoneLayout && !model.isBusy && !automation.isOccupied && !model.grab.isOpen && dialog == nil && !presentation && !ui.settingsOpen,
+                             enabled: !phoneLayout && !model.isBusy && !automation.isOccupied && !model.grab.isOpen && dialog == nil && !presentation && !ui.settingsOpen && !ui.examplesOpen,
                              onImported: openImportedDDL)
         .environment(importer)
         .onDisappear { importer.cancel(); automation.flushDemoPreferences() }
@@ -432,6 +433,34 @@ public struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(InkuColor.border2))
                 .shadow(color: .black.opacity(0.18), radius: 24, y: 12)
+        }
+    }
+
+    /// Web ExamplePicker.svelte: the list over a dimmed backdrop, closed also by a press outside it. The question about
+    /// unsaved writing is the window's own, in front of it.
+    private var examplesOverlay: some View {
+        let box = InkuDialogSize.examples.resolved(in: windowSize)
+        return ZStack {
+            Color.black.opacity(0.25).ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { closeExamples() }
+                .accessibilityHidden(true)
+            ExamplePickerView(display: model.display, examples: model.examples, onChoose: startFromExample,
+                              onEdit: { ui.examplesOpen = false; openSettings(.examples) }, onClose: closeExamples)
+                .frame(width: box.width)
+                .background(InkuColor.bg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(InkuColor.border2))
+                .shadow(color: .black.opacity(0.18), radius: 24, y: 12)
+                .frame(maxHeight: box.height)
+        }
+        .disabled(importing)
+    }
+    /// Escape also reaches this window from the question in front of it, which it answers.
+    private func closeExamples() { if !model.windowConfirmer.isAsking { ui.examplesOpen = false } }
+    private func startFromExample(_ text: String) {
+        Task {
+            if await model.startFromExample(text, leaving: { batchWorkspace.showHistory(); importer.clearMessage() }) { ui.examplesOpen = false }
         }
     }
 
@@ -617,6 +646,7 @@ public struct ContentView: View {
         }
         ui.libraryOpen = false
         ui.settingsOpen = false
+        ui.examplesOpen = false
         if let tab { ui.workspaceTab = tab }
     }
     private func showCompletionInCreation() {
@@ -648,6 +678,7 @@ public struct ContentView: View {
         // An iPhone work preview is a pushed page, not a side panel. Return to the list before focusing the work.
         if phoneLayout { libraryPreview.close() }
         ui.settingsOpen = false
+        ui.examplesOpen = false
         ui.libraryOpen = true
         // Web `openManager()`: the library opens at the saved work shown in Create; an unsaved candidate is not one,
         // and nothing is saved for this.
@@ -675,6 +706,7 @@ public struct ContentView: View {
             ui.settingsOpen = true
             return
         }
+        ui.examplesOpen = false
         ui.settingsSection = destination ?? savedSettingsSection ?? .display
         ui.settingsOpen = true
     }

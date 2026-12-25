@@ -104,6 +104,8 @@ final class WorkspaceUIState {
     var canvasFullScreenKeepsWindow = false
     /// The window the canvas full screen was entered in.
     @ObservationIgnored var canvasFullScreenWindow: InkuWindow?
+    /// `+page.svelte` examplePickerOpen: the list of examples over the window.
+    var examplesOpen = false
     /// HistoryManager `active`: the library covers the whole window.
     var libraryOpen = false
     var settingsOpen = false

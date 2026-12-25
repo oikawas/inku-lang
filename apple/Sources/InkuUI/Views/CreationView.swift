@@ -286,6 +286,7 @@ struct CreationView: View {
     @State private var showModelPicker = false
     @State private var showImageModelPicker = false
     @State private var editorComposing = false
+    @FocusState private var examplesFocused: Bool
     /// Something in the input panel is written with the iPad's on-screen keyboard up. The strip and the pinned
     /// conditions fold for as long, or the box written in would have no height left.
     @State private var writingOnScreen = false
@@ -309,7 +310,7 @@ struct CreationView: View {
     @State private var canvasControlsSize = CGSize.zero
     @State private var canvasCornerWidth: CGFloat = 0
 
-    private var workspaceCovered: Bool { ui.settingsOpen || ui.libraryOpen }
+    private var workspaceCovered: Bool { ui.settingsOpen || ui.libraryOpen || ui.examplesOpen }
     private var compactCanvas: Bool { WorkspaceCanvasLayout.isCompact(width: rightPanelWidth) }
     @State private var rightPanelHeight: CGFloat = 0
     /// Things are moved on the canvas in front, so the band stands under it.
@@ -904,7 +905,7 @@ struct CreationView: View {
     /// InputPanel.svelte:271-305: a 14px heading with a 12px hint, the box (14px, line 1.65), then the meter row.
     private var input: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 8) {
+            LibraryBarRow(wraps: true, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     WrappingHStack(spacing: 8, fitsItems: true) {
                         InkuIconLabel(icon: .tabDescribe, title: display.webCopy("inputSectionLabel", "記述")).inkuFont(14, weight: .semibold)
@@ -915,19 +916,26 @@ struct CreationView: View {
                     }
                     Text(display.webCopy("inputSectionHint", "短い文で、表現したいものを入力。")).inkuFont(12).foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
-                Button {
-                    Task {
-                        guard await model.mayStartNew() else { return }
-                        batchWorkspace.showHistory()
-                        importer.clearMessage()
-                        model.newWork()
-                    }
-                } label: { InkuIconLabel(icon: .btnNew, title: display.webCopy("clearInputBtn", "新規")) }
-                .buttonStyle(InkuGhostButtonStyle())
+                WrappingHStack(spacing: 6) {
+                    Button { ui.examplesOpen = true } label: { InkuIconLabel(icon: .btnExamples, title: display.webCopy("examplesTitle", "例文")) }
+                        .buttonStyle(InkuGhostButtonStyle())
+                        .focused($examplesFocused)
+                        .inkuTooltip(display.tooltip("例文を選んで、新しい作品の記述に入れます。描き始めません。", serverKey: "tooltipExamples"))
+                    Button {
+                        Task {
+                            guard await model.mayStartNew() else { return }
+                            batchWorkspace.showHistory()
+                            importer.clearMessage()
+                            model.newWork()
+                        }
+                    } label: { InkuIconLabel(icon: .btnNew, title: display.webCopy("clearInputBtn", "新規")) }
+                    .buttonStyle(InkuGhostButtonStyle())
+                    .inkuTooltip(display.tooltip("入力をクリアする", serverKey: "tooltipInputClear"))
+                }
                 .disabled(controlsDisabled)
-                .inkuTooltip(display.tooltip("入力をクリアする", serverKey: "tooltipInputClear"))
             }
+            // The window gives the focus back to the button that opened it.
+            .onChange(of: ui.examplesOpen) { _, open in if !open, !workspaceCovered { examplesFocused = true } }
             editor(text: $model.descriptionText, readOnly: descriptionLocked)
             if descriptionLocked, let note = model.descriptionAbsent
                 ? display.webCopy("pipelineDescriptionAbsent", "指示書から描いた作品なので、記述はありません。新しく記述から描くときは「新規作成」を使います。")

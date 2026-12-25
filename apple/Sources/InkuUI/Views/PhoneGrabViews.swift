@@ -82,53 +82,16 @@ struct PhoneGrabSurface: ViewModifier {
     }
 }
 
-/// The picture in three parts over the saved one, or, until they are drawn, only the frame of what is held.
+/// The held thing's pictures as the session has them.
 @MainActor
 private struct PhoneGrabLayers: View {
     let session: PhoneGrabSession
     let paper: CGRect
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            if let picture = session.picture {
-                ZStack {
-                    if let below = picture.below { part(below) }
-                    ZStack {
-                        if session.phase == .idle || session.phase == .placed, picture.rest == nil, let glow = picture.glow {
-                            part(glow.rim, tinted: true).foregroundStyle(.white.opacity(0.85))
-                            part(glow.color, tinted: true).foregroundStyle(Color.accentColor)
-                        }
-                        part(picture.held)
-                    }
-                    .offset(offset(picture.way(to: session.move)))
-                    if let above = picture.above { part(above) }
-                }
-                .transition(.opacity)
-            }
-            if session.picture == nil || session.picture?.rest != nil, let box = session.held?.piece.box {
-                let frame = CGRect(x: box.minX * paper.width, y: box.minY * paper.height,
-                                   width: max(2, box.width * paper.width), height: max(2, box.height * paper.height))
-                RoundedRectangle(cornerRadius: 4).stroke(Color.accentColor, lineWidth: 2)
-                    .shadow(color: .accentColor, radius: 5)
-                    .frame(width: frame.width, height: frame.height)
-                    .offset(x: frame.minX, y: frame.minY).offset(offset(session.move))
-            }
-        }
-        .frame(width: paper.width, height: paper.height, alignment: .topLeading)
-        .clipped()
-        .position(x: paper.midX, y: paper.midY)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: session.returns)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: session.picture != nil)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        GrabPictureView(picture: session.picture, move: session.move, box: session.held?.piece.box,
+                        glows: session.phase == .idle || session.phase == .placed, returns: session.returns, paper: paper)
     }
-
-    private func part(_ image: CGImage, tinted: Bool = false) -> some View {
-        Image(decorative: image, scale: 1).renderingMode(tinted ? .template : .original).resizable().interpolation(.high).frame(width: paper.width, height: paper.height)
-    }
-
-    private func offset(_ move: CGSize) -> CGSize { CGSize(width: move.width * paper.width, height: move.height * paper.height) }
 }
 
 /// Under the picture while its things are moved: what moves together, and to keep the picture or not.
@@ -190,7 +153,7 @@ struct PhoneGrabBand: View {
 
 @MainActor
 enum PhoneGrabCopy {
-    static let places = ["golden_ul", "golden_ur", "golden_ll", "golden_lr", "third_top", "third_left", "third_right", "third_bottom", "center"]
+    static let places = GrabPlace.allCases.map(\.rawValue)
 
     static func text(_ message: PhoneGrabSession.Message, display: DisplaySettings) -> String {
         switch message {

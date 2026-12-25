@@ -3,35 +3,10 @@ import Foundation
 import InkuHost
 import InkuPersistence
 
-/// A work's things and the moves laid over it (`PipelineHost`'s `GrabDraft`), as the iPhone's work page asks for them.
-protocol PhoneGrabDrafting: Sendable {
-    var moveCount: Int { get }
-    func units(at point: CGPoint?, reach: Double?) async throws -> (units: [GrabUnit], picked: Int?)
-    func layers(instructions: [Int]) async throws -> GrabLayers
-    func shifted(lines: [Int], to destination: GrabDestination) async throws -> (draft: any PhoneGrabDrafting, dx: Double, dy: Double)
-}
-
-/// Where the page's drafts come from and go to.
-struct PhoneGrabSource {
-    let open: @MainActor (_ workID: String) async throws -> any PhoneGrabDrafting
-    let save: @MainActor (any PhoneGrabDrafting) async throws -> SavedWork
-    let describe: @MainActor (any Error) -> String
-}
-
-struct HostGrabDraft: PhoneGrabDrafting {
-    let host: PipelineHost
-    let draft: GrabDraft
-    var moveCount: Int { draft.moveCount }
-
-    func units(at point: CGPoint?, reach: Double?) async throws -> (units: [GrabUnit], picked: Int?) {
-        try await host.grabUnits(draft, at: point, reach: reach)
-    }
-    func layers(instructions: [Int]) async throws -> GrabLayers { try await host.grabLayers(draft, instructions: instructions) }
-    func shifted(lines: [Int], to destination: GrabDestination) async throws -> (draft: any PhoneGrabDrafting, dx: Double, dy: Double) {
-        let moved = try await host.shifted(draft, lines: lines, to: destination)
-        return (HostGrabDraft(host: host, draft: moved.draft), moved.dx, moved.dy)
-    }
-}
+typealias PhoneGrabDrafting = GrabDrafting
+typealias PhoneGrabSource = GrabSource
+typealias PhoneGrabGeometry = GrabGeometry
+typealias PhoneGrabGlow = GrabGlow
 
 extension PhoneGrabSource {
     @MainActor init(model: AppModel) {
@@ -42,11 +17,7 @@ extension PhoneGrabSource {
     }
 }
 
-/// Between the finger on the screen and the fractions of the paper the core moves things by.
-enum PhoneGrabGeometry {
-    /// How far from a thing a finger still takes it, in points.
-    static let reach: CGFloat = 14
-
+extension PhoneGrabGeometry {
     /// Where `ArtworkCanvas`'s viewer shows the paper, zoom and pan included.
     static func paper(in area: CGSize, savedAspect: Double?, image: CGSize, viewport: CanvasViewport) -> CGRect? {
         guard area.width > 0, area.height > 0, image.width > 0, image.height > 0 else { return nil }
@@ -54,22 +25,6 @@ enum PhoneGrabGeometry {
         let box = CanvasInteraction.viewerPaper(in: area, aspect: savedAspect.map { CGFloat($0) } ?? own)
         return CanvasInteraction.zoomedPicture(CanvasInteraction.fittedPicture(aspect: own, in: box), area: area,
                                                scale: viewport.scale, offset: viewport.offset)
-    }
-
-    static func point(_ location: CGPoint, on paper: CGRect) -> CGPoint? {
-        guard paper.contains(location) else { return nil }
-        return CGPoint(x: (location.x - paper.minX) / paper.width, y: (location.y - paper.minY) / paper.height)
-    }
-
-    static func reach(on paper: CGRect) -> Double { Double(reach / min(paper.width, paper.height)) }
-
-    static func distance(from start: CGPoint, to end: CGPoint, on paper: CGRect) -> CGSize {
-        CGSize(width: (end.x - start.x) / paper.width, height: (end.y - start.y) / paper.height)
-    }
-
-    static func bounded(_ move: CGSize, for piece: GrabPiece) -> CGSize {
-        CGSize(width: min(piece.dx.upperBound, max(piece.dx.lowerBound, move.width)),
-               height: min(piece.dy.upperBound, max(piece.dy.lowerBound, move.height)))
     }
 }
 
@@ -90,20 +45,7 @@ final class PhoneGrabSession {
         var piece: GrabPiece { together ? unit.together : unit.alone }
     }
 
-    struct Picture {
-        let below: CGImage?, held: CGImage, above: CGImage?
-        let glow: PhoneGrabGlow?
-        /// The move `held` was drawn with.
-        var drawnAt = CGSize.zero
-        /// Where the held thing stays while the pictures of another hold are drawn; nil follows the finger.
-        var rest: CGSize?
-
-        /// How far from where it was drawn the held thing stands when it is moved by `move`.
-        func way(to move: CGSize) -> CGSize {
-            let move = rest ?? move
-            return CGSize(width: move.width - drawnAt.width, height: move.height - drawnAt.height)
-        }
-    }
+    typealias Picture = GrabPicture
 
     private struct Finger {
         let id: Int
@@ -382,7 +324,9 @@ final class PhoneGrabSession {
             do {
                 let layers = try await draft.layers(instructions: piece.instructions)
                 try Task.checkCancellation()
-                try await draw(layers, at: at, renderer: renderer, pixels: pixels)
+                // The same thing is already on the page: a coarse picture would only blur it.
+                try await GrabPainter.draw(layers, at: at, fineOnly: picture != nil && picture?.rest == nil, renderer: renderer, pixels: pixels,
+                                           zoom: { self.zoom }) { self.picture = $0 }
             } catch {
                 if !Task.isCancelled { message = text(error) }
             }
@@ -392,89 +336,5 @@ final class PhoneGrabSession {
     private func drop() {
         drawing?.cancel(); drawing = nil
         held = nil; picture = nil; move = .zero
-    }
-
-    @MainActor private final class Frames {
-        let count: Int, at: CGSize, fineOnly: Bool
-        var images: [Int: CGImage] = [:]
-        var glow: PhoneGrabGlow?
-        init(count: Int, at: CGSize, fineOnly: Bool) { self.count = count; self.at = at; self.fineOnly = fineOnly }
-    }
-
-    /// The coarse three replace the picture together, then each its own finer one.
-    private func draw(_ layers: GrabLayers, at: CGSize, renderer: DisplayRenderer, pixels: (width: UInt32, height: UInt32)) async throws {
-        let parts = [layers.below, layers.held, layers.above].enumerated().compactMap { index, svg in svg.map { (index, $0) } }
-        // The same thing is already on the page: a coarse picture would only blur it.
-        let frames = Frames(count: parts.count, at: at, fineOnly: picture != nil && picture?.rest == nil)
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            for (index, svg) in parts {
-                let stream = renderer.whole(svg: svg, width: pixels.width, height: pixels.height)
-                group.addTask { try await self.collect(stream, at: index, into: frames) }
-            }
-            try await group.waitForAll()
-        }
-    }
-
-    private func collect(_ stream: AsyncThrowingStream<DisplayRenderer.Frame, any Error>, at index: Int, into frames: Frames) async throws {
-        var last: CGImage?
-        for try await frame in stream {
-            if frames.fineOnly { last = frame.image } else { try await show(frame.image, at: index, of: frames) }
-        }
-        if let last { try await show(last, at: index, of: frames) }
-    }
-
-    private func show(_ image: CGImage, at index: Int, of frames: Frames) async throws {
-        if index == 1 { frames.glow = await Task.detached { [zoom] in PhoneGrabGlow(image, zoom: zoom) }.value }
-        try Task.checkCancellation()
-        frames.images[index] = image
-        if frames.images.count == frames.count, let held = frames.images[1] {
-            picture = Picture(below: frames.images[0], held: held, above: frames.images[2], glow: frames.glow, drawnAt: frames.at)
-        }
-    }
-}
-
-/// The held thing's own shape, widened twice: a light rim outside a colored one shows on any ground. The shape itself is
-/// cut out, so that thin paint keeps its color while it is held.
-struct PhoneGrabGlow: @unchecked Sendable {
-    let rim: CGImage, color: CGImage
-
-    init?(_ image: CGImage, zoom: CGFloat = 1) {
-        let zoom = max(1, zoom), side = 640 * min(zoom, 2)
-        guard let small = Self.spread(image, side: side, radius: 0), let solid = Self.solid(small),
-              let color = Self.spread(solid, side: side, radius: 0.006 / zoom, cut: solid),
-              let rim = Self.spread(solid, side: side, radius: 0.011 / zoom, cut: solid) else { return nil }
-        self.rim = rim; self.color = color
-    }
-
-    /// The shape with even its thinnest paint made opaque: each pass lays the picture over itself.
-    private static func solid(_ image: CGImage) -> CGImage? {
-        var image = image
-        for _ in 0..<7 {
-            guard let twice = spread(image, side: .infinity, radius: 0, twice: true) else { return nil }
-            image = twice
-        }
-        return image
-    }
-
-    private static func spread(_ image: CGImage, side: CGFloat, radius: CGFloat, twice: Bool = false, cut: CGImage? = nil) -> CGImage? {
-        let scale = min(1, side / CGFloat(max(image.width, image.height)))
-        let size = CGSize(width: max(1, (CGFloat(image.width) * scale).rounded()), height: max(1, (CGFloat(image.height) * scale).rounded()))
-        guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.interpolationQuality = .high
-        let frame = CGRect(origin: .zero, size: size), distance = max(size.width, size.height) * radius
-        context.draw(image, in: frame)
-        if twice { context.draw(image, in: frame) }
-        if distance > 0 {
-            for step in 0..<16 {
-                let angle = CGFloat(step) * .pi / 8, reach = step.isMultiple(of: 2) ? distance : distance * 0.6
-                context.draw(image, in: frame.offsetBy(dx: cos(angle) * reach, dy: sin(angle) * reach))
-            }
-        }
-        if let cut {
-            context.setBlendMode(.destinationOut)
-            context.draw(cut, in: frame)
-        }
-        return context.makeImage()
     }
 }

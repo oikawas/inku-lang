@@ -144,12 +144,12 @@ class ExampleDescriptionsUpdateBody(BaseModel):
         default=None,
         description=(
             "Japanese example descriptions, in the order they are shown: at most 10, each up to 1,000 characters. "
-            "Blank ones are dropped and an empty list is kept. Null or omitted gives the built-in Japanese examples."
+            "Blank ones are dropped and an empty list is kept. Null puts the built-in Japanese examples back; omitted leaves them as they are."
         ),
     )
     en: list[str] | None = Field(
         default=None,
-        description="English example descriptions, by the same rules. Null or omitted gives the built-in English examples.",
+        description="English example descriptions, by the same rules. Null puts the built-in English examples back; omitted leaves them as they are.",
     )
 
 
@@ -399,13 +399,13 @@ def api_auth_me_update_example_descriptions(
     body: ExampleDescriptionsUpdateBody,
     actor: dict = Depends(_current_user),
 ) -> ExampleDescriptionsResponse:
-    """Replace the signed-in user's example descriptions in both languages, and return them.
+    """Replace the signed-in user's example descriptions in the languages given, and return both languages.
 
-    A language left out goes back to the built-in examples. More than 10 in a language, or one over
+    A language left out stays as it is, and null puts its built-in examples back. More than 10 in a language, or one over
     1,000 characters, is rejected with 400.
     """
     try:
-        return ExampleDescriptionsResponse(**_db.update_user_example_descriptions(actor["id"], body.model_dump()))
+        return ExampleDescriptionsResponse(**_db.update_user_example_descriptions(actor["id"], body.model_dump(exclude_unset=True)))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=error_detail(e)) from e
 

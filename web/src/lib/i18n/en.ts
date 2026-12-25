@@ -1716,6 +1716,8 @@ export const en: LangPack = {
 	examplesPickerHint: 'Choosing one starts a new work, as New does, with the text as its description. Painting does not start.',
 	examplesLanguageLabel: 'Language of the examples',
 	examplesEmpty: 'There are no examples in this language. Add some with Edit examples.',
+	examplesLoading: 'Loading the examples.',
+	examplesSaved: 'The examples are saved.',
 	examplesLoadFailed: 'The examples could not be loaded.',
 	examplesLoadAgain: 'Load again',
 	examplesEdit: 'Edit examples',

@@ -290,9 +290,14 @@ class UserExampleDescriptionsStore:
         return _settings_rule("normalize_example_descriptions", examples=stored, mode="round")["examples"]
 
     def update(self, user_id: str, examples: dict) -> dict[str, list[str]]:
-        answer = _settings_rule("normalize_example_descriptions", examples=examples, mode="refuse")
-        self.app_settings.write(example_descriptions_key(user_id), answer["saved"])
-        return answer["examples"]
+        """Change only the languages given; None puts one back to the texts the release ships."""
+
+        def change(stored: dict | None) -> dict:
+            kept = _settings_rule("normalize_example_descriptions", examples=stored or {}, mode="round")["saved"]
+            return _settings_rule("normalize_example_descriptions", examples={**kept, **examples}, mode="refuse")["saved"]
+
+        self.app_settings.update(example_descriptions_key(user_id), change)
+        return self.get(user_id)
 
 
 def normalize_plugin_storage(storage: dict) -> dict:

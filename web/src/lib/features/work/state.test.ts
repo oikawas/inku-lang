@@ -839,6 +839,27 @@ test('what is typed while a drawing runs is not put back by its views', async ()
 	assert.deepEqual(work.unfinishedWriting, ['description']);
 });
 
+test('what is written over an example chosen while a drawing runs is asked about', async () => {
+	const seen: unknown[] = [];
+	let questions = 0;
+	const work = imageWork(async (path) => {
+		if (!String(path).includes('/api/pipeline/variations')) return Response.json({});
+		seen.push([...work.unfinishedWriting]);
+		work.startFromExample('花', () => {});
+		seen.push([...work.unfinishedWriting]);
+		work.input = '花と舟';
+		seen.push([...work.unfinishedWriting]);
+		work.startFromExample('山', () => {});
+		seen.push(work.input);
+		return Response.json({ detail: { code: 'provider_failed', current_view: failedView('月') } }, { status: 409 });
+	}, { ensureVisibleLineageParentId: async () => null, requestConfirmation: () => { questions += 1; } } as unknown as Partial<WorkStateDeps>);
+	work.input = '月';
+	await work.submit();
+	assert.deepEqual(seen, [[], [], ['description'], '花と舟']);
+	assert.equal(questions, 1);
+	assert.equal(work.input, '花と舟');
+});
+
 test('a run that fails after another work was opened leaves that work and its boxes alone', async () => {
 	const work = imageWork(async (path) => {
 		if (!String(path).includes('/api/pipeline/variations')) return Response.json({});

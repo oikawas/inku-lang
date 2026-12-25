@@ -863,8 +863,9 @@ def test_example_descriptions_belong_to_one_user_and_go_with_the_account(auth_co
     key = f"example-descriptions:{user['id']}"
     assert db._read_app_setting(key) == {"ja": ["月と舟"]}
 
-    # Emptied is a choice; a language left out goes back to the built-in texts.
-    assert client.put(path, headers=headers, json={"en": []}).json() == {"ja": builtin["ja"], "en": []}
+    # Emptied is a choice; a language left out stays, and null puts the built-in texts back.
+    assert client.put(path, headers=headers, json={"en": []}).json() == {"ja": ["月と舟"], "en": []}
+    assert client.put(path, headers=headers, json={"ja": None}).json() == {"ja": builtin["ja"], "en": []}
     for refused in ({"ja": ["x"] * 11}, {"en": ["x" * 1001]}):
         assert client.put(path, headers=headers, json=refused).status_code == 400
     assert client.put(path, headers=headers, json={"ja": [1]}).status_code == 422

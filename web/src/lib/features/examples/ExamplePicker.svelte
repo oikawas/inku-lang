@@ -63,7 +63,7 @@
 				<p class="example-note" lang={t().code} role="alert">{t().examplesLoadFailed}</p>
 				<button type="button" class="ghost-btn has-icon" lang={t().code} onclick={() => void examples.load()}><InkuIcon name="btn-refresh" />{t().examplesLoadAgain}</button>
 			{:else}
-				<p class="example-note" lang={t().code}>{t().settingsLoading}</p>
+				<p class="example-note" lang={t().code}>{t().examplesLoading}</p>
 			{/if}
 		</div>
 		{/key}

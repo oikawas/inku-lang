@@ -246,7 +246,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	function settleWriting(): void {
 		settledInput = input;
 		unsavedDdl = null;
-		runBoxes = null;
+		letBoxesGo();
 	}
 
 	/** A run's view repeats the text the author sent. Until it is saved, that
@@ -259,6 +259,13 @@ export function createWorkState(deps: WorkStateDeps) {
 	// and the ones it was not drawn from. The author can go on typing while a
 	// drawing runs, and the view of a stopped run arrives after its end.
 	let runBoxes: { input: string; provenance: string; kept: readonly WritingField[] } | null = null;
+	// What the run in flight is drawn from. It stays when the boxes are let go of
+	// (New, an example, another work), so that what is written there next counts.
+	let sentBoxes: { input: string; provenance: string } | null = null;
+	function letBoxesGo(): void {
+		runBoxes = null;
+		if (!loading) sentBoxes = null;
+	}
 	// The boxes that a view shown now leaves alone.
 	let keptWriting: readonly WritingField[] = [];
 
@@ -287,9 +294,9 @@ export function createWorkState(deps: WorkStateDeps) {
 	/** `sent` also counts what a run is being drawn from: the run ends with the session. */
 	function currentUnfinishedWriting(sent = false): WritingField[] {
 		const boxes: Partial<Record<WritingField, WritingBox>> = {
-			description: { text: input, settled: settledInput, drawing: loading && activeRunMode === 'single' && !imageRunActive && (runBoxes === null || input === runBoxes.input) },
+			description: { text: input, settled: settledInput, drawing: loading && activeRunMode === 'single' && !imageRunActive && (sentBoxes === null || input === sentBoxes.input) },
 			instructions: { text: ddl === imageBeforeReviewDdl() ? null : ddl, settled: ddlGeneratedBaseline, drawing: reloading, unsaved: unsavedDdl !== null && ddl === unsavedDdl },
-			sourceNote: { text: imageProvenance, settled: settledProvenance, drawing: imageRunActive && (runBoxes === null || imageProvenance === runBoxes.provenance) },
+			sourceNote: { text: imageProvenance, settled: settledProvenance, drawing: imageRunActive && (sentBoxes === null || imageProvenance === sentBoxes.provenance) },
 			batch: { text: (sent ? deps.batch.inputToKeep : deps.batch.unsavedInput) ?? null, settled: null, drawing: deps.batch.running },
 			picture: { text: imageFile && !imageDrawn ? imageFile.name : null, settled: null, drawing: imageRunActive },
 			folder: { text: imageFolder.pending.length > 0 ? imageFolder.folderName || '/' : null, settled: null, drawing: imageFolder.running },
@@ -512,6 +519,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		}
 		if (runBoxes) runBoxes = { kept: runBoxes.kept, input: boxKept('description', input, runBoxes.input) ? runBoxes.input : input,
 			provenance: boxKept('sourceNote', imageProvenance, runBoxes.provenance) ? runBoxes.provenance : imageProvenance };
+		if (runBoxes) sentBoxes = runBoxes;
 		if (view.document && !boxKept('instructions', '', undefined)) {
 			ddl = view.document.source;
 			ddlGeneratedBaseline = view.document.source;
@@ -575,6 +583,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		const abortController = new AbortController();
 		submitAbortController = abortController;
 		submitStopRequested = false;
+		sentBoxes = null;
 		loading = true;
 		imageRunActive = true;
 		activeRunMode = 'single';
@@ -845,6 +854,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		error = null;
 		reloadError = null;
 		runBoxes = { input, provenance: imageProvenance, kept: keptWriting };
+		sentBoxes = runBoxes;
 		try {
 			const view = await run();
 			if (view.result?.history_id && !pipelineController.lastRunWasShown) {
@@ -1317,6 +1327,7 @@ export function createWorkState(deps: WorkStateDeps) {
 
 		const settlePicture = keepPicturedWork();
 		let failed = false;
+		sentBoxes = null;
 		loading = true; error = null;
 		activeRunMode = 'single';
 		ddl = null; ddlGeneratedBaseline = null; unsavedDdl = null; thinking = null;
@@ -1710,7 +1721,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	 *  work: the next drawing from it is a new work, not a child of the lost one. */
 	function dropDisplayedWork(): void {
 		const kept = currentUnfinishedWriting();
-		runBoxes = null;
+		letBoxesGo();
 		resetTargetScopedState();
 		pipelineController.clear();
 		pendingCanvasAspectDerivation = null;
@@ -1807,7 +1818,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	}
 
 	function clearInputNow() {
-		runBoxes = null;
+		letBoxesGo();
 		drawChoices[activeDrawTab()] = copyDrawOptions(drawDefaults[activeDrawTab()]);
 		settledChoices[activeDrawTab()] = copyDrawOptions(drawDefaults[activeDrawTab()]);
 		if (inputMode === 'single') input = settledInput = '';

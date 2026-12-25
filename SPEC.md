@@ -1437,11 +1437,14 @@ full roster is not opened)
   empty boxes left out. A language emptied on purpose stays empty. `Restore the
   original … examples` works on one language and also takes effect on `Save`. The
   first examples are 10 in Japanese and 10 in English, and are not translations of
-  each other. A language left unchanged is not stored and follows the release. The
+  each other. A language left unchanged is not stored and follows the release. `Save`
+  sends only the languages that were changed, so the other one, saved in another
+  window, stays. The
   shared core holds the first examples, the limits and the normalization
   (`example_descriptions` in `settings_defaults`, and
   `normalize_example_descriptions`); the API is `GET` and `PUT
-  /api/auth/me/example-descriptions`. This is separate from Demo, which keeps
+  /api/auth/me/example-descriptions` (`PUT` leaves an omitted language as it is, and
+  null puts its first examples back). This is separate from Demo, which keeps
   drawing by itself
 - Unsaved writing (2026-12-24): the confirmation window asks before an action that
   would lose text a person changed and has not kept as a work or a draft. It looks
@@ -1467,18 +1470,18 @@ full roster is not opened)
   opened, and a description typed while its drawing runs. Moving the displayed work
   to the trash shows its neighbor, but not over unsaved writing: then only the text
   stays, belongs to no work, and is drawn as a new work without a parent.
-  Signing out also asks first. Reloading the page or closing the tab brings the
+  Signing out also asks first, about unsaved changes on the Examples page too. Reloading the page or closing the tab brings the
   browser's own confirmation, only while a box holds unsaved writing or an open
   instruction editor or Change the description window holds a change (or, as before,
   a refinement holds unsaved options, and also while the Examples page of the
-  settings holds unsaved changes); never during
+  settings holds unsaved changes); except for those examples, never during
   the demo, and on the sign-in screen only while writing waits there (next item). The reload the app itself makes after
   restoring a backup, and opening the Mac helper for the ChatGPT connection, do not
   bring it. The confirmation before a restore says that unsaved writing is lost
 - Unsaved writing and an ended session (2026-12-24): when the session ends by itself
   and not by signing out, the unsaved writing (what the item above looks at, text just
-  sent to be drawn, the edit in an open instruction editor, and the text in an open
-  Change the description window) and the conditions for the next drawing that the user
+  sent to be drawn, the edit in an open instruction editor, the text in an open
+  Change the description window, and unsaved changes on the Examples page) and the conditions for the next drawing that the user
   changed (all four input tabs) wait in the page's memory, tied to that user. They are written neither to browser storage nor to the
   Server. The page is cleared of everybody's text before the sign-in screen appears,
   which says only that writing is kept, not whose or what. When the same user signs in

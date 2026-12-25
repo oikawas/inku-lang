@@ -15,6 +15,8 @@
 	const rows = $derived(examples.rows?.[language] ?? []);
 	const languageName = (code: ExampleLanguage) => code === 'ja' ? t().historyLanguageJapanese : t().historyLanguageEnglish;
 	let listEl = $state<HTMLOListElement | null>(null);
+	let tabsEl = $state<HTMLElement | null>(null);
+	let saveRowEl = $state<HTMLElement | null>(null);
 
 	$effect(() => {
 		if (examples.saved && !examples.rows) untrack(() => examples.startEditing());
@@ -33,6 +35,16 @@
 		const pressed = rowPart(id, step < 0 ? '.example-up' : '.example-down');
 		(pressed?.matches(':disabled') ? rowPart(id, step < 0 ? '.example-down' : '.example-up') : pressed)?.focus();
 	}
+	/** A button that switches itself off drops the focus out of the window: Save takes it, or the open language. */
+	async function keepFocus(run: () => void | Promise<void>): Promise<void> {
+		await run();
+		await tick();
+		// The browser lets go of a disabled button only later.
+		const held = document.activeElement;
+		if (held && held !== document.body && !held.matches(':disabled')) return;
+		const save = saveRowEl?.querySelector<HTMLButtonElement>('button:enabled');
+		(save ?? tabsEl?.querySelector<HTMLButtonElement>('[aria-pressed="true"]'))?.focus({ preventScroll: true });
+	}
 	async function remove(id: number): Promise<void> {
 		const at = rows.findIndex((row) => row.id === id);
 		examples.remove(language, id);
@@ -42,7 +54,7 @@
 	}
 </script>
 
-<nav class="export-section-tabs" aria-label={t().examplesLanguageLabel}>
+<nav class="export-section-tabs" bind:this={tabsEl} aria-label={t().examplesLanguageLabel}>
 	{#each languages as code (code)}
 		<button type="button" aria-pressed={language === code} class:active={language === code} onclick={() => (chosen = code)}>{languageName(code)}{examples.changed(code) ? ` (${t().settingsExportTemplateUnsaved})` : ''}</button>
 	{/each}
@@ -71,14 +83,14 @@
 		{#if rows.length === 0}<div class="inline-message">{t().examplesNone}</div>{/if}
 		<div class="settings-inline-actions">
 			<button type="button" class="ghost-btn example-add" disabled={rows.length >= examples.limits.count || examples.saving} onclick={() => void add()}>{t().examplesAdd}</button>
-			<button type="button" class="ghost-btn" disabled={examples.isFirst(language) || examples.saving} onclick={() => examples.putBack(language)}>{t().examplesPutBack(languageName(language))}</button>
+			<button type="button" class="ghost-btn" disabled={examples.isFirst(language) || examples.saving} onclick={() => void keepFocus(() => examples.putBack(language))}>{t().examplesPutBack(languageName(language))}</button>
 		</div>
 	</div>
-	<div class="settings-inline-actions example-save">
-		<button type="button" class="ghost-btn primary-inline has-icon" disabled={!examples.canSave} onclick={() => void examples.save()}><InkuIcon name="btn-save" />{t().settingsExportTemplateSave}</button>
-		<button type="button" class="ghost-btn" disabled={!examples.dirty || examples.saving} onclick={() => examples.discard()}>{t().settingsExportTemplateReset}</button>
-		{#if examples.saveError}<div class="inline-message error-text" role="alert">{t().examplesSaveFailed} {examples.saveError}</div>
-		{:else if examples.dirty}<div class="inline-message" role="status">{t().examplesUnsaved}</div>{/if}
+	<div class="settings-inline-actions example-save" bind:this={saveRowEl}>
+		<button type="button" class="ghost-btn primary-inline has-icon" disabled={!examples.canSave} onclick={() => void keepFocus(() => examples.save())}><InkuIcon name="btn-save" />{t().settingsExportTemplateSave}</button>
+		<button type="button" class="ghost-btn" disabled={!examples.dirty || examples.saving} onclick={() => void keepFocus(() => examples.discard())}>{t().settingsExportTemplateReset}</button>
+		{#if examples.saveError}<div class="inline-message error-text" role="alert">{t().examplesSaveFailed} {examples.saveError}</div>{/if}
+		<div role="status">{#if !examples.saveError && examples.dirty}<div class="inline-message">{t().examplesUnsaved}</div>{:else if examples.justSaved}<div class="inline-message">{t().examplesSaved}</div>{/if}</div>
 	</div>
 {:else if examples.loadFailed}
 	<div class="inline-message" role="alert">{t().examplesLoadFailed}</div>
@@ -86,7 +98,7 @@
 		<button type="button" class="ghost-btn has-icon" onclick={() => void examples.load()}><InkuIcon name="btn-refresh" />{t().examplesLoadAgain}</button>
 	</div>
 {:else}
-	<div class="inline-message">{t().settingsLoading}</div>
+	<div class="inline-message">{t().examplesLoading}</div>
 {/if}
 
 <style>

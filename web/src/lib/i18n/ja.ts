@@ -1708,6 +1708,8 @@ export const ja: LangPack = {
 	examplesPickerHint: '選ぶと「新規作成」と同じく新しい作品になり、記述に入ります。描き始めません。',
 	examplesLanguageLabel: '例文の言語',
 	examplesEmpty: 'この言語の例文はありません。「例文を編集」で追加できます。',
+	examplesLoading: '例文を読み込んでいます。',
+	examplesSaved: '例文を保存しました。',
 	examplesLoadFailed: '例文を読み込めませんでした。',
 	examplesLoadAgain: 'もう一度読み込む',
 	examplesEdit: '例文を編集',

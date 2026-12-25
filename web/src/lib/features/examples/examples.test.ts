@@ -23,7 +23,8 @@ function server(start = FIRST) {
 			assert.equal(path, '/api/auth/me/example-descriptions');
 			if (init?.method === 'PUT') { at.sent.push(JSON.parse(String(init.body))); }
 			if (at.next) { const answer = at.next; at.next = null; return answer(); }
-			if (init?.method === 'PUT') at.texts = JSON.parse(String(init.body));
+			// A language left out stays as it is.
+			if (init?.method === 'PUT') at.texts = { ...at.texts, ...JSON.parse(String(init.body)) };
 			return Response.json(at.texts);
 		},
 		describeApiError: (detail) => String(detail)
@@ -51,7 +52,8 @@ test('texts are rewritten, added up to the limit, ordered, removed, and kept onl
 	assert.deepEqual(at.sent, []);
 
 	await examples.save();
-	assert.deepEqual(at.sent, [{ ja: ['椿', '舟'], en: FIRST.en }]);
+	assert.deepEqual(at.sent, [{ ja: ['椿', '舟'] }], 'only the language that was changed');
+	assert.equal(examples.justSaved, true);
 	assert.deepEqual(examples.saved, { ja: ['椿', '舟'], en: FIRST.en });
 	assert.deepEqual([examples.dirty, examples.saving, examples.saveError], [false, false, null]);
 	assert.deepEqual(words(examples.rows?.ja), ['椿', '舟']);
@@ -85,6 +87,39 @@ test('a text over the limit is not sent, and a refused save keeps the writing', 
 	assert.equal(examples.rows!.en[0].text, ' 𠮷𠮷𠮷𠮷𠮷 ');
 	examples.discard();
 	assert.deepEqual([words(examples.rows?.en), examples.saveError], [FIRST.en, null]);
+});
+
+test('what another window saved stays, except in the language being written here', async () => {
+	const { at, examples } = server();
+	await examples.load();
+	examples.startEditing();
+	examples.rows!.ja[0].text = '梅';
+	at.texts = { ja: ['別の窓'], en: ['other'] };
+	await examples.load();
+	assert.deepEqual([words(examples.rows?.ja), words(examples.rows?.en)], [['梅', '舟'], ['other']]);
+	assert.deepEqual([examples.changed('ja'), examples.changed('en')], [true, false]);
+	at.texts = { ja: ['別の窓'], en: ['later'] };
+	await examples.save();
+	assert.deepEqual(at.texts, { ja: ['梅', '舟'], en: ['later'] });
+	assert.deepEqual(words(examples.rows?.en), ['later']);
+});
+
+test('unsaved texts come back after the session ended by itself', async () => {
+	const { examples } = server();
+	await examples.load();
+	examples.startEditing();
+	assert.equal(examples.toKeep(), null);
+	examples.rows!.en[0].text = 'plum ';
+	examples.add('en');
+	const kept = examples.toKeep()!;
+	assert.deepEqual(kept, { en: ['plum ', 'boat', ''] });
+	examples.forget();
+	assert.equal(examples.dirty, false);
+	examples.putWritingBack(kept);
+	assert.equal(examples.dirty, true, 'still unsaved while the lists are read');
+	await new Promise((done) => setTimeout(done));
+	assert.deepEqual([words(examples.rows?.ja), words(examples.rows?.en), examples.canSave], [FIRST.ja, kept.en, true]);
+	assert.deepEqual([examples.changed('ja'), examples.changed('en')], [false, true]);
 });
 
 test('an answer for the account that signed out shows nothing to the next one', async () => {

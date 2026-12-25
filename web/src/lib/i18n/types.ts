@@ -1460,6 +1460,8 @@ export interface LangPack {
 	examplesPickerHint: string;
 	examplesLanguageLabel: string;
 	examplesEmpty: string;
+	examplesLoading: string;
+	examplesSaved: string;
 	examplesLoadFailed: string;
 	examplesLoadAgain: string;
 	examplesEdit: string;

@@ -1398,6 +1398,8 @@
 			demo.loadSettings(),
 			loadPluginVocabulary(),
 			loadExportTemplates(),
+			// The page may still be open from before the session ended.
+			...(settings.opened && settings.tab === 'examples' ? [examples.load()] : []),
 			loadClientConfig(),
 			...(source === 'login' ? [loadColorCatalogs()] : [])
 		]);
@@ -1450,6 +1452,7 @@
 		moved: ReturnType<GrabSession['toKeep']>;
 		editor: { edit: DdlEditorEdit; mode: 'new' | 'edit'; node: LineageNode | null; initial: string; placements: Placements } | null;
 		description: DescriptionEdit | null;
+		examples: ReturnType<typeof examples.toKeep>;
 	};
 
 	/** The session ended by itself: the author's writing waits in this page's memory for them. */
@@ -1457,11 +1460,11 @@
 		const writing = work.writingToKeep();
 		const edit = ddlDialogOpen ? ddlDialogComponent?.editToKeep() ?? null : null;
 		const description = descriptionWindow.toKeep?.() ?? null;
-		const moved = grab.toKeep();
-		const written = writing.fields.length > 0 || !!edit || !!description || !!moved;
+		const moved = grab.toKeep(), exampleTexts = examples.toKeep();
+		const written = writing.fields.length > 0 || !!edit || !!description || !!moved || !!exampleTexts;
 		// The choices for the next drawing come back too, but are not called writing.
 		keptWriting.keep(userId, !written && !writing.choices ? null : {
-			writing, description, title: titleEdit.toKeep(), moved,
+			writing, description, title: titleEdit.toKeep(), moved, examples: exampleTexts,
 			editor: edit && { edit, mode: ddlDialogMode, node: ddlDialogNode, initial: ddlDialogInitial, placements: dialogPlacements },
 		}, written);
 	}
@@ -1493,6 +1496,7 @@
 			ddlDialogOpen = true;
 		}
 		restoredDescription = kept.description;
+		if (kept.examples) examples.putWritingBack(kept.examples);
 		keptWriting.drop();
 	}
 
@@ -2472,7 +2476,8 @@ $effect(() => {
 
 	/** The next sign-in opens the newest work over the boxes. */
 	async function signOut(): Promise<void> {
-		if (writingLostByUnload() && !(await askToLeave(work.unfinishedWriting, 'sign-out'))) return;
+		const lost: WritingField[] = [...(writingLostByUnload() ? work.unfinishedWriting : []), ...(examples.dirty ? ['examples' as const] : [])];
+		if (!(await askToLeave(lost, 'sign-out'))) return;
 		await session.logout();
 		keptWriting.drop();
 	}

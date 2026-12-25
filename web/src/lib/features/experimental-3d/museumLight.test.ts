@@ -19,6 +19,13 @@ test('stable representatives ignore the ground and invisible repeats',()=>{
 	assert.equal(composition([layers[0]]).glass,undefined);
 });
 
+test('a round answers for the voice of a disc that is not shown',()=>{
+	const heir={...mark(1,.5),voices:[0,2]},own=mark(2,.2);
+	const {cast}=composition([heir,own]);
+	assert.equal(cast.get(0),heir);
+	assert.equal(cast.get(2),own);
+});
+
 test('asymmetric works alter elevation without disturbing the orbit seam',()=>{
 	const left=composition([mark(0,0)]), right=composition([mark(0,1)]);
 	for(const yaw of [0,180,360]) assert.equal(left.tilt(yaw,9),9);

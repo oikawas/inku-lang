@@ -1,6 +1,6 @@
 import type {RGB} from './museumColor';
 
-type Mark={source:number;x:number;y:number;w:number;h:number;alpha:number;finish:Float32Array};
+type Mark={source:number;x:number;y:number;w:number;h:number;alpha:number;finish:Float32Array;voices?:number[]};
 
 // Resolve repeated voices before depth sorting. Camera motion must never
 // switch the recipient or the refracting surface.
@@ -15,6 +15,8 @@ export function composition<T extends Mark>(layers:T[]){
 		if(m.finish[0]===7 && (!glass||mass(glass)<mass(m))) glass=m;
 		area+=mass(m); bias+=mass(m)*(m.x-.5); rise+=mass(m)*(.5-m.y);
 	}
+	// A mark that took over another voice answers for it.
+	for(const m of layers) for(const id of m.voices??[]) if(!cast.has(id)) cast.set(id,m);
 	const balance=(v:number)=>Math.max(-1,Math.min(1,3*v/(area||1)));
 	const left=balance(bias), up=balance(rise);
 	return {cast,glass,tilt(yaw:number,pitch:number){

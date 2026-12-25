@@ -914,9 +914,11 @@ public actor InkuDatabase {
                 guard activeExecutionUsers[executionID] == nil else { continue }
                 guard let row = try Row.fetchOne(db, sql: "SELECT revision, snapshot FROM execution_snapshots WHERE id = ?", arguments: [executionID]),
                       try !Self.executionHasSavedWork(id: executionID, snapshot: row["snapshot"], in: db) else { continue }
-                // Every save of the run counts, also one whose work was deleted before; a run written on past its last save stays.
+                // The run may go on after its last save, as when a completion fails or waits for the author, and still
+                // hold nothing but the saved picture. Else every save of the run counts, also one whose work was
+                // deleted before; a run written on past its last save stays.
                 let lastSaved = try Int64.fetchOne(db, sql: "SELECT MAX(revision) FROM effect_acknowledgements WHERE execution_id = ? AND effect_id GLOB 'save-render:*'", arguments: [executionID])
-                guard lastSaved == (row["revision"] as Int64) else { continue }
+                guard lastSaved == (row["revision"] as Int64) || Self.holdsOnlyASavedPicture(row["snapshot"]) else { continue }
                 try db.execute(sql: "DELETE FROM effect_acknowledgements WHERE execution_id = ?", arguments: [executionID])
                 try db.execute(sql: "DELETE FROM execution_snapshots WHERE id = ?", arguments: [executionID])
             }
@@ -1295,6 +1297,16 @@ public actor InkuDatabase {
            let workID = object["savedWorkID"] as? String,
            try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM history WHERE id = ?)", arguments: [workID]) == true { return true }
         return false
+    }
+
+    /// Whether the run's present text is that of its saved picture. The host clears `savedWorkID` once the text changes,
+    /// a new picture is drawn or the run is cancelled; only text whose commit has not been answered yet is written before that.
+    private static func holdsOnlyASavedPicture(_ snapshot: Data) -> Bool {
+        struct Run: Decodable { let savedWorkID: String?, snapshot: Data? }
+        struct Pipeline: Decodable { struct Phase: Decodable { let tag: String }; let phase: Phase }
+        guard let run = try? JSONDecoder().decode(Run.self, from: snapshot), run.savedWorkID != nil, let bytes = run.snapshot,
+              let pipeline = try? JSONDecoder().decode(Pipeline.self, from: bytes) else { return false }
+        return pipeline.phase.tag != "awaiting_visible_ddl_commit"
     }
 
     /// nil expects absence and creates revision 0. Existing revisions advance by one.

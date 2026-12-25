@@ -1,3 +1,4 @@
+import InkuCore
 import InkuPersistence
 import InkuHost
 import InkuExport
@@ -148,8 +149,9 @@ public struct ContentView: View {
             .environment(\.inkuDrawingMotion, model.display.preferences.showDrawingMotion)
             .environment(ui)
             .onChange(of: onpuVisibleWorkID) { _, id in ui.followOnpu(workID: id) }
+            .onChange(of: soundExportWorkIDs) { _, ids in ui.onpuWavExport.follow(ids) }
             .onChange(of: scenePhase) { _, phase in if phase == .background { ui.cutOnpu() } }
-            .onDisappear { ui.cutOnpu() }
+            .onDisappear { ui.cutOnpu(); ui.onpuWavExport.drop() }
     }
 
     private var mainBody: some View {
@@ -500,6 +502,13 @@ public struct ContentView: View {
         }
         return ui.workspaceTab == "artwork" && hasSavedWork ? workTarget?.id : nil
     }
+    /// The works an export menu on the screen can stand for: the canvas's, and in the library its preview and choice.
+    private var soundExportWorkIDs: Set<String> {
+        var ids = ui.libraryOpen ? model.library.selectedIDs : []
+        if ui.libraryOpen, let id = libraryPreview.work?.id { ids.insert(id) }
+        if let id = workspaceWork?.id { ids.insert(id) }
+        return ids
+    }
     private var canCopyImage: Bool { canUseWork && workTarget?.svg.isEmpty == false }
     private var canPresentWork: Bool { canReadWork && workTarget?.svg.isEmpty == false }
     private var canExport: Bool {
@@ -774,6 +783,7 @@ public struct ContentView: View {
               canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action)) else { return }
         switch action {
         case "export-workpack": exportWorkPack([work.id], remembers: .workpack)
+        case "export-wav": exportWAV(work)
         case "info":
             // CanvasGenerationInfo is a drawer over the canvas; elsewhere the same view opens as a sheet.
             if !ui.libraryOpen, work.id == workspaceWork?.id { ui.generationInfoOpen.toggle() }
@@ -1040,6 +1050,38 @@ public struct ContentView: View {
         }
     }
 
+    private func exportWAV(_ work: SavedWork) {
+        guard canUseWork, !work.trashed else { return }
+        let started = ui.onpuWavExport.start(
+            workID: work.id,
+            prepare: { try await model.savedOnpu(workID: work.id) },
+            destination: {
+                NativeFilePanels.exportFile(title: model.display.webCopy("onpuExportWav", "音譜（ループする WAV）"), type: .wav,
+                                            name: savedWorkFilename(work, extension: "wav"))
+            },
+            save: { wav, url in
+                try await Task.detached(priority: .userInitiated) {
+                    try InkuSecurityScope.access(url) { try wav.write(to: url, options: .atomic) }
+                }.value
+                return await NativeFilePanels.handOff([url], dialogs: fileDialogs, share: true) != nil
+            },
+            finish: { outcome in
+                switch outcome {
+                case .saved:
+                    LastExport.wav.remember()
+                    model.reportExportStatus("1ファイルを書き出しました。")
+                case .declined: model.reportExportStatus("保存を取り消しました。")
+                case .dropped: model.reportExportStatus("書き出しを中止しました。")
+                case .failed(let error):
+                    model.reportExportStatus("")
+                    // The composer's and the synth's codes say nothing to the author; a disk's own words do.
+                    model.errorText = error is HostError || error is OnpuSynth.Refusal
+                        ? model.display.localized("この作品からは音譜を作れません。") : model.failureMessage(error)
+                }
+            })
+        if started { model.reportExportStatus(model.display.webCopy("onpuPreparing", "音譜を用意しています…")) }
+    }
+
     /// Every work outside the trash (the iPhone's settings).
     private func exportAllWorks() {
         Task {
@@ -1052,6 +1094,14 @@ public struct ContentView: View {
         guard !ids.isEmpty, !model.isBrowsingLocked else { return }
         let remembers = ids.count == 1 ? LastExport(action: action) : nil
         if action == "export-workpack" { exportWorkPack(ids, remembers: remembers); return }
+        if action == "export-wav" {
+            guard ids.count == 1 else { return }
+            Task {
+                do { exportWAV(try await model.library.fullWork(id: ids[0])) }
+                catch { model.errorText = error.localizedDescription }
+            }
+            return
+        }
         let format: SavedExportFormat?
         var profile: String?
         var height: Int?

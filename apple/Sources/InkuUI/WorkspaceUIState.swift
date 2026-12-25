@@ -86,6 +86,9 @@ final class WorkspaceUIState {
         onpuStopping = false
     }
 
+    /// The sound being saved as a WAV.
+    let onpuWavExport = OnpuWavExport()
+
     /// AppRail.svelte `expanded`: 44pt rail, 174pt when expanded.
     var railExpanded = false
     /// `+page.svelte` leftPanelCollapsed, toggled by the 18pt bar beside the input panel.

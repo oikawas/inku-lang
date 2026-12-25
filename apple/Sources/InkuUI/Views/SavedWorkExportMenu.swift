@@ -1,15 +1,24 @@
 import SwiftUI
 import InkuPersistence
 
+/// Web `savedWorkFilename`: the work's own id and the time it was made.
+func savedWorkFilename(_ work: SavedWork, extension fileExtension: String, timeZone: TimeZone = .current) -> String {
+    exportFilename(identity: String(work.id.prefix(12)), date: Date(timeIntervalSince1970: Double(work.at) / 1000),
+                   extension: fileExtension, timeZone: timeZone)
+}
+
 func workPackFilename(work: SavedWork?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
+    work.map { savedWorkFilename($0, extension: "inkupack", timeZone: timeZone) }
+        ?? exportFilename(identity: "works", date: now, extension: "inkupack", timeZone: timeZone)
+}
+
+private func exportFilename(identity: String, date: Date, extension fileExtension: String, timeZone: TimeZone) -> String {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.calendar = Calendar(identifier: .gregorian)
     formatter.timeZone = timeZone
     formatter.dateFormat = "yyyyMMdd-HHmm"
-    let date = work.map { Date(timeIntervalSince1970: Double($0.at) / 1000) } ?? now
-    let identity = work.map { String($0.id.prefix(12)) } ?? "works"
-    return "inku-\(identity)-\(formatter.string(from: date)).inkupack"
+    return "inku-\(identity)-\(formatter.string(from: date)).\(fileExtension)"
 }
 
 /// Common saved-work formats. Native multi-work PNG remains in the supplemental export sheet.
@@ -23,16 +32,21 @@ struct SavedWorkExportMenu: View {
     var includesWorkPack = false
     let onAction: (String) -> Void
     @AppStorage(LastExport.key) private var lastExport = ""
+    @Environment(WorkspaceUIState.self) private var ui: WorkspaceUIState?
+    /// The menu closes at a press, so where it has a title the title says that a sound is being made.
+    private var preparingSound: Bool { count == 1 && ui?.onpuWavExport.preparing == true }
+    private var soundPreparing: String { copy("onpuPreparing", "音譜を用意しています…") }
 
     var body: some View {
         Menu {
             if count == 1 { singleWork } else { severalWorks }
         } label: {
             if symbolOnly { InkuMenuIcon.image(.btnExport) }
-            else { Text(title ?? model.display.localized("書き出す")) }
+            else { Text(preparingSound ? soundPreparing : title ?? model.display.localized("書き出す")) }
         }
         .inkuBorderlessMenu(includingIOS: true).fixedSize()
         .accessibilityLabel(title ?? model.display.localized("書き出す"))
+        .accessibilityValue(preparingSound ? soundPreparing : "")
         .disabled(count == 0)
     }
 
@@ -42,6 +56,7 @@ struct SavedWorkExportMenu: View {
         if let last = LastExport(json: lastExport), let action = last.action(templates: templates) {
             Button(model.display.webCopyFormat("savedWorkExportSameAsLast", "前回と同じ：%@",
                                                last.name(templates: templates, display: model.display))) { onAction(action) }
+                .disabled(last == .wav && preparingSound)
             Divider()
         }
         Menu("PNG") {
@@ -68,6 +83,8 @@ struct SavedWorkExportMenu: View {
         Button(copy("savedWorkExportLayerAnimation", "行ごとのアニメーション")) { onAction("export-line-animation") }
         Menu(copy("savedWorkExportMore", "そのほか")) {
             Button(copy("savedWorkExportDdl", "DDL（プラグイン定義付き）")) { onAction("export-format:ddl") }
+            Button(preparingSound ? soundPreparing : copy("onpuExportWav", "音譜（ループする WAV）")) { onAction("export-wav") }
+                .disabled(preparingSound)
             Button(copy("savedWorkExportWorkPack", "作品パックに書き出す")) { onAction("export-workpack") }
         }
     }

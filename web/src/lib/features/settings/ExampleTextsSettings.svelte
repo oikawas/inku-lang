@@ -74,7 +74,7 @@
 			<button type="button" class="ghost-btn" disabled={examples.isFirst(language) || examples.saving} onclick={() => examples.putBack(language)}>{t().examplesPutBack(languageName(language))}</button>
 		</div>
 	</div>
-	<div class="settings-inline-actions">
+	<div class="settings-inline-actions example-save">
 		<button type="button" class="ghost-btn primary-inline has-icon" disabled={!examples.canSave} onclick={() => void examples.save()}><InkuIcon name="btn-save" />{t().settingsExportTemplateSave}</button>
 		<button type="button" class="ghost-btn" disabled={!examples.dirty || examples.saving} onclick={() => examples.discard()}>{t().settingsExportTemplateReset}</button>
 		{#if examples.saveError}<div class="inline-message error-text" role="alert">{t().examplesSaveFailed} {examples.saveError}</div>
@@ -96,9 +96,12 @@
 	textarea { display: block; width: 100%; padding: 7px 9px; border: 1px solid var(--border2); border-radius: var(--r); background: var(--panel); color: var(--fg); font: inherit; font-size: var(--ui-font-size-14); line-height: 1.6; field-sizing: content; resize: vertical; }
 	textarea[aria-invalid='true'] { border-color: var(--danger); }
 	.example-row-actions { display: flex; align-items: center; gap: 4px; }
+	/* Ten texts are taller than the page: Save stays in sight, and says when there is something to save. */
+	.example-save { position: sticky; bottom: -28px; z-index: 1; margin-bottom: -28px; padding: 12px 0; border-top: 1px solid var(--border); background: var(--panel2); }
 	/* The sideways arrows of the icon table, turned. */
 	.example-up :global(.inku-icon), .example-down :global(.inku-icon) { rotate: 90deg; }
 	@media (max-width: 680px) {
+		.example-save { bottom: -16px; margin-bottom: -16px; }
 		.example-rows li { grid-template-columns: 22px minmax(0, 1fr); }
 		.example-row-actions { grid-column: 2; }
 	}

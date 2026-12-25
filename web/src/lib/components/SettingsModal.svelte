@@ -142,6 +142,12 @@
 
 	const settingsMode = $derived(settings.mode);
 	const settingsTab = $derived(settings.tab);
+	let categoryNavEl = $state<HTMLElement | null>(null);
+	// On a narrow screen the pages are one sideways row, and the open one may be past its edge.
+	$effect(() => {
+		void settingsTab;
+		categoryNavEl?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	});
 	const settingsDetail = $derived(settings.detail);
 	const settingsStatus = $derived(settings.status);
 	const settingsStatusError = $derived(settings.statusError);
@@ -259,7 +265,7 @@
 		/>
 	{:else}
 		<div class="settings-workspace">
-			<nav class="settings-category-nav" aria-label={t().settingsTitle}>
+			<nav class="settings-category-nav" bind:this={categoryNavEl} aria-label={t().settingsTitle}>
 				{#each groups as group (group.label)}
 					<section class="settings-category" aria-labelledby={`settings-group-${group.label}`}>
 						<div class="settings-category-label" id={`settings-group-${group.label}`}>{t()[group.label]}</div>

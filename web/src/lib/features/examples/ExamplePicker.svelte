@@ -49,6 +49,7 @@
 				<button type="button" aria-pressed={language === code} class:active={language === code} onclick={() => (chosen = code)}>{code === 'ja' ? t().historyLanguageJapanese : t().historyLanguageEnglish}</button>
 			{/each}
 		</div>
+		{#key language}
 		<div class="example-texts" lang={language}>
 			{#if texts?.length}
 				<ul>
@@ -65,6 +66,7 @@
 				<p class="example-note" lang={t().code}>{t().settingsLoading}</p>
 			{/if}
 		</div>
+		{/key}
 		<footer>
 			<button type="button" class="ghost-btn has-icon" onclick={onEdit}><InkuIcon name="btn-change" />{t().examplesEdit}</button>
 		</footer>

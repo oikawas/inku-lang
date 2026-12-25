@@ -667,12 +667,14 @@
 	}
 	.input-label {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 8px;
 	}
-	.input-label-text { min-width: 0; }
-	.input-label-actions { display: flex; flex: none; gap: 6px; }
+	/* The two buttons go under the words, and under each other, where a phone's panel has no room beside them. */
+	.input-label-text { flex: 1 1 110px; min-width: 0; }
+	.input-label-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 	.input-label :global(.tooltip-wrap) { flex: none; }
 	.input-heading-word { display: inline-flex; align-items: center; gap: 5px; }
 	.input-heading { color: var(--fg); font-size: var(--ui-font-size-14); line-height: 1.35; font-weight: 600; }

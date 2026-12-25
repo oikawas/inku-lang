@@ -80,6 +80,8 @@ struct LineageView: View {
     @State private var noteEditors: [String: LibraryNoteEditorModel] = [:]
     @State private var actionAfterDetails: (work: SavedWork, action: String)?
     @State private var trashConfirmation: LineageTrashConfirmation?
+    @State private var notice = LibraryChangeNotice()
+    @State private var overviewNotice = LibraryChangeNotice()
     @State private var providers: [ProviderSettings] = []
     @FocusState private var focusedNodeID: String?
     private var library: LibraryModel { model.library }
@@ -143,6 +145,15 @@ struct LineageView: View {
         .overlay(alignment: .topTrailing) {
             if overview { overviewCloseButton.padding(12) }
         }
+        // The panel and the map in its sheet each ask and answer for themselves: one behind a sheet is not seen.
+        .libraryConfirmation(Binding(get: { library.lineageBrowsing.overviewOpen == overview ? trashConfirmation : nil },
+                                     set: { trashConfirmation = $0 }), display: model.display, question: {
+            LibraryDeletion(ids: $0.ids, movesToTrash: true).question(display: model.display, trashed: 0)
+        }) { request in
+            guard !library.mutating, !writingDisabled else { return }
+            Task { await library.trash(ids: request.ids) }
+        }
+        .libraryChangeNotice(overview ? overviewNotice : notice, display: model.display)
     }
 
     /// Web LineagePanel.svelte:707-719 and 1025-1028 (Build 1592): the one way out of the map besides Esc, a round × 12
@@ -192,13 +203,6 @@ struct LineageView: View {
         .task(id: model.providerSettingsRevision) { providers = await model.hostSettings().providers }
         .task(id: library.lineageDisplayGraph?.nodes.compactMap(\.work).map(\.id) ?? []) {
             await model.loadWorkActionStates(workIDs: library.lineageDisplayGraph?.nodes.compactMap(\.work).map(\.id) ?? [])
-        }
-        .alert(item: $trashConfirmation) { request in
-            Alert(title: Text(model.display.localizedFormat("%ld件をごみ箱に移動しますか？", request.ids.count)),
-                  primaryButton: .default(Text(model.display.localized("実行"))) {
-                      guard !library.mutating, !writingDisabled else { return }
-                      Task { await library.trash(ids: request.ids) }
-                  }, secondaryButton: .cancel(Text(model.display.localized("キャンセル"))))
         }
     }
 
@@ -600,6 +604,7 @@ private struct LineageNodeCard: View, Equatable {
     let modelTitle: String
     let focus: FocusState<String?>.Binding
     let actions: LineageNodeCardActions
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
     private var library: LibraryModel { model.library }
     private var display: DisplaySettings { model.display }
 
@@ -622,7 +627,7 @@ private struct LineageNodeCard: View, Equatable {
                         .disabled(state.mutating || state.browsingLocked)
                     }
                     // LineagePanel.svelte:862: btn-star, or btn-star-filled when starred, in the 22pt circle.
-                    Button { Task { await library.toggleStar(work) } } label: {
+                    Button { Task { await library.change(notice: notice) { await $0.toggleStar(work) } } } label: {
                         InkuIcon(name: work.starred ? .btnStarFilled : .btnStar).frame(width: 22, height: 22)
                             .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
                             .inkuPhoneTarget()
@@ -630,7 +635,7 @@ private struct LineageNodeCard: View, Equatable {
                         .foregroundStyle(work.starred ? Color.orange : Color.secondary)
                         .accessibilityLabel(display.localized(work.starred ? "スターを外す" : "スターを付ける"))
                         .disabled(state.writingDisabled || state.mutating)
-                    Button { Task { await library.toggleRevision(work) } } label: {
+                    Button { Task { await library.change(notice: notice) { await $0.toggleRevision(work) } } } label: {
                         InkuIcon(name: state.forRevision ? .btnFlagFilled : .btnFlag).frame(width: 24, height: 24)
                             .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
                             .inkuPhoneTarget()
@@ -747,6 +752,7 @@ private struct LineageNodeMenu: View {
     let pathOnly: Bool
     let state: LineageNodeCardState
     let actions: LineageNodeCardActions
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
     private var library: LibraryModel { model.library }
     private var display: DisplaySettings { model.display }
     private func tip(_ key: String) -> String { display.tooltip(key) }
@@ -785,14 +791,14 @@ private struct LineageNodeMenu: View {
             Button(display.localized(state.checked ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
                 actions.setChecked(work.id, !state.checked)
             }.disabled(state.mutating || state.browsingLocked || work.trashed)
-            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.toggleStar(work) } }
+            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.change(notice: notice) { await $0.toggleStar(work) } } }
                 .disabled(state.mutating || state.writingDisabled)
-            Button(display.localized("推敲の印"), inkuIcon: state.forRevision ? .btnFlagFilled : .btnFlag) { Task { await library.toggleRevision(work) } }
+            Button(display.localized("推敲の印"), inkuIcon: state.forRevision ? .btnFlagFilled : .btnFlag) { Task { await library.change(notice: notice) { await $0.toggleRevision(work) } } }
                 .disabled(state.mutating || state.writingDisabled)
             if let hash = work.renderHash { Button(display.localized("描画ハッシュ全体をコピー"), systemImage: "doc.on.doc") { library.copyHash(hash) } }
             Divider()
             if work.trashed {
-                Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(state.mutating || state.writingDisabled)
+                Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.change(notice: notice) { await $0.restore(ids: [work.id]) } } }.disabled(state.mutating || state.writingDisabled)
             } else {
                 Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll) { actions.trash([work.id]) }
                     .disabled(state.mutating || state.writingDisabled)

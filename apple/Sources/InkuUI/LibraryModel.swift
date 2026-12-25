@@ -205,6 +205,7 @@ public final class LibraryModel {
     public var awaitingRead: Bool { loading || readScheduled }
     public private(set) var mutating = false
     public private(set) var errorText: String?
+    @ObservationIgnored private var mutationFailure: String?
     public private(set) var status = ""
     /// Web `lineage_generation` of listed works, by lineage node.
     public private(set) var generations: [String: Int] = [:]
@@ -931,6 +932,16 @@ public final class LibraryModel {
         }
     }
 
+    /// Why `operation` could not change the saved works, nil when it did. The caller says it, so it leaves `errorText`.
+    func failure(of operation: (LibraryModel) async -> Void) async -> String? {
+        mutationFailure = nil
+        await operation(self)
+        guard let reason = mutationFailure else { return nil }
+        mutationFailure = nil
+        if errorText == reason { errorText = nil }
+        return reason
+    }
+
     @discardableResult
     private func mutate(ids: [String]? = nil, _ operation: (InkuDatabase) async throws -> String) async -> Bool {
         guard let database, !mutating else { return false }
@@ -943,7 +954,7 @@ public final class LibraryModel {
             else { allWorksMutationRevision &+= 1 }
             return true
         }
-        catch { errorText = error.localizedDescription; return false }
+        catch { errorText = error.localizedDescription; mutationFailure = errorText; return false }
     }
 
     public func toggleGroup(_ root: String) async {

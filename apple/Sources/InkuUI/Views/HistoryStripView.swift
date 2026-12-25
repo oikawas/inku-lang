@@ -16,6 +16,7 @@ import SwiftUI
     /// The library's work menu on a long press (iPad). The strip has no menu without it, as on the Web and the Mac.
     var workMenu: HistoryStripWorkMenu? = nil
     @State private var deletion: LibraryDeletion?
+    @State private var notice = LibraryChangeNotice()
     @State private var measuredWindowWidth: CGFloat = 0
     @State private var providers: [ProviderSettings] = []
     @FocusState private var focusedWorkID: String?
@@ -78,6 +79,7 @@ import SwiftUI
         .task(id: model.providerSettingsRevision) { providers = await model.hostSettings().providers }
         .onChange(of: library.total, initial: true) { _, total in if total > 0, !heldWorks { heldWorks = true } }
         .libraryDeletionAlert($deletion, model: model, writingDisabled: workMenu?.writingDisabled ?? true)
+        .libraryChangeNotice(notice, display: display)
     }
 
     // MARK: Head (Web .history-head)
@@ -357,7 +359,7 @@ import SwiftUI
     /// Web `.thumb-star`: an 18px plate on the picture that stars or unstars the work.
     private func starButton(_ work: SavedWork) -> some View {
         Button {
-            Task { await model.library.toggleStar(work); await library.refresh() }
+            Task { await notice.change(model.library) { await $0.toggleStar(work) }; await library.refresh() }
         } label: {
             // HistoryStrip.svelte:340: btn-star, or btn-star-filled when starred, on the 18pt plate.
             InkuIcon(name: work.starred ? .btnStarFilled : .btnStar)

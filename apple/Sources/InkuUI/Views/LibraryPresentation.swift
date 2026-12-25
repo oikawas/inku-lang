@@ -199,6 +199,7 @@ struct LibraryModelLinesView: View {
 @MainActor
 struct LibraryWorkMarks: View {
     @Environment(\.inkuPhoneLayout) private var phone
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
     @Bindable var model: AppModel
     let work: SavedWork
     var spacing: CGFloat = 12
@@ -210,7 +211,7 @@ struct LibraryWorkMarks: View {
         HStack(spacing: spacing) {
             if showStar {
                 // HistoryManager.svelte:1357・1426・1489: btn-star, or btn-star-filled when starred.
-                Button { Task { await library.toggleStar(work) } } label: {
+                Button { Task { await library.change(notice: notice) { await $0.toggleStar(work) } } } label: {
                     InkuIcon(name: work.starred ? .btnStarFilled : .btnStar)
                         .foregroundStyle(work.starred ? (phone ? Color.yellow : Color.accentColor) : Color.secondary)
                 }
@@ -227,6 +228,7 @@ struct LibraryWorkMarks: View {
 
 @MainActor
 struct LibraryAnnotationMarkButton: View {
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
     @Bindable var model: AppModel
     let work: SavedWork
     let mark: LibraryAnnotationMark
@@ -267,7 +269,7 @@ struct LibraryAnnotationMarkButton: View {
         Button {
             Task {
                 switch mark {
-                case .revision: await library.toggleRevision(work)
+                case .revision: await library.change(notice: notice) { await $0.toggleRevision(work) }
                 }
             }
         } label: {

@@ -129,7 +129,6 @@
 "作品の操作" = "Work actions";
 "作品の表示時間（0.1〜30秒）" = "Work duration (0.1–30 seconds)";
 "作品を作る" = "Create a work";
-"作品を復元することはできません。系譜には削除済みの節点が残ります。" = "Works cannot be restored. Their deleted nodes remain in the lineage.";
 "作品を表示できません" = "Cannot display this work";
 "作品を表示中" = "Displaying artwork";
 "作品を選択" = "Select a work";
@@ -319,8 +318,6 @@
 "未記録" = "Not recorded";
 "オン" = "On";
 "オフ" = "Off";
-"ごみ箱を空にしますか？" = "Empty Trash?";
-"選択した作品を完全に削除しますか？" = "Permanently delete the selected works?";
 "展開" = "Expand";
 "削除された作品" = "Deleted work";
 "保存作品がありません" = "No saved work";

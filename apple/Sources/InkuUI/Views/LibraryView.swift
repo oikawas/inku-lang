@@ -34,6 +34,7 @@ struct LibraryView: View {
     @FocusState private var focusedWorkID: String?
     @State private var movingGridPage = false
     @State private var previewComment = LibraryNoteEditorModel()
+    @State private var notice = LibraryChangeNotice()
     private var library: LibraryModel { model.library }
     private var display: DisplaySettings { model.display }
     private var naming: ModelNaming { ModelNaming(providers: providers, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language) }
@@ -65,6 +66,7 @@ struct LibraryView: View {
         .onChange(of: library.isTrash) { _, _ in preview.close() }
         .inkuOnEscape { onClose?() }
         .libraryDeletionAlert($deletion, model: model, writingDisabled: writingDisabled)
+        .libraryChangeNotice(notice, display: display)
     }
 
     /// The heading, the tools, the status and the listing; beside them the preview on the Mac and the iPad.
@@ -249,7 +251,7 @@ struct LibraryView: View {
 
     @ViewBuilder private var selectionActions: some View {
         if library.isTrash {
-            Button(display.webCopy("historyRestoreSelected", fallback: "選択復元")) { Task { await library.restore() } }
+            Button(display.webCopy("historyRestoreSelected", fallback: "選択復元")) { Task { await library.change(notice: notice) { await $0.restore() } } }
                 .buttonStyle(LibraryGhostButtonStyle())
                 .disabled(library.selectedIDs.isEmpty || writingDisabled)
                 .inkuTooltip(display.tooltip("選択した作品をごみ箱から戻します", serverKey: "tooltipHistoryRestoreSelected"), placement: .bottom)
@@ -970,28 +972,75 @@ struct LibraryDeletion: Identifiable {
     var movesToTrash = false
 }
 
+extension LibraryDeletion {
+    /// Web `askTrash` and `askPermanentDelete`. `trashed` is how many works emptying the trash deletes.
+    @MainActor func question(display: DisplaySettings, trashed: Int) -> InkuConfirmation {
+        let count = empty ? trashed : ids.count
+        let number = count.formatted(.number.locale(Locale(identifier: "en_US")))
+        if movesToTrash {
+            let run = display.webCopy("confirmTrashRun", "ごみ箱へ移動")
+            return InkuConfirmation(heading: run, message: display.label("\(number)件をごみ箱に移動しますか？ あとで戻せます。",
+                "Move \(number) \(count == 1 ? "work" : "works") to trash? You can restore \(count == 1 ? "it" : "them") later."), runLabel: run)
+        }
+        let run = display.webCopy("confirmPermanentDeleteRun", "完全に削除")
+        return InkuConfirmation(heading: run, message: display.label("\(number)件を完全に削除しますか？ 元に戻せません。系譜には削除済みの節点が残ります。",
+            "Permanently delete \(number) \(count == 1 ? "item" : "items")? This cannot be undone. The deleted \(count == 1 ? "node remains" : "nodes remain") in the lineage."),
+            runLabel: run, destructive: true)
+    }
+}
+
 extension View {
     /// The confirmation before a work goes to the trash or is deleted, shared by the library and the history strip.
     func libraryDeletionAlert(_ deletion: Binding<LibraryDeletion?>, model: AppModel, writingDisabled: Bool,
                               after: @escaping ([String]) async -> Void = { _ in }) -> some View {
-        let display = model.display, library = model.library
-        return alert(item: deletion) { request in
-            if request.movesToTrash {
-                return Alert(title: Text(display.localizedFormat("%ld件をごみ箱に移動しますか？", request.ids.count)),
-                      primaryButton: .default(Text(display.localized("実行"))) {
-                          guard !library.mutating, !writingDisabled else { return }
-                          Task { await library.trash(ids: request.ids); await after(request.ids) }
-                      }, secondaryButton: .cancel(Text(display.localized("キャンセル"))))
-            } else {
-                return Alert(title: Text(display.localized(request.empty ? "ごみ箱を空にしますか？" : "選択した作品を完全に削除しますか？")),
-                      message: Text(display.localized("作品を復元することはできません。系譜には削除済みの節点が残ります。")),
-                      primaryButton: .destructive(Text(display.localized("完全に削除"))) {
-                          guard !library.mutating, !writingDisabled else { return }
-                          Task {
-                              if request.empty { await library.emptyTrash() } else { await library.permanentlyDelete(ids: request.ids) }
-                              await after(request.ids)
-                          }
-                      }, secondaryButton: .cancel(Text(display.localized("キャンセル"))))
+        modifier(LibraryDeletionConfirmation(deletion: deletion, model: model, writingDisabled: writingDisabled, after: after))
+    }
+
+    /// Asks `question` while `item` holds a request; `run` makes it once the author goes on.
+    func libraryConfirmation<Request: Identifiable>(_ item: Binding<Request?>, display: DisplaySettings,
+                                                    question: @escaping (Request) -> InkuConfirmation,
+                                                    run: @escaping (Request) -> Void) -> some View {
+        modifier(LibraryRequestConfirmation(item: item, display: display, question: question, run: run))
+    }
+}
+
+private struct LibraryRequestConfirmation<Request: Identifiable>: ViewModifier {
+    @Binding var item: Request?
+    let display: DisplaySettings
+    let question: (Request) -> InkuConfirmation
+    let run: (Request) -> Void
+    @State private var confirmer = InkuConfirmer()
+
+    func body(content: Content) -> some View {
+        content
+            .inkuConfirmation(confirmer, display: display)
+            .onChange(of: item?.id) { _, _ in
+                guard let request = item else { return }
+                item = nil
+                Task { if await confirmer.ask(question(request)) == .run { run(request) } }
+            }
+    }
+}
+
+private struct LibraryDeletionConfirmation: ViewModifier {
+    @Binding var deletion: LibraryDeletion?
+    let model: AppModel
+    let writingDisabled: Bool
+    let after: ([String]) async -> Void
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
+
+    func body(content: Content) -> some View {
+        let library = model.library
+        content.libraryConfirmation($deletion, display: model.display,
+                                    question: { $0.question(display: model.display, trashed: library.trashTotal) }) { request in
+            guard !library.mutating, !writingDisabled else { return }
+            Task {
+                await library.change(notice: notice) {
+                    if request.movesToTrash { await $0.trash(ids: request.ids) }
+                    else if request.empty { await $0.emptyTrash() }
+                    else { await $0.permanentlyDelete(ids: request.ids) }
+                }
+                await after(request.ids)
             }
         }
     }
@@ -1299,6 +1348,7 @@ struct LibraryWorkMenu: View {
     let work: SavedWork
     let writingDisabled: Bool
     let actions: LibraryWorkMenuActions
+    @Environment(LibraryChangeNotice.self) private var notice: LibraryChangeNotice?
     private var library: LibraryModel { model.library }
     private var display: DisplaySettings { model.display }
 
@@ -1316,15 +1366,15 @@ struct LibraryWorkMenu: View {
         Divider()
         Button(display.localized(library.selectedIDs.contains(work.id) ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") { library.toggleSelection(work.id) }
             .disabled(library.mutating || model.isBrowsingLocked)
-        Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.toggleStar(work) } }
+        Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.change(notice: notice) { await $0.toggleStar(work) } } }
             .disabled(library.mutating || writingDisabled)
-        Button(display.localized("推敲の印"), inkuIcon: library.annotation(for: work.id).forRevision ? .btnFlagFilled : .btnFlag) { Task { await library.toggleRevision(work) } }
+        Button(display.localized("推敲の印"), inkuIcon: library.annotation(for: work.id).forRevision ? .btnFlagFilled : .btnFlag) { Task { await library.change(notice: notice) { await $0.toggleRevision(work) } } }
             .disabled(library.mutating || writingDisabled)
         Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "number") { library.copyHash(work.id) }
         Divider()
         if work.trashed {
             // HistoryManager.svelte:1069-1070,1215-1226: the per-work buttons' titles, on the menu items that replace them.
-            Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(library.mutating || writingDisabled)
+            Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.change(notice: notice) { await $0.restore(ids: [work.id]) } } }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("ごみ箱から元に戻します", serverKey: "historyRestoreTitle"))
             Button(display.localized("完全に削除"), inkuIcon: .btnDeletePermanent, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("完全に削除します。元に戻せません", serverKey: "historyPermanentDeleteTitle"))

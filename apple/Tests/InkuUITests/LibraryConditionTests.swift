@@ -38,6 +38,39 @@ final class LibraryConditionTests: XCTestCase {
         XCTAssertFalse(empty.canMoveOlder)
     }
 
+    func testAFailedMarkIsSaidInTheNoticeAndLeavesNothingElse() async throws {
+        let app = try await makeApp(works: 1)
+        await app.library.refresh()
+        let gone = SavedWork(id: "gone", at: 1, input: "test", score: "{}", svg: "<svg/>")
+        let notice = LibraryChangeNotice()
+        await app.library.change(notice: notice) { await $0.toggleRevision(gone) }
+        XCTAssertNotNil(notice.reason)
+        XCTAssertNil(app.library.errorText)
+        notice.close()
+        await app.library.change(notice: notice) { await $0.toggleStar($0.works[0]) }
+        XCTAssertNil(notice.reason)
+        XCTAssertTrue(app.library.works[0].starred)
+        await app.library.change(notice: nil) { await $0.toggleRevision(gone) }
+        XCTAssertNotNil(app.library.errorText, "Where no window shows it, it stays as before")
+    }
+
+    func testQuestionsBeforeTrashAndDeletion() async throws {
+        let display = try await makeApp().display
+        display.preferences.language = "ja"
+        let trash = LibraryDeletion(ids: ["a", "b"], movesToTrash: true).question(display: display, trashed: 9)
+        XCTAssertEqual(trash.message, "2件をごみ箱に移動しますか？ あとで戻せます。")
+        XCTAssertEqual(trash.runLabel, "ごみ箱へ移動")
+        XCTAssertFalse(trash.destructive)
+        let delete = LibraryDeletion(ids: ["a"]).question(display: display, trashed: 9)
+        XCTAssertTrue(delete.message.hasPrefix("1件を完全に削除しますか？ 元に戻せません。"))
+        XCTAssertEqual(delete.runLabel, "完全に削除")
+        XCTAssertTrue(delete.destructive)
+        XCTAssertTrue(LibraryDeletion(ids: [], empty: true).question(display: display, trashed: 9).message.hasPrefix("9件を"))
+        display.preferences.language = "en"
+        XCTAssertEqual(LibraryDeletion(ids: ["a"], movesToTrash: true).question(display: display, trashed: 0).message,
+                       "Move 1 work to trash? You can restore it later.")
+    }
+
     func testPreviewClosesWhenItsWorkGoesToTheTrash() async {
         let listed = SavedWork(id: "fixture", at: 1, input: "test", score: "{}", svg: "")
         var moved = listed; moved.trashed = true

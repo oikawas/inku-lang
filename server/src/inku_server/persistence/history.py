@@ -1063,10 +1063,11 @@ class HistoryPermanentDeleteWriter:
                         LineageEdgeRow.child_node_id.in_(node_ids),
                     ),
                 ).all()
+                going = set(node_ids)
                 for edge in touching:
                     # A child that stays was made by these moves: they say that
                     # its DDL holds it, which must outlive its parent.
-                    moves = moves_by_hand(edge) if edge.child_node_id not in node_ids else None
+                    moves = moves_by_hand(edge) if edge.child_node_id not in going else None
                     edge.metadata_json = "{}" if moves is None else json.dumps(
                         {"moves": moves}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
                 if keep_holds is not None:

@@ -6,7 +6,7 @@ import type { Link } from './museumLight';
 
 const view={w:100,h:100,scale:.01,ca:1,sa:0,ce:1,se:0,vw:1,vh:1};
 function actor(sx:number,color:RGB=[0,0,1]){
-	return {sx,sy:0,forward:0,direction:0,energy:0,x:.5,y:.5,w:.1,h:.1,color,alpha:1,end:null};
+	return {sx,sy:0,forward:0,angle:0,scale:1,opacity:1,x:.5,y:.5,w:.1,h:.1,color,alpha:1,end:null};
 }
 function thread():Link{
 	return {path:new Float32Array(4),color:[0,0,0],progress:0,power:0,bend:0,reunion:false};
@@ -20,6 +20,15 @@ test('the moving tip is projected through depth and the reverse view, dashes use
 	line.end.continuous=false;
 	assert.equal(project(line,view).px,0);
 });
+test('light follows a turned and contracted tip and fades with the object',()=>{
+	const tip=new Float32Array(21);tip[18]=20;
+	const point=project({...actor(0),angle:Math.PI/2,scale:.25,opacity:.1,end:{continuous:true,tip}},view);
+	assert.ok(Math.abs(point.px)<1e-8);
+	assert.ok(Math.abs(point.py+.05)<1e-8);
+	assert.equal(point.visible,.1);
+	assert.equal(point.radius,.055*.25);
+});
+
 test('an arriving colour persists while the call is answered',()=>{
 	const a=actor(-.2),b=actor(.2,[1,0,0]),cast=new Map([[0,a],[1,b]]);
 	const link=thread();

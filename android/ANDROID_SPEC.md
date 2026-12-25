@@ -445,7 +445,7 @@ A permanently deleted work is not offered at startup as a drawing that was never
 - While a work at the same revision stays (a child with other colors or touches), the document and the execution stay. A completed run is not offered at startup when a history link names the same document at the same revision.
 - Putting away a completed drawing that was not saved removes its execution even while another work uses the document.
 - History links left by permanent deletions before 2026-12-11 hold the description and the DDL. The last step of the startup cleanup removes those without a work under the same rules, and waits for the next start while the execution is in use.
-- While a drawing forked from a work is stopped before its first commit, the parent document keeps its row and only its text is emptied: the commit asks only that the row is there. Executions from earlier starts that never committed and are not restored are removed at startup, except the newest.
+- While a drawing forked from a work is stopped before its first commit, the parent document keeps its row and only its text is emptied: the commit asks only that the row is there. Executions from earlier starts that never committed and are not restored, those that failed or were cancelled before their first instructions among them, have no document; startup removes their execution records alone, except the newest.
 
 ## 2026-11-01 Saijiki v3 / render engine 95
 
@@ -917,7 +917,9 @@ second requests, communication retries, or saving and approval semantics.
 
 The creation work area, full-screen view, Instruction editor, and refinement/model-comparison
 candidates call shared `inku-display` through `NativeDisplayBridge`. Compatibility rewrites run
-only in memory immediately before display. The ordinary whole is capped at a 2048px long side,
+only in memory immediately before display. They also end the mask of a small shape around that
+shape (2026-12-25: a work with hundreds of filled shapes first appears on a Pixel 9 in about 1.4
+seconds instead of 12.6). Works that stack many noise and blur filters still take time. The ordinary whole is capped at a 2048px long side,
 candidates at 512px. A coarse 256px whole appears first, followed by shared 512px tiles.
 In full screen, zoom, pan and rotation request the visible window from the original SVG at screen
 density. The host transforms and intersects coordinates; shared core limits density, rounds outward,

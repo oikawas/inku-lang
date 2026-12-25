@@ -11,8 +11,7 @@ test('regional performances retain the original tuning and form; tempo changes k
 		const text=readFileSync(new URL('w'+String(n).padStart(2,'0')+'.json',root),'utf8');
 		const original=JSON.parse(text);
 		if (keepPerformance(text)) traditions.add(original.tuning.tradition);
-		assert.equal(exhibitionMix(text,'quiet'),text);
-		for(const [mode,speed] of [['beat',1.18],['festival',1.09]] as const) {
+		for(const [mode,speed] of [['quiet',1],['beat',1.18],['festival',1.09]] as const) {
 			const edited=JSON.parse(exhibitionMix(text,mode));
 			assert.deepEqual(edited.tuning,original.tuning);
 			assert.equal(edited.form.kind,original.form.kind);
@@ -22,6 +21,11 @@ test('regional performances retain the original tuning and form; tempo changes k
 			assert.ok(Math.abs(edited.form.bpm_x100/288000000*original.cycle.beat_samples-speed)<.001);
 			for(const [i,l] of edited.layers.entries()) {
 				assert.ok(l.window.every((v:number)=>v<=c.length_samples));
+				const old=original.layers[i];
+				if (old.role==='Drone') assert.deepEqual(l.events,[]);
+				else assert.equal(l.events.length,old.events.length);
+				if (old.voice_id.startsWith('pluck.') && ['Melody','Ostinato'].includes(old.role) && old.events.length>=12)
+					assert.ok(['keys.soft','modal.soft_keys','strings.soft'].includes(l.voice_id));
 				for(const [j,e] of l.events.entries()) {
 					const prior=original.layers[i].events[j];
 					assert.equal(e.degree,prior.degree);

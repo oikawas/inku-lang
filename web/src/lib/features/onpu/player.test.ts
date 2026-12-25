@@ -351,6 +351,20 @@ test('a tempo change seeks by bar position and preserves phase while the old buf
 	h.player.dispose();
 });
 
+test('an unchanged score can enter the exhibition with its own room processor',async()=>{
+	const h=harness();
+	const {worker,context}=await started(h,'art');
+	for(let i=0;i<4;i++) worker.reply(worker.chunk(worker.gen,1,i*CHUNK_FRAMES));
+	context.currentTime=.15;
+	const calls:number[]=[];
+	const change=h.player.switchMix(h.player.scoreText,new AbortController().signal,(_,at)=>calls.push(at));
+	const next=h.workers[1];
+	next.reply(next.chunk(next.gen,2));
+	assert.equal(await change,true);
+	assert.deepEqual(calls,[6240]);
+	h.player.dispose();
+});
+
 test('aborting or failing a mix change keeps the original playing', async () => {
 	const h=harness();
 	const {worker,context}=await started(h,'art');

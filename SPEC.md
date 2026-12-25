@@ -2808,7 +2808,10 @@ display-only `core/crates/inku-display` (Skia), falling back to
 `inku-svg-raster` only for works outside the shared support classes
 (2026-10-06). The macOS work area, zoomed view included,
 is rasterized for display by the separate `core/crates/inku-display` (Skia): it
-rewrites compatibility points in memory just before display. A work outside
+rewrites compatibility points in memory just before display. That rewrite also ends a
+mask around what it masks, when that is small
+(2026-12-25; it only shortens drawing, and a mask whose content it cannot bound
+stays as written). A work outside
 its support table, or one Skia cannot draw, is not drawn another way: the
 display stops and records the cause (the author's ruling, 2026-10-06). On Apple
 silicon, only the zoomed windows are drawn by Skia's Graphite (GPU) in a separate
@@ -5491,6 +5494,10 @@ On the Web, Settings → Exhibit → Exhibition music offers Standard (default),
 Chamber and Compose from the painting start from the beginning on entry to the exhibition. Film export uses the same score. Without usable shapes or notes the exhibition uses the standard score. Ordinary listening, WAV export from a saved work and existing scores are unchanged.
 
 On the Web, Settings → Exhibit → Viewing style is saved in the browser independently of Exhibition music. Quiet (default) uses the original tempo. Beat is about 18% faster and Festival about 9% faster. Beat shortens the perceived tails of drum and wood strikes by reducing their reverb, brings plucks, keys and repeating strings forward and gives shapes a sharper response. Festival centres drums and low strings, spreads strings and choir across a wider room and increases movement. Both styles place existing solo voices near the centre and soften accompanying strings, choir, plucks and keys that enter while a solo is sounding. The loop and visuals follow the tempo while pitch stays fixed. Exhibition playback and film export blend individual drum and wood samples into existing hits. If loading fails the synthesizer continues alone. Both styles start the next exhibition from the beginning and carry over to film export.
+
+In Web exhibitions and films, sustained drone parts fall silent when other musical parts are present. Dense low string accompaniment becomes softer with more space between notes. Brief plucked lines recede. Longer melodies and repeating figures use soft keyboards or, where there is room between notes, bowed strings. Shapes rebound, sway, rise or turn through depth in response to attacks. Individual shapes also rotate around their centres by up to about 166 degrees, contract to as little as 22% of their original dimensions or fade to as little as 8% of their original opacity. They return to their original orientation, size and opacity as the response subsides. Overlapping notes blend the movements, and light follows the moving shapes. Ordinary listening and saved scores are unchanged.
+
+Web exhibitions and films apply the same stereo ambience after mixing the percussion. The mix softens high frequencies and sharp attacks, limits bass in the reflections and damps treble on each repeat. Quiet evokes a quiet church with a long, soft tail and faint echoes. Beat uses a short live-room tail and clear rhythmic echoes. Festival combines a broad cathedral tail with echoes alternating between left and right. Delay follows the tempo of each style. Tails continue across loop boundaries and reset on a jump. Ordinary listening, saved scores and their WAV exports stay unchanged.
 
 During an exhibition, use Viewing style beside Backdrop to switch mid-performance. The current mix keeps playing while the next one is prepared. The two mixes crossfade for about 0.18 seconds at the same playback position. Switching while paused leaves playback paused. Settings shares this choice. Film export uses the selected style from the beginning.
 

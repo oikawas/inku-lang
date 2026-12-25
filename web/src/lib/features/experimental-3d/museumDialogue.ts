@@ -3,7 +3,7 @@ import type { Link } from './museumLight';
 
 type Actor={
 	x:number; y:number; w:number; h:number; alpha:number; color:RGB;
-	sx:number; sy:number; forward:number; direction:number; energy:number;
+	sx:number; sy:number; forward:number; angle:number; scale:number; opacity:number;
 	end:{continuous:boolean;tip:Float32Array}|null;
 };
 type View={w:number;h:number;scale:number;ca:number;sa:number;ce:number;se:number;vw:number;vh:number};
@@ -15,22 +15,22 @@ export function project(m:Actor,v:View){
 	const tip=m.end?.continuous?m.end.tip:null;
 	let x=0,y=0,z=0;
 	if(tip){
-		const angle=m.energy*.23*Math.sin(m.direction);
+		const angle=m.angle;
 		const c=Math.cos(angle),s=Math.sin(angle);
 		const a=tip[18]-(m.x-.5)*v.w,b=-tip[19]-(m.y-.5)*v.h;
 		const dx=c*a-s*b,dy=s*a+c*b;
-		const k=v.scale*(1+m.energy*.22);
+		const k=v.scale*m.scale;
 		const f=tip[20]*v.ca-dx*v.sa;
 		x=k*(dx*v.ca+tip[20]*v.sa);
 		y=k*(dy*v.ce-f*v.se);
 		z=k*(f*v.ce+dy*v.se);
 	}
 	const d=Math.max(.65,1-(m.forward+z)*.27);
-	const px=(m.sx+x+Math.cos(m.direction)*.05*m.energy)/d;
-	const py=-(m.sy+y+(-.06+.025*Math.sin(m.direction))*m.energy)/d;
-	const radius=tip ? .055 : Math.min(.22,Math.max(.025,Math.min(m.w*v.w,m.h*v.h)*v.scale*.52/d));
+	const px=(m.sx+x)/d;
+	const py=-(m.sy+y)/d;
+	const radius=tip ? .055*m.scale : Math.min(.22,Math.max(.025,Math.min(m.w*v.w,m.h*v.h)*v.scale*m.scale*.52/d));
 	const margin=Math.min(v.vw/2-Math.abs(px),v.vh/2-Math.abs(py));
-	return {m,px,py,d,radius,tip:!!tip,visible:smooth(margin/.085)*smooth(m.alpha*4),
+	return {m,px,py,d,radius,tip:!!tip,visible:smooth(margin/.085)*smooth(m.alpha*4)*m.opacity,
 		dx:0,dy:0,light:{color:[0,0,0] as RGB,gain:0,x:0,y:0,radius,wave:0}};
 }
 type Point=ReturnType<typeof project>;

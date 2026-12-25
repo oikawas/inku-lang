@@ -10,12 +10,16 @@
 //!    digits up as `f32` from the last one, so a large seed lands on another float
 //!    than the correctly rounded one Skia parses, and the noise changes. It shows
 //!    between 2^24 and 2^31; above that both readings drew the same noise.
+//!
+//! One more changes only how long the drawing takes: a mask far larger than what it
+//! masks ends around that instead (`mask_region`).
 
 use std::ops::Range;
 
 use roxmltree::{Document, Node};
 
 use crate::check::Unsupported;
+use crate::mask_region;
 
 const XLINK_NAMESPACE: &str = "http://www.w3.org/1999/xlink";
 
@@ -25,6 +29,8 @@ pub struct Rewrites {
     pub href: usize,
     pub ellipse: usize,
     pub seed: usize,
+    /// Masks given a smaller region.
+    pub mask: usize,
 }
 
 struct Edit {
@@ -36,9 +42,16 @@ struct Edit {
 pub(crate) fn rewrite(
     document: &Document<'_>,
     source: &str,
+    canvas: f64,
 ) -> Result<(String, Rewrites), Unsupported> {
-    let mut edits = Vec::new();
-    let mut rewrites = Rewrites::default();
+    let mut edits: Vec<Edit> = mask_region::tightened(document, canvas)
+        .into_iter()
+        .map(|(range, text)| Edit { range, text })
+        .collect();
+    let mut rewrites = Rewrites {
+        mask: edits.len() / 4,
+        ..Rewrites::default()
+    };
     for node in document.descendants().filter(Node::is_element) {
         match node.tag_name().name() {
             "pattern" | "use" => {
@@ -165,7 +178,7 @@ fn ellipse_edits(
 }
 
 /// A number written without units, as the core writes geometry.
-fn plain_number(value: &str) -> Option<f64> {
+pub(crate) fn plain_number(value: &str) -> Option<f64> {
     let value = value.trim();
     let digits = value.trim_start_matches(['+', '-']);
     if digits.is_empty() || !digits.starts_with(|c: char| c.is_ascii_digit() || c == '.') {

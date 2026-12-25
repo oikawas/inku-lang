@@ -20,6 +20,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On Android, iPhone, iPad and Mac, a work saved by moving things in its picture now keeps the record of what was moved where after the original work is permanently deleted.
 
+- Works with hundreds of small filled shapes appear sooner on Android and the Mac. The mask that gives a fill its texture now covers the area around each shape instead of nine canvases. Saved works and exported PNGs do not change.
+
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.
@@ -36,6 +38,8 @@ This file records changes chronologically. If a historical note conflicts with t
   - Works drawn on Mac, Server or elsewhere and then imported could sometimes not be refined. Numbers in the saved score were rewritten (`1.0` became `1`), so the score no longer matched the original work and saving was refused.
   - Works that differ only in swapped colors could show each other's thumbnail in the library.
   - Opening a work pack from outside the app could open the screens twice and hide the import window.
+
+- On Android, the record of a drawing that failed before its first instructions stayed on the device for good. The next start now removes it.
 
 - On the Android work page, long-press a thing in the picture to hold it and move it with your finger. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things. **Keep this** then saves the result as one new work in the same series, without an LLM. **Cancel** or the phone's back returns to the saved picture. The original does not change. The new work can be refined by its colors and touch only.
 
@@ -1184,6 +1188,18 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.668 (2026-12-25 / Build 1760)
+
+- Web exhibitions and films soften sharp attacks and add room ambience and tempo-synced echoes for each viewing style.
+
+## v2.15.667 (2026-12-25 / Build 1759)
+
+- Shapes in Web exhibitions and films now rotate, shrink and fade with the sound.
+
+## v2.15.666 (2026-12-25 / Build 1758)
+
+- Web exhibitions vary the timbre of plucked melodies and reduce sustained drones. Shapes now rebound, sway and trace arcs with the sound.
 
 ## v2.15.665 (2026-12-25 / Build 1757)
 

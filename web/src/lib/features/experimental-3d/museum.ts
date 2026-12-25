@@ -1,4 +1,5 @@
 import { scoreMarks } from './painting';
+import { movement } from './museumMovement';
 import { accentMotion, type MuseumStyle } from './museumStyle';
 import { base } from '$app/paths';
 import { ONPU_WEB_BUILD } from '../onpu/build.generated';
@@ -159,7 +160,7 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 		lights.fill(0);
 		const light=lights.subarray(0,8);
 		const notes=sources.map((_,i)=>lights.subarray(8+i*4,12+i*4));
-		return {finishes,light,notes,dialogue,counter,pose(frame:number) {
+		return {finishes,light,notes,dialogue,counter,move:movement(text,style),pose(frame:number) {
 			const data = new Float32Array(api.memory.buffer, out, 9+2*sources.length);
 			data.set(sources,9);
 			data.set(sources,9+sources.length);

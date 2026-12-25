@@ -18,7 +18,7 @@ struct EndingLoss: Equatable, Sendable {
 @MainActor @Observable final class AppEnding {
     /// The texts of the windows over the main one, while they are open.
     private var windows: [UUID: @MainActor () -> WritingField?] = [:]
-    /// Things moved are being saved (`GrabSession`); set where the session lives.
+    /// Things moved are being saved (`GrabSession`); set where the session is made.
     var savesUnderWay: @MainActor () -> Bool = { false }
     /// The demo replaces the pictures by itself; it is not asked about.
     var demoRunning: @MainActor () -> Bool = { false }
@@ -87,10 +87,12 @@ extension AppModel {
         var lines = loss.writing.isEmpty ? [] : [leaveWritingMessage(loss.writing)]
         if loss.candidates { lines.append(label("推敲の候補は、まだ保存していません。", "The refinement options are not saved yet.")) }
         if loss.saving { lines.append(label("動かした物を、まだ残し終えていません。", "The things you moved are still being saved.")) }
-        return InkuConfirmation(heading: label("書きかけを捨てて終了しますか？", "Discard your changes and quit?"),
+        let onlyMoves = !writes && !loss.candidates
+        return InkuConfirmation(heading: onlyMoves ? label("動かした物を捨てて終了しますか？", "Discard the moves and quit?")
+                                    : label("書きかけを捨てて終了しますか？", "Discard your changes and quit?"),
                                 message: lines.joined(separator: "\n"), runLabel: label("捨てて終了", "Discard and quit"), destructive: true,
                                 stayLabel: writes && !moves ? webCopy("leaveWritingStay", "書き続ける")
-                                    : moves && !writes && !loss.candidates ? webCopy("grabLeaveStay", "動かし続ける")
+                                    : moves && onlyMoves ? webCopy("grabLeaveStay", "動かし続ける")
                                     : webCopy("leaveWritingStayHere", "このまま続ける"))
     }
 }

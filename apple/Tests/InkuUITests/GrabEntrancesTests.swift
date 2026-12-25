@@ -115,6 +115,111 @@ import XCTest
         try await until { app.library.graph?.focusNodeID == node }
     }
 
+    // MARK: Before the picture is left
+
+    /// Runs a step that asks once, and answers it.
+    private func press(_ app: AppModel, _ answer: InkuConfirmation.Answer, _ step: @escaping @MainActor () async -> Bool) async throws -> Bool {
+        let going = Task { await step() }
+        try await until { app.windowConfirmer.isAsking }
+        app.windowConfirmer.answer(answer)
+        let went = await going.value
+        XCTAssertFalse(app.windowConfirmer.isAsking)
+        return went
+    }
+
+    func testAskingWhatWouldGoMakesNoSession() async throws {
+        let (app, work) = try await app()
+        XCTAssertFalse(app.unfinishedWriting().contains(.moved)); XCTAssertTrue(app.lostByEnding().isEmpty)
+        let opened = await app.openWorkForAuthor(work, then: {}), left = await app.mayLeaveMoves(for: "other")
+        XCTAssertTrue(opened && left)
+        XCTAssertNil(app.grabInUse)
+        weak var session: GrabSession?, model: AppModel?
+        try { @MainActor in
+            let other = AppModel(databaseURL: self.root.appendingPathComponent("other.sqlite"), transport: OfflineTransport())
+            session = other.grab; model = other
+            XCTAssertFalse(other.unfinishedWriting().contains(.moved))
+        }()
+        XCTAssertNil(session); XCTAssertNil(model, "neither keeps the other")
+    }
+
+    func testStayingKeepsTheMovesAndGoingOnPutsThemBack() async throws {
+        let (app, first) = try await app()
+        let drew = await app.drawNewDDL("背景を黒で埋める。\n画面の横0.3、縦0.6の位置に、直径0.2の白の塗りの円を1個置く。")
+        XCTAssertTrue(drew, app.errorText ?? app.status)
+        let second = try XCTUnwrap(app.selectedWork)
+        try await move(app, second)
+        app.grab.showList(true)
+        XCTAssertEqual(app.unfinishedWriting(), [.moved]); XCTAssertEqual(app.lostByEnding(), EndingLoss(writing: [.moved]))
+        let picture = app.grab.picture?.drawnAt
+        var steps = 0
+        let stayed = try await press(app, .stay) { await app.openWorkForAuthor(first, leaving: { steps += 1 }) { steps += 1 } }
+        XCTAssertFalse(stayed); XCTAssertEqual(steps, 0); XCTAssertEqual(app.selectedWorkID, second.id)
+        XCTAssertTrue(app.grab.hasUnkeptMoves); XCTAssertTrue(app.grab.listOpen); XCTAssertEqual(app.grab.workID, second.id)
+        XCTAssertEqual(app.grab.picture?.drawnAt, picture)
+        // A batch's row that shows this very work changes nothing.
+        let same = await app.mayLeaveMoves(for: second.id)
+        XCTAssertTrue(same); XCTAssertTrue(app.grab.hasUnkeptMoves)
+
+        // From another card of the lineage: asked once, and its things can be moved then.
+        let went = try await press(app, .run) { await app.openWorkForAuthor(first) { app.grab.begin(workID: first.id) } }
+        XCTAssertTrue(went); XCTAssertEqual(app.selectedWorkID, first.id); XCTAssertEqual(app.grab.workID, first.id)
+        try await until { app.grab.ready }
+        XCTAssertFalse(app.grab.hasUnkeptMoves); XCTAssertEqual(app.unfinishedWriting(), [])
+        // Nothing moved, nothing asked; opened over itself, the work shows as it is saved.
+        let again = await app.openWorkForAuthor(first, then: {})
+        XCTAssertTrue(again); XCTAssertFalse(app.grab.isOpen)
+
+        for step in [{ await app.mayStartNew() }, { await app.askBeforeDrawing(fromPicture: false) == .draw }, { await app.mayStart(.demo) }] as [@MainActor () async -> Bool] {
+            try await move(app, first)
+            let stays = try await press(app, .stay, step)
+            XCTAssertFalse(stays); XCTAssertTrue(app.grab.hasUnkeptMoves)
+            let goes = try await press(app, .run, step)
+            XCTAssertTrue(goes); XCTAssertFalse(app.grab.isOpen)
+        }
+
+        // The question about the paper names the moves; only drawing puts them back.
+        try await move(app, first)
+        for (choice, open) in [(CanvasFitChoice.cancel, true), (.paper, false)] {
+            var losing: [[WritingField]] = []
+            app.canvasFitChoiceHandler = { losing.append($0.losing); return choice }
+            _ = await app.drawNewDDLForAuthor("画面比16:9。\n背景を黒で埋める。\n画面の横0.3、縦0.6の位置に、直径0.2の白の塗りの円を1個置く。",
+                                              imported: nil, placementDraft: nil, writing: .newInstructions)
+            XCTAssertEqual(losing, [[.moved]]); XCTAssertEqual(app.grab.isOpen, open)
+        }
+    }
+
+    /// Failure: a save under way holds the author, ends with the picture, or is lost without a word when the app ends.
+    func testASaveGoesOnWhileAnotherWorkIsOpened() async throws {
+        let (app, first) = try await app()
+        let drew = await app.drawNewDDL("背景を黒で埋める。\n画面の横0.3、縦0.6の位置に、直径0.2の白の塗りの円を1個置く。")
+        XCTAssertTrue(drew, app.errorText ?? app.status)
+        let second = try XCTUnwrap(app.selectedWork)
+        try await move(app, second)
+        app.grab.keep()
+        XCTAssertEqual(app.unfinishedWriting(), []); XCTAssertEqual(app.lostByEnding(), EndingLoss(saving: true))
+        let opened = await app.openWorkForAuthor(first, then: {})
+        XCTAssertTrue(opened); XCTAssertFalse(app.windowConfirmer.isAsking)
+        try await until { !app.grab.hasSavesUnderWay }
+        XCTAssertEqual(app.selectedWorkID, first.id); XCTAssertTrue(app.lostByEnding().isEmpty); XCTAssertNil(app.grabLost.reason)
+        let node = try XCTUnwrap(second.lineageNodeID)
+        let works = try await app.auxiliaryDatabase().libraryPage(limit: 10).items.map(\.work)
+        XCTAssertEqual(works.count, 3)
+        let edge = try await app.auxiliaryDatabase().edge(childNodeID: try XCTUnwrap(works.first?.lineageNodeID))
+        XCTAssertEqual(edge?.parentNodeID, node)
+
+        // Its original gone meanwhile, it cannot be saved: said in its own window, which the next work does not close.
+        try await move(app, first)
+        _ = try await app.auxiliaryDatabase().setTrashed(ids: [first.id], trashed: true)
+        app.grab.keep()
+        let on = await app.openWorkForAuthor(second, then: {})
+        XCTAssertTrue(on)
+        try await until { !app.grab.hasSavesUnderWay && app.grabLost.reason != nil }
+        let next = await app.openWorkForAuthor(second, then: {})
+        XCTAssertTrue(next); XCTAssertNotNil(app.grabLost.reason)
+        app.grabLost.close()
+        XCTAssertNil(app.grabLost.reason)
+    }
+
     #if os(macOS)
     // MARK: Under and beside the picture
 

@@ -357,6 +357,7 @@ import SwiftUI
     private func moveFocus(from id: String, delta: Int) -> KeyPress.Result {
         guard !locked else { return .handled }
         guard focusedWorkID == id else { return .ignored }
+        let page = library.page
         Task {
             let next: SavedWork?
             if let index = library.works.firstIndex(where: { $0.id == id }),
@@ -366,8 +367,11 @@ import SwiftUI
                 next = await history.navigate(app: model, fromWorkID: id, delta: delta, selectWork: false)
             }
             guard let next, !locked else { return }
-            await model.openWorkForAuthor(next, leaving: { onSelectWork(next) }) {
-                if !locked { focusedWorkID = next.id }
+            if await !model.openWorkForAuthor(next, leaving: { onSelectWork(next) }, then: { if !locked { focusedWorkID = next.id } }) {
+                // Looking for the work may have turned the page.
+                await history.locate(app: model, workID: selectionID)
+                if library.page != page { await library.setPage(page) }
+                focusedWorkID = id
             }
         }
         return .handled

@@ -116,6 +116,9 @@ final class GrabSession {
         return pendingCount ?? moveCount > 0 || press.map { $0.lifted != .cancelled && !Self.isStill($0.way) } ?? false
     }
 
+    /// The same as one of the author's boxes (Web `grab.writing`).
+    var writing: WritingBox? { hasUnkeptMoves ? WritingBox(text: "\(max(1, pendingCount ?? moveCount))") : nil }
+
     /// Over the saved picture; nil while that one is right as it is.
     var picture: GrabPicture? { layers ?? whole }
     var frame: Frame? {

@@ -53,7 +53,7 @@ struct BatchPanelView: View {
         }
         .confirmationDialog(model.display.label("前回のバッチ記録を置き換えます", "Replace the previous batch record"),
                             isPresented: $replaceBatch, titleVisibility: .visible) {
-            Button(model.display.webCopy("batchNewRunBtn", "バッチを描く")) { startNewBatch() }
+            Button(model.display.webCopy("batchNewRunBtn", "バッチを描く")) { model.letGo([.moved]); startNewBatch() }
                 .disabled(!canStartNewBatch)
             Button(model.display.localized("キャンセル"), role: .cancel) {}
         } message: {
@@ -469,7 +469,9 @@ struct BatchPanelView: View {
                     let revision = observationRevision?.wrappedValue
                     let selectedWorkID = model.selectedWorkID
                     Task {
-                        guard let work = await automation.observeBatchRow(id: row.id, app: model),
+                        // Asked first: where the canvas follows the batch, observing a row changes it.
+                        guard await model.mayLeaveMoves(for: row.workID),
+                              let work = await automation.observeBatchRow(id: row.id, app: model),
                               rowObservationID == token, !model.isBrowsingLocked,
                               observationRevision?.wrappedValue == revision,
                               model.selectedWorkID == selectedWorkID,

@@ -13,8 +13,8 @@ extension GrabSession {
             lost: { [weak model] notice in
                 guard let model else { return }
                 let display = model.display
-                model.errorText = display.webCopy("grabLostHeading", "") + "\n"
-                    + (notice == .gone ? GrabCopy.text(notice, display: display) : display.webCopy("grabLostMessage", ""))
+                // Not `errorText`: opening the next work empties that.
+                model.grabLost.say(notice == .gone ? GrabCopy.text(notice, display: display) : display.webCopy("grabLostMessage", ""))
             }))
     }
 }
@@ -42,6 +42,27 @@ enum GrabBlock: Equatable {
 }
 
 extension AppModel {
+    /// Counts what is moved among the unsaved writing, and a save under way among what the end of the app would lose.
+    /// Called once, where the session is made.
+    func countMoves(of session: GrabSession) {
+        writingSources[.moved] = { [weak session] in session?.writing }
+        ending.savesUnderWay = { [weak session] in session?.hasSavesUnderWay ?? false }
+    }
+
+    /// The author let this go: things moved are put back before the step goes on. The boxes are emptied by the step itself.
+    func letGo(_ lost: [WritingField]) {
+        if lost.contains(.moved) { grabInUse?.end() }
+    }
+
+    /// Before the canvas shows another work and the boxes stay as they are: only what was moved would go.
+    func mayLeaveMoves(for workID: String?) async -> Bool {
+        guard grabInUse?.workID != workID else { return true }
+        return await mayLose(unfinishedWriting().filter { $0 == .moved }, .open)
+    }
+
+    /// What replacing the database takes away: the pictures go, and the boxes keep their words.
+    var lostByRestoring: [WritingField] { usesDrawDefaults ? [] : unfinishedWriting().filter { $0 == .moved } }
+
     /// `locked`: a batch, a folder or the demo runs.
     func grabBlock(for work: SavedWork?, locked: Bool, threeDimensional: Bool) -> GrabBlock? {
         GrabBlock.of(workID: work?.id, unsaved: work != nil && work?.id == previewWork?.id, trashed: work?.trashed == true,

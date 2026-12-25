@@ -190,7 +190,10 @@ extension DisplayPreferences {
                 restoreRequested = true
             }.disabled(model.isBusy || automation.isOccupied)
             Button(model.display.localized("キャンセル"), role: .cancel) {}
-        } message: { Text(model.display.localized("現在のデータを残す場合は、先にバックアップを保存してください。")) }
+        } message: {
+            Text(([model.display.localized("現在のデータを残す場合は、先にバックアップを保存してください。")]
+                  + model.display.lossByGoingOn(model.lostByRestoring)).joined(separator: "\n"))
+        }
         .onChange(of: confirmRestore) { _, shown in
             guard !shown, restoreRequested else { return }
             restoreRequested = false
@@ -352,9 +355,10 @@ extension DisplayPreferences {
     /// The Web's sentence without what only the Web has: a page that reloads, sign-ins and settings kept in the database.
     private var restoreQuestion: String {
         let name = backupLabel(backupRestoreName)
-        return model.display.label(
+        return ([model.display.label(
             "DB 全体を \(name) のバックアップの中身に置き換えます。その後に保存した作品と記録は、すべてこのバックアップの時点に戻ります。置き換える前に、今の DB を手動のバックアップとして保存します。",
-            "This replaces the whole database with the backup from \(name). Works and records saved since then all go back to that point. Before replacing it, the current database is saved as a manual backup.")
+            "This replaces the whole database with the backup from \(name). Works and records saved since then all go back to that point. Before replacing it, the current database is saved as a manual backup.")]
+            + model.display.lossByGoingOn(model.lostByRestoring)).joined(separator: "\n")
     }
 
     private func backupLabel(_ name: String?) -> String {

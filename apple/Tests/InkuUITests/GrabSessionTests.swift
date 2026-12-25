@@ -259,7 +259,7 @@ import XCTest
         await it.enter()
         it.board.placed = CGSize(width: 0.1, height: 0.1)
         it.session.place(Bench.boat, at: .center)
-        XCTAssertTrue(it.session.hasUnkeptMoves, "a first move still being drawn")
+        XCTAssertTrue(it.session.hasUnkeptMoves, "a first move still being drawn"); XCTAssertEqual(it.session.writing?.text, "1")
         await it.until { self.it.session.ready }
         XCTAssertEqual(it.board.shifts.last, .init(lines: [2, 3], place: "center", about: [2]))
         await it.expectMoves([.init([2, 3], 0.1, 0.1)])
@@ -446,9 +446,9 @@ import XCTest
 
     func testAFailedSaveLeavesTheMovesAndASavedOneItsPictureUntilTheWorkIsThere() async {
         await it.enter()
-        XCTAssertFalse(it.session.hasUnkeptMoves)
+        XCTAssertFalse(it.session.hasUnkeptMoves); XCTAssertNil(it.session.writing)
         await it.move(1, 0.1, 0)
-        XCTAssertTrue(it.session.hasUnkeptMoves)
+        XCTAssertTrue(it.session.hasUnkeptMoves); XCTAssertEqual(it.session.writing?.holdsUnsavedWriting, true)
         for (code, notice) in [("authoring_busy_or_unavailable", GrabSession.Notice.busy), ("lineage_parent_unavailable", .gone), ("disk", .failed("disk"))] {
             it.board.saveError = HostError(code)
             it.session.keep()
@@ -465,7 +465,7 @@ import XCTest
         it.board.saveError = nil
         let before = it.board.saved.count
         it.session.keep(); it.session.keep()
-        XCTAssertFalse(it.session.hasUnkeptMoves, "nothing is left to lose"); XCTAssertTrue(it.session.hasSavesUnderWay)
+        XCTAssertFalse(it.session.hasUnkeptMoves, "nothing is left to lose"); XCTAssertNil(it.session.writing); XCTAssertTrue(it.session.hasSavesUnderWay)
         XCTAssertEqual(it.session.escape(), .none)
         await it.until { self.it.shown == ["child"] }
         XCTAssertEqual(it.board.saved.count, before + 1)

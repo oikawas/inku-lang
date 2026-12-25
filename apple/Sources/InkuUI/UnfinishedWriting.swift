@@ -1,4 +1,5 @@
 import Foundation
+import InkuHost
 
 /// What the author wrote and has not saved, and which of it a step away would lose
 /// (Web `features/work/unfinished-writing.ts`). A box is compared with the text the app itself last put there, not
@@ -165,6 +166,8 @@ struct InstructionsBox: Equatable, Sendable {
     var text: String
     /// The work's own instructions, or the ones the app put here.
     var settled: String
+    /// The file the text was read from, with the macros it brings; a drawing without a parent needs them.
+    var imported: DDLPackageImport? = nil
     var holdsWriting: Bool { WritingBox(text: text, settled: settled).holdsUnsavedWriting }
 }
 

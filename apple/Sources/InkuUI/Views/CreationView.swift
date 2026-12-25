@@ -294,7 +294,12 @@ struct CreationView: View {
     @State private var pendingImageBatchRestart: Bool?
     @State private var showConditionDetails = false
     @State private var showPaperPicker = false
-    @State private var showNewDDL = false
+    @State private var newDDL: NewDDLWindow?
+    private struct NewDDLWindow: Identifiable {
+        let id = UUID()
+        /// The instructions without a work it opens on; nil starts empty.
+        var box: InstructionsBox?
+    }
     @State private var rightPanelWidth: CGFloat = 0
     @State private var compactConditionsOpen = false
     @State private var canvasControlsSize = CGSize.zero
@@ -370,8 +375,8 @@ struct CreationView: View {
         } message: {
             Text(display.webCopy("imageUploadNoticeMessage", "画像から描画を行う場合、画像データがAIにアップロードされます。アップロードされたデータの扱いは、ユーザーが指定したモデルと、それをホストするプロバイダの規約に準じます。\nセンシティブなデータをアップロードしないでください。"))
         }
-        .sheet(isPresented: $showNewDDL) {
-            NewDdlAuthoringSheet(model: model, onPendingReview: {
+        .sheet(item: $newDDL) { window in
+            NewDdlAuthoringSheet(model: model, box: window.box, onPendingReview: {
                 batchWorkspace.showHistory()
                 automation.selectInputTab("description", app: model)
                 ui.exitCanvasFullScreen()
@@ -521,19 +526,19 @@ struct CreationView: View {
                                 if let work = workspaceWork {
                                     CreationDisplayedProcess(model: model, work: work, saved: hasSavedWorkspaceWork,
                                                              disabled: controlsDisabled, onWorkAction: onWorkAction, pinned: true,
-                                                             onNewDDL: isImage ? nil : { showNewDDL = true },
+                                                             onNewDDL: isImage ? nil : { newDDL = NewDDLWindow() },
                                                              beforeReview: isImage ? savedImageRecord?["before_review"].string : nil)
                                         .frame(maxHeight: .infinity)
-                                } else if model.patchReview != nil || !model.completionIssues.isEmpty || !model.diagnosticsJSON.isEmpty {
+                                } else if model.patchReview != nil || !model.completionIssues.isEmpty || !model.diagnosticsJSON.isEmpty || model.looseInstructions != nil {
                                     ScrollView {
                                         VStack(alignment: .leading, spacing: 14) {
                                             PipelineCompletionView(model: model)
                                             PipelineDiagnosticsView(raw: model.diagnosticsJSON, display: display, pluginWords: model.pluginWords)
-                                            if !isImage && display.visible("ddl_tools") { newDDLHeading }
+                                            instructionsWithoutWork
                                         }.frame(maxWidth: .infinity, alignment: .leading)
                                     }.frame(maxHeight: .infinity)
-                                } else if !isImage && display.visible("ddl_tools") {
-                                    newDDLHeading
+                                } else {
+                                    instructionsWithoutWork
                                 }
                             }
                         }.frame(maxWidth: .infinity, maxHeight: hasLowerScroll ? .infinity : nil, alignment: .topLeading)
@@ -560,10 +565,10 @@ struct CreationView: View {
                 if !isBatch, let work = workspaceWork {
                     CreationDisplayedProcess(model: model, work: work, saved: hasSavedWorkspaceWork,
                                              disabled: controlsDisabled, onWorkAction: onWorkAction,
-                                             onNewDDL: isImage ? nil : { showNewDDL = true },
+                                             onNewDDL: isImage ? nil : { newDDL = NewDDLWindow() },
                                              beforeReview: isImage ? savedImageRecord?["before_review"].string : nil)
-                } else if !isBatch && !isImage && display.visible("ddl_tools") {
-                    newDDLHeading
+                } else if !isBatch {
+                    instructionsWithoutWork
                 }
                 if !isBatch, display.visible("detail_status"), let work = workspaceWork {
                     CreationResultLog(model: model, work: work)
@@ -573,11 +578,21 @@ struct CreationView: View {
             .frame(width: width, alignment: .leading)
     }
 
+    /// Without a work on the canvas: the instructions that belong to none, in any tab that shows one work, or the button that starts them.
+    @ViewBuilder private var instructionsWithoutWork: some View {
+        if display.visible("ddl_tools") {
+            if let box = model.looseInstructions {
+                LooseInstructionsBox(model: model, disabled: controlsDisabled, onNewDDL: isImage ? nil : { newDDL = NewDDLWindow() },
+                                     onOpenEditor: { newDDL = NewDDLWindow(box: box) })
+            } else if !isImage { newDDLHeading }
+        }
+    }
+
     private var newDDLHeading: some View {
         HStack {
             InkuIconLabel(icon: .labelDdl, title: display.localized("指示書")).inkuFont(12, weight: .semibold)
             Spacer()
-            Button { showNewDDL = true } label: { InkuIconLabel(icon: .btnDdlNew, title: display.webCopy("ddlNewButton", "指示書を新規作成")) }
+            Button { newDDL = NewDDLWindow() } label: { InkuIconLabel(icon: .btnDdlNew, title: display.webCopy("ddlNewButton", "指示書を新規作成")) }
                 .buttonStyle(InkuGhostButtonStyle()).disabled(controlsDisabled)
                 .inkuTooltip(display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
         }

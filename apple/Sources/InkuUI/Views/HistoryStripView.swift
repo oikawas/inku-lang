@@ -77,7 +77,7 @@ import SwiftUI
         .task(id: library.filter) { await history.locate(app: model, workID: selectionID) }
         .task(id: model.providerSettingsRevision) { providers = await model.hostSettings().providers }
         .onChange(of: library.total, initial: true) { _, total in if total > 0, !heldWorks { heldWorks = true } }
-        .libraryDeletionAlert($deletion, model: model, writingDisabled: workMenu?.writingDisabled ?? true)
+        .libraryDeletionAlert($deletion, model: model, writingDisabled: workMenu?.writingDisabled ?? true, after: { _ in await model.displayedWorkLeft(next: library.works) })
     }
 
     // MARK: Head (Web .history-head)

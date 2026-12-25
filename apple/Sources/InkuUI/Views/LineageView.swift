@@ -197,7 +197,7 @@ struct LineageView: View {
             Alert(title: Text(model.display.localizedFormat("%ld件をごみ箱に移動しますか？", request.ids.count)),
                   primaryButton: .default(Text(model.display.localized("実行"))) {
                       guard !library.mutating, !writingDisabled else { return }
-                      Task { await library.trash(ids: request.ids) }
+                      Task { await library.trash(ids: request.ids); await model.displayedWorkLeft(next: library.lineageDisplayGraph?.nodes.compactMap(\.work) ?? []) }
                   }, secondaryButton: .cancel(Text(model.display.localized("キャンセル"))))
         }
     }

@@ -62,7 +62,7 @@ struct LibraryView: View {
         .onAppear { applyGroupedPageSize() }
         .onChange(of: library.isGrouped) { _, _ in applyGroupedPageSize() }
         .inkuOnEscape { onClose?() }
-        .libraryDeletionAlert($deletion, model: model, writingDisabled: writingDisabled)
+        .libraryDeletionAlert($deletion, model: model, writingDisabled: writingDisabled, after: { _ in await model.displayedWorkLeft(next: library.works) })
     }
 
     /// The heading, the tools, the status and the listing; beside them the preview on the Mac and the iPad.

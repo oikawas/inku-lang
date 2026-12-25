@@ -61,7 +61,8 @@ struct DdlAuthoringEditorSheet: View {
                                     let previousIssues = model.completionIssues
                                     let previousExecution = model.completionNoticeExecutionID
                                     let saved = await session.commit(to: model)
-                                    if model.shouldReturnToCreation(afterSaving: saved, previousReview: previous, previousIssues: previousIssues, previousNoticeExecutionID: previousExecution) {
+                                    if model.shouldReturnToCreation(afterSaving: saved, previousReview: previous, previousIssues: previousIssues, previousNoticeExecutionID: previousExecution),
+                                       saved || model.creationHolds(source) {
                                         if !saved { onPendingReview() }
                                         dismiss()
                                     }
@@ -93,6 +94,8 @@ struct NewDdlAuthoringSheet: View {
     var onPendingReview: () -> Void
     @Environment(DDLImportController.self) private var importer
     @Environment(\.dismiss) private var dismiss
+    /// The window was opened on the instructions that belong to no work: they are drawn from their box.
+    private let opensBox: Bool
     @State private var placement = PlacementDraft()
     @State private var draft = ""
     @State private var importedDocument: DDLPackageImport?
@@ -103,11 +106,12 @@ struct NewDdlAuthoringSheet: View {
     @State private var insertion: InkuEditorInsertion?
     @State private var rangeBlocked = false
 
-    init(model: AppModel, initialImport: DDLPackageImport? = nil, onPendingReview: @escaping () -> Void = {}) {
+    init(model: AppModel, initialImport: DDLPackageImport? = nil, box: InstructionsBox? = nil, onPendingReview: @escaping () -> Void = {}) {
         self.model = model
         self.onPendingReview = onPendingReview
-        _draft = State(initialValue: initialImport?.source ?? "")
-        _importedDocument = State(initialValue: initialImport)
+        opensBox = box != nil
+        _draft = State(initialValue: box?.text ?? initialImport?.source ?? "")
+        _importedDocument = State(initialValue: box?.imported ?? initialImport)
     }
 
     var body: some View {
@@ -147,8 +151,10 @@ struct NewDdlAuthoringSheet: View {
                                     let previous = model.patchReview
                                     let previousIssues = model.completionIssues
                                     let previousExecution = model.completionNoticeExecutionID
-                                    let saved = await model.drawNewDDL(draft, imported: importedDocument, placementDraft: placement.record)
-                                    if model.shouldReturnToCreation(afterSaving: saved, previousReview: previous, previousIssues: previousIssues, previousNoticeExecutionID: previousExecution) {
+                                    let saved = await model.drawNewDDL(draft, imported: importedDocument, placementDraft: placement.record,
+                                                                       writing: opensBox ? .instructions : .newInstructions)
+                                    if model.shouldReturnToCreation(afterSaving: saved, previousReview: previous, previousIssues: previousIssues, previousNoticeExecutionID: previousExecution),
+                                       saved || model.creationHolds(draft) {
                                         if !saved { onPendingReview() }
                                         dismiss()
                                     }

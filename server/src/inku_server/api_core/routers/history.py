@@ -1446,7 +1446,7 @@ def api_history_grab_save(
         **{key: item.get(key) for key in (
             "ddl_source_origin", "source_text", "interpret_fallback", "compose_fallback", "catalog_mode",
             "stage1_model", "stage2_model", "tokens_in", "tokens_out", "sketch_text", "sketch_grain", "sketch_state",
-            "display_label", "batch_line_number", "batch_run_id",
+            "display_label",
         )},
         render_metadata={
             **{key: value for key, value in replayed.items() if key not in {"score", "svg", "catalog_id"}},

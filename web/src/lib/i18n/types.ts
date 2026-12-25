@@ -669,7 +669,8 @@ export interface LangPack {
 	grabTabMark: string;
 	grabHint: string;
 	grabChooseFromList: string;
-	grabNotice: (kind: 'nothingHere' | 'nothingToMove' | 'fitted' | 'unrecorded' | 'cannotPlace' | 'alreadyThere' | 'full' | 'busy' | 'failed' | 'wentWrong' | 'keptInTrash' | 'gone') => string;
+	grabNotice: (kind: 'nothingHere' | 'nothingToMove' | 'fitted' | 'tooOld' | 'unrecorded' | 'cannotPlace' | 'alreadyThere' | 'full' | 'busy' | 'failed' | 'wentWrong' | 'keptInTrash' | 'gone') => string;
+	/** `name` is empty for a thing without a title: its sentence of instructions is not read out. */
 	grabMoved: (name: string) => string;
 	grabMovedTo: (name: string, place: string) => string;
 	grabBlockedUnsaved: string;

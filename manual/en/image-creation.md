@@ -496,7 +496,7 @@ One work takes up to 32 moves. Moving the same thing again and again counts as o
 Things cannot be moved in these works:
 
 - A work not saved yet, a work in the trash, and someone else's work. Nothing can be moved while a drawing is in progress either.
-- A work fitted onto a different canvas, and an old work without the conditions it was drawn with. The band says why when you start.
+- A work fitted onto a different canvas, one drawn in an older form, and one without the conditions it was drawn with. The band says why when you start.
 
 In other works too, backgrounds, things that spread over the whole paper, and things whose instructions give no position in numbers cannot be moved.
 

@@ -30,6 +30,6 @@ In your own saved work you can drag the things in the picture. The original does
 
 While you move things, the caption and the buttons that cannot be used are hidden. They return when you keep the result or cancel.
 
-Things cannot be moved in a work fitted onto a different canvas, or in an old work without the conditions it was drawn with. A work you keep can be refined by changing its color catalog, color arrangement, ground, touches, placement or instructions, and its things can be moved again. Refinements that draw again from the description are not available, because the moves would be lost.
+Things cannot be moved in a work fitted onto a different canvas, one drawn in an older form, or one without the conditions it was drawn with. A work you keep can be refined by changing its color catalog, color arrangement, ground, touches, placement or instructions, and its things can be moved again. Refinements that draw again from the description are not available, because the moves would be lost.
 
 Other ways to refine are in the manual's [Refine](https://github.com/oikawas/inku-lang/blob/main/manual/en/image-creation.md#8-refine) and in [Refinement, in detail](https://github.com/oikawas/inku-lang/blob/main/docs/guide/revision.md).

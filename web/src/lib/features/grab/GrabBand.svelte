@@ -4,6 +4,7 @@
 	import { getLang, t } from '$lib/i18n/index.svelte';
 	import { placeName } from '../composition-record/composition-names';
 	import GrabList from './GrabList.svelte';
+	import { cut } from '$lib/features/history/hand-moves';
 	import { unitName } from './moves';
 	import type { GrabSession } from './session.svelte';
 	import { grabNoticeText } from './words';
@@ -41,7 +42,7 @@
 		if (saving) return t().grabKeeping;
 		if (session.slow) return t().grabDrawing;
 		if (session.result) {
-			const { unit, place } = session.result, name = unitName(unit);
+			const { unit, place } = session.result, name = cut(unit.title ?? '');
 			return place ? t().grabMovedTo(name, placeName(place, getLang() === 'ja')) : t().grabMoved(name);
 		}
 		return '';

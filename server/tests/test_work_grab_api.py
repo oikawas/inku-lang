@@ -335,6 +335,11 @@ def test_one_key_saves_one_work_and_a_failed_save_leaves_nothing(world, monkeypa
     lines = _thing(world.grab(work).json(), ROCK)["alone"]["lines"]
     right, down = {"lines": lines, "dx": 0.1, "dy": 0}, {"lines": lines, "dx": 0, "dy": 0.1}
 
+    # The work came from a batch; what is made from it does not stand in the run's place.
+    with db.SessionLocal.begin() as session:
+        row = session.get(HistoryRow, work["id"])
+        row.batch_run_id, row.batch_line_number = "run-1", 8
+
     before = _stored(world)
     with monkeypatch.context() as patch:
         # The link is the last row written.
@@ -345,6 +350,7 @@ def test_one_key_saves_one_work_and_a_failed_save_leaves_nothing(world, monkeypa
 
     first = world.save(work, [right], key="grab-once")
     assert first.status_code == 200, first.text
+    assert first.json().get("batch_run_id") is None and first.json().get("batch_line_number") is None
     saved = _stored(world)
     assert saved == [count + 1 for count in before]
     assert world.save(work, [right], key="grab-once").json() == first.json()

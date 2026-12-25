@@ -61,7 +61,7 @@ const SLOW = 300;
 /** Long enough for the longest refusal to be read out. */
 const NOTICE_SHOWN = 7000;
 /** What is true of the whole picture, not of the last step. */
-const LASTING = new Set<GrabNotice['kind']>(['nothingToMove', 'fitted', 'unrecorded', 'full']);
+const LASTING = new Set<GrabNotice['kind']>(['nothingToMove', 'fitted', 'tooOld', 'unrecorded', 'full']);
 /** As many moves as one work takes (the Server's limit). */
 export const MOST_MOVES = 32;
 

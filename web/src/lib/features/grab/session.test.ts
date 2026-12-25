@@ -312,7 +312,7 @@ test('answers that come after the work has changed do nothing, and their picture
 });
 
 test('a work nothing can be moved in says so in the band', async () => {
-	for (const [reason, kind] of [['fitted', 'fitted'], ['old_score', 'unrecorded'], ['something_new', 'unrecorded']] as const) {
+	for (const [reason, kind] of [['fitted', 'fitted'], ['old_score', 'tooOld'], ['something_new', 'unrecorded']] as const) {
 		const it = open();
 		void it.session.begin('work');
 		await settled();

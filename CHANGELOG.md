@@ -8,6 +8,11 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Small fixes to moving things in the picture on the Web:
+  - Moving a thing without a title says only “Moved.”, not its whole sentence of instructions.
+  - A work drawn in an older form now says so when its things cannot be moved.
+  - A work kept after moving things in a batch work carried that batch's number. It no longer does.
+
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.

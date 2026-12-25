@@ -12,9 +12,10 @@ const refused = (reason: string) => ({ code: 'grab_refused', reason, move: null,
 test('every refusal is said in the page\'s words, whatever the Server wrote', () => {
 	assert.equal(said(422, refused('fitted')), '別の紙にはめ込んだ作品では、物を動かせません。');
 	assert.equal(said(422, refused('unchanged')), 'もうそこにあります。');
+	assert.equal(said(422, refused('old_score')), '古い形で描いた作品なので、物を動かせません。');
 	for (const reason of ['no_numeric_place', 'undrawable', 'unknown_place']) assert.equal(said(422, refused(reason)), 'そこには置けません。', reason);
 	const unrecorded = 'この作品では、物を動かせません。';
-	for (const reason of ['trashed', 'no_ddl', 'no_seed', 'old_score', 'binding_unavailable', 'invalid_request', 'invalid_layers', 'not known yet']) assert.equal(said(422, refused(reason)), unrecorded, reason);
+	for (const reason of ['trashed', 'no_ddl', 'no_seed', 'binding_unavailable', 'invalid_request', 'invalid_layers', 'not known yet']) assert.equal(said(422, refused(reason)), unrecorded, reason);
 	for (const code of ['unknown_color_catalog', 'unknown_canvas_format', 'linked_history_context_unavailable']) assert.equal(said(422, { code, message: 'INTERNAL WORDS' }), unrecorded, code);
 	assert.equal(said(404, 'history item not found'), unrecorded);
 	assert.equal(said(422, [{ type: 'too_long', loc: ['body', 'moves'], msg: 'INTERNAL WORDS' }]), unrecorded);
@@ -47,4 +48,9 @@ test('the words the phones have too are theirs, letter for letter', () => {
 			assert.ok(phone.includes(`"${words}"`), words);
 		}
 	}
+});
+
+test('a thing without a title is not named by its sentence of instructions', () => {
+	assert.deepEqual([ja.grabMoved('月'), ja.grabMoved(''), ja.grabMovedTo('', '中心')], ['「月」を動かしました。', '動かしました。', '中心へ動かしました。']);
+	assert.deepEqual([en.grabMoved('moon'), en.grabMoved(''), en.grabMovedTo('', 'Center')], ['Moved moon.', 'Moved.', 'Moved to Center.']);
 });

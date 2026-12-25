@@ -211,7 +211,7 @@ struct LibraryView: View {
                 filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
                              isOn: $library.starredOnly,
                              tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
-                filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
+                filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnFlag,
                              isOn: $library.revisionOnly,
                              tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
                 LibraryModelFilterMenu(library: library, display: display, displayName: naming.displayName)
@@ -252,7 +252,7 @@ struct LibraryView: View {
                 .disabled(library.selectedIDs.isEmpty || writingDisabled)
                 .inkuTooltip(display.tooltip("選択した作品をごみ箱から戻します", serverKey: "tooltipHistoryRestoreSelected"), placement: .bottom)
             Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted()) } label: {
-                InkuIconLabel(icon: .btnDeleteAll, title: display.webCopy("historyPermanentDelete", fallback: "完全削除"))
+                InkuIconLabel(icon: .btnDeletePermanent, title: display.webCopy("historyPermanentDelete", fallback: "完全削除"))
             }
                 .buttonStyle(LibraryGhostButtonStyle(danger: true))
                 .disabled(library.selectedIDs.isEmpty || writingDisabled)
@@ -553,7 +553,7 @@ struct LibraryView: View {
                 HStack(spacing: 4) {
                     LibraryWorkMarks(model: model, work: row.work, spacing: 4, showStar: false).disabled(writingDisabled)
                     if !library.isTrash {
-                        Button { deletion = LibraryDeletion(ids: [row.work.id], movesToTrash: true) } label: { Image(systemName: "trash") }
+                        Button { deletion = LibraryDeletion(ids: [row.work.id], movesToTrash: true) } label: { InkuIcon(name: .btnDeleteAll) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(display.localized("ごみ箱に移動"))
                             .disabled(library.mutating || writingDisabled)
@@ -1313,15 +1313,15 @@ struct LibraryWorkMenu: View {
             .disabled(library.mutating || model.isBrowsingLocked)
         Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.toggleStar(work) } }
             .disabled(library.mutating || writingDisabled)
-        Button(display.localized("推敲の印"), systemImage: library.annotation(for: work.id).forRevision ? "pencil.circle.fill" : "pencil.circle") { Task { await library.toggleRevision(work) } }
+        Button(display.localized("推敲の印"), inkuIcon: library.annotation(for: work.id).forRevision ? .btnFlagFilled : .btnFlag) { Task { await library.toggleRevision(work) } }
             .disabled(library.mutating || writingDisabled)
-        Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "doc.on.doc") { library.copyHash(work.id) }
+        Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "number") { library.copyHash(work.id) }
         Divider()
         if work.trashed {
             // HistoryManager.svelte:1069-1070,1215-1226: the per-work buttons' titles, on the menu items that replace them.
             Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("ごみ箱から元に戻します", serverKey: "historyRestoreTitle"))
-            Button(display.localized("完全に削除"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }.disabled(library.mutating || writingDisabled)
+            Button(display.localized("完全に削除"), inkuIcon: .btnDeletePermanent, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("完全に削除します。元に戻せません", serverKey: "historyPermanentDeleteTitle"))
         } else {
             Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll) {

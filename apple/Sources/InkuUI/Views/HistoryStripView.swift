@@ -145,7 +145,7 @@ import SwiftUI
             filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
                          isOn: Binding(get: { library.starredOnly }, set: { library.starredOnly = $0 }),
                          tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
-            filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
+            filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnFlag,
                          isOn: Binding(get: { library.revisionOnly }, set: { library.revisionOnly = $0 }),
                          tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
             LibraryModelFilterMenu(library: library, display: display, displayName: modelNaming.displayName)

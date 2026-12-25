@@ -103,7 +103,7 @@ struct CreationCanvasControls: View {
             if let work, saved {
                 LibraryAnnotationMarkButton(model: model, work: work, mark: .revision).disabled(disabled)
             } else {
-                Button {} label: { Image(systemName: "pencil.circle") }
+                Button {} label: { InkuIcon(name: .btnFlag) }
                     .accessibilityLabel(model.display.localized("推敲の印"))
                     .disabled(true)
             }

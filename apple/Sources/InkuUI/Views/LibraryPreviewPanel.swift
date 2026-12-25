@@ -63,7 +63,7 @@ struct LibraryPreviewPanel: View {
                         HStack(spacing: 8) {
                             Text(String(work.id.prefix(8))).textSelection(.enabled)
                                 .inkuTooltip(display.tooltipValue(work.id))
-                            Button { model.library.copyHash(work.id) } label: { Image(systemName: "doc.on.doc").frame(width: 22, height: 22) }
+                            Button { model.library.copyHash(work.id) } label: { Text("#").inkuFont(12, design: .monospaced).frame(width: 22, height: 22).contentShape(Rectangle()) }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(display.webCopy("historyIdCopyTitle", "作品 UUID をコピー"))
                                 .inkuTooltip(model.library.copiedHash == work.id ? display.webCopy("promptCopied", "コピーしました")

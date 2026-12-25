@@ -243,10 +243,9 @@ struct LibraryAnnotationMarkButton: View {
         case .revision: return "推敲の印"
         }
     }
-    private var symbol: String {
-        guard let marked else { return "questionmark.circle" }
+    private var symbol: InkuIconName {
         switch mark {
-        case .revision: return marked ? "pencil.circle.fill" : "pencil.circle"
+        case .revision: return marked == true ? .btnFlagFilled : .btnFlag
         }
     }
     private var accessibilityState: String {
@@ -274,8 +273,10 @@ struct LibraryAnnotationMarkButton: View {
         } label: {
             if loading {
                 ProgressView().controlSize(.small).frame(width: 16, height: 16)
+            } else if marked == nil {
+                Image(systemName: "questionmark.circle").foregroundStyle(Color.secondary)
             } else {
-                Image(systemName: symbol)
+                InkuIcon(name: symbol)
                     .foregroundStyle(marked == true ? Color.accentColor : Color.secondary)
             }
         }

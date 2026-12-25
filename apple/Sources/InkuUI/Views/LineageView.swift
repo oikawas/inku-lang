@@ -632,7 +632,7 @@ private struct LineageNodeCard: View, Equatable {
                         .accessibilityLabel(display.localized(work.starred ? "スターを外す" : "スターを付ける"))
                         .disabled(state.writingDisabled || state.mutating)
                     Button { Task { await library.toggleRevision(work) } } label: {
-                        Image(systemName: "flag.fill").inkuFont(12).frame(width: 24, height: 24)
+                        InkuIcon(name: state.forRevision ? .btnFlagFilled : .btnFlag).frame(width: 24, height: 24)
                             .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
                             .inkuPhoneTarget()
                     }
@@ -784,7 +784,7 @@ private struct LineageNodeMenu: View {
             }.disabled(state.mutating || state.browsingLocked || work.trashed)
             Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.toggleStar(work) } }
                 .disabled(state.mutating || state.writingDisabled)
-            Button(display.localized("推敲の印"), systemImage: state.forRevision ? "pencil.circle.fill" : "pencil.circle") { Task { await library.toggleRevision(work) } }
+            Button(display.localized("推敲の印"), inkuIcon: state.forRevision ? .btnFlagFilled : .btnFlag) { Task { await library.toggleRevision(work) } }
                 .disabled(state.mutating || state.writingDisabled)
             if let hash = work.renderHash { Button(display.localized("描画ハッシュ全体をコピー"), systemImage: "doc.on.doc") { library.copyHash(hash) } }
             Divider()

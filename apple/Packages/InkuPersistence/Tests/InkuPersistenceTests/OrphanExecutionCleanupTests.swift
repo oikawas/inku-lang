@@ -121,7 +121,8 @@ struct OrphanExecutionCleanupTests {
             let file = folder.appendingPathComponent("db.sqlite"), db = try InkuDatabase(url: file), snapshot = Data("{}".utf8)
             _ = try await db.compareAndSwapExecution(id: "e", expectedRevision: nil, snapshot: snapshot)
             func save(_ id: String, _ sequence: Int, from revision: Int64) async throws -> EffectCommitResult {
-                let (saved, node) = work(id)
+                var (saved, node) = work(id)
+                saved.sourceText = "words"; saved.ddl = "place words"
                 return try await db.commitEffect(id: "e", expectedRevision: revision, effectID: "save-render:\(sequence)", snapshot: snapshot,
                     acknowledgement: Data(#"{"performance":{"description":"words of \#(id)"},"work_id":"\#(id)"}"#.utf8), work: saved, node: node)
             }
@@ -137,7 +138,9 @@ struct OrphanExecutionCleanupTests {
             }
             _ = try await db.permanentlyDelete(ids: [order[0]], requireTrashed: false)
             let sequence = order[0].dropFirst(2), left = order[1].dropFirst(2)
-            #expect(try await db.acknowledgement(executionID: "e", effectID: "save-render:\(sequence)") == Data("{}".utf8))
+            // Only a digest of the deleted work's text stays.
+            let emptied = try JSONDecoder().decode([String: String].self, from: #require(try await db.acknowledgement(executionID: "e", effectID: "save-render:\(sequence)")))
+            #expect(emptied.keys.sorted() == ["text_sha256"] && emptied["text_sha256"]?.utf8.count == 64)
             #expect(try await db.acknowledgement(executionID: "e", effectID: "save-render:\(left)")?.contains(Data("words".utf8)) == true)
             #expect(try await raw.read { try String.fetchAll($0, sql: "SELECT sha256 FROM saved_context_bodies") } == ["body-\(left)"])
             // The same save again is answered, and brings no work back.

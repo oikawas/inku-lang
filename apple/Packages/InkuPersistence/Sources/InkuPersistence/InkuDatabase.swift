@@ -888,7 +888,7 @@ public actor InkuDatabase {
                 WHERE id IN (SELECT value FROM json_each(?)) AND lineage_node_id IS NOT NULL AND (trashed OR NOT ?)
                 """, arguments: [String(decoding: JSONEncoder().encode(ids), as: UTF8.self), requireTrashed]), in: db)
             for id in Set(ids) {
-                guard let row = try Row.fetchOne(db, sql: "SELECT trashed, lineage_node_id FROM history WHERE id = ?", arguments: [id]),
+                guard let row = try Row.fetchOne(db, sql: "SELECT trashed, lineage_node_id, input, source_text, ddl FROM history WHERE id = ?", arguments: [id]),
                       !requireTrashed || row["trashed"] as Bool else { continue }
                 if let nodeID: String = row["lineage_node_id"] {
                     try db.execute(sql: """
@@ -902,9 +902,11 @@ public actor InkuDatabase {
                 if let location = Self.saveLocation(workID: id) {
                     executions.insert(location.executionID)
                     // While the run stays for another work, the row stays: its revision is how far the run was
-                    // saved, and its digests answer the same save again. The work's record goes.
+                    // saved, and its digests answer the same save again. The work's record goes, but for a digest of
+                    // its text, which tells later whether the run holds text no work had.
                     try db.execute(sql: "UPDATE effect_acknowledgements SET acknowledgement = ? WHERE execution_id = ? AND effect_id = ?",
-                                   arguments: [Self.emptiedAcknowledgement, location.executionID, location.effectID])
+                                   arguments: [Self.emptiedAcknowledgement(executionID: location.executionID, description: row["source_text"] ?? row["input"], ddl: row["ddl"]),
+                                               location.executionID, location.effectID])
                     try db.execute(sql: "DELETE FROM saved_context_body_refs WHERE execution_id = ? AND effect_id = ?",
                                    arguments: [location.executionID, location.effectID])
                 }
@@ -918,7 +920,8 @@ public actor InkuDatabase {
                 // hold nothing but the saved picture. Else every save of the run counts, also one whose work was
                 // deleted before; a run written on past its last save stays.
                 let lastSaved = try Int64.fetchOne(db, sql: "SELECT MAX(revision) FROM effect_acknowledgements WHERE execution_id = ? AND effect_id GLOB 'save-render:*'", arguments: [executionID])
-                guard lastSaved == (row["revision"] as Int64) || Self.holdsOnlyASavedPicture(row["snapshot"]) else { continue }
+                guard try lastSaved == (row["revision"] as Int64) || Self.holdsOnlyASavedPicture(row["snapshot"])
+                        || Self.cancelledHoldingOnlySavedText(executionID, row["snapshot"], in: db) else { continue }
                 try db.execute(sql: "DELETE FROM effect_acknowledgements WHERE execution_id = ?", arguments: [executionID])
                 try db.execute(sql: "DELETE FROM execution_snapshots WHERE id = ?", arguments: [executionID])
             }
@@ -1309,6 +1312,26 @@ public actor InkuDatabase {
         return pipeline.phase.tag != "awaiting_visible_ddl_commit"
     }
 
+    /// Whether a cancelled run, which can never go on, holds the description and DDL of a work it saved. All its works are
+    /// deleted by now and left a digest each, so the order of the deletions does not matter. Text the author sent for a
+    /// commit that was never answered is no part of the document any more; the events still hold it.
+    private static func cancelledHoldingOnlySavedText(_ executionID: String, _ snapshot: Data, in db: Database) throws -> Bool {
+        struct Run: Decodable { let snapshot: Data?, description: String?, events: Data? }
+        struct Document: Decodable { let source: String }
+        struct Pipeline: Decodable { struct Phase: Decodable { let tag: String }; let phase: Phase, document: Document? }
+        struct Event: Decodable { struct Payload: Decodable { let document: Document? }; let tag: String, payload: Payload? }
+        let decoder = JSONDecoder()
+        guard let run = try? decoder.decode(Run.self, from: snapshot), let description = run.description,
+              let bytes = run.snapshot, let pipeline = try? decoder.decode(Pipeline.self, from: bytes),
+              pipeline.phase.tag == "cancelled", let ddl = pipeline.document?.source,
+              let events = run.events.flatMap({ try? decoder.decode([Event].self, from: $0) }) else { return false }
+        if let sent = events.last(where: { $0.tag == "visible_ddl_ready" }), sent.payload?.document?.source != ddl { return false }
+        return try Bool.fetchOne(db, sql: """
+            SELECT EXISTS(SELECT 1 FROM effect_acknowledgements
+            WHERE execution_id = ? AND effect_id GLOB 'save-render:*' AND acknowledgement = ?)
+            """, arguments: [executionID, emptiedAcknowledgement(executionID: executionID, description: description, ddl: ddl)]) == true
+    }
+
     /// nil expects absence and creates revision 0. Existing revisions advance by one.
     public func compareAndSwapExecution(
         id: String, expectedRevision: Int64?, snapshot: Data, consumingMigrationOf parent: String? = nil
@@ -1353,7 +1376,7 @@ public actor InkuDatabase {
                 let priorACK: Data = prior["acknowledgement"]
                 let priorSavePayloadDigest: Data = prior["save_payload_sha256"]
                 let priorRevision: Int64 = prior["revision"]
-                guard priorSnapshotDigest == Data(SHA256.hash(data: snapshot)), priorACK == storedACK || priorACK == Self.emptiedAcknowledgement,
+                guard priorSnapshotDigest == Data(SHA256.hash(data: snapshot)), priorACK == storedACK || priorACK == work.map({ Self.emptiedAcknowledgement(executionID: id, description: $0.sourceText ?? $0.input, ddl: $0.ddl) }),
                       priorSavePayloadDigest == Data(SHA256.hash(data: savePayload)),
                       expectedRevision >= 0, expectedRevision < Int64.max,
                       priorRevision == expectedRevision + 1 else {
@@ -1384,8 +1407,16 @@ public actor InkuDatabase {
         return result
     }
 
-    /// What stays of a deleted work's save acknowledgement; it names no work, so nothing reads a record from it.
-    private static let emptiedAcknowledgement = Data("{}".utf8)
+    /// What stays of a deleted work's save acknowledgement: a digest of its text, from which the text cannot be read.
+    /// It names no work, so nothing reads a record from it.
+    private static func emptiedAcknowledgement(executionID: String, description: String, ddl: String?) -> Data {
+        guard let ddl else { return Data("{}".utf8) }
+        var hash = SHA256()
+        for part in [executionID, description, ddl] {
+            hash.update(data: Data("\(part.utf8.count):".utf8)); hash.update(data: Data(part.utf8))
+        }
+        return Data((#"{"text_sha256":""# + hash.finalize().map { String(format: "%02x", $0) }.joined() + #""}"#).utf8)
+    }
 
     private struct EffectSave: Codable {
         let work: SavedWork?

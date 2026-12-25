@@ -58,6 +58,8 @@ fn an_ellipse_becomes_the_same_path() {
             ellipse: 1,
             seed: 0,
             mask: 0,
+            merged: 0,
+            clipped: 0,
         }
     );
     let path = display.svg.find("<path ").expect("a path");
@@ -77,6 +79,8 @@ fn a_large_seed_becomes_the_integer_blink_reads() {
             ellipse: 0,
             seed: 1,
             mask: 0,
+            merged: 0,
+            clipped: 0,
         }
     );
     assert!(display.svg.contains(" seed=\"253038816\""));

@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Works with hundreds of small filled shapes appear sooner on Android and the Mac. The mask that gives a fill its texture now covers the area around each shape instead of nine canvases. Saved works and exported PNGs do not change.
+- Works with hundreds of small filled shapes appear sooner on Android and the Mac. The mask that gives a fill its texture now covers the area around each shape instead of nine canvases. Works of many thin strokes in one touch, and works with ink spreads, also appear sooner. Saved works and exported PNGs do not change.
 
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.

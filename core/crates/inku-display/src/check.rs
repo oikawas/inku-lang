@@ -141,7 +141,7 @@ const ATTRIBUTES: &[&str] = &[
 ];
 
 /// Shapes whose paint decides what an alpha mask keeps.
-const SHAPES: &[&str] = &[
+pub(crate) const SHAPES: &[&str] = &[
     "path", "circle", "ellipse", "rect", "line", "polygon", "polyline",
 ];
 

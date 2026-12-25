@@ -11,15 +11,16 @@
 //!    than the correctly rounded one Skia parses, and the noise changes. It shows
 //!    between 2^24 and 2^31; above that both readings drew the same noise.
 //!
-//! One more changes only how long the drawing takes: a mask far larger than what it
-//! masks ends around that instead (`mask_region`).
+//! Two more change only how long the drawing takes: a mask far larger than what it
+//! masks ends around that instead (`mask_region`), and filters compute less
+//! (`filter_region`).
 
 use std::ops::Range;
 
 use roxmltree::{Document, Node};
 
 use crate::check::Unsupported;
-use crate::mask_region;
+use crate::{bounds, filter_region, mask_region};
 
 const XLINK_NAMESPACE: &str = "http://www.w3.org/1999/xlink";
 
@@ -31,6 +32,10 @@ pub struct Rewrites {
     pub seed: usize,
     /// Masks given a smaller region.
     pub mask: usize,
+    /// Strokes filtered together with their neighbours.
+    pub merged: usize,
+    /// Filters drawn inside a clip.
+    pub clipped: usize,
 }
 
 struct Edit {
@@ -44,14 +49,20 @@ pub(crate) fn rewrite(
     source: &str,
     canvas: f64,
 ) -> Result<(String, Rewrites), Unsupported> {
-    let mut edits: Vec<Edit> = mask_region::tightened(document, canvas)
-        .into_iter()
-        .map(|(range, text)| Edit { range, text })
-        .collect();
+    let ids = bounds::ids(document);
+    let masks = mask_region::tightened(document, &ids, canvas);
+    let filters = filter_region::lessened(document, &ids, source, canvas);
     let mut rewrites = Rewrites {
-        mask: edits.len() / 4,
+        mask: masks.len() / 4,
+        merged: filters.merged,
+        clipped: filters.clipped,
         ..Rewrites::default()
     };
+    let mut edits: Vec<Edit> = masks
+        .into_iter()
+        .chain(filters.edits)
+        .map(|(range, text)| Edit { range, text })
+        .collect();
     for node in document.descendants().filter(Node::is_element) {
         match node.tag_name().name() {
             "pattern" | "use" => {

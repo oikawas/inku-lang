@@ -16,9 +16,12 @@ use std::fmt;
 
 use roxmltree::{Document, ParsingOptions};
 
+mod bounds;
 mod check;
 #[cfg(any(feature = "skia", test))]
 mod composite;
+mod filter_reach;
+mod filter_region;
 pub mod geometry;
 mod mask_region;
 mod rewrite;

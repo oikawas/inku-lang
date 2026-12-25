@@ -620,10 +620,7 @@ struct CreationDisplayedProcess: View {
         if phone {
             WrappingHStack(spacing: 8) { ddlHeaderTitle; ddlHeaderButtons }
         } else {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) { ddlHeaderTitle.fixedSize(); Spacer(minLength: 4); ddlHeaderButtons.fixedSize() }
-                VStack(alignment: .leading, spacing: 6) { ddlHeaderTitle; HStack { ddlHeaderButtons } }.frame(maxWidth: .infinity, alignment: .leading)
-            }
+            InstructionsHeadingRow { ddlHeaderTitle } buttons: { ddlHeaderButtons }
         }
     }
 

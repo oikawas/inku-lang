@@ -617,9 +617,9 @@ struct CreationView: View {
     }
 
     private var newDDLHeading: some View {
-        HStack {
+        InstructionsHeadingRow(alignment: .center) {
             InkuIconLabel(icon: .labelDdl, title: display.localized("指示書")).inkuFont(12, weight: .semibold)
-            Spacer()
+        } buttons: {
             Button { newDDL = NewDDLWindow() } label: { InkuIconLabel(icon: .btnDdlNew, title: display.webCopy("ddlNewButton", "指示書を新規作成")) }
                 .buttonStyle(InkuGhostButtonStyle()).disabled(controlsDisabled)
                 .inkuTooltip(display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))

@@ -60,8 +60,6 @@
 "Y軸" = "Pixel height";
 "Y軸の高さ" = "Pixel height";
 "Y軸（64〜12000px）" = "Pixel height (64–12000 px)";
-"スターを付ける" = "Star";
-"スターを外す" = "Remove star";
 "この候補を保存" = "Save this candidate";
 "この接続のAPIキーを削除します" = "Remove this connection's API key";
 "この節点を中心に表示" = "Focus on this node";

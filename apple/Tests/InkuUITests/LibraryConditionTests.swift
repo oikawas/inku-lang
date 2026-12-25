@@ -19,6 +19,25 @@ final class LibraryConditionTests: XCTestCase {
         return app
     }
 
+    func testArrowsOpenTheFirstWorkWhenTheShownOneIsNotInTheList() async throws {
+        let app = try await makeApp(works: 3)
+        let history = HistoryModel()
+        await history.connect(app: app)
+        XCTAssertNil(history.selectedIndex)
+        XCTAssertTrue(history.canMoveNewer)
+        XCTAssertTrue(history.canMoveOlder)
+        for delta in [-1, 1] {
+            let opened = await history.navigate(app: app, fromWorkID: "elsewhere", delta: delta, selectWork: false)
+            XCTAssertEqual(opened?.id, "work-2", "The newest, whichever arrow")
+        }
+        let older = await history.navigate(app: app, fromWorkID: "work-2", delta: 1, selectWork: false)
+        XCTAssertEqual(older?.id, "work-1")
+        let empty = HistoryModel()
+        await empty.connect(app: try await makeApp())
+        XCTAssertFalse(empty.canMoveNewer)
+        XCTAssertFalse(empty.canMoveOlder)
+    }
+
     func testPreviewClosesWhenItsWorkGoesToTheTrash() async {
         let listed = SavedWork(id: "fixture", at: 1, input: "test", score: "{}", svg: "")
         var moved = listed; moved.trashed = true

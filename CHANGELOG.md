@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed in “Move a thing” on the Web: after a thing chosen in the list was moved over the picture and another thing was moved next, the frame of the first one appeared where it had been before. It now appears where the thing is, and only while the list is open.
+
 - On Android, iPhone, iPad and Mac, permanently deleting an original work no longer changes whether the works that remain can be drawn again from their descriptions. A work defined by its instructions or its picture is locked against that. Until now, mainly works imported from a Server work pack could lose the lock or gain it. One exception on iPhone, iPad and Mac: an older work without the conditions it was drawn with, and a work made from it by changing colors, touches and the like, are treated as locked, because the app cannot tell. Deleting a work above one of them settles it to the Server's answer, which can unlock it. Also, Android now locks a work whose things were moved by hand even when the conditions it was drawn with are not saved, as on the Web.
 
 - On Android, deleting a work permanently now erases its description, its instructions and the records of drawing it at once, even when works refined from it remain. Until now they stayed in the phone's database as long as those works did. What earlier deletions left behind is erased the next time the app opens. While a work that uses the same instructions remains, such as one with only its colors changed, they stay as that work's. The works that remain do not change.

@@ -694,3 +694,48 @@ test('the glow does not stay behind where the pointer was', async () => {
 	it.session.hover({ x: 0.6, y: 0.4 }, 0.02);
 	assert.equal(it.session.pointed, null, 'gone before the next answer');
 });
+
+/** Chooses the first thing in the list and moves it over the picture. */
+async function chosenAndMoved() {
+	const units = [MOON, BOAT, SEA], it = open({ units });
+	await it.enter();
+	it.session.showList(true, MOON);
+	const moved: GrabPiece = { ...piece([1]), box: [0.482, 0.282, 0.682, 0.482] };
+	await it.press(1);
+	units[0] = { ...MOON, alone: moved, together: moved };
+	await it.reply({ units: [MOON, BOAT, SEA] });
+	it.session.drag({ dx: 0.2, dy: 0 });
+	assert.deepEqual(it.session.frame, { box: MOON.alone!.box, way: { dx: 0.2, dy: 0 }, rest: false });
+	it.session.lift();
+	await settled();
+	await it.reply();
+	return { ...it, units, moved };
+}
+
+test('the thing chosen in the list is framed where it is now, also once another has been moved', async () => {
+	const it = await chosenAndMoved();
+	assert.equal(it.session.frame, null, 'it was put down, and nothing lies over it');
+	await it.press(2, { x: 0.9, y: 0.9 });
+	assert.deepEqual(it.session.frame, { box: BOAT.together!.box, way: { dx: 0, dy: 0 }, rest: false }, 'the one in hand');
+	await it.reply();
+	it.session.drag({ dx: 0, dy: 0.1 });
+	it.session.lift();
+	await settled();
+	await it.reply();
+	assert.equal(it.session.chosen?.id, 1);
+	assert.deepEqual(it.session.frame, { box: it.moved.box, way: { dx: 0, dy: 0 }, rest: false });
+	// A thing no longer there, or not to be held any more, has no frame of its own.
+	for (const units of [[BOAT, SEA], [{ ...MOON, alone: null, together: null }, BOAT, SEA]]) {
+		it.session.units = units;
+		assert.deepEqual(it.session.frame, { box: BOAT.together!.box, way: { dx: 0, dy: 0.1 }, rest: true });
+	}
+});
+
+test('with the list closed, the thing chosen in it is not framed; opened again, it is', async () => {
+	const it = await chosenAndMoved();
+	await it.move(2, 0, 0.1, { x: 0.9, y: 0.9 });
+	it.session.showList(false);
+	assert.deepEqual(it.session.frame, { box: BOAT.together!.box, way: { dx: 0, dy: 0.1 }, rest: true }, 'the thing moved last, which the band\'s two choices act on');
+	it.session.showList(true);
+	assert.deepEqual(it.session.frame, { box: it.moved.box, way: { dx: 0, dy: 0 }, rest: false });
+});

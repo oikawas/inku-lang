@@ -3,7 +3,7 @@
 	// picture, and the frame of the thing pointed at or held.
 	import type { CanvasViewport } from '../canvas/viewport-state.svelte';
 	import { isTextOrControl } from './keys';
-	import { pieceOf, STILL, type GrabUnit, type GrabWay } from './moves';
+	import type { GrabWay } from './moves';
 	import { GrabPointer } from './pointer.svelte';
 	import type { GrabSession } from './session.svelte';
 
@@ -14,16 +14,7 @@
 	// svelte-ignore state_referenced_locally
 	const pointer = new GrabPointer(session, viewport, () => layer);
 
-	const framed = $derived.by((): { box: readonly [number, number, number, number]; way: GrabWay; rest: boolean } | null => {
-		const { held, pointed, chosen, total, dragging } = session;
-		const box = (unit: GrabUnit) => (unit.together ?? unit.alone)!.box;
-		if (dragging && held) return { box: pieceOf(held).box, way: total, rest: false };
-		const other = pointed ?? (chosen?.id === held?.unit.id ? null : chosen);
-		if (other?.alone && other.id !== held?.unit.id) return { box: box(other), way: STILL, rest: false };
-		// Put down: only while the band asks what moves together with it.
-		if (!held || (!pointed && !session.settling && !session.showsScope)) return null;
-		return { box: pieceOf(held).box, way: total, rest: !pointed && !session.settling };
-	});
+	const framed = $derived(session.frame);
 	const shift = (way: GrabWay) => `translate(${way.dx * 100}%, ${way.dy * 100}%)`;
 </script>
 

@@ -5,7 +5,7 @@ import type { WritingBox } from '../work/unfinished-writing.ts';
 import { askGrab, GrabRefused, isUnheard, saveGrab, type GrabAnswer, type GrabNotice, type GrabQuestion, type SentMove } from './api.ts';
 import {
 	bounded, heldAfter, isAtPlace, isStill, movesWith, overlaps, pieceOf, placeReach, sameWay, STILL,
-	type GrabHeld, type GrabMove, type GrabPoint, type GrabUnit, type GrabWay,
+	type GrabHeld, type GrabMove, type GrabPiece, type GrabPoint, type GrabUnit, type GrabWay,
 } from './moves.ts';
 import type { GrabPicture } from './picture.ts';
 
@@ -28,6 +28,9 @@ type Deps = {
 type Phase = 'off' | 'entering' | 'on' | 'saving' | 'saved';
 export type GrabResult = { unit: GrabUnit; place: PlaceId | null };
 export type GrabLayers = { below: GrabPicture | null; held: GrabPicture | null; above: GrabPicture | null; /** The move they were drawn with. */ drawnAt: GrabWay };
+
+/** Where the frame is drawn: a box, and how far the thing has moved from it. `rest` is the thing put down, not the one in hand. */
+export type GrabFrame = { box: GrabPiece['box']; way: GrabWay; rest: boolean };
 
 /** One press of the pointer, from down until what it did is settled. */
 type Press = {
@@ -140,6 +143,17 @@ export class GrabSession {
 	get ready(): boolean { return this.phase === 'on' && !this.settling && !this.press; }
 	get canMove(): boolean { return this.units.some((unit) => unit.alone); }
 	get showsScope(): boolean { return !!this.held && overlaps(this.held.unit); }
+	/** The thing pointed at, held or chosen in the list. */
+	get frame(): GrabFrame | null {
+		const { held, pointed, total } = this;
+		if (this.dragging && held) return { box: pieceOf(held).box, way: total, rest: false };
+		// The chosen thing as it is now: it may have been moved since it was chosen.
+		const other = pointed ?? (this.listOpen ? this.units.find((unit) => unit.id === this.chosen?.id) : null);
+		if (other?.alone && other.id !== held?.unit.id) return { box: pieceOf({ unit: other, together: true }).box, way: STILL, rest: false };
+		// Put down: only while the band asks what moves together with it.
+		if (!held || (!pointed && !this.settling && !this.showsScope)) return null;
+		return { box: pieceOf(held).box, way: total, rest: !pointed && !this.settling };
+	}
 	get canKeep(): boolean { return this.ready && this.moves.length > 0; }
 	/** The moves the author has not kept, as unsaved writing. */
 	get writing(): WritingBox {

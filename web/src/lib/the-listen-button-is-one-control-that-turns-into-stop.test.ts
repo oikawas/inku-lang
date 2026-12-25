@@ -14,6 +14,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { en } from './i18n/en';
+import { ja } from './i18n/ja';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const web = path.resolve(here, '../..');
@@ -46,8 +48,9 @@ test('L-2: first on the right corner row, before Exhibit', () => {
 	const exhibit = right.indexOf('{@render leadingCornerControls?.()}');
 	const fullscreen = right.indexOf('canvas-presentation-btn');
 	assert.ok(listen > 0 && listen < exhibit && exhibit < fullscreen);
-	assert.match(MUSEUM, /<Tooltip placement="top-left" text=\{tr\('展示を始める・音が鳴ります','Enter exhibition with sound'\)\}>/);
-	assert.match(MUSEUM, /aria-label=\{tr\('展示を始める・音が鳴ります','Enter exhibition with sound'\)\}/);
+	assert.match(MUSEUM, /<Tooltip placement="top-left" text=\{t\(\)\.museumLaunch\}>/);
+	assert.match(MUSEUM, /aria-label=\{t\(\)\.museumLaunch\}/);
+	assert.deepEqual([ja.museumLaunch, en.museumLaunch], ['展示を始める・音が鳴ります', 'Enter exhibition with sound']);
 	assert.match(MUSEUM, /disabled=\{status==='loading'\|\|status==='stopping'\}/);
 	assert.match(MUSEUM, /<InkuIcon name="btn-exhibit" \/>/);
 	assert.match(MUSEUM, /\.museum-launch\{width:34px;height:34px/);

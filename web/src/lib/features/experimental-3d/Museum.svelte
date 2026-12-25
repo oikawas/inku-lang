@@ -3,25 +3,29 @@
 	import type { PaintResult } from '../run/current-work';
 	import type { OnpuPlayer, OnpuSnapshot } from '../onpu/player';
 	import { prepareMuseum, svgURL, chamber, type Scene } from './museum';
-	import { readSky, skyPhase, type Sky } from './museumSky';
+	import { readBackdrop, setBackdrop, skyPhase, type Sky } from './museumSky';
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
+	import MuseumOptions from './MuseumOptions.svelte';
+	import { LastChoice, museumNotice, OptionsWindow } from './museumControls.svelte';
+	import { t } from '$lib/i18n/index.svelte';
 	import { readMuseumIntro, readMusic } from './museumIntro';
 	import { readStyle, setStyle, exhibitionMix, keepPerformance, type MuseumStyle } from './museumStyle';
 	import { exhibitionAudio } from './museumSpace';
-	let style = $state<MuseumStyle>('quiet');
+	// `chosen` is what the window shows; `style` is what is playing.
+	let style = $state<MuseumStyle>('quiet'), chosen = $state<MuseumStyle>('quiet');
 	let switching = $state(false), switchFailed = $state(false);
 	let originalScore = '';
 	import { historyListDescription } from '../../historyManagerPresentation';
+	import type { HTMLButtonAttributes } from 'svelte/elements';
+	import type { InkuIconName } from '$lib/icons/inkuIconShapes';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
-	let { player, workId, result, viewerUrl, ja, title, description:rawDescription }: {
+	let { player, workId, result, viewerUrl, title, description:rawDescription }: {
 		player: OnpuPlayer; workId:string; result:PaintResult; viewerUrl:string;
-		ja:boolean; title:string; description:string;
+		title:string; description:string;
 	}=$props();
-	const tr=(jp:string,en:string)=>ja?jp:en;
 	const description=$derived(historyListDescription(rawDescription));
-	const backgroundKey='inku.ddl3d.museum.background';
 	let background=$state<Sky>('auto');
 	let intro=$state(true), standard=$state(false);
 	let dialog:HTMLDialogElement, canvas:HTMLCanvasElement;
@@ -37,12 +41,42 @@
 		const current=player;
 		return current.subscribe(s=>{status=s.status;});
 	});
-	$effect(()=>{
-		try { background=readSky(localStorage.getItem(backgroundKey)); } catch { /* session only */ }
-	});
+	const performing=$derived(status==='playing'||status==='paused');
+	const captioned=$derived(caption && status!=='error' && status!=='idle');
+	const notice=$derived(stage==='show'?museumNotice({status,preparing,switching,failed:switchFailed,original:unavailable,standard}):null);
+	const noticeText=$derived(notice && {
+		stopped:t().museumStopped, preparing:t().museumPreparing, switching:t().museumSwitching,
+		failed:t().museumSwitchFailed, original:t().museumPlayingOriginal, standard:t().museumPlayingStandard
+	}[notice]);
+	const options=new OptionsWindow();
+	const optionsId=$props.id();
+	let optionsButton:HTMLButtonElement, optionsPanel=$state<HTMLElement>(), optionsHeight=$state(0);
+	let styleChoice:LastChoice<MuseumStyle>;
+	async function toggleOptions(){
+		options.open=!options.open;
+		if(!options.open) return;
+		await tick();
+		optionsPanel?.querySelector<HTMLElement>('select:enabled,input:checked')?.focus();
+	}
+	function pressed(event:MouseEvent){
+		if(stage!=='show' || !(event.target instanceof Element)) return;
+		const outside=!event.target.closest('.options') && !optionsButton.contains(event.target);
+		// A press on another control keeps the focus it took.
+		if(options.press(event.detail,outside) && !event.target.closest('button')) optionsButton.focus();
+	}
+	function escaped(event:Event){
+		if(options.escape(event.cancelable)) {event.preventDefault();optionsButton.focus();}
+		else finish();
+	}
+	function toggleWords(){
+		const shown=captioned||reading;
+		caption=false;
+		reading=!shown;
+	}
 	function finish(){
 		if(stage==='closed') return;
 		stage='closed';
+		options.open=false;
 		abort?.abort();
 		cancelAnimationFrame(frame);
 		scene?.dispose();
@@ -95,34 +129,35 @@
 			if(!signal.aborted) preparing=false;
 		}
 	}
-	async function changeStyle(select:HTMLSelectElement){
-		const next=select.value as MuseumStyle;
+	async function applyStyle(next:MuseumStyle, attempt:AbortSignal){
 		const signal=abort!.signal;
-		if(switching || next===style) return;
+		const text=exhibitionMix(originalScore,next);
+		const [apply,colour]=await Promise.all([scene?.prepareMix(text,next),exhibitionAudio(text,next)]);
+		signal.throwIfAborted();
+		attempt.throwIfAborted();
+		if(player.snapshot.workId!==workId || !await player.switchMix(text,attempt,colour)) throw Error('mix unavailable');
+		signal.throwIfAborted();
+		apply?.();
+		style=next;
+		setStyle(next);
+		owned=true;
+	}
+	async function changeStyle(next:MuseumStyle){
+		const signal=abort!.signal;
+		chosen=next;
 		switching=true;
 		switchFailed=false;
-		try {
-			const text=exhibitionMix(originalScore,next);
-			const [apply,colour]=await Promise.all([scene?.prepareMix(text,next),exhibitionAudio(text,next)]);
-			signal.throwIfAborted();
-			if(player.snapshot.workId!==workId || !await player.switchMix(text,signal,colour)) throw Error('mix unavailable');
-			signal.throwIfAborted();
-			apply?.();
-			style=next;
-			setStyle(next);
-			owned=true;
-		} catch {
-			if(!signal.aborted){select.value=style; switchFailed=true;}
-		} finally {
-			if(!signal.aborted) switching=false;
-		}
+		const result=await styleChoice.choose(next);
+		if(signal.aborted || result==='later') return;
+		switching=false;
+		if(result==='failed') {chosen=style;switchFailed=true;}
 	}
 	function start(){
 		caption=intro && words;
 		stage='show';
 		preparing=true;
 		const music=readMusic();
-		style=readStyle();
+		style=chosen=readStyle();
 		const mode=style;
 		const preview=music!=='off' || mode!=='quiet';
 		standard=false;
@@ -172,7 +207,9 @@
 	function open(){
 		if(stage!=='closed') return;
 		intro=readMuseumIntro();
+		background=readBackdrop();
 		abort=new AbortController();
+		styleChoice=new LastChoice(()=>style,applyStyle);
 		canvas.addEventListener('webglcontextlost',()=>{
 			ready=false; unavailable=true; cancelAnimationFrame(frame);
 		},{signal:abort.signal});
@@ -181,27 +218,29 @@
 		dialog.showModal();
 		start();
 	}
-	function compareArt(){
-		reading=false;
-		compare=!compare;
-	}
 </script>
 
-<svelte:document onvisibilitychange={hidden}/>
-<Tooltip placement="top-left" text={tr('展示を始める・音が鳴ります','Enter exhibition with sound')}>
+{#snippet tool(name:InkuIconName, word:string, attributes:HTMLButtonAttributes)}
+	<Tooltip text={word}>
+		<button type="button" class="ghost-btn has-icon museum-tool" aria-label={word} {...attributes}><InkuIcon {name}/><span class="museum-word">{word}</span></button>
+	</Tooltip>
+{/snippet}
+
+<svelte:document onvisibilitychange={hidden} onclick={pressed}/>
+<Tooltip placement="top-left" text={t().museumLaunch}>
 	<button type="button" class="museum-launch" disabled={status==='loading'||status==='stopping'}
-		aria-label={tr('展示を始める・音が鳴ります','Enter exhibition with sound')} onclick={open}>
+		aria-label={t().museumLaunch} onclick={open}>
 		<InkuIcon name="btn-exhibit" />
 	</button>
 </Tooltip>
-<dialog bind:this={dialog} oncancel={finish} aria-label={tr('展示','Exhibition')}>
+<dialog bind:this={dialog} class="exhibit-dark" oncancel={escaped} aria-label={t().museumRoom}>
 	<div class="room">
 		<div class="art">
 			{#if original}
 				<img src={original} alt={title} class:conceal={ready} />
 			{/if}
 			<canvas bind:this={canvas} class:conceal={!ready}
-				ondblclick={finish}></canvas>
+				ondblclick={()=>{if(options.doublePressEnds) finish();}}></canvas>
 			{#snippet titles()}
 				<div class="titles">
 					{#if title}<h2>{title}</h2>{/if}
@@ -211,7 +250,7 @@
 			{#if reading}
 				<article>{@render titles()}</article>
 			{/if}
-			{#if stage==='show' && caption && status!=='error' && status!=='idle'}
+			{#if stage==='show' && captioned}
 				<article class="caption"
 					style:animation-play-state={status==='playing'?'running':'paused'}
 					onanimationend={(event)=>{if(event.target===event.currentTarget)caption=false;}}>
@@ -219,67 +258,38 @@
 				</article>
 			{/if}
 			{#if compare && ready}
-				<img class="reference" src={original} alt={tr('原画','Original')+' '+title} />
+				<img class="reference" src={original} alt={t().museumOriginal+' '+title} />
+			{/if}
+			{#if options.open}
+				<section class="options" id="{optionsId}-options" aria-label={t().museumOptions} bind:this={optionsPanel} bind:clientHeight={optionsHeight}>
+					<MuseumOptions backdrop={background} style={chosen} noBackdrop={unavailable} styleHeld={preparing || !performing} {switching}
+						onBackdrop={value=>setBackdrop(background=value)} onStyle={changeStyle} />
+				</section>
 			{/if}
 		</div>
 	</div>
-	<footer>
+	<footer style:--options-height={options.open?`${optionsHeight+10}px`:'0px'}>
+		{@render tool(status==='paused'?'btn-onpu-play':'btn-onpu-pause',status==='paused'?t().canvasListenResume:t().canvasListenPause,
+			{disabled:!performing,onclick:()=>status==='paused'?player.resume():player.pause()})}
+		<div class="notice" role="status">{#if noticeText}<span>{noticeText}</span>{/if}</div>
+		{@render tool('tab-work',t().museumOriginal,{disabled:!ready,'aria-pressed':compare&&ready,onclick:()=>{compare=!compare;}})}
+		{#if words}{@render tool('btn-caption',t().museumWords,{'aria-pressed':captioned||reading,onclick:toggleWords})}{/if}
+		<span class="rule"></span>
+		<Tooltip text={t().museumOptions}>
+			<button type="button" class="ghost-btn has-icon museum-tool" bind:this={optionsButton} aria-label={t().museumOptions}
+				aria-expanded={options.open} aria-controls="{optionsId}-options" onclick={toggleOptions}><InkuIcon name="rail-settings"/><span class="museum-word">{t().museumOptions}</span></button>
+		</Tooltip>
 		{#if stage==='show'}
-			{#if status==='error'||status==='idle'}
-				<span role="status">{tr('演奏が停止しました','Playback stopped')}</span>
-			{:else if status==='loading'}
-				<span role="status">{tr('展示を準備中…','Preparing…')}</span>
-			{:else}
-				{#if standard}<small role="status">{tr('通常版で演奏中','Playing standard score')}</small>{/if}
-				{#if unavailable}<small role="status">{tr('原画で演奏中','Listening with the original')}</small>{/if}
-				<button onclick={()=>status==='paused'?player.resume():player.pause()}>{status==='paused'?tr('再開','Resume'):tr('一時停止','Pause')}</button>
-				{#if ready}
-					<button aria-pressed={compare} onclick={compareArt}>{tr('原画を見る','Compare original')}</button>
-					{#if compare && words && intro && !caption}
-						<button onclick={()=>{reading=!reading;}}>{reading?tr('言葉を閉じる','Hide text'):tr('言葉をもう一度','Read again')}</button>
-					{/if}
-				{/if}
-			{/if}
-		{/if}
-		{#if !unavailable}
-			<label>{tr('背景','Backdrop')}
-				<select value={background} onchange={e=>{
-					background=readSky(e.currentTarget.value);
-					try { localStorage.setItem(backgroundKey,background); } catch { /* session only */ }
-				}}>
-					<option value="auto">{tr('おまかせ','Automatic')}</option>
-					<option value="water">{tr('揺らぐ水面','Rippling water')}</option>
-					<option value="mist">{tr('霧の渡る空','Passing mist')}</option>
-					<option value="stars">{tr('星の瞬く夜','Starlit night')}</option>
-					<option value="silk">{tr('緋色の絹','Crimson silk')}</option>
-					<option value="leaves">{tr('木漏れ日','Dappled green')}</option>
-					<option value="plain">{tr('単色','Solid color')}</option>
-				</select>
-			</label>
-		{/if}
-		{#if stage==='show' && (status==='playing'||status==='paused') && player.snapshot.workId===workId}
-			<label>{tr('鑑賞スタイル','Viewing style')}
-				<select value={style} disabled={switching || preparing} onchange={e=>changeStyle(e.currentTarget)}>
-					<option value="quiet">{tr('静かに','Quiet')}</option>
-					<option value="beat">{tr('ビート','Beat')}</option>
-					<option value="festival">{tr('祝祭','Festival')}</option>
-				</select>
-			</label>
-			{#if switching}<small role="status">{tr('切り替え中…','Switching…')}</small>
-			{:else if switchFailed}<small role="status">{tr('切り替えられませんでした','Could not switch styles')}</small>{/if}
-		{/if}
-		{#if stage==='show' && ready && !switching && (status==='playing'||status==='paused') && player.snapshot.workId===workId}
-			<MoviePanel {ja} pause={()=>player.pause()} source={()=>({
+			<MoviePanel disabled={!ready || switching || !performing || player.snapshot.workId!==workId} pause={()=>player.pause()} source={()=>({
 				work:result,viewer:viewerUrl,music:player.scoreText,cycle:player.snapshot.cycleLength,
 				title,description,sky:background,style
 			})}/>
 		{/if}
-		<button onclick={finish}>{tr('終了','Exit')}</button>
+		{@render tool('btn-close',t().museumExit,{onclick:finish})}
 	</footer>
 </dialog>
 
 <style>
-	button,select{cursor:pointer;color:inherit;background:transparent;border:1px solid #8886;border-radius:1.4em;padding:.5em 1em;font:inherit}
 	.museum-launch{width:34px;height:34px;border:1px solid var(--border2);border-radius:999px;
 		background:var(--floating-control-bg);color:var(--floating-control-fg);box-shadow:0 1px 6px rgba(0,0,0,0.1);
 		cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
@@ -287,11 +297,10 @@
 	.museum-launch:hover:not(:disabled){background:var(--floating-control-hover);border-color:rgba(77,95,134,0.45);color:var(--floating-control-fg)}
 	.museum-launch:disabled{background:var(--floating-control-disabled-bg);color:var(--floating-control-muted);cursor:not-allowed;opacity:1}
 	.museum-launch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-	button:disabled{opacity:.55}
-	dialog{margin:auto;border:0;padding:0;background:#111;color:#f3ede2;width:100%;height:100%;max-width:none;max-height:none}
+	dialog{container:museum/inline-size;margin:auto;border:0;padding:0;background:var(--bg);color:var(--fg);font-size:var(--ui-font-size-12);width:100%;height:100%;max-width:none;max-height:none}
 	dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 	.room,.art{display:grid;min-height:0;min-width:0}
-	.art{position:relative;container-type:size;place-items:center;overflow:hidden}
+	.art{position:relative;background:#111;container-type:size;place-items:center;overflow:hidden}
 	img,canvas{position:absolute;inset:0;width:100%;height:100%}
 	img{object-fit:contain}
 	.reference{inset:auto;top:max(1rem,env(safe-area-inset-top));right:max(1rem,env(safe-area-inset-right));
@@ -311,9 +320,36 @@
 		background:linear-gradient(90deg,transparent,#ffe6b6,transparent)}
 	.caption{animation:words 7.5s linear forwards}
 	@keyframes words{0%,86.6667%{opacity:1}100%{opacity:0}}
-	footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6em;padding:.75rem .5rem max(1rem,env(safe-area-inset-bottom));font-size:.9rem}
-	button:hover{background:#ede6d7;color:#191919}
-	button[aria-pressed="true"]{background:#efc27b;border-color:#efc27b;color:#20170a}
-	select{background:#191919}
-	@media(max-aspect-ratio:1/1){footer{font-size:.78rem}}
+	.options{position:absolute;right:12px;bottom:12px;box-sizing:border-box;display:grid;gap:12px;
+		width:max-content;min-width:300px;max-width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;padding:14px;
+		border:1px solid var(--border2);border-radius:var(--r-lg);background:var(--panel);color:var(--fg2);box-shadow:0 8px 24px #0006}
+	footer{position:relative;display:flex;align-items:center;gap:6px;border-top:1px solid var(--border);
+		padding:8px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+	footer :global(.museum-tool){min-height:30px;padding:0 10px;gap:6px;white-space:nowrap}
+	footer :global(.museum-tool:hover:not(:disabled)){color:var(--fg)}
+	footer :global(.museum-tool:is([aria-pressed='true'],[aria-expanded='true'])){border-color:var(--accent);background:var(--accent-light);color:var(--accent)}
+	footer :global(.museum-tool:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+	.rule{flex:none;width:1px;height:20px;margin:0 4px;background:var(--border2)}
+	.notice{flex:1;min-width:0;padding-left:4px;color:var(--fg3)}
+	.notice span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+	/* The words are on the buttons, so the bubbles would only repeat them. */
+	@container museum (min-width:62.01em){
+		footer :global(.tooltip-bubble){display:none}
+	}
+	/* 900px at the default text size: no room beside the buttons, so the news
+	   lies over the picture, and over the window while that is open. */
+	@container museum (max-width:75em){
+		.notice span{position:absolute;left:0;right:0;bottom:calc(100% + var(--options-height));padding:6px 12px;
+			background:color-mix(in srgb,var(--bg) 82%,transparent);color:var(--fg2)}
+		.options{max-height:calc(100% - 54px)}
+	}
+	/* 744px at the default text size, where the English words stop fitting in one row:
+	   icons alone, a finger wide. */
+	@container museum (max-width:62em){
+		footer{padding:8px max(8px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+		footer :global(.museum-tool){width:40px;height:40px;padding:0}
+		footer :global(.museum-word){display:none}
+		.rule{margin:0}
+		.options{left:8px;right:8px;bottom:8px;width:auto;min-width:0;max-width:none}
+	}
 </style>

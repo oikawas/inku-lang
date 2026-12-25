@@ -4382,6 +4382,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		--star-border: rgba(213, 155, 33, 0.45);
 	}
 
+	/* The exhibition stands in a dark room in either theme, so its window takes
+	   the same values (Museum.svelte carries the class). */
+	:global(.exhibit-dark),
 	:global(html[data-theme='dark']) {
 		color-scheme: dark;
 		--bg: #171716;

@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { moviePlan, type MovieOptions } from './movieLayout';
 	import type { saveMovie } from './movie';
-	let {source,ja,pause}:{source:()=>Parameters<typeof saveMovie>[0];ja:boolean;pause:()=>void}=$props();
-	const tr=(jp:string,en:string)=>ja?jp:en;
+	import { t } from '$lib/i18n/index.svelte';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
+	import Tooltip from '$lib/components/Tooltip.svelte';
+	let {source,pause,disabled}:{source:()=>Parameters<typeof saveMovie>[0];pause:()=>void;disabled:boolean}=$props();
 	let panel:HTMLDialogElement;
 	let settings=$state<MovieOptions>({aspect:'wide',high:false,duration:0,loop:false,music:true,words:true,logo:'off',corner:'br'});
 	let job=$state<AbortController>(), fraction=$state(0), message=$state(''),cycle=$state(1);
@@ -16,9 +18,9 @@
 		message='';
 		writer.checkMovie({...settings},cycle).then(()=>{if(active) supported=true;},error=>{
 			if(!active) return;
-			if(error.message==='aac') message=tr('AAC 非対応です。音楽をオフにしてお試しください。','AAC unavailable. Try without music.');
-			else if(error.message==='size') message=tr('このブラウザでは容量が大きすぎます。短尺か標準画質を選んでください。','Too large for this browser. Choose a shorter clip or standard quality.');
-			else message=tr('この画質で H.264 を書き出せません。画質かブラウザを変更してください。','H.264 unavailable at this size. Try a different quality or browser.');
+			if(error.message==='aac') message=t().museumMovieNoAac;
+			else if(error.message==='size') message=t().museumMovieTooLarge;
+			else message=t().museumMovieNoH264;
 		});
 		return ()=>{active=false;};
 	});
@@ -30,10 +32,16 @@
 		message='';
 		panel.showModal();
 		try {writer=await import('./movie');}
-		catch {message=tr('書き出し機能を読み込めません。','Could not load video export.');}
+		catch {message=t().museumMovieNotLoaded;}
 	}
 	function cancel(){job?.abort();}
 	onDestroy(cancel);
+	// The performance or the relief is gone: the window has nothing left to save.
+	$effect(()=>{
+		if(!disabled) return;
+		untrack(cancel);
+		panel.close();
+	});
 	async function start(){
 		if(job || !writer || !supported) return;
 		const controller=new AbortController();
@@ -42,96 +50,107 @@
 		message='';
 		try {
 			await writer.saveMovie(source(),{...settings},controller.signal,n=>fraction=n);
-			message=tr('MP4 の書き出しが完了しました。','MP4 export complete.');
+			message=t().museumMovieDone;
 		} catch(error){
 			const code=error instanceof Error?error.message:'';
 			if(controller.signal.aborted || (error instanceof Error && error.name==='AbortError'))
-				message=tr('書き出しを中止しました。','Export canceled.');
-			else if(code==='words') message=tr('文字が収まりません。縦横比を変えるか文字をオフにしてください。','Text does not fit. Change aspect ratio or turn off text.');
-			else message=tr('書き出せませんでした。空き容量や保存先、画質を確認してください。','Could not export. Check free space, destination and quality.');
+				message=t().museumMovieCanceled;
+			else if(code==='words') message=t().museumMovieWordsOverflow;
+			else message=t().museumMovieFailed;
 		} finally {job=undefined;}
 	}
 </script>
 
-<button onclick={open}>{tr('動画として保存','Save video')}</button>
-<dialog bind:this={panel} aria-label={tr('動画として保存','Save video')}
+<Tooltip text={t().museumMovie}>
+	<button type="button" class="ghost-btn has-icon museum-tool" {disabled} aria-label={t().museumMovie} onclick={open}><InkuIcon name="btn-export" /><span class="museum-word">{t().museumMovie}</span></button>
+</Tooltip>
+<dialog bind:this={panel} aria-label={t().museumMovie}
 	oncancel={e=>{if(job){e.preventDefault();cancel();}}}>
-	<h2>{tr('動画として保存','Save video')}</h2>
+	<h2>{t().museumMovie}</h2>
 	<fieldset disabled={!!job}>
-		<label>{tr('画面比率','Aspect ratio')}
+		<label>{t().museumMovieAspect}
 			<select bind:value={settings.aspect}>
-				<option value="wide">{tr('横長','Landscape')} 16:9</option>
-				<option value="tall">{tr('縦長','Portrait')} 9:16</option>
-				<option value="square">{tr('正方形','Square')} 1:1</option>
+				<option value="wide">{t().museumMovieWide} 16:9</option>
+				<option value="tall">{t().museumMovieTall} 9:16</option>
+				<option value="square">{t().museumMovieSquare} 1:1</option>
 			</select>
 		</label>
-		<label>{tr('画質','Quality')}
+		<label>{t().museumMovieQuality}
 			<select bind:value={settings.high}>
-				<option value={false}>{tr('標準','Standard')} · 30 fps</option>
-				<option value={true}>{tr('高画質','High')} · 60 fps</option>
+				<option value={false}>{t().museumMovieNormal} · 30 fps</option>
+				<option value={true}>{t().museumMovieHigh} · 60 fps</option>
 			</select>
 		</label>
-		<label>{tr('長さ','Duration')}
+		<label>{t().museumMovieDuration}
 			<select disabled={settings.loop} bind:value={settings.duration}>
-				<option value={0}>{tr('演奏一巡','Full cycle')}</option>
-				<option value={30}>{tr('冒頭30秒','First 30 s')}</option>
-				<option value={60}>{tr('冒頭60秒','First 60 s')}</option>
+				<option value={0}>{t().museumMovieWhole}</option>
+				<option value={30}>{t().museumMovieFirst30}</option>
+				<option value={60}>{t().museumMovieFirst60}</option>
 			</select>
 		</label>
-		<label>{tr('ループ用（暗転なし）','Loop without fades')}
+		<label>{t().museumMovieLoop}
 			<input type="checkbox" checked={settings.loop} onchange={e=>{
 				settings.loop=e.currentTarget.checked;
 				if(settings.loop) settings.duration=0;
 				settings.words=!settings.loop;
 			}}/>
 		</label>
-		<label>{tr('題名と記述','Title and description')}<input type="checkbox" bind:checked={settings.words}/></label>
-		<label>{tr('音楽','Music')}<input type="checkbox" bind:checked={settings.music}/></label>
-		<label>{tr('inku ロゴ','inku logo')}
+		<label>{t().museumWords}<input type="checkbox" bind:checked={settings.words}/></label>
+		<label>{t().museumMovieMusic}<input type="checkbox" bind:checked={settings.music}/></label>
+		<label>{t().museumMovieLogo}
 			<select bind:value={settings.logo}>
-				<option value="off">{tr('表示しない','Off')}</option>
-				<option value="mono">{tr('モノクロ','Monochrome')}</option>
-				<option value="color">{tr('カラー','Color')}</option>
+				<option value="off">{t().museumMovieLogoOff}</option>
+				<option value="mono">{t().museumMovieLogoMono}</option>
+				<option value="color">{t().museumMovieLogoColor}</option>
 			</select>
 		</label>
 		{#if settings.logo!=='off'}
-			<label>{tr('ロゴの位置','Logo position')}
+			<label>{t().museumMovieCorner}
 				<select bind:value={settings.corner}>
-					<option value="tl">{tr('左上','Top left')}</option>
-					<option value="tr">{tr('右上','Top right')}</option>
-					<option value="bl">{tr('左下','Bottom left')}</option>
-					<option value="br">{tr('右下','Bottom right')}</option>
+					<option value="tl">{t().museumMovieTopLeft}</option>
+					<option value="tr">{t().museumMovieTopRight}</option>
+					<option value="bl">{t().museumMovieBottomLeft}</option>
+					<option value="br">{t().museumMovieBottomRight}</option>
 				</select>
 			</label>
 		{/if}
 	</fieldset>
-	<p>MP4 · H.264{settings.music?' + AAC':''} · {plan.width} × {plan.height} · {tr('約','≈ ')}{Math.ceil(plan.bytes/1e6)} MB</p>
+	<p>MP4 · H.264{settings.music?' + AAC':''} · {plan.width} × {plan.height} · {t().museumMovieAbout}{Math.ceil(plan.bytes/1e6)} MB</p>
 	{#if job}
 		<progress value={fraction} max="1"></progress>
-		<p>{fraction===0?tr('準備中…','Preparing…'):tr('書き出し中','Exporting')+' '+Math.floor(fraction*100)+'%'}</p>
+		<p>{fraction===0?t().museumMoviePreparing:t().museumMovieExporting+' '+Math.floor(fraction*100)+'%'}</p>
 	{/if}
 	<p role="status">{message}</p>
 	<div>
 		{#if job}
-			<button onclick={cancel}>{tr('中止','Cancel')}</button>
+			<button type="button" class="ghost-btn" onclick={cancel}>{t().museumMovieStop}</button>
 		{:else}
-			<button onclick={()=>panel.close()}>{tr('閉じる','Close')}</button>
-			<button class="primary" disabled={!supported} onclick={start}>{tr('書き出す','Export')}</button>
+			<button type="button" class="ghost-btn" onclick={()=>panel.close()}>{t().closeLabel}</button>
+			<button type="button" class="ghost-btn ghost-active" disabled={!supported} onclick={start}>{t().museumMovieExport}</button>
 		{/if}
 	</div>
 </dialog>
 
 <style>
-	dialog{margin:auto;background:#191919;color:#f3ede2;width:min(24rem,82vw);max-height:84dvh;border:1px solid #ffffff32;border-radius:1.2rem;padding:1.4rem}
+	dialog{margin:auto;box-sizing:border-box;width:min(24rem,calc(100vw - 24px));max-height:84dvh;padding:16px;
+		border:1px solid var(--border2);border-radius:var(--r-lg);background:var(--panel);color:var(--fg2);
+		box-shadow:0 8px 24px #0006;font-size:var(--ui-font-size-12)}
 	dialog::backdrop{background:#080810a8}
-	h2{font:1.4rem serif;letter-spacing:.08em;margin:0 0 1rem}
+	h2{margin:0 0 12px;color:var(--fg);font-size:var(--ui-font-size-14);font-weight:600}
 	fieldset{border:none;padding:0;margin:0;min-width:0}
-	label,div{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}
-	label{border-top:1px solid #ffffff19;padding:.44rem 0}
-	button,select{cursor:pointer;color:inherit;background:#191919;border:1px solid #8888;border-radius:1.4em;padding:.5em 1em;font:inherit}
-	select{padding:.35em .6em}
-	.primary,button:hover{background:#ede6d7;color:#191919}
-	input{accent-color:#e2bd81;width:1.2rem;height:1.2rem}
-	progress{width:100%;accent-color:#e2bd81}
-	p{font-size:.85rem;color:#e7d5b4}
+	label,div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+	label{justify-content:space-between;min-height:38px;border-top:1px solid var(--border)}
+	div{justify-content:flex-end}
+	.ghost-btn{min-height:30px}
+	select{min-height:30px;padding:0 8px;border:1px solid var(--border2);border-radius:var(--r);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
+	select:disabled{opacity:.55}
+	input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+	select:focus-visible,input:focus-visible,.ghost-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+	progress{width:100%;accent-color:var(--accent)}
+	p{margin:10px 0;color:var(--fg3)}
+	p[role='status']{color:var(--fg)}
+	@container museum (max-width:62em){
+		.ghost-btn,select{min-height:38px}
+		label{min-height:46px}
+	}
 </style>

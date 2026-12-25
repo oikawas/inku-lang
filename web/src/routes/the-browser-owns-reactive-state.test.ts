@@ -37,6 +37,7 @@ test('the browser owns every module-scoped reactive setting', () => {
 		'features/composition-record/things.svelte.ts',
 		'features/demo/state.svelte.ts',
 		'features/examples/examples.svelte.ts',
+		'features/experimental-3d/museumControls.svelte.ts',
 		'features/grab/pointer.svelte.ts',
 		'features/grab/session.svelte.ts',
 		'features/history/browsing-state.svelte.ts',

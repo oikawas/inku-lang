@@ -1219,6 +1219,14 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.672 (2026-12-26 / Build 1764)
+
+- The controls of **Exhibit** on the Web are now one tidy row.
+  - The backdrop and the viewing style moved to a **Viewing settings** window. The music and **Show title and description at the start** are there too, and take effect the next time you open Exhibit. Settings → Exhibit has the same items, now with the backdrop.
+  - The **Title and description** button works at any time, and also puts away the words shown at the start.
+  - On a narrow screen, the buttons show icons alone.
+  - The controls and windows are dark in either theme.
+
 ## v2.15.671 (2026-12-26 / Build 1763)
 
 - Fixed in “Move a thing” on the Web: after a thing chosen in the list was moved over the picture and another thing was moved next, the frame of the first one appeared where it had been before. It now appears where the thing is, and only while the list is open.

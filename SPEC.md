@@ -2808,7 +2808,10 @@ display-only `core/crates/inku-display` (Skia), falling back to
 `inku-svg-raster` only for works outside the shared support classes
 (2026-10-06). The macOS work area, zoomed view included,
 is rasterized for display by the separate `core/crates/inku-display` (Skia): it
-rewrites compatibility points in memory just before display. A work outside
+rewrites compatibility points in memory just before display. That rewrite also ends a
+mask around what it masks, when that is small
+(2026-12-25; it only shortens drawing, and a mask whose content it cannot bound
+stays as written). A work outside
 its support table, or one Skia cannot draw, is not drawn another way: the
 display stops and records the cause (the author's ruling, 2026-10-06). On Apple
 silicon, only the zoomed windows are drawn by Skia's Graphite (GPU) in a separate

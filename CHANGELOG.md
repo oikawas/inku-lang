@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Works with hundreds of small filled shapes appear sooner on Android and the Mac. The mask that gives a fill its texture now covers the area around each shape instead of nine canvases. Saved works and exported PNGs do not change.
+
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.
   - **Create** draws from words or a photo. You watch the drawing move through Words, Phrases, Instructions and Picture, with the color bar of the color catalog once a model chooses it. ▶ shows the drawing again for a saved work.
@@ -24,6 +26,8 @@ This file records changes chronologically. If a historical note conflicts with t
   - Works drawn on Mac, Server or elsewhere and then imported could sometimes not be refined. Numbers in the saved score were rewritten (`1.0` became `1`), so the score no longer matched the original work and saving was refused.
   - Works that differ only in swapped colors could show each other's thumbnail in the library.
   - Opening a work pack from outside the app could open the screens twice and hide the import window.
+
+- On Android, the record of a drawing that failed before its first instructions stayed on the device for good. The next start now removes it.
 
 - On the Android work page, long-press a thing in the picture to hold it and move it with your finger. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things. **Keep this** then saves the result as one new work in the same series, without an LLM. **Cancel** or the phone's back returns to the saved picture. The original does not change. The new work can be refined by its colors and touch only.
 

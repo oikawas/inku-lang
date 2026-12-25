@@ -429,7 +429,7 @@ class InkuRepository(
         return view.takeIf { !it.terminal }
     }
 
-    /** Removes unreachable pre-process drafts leaf-first after restore, then old settled linked runs except the newest. */
+    /** Removes unreachable pre-process drafts leaf-first after restore, then old settled runs that are only records ([app.inku.mobile.data.db.settledRunIsSpent]) except the newest. */
     suspend fun pruneSettledExecutions(restoredExecutionId: String? = null): Int {
         val dao = database.sharedPipelineDao()
         var removed = 0
@@ -449,12 +449,12 @@ class InkuRepository(
             val execution = dao.getExecution(AndroidWorkPipeline.OWNER_ID, id) ?: continue
             if (id == restoredExecutionId) continue
             val deleted = pipeline.withIdleVariation(execution.variationId, { false }) {
-                if (dao.countLinksExcept(execution.ownerId, execution.variationId, null) == 0) return@withIdleVariation false
                 val state = runCatching { sharedPipelineStore.load(execution.ownerId, id) }.getOrNull() ?: return@withIdleVariation false
                 if (SharedPipelineHost.storedPhaseTag(state) !in SETTLED_EXECUTION_PHASES) return@withIdleVariation false
                 database.withTransaction {
                     val current = dao.getExecution(execution.ownerId, id)
-                    if (current == null || current.updatedAt >= processStartedAt || current.sequence != execution.sequence) false
+                    if (current == null || current.updatedAt >= processStartedAt || current.sequence != execution.sequence ||
+                        !app.inku.mobile.data.db.settledRunIsSpent(database.openHelper.writableDatabase, execution.ownerId, execution.variationId)) false
                     else { dao.deleteExecution(execution.ownerId, id); true }
                 }
             }

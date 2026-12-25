@@ -5,11 +5,13 @@ export type SettingsDefaults = {
 	export_templates: ExportTemplate[];
 	demo_settings: DemoSettings;
 	history_strip_fields: string[];
+	example_descriptions: { ja: string[]; en: string[] };
 	limits: {
 		export_templates: { count: number; id: number; name: number; description: number; y_px: { min: number; max: number } };
 		batch_prompt_history: { count: number; text: number };
 		demo_settings: { seed_phrase: number; interval_seconds: { min: number; max: number }; timeout_seconds: { min: number; max: number } };
 		history_strip_fields: { count: number; allowed: string[] };
+		example_descriptions: { count: number; text: number };
 	};
 };
 

@@ -5,7 +5,7 @@ This page shows the screen with the UI mode set to {{ui:web:uiModeFull}}. Press 
 {{include:shared/first-subject}}
 
 1. In the input panel, press {{ui:web:clearInputBtn}} to the right of {{ui:web:inputSectionLabel}}. The previous work and description are cleared.
-2. Type the sentence above into the {{ui:web:inputSectionLabel}} box.
+2. Type the sentence above into the {{ui:web:inputSectionLabel}} box. You can also choose a text from {{ui:web:examplesTitle}}, to the left of {{ui:web:clearInputBtn}}; it becomes the description of a new work.
 3. Press {{ui:web:submitBtn}}.
 
 {{capture:first-work-input}}

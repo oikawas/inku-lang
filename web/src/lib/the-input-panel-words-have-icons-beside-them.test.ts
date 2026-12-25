@@ -59,11 +59,11 @@ const NAMES = [
 	// the revision mark and the delete that cannot be undone (the author, 2026-12-24)
 	'btn-flag', 'btn-flag-filled', 'btn-delete-permanent',
 	// moving the things of a picture (the author, 2026-12-25)
-	'btn-grab'
+	'btn-grab', 'btn-examples'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 134);
+	assert.equal(NAMES.length, 135);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });
@@ -86,6 +86,7 @@ const PLACES: [string, RegExp][] = [
 	['./components/InputPanel.svelte', /<InkuIcon name="drawing-model" dim \/>\{t\(\)\.modelButton\}/],
 	['./components/InputPanel.svelte', /<InkuIcon name="color-catalog" dim \/>\{t\(\)\.colorCatalogButton\}/],
 	['./components/InputPanel.svelte', /<InkuIcon name="btn-change" \/>\{t\(\)\.editButton\}<\/button>/],
+	['./components/InputPanel.svelte', /<InkuIcon name="btn-examples" \/>\{t\(\)\.examplesTitle\}/],
 	['./components/InputPanel.svelte', /<InkuIcon name="btn-new" \/>\{t\(\)\.clearInputBtn\}/],
 	['./components/CanvasAspectPlugin.svelte', /<InkuIcon name="canvas" dim \/>\{t\(\)\.canvasAspectButton\}/],
 	['./components/CanvasAspectPlugin.svelte', /\{#if row\}<InkuIcon name="btn-change" \/>\{\/if\}<span>\{row \? t\(\)\.editButton/],

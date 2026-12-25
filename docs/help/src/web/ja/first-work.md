@@ -5,7 +5,7 @@
 {{include:shared/first-subject}}
 
 1. 入力の欄の{{ui:web:inputSectionLabel}}の右にある{{ui:web:clearInputBtn}}を押す。前の作品と記述が空になる。
-2. {{ui:web:inputSectionLabel}}の欄に、上の文を入れる。
+2. {{ui:web:inputSectionLabel}}の欄に、上の文を入れる。{{ui:web:clearInputBtn}}の左の{{ui:web:examplesTitle}}から文を選んでもよい。選ぶと、新しい作品の記述に入る。
 3. {{ui:web:submitBtn}}を押す。
 
 {{capture:first-work-input}}

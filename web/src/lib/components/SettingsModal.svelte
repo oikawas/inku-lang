@@ -17,6 +17,8 @@
 	import ExportSettings from '$lib/features/settings/ExportSettings.svelte';
 	import MuseumSettings from '$lib/features/settings/MuseumSettings.svelte';
 	import AppearanceSettings from '$lib/features/settings/AppearanceSettings.svelte';
+	import ExampleTextsSettings from '$lib/features/settings/ExampleTextsSettings.svelte';
+	import type { ExampleTextsController } from '$lib/features/examples/examples.svelte';
 	import DrawDefaultsSettings from '$lib/features/settings/DrawDefaultsSettings.svelte';
 	import type { DrawDefaults } from '$lib/features/draw-options';
 	import '$lib/features/settings/settings-modal.css';
@@ -65,6 +67,7 @@
 		loginUserName: string;
 		loginPassword: string;
 		pngAlphaWhite: boolean;
+		examples: ExampleTextsController;
 		exportTemplates: ExportTemplate[];
 		exportTemplateStatus: string | null;
 		animationExportSettings: AnimationExportSettings;
@@ -116,6 +119,7 @@
 		loginUserName = $bindable(),
 		loginPassword = $bindable(),
 		pngAlphaWhite = $bindable(),
+		examples,
 		exportTemplates,
 		exportTemplateStatus,
 		animationExportSettings = $bindable(),
@@ -425,6 +429,8 @@
 				<MuseumSettings />
 			{:else if settingsTab === 'draw_defaults'}
 				<DrawDefaultsSettings defaults={drawDefaults} catalogs={drawCatalogs} canvases={drawCanvases} providerGroups={drawingProviderGroups} {visionProviderGroups} onSave={onSaveDrawDefaults} onDraftChange={onDrawDefaultsDraftChange} />
+			{:else if settingsTab === 'examples'}
+				<ExampleTextsSettings {examples} />
 			{:else if settingsTab === 'demo'}
 				{@render demoContent?.()}
 			{:else}

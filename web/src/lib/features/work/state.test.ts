@@ -738,6 +738,28 @@ test('only the author\'s own unsaved writing counts as unfinished', async () => 
 	assert.deepEqual(work.unfinishedWriting, ['sourceNote']);
 });
 
+test('an example starts a new work as New does, draws nothing, and asks before unsaved writing goes', () => {
+	const asked: { heading: string; run: () => void }[] = [];
+	const work = imageWork(async () => { throw new Error('no request expected'); },
+		{ requestConfirmation: (confirmation) => { asked.push(confirmation); } });
+	let started = 0;
+	work.ddl = '赤い円'; work.ddlGeneratedBaseline = '赤い円';
+	work.drawOptions.wild = work.drawDefaults.describe.wild === 'on' ? 'off' : 'on';
+	work.startFromExample('月と舟', () => { started += 1; });
+	assert.deepEqual([asked.length, started, work.input, work.ddl], [0, 1, '月と舟', null]);
+	assert.equal(work.nextDrawParentNodeId, null, 'a new work has no parent');
+	assert.equal(work.drawOptions.wild, work.drawDefaults.describe.wild, 'the choices go back to their defaults, as with New');
+	assert.deepEqual(work.unfinishedWriting, [], 'the example is not the author\'s writing');
+	work.startFromExample('花', () => { started += 1; });
+	assert.deepEqual([asked.length, work.input], [0, '花']);
+
+	work.input = '花と蝶';
+	work.startFromExample('月と舟', () => { started += 1; });
+	assert.deepEqual([asked.length, started, work.input], [1, 2, '花と蝶'], 'nothing changes before the answer');
+	asked[0].run();
+	assert.deepEqual([started, work.input], [3, '月と舟']);
+});
+
 test('New asks once about unsaved writing, and staying keeps everything', () => {
 	const asked: { heading: string; run: () => void; cancelRun?: () => void }[] = [];
 	const work = imageWork(async () => { throw new Error('no request expected'); },

@@ -132,6 +132,7 @@
 		onOpenModelSelection: () => void;
 		onOpenCatalogModal: () => void;
 		onClearInput: () => void;
+		onOpenExamples: () => void;
 		onRememberBatchPrompt: (prompt: string) => void | Promise<void>;
 		onReplaceBatchText: (text: string) => Promise<boolean>;
 		onSubmit: () => void | Promise<void>;
@@ -219,6 +220,7 @@
 		onOpenModelSelection,
 		onOpenCatalogModal,
 		onClearInput,
+		onOpenExamples,
 		onRememberBatchPrompt,
 		onReplaceBatchText,
 		onSubmit,
@@ -354,9 +356,14 @@
 				</div>
 				<div class="input-description">{t().inputSectionHint}</div>
 			</div>
-			<Tooltip placement="left" text={t().tooltipDescriptionNew}>
-				<button class="ghost-btn has-icon" onclick={onClearInput}><InkuIcon name="btn-new" />{t().clearInputBtn}</button>
-			</Tooltip>
+			<div class="input-label-actions">
+				<Tooltip placement="left" text={t().tooltipExamples}>
+					<button class="ghost-btn has-icon" aria-haspopup="dialog" onclick={onOpenExamples}><InkuIcon name="btn-examples" />{t().examplesTitle}</button>
+				</Tooltip>
+				<Tooltip placement="left" text={t().tooltipDescriptionNew}>
+					<button class="ghost-btn has-icon" onclick={onClearInput}><InkuIcon name="btn-new" />{t().clearInputBtn}</button>
+				</Tooltip>
+			</div>
 		</div>
 		<!-- The grey ranges are painted behind the textarea, which cannot colour
 		     its own text. -->
@@ -665,6 +672,7 @@
 		gap: 8px;
 	}
 	.input-label-text { min-width: 0; }
+	.input-label-actions { display: flex; flex: none; gap: 6px; }
 	.input-label :global(.tooltip-wrap) { flex: none; }
 	.input-heading-word { display: inline-flex; align-items: center; gap: 5px; }
 	.input-heading { color: var(--fg); font-size: var(--ui-font-size-14); line-height: 1.35; font-weight: 600; }

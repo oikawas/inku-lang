@@ -8,6 +8,9 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- **Web and Server.** The Describe tab has an **Examples** button just left of **New**. Choosing an example starts a new work with that text as its description. Painting does not start. With unsaved writing, you are asked first.
+  - There are 10 examples in Japanese and 10 in English, on two tabs. The language of the screen comes first.
+  - On the **Examples** page under Making in the settings, you can rewrite, add, delete and reorder them, up to 10 in each language. They are kept for your account, and each language can go back to the original examples.
 - The Mac and iPad screens now follow the Web. The iPhone's screens do not change.
   - With unsaved writing, you are asked before opening another work, pressing **New**, starting the demo or a batch, and similar steps. After a painting, unsaved writing in the fields it was not painted from stays.
   - The instruction editor and the window of new instructions can save a draft on the device. When you close one with changes, you can discard them, keep writing, or save a draft and close.

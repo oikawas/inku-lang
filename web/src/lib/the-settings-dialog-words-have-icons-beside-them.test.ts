@@ -23,6 +23,7 @@ const TABS: [string, string, string][] = [
 	['misc', 'settingsNavDisplayOperation', 'set-display'],
 	['museum', 'settingsTabMuseum', 'btn-exhibit'],
 	['draw_defaults', 'settingsNavDrawDefaults', 'btn-change'],
+	['examples', 'examplesTitle', 'btn-examples'],
 	['demo', 'modeDemo', 'set-demo'],
 	['export', 'settingsTabExport', 'set-file-save'],
 	['chatgpt', 'settingsNavChatgpt', 'set-chatgpt'],

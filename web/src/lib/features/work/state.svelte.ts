@@ -1695,6 +1695,16 @@ export function createWorkState(deps: WorkStateDeps) {
 		afterLeavingWriting(writingLostByNew(currentUnfinishedWriting(), tab), clearInputNow);
 	}
 
+	/** A new work whose description is an example the author chose. Nothing is drawn.
+	 *  The text is the program's, so leaving it as it is loses no writing. */
+	function startFromExample(text: string, started: () => void): void {
+		afterLeavingWriting(writingLostByNew(currentUnfinishedWriting(), 'single'), () => {
+			clearInputNow();
+			input = settledInput = text;
+			started();
+		});
+	}
+
 	/** The displayed work is gone (in the trash or deleted) and no other takes its
 	 *  place. What the author has unfinished stays in its box, belonging to no
 	 *  work: the next drawing from it is a new work, not a child of the lost one. */
@@ -2017,6 +2027,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		clearForSignedOut,
 		replay,
 		clearInput,
+		startFromExample,
 	};
 }
 

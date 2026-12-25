@@ -139,6 +139,25 @@ class ExportTemplatesBody(BaseModel):
     )
 
 
+class ExampleDescriptionsUpdateBody(BaseModel):
+    ja: list[str] | None = Field(
+        default=None,
+        description=(
+            "Japanese example descriptions, in the order they are shown: at most 10, each up to 1,000 characters. "
+            "Blank ones are dropped and an empty list is kept. Null or omitted gives the built-in Japanese examples."
+        ),
+    )
+    en: list[str] | None = Field(
+        default=None,
+        description="English example descriptions, by the same rules. Null or omitted gives the built-in English examples.",
+    )
+
+
+class ExampleDescriptionsResponse(BaseModel):
+    ja: list[str] = Field(description="The user's Japanese example descriptions, or the built-in ones where the user changed none.")
+    en: list[str] = Field(description="The user's English example descriptions, or the built-in ones where the user changed none.")
+
+
 class PluginStorageBody(BaseModel):
     storage: dict = Field(
         default_factory=dict,
@@ -304,7 +323,7 @@ def api_auth_me_profile(
 
 @router.get("/api/auth/me/settings-defaults", summary="Get shared settings defaults")
 def api_auth_me_settings_defaults() -> dict:
-    """Return the core's export, demo, history-strip defaults and limits for the signed-in user."""
+    """Return the core's defaults and limits for export, demo, history-strip and example description settings."""
     return _SETTINGS_DEFAULTS
 
 
@@ -365,6 +384,30 @@ def api_auth_me_update_export_templates(
     if templates is None:
         raise HTTPException(status_code=404, detail="user not found")
     return ExportTemplatesBody(templates=templates)
+
+
+@router.get("/api/auth/me/example-descriptions", response_model=ExampleDescriptionsResponse,
+            summary="Get example descriptions")
+def api_auth_me_example_descriptions(actor: dict = Depends(_current_user)) -> ExampleDescriptionsResponse:
+    """Return the example descriptions the signed-in user may start a new work from, in Japanese and English."""
+    return ExampleDescriptionsResponse(**_db.get_user_example_descriptions(actor["id"]))
+
+
+@router.put("/api/auth/me/example-descriptions", response_model=ExampleDescriptionsResponse,
+            summary="Replace example descriptions")
+def api_auth_me_update_example_descriptions(
+    body: ExampleDescriptionsUpdateBody,
+    actor: dict = Depends(_current_user),
+) -> ExampleDescriptionsResponse:
+    """Replace the signed-in user's example descriptions in both languages, and return them.
+
+    A language left out goes back to the built-in examples. More than 10 in a language, or one over
+    1,000 characters, is rejected with 400.
+    """
+    try:
+        return ExampleDescriptionsResponse(**_db.update_user_example_descriptions(actor["id"], body.model_dump()))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
 
 
 @router.get("/api/auth/me/plugin-storage", response_model=PluginStorageBody, summary="Get plugin storage")

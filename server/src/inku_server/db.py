@@ -1633,6 +1633,18 @@ def update_user_export_templates(user_id: str, items: list[dict]) -> list[dict] 
     return _user_export_template_store().update(user_id, items)
 
 
+def _user_example_descriptions_store() -> _settings.UserExampleDescriptionsStore:
+    return _settings.UserExampleDescriptionsStore(_app_settings_store())
+
+
+def get_user_example_descriptions(user_id: str) -> dict[str, list[str]]:
+    return _user_example_descriptions_store().get(user_id)
+
+
+def update_user_example_descriptions(user_id: str, examples: dict) -> dict[str, list[str]]:
+    return _user_example_descriptions_store().update(user_id, examples)
+
+
 def _normalize_plugin_storage(storage: dict) -> dict:
     return _settings.normalize_plugin_storage(storage)
 

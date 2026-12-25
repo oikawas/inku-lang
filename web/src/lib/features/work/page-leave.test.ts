@@ -29,7 +29,7 @@ test('a step the page takes by itself is not asked about, and the next one is', 
 
 test('each holder of unsaved writing answers the same question as its own way out', () => {
 	const page = read('../../../routes/+page.svelte');
-	assert.match(page, /onbeforeunload=\{\(event\) => askBeforeUnload\(event, writingLostByUnload\(\) \|\| grab\.keeping\)\}/);
+	assert.match(page, /onbeforeunload=\{\(event\) => askBeforeUnload\(event, writingLostByUnload\(\) \|\| grab\.keeping \|\| examples\.dirty\)\}/);
 	assert.match(page, /function writingLostByUnload\(\): boolean \{\s*return keptWriting\.waiting \|\| !!session\.currentUser && !demoRunning && work\.unfinishedWriting\.length > 0;/);
 	const editor = read('../../components/DdlEditorDialog.svelte');
 	assert.match(editor, /onbeforeunload=\{\(event\) => askBeforeUnload\(event, closeQuestion\(\) !== 'none'\)\}/);

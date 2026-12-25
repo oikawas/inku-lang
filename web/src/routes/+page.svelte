@@ -83,6 +83,8 @@
 	import { createSessionState, type UserItem, type UserModelSettings } from '$lib/features/session/state.svelte';
 	import { createWorkState } from '$lib/features/work/state.svelte';
 	import { createSettingsController } from '$lib/features/settings/state.svelte';
+	import { createExampleTexts } from '$lib/features/examples/examples.svelte';
+	import ExamplePicker from '$lib/features/examples/ExamplePicker.svelte';
 	import { newPngTemplate, patchExportTemplate, readExportTemplates, writeExportTemplates, type ExportTemplate } from '$lib/exportTemplates';
 	import { loadSettingsDefaults, loadedSettingsDefaults } from '$lib/settings-defaults';
 	// Persisted settings: one feature, one file.  Adding a setting must not send
@@ -545,6 +547,7 @@
 		loadAvailableModels,
 		refreshCurrentUserSettings: () => session.refreshCurrentUserSettings(),
 		loadExportTemplates,
+		loadExampleTexts: () => examples.load(),
 		cancelModelSelection: restoreModelSelection,
 		requestConfirmation,
 		setRenderFanoutLimit: (limit) => { renderFanoutLimit = limit; },
@@ -553,6 +556,8 @@
 		// settings would not reach the Saijiki until the page was reloaded.
 		pluginsChanged: () => { void loadPluginVocabulary(); }
 	});
+	const examples = createExampleTexts({ apiFetch, describeApiError });
+	let examplePickerOpen = $state(false);
 	let chatgptActor: string | undefined;
 	$effect(() => {
 		const actor = session.currentUser?.id;
@@ -1425,6 +1430,8 @@
 		demoPromptModelCatalog = [];
 		exportTemplates = [];
 		exportTemplateStatus = null;
+		examplePickerOpen = false;
+		examples.forget();
 		settings.resetForLoggedOut();
 		chatgptPlanAvailable = false;
 		modelCatalogRequest++;
@@ -3201,7 +3208,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	});
 </script>
 
-<svelte:window onclick={handleDocClick} onbeforeunload={(event) => askBeforeUnload(event, writingLostByUnload() || grab.keeping)} />
+<svelte:window onclick={handleDocClick} onbeforeunload={(event) => askBeforeUnload(event, writingLostByUnload() || grab.keeping || examples.dirty)} />
 
 <!-- ══════════════════════════════════════════════════════════ -->
 <!--  ROOT                                                       -->
@@ -3384,6 +3391,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						onOpenModelSelection={() => openModelSelection(false, false, true)}
 						onOpenCatalogModal={openCatalogModal}
 						onClearInput={work.clearInput}
+						onOpenExamples={() => (examplePickerOpen = true)}
 						onRememberBatchPrompt={(prompt) => batch.rememberPrompt(prompt)}
 						onSubmit={work.requestSubmit}
 						onForkDescription={work.forkPipelineDescription}
@@ -3946,6 +3954,12 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		{/snippet}
 	</DemoPanel>
 {/snippet}
+{#if examplePickerOpen}
+	<ExamplePicker {examples}
+		onChoose={(text) => work.startFromExample(text, () => (examplePickerOpen = false))}
+		onEdit={() => { examplePickerOpen = false; settings.openSettings('examples'); }}
+		onClose={() => (examplePickerOpen = false)} />
+{/if}
 {#if settings.opened}
 	{#await import('$lib/components/SettingsModal.svelte') then { default: SettingsModal }}
 		<SettingsModal
@@ -3985,6 +3999,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			bind:pngAlphaWhite={exportSettings.pngAlphaWhite}
 			bind:animationExportSettings={exportSettings.selectedAnimation}
 			bind:cardExportSettings={exportSettings.card}
+			{examples}
 			{exportTemplates}
 			{exportTemplateStatus}
 			onChooseDownloadFolder={() => session.chooseDownloadFolder()}

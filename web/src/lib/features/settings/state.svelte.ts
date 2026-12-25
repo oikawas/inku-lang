@@ -56,6 +56,7 @@ type SettingsControllerDeps<TActor extends SettingsActor> = {
 	loadAvailableModels: () => void | Promise<void>;
 	refreshCurrentUserSettings: () => boolean | Promise<boolean>;
 	loadExportTemplates: () => void | Promise<void>;
+	loadExampleTexts: () => void | Promise<void>;
 	cancelModelSelection: () => void;
 	requestConfirmation: (confirmation: Confirmation) => void;
 	setRenderFanoutLimit: (limit: number) => void;
@@ -121,6 +122,7 @@ export function createSettingsController<TActor extends SettingsActor>(
 			if (tab === 'db' || tab === 'server_misc' || tab === 'logs') void serverAdministration.loadStatus();
 			if (tab === 'users') void userAdministration.load();
 			if (tab === 'export') void deps.loadExportTemplates();
+			if (tab === 'examples') void deps.loadExampleTexts();
 		}
 	});
 

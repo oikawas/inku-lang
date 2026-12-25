@@ -27,6 +27,7 @@ SETTINGS_TABS = {
     "users",
     "export",
     "demo",
+    "examples",
     "misc",
     "server_misc",
     "logs",
@@ -57,6 +58,7 @@ BATCH_PROMPT_HISTORY_MAX_TEXT = _SETTINGS_DEFAULTS["limits"]["batch_prompt_histo
 DEMO_DEFAULT_SETTINGS = _SETTINGS_DEFAULTS["demo_settings"]
 EXPORT_TEMPLATE_LIMIT = _SETTINGS_DEFAULTS["limits"]["export_templates"]["count"]
 EXPORT_TEMPLATE_DEFAULTS = _SETTINGS_DEFAULTS["export_templates"]
+EXAMPLE_DESCRIPTIONS_KEY_PREFIX = "example-descriptions:"
 PLUGIN_STORAGE_MAX_BYTES = 20_000
 OUTPUT_SAVE_SETTINGS_KEY = "output_save_settings"
 OUTPUT_SAVE_DEFAULT_SETTINGS = {
@@ -133,6 +135,11 @@ _SETTINGS_ERRORS = {
     "batch_prompt_history_not_list": "batch prompt history must be a list",
     "batch_prompt_history_not_string": "batch prompt history must contain strings",
     "batch_prompt_history_too_long": "batch prompt history item is too long",
+    "example_descriptions_not_object": "example descriptions must be an object",
+    "example_descriptions_not_list": "example descriptions must be a list",
+    "example_description_not_string": "example descriptions must be strings",
+    "example_description_too_long": "example description is too long",
+    "example_descriptions_too_many": "too many example descriptions",
     "demo_settings_not_object": "demo settings must be an object",
     "demo_prompt_provider_required": "demo prompt provider is required",
     "demo_prompt_model_required": "demo prompt model is required",
@@ -261,6 +268,31 @@ class UserExportTemplateStore:
             row.export_templates = json.dumps(clean, ensure_ascii=False)
             session.commit()
             return clean
+
+
+def example_descriptions_key(user_id: str) -> str:
+    """The app setting that holds one user's own example descriptions."""
+    return f"{EXAMPLE_DESCRIPTIONS_KEY_PREFIX}{user_id}"
+
+
+@dataclass(frozen=True)
+class UserExampleDescriptionsStore:
+    """Read and write one user's example descriptions, in Japanese and English.
+
+    Only the languages the user changed are stored, so the others keep the
+    texts the release ships.
+    """
+
+    app_settings: AppSettingsStore
+
+    def get(self, user_id: str) -> dict[str, list[str]]:
+        stored = self.app_settings.read(example_descriptions_key(user_id)) or {}
+        return _settings_rule("normalize_example_descriptions", examples=stored, mode="round")["examples"]
+
+    def update(self, user_id: str, examples: dict) -> dict[str, list[str]]:
+        answer = _settings_rule("normalize_example_descriptions", examples=examples, mode="refuse")
+        self.app_settings.write(example_descriptions_key(user_id), answer["saved"])
+        return answer["examples"]
 
 
 def normalize_plugin_storage(storage: dict) -> dict:

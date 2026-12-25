@@ -1,11 +1,24 @@
 //! Host-neutral normalization of saved user settings.
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::LazyLock};
 
 use serde_json::{Map, Value, json};
 
 use crate::shipping_defaults::{Mode, Refused, mode_of, python_int, refused};
 
 const FIELDS: [&str; 4] = ["generation", "model", "engine_version", "bytes"];
+
+/// Example descriptions: at most this many in each language, each at most this long.
+const EXAMPLE_COUNT: usize = 10;
+const EXAMPLE_TEXT: usize = 1000;
+const EXAMPLE_LANGUAGES: [&str; 2] = ["ja", "en"];
+
+/// The examples every user starts with. The two languages are separate sets,
+/// not translations of each other, and the texts are used as they are.
+static EXAMPLES: LazyLock<Value> = LazyLock::new(|| {
+    let file: Value = serde_json::from_str(include_str!("../data/example-descriptions.json"))
+        .expect("example-descriptions.json");
+    json!({"ja": file["ja"], "en": file["en"]})
+});
 
 fn exports() -> Value {
     json!([
@@ -24,10 +37,12 @@ fn demo() -> Value {
 fn defaults() -> Value {
     json!({"outcome":"ok", "export_templates": exports(), "demo_settings": demo(),
         "history_strip_fields":["generation","model"],
+        "example_descriptions": *EXAMPLES,
         "limits":{"export_templates":{"count":20,"id":80,"name":80,"description":240,"y_px":{"min":64,"max":12000}},
             "batch_prompt_history":{"count":50,"text":20000},
             "demo_settings":{"seed_phrase":1000,"interval_seconds":{"min":1,"max":3600},"timeout_seconds":{"min":60,"max":86400}},
-            "history_strip_fields":{"count":3,"allowed":FIELDS}}})
+            "history_strip_fields":{"count":3,"allowed":FIELDS},
+            "example_descriptions":{"count":EXAMPLE_COUNT,"text":EXAMPLE_TEXT}}})
 }
 
 fn cut(text: &str, length: usize) -> String {
@@ -185,6 +200,87 @@ fn batch_history(value: &Value, mode: Mode) -> Result<Value, Refused> {
     Ok(json!(result))
 }
 
+/// One language's list: blank ones dropped, the order kept, an empty list kept.
+fn example_list(items: &Value, mode: Mode) -> Result<Vec<String>, Refused> {
+    let not_list = || {
+        refused(
+            "example_descriptions_not_list",
+            "example descriptions must be a list",
+        )
+    };
+    let mut texts = Vec::new();
+    for item in items.as_array().ok_or_else(not_list)? {
+        let text = item.as_str().map(|text| {
+            crate::input_whitespace::trim_input_whitespace(
+                &text.replace("\r\n", "\n").replace('\r', "\n"),
+            )
+            .to_owned()
+        });
+        let problem = match &text {
+            None => Some((
+                "example_description_not_string",
+                "example descriptions must be strings",
+            )),
+            Some(text) if text.chars().count() > EXAMPLE_TEXT => Some((
+                "example_description_too_long",
+                "example description is too long",
+            )),
+            Some(_) => None,
+        };
+        if let Some((code, reason)) = problem {
+            if mode == Mode::Round {
+                continue;
+            }
+            return Err(refused(code, reason));
+        }
+        texts.extend(text.filter(|text| !text.is_empty()));
+    }
+    if texts.len() > EXAMPLE_COUNT {
+        if mode == Mode::Refuse {
+            return Err(refused(
+                "example_descriptions_too_many",
+                "too many example descriptions",
+            ));
+        }
+        texts.truncate(EXAMPLE_COUNT);
+    }
+    Ok(texts)
+}
+
+/// `examples` is what to show, both languages filled. `saved` holds only the
+/// languages the user changed, so a language left alone, or put back to the
+/// first texts, keeps following the release's own.
+fn example_descriptions(value: &Value, mode: Mode) -> Result<Value, Refused> {
+    let empty = Map::new();
+    let given = match value.as_object() {
+        Some(given) => given,
+        None if mode == Mode::Round => &empty,
+        None => {
+            return Err(refused(
+                "example_descriptions_not_object",
+                "example descriptions must be an object",
+            ));
+        }
+    };
+    let mut examples = EXAMPLES.clone();
+    let mut saved = Map::new();
+    for language in EXAMPLE_LANGUAGES {
+        let Some(items) = given.get(language).filter(|items| !items.is_null()) else {
+            continue;
+        };
+        match example_list(items, mode) {
+            Ok(texts) if json!(texts) != EXAMPLES[language] => {
+                examples[language] = json!(texts);
+                saved.insert(language.to_owned(), json!(texts));
+            }
+            Ok(_) => {}
+            Err(_) if mode == Mode::Round => {}
+            Err(refusal) => return Err(refusal),
+        }
+    }
+    Ok(json!({"outcome":"ok","examples":examples,"saved":saved}))
+}
+
 fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
@@ -315,6 +411,9 @@ pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Resul
         "normalize_batch_prompt_history" => mode_of(request)
             .and_then(|mode| batch_history(request.get("items").unwrap_or(&Value::Null), mode))
             .map(|items| json!({"outcome":"ok","items":items})),
+        "normalize_example_descriptions" => mode_of(request).and_then(|mode| {
+            example_descriptions(request.get("examples").unwrap_or(&Value::Null), mode)
+        }),
         "normalize_demo_settings" => mode_of(request)
             .and_then(|mode| demo_settings(request.get("settings").unwrap_or(&Value::Null), mode))
             .map(|settings| json!({"outcome":"ok","settings":settings})),

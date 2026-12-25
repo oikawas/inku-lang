@@ -478,18 +478,18 @@ Choosing, saving, and discarding options work as in 8.2.
 
 In your own saved work you can move the things in the picture with the mouse or a finger. The original does not change, and no LLM is used.
 
-1. On the Work tab, press `Move a thing` (the button with a hand) at the lower left of the picture. You can also start with `Move a thing` in the work-editing menu (`Refine` on the Work tab, or `…` on each work in the Lineage tab). A band appears under the picture.
+1. On the Work tab, press `Move a thing` (the button with a hand) at the lower left of the picture. You can also start with `Move a thing` in the work-editing menu (`Refine` on the Work tab, or `…` on each work in the Lineage tab). A band appears under the picture. While you move things, the caption and the buttons that cannot be used meanwhile, such as the star and export, are hidden to keep the picture clear. They return when you keep the result or cancel.
 2. Drag a thing in the picture and let go where you want it. Resting the pointer on a thing you can take lights it up. A thing stops at the edge of the paper.
 3. Go on to move other things as well.
 4. Press `Keep this` to save everything you moved as one new work in the same series. Press `Cancel` to return to the saved picture.
 
 When something overlaps the thing, such as its shadow, choose `With overlaps` or `Only this` in the band. It starts with `With overlaps`. The choice applies to the thing you moved last.
 
-`Choose from a list` shows the things and nine places (the four golden section crossings, the four lines of thirds, the center). Choose a thing and press a place to move it there. This needs no touch on the picture, so it works with the keyboard alone.
+`Choose from a list` shows the things and nine places (the four golden section crossings, the four lines of thirds, the center) at the right of the picture, or under it on a narrow screen. Choose a thing and press a place to move it there. This needs no touch on the picture, so it works with the keyboard alone.
 
 While the picture is zoomed in, dragging outside the things moves the picture as before. Hold Space to move the picture from on top of a thing. Esc undoes only the move in progress while you are dragging; otherwise it does the same as `Cancel`.
 
-Nothing is saved until you keep it. If you press `Cancel` or go to another work with things moved, a dialog asks first.
+Nothing is saved until you keep it. If you press `Cancel` or go to another work with things moved, a dialog asks first. If the work you kept is already in the trash, the band says so; press `Keep this` again to keep a new one.
 
 One work takes up to 32 moves. Moving the same thing again and again counts as one.
 

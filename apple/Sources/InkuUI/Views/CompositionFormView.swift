@@ -259,7 +259,7 @@ public struct CompositionFormView: View {
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(selected ? Color.accentColor : InkuColor.border))
                 .overlay(alignment: .topTrailing) { if law == form.currentMainLaw { Text(model.display.webCopy("compositionTargetNow", "今")).inkuFont(10).padding(3) } }
         }.buttonStyle(.plain).disabled(form.running || model.isBusy)
-            .inkuTooltip(CompositionNames.lawSummary(law, language: model.display.preferences.language))
+            .inkuTooltip(model.display.tooltipValue(CompositionNames.lawSummary(law, language: model.display.preferences.language)))
             .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 

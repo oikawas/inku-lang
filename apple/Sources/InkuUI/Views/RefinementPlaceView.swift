@@ -141,7 +141,7 @@ struct RefinementPlaceView: View {
                             .opacity(["ok", "clamped"].contains(state ?? "") ? 1 : 0.3)
                             .position(x: geometry.size.width * point.x, y: geometry.size.height * point.y)
                             .accessibilityLabel(PlacePresentation.title(unit: unit, place: id, display: model.display))
-                            .inkuTooltip(PlacePresentation.title(unit: unit, place: id, display: model.display))
+                            .inkuTooltip(model.display.tooltipValue(PlacePresentation.title(unit: unit, place: id, display: model.display)))
                     }
                 }
             }.aspectRatio(1, contentMode: .fit)

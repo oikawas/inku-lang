@@ -11,32 +11,26 @@ private struct LineageNodeRefinementMenu: View {
     let onAction: (SavedWork, String) -> Void
     let writingLocked: Bool
 
-    private var title: String {
-        let title = model.display.webCopy("workActionMenuTitle", "作品編集")
-        switch model.workActionState(for: work) {
-        case .userDDL: return title + " " + model.display.webCopy("workActionDdlOrigin", "（DDL直接生成作品）")
-        case .lockedDescription: return title + " " + model.display.webCopy("descriptionLockedMark", "ロック")
-        default: return title
-        }
-    }
-
     var body: some View {
         Section {
             SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked)
         } header: {
-            Text(title)
+            Text(model.workActionMenuTitle(work))
         }
     }
 }
 
-/// The lock of a work fixed by an edited DDL, read here for the same reason as the menu above.
+/// The lock of a work whose description is held (LineagePanel.svelte `held-mark`), read here for the same reason as the menu above.
 @MainActor
 private struct LineageNodeLockMark: View {
     let model: AppModel
     let work: SavedWork
 
     var body: some View {
-        if model.workActionState(for: work) == .lockedDescription {
+        if let held = model.heldWords(for: work) {
+            Label(model.display.webCopy("descriptionLockedShort", "ロック"), systemImage: "lock.fill").inkuFont(10)
+                .inkuTooltip(model.display.tooltipValue(held.reason))
+        } else if model.workActionState(for: work) == .lockedDescription {
             Label(model.display.webCopy("descriptionLockedMark", "ロック"), systemImage: "lock.fill").inkuFont(10)
                 .inkuTooltip(model.display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason"))
         }
@@ -708,8 +702,15 @@ private struct LineageNodeCard: View, Equatable {
     }
 
     private var operationRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(operation).fixedSize()
+        let moved = model.usesDrawDefaults ? operation : derivationText(parentEdge, display: display)
+        return HStack(alignment: .firstTextBaseline, spacing: 5) {
+            if moved == operation {
+                Text(operation).fixedSize()
+            } else {
+                // Things moved by hand: "配置（椿を右へ）", whole in the tooltip where a name is cut.
+                Text(moved).lineLimit(1)
+                    .inkuTooltip(display.tooltipValue(derivationWhole(parentEdge, display: display)), focus: .none)
+            }
             if let detail = compositionDerivationDetail(parentEdge, display: display) {
                 Text(detail).lineLimit(1)
             }

@@ -51,7 +51,10 @@ struct LineageDetailsView: View {
                             row(model.display.webCopy("historyModelInterpretation", "指示書のモデル"), work.stage1Model.map(naming.displayName))
                             row(model.display.webCopy("historyModelCompletion", "補完のモデル"), work.stage2Model.map(naming.displayName))
                             row(model.display.label("seed", "Seeds"), [work.renderSeed, work.compositionSeed, work.interpretationSeed].map { $0 ?? "—" }.joined(separator: " / "))
-                            row(model.display.localized("派生"), operation)
+                            if let edge = information?.edge, !model.usesDrawDefaults {
+                                row(model.display.localized("派生"), derivationText(edge, display: model.display),
+                                    whole: derivationWhole(edge, display: model.display))
+                            } else { row(model.display.localized("派生"), operation) }
                             if let detail = compositionDerivationDetail(information?.edge, display: model.display) {
                                 row(model.display.label("変更", "Change"), detail)
                             }
@@ -105,10 +108,12 @@ struct LineageDetailsView: View {
         }
     }
 
-    private func row(_ label: String, _ value: String?) -> some View {
+    /// `whole` is the value uncut, where the row cuts it.
+    private func row(_ label: String, _ value: String?, whole: String = "") -> some View {
         GridRow {
             Text(label).foregroundStyle(.secondary).frame(minWidth: phone ? nil : 135, alignment: .leading)
-            Text(value ?? "—").textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            Text(value ?? "—").textSelection(.enabled).inkuTooltip(model.display.tooltipValue(whole), focus: .none)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

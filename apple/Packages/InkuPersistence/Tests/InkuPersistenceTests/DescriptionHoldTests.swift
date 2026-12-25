@@ -58,6 +58,9 @@ struct DescriptionHoldTests {
                         "writtenMoved": .written, "picture": .picture, "oldPicture": .picture, "unknown": .either])
         #expect(try await db.descriptionHold(workID: "missing") == nil)
         #expect(try await db.descriptionHoldReasons(workIDs: []) == [:])
+        // A page at once says the same as one work at a time.
+        #expect(try await db.descriptionHolds(workIDs: Self.rows.map(\.id) + ["missing"]) == whole)
+        #expect(try await db.descriptionHolds(workIDs: []) == [:])
     }
 
     @Test func theThingsMovedSinceTheWorkWhoseCompositionIsShown() async throws {
@@ -82,5 +85,6 @@ struct DescriptionHoldTests {
         // A lineage that ends in itself ends.
         _ = try await raw.write { try $0.execute(sql: "UPDATE lineage_edges SET parent_node_id = 'n-again' WHERE child_node_id = 'n-moved'") }
         #expect(try await db.descriptionHold(workID: "again")?.reason == .moved)
+        #expect(try await db.descriptionHolds(workIDs: ["again"]) == ["again": .moved])
     }
 }

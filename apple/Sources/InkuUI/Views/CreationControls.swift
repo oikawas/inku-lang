@@ -495,6 +495,7 @@ struct CreationDisplayedProcess: View {
     @State private var beforeReviewFailed = false
     @State private var displayedContext: SavedAuthoringContext?
     @State private var composition: CompositionRecordSnapshot?
+    @State private var movedThings: Set<Int> = []
     private var readRecord: Data? { displayedContext?.descriptionDDL ?? (model.selectedWorkID == work.id ? model.savedDescriptionDDL : nil) }
     /// The language of the instructions is decided by core; it is asked again only when the text, the recorded
     /// language or the display language changes, not on every redraw of this panel.
@@ -541,12 +542,15 @@ struct CreationDisplayedProcess: View {
         .task(id: work.id) {
             displayedContext = nil
             composition = nil
+            movedThings = []
             guard saved else { return }
             let context = try? await model.savedConfiguration(workID: work.id)
             let record = try? await model.compositionRecord(work: work)
+            let moved = record?.own == nil ? await model.thingsMovedByHand(in: work, since: record?.inherited?["history_id"].string) : []
             guard !Task.isCancelled else { return }
             displayedContext = context
             composition = record
+            movedThings = moved
         }
     }
 
@@ -580,7 +584,7 @@ struct CreationDisplayedProcess: View {
                 } label: { Text(readRecord != nil ? model.display.webCopy("readDrawReadingLabel", "写生（読み）") : model.display.webCopy("sketchLabel", "写生")).inkuFont(12, weight: .semibold) }
                 .inkuTooltip(model.display.tooltip("写生層が書いた文章を表示します。", serverKey: "tooltipSketchToggle"))
             }
-            CompositionSection(model: model, work: work, snapshot: composition, saved: saved, disabled: !saved || disabled,
+            CompositionSection(model: model, work: work, snapshot: composition, movedThings: movedThings, saved: saved, disabled: !saved || disabled,
                                onAction: onWorkAction)
         }
     }

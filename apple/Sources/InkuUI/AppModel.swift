@@ -448,6 +448,10 @@ public final class AppModel {
         if sent.contains(.instructions), let source = boxes.source, instructionsBox?.text == source { instructionsBox?.settled = source }
     }
     private var workActionStates: [String: SavedWorkActionState] = [:]
+    /// Why held works are held, up to the root and from the edge to the parent alone (`DescriptionHoldWords.swift`).
+    private(set) var descriptionHolds: [String: DescriptionHold.Reason] = [:]
+    private(set) var stripDescriptionHolds: [String: DescriptionHold.Reason] = [:]
+    @ObservationIgnored private var descriptionHoldReads: Set<String> = []
     public private(set) var imageWorkProvenance: [String: String] = [:]
     public private(set) var savedDisplayLabels: [String: String] = [:]
     /// Web `batch_line_number` of works whose batch run is recorded too: the library card's top-left number.
@@ -1396,9 +1400,23 @@ public final class AppModel {
         guard let host else { throw HostError("pipeline_unavailable") }
         let context = try await host.savedAuthoringContext(workID: workID)
         let locked = try await host.descriptionLocked(workID: workID)
+        // With the state, so that a moved work is never named by the state alone.
+        try? await readDescriptionHolds([workID])
         workActionStates[workID] = SavedWorkActionState(context, locked: locked)
         if context.imageDDL != nil { imageWorkProvenance[workID] = context.imageProvenance ?? "" }
         return context
+    }
+
+    /// Read once for each work, a page at a time. The iPhone shows none.
+    private func readDescriptionHolds(_ workIDs: Set<String>) async throws {
+        let ids = Array(workIDs.subtracting(descriptionHoldReads))
+        guard !usesDrawDefaults, !ids.isEmpty, let database else { return }
+        let token = workActionReadToken
+        let whole = try await database.descriptionHolds(workIDs: ids), own = try await database.descriptionHoldReasons(workIDs: ids)
+        guard token == workActionReadToken else { return }
+        descriptionHoldReads.formUnion(ids)
+        if !whole.isEmpty { descriptionHolds.merge(whole) { _, new in new } }
+        if !own.isEmpty { stripDescriptionHolds.merge(own) { _, new in new } }
     }
 
     public func compositionRecord(work: SavedWork) async throws -> CompositionRecordSnapshot {
@@ -1530,7 +1548,7 @@ public final class AppModel {
         let eligible = Set(workIDs).subtracting(workActionReadsInFlight)
         let missing = eligible.filter { workActionStates[$0] == nil }
         let labelIDs = eligible.subtracting(displayLabelReads)
-        guard !missing.isEmpty || !labelIDs.isEmpty, let host else { return }
+        guard !missing.isEmpty || !labelIDs.isEmpty || (!usesDrawDefaults && !eligible.isSubset(of: descriptionHoldReads)), let host else { return }
         let token = workActionReadToken
         let reading = Set(missing).union(labelIDs)
         workActionReadsInFlight.formUnion(reading)
@@ -1544,9 +1562,12 @@ public final class AppModel {
             LibraryPerformanceProbe.actionSummaryRead()
             let summaries = try await host.savedAuthoringSummaries(workIDs: Array(missing))
             let locks = try await host.descriptionLocks(workIDs: Array(missing))
-            let labels = try await host.savedDisplayLabels(workIDs: Array(labelIDs))
+            var labels = try await host.savedDisplayLabels(workIDs: Array(labelIDs))
             let batchLines = try await host.savedBatchLineNumbers(workIDs: Array(labelIDs))
+            try await readDescriptionHolds(eligible)
             guard token == workActionReadToken, !Task.isCancelled else { return }
+            // "DDL" names a work drawn straight from instructions; moving a thing in another work saves the same origin.
+            labels = labels.filter { $0.value != "DDL" || [nil, .written].contains(descriptionHolds[$0.key]) }
             let states = Dictionary(uniqueKeysWithValues: missing.map { id in
                 (id, summaries[id].map { $0.isImage ? .image : SavedWorkActionState(origin: $0.origin, locked: locks[id] ?? true) } ?? .unavailable)
             })
@@ -2981,6 +3002,7 @@ public final class AppModel {
             selectedContext = nil
             currentView = nil
             workActionStates = [:]
+            descriptionHolds = [:]; stripDescriptionHolds = [:]; descriptionHoldReads = []
             imageWorkProvenance = [:]
             savedDisplayLabels = [:]
             savedBatchLineNumbers = [:]

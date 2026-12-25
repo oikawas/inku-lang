@@ -8,6 +8,8 @@ struct CompositionSection: View {
     @Bindable var model: AppModel
     let work: SavedWork
     let snapshot: CompositionRecordSnapshot?
+    /// The numbers of the things moved by hand since the work whose composition is shown.
+    var movedThings: Set<Int> = []
     let saved: Bool
     let disabled: Bool
     let onAction: (SavedWork, String) -> Void
@@ -26,16 +28,16 @@ struct CompositionSection: View {
         VStack(alignment: .leading, spacing: 6) {
             DisclosureGroup(isExpanded: open) {
                 if let answer {
-                    if model.workActionState(for: work) != .userDDL {
+                    if !model.drawnFromInstructions(work) {
                       HStack {
-                        if model.workActionState(for: work)?.showsDescriptionActions == true {
+                        if model.workActionState(for: work) != nil {
                             Button { onAction(work, "composition-form") } label: {
                                 InkuIconLabel(icon: .btnChangeComp, title: display.webCopy("workActionComposition", "構図と法則を変える"))
                             }
                                 .disabled(disabled || model.workActionState(for: work)?.canReadDescription != true)
-                                // CompositionSection.svelte:89: the reason shows only for a work whose DDL was edited.
-                                .inkuTooltip(model.workActionState(for: work) == .lockedDescription
-                                             ? display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason") : "")
+                                // CompositionSection.svelte:89: the reason shows only for a work whose description is held.
+                                .inkuTooltip(model.heldWords(for: work).map { display.tooltipValue($0.reason) }
+                                             ?? (model.workActionState(for: work) == .lockedDescription ? display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason") : ""))
                         }
                         Button { onAction(work, "layout") } label: {
                             InkuIconLabel(icon: .btnChangeLayout, title: display.webCopy("canvasVaryComposition", "配置を変える"))
@@ -110,9 +112,8 @@ struct CompositionSection: View {
                         Text(CompositionNames.roleName(thing["role"].string ?? "", language: language)).inkuFont(11).foregroundStyle(.secondary)
                         VStack(alignment: .leading) {
                             Text(thing["what"].string ?? "").inkuFont(12)
-                            if let number = thing["thing"].number, let moved = snapshot?.places.first(where: { $0["thing"].number == number }), let at = moved["at"].string {
-                                Text(CompositionNames.placeName(at, language: language) + display.webCopy("compositionMovedNote", "（配置を変えて移した）"))
-                                    .inkuFont(11).foregroundStyle(.secondary)
+                            if let place = Self.shownPlace(of: thing["thing"].number, places: snapshot?.places ?? [], movedThings: movedThings, display: display) {
+                                Text(place).inkuFont(11).foregroundStyle(.secondary)
                             }
                             if let quote = thing["quote"].string {
                                 HStack(spacing: 4) {
@@ -128,6 +129,16 @@ struct CompositionSection: View {
                 }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// record.ts `shownThingPlaces`: the place a change of the layout gave a thing, or that it was moved by hand. The core
+    /// has already left out a place older than a move by hand, so one that is here came after it.
+    static func shownPlace(of number: String?, places: [ExactJSON], movedThings: Set<Int>, display: DisplaySettings) -> String? {
+        guard let number else { return nil }
+        if let at = places.first(where: { $0["thing"].number == number })?["at"].string {
+            return CompositionNames.placeName(at, language: display.preferences.language) + display.webCopy("compositionMovedNote", "（配置を変えて移した）")
+        }
+        return Int(number).map(movedThings.contains) == true ? display.webCopy("compositionMovedByHand", "") : nil
     }
 
     private func plain(_ value: String) -> String { value.filter { !$0.isWhitespace && $0 != "　" } }

@@ -17,7 +17,6 @@ public enum SavedWorkActionState: Sendable, Equatable {
         } else { self = .unavailable }
     }
 
-    var showsDescriptionActions: Bool { self != .userDDL }
     var canReadDescription: Bool { self == .description }
     /// A work without saved conditions (an old work) cannot open the layout options either: the dialog pins them first.
     var canVaryLayout: Bool { self != .unavailable }
@@ -82,6 +81,7 @@ struct SavedWorkRefinementPopover: View {
     private var state: SavedWorkActionState? { model.workActionState(for: work) }
     private var disabled: Bool { model.isBusy || writingLocked || work.trashed }
     private var reason: String {
+        if let held = model.heldWords(for: work) { return held.reason }
         if state == .lockedDescription { return model.display.webCopy("descriptionLockedReason", "編集した指示書で確定した作品です。記述を読み直す操作は使えません。") }
         if state == .image { return model.display.label("画像から作った作品では、記述から描き直せません。", "A work made from an image cannot be redrawn from a description.") }
         return model.display.localized(state == nil ? "保存条件を読み込み中です。" : SavedWorkActionState.missingSavedConditionsReason)
@@ -119,7 +119,7 @@ struct SavedWorkRefinementPopover: View {
                 item("canvasVaryComposition", "配置を変える", "layout", .btnChangeLayout, held: state?.canVaryLayout == false)
                 item("workActionInstructions", "指示書エディタ", "ddl", .btnDdlEditor, held: work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
             }
-            if state?.showsDescriptionActions != false {
+            if !model.drawnFromInstructions(work) {
                 Divider()
                 group("workActionGroupDescription", "記述から描き直す") {
                     item("workActionDescription", "記述を変える", "description", .tabDescribe, llm: true, held: state?.canReadDescription != true)
@@ -149,7 +149,7 @@ struct SavedWorkRefinementPopover: View {
                     if llm { Text("LLM").inkuFont(9, weight: .semibold).foregroundStyle(.secondary).padding(.horizontal, 4).overlay(RoundedRectangle(cornerRadius: 3).stroke(InkuColor.border2)) }
                 }
             }.padding(.horizontal, 13).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(RefinementMenuRowStyle()).disabled(disabled || held).inkuTooltip(held ? reason : "")
+        }.buttonStyle(RefinementMenuRowStyle()).disabled(disabled || held).inkuTooltip(held ? model.display.tooltipValue(reason) : "")
     }
 }
 
@@ -170,6 +170,7 @@ struct SavedWorkRefinementActions: View {
     var writingLocked = false
     private var state: SavedWorkActionState? { model.workActionState(for: work) }
     private var reason: String {
+        if let held = model.heldWords(for: work) { return model.display.tooltipValue(held.reason) }
         if state == .lockedDescription {
             return model.display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason")
         }
@@ -227,7 +228,7 @@ struct SavedWorkRefinementActions: View {
                     Button(model.display.webCopy("workActionInstructions", "指示書エディタ"), inkuIcon: .btnDdlEditor) { onAction(work, "ddl") }
                         .disabled(work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
                 }
-                if state?.showsDescriptionActions != false {
+                if !model.drawnFromInstructions(work) {
                     Section(model.display.webCopy("workActionGroupDescription", "記述から描き直す")) {
                         llm(model.display.webCopy("workActionDescription", "記述を変える"), icon: .tabDescribe) { onAction(work, "description") }
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription == true ? model.display.tooltip("記述を変える") : reason)
@@ -238,7 +239,7 @@ struct SavedWorkRefinementActions: View {
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription == true ? model.display.tooltip("写生なし／ありで描き直す") : reason)
                         llm(model.display.webCopy("workActionModels", "モデルを変える"), icon: .drawingModel) { onAction(work, "model") }
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription == true ? model.display.tooltip("モデルを変える") : reason)
-                        if state?.canReadDescription != true { Text(reason) }
+                        if state?.canReadDescription != true { Text(model.heldWords(for: work)?.reason ?? reason) }
                     }
                 }
             }.disabled(model.isBusy || writingLocked || work.trashed)

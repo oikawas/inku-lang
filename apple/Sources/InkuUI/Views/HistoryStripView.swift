@@ -263,9 +263,8 @@ import SwiftUI
                 ArtworkThumbnail(work: work, thumbnails: model.thumbnails)
                     .frame(width: 82, height: 58)
                     .overlay(alignment: .topLeading) {
-                        // HistoryStrip.svelte:264-266: a work held by its edited DDL carries a lock, a mark rather than a control.
-                        if model.workActionState(for: work) == .lockedDescription {
-                            let mark = display.webCopy("descriptionLockedMark", fallback: "ロック")
+                        // HistoryStrip.svelte:367: a work whose description is held carries a lock, a mark rather than a control.
+                        if let mark = model.stripHeldWords(for: work)?.badge {
                             Image(systemName: "lock.fill").font(.system(size: 8 * display.preferences.textScale))
                                 .foregroundStyle(.secondary)
                                 .padding(2)
@@ -457,10 +456,11 @@ import SwiftUI
                 display.webCopy("historyModelCompletion", fallback: "補完のモデル") + ": " + (SavedWorkFacts.recordedModel(work.stage2Model).map(naming.displayName) ?? unrecorded),
                 display.webCopy("historyTooltipSavedAt", fallback: "保存時間") + ": " + saved,
                 display.webCopy("historyStripFieldGeneration", fallback: "世代") + ": " + generationLabel(work),
+                model.stripHeldWords(for: work).map { display.webCopy("inputSectionLabel", fallback: "記述") + ": " + $0.mark },
                 display.webCopy("historyTooltipColorCatalog", fallback: "色カタログ") + ": " + (ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName) ?? unrecorded),
                 display.webCopy("historyPreviewRenderVersion", fallback: "描画版") + ": " + (work.renderEngineVersion ?? display.webCopy("historyVersionNotRecorded", fallback: "記録なし")),
                 display.localized("SVG容量") + ": " + ByteCountFormatter.string(fromByteCount: library.svgSizes[work.id] ?? SavedWorkFacts.svgBytes(work), countStyle: .file)]
-            .joined(separator: "\n")
+            .compactMap { $0 }.joined(separator: "\n")
     }
 
     private struct GenerationRequest: Equatable {

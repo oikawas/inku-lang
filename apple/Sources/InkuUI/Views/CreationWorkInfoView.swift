@@ -269,7 +269,9 @@ struct CreationWorkInfoView: View {
                 }
                 group(copy("provenanceSectionOrigin", "由来")) {
                     row(copy("provenanceLabelGeneration", "世代"), information?.generation.map(String.init), hint: "provenanceHintGeneration")
-                    row(copy("provenanceLabelDerivation", "派生"), information.map { derivationKindLabel($0.edge?.derivationKind, display: model.display) }, hint: "provenanceHintDerivation")
+                    row(copy("provenanceLabelDerivation", "派生"), information.map {
+                        model.usesDrawDefaults ? derivationKindLabel($0.edge?.derivationKind, display: model.display) : derivationText($0.edge, display: model.display)
+                    }, hint: "provenanceHintDerivation", whole: model.usesDrawDefaults ? "" : derivationWhole(information?.edge, display: model.display))
                     if let detail = compositionDerivationDetail(information?.edge, display: model.display) {
                         row(model.display.label("変更", "Change"), detail, hint: "provenanceHintDerivation")
                     }
@@ -405,11 +407,13 @@ struct CreationWorkInfoView: View {
         }
     }
 
-    private func row(_ label: String, _ value: String?, hint: String) -> some View {
+    /// `whole` is the value uncut, where the row cuts it.
+    private func row(_ label: String, _ value: String?, hint: String, whole: String = "") -> some View {
         (inkuLabelValueLayout(phone: phone)) {
             Text(label).foregroundStyle(.secondary).inkuFixedWidth(190, alignment: .leading)
                 .inkuTooltip(model.display.tooltip(label, serverKey: hint))
-            Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? absent).frame(maxWidth: .infinity, alignment: .leading)
+            Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? absent).inkuTooltip(model.display.tooltipValue(whole), focus: .none)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }.inkuFont(13)
     }
 

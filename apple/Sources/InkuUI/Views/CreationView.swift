@@ -146,15 +146,6 @@ private struct CreationRefinementMenu: View {
     @State private var contentHeight: CGFloat = 400
     private var display: DisplaySettings { model.display }
 
-    private func title(_ work: SavedWork) -> String {
-        let title = display.webCopy("workActionMenuTitle", "作品編集")
-        switch model.workActionState(for: work) {
-        case .userDDL: return title + " " + display.webCopy("workActionDdlOrigin", "（DDL直接生成作品）")
-        case .lockedDescription: return title + " " + display.webCopy("descriptionLockedMark", "ロック")
-        default: return title
-        }
-    }
-
     var body: some View {
         if let work, saved {
             VStack(alignment: .trailing, spacing: 6) {
@@ -177,7 +168,7 @@ private struct CreationRefinementMenu: View {
                              : display.tooltip("作品の操作"))
                 if ui.refinementMenuWorkID == work.id {
                     ScrollView {
-                        SavedWorkRefinementPopover(model: model, work: work, title: title(work), onAction: { target, action in
+                        SavedWorkRefinementPopover(model: model, work: work, title: model.workActionMenuTitle(work), onAction: { target, action in
                             ui.refinementMenuWorkID = nil
                             onAction(target, action)
                         }, writingLocked: writingLocked)
@@ -864,6 +855,8 @@ struct CreationView: View {
     }
 
     private var descriptionLocked: Bool { model.sourceLocked && model.selectedWork != nil }
+    /// Nil until the reason is read.
+    private var held: HeldWords? { model.selectedWork.flatMap(model.heldWords) }
 
     /// InputPanel.svelte:271-305: a 14px heading with a 12px hint, the box (14px, line 1.65), then the meter row.
     private var input: some View {
@@ -872,8 +865,9 @@ struct CreationView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 8) {
                         InkuIconLabel(icon: .tabDescribe, title: display.webCopy("inputSectionLabel", "記述")).inkuFont(14, weight: .semibold)
-                        if descriptionLocked {
-                            Label(display.webCopy("descriptionLockedMark", "ロック"), systemImage: "lock").inkuFont(11, weight: .medium).foregroundStyle(.secondary)
+                        // InputPanel.svelte:350: a work without a description has nothing to hold.
+                        if descriptionLocked, !model.descriptionAbsent {
+                            Label((held ?? display.heldWords(.either)).mark, systemImage: "lock").inkuFont(11, weight: .medium).foregroundStyle(.secondary)
                         }
                     }
                     Text(display.webCopy("inputSectionHint", "短い文で、表現したいものを入力。")).inkuFont(12).foregroundStyle(.secondary)
@@ -892,10 +886,10 @@ struct CreationView: View {
                 .inkuTooltip(display.tooltip("入力をクリアする", serverKey: "tooltipInputClear"))
             }
             editor(text: $model.descriptionText, readOnly: descriptionLocked)
-            if descriptionLocked {
-                Text(model.descriptionAbsent
-                     ? display.webCopy("pipelineDescriptionAbsent", "指示書から描いた作品なので、記述はありません。新しく記述から描くときは「新規作成」を使います。")
-                     : display.webCopy("pipelineDescriptionLocked", "この作品はDDLを編集しているため、記述は固定しています。"))
+            if descriptionLocked, let note = model.descriptionAbsent
+                ? display.webCopy("pipelineDescriptionAbsent", "指示書から描いた作品なので、記述はありません。新しく記述から描くときは「新規作成」を使います。")
+                : held?.note {
+                Text(note)
                     .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             // InputPanel.svelte:308-311 `.input-meta-row`: the comment hint at the left, the meter at the right.
@@ -1011,7 +1005,8 @@ struct CreationView: View {
                 .buttonStyle(InkuPaintButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!model.canForkDescription || automation.isOccupied || workspaceCovered)
-                .inkuTooltip(display.tooltip("この記述をそのまま使って、新しい作品として描き直します。", serverKey: "tooltipForkDescription"))
+                .inkuTooltip(held.map { display.tooltipValue($0.fork) }
+                             ?? display.tooltip("この記述をそのまま使って、新しい作品として描き直します。", serverKey: "tooltipForkDescription"))
             } else {
                 Button { draw(fromPicture: false) } label: {
                     InkuPaintLabel(title: display.webCopy("submitBtn", "生成"))
@@ -1341,15 +1336,6 @@ struct CreationView: View {
                 metaField(.text(display.webCopy("drawOptionsStage2Short", "補完")), second)
             }
         }.frame(maxWidth: 280 * display.preferences.textScale, alignment: .leading)
-    }
-
-    private func workActionTitle(_ work: SavedWork) -> String {
-        let title = display.webCopy("workActionMenuTitle", "作品編集")
-        switch model.workActionState(for: work) {
-        case .userDDL: return title + " " + display.webCopy("workActionDdlOrigin", "（DDL直接生成作品）")
-        case .lockedDescription: return title + " " + display.webCopy("descriptionLockedMark", "ロック")
-        default: return title
-        }
     }
 
     /// CanvasPanel `.canvas-area`: no outer margin; navigation sits on the sides, the corner controls on the work.

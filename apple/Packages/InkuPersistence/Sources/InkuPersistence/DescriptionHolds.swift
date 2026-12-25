@@ -28,29 +28,25 @@ extension InkuDatabase {
         return try queue.read { db in
             guard let work = try HeldWork.read(workID, in: db),
                   try DescriptionLocks.locked(workIDs: [workID], in: db)[workID] != false else { return nil }
-            var nodes: [(id: String, historyID: String?, deleted: Bool, edge: HeldEdge?)] = [], seen = Set<String>()
-            var current = work.nodeID
-            while let id = current, seen.insert(id).inserted,
-                  let node = try Row.fetchOne(db, sql: "SELECT history_id, state FROM lineage_nodes WHERE id = ?", arguments: [id]) {
-                let edge = try HeldEdge.read(child: id, in: db)
-                nodes.append((id, node["history_id"], node["state"] as String == "tombstone", edge))
-                current = edge?.parentNodeID
-            }
-            let locks = try DescriptionLocks.locked(workIDs: nodes.compactMap(\.historyID), in: db)
             return try Self.askHold([
                 "action": "held_by", "start": work.start(picture: picture, edge: nil),
                 "ancestor_history_id": ancestorWorkID ?? NSNull(),
-                "nodes": nodes.map { node -> [String: Any] in
-                    var fields = node.edge?.fields ?? [:]
-                    fields["node_id"] = node.id
-                    if let historyID = node.historyID {
-                        fields["history_id"] = historyID
-                        // An unknown lock counts as held, so only a known one is told.
-                        if locks[historyID] == false { fields["description_locked"] = false }
-                    } else if node.deleted { fields["deleted"] = true }
-                    return fields
-                }
+                "nodes": HeldLineage(above: [work], in: db).path(from: work)
             ])
+        }
+    }
+
+    /// The held works among these, each with the same reason as `descriptionHold`. The lineage they share is read once.
+    public func descriptionHolds(workIDs: [String]) throws -> [String: DescriptionHold.Reason] {
+        let pictures = try pictures(among: workIDs)
+        return try queue.read { db in
+            var works: [String: HeldWork] = [:]
+            for id in try DescriptionLocks.locked(workIDs: workIDs, in: db).filter(\.value).keys { works[id] = try HeldWork.read(id, in: db) }
+            let lineage = try HeldLineage(above: works.values, in: db)
+            return try works.reduce(into: [:]) { reasons, item in
+                reasons[item.key] = try Self.askHold(["action": "held_by", "start": item.value.start(picture: pictures.contains(item.key), edge: nil),
+                                                      "nodes": lineage.path(from: item.value)]).reason
+            }
         }
     }
 
@@ -100,6 +96,43 @@ private struct HeldWork {
         if let nodeID { fields["node_id"] = nodeID }
         fields["picture"] = picture; fields["written"] = written
         return fields
+    }
+}
+
+/// The nodes from some works up to their roots, as `held_by` takes them.
+private struct HeldLineage {
+    private var nodes: [String: [String: Any]] = [:]
+    private var parents: [String: String] = [:]
+
+    init(above works: some Sequence<HeldWork>, in db: Database) throws {
+        var rows: [String: (historyID: String?, deleted: Bool, edge: HeldEdge?)] = [:]
+        for work in works {
+            var current = work.nodeID
+            while let id = current, rows[id] == nil,
+                  let node = try Row.fetchOne(db, sql: "SELECT history_id, state FROM lineage_nodes WHERE id = ?", arguments: [id]) {
+                let edge = try HeldEdge.read(child: id, in: db)
+                rows[id] = (node["history_id"], node["state"] as String == "tombstone", edge)
+                current = edge?.parentNodeID
+            }
+        }
+        let locks = try DescriptionLocks.locked(workIDs: rows.values.compactMap(\.historyID), in: db)
+        for (id, row) in rows {
+            var fields = row.edge?.fields ?? [:]
+            fields["node_id"] = id
+            if let historyID = row.historyID {
+                fields["history_id"] = historyID
+                // An unknown lock counts as held, so only a known one is told.
+                if locks[historyID] == false { fields["description_locked"] = false }
+            } else if row.deleted { fields["deleted"] = true }
+            nodes[id] = fields
+            parents[id] = row.edge?.parentNodeID
+        }
+    }
+
+    func path(from work: HeldWork) -> [[String: Any]] {
+        var path: [[String: Any]] = [], seen = Set<String>(), current = work.nodeID
+        while let id = current, seen.insert(id).inserted, let node = nodes[id] { path.append(node); current = parents[id] }
+        return path
     }
 }
 

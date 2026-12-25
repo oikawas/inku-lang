@@ -146,6 +146,11 @@ public final class AppModel {
     public private(set) var imageProvenanceTyped = false
     public var imageFileName = ""
     public var imageWarningAcknowledged = false
+    /// The chosen picture has become a saved work, though another work is on screen.
+    private var pictureDrawn = false
+    /// What the app last put in the box, or saved from it: anything else there is the author's unsaved writing.
+    private(set) var settledDescription = ""
+    private(set) var settledProvenance = ""
     public var savedImageDDL: Data?
     public var savedDescriptionDDL: Data?
     public var descriptionText = ""
@@ -298,8 +303,7 @@ public final class AppModel {
     }
     /// Web DdlViewer: the displayed work's instructions as the author is editing them in the box. Typing never
     /// draws; "Draw from instructions" draws this text once. Another work starts from its own instructions.
-    public private(set) var ddlBoxDraftWorkID: String?
-    public private(set) var ddlBoxDraft = ""
+    private(set) var instructionsBox: InstructionsBox?
     /// A word or a discard waiting for the box editor.
     var ddlBoxInsertion: InkuEditorInsertion?
     /// The numeric range an instruction editor's caret or pointer is on, framed over the displayed work.
@@ -314,10 +318,74 @@ public final class AppModel {
     @ObservationIgnored private var compositionBoxToken = UUID()
     /// The box holds an invalid range or an IME composition, so drawing from it waits.
     public var ddlBoxRangeBlocked = false
-    public func ddlBoxText(for work: SavedWork) -> String { ddlBoxDraftWorkID == work.id ? ddlBoxDraft : work.ddl ?? "" }
+    public func ddlBoxText(for work: SavedWork) -> String {
+        if let box = instructionsBox, box.workID == work.id { return box.text }
+        return work.ddl ?? ""
+    }
     public func setDdlBoxText(_ text: String, for work: SavedWork) {
-        guard ddlBoxDraftWorkID == work.id || text != (work.ddl ?? "") else { return }
-        ddlBoxDraftWorkID = work.id; ddlBoxDraft = text
+        let saved = work.ddl ?? ""
+        if var box = instructionsBox, box.workID == work.id {
+            box.text = text
+            if text == saved { box.settled = saved }
+            instructionsBox = box
+        } else if text != saved { instructionsBox = InstructionsBox(workID: work.id, text: text, settled: saved) }
+    }
+    /// The boxes the run under way was started from, and those of a run that waits for the author's answer.
+    @ObservationIgnored private var runBoxes: RunBoxes?
+    @ObservationIgnored private var awaitingRun: (executionID: String, boxes: RunBoxes)?
+    /// The boxes other models hold: the batch and the folder (`AutomationModel.connect`), and what a screen adds.
+    @ObservationIgnored var writingSources: [WritingField: @MainActor () -> WritingBox?] = [:]
+
+    /// What the author has written, chosen or moved and not saved, in reading order. `countingSent` also counts what a
+    /// run is being drawn from: it is lost when the app ends.
+    func unfinishedWriting(countingSent: Bool = false) -> [WritingField] {
+        let sent = isBusy && runFollowed ? runBoxes?.writing.sent ?? [] : []
+        var boxes: [WritingField: WritingBox] = [
+            .description: WritingBox(text: descriptionText, settled: settledDescription),
+            .instructions: WritingBox(text: instructionsBox?.text, settled: instructionsBox?.settled),
+            .sourceNote: WritingBox(text: imageProvenance, settled: settledProvenance),
+            // A picture without a file name still counts.
+            .picture: WritingBox(text: imageInput == nil || pictureDrawn ? nil : imageFileName.isEmpty ? "/" : imageFileName),
+        ]
+        for field in sent { boxes[field]?.drawing = true }
+        for (field, box) in writingSources { boxes[field] = box() }
+        if countingSent { for field in boxes.keys { boxes[field]?.drawing = false } }
+        return UnfinishedWriting.fields(boxes)
+    }
+
+    /// The box's example at the start: the app's text, not the author's.
+    func placeExampleDescription(_ text: String) {
+        descriptionText = text; settledDescription = text
+    }
+
+    private func currentBoxes(_ writing: RunWriting, source: String? = nil) -> RunBoxes {
+        RunBoxes(writing: writing, description: descriptionText, instructions: instructionsBox?.text, provenance: imageProvenance,
+                 picture: imageInput?.jpeg, source: source)
+    }
+
+    /// What a run takes of the boxes now: not one the author has rewritten since it started.
+    private func takenNow(_ boxes: RunBoxes) -> RunWriting {
+        var rewritten: Set<WritingField> = []
+        if descriptionText != boxes.description { rewritten.insert(.description) }
+        if instructionsBox?.text != boxes.instructions { rewritten.insert(.instructions) }
+        if imageProvenance != boxes.provenance { rewritten.insert(.sourceNote) }
+        if imageInput?.jpeg != boxes.picture { rewritten.insert(.picture) }
+        return RunWriting(sent: boxes.writing.sent.subtracting(rewritten), given: boxes.writing.given.subtracting(rewritten))
+    }
+
+    /// The boxes of the run that waited for the author's answer.
+    private func awaitedBoxes(executionID: String) -> RunBoxes {
+        guard let awaitingRun, awaitingRun.executionID == executionID else { return currentBoxes(.none) }
+        return awaitingRun.boxes
+    }
+
+    /// The run's work is saved: what it was drawn from is not unsaved writing any more, also when the work is not shown.
+    private func settleSent(_ boxes: RunBoxes) {
+        let sent = boxes.writing.sent
+        if sent.contains(.description), descriptionText == boxes.description { settledDescription = descriptionText }
+        if sent.contains(.sourceNote), imageProvenance == boxes.provenance { settledProvenance = imageProvenance }
+        if sent.contains(.picture), imageInput?.jpeg == boxes.picture { pictureDrawn = true }
+        if sent.contains(.instructions), let source = boxes.source, instructionsBox?.text == source { instructionsBox?.settled = source }
     }
     private var workActionStates: [String: SavedWorkActionState] = [:]
     public private(set) var imageWorkProvenance: [String: String] = [:]
@@ -653,16 +721,18 @@ public final class AppModel {
                                                                    description: descriptionText, parentSource: parentSource))
             }
         } catch { report(error); return }
+        let boxes = currentBoxes(runningMode == "image" ? .picture : .description)
         let initialStatus = runningMode == "description" && drawRoute == "read_and_draw" ? display.webCopy(sketchMode == "on" ? "readDrawReading" : "readDrawWriting", sketchMode == "on" ? "記述を読んでいます…" : "指示書を書いています…") : "生成中"
         _ = await performSerialized(status: initialStatus, singleInputMode: runningMode, clearProgressJournals: true, discardPreviousExecution: true) { [weak self] token in
             guard let self else { return }
             await self.runGeneration(host: host, bootstrap: bootstrap, token: token, parentWorkID: parentWorkID,
-                                     runningMode: runningMode, image: runningImage, freshRequest: freshRequest)
+                                     boxes: boxes, image: runningImage, freshRequest: freshRequest)
         }
     }
 
     private func runGeneration(host: PipelineHost, bootstrap: Bootstrap, token: UUID, parentWorkID: String?,
-                               runningMode: String, image: PreparedImageInput?, freshRequest: GenerationRequest) async {
+                               boxes: RunBoxes, image: PreparedImageInput?, freshRequest: GenerationRequest) async {
+        runBoxes = boxes
         do {
             let request = try await pinPersonalPlanRequests([freshRequest])[0]
             let view = try await host.generate(request, image: image) { [weak self] progress in
@@ -670,6 +740,7 @@ public final class AppModel {
             }
             await recordDescriptionFeedback(request: request, view: view)
             await notifyCommittedWork(view)
+            if view.savedWorkID != nil { settleSent(boxes) }
             guard generationToken == token, !Task.isCancelled else { return }
             let saved: SavedWork?
             if let id = view.savedWorkID { saved = try await database?.work(id: id) }
@@ -681,17 +752,25 @@ public final class AppModel {
             if runFollowed { apply(view) }
             else { finishProviderStage(view); status = statusText(for: view) }
             if runFollowed, let work = saved {
-                displayWork(work)
+                let writing = takenNow(boxes)
+                displayWork(work, taking: writing)
                 selectedContext = context
-                savedImageDDL = selectedContext?.imageDDL
-                savedDescriptionDDL = selectedContext?.descriptionDDL
-                if savedImageDDL != nil { imageInput = nil; imageFileName = ""; imageProvenanceTyped = false }
-            }
+                adoptImageRecord(writing)
+            } else if runFollowed { awaitingRun = (view.executionID, boxes) }
             try await reloadWorks()
         } catch {
             guard generationToken == token, !Task.isCancelled else { return }
             report(error)
         }
+    }
+
+    /// The displayed work's own records of the picture and the reading, after a drawing from the boxes.
+    private func adoptImageRecord(_ writing: RunWriting) {
+        savedImageDDL = selectedContext?.imageDDL
+        savedDescriptionDDL = selectedContext?.descriptionDDL
+        guard savedImageDDL != nil, usesDrawDefaults || writing.taken.contains(.picture) else { return }
+        imageInput = nil; imageFileName = ""; imageProvenanceTyped = false
+        settledProvenance = imageProvenance
     }
 
     public func cancel() async {
@@ -714,7 +793,12 @@ public final class AppModel {
         if let id = executionID { recordDrawingLog(executionID: id) }
     }
 
+    /// Shows a work and puts its texts in the boxes, whatever they hold: the author was asked before (`openWorkForAuthor`).
     public func selectWork(_ work: SavedWork, adoptDrawOptions: Bool = true) async {
+        await showWork(work, adoptDrawOptions: adoptDrawOptions, taking: .everything)
+    }
+
+    private func showWork(_ work: SavedWork, adoptDrawOptions: Bool = true, taking writing: RunWriting) async {
         guard !isBrowsingLocked else { return }
         if let currentExecutionID { discardUnsavedExecutions([currentExecutionID]) }
         stopFollowingRun()
@@ -722,7 +806,7 @@ public final class AppModel {
             providerProgress = nil
             errorText = nil
         }
-        displayWork(work, loadSelectedAnnotation: false)
+        displayWork(work, taking: writing, loadSelectedAnnotation: false)
         let selectionToken = displayToken
         currentExecutionID = nil
         currentView = nil
@@ -748,16 +832,20 @@ public final class AppModel {
             selectedContext = context
             savedImageDDL = context.imageDDL
             savedDescriptionDDL = context.descriptionDDL
-            imageProvenanceTyped = false
+            // A picture not drawn yet and a note being written stay in their tab, unless a picture's work takes it.
+            let kept = unfinishedWriting()
+            let keepsPictureTab = !usesDrawDefaults && (kept.contains(.picture) || kept.contains(.sourceNote))
+                && (context.imageDDL == nil || !writing.taken.contains(.picture))
+            if !keepsPictureTab { imageProvenanceTyped = false }
             let recordedTab = context.imageDDL == nil ? "describe" : "image"
             let recordedOptions = try prepareRecordedOptions(work, isImage: context.imageDDL != nil,
                                                              resolvedCatalogMode: DrawOptionsCore.resolvedCatalogMode(configuration: context.configuration))
             if adoptDrawOptions { drawSelections[recordedTab] = try DrawOptionsCore.forRecorded(recordedOptions, tab: recordedTab, defaults: drawDefaults) }
             if context.imageDDL != nil {
-                imageInput = nil; imageFileName = ""; imageProvenance = context.imageProvenance ?? ""
+                if !keepsPictureTab { emptyPictureTab(note: context.imageProvenance ?? "") }
                 inputMode = "image"
             } else if inputMode == "image" {
-                imageInput = nil; imageFileName = ""; imageProvenance = ""
+                if !keepsPictureTab { emptyPictureTab() }
                 inputMode = "description"
             }
             authoringAuthority = context.authority
@@ -782,13 +870,22 @@ public final class AppModel {
         }
     }
 
-    private func displayWork(_ work: SavedWork, loadSelectedAnnotation: Bool = true) {
+    private func emptyPictureTab(note: String = "") {
+        imageInput = nil; imageFileName = ""; imageProvenance = note; settledProvenance = note; pictureDrawn = false
+    }
+
+    /// Shows a saved work. Every caller says what becomes of the boxes: the ones `writing` takes, and the ones without
+    /// unsaved writing, get the work's text; the others keep the author's. The iPhone has no such boxes and always takes all.
+    private func displayWork(_ work: SavedWork, taking writing: RunWriting, loadSelectedAnnotation: Bool = true) {
+        let kept = usesDrawDefaults ? [] : unfinishedWriting(countingSent: true).filter { !writing.taken.contains($0) }
         displayToken = UUID()
         let selectionToken = displayToken
         importedDDL = nil; importedMacroNames = []
         previewWork = nil
-        // The box draft belongs to the work it was typed for.
-        if ddlBoxDraftWorkID != work.id { ddlBoxDraftWorkID = nil; ddlBoxDraft = "" }
+        // Instructions that stay become an edit of the work now shown: drawing them makes its child.
+        if kept.contains(.instructions), let text = instructionsBox?.text {
+            instructionsBox = InstructionsBox(workID: work.id, text: text, settled: work.ddl ?? "")
+        } else if !usesDrawDefaults || instructionsBox?.workID != work.id { instructionsBox = nil }
         selectedWorkID = work.id
         selectedWork = work
         // Web `adoptSketch`: another work on screen brings its own prose; an edit belongs to the work it was made on.
@@ -811,7 +908,10 @@ public final class AppModel {
         currentSVG = work.svg
         visibleDDL = work.ddl ?? ""
         ddlText = work.ddl ?? ""
-        descriptionText = work.effectiveSourceText
+        if !kept.contains(.description) {
+            descriptionText = work.effectiveSourceText
+            settledDescription = descriptionText
+        }
     }
 
     private func finishOperation(token: UUID) {
@@ -822,6 +922,7 @@ public final class AppModel {
         activeOperation = nil
         activeExecutionID = nil
         generationToken = nil
+        runBoxes = nil
         progressJournals.removeAll()
         providerModelsByExecution.removeAll()
         chatGPTFailureCodes.removeAll()
@@ -1114,8 +1215,9 @@ public final class AppModel {
 
     public func clearPreview() async {
         guard !isBusy else { return }
-        if let selectedWork { await selectWork(selectedWork, adoptDrawOptions: false) }
-        else { clearWorkOutput() }
+        // Closing a candidate is no step away from the boxes.
+        if let selectedWork { await showWork(selectedWork, adoptDrawOptions: false, taking: .none) }
+        else { clearWorkOutput(emptying: []) }
     }
 
     func discardUnsavedExecutions(_ ids: [String]) {
@@ -1138,7 +1240,7 @@ public final class AppModel {
             try await self.reloadWorks()
             let context = try await host.savedAuthoringContext(workID: saved.id)
             if self.runFollowed {
-                self.displayWork(saved)
+                self.displayWork(saved, taking: .none)
                 self.selectedContext = context
                 self.currentExecutionID = nil
             }
@@ -1430,6 +1532,8 @@ public final class AppModel {
         if selectedWork != nil { inputMode = "image" }
         imageProvenance = typed ?? automaticProvenance
         imageProvenanceTyped = typed != nil
+        if typed == nil { settledProvenance = automaticProvenance }
+        pictureDrawn = false
         imageInput = image; imageFileName = fileName
     }
 
@@ -1560,8 +1664,9 @@ public final class AppModel {
         return request
     }
 
+    /// The window of new instructions replaces the description too; it is asked about before drawing.
     public func drawNewDDL(_ source: String, imported: DDLPackageImport? = nil, placementDraft: Data? = nil,
-                           presentation: CanvasFitPresentation = .editor) async -> Bool {
+                           presentation: CanvasFitPresentation = .editor, writing: RunWriting = .newInstructions) async -> Bool {
         guard !isBusy, canvasFitQuestion == nil, let bootstrap,
               !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         do {
@@ -1575,15 +1680,18 @@ public final class AppModel {
             request.placementRecord = placementDraft
             request.allowPlacement = true
             request = try await pinPersonalPlanRequests([request])[0]
-            return await runAutomation(request: request, singleInputMode: "ddl") != nil
+            return await runAutomation(request: request, singleInputMode: "ddl", writing: writing) != nil
         } catch { report(error); return false }
     }
 
+    /// The displayed work's box is what is drawn when an editor opened on it sends its text, or the source is the box's
+    /// own text. Instructions from elsewhere (another work's editor, the ones before a review) leave the box alone.
     public func drawEditedDDL(work: SavedWork, source: String,
                               paperID: String? = nil, presentation: CanvasFitPresentation = .workspace,
                               forceEdit: Bool = false, placementDraft: Data? = nil, reposition: [Int]? = nil) async -> Bool {
         guard !isBusy, canvasFitQuestion == nil, !work.trashed,
               !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        let sendsBox = selectedWorkID == work.id && (presentation == .editor || source.utf8.elementsEqual(ddlBoxText(for: work).utf8))
         do {
             _ = try await checkedSavedAdjustmentParent(work)
             let saved = try await savedConfiguration(workID: work.id)
@@ -1621,7 +1729,7 @@ public final class AppModel {
             request.inheritedImageDDL = saved.imageDDL
             request.imageProvenance = saved.imageProvenance
             request = try await pinPersonalPlanRequests([request])[0]
-            return await runAutomation(request: request, singleInputMode: "ddl") != nil
+            return await runAutomation(request: request, singleInputMode: "ddl", writing: sendsBox ? .instructions : .none) != nil
         } catch { report(error); return false }
     }
 
@@ -1654,7 +1762,7 @@ public final class AppModel {
             try await self.reloadWorks()
             result = saved
             let context = try await host.savedAuthoringContext(workID: saved.id)
-            if self.runFollowed { self.displayWork(saved); self.selectedContext = context }
+            if self.runFollowed { self.displayWork(saved, taking: .none); self.selectedContext = context }
         }
         return result
     }
@@ -1758,7 +1866,7 @@ public final class AppModel {
             else {
                 diagnosticsJSON = ""
             }
-            displayWork(saved)
+            displayWork(saved, taking: .none)
             selectedContext = context
             authoringAuthority = context.authority; authoringOrigin = context.origin; authoringRevision = context.revision
             authoringPhase = "completed"
@@ -2026,7 +2134,7 @@ public final class AppModel {
             guard self.generationToken == token, !self.stopping, !Task.isCancelled else { return }
             guard self.runFollowed else { try await self.reloadWorks(); return }
             self.apply(view)
-            self.displayWork(saved)
+            self.displayWork(saved, taking: .none)
             self.selectedContext = context
             // This execution remains a preview writer. Future edits must fork the committed saved context.
             self.currentExecutionID = nil
@@ -2244,9 +2352,11 @@ public final class AppModel {
 
     /// A committed option becomes the displayed child; the author's next description remains a draft.
     public func showSavedRefinement(_ work: SavedWork) async {
-        let descriptionDraft = descriptionText
-        await selectWork(work)
-        descriptionText = descriptionDraft
+        if usesDrawDefaults {
+            let descriptionDraft = descriptionText
+            await selectWork(work)
+            descriptionText = descriptionDraft
+        } else { await showWork(work, taking: .none) }
         await library.loadLineage(work: work)
     }
 
@@ -2303,12 +2413,16 @@ public final class AppModel {
     public func runAutomation(request: GenerationRequest, image: PreparedImageInput? = nil, background: Bool = false, locksBrowsing: Bool = false,
                               singleInputMode: String? = nil,
                               phoneHome: Bool = false,
+                              writing: RunWriting = .none,
                               onExecutionStarted: (@MainActor @Sendable (String) async throws -> Void)? = nil) async -> SavedWork? {
         guard let host else { return nil }
         let wait = phoneHome ? phoneDrawingWait : nil
+        let source: String? = if case .directDDL(let source) = request.authoring { source } else { nil }
+        let boxes = currentBoxes(writing, source: source)
         var result: SavedWork?
         _ = await performSerialized(status: "生成中", background: background, locksBrowsing: locksBrowsing, singleInputMode: singleInputMode, discardPreviousExecution: true, preserveWorkspace: phoneHome) { [weak self] token in
             guard let self else { return }
+            if !background { self.runBoxes = boxes }
             self.automationFailureMessage = nil
             try await self.validatePinnedRequest(request)
             // The transport reports attempt diagnostics before core decides whether the run can continue.
@@ -2334,9 +2448,10 @@ public final class AppModel {
             } catch let failure as HostError {
                 if let id = failure.workIDBeforeCompletion, let work = try await self.database?.work(id: id) {
                     await self.notifySavedWork(work)
+                    self.settleSent(boxes)
                     try Task.checkCancellation()
                     try await self.reloadWorks()
-                    try await self.showCommittedWork(work, host: host, background: background, detach: true)
+                    try await self.showCommittedWork(work, host: host, background: background, detach: true, taking: self.takenNow(boxes))
                 }
                 throw failure
             }
@@ -2369,12 +2484,15 @@ public final class AppModel {
             }
             await self.recordDescriptionFeedback(request: request, view: view)
             await self.notifyCommittedWork(view)
+            if view.savedWorkID != nil { self.settleSent(boxes) }
+            else if !background, self.runFollowed { self.awaitingRun = (view.executionID, boxes) }
             try Task.checkCancellation()
             if !background && self.runFollowed { self.apply(view) }
             else if !background { self.finishProviderStage(view); self.status = self.statusText(for: view) }
             try await self.reloadWorks()
             if let id = view.savedWorkID, let work = try await self.database?.work(id: id) {
-                try await self.showCommittedWork(work, host: host, background: background, detach: request.retainedDocument != nil)
+                try await self.showCommittedWork(work, host: host, background: background, detach: request.retainedDocument != nil,
+                                                 taking: self.takenNow(boxes))
                 result = work
             } else if !request.saveHistory, let work = view.candidateWork {
                 if !background && self.runFollowed {
@@ -2388,13 +2506,14 @@ public final class AppModel {
         return result
     }
 
-    private func showCommittedWork(_ work: SavedWork, host: PipelineHost, background: Bool, detach: Bool) async throws {
+    private func showCommittedWork(_ work: SavedWork, host: PipelineHost, background: Bool, detach: Bool,
+                                   taking writing: RunWriting) async throws {
         guard !background, runFollowed else { return }
         let context = try await host.savedAuthoringContext(workID: work.id)
         guard runFollowed, !Task.isCancelled else { return }
         // A retained compilation or a cancelled completion has no editable execution.
         if detach { currentExecutionID = nil; currentView = nil }
-        displayWork(work)
+        displayWork(work, taking: writing)
         selectedContext = context
     }
 
@@ -2403,24 +2522,32 @@ public final class AppModel {
         return try await host.savedWorkForExecution(executionID)
     }
 
-    /// Detach the next drawing without erasing the author's current text or sketch.
+    /// Detach the next drawing without erasing the author's texts, the chosen picture or the sketch.
     public func detachLineage() {
         guard !isBusy else { return }
-        let description = descriptionText, mode = inputMode
+        let mode = inputMode
         let ddl = selectedWork.map { ddlBoxText(for: $0) } ?? ddlText
+        let settled = selectedWork?.ddl ?? ddl
         let sketch = sketchText
-        clearWorkOutput()
-        descriptionText = description; ddlText = ddl; inputMode = mode; sketchText = sketch
+        clearWorkOutput(emptying: [])
+        ddlText = ddl; inputMode = mode; sketchText = sketch
+        instructionsBox = ddl.isEmpty ? nil : InstructionsBox(workID: nil, text: ddl, settled: settled)
     }
 
+    /// Web `clearInputNow`: empties the tab it is pressed in and the instructions; the other tabs keep their boxes.
     public func newWork(resetTab: String? = nil) {
         guard !isBusy else { return }
-        resetDrawOptions(tab: resetTab ?? activeDrawTab)
-        clearWorkOutput()
+        let tab = resetTab ?? activeDrawTab
+        resetDrawOptions(tab: tab)
+        clearWorkOutput(emptying: UnfinishedWriting.Tab(drawTab: tab).boxes.union([.instructions]))
     }
 
-    private func clearWorkOutput() {
+    private func clearWorkOutput(emptying boxes: Set<WritingField> = Set(WritingField.allCases)) {
         guard !isBusy else { return }
+        let emptied = usesDrawDefaults ? Set(WritingField.allCases) : boxes
+        // Instructions that stay belong to no work any more.
+        if emptied.contains(.instructions) || instructionsBox?.holdsWriting != true { instructionsBox = nil }
+        else { instructionsBox?.workID = nil }
         if let currentExecutionID { discardUnsavedExecutions([currentExecutionID]) }
         backgroundDrawing = false
         displayToken = UUID()
@@ -2434,7 +2561,8 @@ public final class AppModel {
         importedDDL = nil; importedMacroNames = []
         selectedContext = nil
         currentView = nil
-        savedDescriptionDDL = nil; savedImageDDL = nil; imageInput = nil; imageFileName = ""; imageProvenance = ""; imageProvenanceTyped = false
+        savedDescriptionDDL = nil; savedImageDDL = nil
+        if emptied.contains(.picture) { emptyPictureTab(); imageProvenanceTyped = false }
         currentExecutionID = nil
         currentSVG = ""
         visibleDDL = ""
@@ -2448,7 +2576,7 @@ public final class AppModel {
         diagnosticsJSON = ""
         errorText = nil
         inputMode = activeDrawTab == "image" ? "image" : "description"
-        descriptionText = ""
+        if emptied.contains(.description) { descriptionText = ""; settledDescription = "" }
         ddlText = ""
         sketchText = ""
     }
@@ -2458,11 +2586,12 @@ public final class AppModel {
         if let work = displayedWork, !work.trashed {
             _ = await drawEditedDDL(work: work, source: ddlText, presentation: presentation)
         } else if let id = currentExecutionID, wildOverride == nil {
-            await performCommand(executionID: id, command: .commitUserDDL(expectedRevision: authoringRevision, source: ddlText), kind: "ddl_edit")
+            await performCommand(executionID: id, command: .commitUserDDL(expectedRevision: authoringRevision, source: ddlText), kind: "ddl_edit",
+                                 writing: .instructions)
         } else if selectedContext != nil {
             do {
                 let request = try requestForCurrentInput(inputMode: "ddl", parentWorkID: selectedWorkID, derivationKind: "ddl_edit", wildOverride: wildOverride)
-                _ = await runAutomation(request: request)
+                _ = await runAutomation(request: request, writing: .instructions)
             } catch { report(error) }
         }
     }
@@ -2481,8 +2610,10 @@ public final class AppModel {
         await performCommand(executionID: id, command: .declinePatch(proposalDigest: digest), kind: "ddl_edit")
     }
 
-    private func performCommand(executionID: String, command: PipelineCommand, kind: String) async {
+    /// An answer (`writing` nil) goes on with the boxes of the run it answers.
+    private func performCommand(executionID: String, command: PipelineCommand, kind: String, writing: RunWriting? = nil) async {
         guard let host else { return }
+        let boxes = writing.map { currentBoxes($0, source: ddlText) } ?? awaitedBoxes(executionID: executionID)
         let parentID: String?
         switch command {
         case .approvePatch, .declinePatch, .completeHoles:
@@ -2496,6 +2627,7 @@ public final class AppModel {
             guard let self else { return }
             self.updatePhoneCompletion(.started)
             self.activeExecutionID = executionID
+            self.runBoxes = boxes
             if self.runFollowed { self.currentExecutionID = executionID }
             let stage2: Bool?
             switch command {
@@ -2520,14 +2652,20 @@ public final class AppModel {
                 await self.recordDescriptionFeedback(description: description, view: view)
             }
             await self.notifyCommittedWork(view)
+            if view.savedWorkID != nil { self.settleSent(boxes) }
+            else if self.runFollowed { self.awaitingRun = (view.executionID, boxes) }
             try Task.checkCancellation()
             if self.runFollowed { self.apply(view) }
             else { self.finishProviderStage(view); self.status = self.statusText(for: view) }
             try await self.reloadWorks()
             if self.runFollowed, let id = view.savedWorkID, let work = try await self.database?.work(id: id), self.runFollowed {
-                self.displayWork(work)
+                let writing = self.takenNow(boxes)
+                self.displayWork(work, taking: writing)
                 let context = try await host.savedAuthoringContext(workID: id)
-                if self.runFollowed { self.selectedContext = context }
+                if self.runFollowed {
+                    self.selectedContext = context
+                    if writing.taken.contains(.picture) { self.adoptImageRecord(writing) }
+                }
             }
         }
     }
@@ -3607,7 +3745,7 @@ extension AppModel {
                 if self.runFollowed {
                     let context = try await host.savedAuthoringContext(workID: result.id)
                     if self.runFollowed {
-                        self.displayWork(result)
+                        self.displayWork(result, taking: .none)
                         self.selectedContext = context
                         self.currentView = nil; self.currentExecutionID = nil
                     }

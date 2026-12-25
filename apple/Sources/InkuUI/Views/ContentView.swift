@@ -661,7 +661,7 @@ public struct ContentView: View {
         }
         if model.descriptionText.isEmpty, model.selectedWork == nil {
             // Web `DEFAULT_INPUT` (state.svelte.ts:72): the box starts with an example description.
-            model.descriptionText = "山の向こうに月が昇る"
+            model.placeExampleDescription("山の向こうに月が昇る")
         }
     }
     /// R6: guidance to the connection settings while the drawing model's service has no stored API key.

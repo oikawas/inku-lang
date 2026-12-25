@@ -147,7 +147,8 @@ func runImageChecks(realOpus: Bool = false) async throws {
         app.setImageProvenanceFromUser("  ")
         app.setImageInput(prepared, fileName: "last.jpg", automaticProvenance: "last image")
         guard app.imageProvenance == "last image", !app.imageProvenanceTyped else { throw CheckFailure.message("empty typed provenance") }
-        app.newWork()
+        // The batch tab is in front here; "New" empties the tab it is pressed in.
+        app.newWork(resetTab: "image")
         guard app.imageProvenance.isEmpty, !app.imageProvenanceTyped else { throw CheckFailure.message("new image provenance") }
     }
     print(realOpus ? "Opus image run: one synthetic image, saved image metadata and 4:3 declaration." :

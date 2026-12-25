@@ -67,8 +67,9 @@ class DerivationKindTest {
         assertEquals("タッチ", InkuStringsJa.derivationLabel("touch_change"))
         // As on macOS and the web (derivation.ts), 2026-11-28.
         assertEquals("配置", InkuStringsJa.derivationLabel("layout_change"))
-        assertEquals("Layout", InkuStringsEn.derivationLabel("layout_change"))
+        assertEquals("Placement", InkuStringsEn.derivationLabel("layout_change"))
         assertEquals("色", InkuStringsJa.derivationLabel("catalog_change"))
+        assertEquals("Color catalog", InkuStringsEn.derivationLabel("catalog_change"))
         assertEquals("配色", InkuStringsJa.derivationLabel("color_arrangement_change"))
         assertEquals("Color arrangement", InkuStringsEn.derivationLabel("color_arrangement_change"))
         assertEquals("支持体", InkuStringsJa.derivationLabel("ground_change"))

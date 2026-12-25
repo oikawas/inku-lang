@@ -57,7 +57,7 @@ class LineageEnhancementsTest {
         assertTrue(en.contains("Colophon"))
         assertTrue(en.contains("Generations: 3"))
         assertTrue(en.contains("Gen 1 · Origin"))
-        assertTrue(en.contains("Gen 2 · Layout"))
+        assertTrue(en.contains("Gen 2 · Placement"))
         assertTrue(en.contains("Gen 3 · Touch"))
     }
 }

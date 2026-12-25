@@ -220,7 +220,8 @@ import SwiftUI
         // The count follows the window width (Web); a narrower strip clips the last tiles instead of widening the window.
         return ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 7) {
+                // Not lazy: a lazy row takes its height from the first tile, and cuts a later one whose model has two lines.
+                HStack(alignment: .top, spacing: 7) {
                     ForEach(library.works, id: \.id) { work in tile(work).id(work.id) }
                     if let placeholder { emptyTile(placeholder, height: max(58, kept)) }
                 }

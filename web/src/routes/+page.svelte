@@ -2250,7 +2250,8 @@ const canEditCurrentDdl = $derived(canWriteUnownedDdl || (!!currentLineageNodeId
 
 // Why the shown work's description is held, and which of its things were moved
 // by hand, can be further up its lineage than its own edge.
-const shownHeldBy = $derived(work.displayedHistoryItem?.description_locked ? heldBy(work.displayedHistoryItem, lineageState.graph) : 'edited');
+const shownHeldBy = $derived(work.displayedHistoryItem?.description_locked ? heldBy(work.displayedHistoryItem, lineageState.graph)
+	: work.result?.image_ddl ? 'picture' : 'edited');
 const shownMovedByHand = $derived.by(() => {
 	const ancestor = inheritedOf(work.displayedHistoryItem)?.historyId;
 	return ancestor ? thingsMovedByHand(work.displayedHistoryItem, lineageState.graph, ancestor) : new Set<number>();

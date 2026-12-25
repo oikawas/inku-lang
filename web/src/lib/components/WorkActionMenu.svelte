@@ -70,7 +70,7 @@
 	// Held by its edited DDL: the actions that read the description again are
 	// shown, not offered, with the reason -- hiding them would read as missing.
 	const descriptionLocked = $derived(!ddlOrigin && node?.history?.description_locked === true);
-	const held = $derived(heldWords(t(), heldBy({ lineage_node_id: node?.id }, graph)));
+	const held = $derived(heldWords(t(), heldBy({ ...node?.history, lineage_node_id: node?.id }, graph)));
 	const enabled = $derived(available ?? (!!node?.history?.id && !node?.history?.trashed));
 
 	function toggle(event: MouseEvent): void {

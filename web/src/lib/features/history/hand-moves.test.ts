@@ -8,7 +8,7 @@ import { asksItsLineage, handMoves, handMovesText, heldBy, thingsMovedByHand } f
 import type { LineageGraph, LineageNode } from './types.ts';
 
 const move = (titles: string[], dx: number, dy: number, things: number[] = []) => ({ titles, things, dx, dy });
-const text = (...moves: ReturnType<typeof move>[]) => ['ja', 'en'].map((lang) => handMovesText(moves, lang === 'ja'));
+const text = (...moves: ReturnType<typeof move>[]) => ['ja', 'en'].map((lang) => handMovesText(handMoves({ derivation_kind: 'layout_change', metadata: { moves } }), lang === 'ja'));
 
 test('a layout change names what was moved by hand and where to', () => {
 	assert.deepEqual(text(move(['椿'], 0.2, 0.05)), ['椿を右へ', '椿: to the right']);
@@ -18,6 +18,9 @@ test('a layout change names what was moved by hand and where to', () => {
 	// The same thing's moves are one; a thing back where it was did not move.
 	assert.deepEqual(text(move(['椿'], 0.3, 0), move(['月'], 0, 0.1), move(['椿'], -0.3, 0)), ['月を下へ', '月: down']);
 	assert.deepEqual(text(move(['椿'], 0.3, 0), move(['椿'], -0.3, 0)), [null, null]);
+	// One title can be two things: their numbers tell them apart, or their being moved together.
+	assert.deepEqual(text(move(['花'], 0.2, 0, [1]), move(['花'], -0.2, 0, [2])), ['花 ほか 1 つ', '花 and 1 more']);
+	assert.deepEqual(text(move(['花', '花'], 0.2, 0)), ['花 ほか 1 つ', '花 and 1 more']);
 	// Without names, only where to.
 	assert.deepEqual(text(move([], -0.2, 0.2)), ['左下へ', 'to the lower left']);
 	assert.deepEqual(text(move([], 0.2, 0), move([], 0.1, 0), move([], 0, 0.1)), ['右へ・下へ', 'to the right, down']);
@@ -31,6 +34,9 @@ test('only moves with an amount are moves by hand', () => {
 	assert.equal(derivationText('layout_change', { moves: [{ layer: 0, from: '右下', to: '左上' }] }, true), '配置');
 	for (const left of [{}, null, { moves: null }, { moves: [null, { dx: 'x', dy: 1 }] }]) assert.equal(derivationText('layout_change', left, true), '配置');
 	assert.deepEqual(handMoves({ derivation_kind: 'color_arrangement_change', metadata }), []);
+	const long = { moves: [move(['あ'.repeat(40)], 0.2, 0)] };
+	assert.equal(derivationText('layout_change', long, true), `配置（${'あ'.repeat(16)}…を右へ）`);
+	assert.equal(derivationText('layout_change', long, true, true), `配置（${'あ'.repeat(40)}を右へ）`);
 });
 
 /** a -> b -> ..., each work held except the first; an edge is [kind, moves]. */
@@ -49,23 +55,56 @@ const shown = (graph: LineageGraph) => {
 		derivation_metadata: own.metadata, description_locked: true };
 };
 
-test('why a description is held is the nearest reason up its lineage', () => {
-	const moved: [string, unknown] = ['layout_change', [move(['椿'], 0.2, 0, [1])]];
+const moved: [string, unknown] = ['layout_change', [move(['椿'], 0.2, 0, [1])]];
+
+test('why a description is held is said only as far as its lineage tells', () => {
 	const held = (...edges: [string, unknown?][]) => { const graph = line(...edges); return [heldBy(shown(graph), null), heldBy(shown(graph), graph)]; };
-	assert.deepEqual(held(moved), ['moved', 'moved'], 'the work\'s own edge is enough');
+	assert.deepEqual(held(moved), ['moved', 'moved']);
 	assert.deepEqual(held(['ddl_edit']), ['edited', 'edited']);
 	assert.deepEqual(held(moved, ['tool_change'], ['color_arrangement_change']), ['either', 'moved']);
 	assert.deepEqual(held(['ddl_edit'], ['tool_change']), ['either', 'edited']);
-	assert.deepEqual(held(moved, ['ddl_edit'], ['tool_change']), ['either', 'edited']);
 	assert.deepEqual(held(['layout_change']), ['either', 'edited'], 'a held work under one that is not is held by its own instructions');
-	assert.equal(heldBy({ description_locked: true }, null), 'edited', 'a work written from an image has no parent');
-	// A work deleted for good stays in the lineage without its history; one of somebody else's may hide what is above it.
-	const deleted = line(moved, ['tool_change']);
-	for (const node of deleted.nodes.slice(0, 2)) Object.assign(node, { state: 'tombstone', redacted: 'deleted', history: null });
-	assert.equal(heldBy(shown(deleted), deleted), 'moved');
-	const hidden = line(['tool_change'], ['tool_change']);
+	assert.deepEqual(held(moved, ['ddl_edit'], ['tool_change']), ['either', 'both']);
+	assert.deepEqual(held(['ddl_edit'], moved), ['moved', 'both']);
+	assert.deepEqual(held(moved, ['model_comparison'], ['tool_change']), ['either', 'either'], 'another reading does not carry what is above it');
+	assert.deepEqual(held(['layout_change', [{ dx: 'x', dy: 1 }]]), ['moved', 'moved'], 'the Server holds it, though the amount cannot be read');
+	// The lineage answer stops at 200 edges; one of somebody else's may hide what is above it.
+	const cut = line(moved, ['tool_change'], ['tool_change']);
+	cut.edges.shift();
+	assert.equal(heldBy(shown(cut), cut), 'either');
+	const hidden = line(['ddl_edit'], ['tool_change'], ['tool_change']);
 	Object.assign(hidden.nodes[1], { redacted: 'not_permitted', history: null });
 	assert.equal(heldBy(shown(hidden), hidden), 'either');
+});
+
+test('a work with no parent is held by what the work itself says', () => {
+	const root = { lineage_node_id: 'x', description_locked: true, input: '松', source_text: null };
+	assert.equal(heldBy(root, null), 'either');
+	assert.equal(heldBy({ ...root, input: '', image_ddl: {}, image_provenance: '' }, null), 'picture');
+	assert.equal(heldBy({ ...root, input: '' }, null), 'written');
+	// A lineage card knows its node alone; its work is read from the lineage.
+	const graph = line(['tool_change']);
+	Object.assign(graph.nodes[1].history!, { input: '', image_ddl: {} });
+	assert.equal(heldBy({ lineage_node_id: 'n1' }, graph), 'picture');
+});
+
+test('a work deleted for good leaves only its kind, and moves under it', () => {
+	/** As the Server leaves it: the works gone, the record of their edges emptied, the nearest work's edge marked when it was held through them. */
+	const without = (gone: number[], ...edges: [string, unknown?][]) => {
+		const graph = line(...edges);
+		for (const index of gone) Object.assign(graph.nodes[index], { state: 'tombstone', redacted: 'deleted', history: undefined });
+		for (const [index, edge] of graph.edges.entries()) {
+			const moves = gone.includes(index + 1) ? undefined : edge.metadata?.moves;
+			const through = !moves && edge.derivation_kind !== 'ddl_edit' && gone.includes(index) && !gone.includes(index + 1);
+			if (gone.includes(index) || gone.includes(index + 1)) edge.metadata = moves ? { moves } : through ? { description_locked: true } : {};
+		}
+		return heldBy(shown(graph), graph);
+	};
+	assert.equal(without([1], moved, ['tool_change']), 'either');
+	assert.equal(without([1, 2], moved, ['tool_change'], ['color_arrangement_change']), 'either');
+	assert.equal(without([1], ['ddl_edit'], ['tool_change']), 'edited');
+	assert.equal(without([0], moved), 'moved');
+	assert.equal(without([2], ['ddl_edit'], ['replay'], moved), 'moved', 'the deleted replay may have read the description again');
 });
 
 test('a thing moved by hand since is no longer shown where a law put it', () => {
@@ -79,14 +118,8 @@ test('a thing moved by hand since is no longer shown where a law put it', () => 
 	assert.match(places.get(3)!, /（移した）$/, 'the layout was changed after the move by hand');
 });
 
-test('the lineage is read only when the work\'s own edge does not tell', () => {
-	const own = (kind: string, moves?: unknown, via?: string[]) => ({ lineage_node_id: 'b', lineage_parent_node_id: 'a', derivation_kind: kind,
-		derivation_metadata: { moves }, description_locked: true, composition_inherited: via && { via } });
-	const moves = [move(['椿'], 0.2, 0, [1])];
-	assert.equal(asksItsLineage(own('layout_change', moves, ['layout_change'])), false);
-	assert.equal(asksItsLineage(own('layout_change', moves, ['layout_change', 'tool_change', 'layout_change'])), true);
-	assert.equal(asksItsLineage(own('tool_change')), true);
-	assert.equal(asksItsLineage(own('ddl_edit')), false);
-	assert.equal(asksItsLineage({ ...own('tool_change'), description_locked: false }), false);
-	assert.equal(asksItsLineage(null), false);
+test('the lineage is read where it tells more than the work', () => {
+	const own = { lineage_node_id: 'b', lineage_parent_node_id: 'a', derivation_kind: 'ddl_edit', input: '松', description_locked: true };
+	assert.equal(asksItsLineage(own), true, 'its things may have been moved before');
+	for (const work of [{ ...own, description_locked: false }, { ...own, lineage_parent_node_id: null }, { ...own, input: '' }, null]) assert.equal(asksItsLineage(work), false);
 });

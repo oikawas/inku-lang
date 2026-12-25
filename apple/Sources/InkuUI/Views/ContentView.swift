@@ -30,6 +30,7 @@ private struct ExportSession {
     var initialFormat: SavedExportFormat? = nil
     var initialSVGProfile: String? = nil
     var initialPixelHeight: Int? = nil
+    var remembers: LastExport? = nil
 }
 
 private struct WorkEditSession {
@@ -687,7 +688,8 @@ public struct ContentView: View {
         switch item {
         case .export(let session):
             ExportView(model: model, works: session.works, preserveOrder: session.preserveOrder, directCard: session.directCard, initialFormat: session.initialFormat,
-                       initialSVGProfile: session.initialSVGProfile, initialPixelHeight: session.initialPixelHeight, lineAnimation: session.lineAnimation)
+                       initialSVGProfile: session.initialSVGProfile, initialPixelHeight: session.initialPixelHeight, lineAnimation: session.lineAnimation,
+                       remembers: session.remembers)
                 .id(session.id)
                 .environment(model.display)
         case .edit(let session):
@@ -771,7 +773,7 @@ public struct ContentView: View {
         guard !work.trashed || action == "info",
               canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action)) else { return }
         switch action {
-        case "export-workpack": exportWorkPack([work.id])
+        case "export-workpack": exportWorkPack([work.id], remembers: .workpack)
         case "info":
             // CanvasGenerationInfo is a drawer over the canvas; elsewhere the same view opens as a sheet.
             if !ui.libraryOpen, work.id == workspaceWork?.id { ui.generationInfoOpen.toggle() }
@@ -827,17 +829,20 @@ public struct ContentView: View {
         case "composition-form": dialog = .compositionForm(RefinementSession(work: work))
         case "colophon": dialog = .colophon(RefinementSession(work: work))
         case "export": dialog = .export(ExportSession(works: [work], preserveOrder: false))
-        case "export-line-animation": dialog = .export(ExportSession(works: [work], preserveOrder: false, lineAnimation: true))
+        case "export-line-animation": dialog = .export(ExportSession(works: [work], preserveOrder: false, lineAnimation: true, remembers: .animation))
         case let requested where requested.hasPrefix("export-svg:"):
             let profile = String(requested.dropFirst("export-svg:".count))
             guard ["display", "editable", "compat", "live"].contains(profile) else { return }
-            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: .svg, initialSVGProfile: profile))
+            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: .svg, initialSVGProfile: profile,
+                                           remembers: LastExport(action: requested)))
         case let requested where requested.hasPrefix("export-png:"):
-            guard let height = Int(requested.dropFirst("export-png:".count)), (64...12000).contains(height) else { return }
-            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: .png, initialPixelHeight: height))
+            guard let height = LastExport.pngHeight(requested) else { return }
+            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: .png, initialPixelHeight: height,
+                                           remembers: LastExport(action: requested)))
         case let requested where requested.hasPrefix("export-format:"):
             guard let format = SavedExportFormat(rawValue: String(requested.dropFirst("export-format:".count))) else { return }
-            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: format))
+            dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: format,
+                                           remembers: LastExport(action: requested)))
         case "refine-menu":
             Task {
                 await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) {
@@ -1003,7 +1008,7 @@ public struct ContentView: View {
             }.padding()
     }
 
-    private func exportWorkPack(_ ids: [String]) {
+    private func exportWorkPack(_ ids: [String], remembers: LastExport? = nil) {
         guard !ids.isEmpty, !model.isBusy, !automation.isOccupied else { return }
         Task {
             do {
@@ -1030,7 +1035,7 @@ public struct ContentView: View {
                 let host = "apple-ios"
                 #endif
                 try await database.exportWorkPack(ids: ids, to: url, host: host, appVersion: version, build: build)
-                _ = await NativeFilePanels.handOff([url], dialogs: fileDialogs, share: true)
+                if await NativeFilePanels.handOff([url], dialogs: fileDialogs, share: true) != nil { remembers?.remember() }
             } catch { model.errorText = model.failureMessage(error) }
         }
     }
@@ -1045,7 +1050,8 @@ public struct ContentView: View {
 
     private func openSelectionExport(_ ids: [String], action: String) {
         guard !ids.isEmpty, !model.isBrowsingLocked else { return }
-        if action == "export-workpack" { exportWorkPack(ids); return }
+        let remembers = ids.count == 1 ? LastExport(action: action) : nil
+        if action == "export-workpack" { exportWorkPack(ids, remembers: remembers); return }
         let format: SavedExportFormat?
         var profile: String?
         var height: Int?
@@ -1054,7 +1060,7 @@ public struct ContentView: View {
             guard ["display", "editable", "compat", "live"].contains(requested) else { return }
             format = .svg; profile = requested
         } else if ids.count == 1, action.hasPrefix("export-png:") {
-            guard let requested = Int(action.dropFirst("export-png:".count)), (64...12000).contains(requested) else { return }
+            guard let requested = LastExport.pngHeight(action) else { return }
             format = .png; height = requested
         } else if ids.count == 1, action == "export-line-animation" {
             format = nil
@@ -1074,7 +1080,7 @@ public struct ContentView: View {
                 }
                 guard !Task.isCancelled, !model.isBrowsingLocked else { return }
                 dialog = .export(ExportSession(works: works, preserveOrder: false, lineAnimation: action == "export-line-animation", initialFormat: format,
-                                               initialSVGProfile: profile, initialPixelHeight: height))
+                                               initialSVGProfile: profile, initialPixelHeight: height, remembers: remembers))
             } catch { model.errorText = error.localizedDescription }
         }
     }

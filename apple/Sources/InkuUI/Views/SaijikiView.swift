@@ -224,28 +224,41 @@ public struct SaijikiView: View {
         SaijikiSelectionReader(pick: pick) { selection in drawerPreview(for: selection) }
     }
 
+    /// SaijikiDrawer.svelte `.saijiki-preview`: one height from the start, so the words below stay under the pointer
+    /// whichever is pointed at. What does not fit scrolls inside.
+    static func drawerPreviewHeight(textScale: Double) -> CGFloat { 62 + 164 * textScale }
+
     private func drawerPreview(for selection: Selection?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let preview = preview(for: selection) {
                 SaijikiPreviewView(svg: preview.svg, imageURL: preview.imageURL, imageData: preview.imageData, renderer: model.renderer)
                     .frame(height: 92).inkuFixedWidth(216).frame(maxWidth: .infinity).id(preview.id)
-                Text(preview.title).inkuFont(13, weight: .semibold)
-                if !preview.effect.isEmpty { Text(preview.effect).inkuFont(11).foregroundStyle(.secondary) }
-                if !preview.example.isEmpty {
-                    Text(model.display.webCopy("saijikiPreviewExampleLabel", "例文：") + preview.example)
-                        .inkuFont(10).foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(preview.title).inkuFont(13, weight: .semibold)
+                        if !preview.effect.isEmpty { Text(preview.effect).inkuFont(11).foregroundStyle(.secondary) }
+                        if !preview.example.isEmpty {
+                            Text(model.display.webCopy("saijikiPreviewExampleLabel", "例文：") + preview.example)
+                                .inkuFont(10).foregroundStyle(.secondary)
+                        }
+                        if !preview.insertable {
+                            Text(referenceOnlyHint(selection))
+                                .inkuFont(10).foregroundStyle(.secondary)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if !preview.insertable {
-                    Text(referenceOnlyHint(selection))
-                        .inkuFont(10).foregroundStyle(.secondary)
-                }
+                // Another word starts from its first line.
+                .id(preview.id + "-copy")
             } else {
                 Text(previewPlaceholder)
                     .inkuFont(11).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        .textSelection(.enabled)
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: Self.drawerPreviewHeight(textScale: textScale))
         .background(.background, in: RoundedRectangle(cornerRadius: 4))
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(InkuColor.border))
         .environment(\.colorScheme, .light)

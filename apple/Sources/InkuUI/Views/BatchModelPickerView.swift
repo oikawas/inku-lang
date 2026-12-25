@@ -11,6 +11,7 @@ struct BatchModelPickerView: View {
     private let onSelection: (@MainActor (String) async throws -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.inkuPhoneLayout) private var phone
     @State private var settings: HostSettings?
     @State private var draftReference = ""
     @State private var selectionError: String?
@@ -171,6 +172,8 @@ struct BatchModelPickerView: View {
                                            settings: settings, facts: model.routingFacts, display: model.display)
         return Button {
             guard !cannotSelect, readiness.available else { return }
+            // Web ModelSelectionSettings.svelte `choose`: pressing the model already chosen settles on it.
+            if selected, !phone { Task { await confirmSelection() }; return }
             draftReference = reference
             selectionError = nil
         } label: {

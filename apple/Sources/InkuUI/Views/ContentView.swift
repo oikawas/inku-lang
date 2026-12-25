@@ -839,25 +839,26 @@ public struct ContentView: View {
             guard let format = SavedExportFormat(rawValue: String(requested.dropFirst("export-format:".count))) else { return }
             dialog = .export(ExportSession(works: [work], preserveOrder: false, initialFormat: format))
         case "refine-menu":
-            batchWorkspace.showHistory()
             Task {
-                await model.selectWork(work)
-                guard model.selectedWorkID == work.id, !model.isBrowsingLocked else { return }
-                showCreation(tab: "artwork")
-                ui.refinementMenuWorkID = work.id
+                await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) {
+                    guard !model.isBrowsingLocked else { return }
+                    showCreation(tab: "artwork")
+                    ui.refinementMenuWorkID = work.id
+                }
             }
         case "layout": openRefinement(work)
         case "description": openWorkEdit(work, .description)
         case "sketch": openWorkEdit(work, .sketch)
         case "create":
-            batchWorkspace.showHistory()
-            Task { await model.selectWork(work); showCreation(tab: "artwork") }
-        case "lineage":
-            batchWorkspace.showHistory()
             Task {
-                await model.selectWork(work)
-                await model.library.loadLineage(work: work)
-                showCreation(tab: "lineage")
+                await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) { showCreation(tab: "artwork") }
+            }
+        case "lineage":
+            Task {
+                await model.openWorkForAuthor(work, leaving: { batchWorkspace.showHistory() }) {
+                    await model.library.loadLineage(work: work)
+                    showCreation(tab: "lineage")
+                }
             }
         default: break
         }

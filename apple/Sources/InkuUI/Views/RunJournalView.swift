@@ -83,8 +83,11 @@ struct RunJournalView: View {
         return value.formatted(.number.grouping(.automatic).locale(Locale(identifier: "en_US")))
     }
     private func format(_ key: String, _ fallback: String, _ values: String...) -> String {
-        let template = ServerTips.template(key, language: display.preferences.language, argumentCount: values.count) ?? fallback
-        return String(format: template, locale: Locale(identifier: display.preferences.language), arguments: values)
+        // The two sentences with a singular count their first value.
+        let language = display.preferences.language
+        let singular = values.first == "1" ? ServerTips.template(key + ".one", language: language, argumentCount: values.count) : nil
+        let template = singular ?? ServerTips.template(key, language: language, argumentCount: values.count) ?? fallback
+        return String(format: template, locale: Locale(identifier: language), arguments: values)
     }
     private static func stage(_ action: String, display: DisplaySettings) -> String {
         stageName(action, display: display) ?? action

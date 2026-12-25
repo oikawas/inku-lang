@@ -179,7 +179,7 @@ struct ArtworkCanvas: View {
                 .inkuTooltip(display.tooltip("縮小", serverKey: "tooltipCanvasZoomOut"))
             Text("\(Int((fitZoom * zoom * 100).rounded()))%").inkuFont(11, weight: .medium).monospacedDigit()
                 .frame(minWidth: 38)
-            Button { stepZoom(1.25) } label: { Text("＋").inkuFont(16).frame(width: 32, height: 28).contentShape(Rectangle()) }
+            Button { stepZoom(1.25) } label: { Text("+").inkuFont(16).frame(width: 32, height: 28).contentShape(Rectangle()) }
                 .accessibilityLabel(display.localized("拡大"))
                 .disabled(zoom >= CanvasInteraction.maximumScale)
                 .inkuTooltip(display.tooltip("拡大", serverKey: "tooltipCanvasZoomIn"))

@@ -103,18 +103,6 @@ struct DescriptionLibraryGroup: View {
     }
 
     private func childLabel(_ kind: String?) -> String {
-        let name: String
-        switch kind {
-        case "tool_change": name = model.display.label("てざわり", "Tool")
-        case "ground_change": name = model.display.label("支持体", "Ground")
-        case "catalog_change": name = model.display.label("色カタログ", "Catalog")
-        case "color_arrangement_change": name = model.display.label("配色", "Colors")
-        case "canvas_fit": name = model.display.label("紙にはめ込む", "Fit canvas")
-        case "replay": name = model.display.label("再描画", "Replay")
-        case "placement_change": name = model.display.label("置き直し", "Reposition")
-        case "layout_change": name = model.display.label("配置", "Layout")
-        default: name = kind ?? ""
-        }
-        return model.display.webCopyFormat("historyDescriptionChildOf", "%@の子", name)
+        model.display.webCopyFormat("historyDescriptionChildOf", "%@の子", derivationKindLabel(kind, display: model.display))
     }
 }

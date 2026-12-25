@@ -145,7 +145,7 @@ import SwiftUI
             filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
                          isOn: Binding(get: { library.starredOnly }, set: { library.starredOnly = $0 }),
                          tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
-            filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
+            filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnFlag,
                          isOn: Binding(get: { library.revisionOnly }, set: { library.revisionOnly = $0 }),
                          tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
             LibraryModelFilterMenu(library: library, display: display, displayName: modelNaming.displayName)
@@ -312,9 +312,7 @@ import SwiftUI
             do {
                 let full = try await library.fullWork(id: work.id)
                 guard !locked, !Task.isCancelled else { return }
-                onSelectWork(full)
-                await model.selectWork(full)
-                then?(full)
+                await model.openWorkForAuthor(full, leaving: { onSelectWork(full) }, then: { then?(full) })
             } catch { model.errorText = error.localizedDescription }
         }
     }
@@ -349,10 +347,9 @@ import SwiftUI
                 next = await history.navigate(app: model, fromWorkID: id, delta: delta, selectWork: false)
             }
             guard let next, !locked else { return }
-            onSelectWork(next)
-            await model.selectWork(next)
-            guard !locked else { return }
-            focusedWorkID = next.id
+            await model.openWorkForAuthor(next, leaving: { onSelectWork(next) }) {
+                if !locked { focusedWorkID = next.id }
+            }
         }
         return .handled
     }
@@ -441,7 +438,7 @@ import SwiftUI
                 display.webCopy("historyTooltipSavedAt", fallback: "保存時間") + ": " + saved,
                 display.webCopy("historyStripFieldGeneration", fallback: "世代") + ": " + generationLabel(work),
                 display.webCopy("historyTooltipColorCatalog", fallback: "色カタログ") + ": " + (ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName) ?? unrecorded),
-                "Render: " + (work.renderEngineVersion ?? display.webCopy("historyVersionNotRecorded", fallback: "記録なし")),
+                display.webCopy("historyPreviewRenderVersion", fallback: "描画版") + ": " + (work.renderEngineVersion ?? display.webCopy("historyVersionNotRecorded", fallback: "記録なし")),
                 display.localized("SVG容量") + ": " + ByteCountFormatter.string(fromByteCount: library.svgSizes[work.id] ?? SavedWorkFacts.svgBytes(work), countStyle: .file)]
             .joined(separator: "\n")
     }

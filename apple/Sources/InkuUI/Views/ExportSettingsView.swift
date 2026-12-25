@@ -175,12 +175,12 @@ struct ExportSettingsView: View {
             }
             }
             if shows("watermark") {
-            Section(model.display.label("電子透かし", "Electronic watermark")) {
+            Section(model.display.webCopy("settingsWatermarkTitle", "電子透かし")) {
                 Text(model.display.label(
                     "書き出す SVG・PNG に共通 core で見えない来歴メタデータを埋め込みます。インスタンスやホストを特定し得る項目は既定でオフです。",
                     "Embeds invisible provenance metadata into exported SVG and PNG files via the shared core. Instance-identifying fields are off by default."
                 )).inkuFont(12).foregroundStyle(.secondary)
-                Toggle(model.display.label("電子透かしを付ける", "Embed electronic watermark"), isOn: $configuration.options.watermark.enabled)
+                Toggle(model.display.webCopy("settingsWatermarkEnabled", "電子透かしを付ける"), isOn: $configuration.options.watermark.enabled)
                 if configuration.options.watermark.enabled {
                     Toggle(model.display.label("描画ハッシュ（render_hash）を含める", "Include work digest hash"), isOn: $configuration.options.watermark.includeRenderHash)
                     Toggle(model.display.label("作品 ID（インスタンス UUID）を含める", "Include work ID (instance UUID)"), isOn: $configuration.options.watermark.includeWorkId)

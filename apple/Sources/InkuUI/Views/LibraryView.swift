@@ -153,13 +153,11 @@ struct LibraryView: View {
 
     private var countText: String {
         if library.grouping == .description {
-            return "\(library.total) " + display.webCopy("historyDescriptionGroups", fallback: "記述")
-                + (library.layout == .grid ? display.webCopy("historyDescriptionGroupsDerivedOnly", fallback: "（2 件以上描いた記述と選択作品の記述）") : "")
+            return LibraryGroupCount.text(library.total, byDescription: true, grid: library.layout == .grid, display: display)
         }
         if library.isGrouped {
             // The thumbnail tab lists the lineages with a derivation (minimum two works) and the opened work's.
-            return "\(library.total) " + display.webCopy("historyLineageGroups", fallback: "系譜")
-                + (library.layout == .grid ? display.webCopy("historyLineageGroupsDerivedOnly", fallback: "（派生のある系譜と選択作品の系譜）") : "")
+            return LibraryGroupCount.text(library.total, byDescription: false, grid: library.layout == .grid, display: display)
         }
         return library.total == 0 ? "0 / 0" : "\(library.shownFrom)-\(library.shownTo) / \(library.total)"
     }
@@ -213,7 +211,7 @@ struct LibraryView: View {
                 filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
                              isOn: $library.starredOnly,
                              tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
-                filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
+                filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnFlag,
                              isOn: $library.revisionOnly,
                              tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
                 LibraryModelFilterMenu(library: library, display: display, displayName: naming.displayName)
@@ -221,7 +219,7 @@ struct LibraryView: View {
             }
             .padding(.leading, 10)
             .overlay(alignment: .leading) { Rectangle().fill(LibraryChrome.border).frame(width: 1) }
-            Button(display.label("ごみ箱 (\(library.trashTotal))", "trash (\(library.trashTotal))")) { library.isTrash.toggle() }
+            Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash.toggle() }
                 .buttonStyle(LibraryGhostButtonStyle(active: library.isTrash))
                 .inkuTooltip(display.tooltip("ごみ箱の作品を表示・復元できます。", serverKey: "tooltipHistoryTrashView"), placement: .bottom)
             Button(action: onImportWorkPack) { InkuIconLabel(icon: .libImportPack, title: display.label("作品パックを取り込む", "Import work pack")) }
@@ -254,7 +252,7 @@ struct LibraryView: View {
                 .disabled(library.selectedIDs.isEmpty || writingDisabled)
                 .inkuTooltip(display.tooltip("選択した作品をごみ箱から戻します", serverKey: "tooltipHistoryRestoreSelected"), placement: .bottom)
             Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted()) } label: {
-                InkuIconLabel(icon: .btnDeleteAll, title: display.webCopy("historyPermanentDelete", fallback: "完全削除"))
+                InkuIconLabel(icon: .btnDeletePermanent, title: display.webCopy("historyPermanentDelete", fallback: "完全削除"))
             }
                 .buttonStyle(LibraryGhostButtonStyle(danger: true))
                 .disabled(library.selectedIDs.isEmpty || writingDisabled)
@@ -555,7 +553,7 @@ struct LibraryView: View {
                 HStack(spacing: 4) {
                     LibraryWorkMarks(model: model, work: row.work, spacing: 4, showStar: false).disabled(writingDisabled)
                     if !library.isTrash {
-                        Button { deletion = LibraryDeletion(ids: [row.work.id], movesToTrash: true) } label: { Image(systemName: "trash") }
+                        Button { deletion = LibraryDeletion(ids: [row.work.id], movesToTrash: true) } label: { InkuIcon(name: .btnDeleteAll) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(display.localized("ごみ箱に移動"))
                             .disabled(library.mutating || writingDisabled)
@@ -794,10 +792,11 @@ struct LibraryView: View {
             do {
                 let saved = try await library.fullWork(id: work.id)
                 guard !saved.trashed, !model.isBrowsingLocked, !Task.isCancelled else { return }
-                await model.selectWork(saved)
-                guard model.selectedWorkID == saved.id, !model.isBrowsingLocked else { return }
-                onClose?()
-                NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": saved.id])
+                await model.openWorkForAuthor(saved) {
+                    guard !model.isBrowsingLocked else { return }
+                    onClose?()
+                    NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": saved.id])
+                }
             } catch { model.errorText = error.localizedDescription }
         }
     }
@@ -820,9 +819,11 @@ struct LibraryView: View {
             do {
                 let saved = try await library.fullWork(id: work.id)
                 guard !model.isBrowsingLocked, !Task.isCancelled else { return }
-                await model.selectWork(saved); await library.loadLineage(work: saved)
-                onClose?()
-                NotificationCenter.default.post(name: .inkuOpenSection, object: "lineage", userInfo: ["workID": saved.id])
+                await model.openWorkForAuthor(saved) {
+                    await library.loadLineage(work: saved)
+                    onClose?()
+                    NotificationCenter.default.post(name: .inkuOpenSection, object: "lineage", userInfo: ["workID": saved.id])
+                }
             } catch { model.errorText = error.localizedDescription }
         }
     }
@@ -904,7 +905,7 @@ struct LibraryView: View {
 
     /// HistoryManager.svelte:1134,1198: "copied" for 1.2 s after the click.
     private func hashCopyTooltip(_ hash: String) -> String {
-        library.copiedHash == hash ? display.tooltip("コピーしました", serverKey: "historyHashCopied")
+        library.copiedHash == hash ? display.tooltip("コピーしました", serverKey: "promptCopied")
             : display.tooltip("作品UUIDをコピー", serverKey: "historyIdCopyTitle")
     }
 
@@ -1055,6 +1056,18 @@ private struct LibraryPager: View {
                 .inkuTooltip(display.tooltip("最終ページ", serverKey: "tooltipHistoryOldestPage"), placement: .bottom)
         }
         .disabled(library.mutating)
+    }
+}
+
+/// Web `groupsNoun` and `.bar-note` (HistoryManager.svelte): how many lineages or descriptions there are. The
+/// dictionary holds the plural. The thumbnails show the groups of two works or more, and the count says so.
+@MainActor
+enum LibraryGroupCount {
+    static func text(_ total: Int, byDescription: Bool, grid: Bool, display: DisplaySettings) -> String {
+        var noun = byDescription ? display.webCopy("historyDescriptionGroups", fallback: "記述")
+            : display.webCopy("historyLineageGroups", fallback: "系譜")
+        if display.preferences.language == "en", total == 1, noun.hasSuffix("s") { noun.removeLast() }
+        return "\(total) " + noun + (grid ? display.webCopy("historyGroupsOfTwoNote", fallback: "（2 作品以上）") : "")
     }
 }
 
@@ -1303,15 +1316,15 @@ struct LibraryWorkMenu: View {
             .disabled(library.mutating || model.isBrowsingLocked)
         Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.toggleStar(work) } }
             .disabled(library.mutating || writingDisabled)
-        Button(display.localized("推敲の印"), systemImage: library.annotation(for: work.id).forRevision ? "pencil.circle.fill" : "pencil.circle") { Task { await library.toggleRevision(work) } }
+        Button(display.localized("推敲の印"), inkuIcon: library.annotation(for: work.id).forRevision ? .btnFlagFilled : .btnFlag) { Task { await library.toggleRevision(work) } }
             .disabled(library.mutating || writingDisabled)
-        Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "doc.on.doc") { library.copyHash(work.id) }
+        Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "number") { library.copyHash(work.id) }
         Divider()
         if work.trashed {
             // HistoryManager.svelte:1069-1070,1215-1226: the per-work buttons' titles, on the menu items that replace them.
             Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("ごみ箱から元に戻します", serverKey: "historyRestoreTitle"))
-            Button(display.localized("完全に削除"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }.disabled(library.mutating || writingDisabled)
+            Button(display.localized("完全に削除"), inkuIcon: .btnDeletePermanent, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("完全に削除します。元に戻せません", serverKey: "historyPermanentDeleteTitle"))
         } else {
             Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll) {
@@ -1355,7 +1368,7 @@ private struct LibraryGridCardStrings: Equatable {
         self.title = title
         open = display.localizedFormat("%@ を開く", title)
         preview = display.tooltip("作品プレビュー", serverKey: "historyPreviewTitle")
-        copy = copied ? display.tooltip("コピーしました", serverKey: "historyHashCopied") : display.tooltip("作品UUIDをコピー", serverKey: "historyIdCopyTitle")
+        copy = copied ? display.tooltip("コピーしました", serverKey: "promptCopied") : display.tooltip("作品UUIDをコピー", serverKey: "historyIdCopyTitle")
         lineage = display.localized("系譜")
         lineageTip = display.tooltip("この作品の系譜を開きます。")
         operations = display.localized("作品の操作")

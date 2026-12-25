@@ -146,11 +146,12 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             }
             Button(model.display.localized("キャンセル"), role: .cancel) { backupDeleteName = nil }
         }
-        .alert(model.display.webCopyFormat("settingsDbBackupRestoreConfirm", "DB を %@ のバックアップから復元します。", backupLabel(backupRestoreName)), isPresented: Binding(get: { backupRestoreName != nil && !backupRestoreFinal }, set: { if !$0 && !backupRestoreFinal { backupRestoreName = nil } })) {
+        .alert(restoreQuestion, isPresented: Binding(get: { backupRestoreName != nil && !backupRestoreFinal }, set: { if !$0 && !backupRestoreFinal { backupRestoreName = nil } })) {
             Button(model.display.webCopy("settingsDbBackupRestoreNext", "次へ")) { backupRestoreFinal = true }
             Button(model.display.localized("キャンセル"), role: .cancel) { backupRestoreName = nil }
         }
-        .alert(model.display.webCopyFormat("settingsDbBackupRestoreFinalConfirm", "本当に %@ から復元しますか？", backupLabel(backupRestoreName)), isPresented: $backupRestoreFinal) {
+        .alert(model.display.label("本当に \(backupLabel(backupRestoreName)) のバックアップからリカバリしますか？",
+                                    "Restore the backup from \(backupLabel(backupRestoreName)) now?"), isPresented: $backupRestoreFinal) {
             Button(model.display.webCopy("settingsDbBackupRestore", "復元"), role: .destructive) {
                 if let name = backupRestoreName { Task { await maintenance.restoreRetainedBackup(name: name, app: model) } }
                 backupRestoreName = nil
@@ -184,7 +185,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 developerNotice = "開発者モードの設定を表示しました。"
             }
         } label: {
-            Text("Build " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))
+            Text(model.display.webCopy("appInfoBuildLabel", "ビルド") + " " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("developer-build")
@@ -280,6 +281,14 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             }
             .contentShape(Rectangle())
         }
+    }
+
+    /// The Web's sentence without what only the Web has: a page that reloads, sign-ins and settings kept in the database.
+    private var restoreQuestion: String {
+        let name = backupLabel(backupRestoreName)
+        return model.display.label(
+            "DB 全体を \(name) のバックアップの中身に置き換えます。その後に保存した作品と記録は、すべてこのバックアップの時点に戻ります。置き換える前に、今の DB を手動のバックアップとして保存します。",
+            "This replaces the whole database with the backup from \(name). Works and records saved since then all go back to that point. Before replacing it, the current database is saved as a manual backup.")
     }
 
     private func backupLabel(_ name: String?) -> String {

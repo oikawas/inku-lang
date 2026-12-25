@@ -174,11 +174,16 @@ struct LibraryModelLinesView: View {
         self.display = display
     }
 
+    /// Web `modelLines`: `drawOptionsStage1Short` and `historyModelDrawing`, on the card and in the preview.
+    static func roleName(_ role: ModelNaming.Line.Role?, display: DisplaySettings) -> String {
+        role == .interpretation ? display.webCopy("drawOptionsStage1Short", fallback: "指示書")
+            : display.webCopy("historyModelDrawing", fallback: "補完")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                let role = line.role.map { display.webCopy($0 == .interpretation ? "historyModelInterpretation" : "historyModelDrawing",
-                                                            fallback: $0 == .interpretation ? "解釈" : "描画") }
+                let role = line.role.map { Self.roleName($0, display: display) }
                 let unrecorded = display.webCopy("historyModelUnrecorded", fallback: "未記録")
                 (Text(role.map { $0 + ":" } ?? "").foregroundStyle(.secondary) + Text(line.compact ?? unrecorded))
                     .lineLimit(phone ? nil : 1).truncationMode(.tail)
@@ -238,10 +243,9 @@ struct LibraryAnnotationMarkButton: View {
         case .revision: return "推敲の印"
         }
     }
-    private var symbol: String {
-        guard let marked else { return "questionmark.circle" }
+    private var symbol: InkuIconName {
         switch mark {
-        case .revision: return marked ? "pencil.circle.fill" : "pencil.circle"
+        case .revision: return marked == true ? .btnFlagFilled : .btnFlag
         }
     }
     private var accessibilityState: String {
@@ -269,8 +273,10 @@ struct LibraryAnnotationMarkButton: View {
         } label: {
             if loading {
                 ProgressView().controlSize(.small).frame(width: 16, height: 16)
+            } else if marked == nil {
+                Image(systemName: "questionmark.circle").foregroundStyle(Color.secondary)
             } else {
-                Image(systemName: symbol)
+                InkuIcon(name: symbol)
                     .foregroundStyle(marked == true ? Color.accentColor : Color.secondary)
             }
         }

@@ -68,7 +68,7 @@ struct PluginSettingsView: View {
                         Text(model.display.webCopy(package.versions.isEmpty ? "settingsPluginNotDrawnHint" : "settingsPluginDrawnHint",
                                                    "定義を持つプラグインの語を、次に作る作品で使います。"))
                             .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        DisclosureGroup(model.display.webCopy("settingsPluginWords", "語の一覧") + "（\(package.words.count)）") {
+                        DisclosureGroup(model.display.webCopy("settingsPluginWords", "語の一覧") + model.display.inParentheses("\(package.words.count)")) {
                             ForEach(package.words) { word in
                                 HStack(alignment: .top, spacing: 10) {
                                     Group {

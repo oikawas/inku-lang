@@ -152,9 +152,9 @@ struct PhoneSeriesView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// What a card's work changed. A catalog and an arrangement are both the colors here.
+    /// What a card's work changed. A catalog and an arrangement are both 色 here; the English names are the Web's two.
     static func name(_ kind: String?, display: DisplaySettings) -> String {
-        LineageView.operation(kind == "color_arrangement_change" ? "catalog_change" : kind, display: display)
+        LineageView.operation(kind == "color_arrangement_change" && display.preferences.language != "en" ? "catalog_change" : kind, display: display)
     }
 
     /// The tools a `tool_change` gave, in the order of the sentences; a retired one has no name here.

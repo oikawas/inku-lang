@@ -2,21 +2,42 @@ import Foundation
 import InkuHost
 import InkuPersistence
 
+/// Web `derivationKindLabel` (web/src/lib/derivation.ts): the one name of the operation that made a work from its
+/// parent, wherever it is shown. No kind is the origin; a kind this table does not have reads as its key.
 @MainActor
-func compositionDerivationName(_ kind: String, display: DisplaySettings) -> String {
-    switch kind {
-    case "replay": return display.label("再描画", "Replay")
-    case "tool_change": return display.label("てざわり", "Touches")
-    case "ground_change": return display.label("支持体", "Ground")
-    case "catalog_change": return display.label("色", "Color")
-    case "color_arrangement_change": return display.label("配色", "Color arrangement")
-    case "canvas_fit": return display.label("はめ込み", "Fit")
-    case "placement_change": return display.label("置き直し", "Reposition")
-    case "layout_change": return display.label("配置", "Layout")
-    case "composition_form_change": return display.label("構図と法則", "Composition and laws")
-    default: return kind
-    }
+func derivationKindLabel(_ kind: String?, display: DisplaySettings) -> String {
+    guard let kind, !kind.isEmpty, kind != "new" else { return display.label("起点", "Origin") }
+    guard let name = derivationKindNames[kind] else { return kind }
+    return display.label(name.ja, name.en)
 }
+
+private let derivationKindNames: [String: (ja: String, en: String)] = [
+    "touch_change": ("タッチ", "Touch"),
+    // The child that moved one thing to another place (Web 3a90dea84, author 2026-11-13).
+    "layout_change": ("配置", "Placement"),
+    "catalog_change": ("色", "Color catalog"),
+    "color_arrangement_change": ("配色", "Color arrangement"),
+    "ground_change": ("支持体", "Ground"),
+    "tool_change": ("てざわり", "Touches"),
+    "reinterpretation": ("解釈", "Reading"),
+    "model_comparison": ("モデル", "Model"),
+    "language_comparison": ("言語", "Language"),
+    "ddl_edit": ("DDL編集", "DDL edit"),
+    "placement_change": ("置き直し", "Reposition"),
+    "description_edit": ("記述編集", "Description edit"),
+    "replay": ("再描画", "Replay"),
+    "canvas_aspect_change": ("キャンバス変更", "Canvas change"),
+    "composition_form_change": ("構図と法則", "Composition and laws"),
+    "canvas_fit": ("はめ込み", "Fit"),
+    "variation": ("変奏（旧）", "Variation (retired)"),
+    "sketch_grain_change": ("写生の有無", "Sketch from life"),
+    "laws_change": ("法則", "Laws"),
+    "chunk_move": ("まとまりの手", "Chunk move"),
+    // Kinds the Web has no name for.
+    "render_engine_change": ("描画エンジン", "Render engine"),
+    "external_seed_change": ("シード", "Seed"),
+    "renga_reply": ("連歌", "Renga"),
+]
 
 @MainActor
 func compositionDerivationDetail(_ edge: LineageEdge?, display: DisplaySettings) -> String? {

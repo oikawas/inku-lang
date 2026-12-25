@@ -45,12 +45,12 @@ struct LineageDetailsView: View {
                             if let notation = model.display.positionNotationLabel(work.positionNotation) {
                                 row(model.display.webCopy("drawDefaultsPlacement", "位置の書き方"), notation)
                             }
-                            row("Render engine version", work.renderEngineVersion)
-                            row(model.display.webCopy("provenanceLabelTransformLayer", "DDL engine version"), information?.presentation?.provenance?.ddlEngineVersion)
-                            row("Build", Optional(RenderBuild.text(platform: work.renderPlatform, build: work.renderBuildNumber)).flatMap { $0.isEmpty ? nil : $0 })
+                            row(model.display.webCopy("provenanceLabelRenderEngine", "描画エンジンの版"), work.renderEngineVersion)
+                            row(model.display.webCopy("provenanceLabelTransformLayer", "DDLエンジンの版"), information?.presentation?.provenance?.ddlEngineVersion)
+                            row(model.display.webCopy("appInfoBuildLabel", "ビルド"), Optional(RenderBuild.text(platform: work.renderPlatform, build: work.renderBuildNumber)).flatMap { $0.isEmpty ? nil : $0 })
                             row(model.display.webCopy("historyModelInterpretation", "指示書のモデル"), work.stage1Model.map(naming.displayName))
                             row(model.display.webCopy("historyModelCompletion", "補完のモデル"), work.stage2Model.map(naming.displayName))
-                            row("seed", [work.renderSeed, work.compositionSeed, work.interpretationSeed].map { $0 ?? "—" }.joined(separator: " / "))
+                            row(model.display.label("seed", "Seeds"), [work.renderSeed, work.compositionSeed, work.interpretationSeed].map { $0 ?? "—" }.joined(separator: " / "))
                             row(model.display.localized("派生"), operation)
                             if let detail = compositionDerivationDetail(information?.edge, display: model.display) {
                                 row(model.display.label("変更", "Change"), detail)

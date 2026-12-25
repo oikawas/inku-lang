@@ -16,7 +16,7 @@ final class CatalogReadingDetailsTests: XCTestCase {
         XCTAssertNil(missing.dropped)
         let english = CatalogReadingDetails(.object(["method": .string("model"), "dropped_axes": .integer(1), "dropped_colors": .integer(2)]), japanese: false)
         XCTAssertEqual(english.method, "Chosen from the light and color reading")
-        XCTAssertEqual(english.dropped, "Dropped as not in the description: 1 axes, 2 colors")
+        XCTAssertEqual(english.dropped, "Dropped as not in the description: 1 axis, 2 colors")
         XCTAssertEqual(CatalogReadingDetails(.object(["method": .string("seed")]), japanese: false).method, "Nothing could be read; chosen by the run's seed")
     }
 }

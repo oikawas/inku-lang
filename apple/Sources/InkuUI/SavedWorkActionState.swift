@@ -34,6 +34,8 @@ struct PlacementMenu {
         let id: String
         let title: String
         let sends: Bool
+        /// The Web marks only 置き直す, the one that sends.
+        var icon: InkuIconName { sends ? .btnPlacement : .btnChangeLayout }
     }
     struct Group: Identifiable {
         let id: String
@@ -65,7 +67,7 @@ struct PlacementMenu {
             all.append(Item(id: "placement-refit", title: display.webCopy("placementFit", "法則に合わせ直す"), sends: false))
         }
         all.append(Item(id: "placement-all", title: again, sends: true))
-        groups.append(Group(id: "all", title: display.webCopy("placementAll", "すべての句"), items: all))
+        groups.append(Group(id: "all", title: display.webCopy("placementAll", "位置の句（すべて）"), items: all))
         self.groups = groups
     }
 }
@@ -96,7 +98,7 @@ struct SavedWorkRefinementPopover: View {
                     ForEach(section.items) { entry in
                         Button { onAction(work, entry.id) } label: {
                             HStack {
-                                InkuIcon(name: .btnChangeLayout)
+                                InkuIcon(name: entry.icon)
                                 Text(entry.title).inkuFont(12)
                                 Spacer(minLength: 0)
                                 if entry.sends { Text("LLM").inkuFont(10, weight: .semibold) }
@@ -204,9 +206,9 @@ struct SavedWorkRefinementActions: View {
                         Section(section.title) {
                             ForEach(section.items) { entry in
                                 if entry.sends {
-                                    llm(entry.title, icon: .btnChangeLayout) { onAction(work, entry.id) }
+                                    llm(entry.title, icon: entry.icon) { onAction(work, entry.id) }
                                 } else {
-                                    Button(entry.title, inkuIcon: .btnChangeLayout) { onAction(work, entry.id) }
+                                    Button(entry.title, inkuIcon: entry.icon) { onAction(work, entry.id) }
                                 }
                             }
                         }

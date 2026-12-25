@@ -206,7 +206,7 @@ extension AppModel {
                     Button(display.webCopy("placementFit", "法則に合わせ直す")) { rewrite("refit", nil) }
                 }
             } label: {
-                Text(display.webCopy("placementAll", "すべての句")).frame(minHeight: phone ? 44 : nil).contentShape(Rectangle())
+                Text(display.webCopy("placementAll", "位置の句（すべて）")).frame(minHeight: phone ? 44 : nil).contentShape(Rectangle())
             }
         }
     }

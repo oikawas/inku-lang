@@ -103,7 +103,7 @@ struct CreationCanvasControls: View {
             if let work, saved {
                 LibraryAnnotationMarkButton(model: model, work: work, mark: .revision).disabled(disabled)
             } else {
-                Button {} label: { Image(systemName: "pencil.circle") }
+                Button {} label: { InkuIcon(name: .btnFlag) }
                     .accessibilityLabel(model.display.localized("推敲の印"))
                     .disabled(true)
             }
@@ -164,7 +164,7 @@ struct CreationCanvasControls: View {
                 .modifier(CanvasActionStyle(inMenu: inMenu, active: model.library.copiedHash == id))
                 .accessibilityLabel(model.display.webCopy("historyIdCopyTitle", "クリックで作品のUUIDをコピーします"))
                 .disabled(browsingDisabled)
-                .inkuTooltip(model.display.tooltip("", serverKey: model.library.copiedHash == id ? "historyHashCopied" : "historyIdCopyTitle"))
+                .inkuTooltip(model.display.tooltip("", serverKey: model.library.copiedHash == id ? "promptCopied" : "historyIdCopyTitle"))
         }
         if model.display.visible("work_tools") {
             Button { if let work { onReplayWork(work) } } label: { actionLabel("再現を比較", icon: "arrow.clockwise", inMenu: inMenu) }

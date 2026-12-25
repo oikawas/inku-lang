@@ -129,9 +129,7 @@ public final class HistoryModel {
             guard navigationToken == token, !Task.isCancelled, !app.isBrowsingLocked,
                   app.selectedWorkID == initialSelection, library.filter == query else { return nil }
             if selectWork {
-                await app.selectWork(work)
-                guard navigationToken == token, !app.isBrowsingLocked,
-                      app.selectedWorkID == work.id, library.filter == query else { return nil }
+                guard await app.openWorkForAuthor(work, then: {}), navigationToken == token, !app.isBrowsingLocked, library.filter == query else { return nil }
             }
             selectedIndex = index
             return work

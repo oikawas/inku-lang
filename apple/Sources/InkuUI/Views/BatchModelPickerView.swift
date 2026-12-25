@@ -146,7 +146,7 @@ struct BatchModelPickerView: View {
         Text(selectedPurpose == "vision"
              ? model.display.webCopy("modelSelectionVisionHint", "画像を読むVision処理に使うモデルを選択します。")
              : singlePurposeSelection ? model.display.label("選んだモデルをこの操作に使います。", "The chosen model is used for this operation.")
-             : model.display.webCopy("modelSelectionSharedHint", model.display.label("ここで選んだモデルを指示書を書く工程と補完に設定します。補完のモデルは別に変更できます。", "The model chosen here is set for writing the instructions and completion. The completion model can be changed separately.")))
+             : model.display.label("ここで選んだモデルを指示書を書く工程と補完に設定します。補完のモデルは別に変更できます。", "The model chosen here is set for writing the instructions and completion. The completion model can be changed separately."))
             .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 

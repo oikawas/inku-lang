@@ -117,7 +117,6 @@
 "ランダム" = "Random";
 "レート制限" = "Rate limits";
 "一覧" = "List";
-"一致する作品がありません" = "No matching works";
 "上限" = "Limit";
 "上限を保存" = "Save limits";
 "中" = "Medium";
@@ -129,7 +128,6 @@
 "作品の操作" = "Work actions";
 "作品の表示時間（0.1〜30秒）" = "Work duration (0.1–30 seconds)";
 "作品を作る" = "Create a work";
-"作品を復元することはできません。系譜には削除済みの節点が残ります。" = "Works cannot be restored. Their deleted nodes remain in the lineage.";
 "作品を表示できません" = "Cannot display this work";
 "作品を表示中" = "Displaying artwork";
 "作品を選択" = "Select a work";
@@ -224,7 +222,6 @@
 "未読語台帳" = "Unread-word ledger";
 "未読語台帳を読み込めませんでした: " = "Could not load the unread-word ledger: ";
 "検査" = "Inspect";
-"検索や印の条件を変えてください。" = "Try different search terms or marks.";
 "次のページ" = "Next page";
 "次の生成条件" = "Next generation settings";
 "次の記述を作るための種になる文章" = "Seed phrase for the next description";
@@ -319,8 +316,6 @@
 "未記録" = "Not recorded";
 "オン" = "On";
 "オフ" = "Off";
-"ごみ箱を空にしますか？" = "Empty Trash?";
-"選択した作品を完全に削除しますか？" = "Permanently delete the selected works?";
 "展開" = "Expand";
 "削除された作品" = "Deleted work";
 "保存作品がありません" = "No saved work";
@@ -508,7 +503,6 @@
 "ライブラリに作品がありません" = "No works in the library";
 "ごみ箱へ移した作品をここから戻せます。" = "Restore works moved to Trash here.";
 "制作画面で保存した作品がここに表示されます。" = "Works saved in Create appear here.";
-"検索条件を解除" = "Clear filters";
 "制作へ" = "Go to Create";
 "表示中" = "Displayed";
 "%@ を開く" = "Open %@";

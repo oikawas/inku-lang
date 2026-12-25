@@ -52,7 +52,10 @@ public final class SavedScoreVariantModel {
         await generate(app: app)
     }
 
-    public func generate(app: AppModel) async {
+    public func generate(app: AppModel) async { await generate(app: app, prepare: app.prepareSavedScoreVariant) }
+
+    /// `prepare` draws one option; the tests pass one that stops or fails.
+    func generate(app: AppModel, prepare: @escaping @MainActor (SavedScoreVariantPlan, UUID) async throws -> PreparedCandidate) async {
         cleanupApp = app
         guard !running, !app.isBusy, !exhausted else { return }
         let fanoutLimit: Int
@@ -62,11 +65,12 @@ public final class SavedScoreVariantModel {
         running = true; saving = false; stopping = false; errorText = nil; failures = []; app.runStops.track(self)
         defer { finish() }
         var prepared: [SavedScoreVariantCandidate] = []
+        var colorPage: ColorArrangementPage?
         let succeeded = await app.performComparison(status: kind == .ground ? "支持体の候補を用意中" : "配色の候補を用意中", restoreDisplayStatus: true) { token in
             let plans: [SavedScoreVariantPlan]
             if self.kind == .colorArrangement {
                 if let page = try await app.nextColorArrangementPage(work: self.work) {
-                    plans = page.plans; self.exhausted = page.nextCursor == nil
+                    plans = page.plans; colorPage = page
                 } else { plans = []; self.exhausted = true }
             } else { plans = try await app.makeGroundVariantPlans(work: self.work) }
             self.lanes = plans.map { _ in .waiting }
@@ -74,7 +78,7 @@ public final class SavedScoreVariantModel {
                 try Task.checkCancellation()
                 guard self.runID == run, !self.stopping else { throw CancellationError() }
                 do {
-                    let candidate = try await app.prepareSavedScoreVariant(plans[index], token: token)
+                    let candidate = try await prepare(plans[index], token)
                     try Task.checkCancellation()
                     guard self.runID == run, !self.stopping else { throw CancellationError() }
                     prepared.append(SavedScoreVariantCandidate(prepared: candidate, plan: plans[index], order: index))
@@ -90,6 +94,11 @@ public final class SavedScoreVariantModel {
             app.discardUnsavedExecutions(candidates.filter { $0.savedWork == nil }.map(\.id))
             candidates = prepared.sorted { $0.order < $1.order }; previewID = nil
             if !succeeded { errorText = app.errorText }
+            // Only a page shown whole is passed (Web `passPage`).
+            if succeeded, let colorPage, candidates.count == colorPage.plans.count {
+                app.passColorArrangementPage(colorPage, work: work)
+                exhausted = colorPage.nextCursor == nil
+            }
         }
     }
 

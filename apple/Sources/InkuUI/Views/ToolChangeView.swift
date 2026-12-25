@@ -23,7 +23,8 @@ public struct ToolChangeView: View {
     public var body: some View {
         @Bindable var change = change
         RefinementDialog(model: model, title: "てざわりを変える", work: change.work,
-            closeDisabled: change.running || change.hasUnsaved || model.isBusy, onClose: { closeWithButton() }) {
+            closeDisabled: change.running || change.hasUnsaved || model.isBusy, onClose: { closeWithButton() },
+            bottomControls: AnyView(drawing)) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(model.display.webCopy("toolChangeHint", "てざわり（筆記具）だけを替えます。配置・色・支持体は保ちます。てざわりを書いていない文には、新しい語を書き足します。"))
                     .inkuFont(11).foregroundStyle(.secondary)
@@ -33,23 +34,6 @@ public struct ToolChangeView: View {
                 }
                 .inkuChoicePickerStyle(segmentedOnIOS: true)
                 .disabled(change.running || model.isBusy)
-                Button { Task {
-                    let before = change.committedWorks.count
-                    await change.generate(app: model)
-                    if change.committedWorks.count > before, let latest = change.committedWorks.last { onCommitted(latest) }
-                } } label: { InkuPaintLabel(title: model.display.localized("4案を作る")) }
-                    .buttonStyle(.borderedProminent).disabled(change.running || model.isBusy)
-                Label(model.display.localized("超高速（LLM不要）"), systemImage: "clock").inkuFont(11).foregroundStyle(.secondary)
-                if change.running {
-                    RunStatusView(display: model.display, label: change.saving ? "選択した候補を保存中" : "てざわりの候補を用意中",
-                        stopping: change.stopping, onStop: { Task { await change.stop(app: model) } }) { EmptyView() }
-                    VariationLanesView(display: model.display, states: change.lanes.map {
-                        switch $0 { case .waiting: .waiting; case .running: .running; case .done: .done }
-                    }, labels: [], named: false)
-                }
-                if change.noChangeableSentences {
-                    Text(model.display.localized("この作品には、てざわりを替えられる文がありません。")).foregroundStyle(.secondary)
-                }
             }
         } options: {
             RefinementOptionsGrid(model: model, options: change.candidates.map { candidate in
@@ -62,7 +46,7 @@ public struct ToolChangeView: View {
                     } : [], selected: candidate.selected, saved: candidate.savedWork != nil)
             }, previewID: change.previewID, maxColumns: 4, busy: change.running || model.isBusy,
                 placeholder: model.display.webCopy("toolChangePlaceholder", "替え方を選んで「4案を作る」を押すと、筆記具を替えた4案を並べます。もう一度押すと、チェックした候補を先に保存してから新しい4案に替えます。"),
-                errors: change.failures + [change.errorText].compactMap { $0 },
+                errors: change.failures + [change.errorText].compactMap { $0 }, targetWork: change.work,
                 onPreview: { change.preview($0) }, onSelect: { change.selectCandidate($0, selected: $1) },
                 onDiscard: { closeWithButton() },
                 onSave: { Task {
@@ -76,6 +60,28 @@ public struct ToolChangeView: View {
         .onDisappear { if !closedByButton { Task { await change.stop(app: model); change.discardCandidates() } } }
     }
 
+    var drawing: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { Task {
+                let before = change.committedWorks.count
+                await change.generate(app: model)
+                if change.committedWorks.count > before, let latest = change.committedWorks.last { onCommitted(latest) }
+            } } label: { InkuPaintLabel(title: model.display.localized("4案を作る")) }
+                .buttonStyle(.borderedProminent).disabled(change.running || model.isBusy)
+            Label(model.display.localized("超高速（LLM不要）"), systemImage: "clock").inkuFont(11).foregroundStyle(.secondary)
+            if change.running {
+                RunStatusView(display: model.display, label: change.saving ? "選択した候補を保存中" : "てざわりの候補を用意中",
+                    stopping: change.stopping, onStop: { Task { await change.stop(app: model) } }) { EmptyView() }
+                VariationLanesView(display: model.display, states: change.lanes.map {
+                    switch $0 { case .waiting: .waiting; case .running: .running; case .done: .done }
+                }, labels: [], named: false)
+            }
+            if change.noChangeableSentences {
+                Text(model.display.localized("この作品には、てざわりを替えられる文がありません。")).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     /// The buttons tidy before the dialog goes away, so nothing changes while it leaves; a swipe still tidies in
     /// `onDisappear`. On iPad the dialog sits over the window (`ContentView.overlaidDialog`) and closes by `onClose`.
     private func closeWithButton() {
@@ -83,5 +89,4 @@ public struct ToolChangeView: View {
         closedByButton = true
         if let onClose { onClose() } else { dismiss() }
     }
-
 }

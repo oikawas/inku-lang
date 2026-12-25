@@ -42,8 +42,10 @@ public final class LibraryPreviewModel {
         errorText = nil
     }
 
+    /// `closesWhenTrashed`: a work moved to the trash since it was shown closes the preview (Web `libraryRemovedIds`).
     public func loadAnnotation(using read: (String) async throws -> LibraryAnnotation,
-                               readWork: ((String) async throws -> SavedWork?)? = nil) async {
+                               readWork: ((String) async throws -> SavedWork?)? = nil,
+                               closesWhenTrashed: Bool = false) async {
         guard let id = work?.id else { return }
         LibraryPerformanceProbe.previewRead()
         let selection = selectionToken
@@ -58,6 +60,7 @@ public final class LibraryPreviewModel {
                 let refreshedWork = try await readWork(id)
                 guard selectionToken == selection, readToken == token, work?.id == id, !Task.isCancelled else { return }
                 guard let refreshedWork, refreshedWork.id == id else { close(); return }
+                if closesWhenTrashed, refreshedWork.trashed, work?.trashed == false { close(); return }
                 work = refreshedWork
             }
             annotationState = .available(value)

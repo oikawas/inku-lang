@@ -17,6 +17,8 @@ struct DdlEditorDialogLayout<Footer: View>: View {
     let disabled: Bool
     let onClose: () -> Void
     let onRangeBlocked: (Bool) -> Void
+    /// The text was drawn by a control beside the editor, before the window closes.
+    var onDrawn: () -> Void = {}
     @ViewBuilder let footer: () -> Footer
     @Environment(\.inkuPhoneLayout) private var phone
     @State private var preview: CompositionRanges.Preview?
@@ -65,7 +67,7 @@ struct DdlEditorDialogLayout<Footer: View>: View {
     }
 
     private var editor: some View {
-        DdlEditorPane(model: model, placement: placement, work: work, imported: imported, finished: { dismiss() }, pluginWorkID: pluginWorkID, text: $text, disabled: disabled, insertion: $insertion,
+        DdlEditorPane(model: model, placement: placement, work: work, imported: imported, finished: { onDrawn(); dismiss() }, pluginWorkID: pluginWorkID, text: $text, disabled: disabled, insertion: $insertion,
             onRangeBlocked: onRangeBlocked, onRangePreview: { preview = $0 }, keyboardEditing: $keyboardEditing)
     }
 

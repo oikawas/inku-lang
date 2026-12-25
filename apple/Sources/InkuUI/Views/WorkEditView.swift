@@ -6,6 +6,7 @@ public struct WorkEditView: View {
     @Bindable private var model: AppModel
     @State private var editor: WorkEditModel
     @State private var showModelPicker = false
+    @State private var confirmer = InkuConfirmer()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkuPhoneLayout) private var phoneLayout
     @Environment(\.inkuWindowSize) private var windowSize
@@ -24,7 +25,7 @@ public struct WorkEditView: View {
                 Text(model.display.localized(editor.mode == .description ? "記述を変える" : "写生なし／ありで描き直す"))
                     .inkuFont(16, weight: .semibold)
                     Spacer()
-                    Button { dismiss() } label: { InkuIcon(name: .btnClose).inkuPhoneTarget() }
+                    Button(action: requestClose) { InkuIcon(name: .btnClose).inkuPhoneTarget() }
                         .accessibilityLabel(model.display.localized("閉じる")).disabled(editor.running || model.isBusy)
                 }
                 Text(model.display.localized(editor.mode == .description
@@ -51,8 +52,22 @@ public struct WorkEditView: View {
                 onSelection: { editor.modelReference = $0 })
                 .environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.modelSelection)
         }
-        .interactiveDismissDisabled(editor.running || model.isBusy)
+        .inkuConfirmation(confirmer, display: model.display)
+        .interactiveDismissDisabled(editor.running || model.isBusy || asksBeforeClosing)
         .onDisappear { Task { await editor.stop(app: model) } }
+    }
+
+    private var asksBeforeClosing: Bool { !model.usesDrawDefaults && editor.writing.holdsUnsavedWriting }
+
+    /// The author's own ways out: a description changed here is asked about first.
+    private func requestClose() {
+        guard !editor.running, !model.isBusy else { return }
+        InkuEditorComposition.commitAll()
+        guard asksBeforeClosing else { dismiss(); return }
+        Task {
+            if await confirmer.ask(model.display.closeQuestion([.description], keepsDraft: false)) == .run,
+               !editor.running, !model.isBusy { dismiss() }
+        }
     }
 
     private var editControls: some View {
@@ -109,7 +124,7 @@ public struct WorkEditView: View {
                         .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
-                Button(model.display.webCopy("pipelineCancel", "キャンセル")) { dismiss() }
+                Button(model.display.webCopy("pipelineCancel", "キャンセル"), action: requestClose)
                     .disabled(model.isBusy).keyboardShortcut(.cancelAction)
                 Button(model.display.webCopy("submitBtn", "描画する")) {
                     Task { if await editor.draw(app: model) { onCommitted(); dismiss() } }

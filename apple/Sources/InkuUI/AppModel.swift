@@ -389,6 +389,8 @@ public final class AppModel {
     /// The questions asked over the window, and over an instruction window (`canvasFitConfirmation` shows both).
     let windowConfirmer = InkuConfirmer()
     let editorConfirmer = InkuConfirmer()
+    /// The drafts of the instruction windows.
+    @ObservationIgnored var ddlDrafts = DdlDraftStore()
     /// The creation screen's own window of new instructions covers the workspace.
     var newInstructionsOpen = false
     @ObservationIgnored private var awaitingRun: (executionID: String, boxes: RunBoxes)?
@@ -743,7 +745,8 @@ public final class AppModel {
             do { _ = try bootstrap.macroCatalog(language: instructionLanguage(for: currentInputText), settings: settings) }
             catch { startupCatalogError = error }
             maintenance.connect(app: self)
-            library.onPermanentlyDeleted = { [weak maintenance] ids in
+            library.onPermanentlyDeleted = { [weak self, weak maintenance] ids in
+                for id in ids { self?.ddlDrafts.clear(.work(id)) }
                 await maintenance?.removeDeletedWorkLogs(ids: ids, database: database)
             }
             library.onMutation = { [weak self] in await self?.refreshWorks() }
@@ -2991,6 +2994,7 @@ public final class AppModel {
             colorArrangementCursors.removeAll()
             await library.resetAfterRestore()
             await thumbnails.synchronize()
+            await forgetDraftsOfMissingWorks()
             restorationRevision &+= 1
             try await reloadWorks()
             status = "復元しました"

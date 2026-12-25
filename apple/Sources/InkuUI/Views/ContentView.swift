@@ -823,7 +823,7 @@ public struct ContentView: View {
             }
         // The editor opens on the box's draft; its discard returns to the work's saved instructions.
         case "ddl": dialog = .ddl(DdlEditingSession(work: work, draft: model.ddlBoxText(for: work),
-            placementRecord: model.placementBox.owner == work.id ? model.placementBox.record : nil))
+            placementRecord: model.placementBox.owner == work.id ? model.placementBox.record : nil, drafts: model.ddlDrafts))
         case "color": dialog = .comparison(ComparisonSession(work: work, kind: .catalog))
         case "color-arrangement": dialog = .scoreVariant(SavedScoreVariantSession(work: work, kind: .colorArrangement))
         case "ground": dialog = .scoreVariant(SavedScoreVariantSession(work: work, kind: .ground))

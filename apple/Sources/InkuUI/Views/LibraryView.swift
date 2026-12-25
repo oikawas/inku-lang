@@ -143,6 +143,7 @@ struct LibraryBars: View {
             Button(action: onImportWorkPack) { LibraryBarLabel(icon: .libImportPack, title: importTitle, showsWord: detail.showsWords) }
                 .buttonStyle(LibraryGhostButtonStyle())
                 .accessibilityLabel(importTitle)
+                .inkuTooltip(display.tooltipValue(importTitle), placement: .bottom)
             controlGroup(display.webCopy("historyGrouping", fallback: "まとめ方")) {
                 LibrarySegments(options: [
                     (LibraryModel.Grouping.timeline, .libChronological, display.webCopy("historyChronologicalMode", fallback: "時系列"),

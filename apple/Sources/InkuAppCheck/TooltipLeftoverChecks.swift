@@ -36,7 +36,7 @@ func runTooltipAndLeftoverChecks() async throws {
     }
     let equal = counts.values.map(\.equal).reduce(0, +)
     let excluded = counts.values.map(\.excluded).reduce(0, +)
-    guard tooltipParityTable.count == 216, missing.isEmpty, excluded == 14, equal == 202 else {
+    guard tooltipParityTable.count == 223, missing.isEmpty, excluded == 18, equal == 205 else {
         throw CheckFailure.message("Tooltip parity: \(tooltipParityTable.count) sites, \(equal) equal, \(excluded) excluded, missing \(missing)")
     }
     // Failure (T2b): the Web gained or lost a tooltip and the table did not follow (10-15 to 11-06 it fell 21 behind
@@ -79,10 +79,10 @@ func runTooltipAndLeftoverChecks() async throws {
         if help > 0 { helps[file.lastPathComponent] = help }
         bubbles += text.components(separatedBy: ".inkuTooltip(").count - 1
     }
-    // The export menus' SVG/PNG items are menu items too; InkuTooltip's one is the iOS stand-in, which has no bubble.
+    // The export menu's PNG items are menu items too, in one menu for every screen; InkuTooltip's one is the iOS stand-in, which has no bubble.
     // SavedWorkActionState.swift's 5 are all work-menu items (the description edit, the composition form, the sketch, the model, and the layout Section's Button).
     guard helps == ["SavedWorkActionState.swift": 5, "LineageView.swift": 3, "LibraryView.swift": 3,
-                    "LibraryPreviewPanel.swift": 2, "SavedWorkExportMenu.swift": 1, "IOSInkuTooltipModifier.swift": 1] else {
+                    "SavedWorkExportMenu.swift": 1, "IOSInkuTooltipModifier.swift": 1] else {
         throw CheckFailure.message("`.help` outside menu items: \(helps)")
     }
 
@@ -141,7 +141,7 @@ func runTooltipAndLeftoverChecks() async throws {
     // --fanout-demo-parity-only), or the demo draws with the app's wild switch.
     failing.wild = true
     let demo = try ExactJSON(data: failing.requestForDemoDescription("A red circle", sketchMode: "off").renderOptions)
-    guard demo["wild"].bool == false, try lines("Views/AutomationView.swift").contains(where: { $0.contains("in: 1...999)") }) else {
+    guard demo["wild"].bool == false, try lines("Views/AutomationView.swift").contains(where: { $0.contains("InkuNumberRule(range: 1...999)") }) else {
         throw CheckFailure.message("Demo must draw with wild off and edit 1...999 s: wild \(demo["wild"])")
     }
 
@@ -232,7 +232,7 @@ func runTooltipAndLeftoverChecks() async throws {
     }
     print("Tooltips and leftovers passed: \(tooltipParityTable.count) Web tooltip sites compared — \(equal) equal, 0 missing, \(excluded) excluded "
           + "(per component equal/missing/excluded: \(table.joined(separator: ", "))); \(bubbles) inkuTooltip calls, "
-          + "13 menu-item .help and the iOS stand-in; 4 placements inside the window; switch copy and off state; failed status text; demo wild off "
+          + "12 menu-item .help and the iOS stand-in; 4 placements inside the window; switch copy and off state; failed status text; demo wild off "
           + "and 1...999 s; fetch notice; 3 chatgptStatus strings; batch rows [2, 5] kept after reconnect; fork edge and 2 refusals; "
           + "comparison choice pruned. Temporary SQLite and offline provider mocks only.")
 }

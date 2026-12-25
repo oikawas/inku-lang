@@ -40,6 +40,7 @@ from .description_lock import (
     replay_ddls,
 )
 from .ddl_source import LEGACY_EXPANDED_ORIGIN
+from .in_batches import delete_in, rows_in
 from .work_title import stored_title
 from .variation_authority import (
     VariationAuthorityAdapterError,
@@ -1033,11 +1034,10 @@ class HistoryPermanentDeleteWriter:
         with self.session_factory() as session:
             query = session.query(HistoryRow).options(defer(HistoryRow.svg)).filter(
                 access._writable_by(actor, HistoryRow.user_id, HistoryRow.id),
-                HistoryRow.id.in_(ids),
             )
             if require_trashed:
                 query = query.filter(HistoryRow.trashed == 1)
-            rows = query.all()
+            rows = rows_in(query, HistoryRow.id, dict.fromkeys(ids))
             now = self.now_ms_fn()
             node_ids = [row.lineage_node_id for row in rows if row.lineage_node_id]
             if node_ids:
@@ -1048,21 +1048,17 @@ class HistoryPermanentDeleteWriter:
                 # someone else delete it. Re-testing against the actor would match
                 # nothing and quietly leave the deleted work's node un-tombstoned,
                 # its child still pointing at a parent whose history is gone.
-                nodes = session.query(LineageNodeRow).filter(
-                    LineageNodeRow.id.in_(node_ids),
-                ).all()
-                for node in nodes:
+                for node in rows_in(session.query(LineageNodeRow), LineageNodeRow.id, node_ids):
                     node.state = "tombstone"
                     node.history_id = None
                     node.description_hash = None
                     node.render_hash = None
                     node.deleted_at = now
-                touching = session.query(LineageEdgeRow).filter(
-                    or_(
-                        LineageEdgeRow.parent_node_id.in_(node_ids),
-                        LineageEdgeRow.child_node_id.in_(node_ids),
-                    ),
-                ).all()
+                # An edge between two of the works comes twice, and is written the same.
+                touching = [
+                    edge for end in (LineageEdgeRow.parent_node_id, LineageEdgeRow.child_node_id)
+                    for edge in rows_in(session.query(LineageEdgeRow), end, node_ids)
+                ]
                 going = set(node_ids)
                 for edge in touching:
                     # A child that stays was made by these moves: they say that
@@ -1078,17 +1074,13 @@ class HistoryPermanentDeleteWriter:
             if deleted_ids:
                 saved_from = [
                     (link.owner_id, link.variation_id, link.revision)
-                    for link in session.query(PipelineHistoryLinkRow).filter(
-                        PipelineHistoryLinkRow.history_id.in_(deleted_ids)
-                    ).all()
+                    for link in rows_in(session.query(PipelineHistoryLinkRow), PipelineHistoryLinkRow.history_id, deleted_ids)
                 ] if self.drafts_left_fn is not None else []
                 # The link from a performance to its authoring revision exists
                 # only so that performance can be forked, and the performance is
                 # going. Left behind it kept the work's fork inputs, and the link
                 # route went on answering 200 for a work that no longer exists.
-                session.query(PipelineHistoryLinkRow).filter(
-                    PipelineHistoryLinkRow.history_id.in_(deleted_ids)
-                ).delete(synchronize_session=False)
+                delete_in(session.query(PipelineHistoryLinkRow), PipelineHistoryLinkRow.history_id, deleted_ids)
                 from .saved_context_bodies import prune_unreferenced
                 prune_unreferenced(session)
                 if saved_from:

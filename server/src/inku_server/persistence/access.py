@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import and_, literal_column, or_, select, true
 
+from .in_batches import delete_in
 from .schema import HistoryAclRow, HistoryRow, LineageEdgeRow, LineageNodeRow, UserAccountRow
 
 
@@ -221,9 +222,7 @@ class HistoryAclService:
         """
         if not history_ids:
             return
-        session.query(HistoryAclRow).filter(HistoryAclRow.history_id.in_(history_ids)).delete(
-            synchronize_session=False
-        )
+        delete_in(session.query(HistoryAclRow), HistoryAclRow.history_id, history_ids)
 
 
 def _acl_grants(actor: dict, permissions: tuple[str, ...]):

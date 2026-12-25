@@ -19,6 +19,7 @@ This file records changes chronologically. If a historical note conflicts with t
 - Fixed on the server:
   - The description and instructions of a permanently deleted work could stay in the database.
   - Permanently deleting a work could unlock the description of works made from it, or lock one that was not locked.
+  - Permanently deleting more than about 16,000 works at once could fail.
 
 - The Android screens have been redesigned. See [Using the Android app](manual/en/android-app.md).
   - The library has two columns with the words under each picture. Works that grew through refinement are stacked as one, with their number.

@@ -39,20 +39,12 @@ from sqlalchemy import tuple_
 
 from .composition_rules import ask, kinds_with
 from .ddl_source import LEGACY_EXPANDED_ORIGIN
+from .in_batches import AT_ONCE, rows_in
 from .schema import HistoryRow, LineageEdgeRow, LineageNodeRow, PipelineHistoryLinkRow, VariationAuthorityRow
 
 # Derivations that draw from the description again. A child made this way
 # follows its words, whatever its parent was.
 DESCRIPTION_READING_KINDS = kinds_with("reads_description")
-
-# A statement holds a limited number of variables; a permanent deletion can
-# leave thousands of works below it.
-_AT_ONCE = 500
-
-
-def _rows_in(query, column, values: Iterable) -> list:
-    """The query's rows whose `column` is one of `values`, asked a few hundred at a time."""
-    return [row for some in batched(values, _AT_ONCE) for row in query.filter(column.in_(some)).all()]
 
 
 def moves_by_hand(edge) -> list | None:
@@ -90,7 +82,7 @@ def keep_holds_below(session, node_ids: Iterable[str]) -> Callable[[], None]:
     left, whether that work was held, where the lineage no longer tells it."""
     gone, above, heirs = set(node_ids), set(node_ids), {}
     while above:
-        below = _rows_in(session.query(LineageEdgeRow, LineageNodeRow.history_id).join(
+        below = rows_in(session.query(LineageEdgeRow, LineageNodeRow.history_id).join(
             LineageNodeRow, LineageNodeRow.id == LineageEdgeRow.child_node_id,
         ), LineageEdgeRow.parent_node_id, above)
         above = set()
@@ -104,7 +96,7 @@ def keep_holds_below(session, node_ids: Iterable[str]) -> Callable[[], None]:
                 above.add(edge.child_node_id)
 
     def held_now() -> set[str]:
-        return {held for some in batched(heirs, _AT_ONCE) for held in locked_history_ids(session, some)}
+        return {held for some in batched(heirs, AT_ONCE) for held in locked_history_ids(session, some)}
 
     held = held_now()
 
@@ -152,9 +144,9 @@ def locked_history_ids(session, history_ids: Iterable[str], *, ancestry=None, li
     histories = list({*starts, *(history for history in history_of_node.values() if history)})
     if links is None:
         pairs = {(node.user_id, node.history_id) for node in nodes.values() if node.user_id and node.history_id}
-        pairs.update((owner, history_id) for history_id, owner in _rows_in(
+        pairs.update((owner, history_id) for history_id, owner in rows_in(
             session.query(HistoryRow.id, HistoryRow.user_id), HistoryRow.id, histories) if owner)
-        links = _rows_in(session.query(PipelineHistoryLinkRow),
+        links = rows_in(session.query(PipelineHistoryLinkRow),
                          tuple_(PipelineHistoryLinkRow.owner_id, PipelineHistoryLinkRow.history_id), pairs)
     ddl_authoritative = (_ddl_authoritative_histories(session, histories, links=links) | {
         history_of_node[child] for child, edge in edges.items()
@@ -192,7 +184,7 @@ def _ddl_of_histories(session, history_ids: list[str | None]) -> dict[str, str]:
     wanted = [history_id for history_id in history_ids if history_id]
     if not wanted:
         return {}
-    rows = _rows_in(session.query(HistoryRow.id, HistoryRow.ddl, HistoryRow.ddl_source_origin), HistoryRow.id, wanted)
+    rows = rows_in(session.query(HistoryRow.id, HistoryRow.ddl, HistoryRow.ddl_source_origin), HistoryRow.id, wanted)
     # A transferred expanded text says nothing about the historical input DDL.
     return {
         row.id: " ".join(row.ddl.split()) for row in rows
@@ -206,14 +198,14 @@ def _ddl_authoritative_histories(session, history_ids: list[str], *, links) -> s
     # An exported image work can be imported without its pipeline sidecars.
     # Its input record still says that its DDL, not prose, defines the work.
     image_histories = {
-        history_id for history_id, in _rows_in(
+        history_id for history_id, in rows_in(
             session.query(HistoryRow.id).filter(HistoryRow.image_ddl.is_not(None)), HistoryRow.id, history_ids)
     }
     if not links:
         return image_histories
     variations = {
         (owner, variation): authority
-        for owner, variation, authority in _rows_in(
+        for owner, variation, authority in rows_in(
             session.query(VariationAuthorityRow.owner_id, VariationAuthorityRow.variation_id, VariationAuthorityRow.authority),
             tuple_(VariationAuthorityRow.owner_id, VariationAuthorityRow.variation_id),
             {(link.owner_id, link.variation_id) for link in links})

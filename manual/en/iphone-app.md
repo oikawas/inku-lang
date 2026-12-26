@@ -21,6 +21,12 @@ The **Describe** and **Image** sections of **Drawing defaults** in Settings deci
 
 What you typed stays when you close the window, and also after a stop or a failure.
 
+### Start from an example
+
+Tap **Examples** at the top right of the **Create** window to see example texts in Japanese and English. Choosing one puts it in the description. Drawing does not start, so you can change the text before you tap **Draw**. If you have written words of your own, the app asks before replacing them.
+
+**Edit examples** opens **Examples** in Settings.
+
 ## Watch it being drawn
 
 The page moves through **Words → Phrases → Instructions → Picture**. When you draw from a photo, the photo takes the place of the words. Below are the current step, the elapsed time, and what each step decided. When the color catalog is chosen automatically from the words or the photo, its name and color bar appear as soon as it is chosen.
@@ -103,6 +109,7 @@ To restore works later, open **Data** in Settings and tap **Put all back** under
 - Choose the **Theme** and **Language** at the top of the list.
 - **Text size and drawing motion**: turn off **Show drawing motion** to show the picture and the process at once, without motion.
 - **Drawing defaults**: choose how to draw from words and from a photo, including the color catalog, canvas, and model. Changes are saved at once.
+- **Examples**: rewrite, add, delete, and reorder the texts listed under **Examples** in **Create**. Japanese and English are separate lists of up to 10 each. Tap **Save** to keep them on this iPhone. Unsaved changes stay when you move to another page, but are lost when the app ends. To go back to the original texts, tap a button such as **Restore the original English examples**, then save.
 - **Model settings**: set up model connections and API keys.
 - **Sign in with ChatGPT**: draw with a ChatGPT plan.
 - **Share cards and watermark**: choose what a shared image shows.

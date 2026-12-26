@@ -7,9 +7,9 @@ import InkuHost
 ///
 /// `batch` is the batch tab's text; `picture` and `folder` are a chosen picture and a chosen folder that have not been
 /// drawn yet; `title` is the title being typed for a work, lost only when the app is left; `moved` is what was moved in
-/// the picture and is not kept. `allCases` is the order the names are read in.
+/// the picture and is not kept; `examples` is the settings' unsaved examples, lost only when the app ends. `allCases` is the order the names are read in.
 public enum WritingField: String, CaseIterable, Sendable {
-    case description, instructions, sourceNote, batch, picture, folder, title, moved
+    case description, instructions, sourceNote, batch, picture, folder, title, moved, examples
 }
 
 /// One box: its text, and the text the app put there (or saved) last.
@@ -123,7 +123,7 @@ enum UnfinishedWriting {
         func names(_ from: [WritingField: String]) -> [String] { lost.compactMap { from[$0] } }
         let written = names([.description: webCopy("inputSectionLabel", "記述"), .instructions: webCopy("leaveWritingInstructions", "指示書"),
                              .sourceNote: webCopy("imageProvenanceLabel", "来歴"), .batch: webCopy("leaveWritingBatch", "バッチの記述"),
-                             .title: webCopy("workTitleLabel", "作品名")])
+                             .title: webCopy("workTitleLabel", "作品名"), .examples: webCopy("examplesTitle", "例文")])
         let undrawn = names([.picture: webCopy("leaveWritingPicture", "選んだ画像"), .folder: webCopy("leaveWritingFolder", "選んだフォルダの画像")])
         var lines: [String] = []
         if !written.isEmpty { lines.append(webCopyList("leaveWritingMessage", written)) }
@@ -157,6 +157,14 @@ enum UnfinishedWriting {
         return .init(heading: heading, message: leaveWritingMessage(lost), runLabel: run,
                      cancelLabel: only ? webCopy("grabLeaveStay", "動かし続ける")
                         : moved ? webCopy("leaveWritingStayHere", "このまま続ける") : webCopy("leaveWritingStay", "書き続ける"))
+    }
+}
+
+@MainActor extension DisplaySettings {
+    func leaveConfirmation(_ lost: [WritingField], _ step: UnfinishedWriting.Step) -> InkuConfirmation {
+        let question = leaveQuestion(lost, step)
+        return InkuConfirmation(heading: question.heading, message: question.message, runLabel: question.runLabel,
+                                destructive: true, stayLabel: question.cancelLabel)
     }
 }
 

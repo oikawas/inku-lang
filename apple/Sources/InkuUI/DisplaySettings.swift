@@ -72,6 +72,8 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
     /// Web's single-work PNG switch: true keeps transparency; false paints white.
     public var singleWorkPNGTransparent = false
     public var pngPreferencesVersion = 1
+    /// The example descriptions of the languages the author changed (`ExampleTexts`).
+    public var exampleDescriptions: [String: [String]]?
     public var animationExportConfiguration: ExportConfiguration?
     public var saveResultLog = false
     /// Older preference files omit this field. Capture always starts disabled.
@@ -140,6 +142,9 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
         if raw.keys.contains("exportTemplates") {
             value.exportTemplates = ExportTemplate.normalizedRaw(try ExactJSON(data: data)["exportTemplates"])
         }
+        if raw.keys.contains("exampleDescriptions") {
+            value.exampleDescriptions = ExampleTexts.kept(raw: try ExactJSON(data: data)["exampleDescriptions"])
+        }
         if value.auxiliaryVisionModelReference == nil {
             value.auxiliaryVisionModelReference = value.visionModelReference
         }
@@ -189,6 +194,11 @@ public final class DisplaySettings {
     @ObservationIgnored private var failedRevision: Int?
     @ObservationIgnored private var returning = false
     @ObservationIgnored private var drawDefaultsPending = false
+    /// The save that carries examples not written yet.
+    @ObservationIgnored private var examplesRevision: Int?
+    @ObservationIgnored private var lastSave: Task<Void, Never>?
+    /// Why the last save failed, without the words around it.
+    @ObservationIgnored private var lastFailure: String?
     @ObservationIgnored private var fileURL: URL?
     @ObservationIgnored private var previewingTextSize = false
     @ObservationIgnored private var rememberedSettingsTab: String?
@@ -306,7 +316,33 @@ public final class DisplaySettings {
         if fileURL == nil { drawDefaultsSaveFailed = true }
     }
 
+    /// Waits until the examples are in the file. Returns why they are not, and then they are as before; the examples'
+    /// own page says so, and no other notice does.
+    func saveExampleDescriptions(_ kept: [String: [String]]) async -> String? {
+        guard fileURL != nil else { return label("設定の保存先がありません。", "There is no place to save the settings.") }
+        examplesRevision = saveRevision + 1
+        let revision = saveRevision + 1
+        preferences.exampleDescriptions = kept.isEmpty ? nil : kept
+        // A save that starts meanwhile carries the examples too, and may be the one that is written.
+        while savedRevision < revision, let save = lastSave {
+            await save.value
+            if save == lastSave { break }
+        }
+        return savedRevision >= revision ? nil : lastFailure ?? ""
+    }
+
+    /// The examples not written go back. True when nothing else is left to save.
+    private func returnExamples() -> Bool {
+        guard let revision = examplesRevision, savedRevision < revision else { return false }
+        examplesRevision = nil
+        returning = true
+        preferences.exampleDescriptions = savedPreferences.exampleDescriptions
+        returning = false
+        return !drawDefaultsPending && preferences == savedPreferences
+    }
+
     private func finishSave(error: String?) {
+        if error != nil, returnExamples() { return }
         saveError = error
         failedRevision = error == nil ? nil : saveRevision
         if error != nil { saveFailures += 1 }
@@ -328,12 +364,16 @@ public final class DisplaySettings {
             let data = try JSONEncoder().encode(snapshot)
             saveRevision += 1
             let revision = saveRevision, written = preferences
-            Task {
+            lastSave = Task {
                 let result = await fileWriter.write(data, to: fileURL, revision: revision)
+                if case .failed(let reason) = result { lastFailure = reason }
                 if result == .written, revision > savedRevision { savedPreferences = written; savedRevision = revision }
                 if saveRevision == revision { finishSave(error: result.error) }
             }
-        } catch { finishSave(error: "表示設定を保存できませんでした: \(error.localizedDescription)") }
+        } catch {
+            lastFailure = error.localizedDescription
+            finishSave(error: "表示設定を保存できませんでした: \(error.localizedDescription)")
+        }
     }
 }
 
@@ -342,7 +382,7 @@ public final class DisplaySettings {
 private actor DisplayPreferencesFileWriter {
     enum Result: Equatable {
         case written, skipped, failed(String)
-        var error: String? { if case .failed(let reason) = self { reason } else { nil } }
+        var error: String? { if case .failed(let reason) = self { "表示設定を保存できませんでした: \(reason)" } else { nil } }
     }
     private var latestRevision = 0
 
@@ -353,7 +393,7 @@ private actor DisplayPreferencesFileWriter {
             try data.write(to: url, options: .atomic)
             return .written
         } catch {
-            return .failed("表示設定を保存できませんでした: \(error.localizedDescription)")
+            return .failed(error.localizedDescription)
         }
     }
 }

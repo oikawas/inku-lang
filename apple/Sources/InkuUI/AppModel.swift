@@ -58,6 +58,8 @@ public final class AppModel {
     /// opened work left in `drawSelections`. The iPad and the Mac leave this off.
     var usesDrawDefaults = false
     public var phoneDrawText = ""
+    /// The example last put in that box: the app's text, not the author's.
+    var phoneExampleText = ""
     public private(set) var phoneBackgroundStopped = false
     public private(set) var phoneDrawFailure: String?
     private(set) var phoneDrawingWait: PhoneDrawingWait?
@@ -479,6 +481,8 @@ public final class AppModel {
     @ObservationIgnored private var pluginWorkContexts: [String: Data] = [:]
     public let library = LibraryModel(includeListSVG: false)
     public let display = DisplaySettings()
+    /// The examples and their unsaved edits, which stay when the settings close.
+    @ObservationIgnored private(set) lazy var examples = ExampleTexts(display: display)
     public let descriptionMeter = DescriptionMeterModel()
     /// The saijiki preview's painter.
     public let renderer = ArtworkRenderer()

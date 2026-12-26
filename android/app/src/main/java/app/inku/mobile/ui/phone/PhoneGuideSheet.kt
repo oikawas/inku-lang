@@ -109,10 +109,7 @@ internal fun PhoneGuideSheet(session: PhoneSession, state: InkuUiState, viewMode
             try { problem = usePhoneGuideShortcut(session.ui, purpose, one, doors, strings.publishFailed) } finally { working = false }
         }
     }
-    fun settings(pane: SettingsPane) {
-        session.navigation.closeSheet()
-        session.navigation.open(PhoneRoute.Settings(pane))
-    }
+    fun settings(pane: SettingsPane) = session.openSettings(pane, viewModel::setSettingsPane)
 
     ModalBottomSheet(onDismissRequest = session.navigation::closeSheet, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(

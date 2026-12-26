@@ -77,6 +77,7 @@ internal fun PhoneRoot(state: InkuUiState, viewModel: InkuViewModel) {
             when (val sheet = pages.sheet) {
                 null -> Unit
                 PhoneSheet.Make -> PhoneMakeSheet(session, state, viewModel)
+                PhoneSheet.Examples -> PhoneExamplesSheet(session, state, viewModel)
                 is PhoneSheet.Guide -> PhoneGuideSheet(session, state, viewModel, sheet.purpose)
                 PhoneSheet.Review -> PhoneReviewSheet(session, state, viewModel)
             }

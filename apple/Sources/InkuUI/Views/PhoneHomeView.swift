@@ -39,6 +39,7 @@ struct PhoneHomeView: View {
     @State private var guideShown = false
     @State private var wordsAfterGuide = false
     @State private var cameraAfterWords = false
+    @State private var examplesAfterWords = false
 
     private var library: LibraryModel { model.library }
     private var display: DisplaySettings { model.display }
@@ -100,8 +101,10 @@ struct PhoneHomeView: View {
         .sheet(isPresented: $model.phoneDrawSheetShown, onDismiss: {
             // The camera's cover would be dropped while this window is still closing.
             if cameraAfterWords { cameraAfterWords = false; onCamera() }
+            if examplesAfterWords { examplesAfterWords = false; onSettings(.examples) }
         }) {
-            PhoneDrawSheet(model: model, onCamera: { cameraAfterWords = true; model.phoneDrawSheetShown = false }, onDraw: {
+            PhoneDrawSheet(model: model, onCamera: { cameraAfterWords = true; model.phoneDrawSheetShown = false },
+                           onEditExamples: { examplesAfterWords = true; model.phoneDrawSheetShown = false }, onDraw: {
                 model.phoneDrawSheetShown = false
                 Task { await model.drawPhoneDescription() }
             })

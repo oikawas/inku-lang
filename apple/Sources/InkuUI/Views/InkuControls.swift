@@ -54,6 +54,8 @@ struct InkuDialogSize: Equatable {
     static let modelSelection = InkuDialogSize(width: 820, widthInset: 32, height: 760, heightInset: 0, heightFraction: 0.88)
     /// settings-modal.css:38-39
     static let settings = InkuDialogSize(width: 1240, widthInset: 48, height: 840, heightInset: 48)
+    /// ExamplePicker.svelte (`min(680px, 96vw)`, `max-height: 86vh`)
+    static let examples = InkuDialogSize(width: 680, widthInset: 0, widthFraction: 0.96, height: .infinity, heightInset: 0, heightFraction: 0.86)
     /// Native drawing log, sized like the settings modal.
     static let drawingLogs = InkuDialogSize(width: 1240, widthInset: 48, height: 840, heightInset: 48)
 }

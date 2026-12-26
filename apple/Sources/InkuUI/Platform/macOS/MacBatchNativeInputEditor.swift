@@ -24,6 +24,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?, Int?) -> Void)? = nil
     var growsToFit = false
+    var focusRequest: UUID? = nil
     var onComposingChanged: ((Bool) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
@@ -67,6 +68,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
         scroll.drawsBackground = style.drawsBackground
         scroll.wraps = style.wraps
         scroll.hasVerticalScroller = !growsToFit
+        scroll.passesScroll = growsToFit
         scroll.hasHorizontalScroller = !style.wraps
         scroll.autohidesScrollers = true
         // AppKit no longer clips ordinary views to their bounds by default.
@@ -100,6 +102,9 @@ struct BatchNativeInputEditor: NSViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: BatchEditorScrollView, context: Context) -> CGSize? {
         guard growsToFit, let width = proposal.width, let editor = nsView.documentView as? NSTextView,
               let container = editor.textContainer, let layout = editor.layoutManager else { return nil }
+        // SwiftUI tries several widths; the text stays wrapped at the one it has.
+        let kept = container.containerSize
+        defer { container.containerSize = kept }
         container.containerSize = NSSize(width: max(1, width - editor.textContainerInset.width * 2), height: .greatestFiniteMagnitude)
         layout.ensureLayout(for: container)
         return CGSize(width: width, height: max(100, ceil(layout.usedRect(for: container).height + editor.textContainerInset.height * 2 + 20)))
@@ -132,6 +137,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
         private var replacingText = false
         private var lastInsertionID: UUID?
         private var lastRevealID: UUID?
+        private var lastFocusRequest: UUID?
         /// Set by the author's own typing; a chosen word, a followed name or a restored text offers nothing.
         private var typedInsertion = false
         private var programmaticEdit = false
@@ -241,6 +247,10 @@ struct BatchNativeInputEditor: NSViewRepresentable {
                     DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(range) }
                 }
             }
+            if let request = settings.focusRequest, request != lastFocusRequest {
+                lastFocusRequest = request
+                takeFocus()
+            }
             if let request = settings.insertion?.wrappedValue, request.id != lastInsertionID {
                 lastInsertionID = request.id
                 let binding = settings.insertion
@@ -248,6 +258,19 @@ struct BatchNativeInputEditor: NSViewRepresentable {
                 DispatchQueue.main.async { [weak self] in
                     self?.insert(request)
                     if binding?.wrappedValue?.id == request.id { binding?.wrappedValue = nil }
+                }
+            }
+        }
+
+        /// Asked for from outside. A new editor is not in its window yet.
+        private func takeFocus() {
+            Task { [weak editor] in
+                for _ in 0..<25 {
+                    if let editor, let window = editor.window {
+                        window.makeFirstResponder(editor)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(20))
                 }
             }
         }
@@ -619,6 +642,12 @@ final class BatchEditorScrollView: NSScrollView {
     private var resizingDocument = false
     /// A wrapping editor is exactly as wide as its viewport; the text grows downwards only.
     var wraps = false
+    /// An editor as tall as its text has nothing to scroll: the page around it does.
+    var passesScroll = false
+
+    override func scrollWheel(with event: NSEvent) {
+        if passesScroll { nextResponder?.scrollWheel(with: event) } else { super.scrollWheel(with: event) }
+    }
 
     override func tile() {
         super.tile()

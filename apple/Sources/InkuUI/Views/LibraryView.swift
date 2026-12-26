@@ -60,6 +60,9 @@ struct LibraryBarRow: Layout {
     var wraps = false
     var spacing: CGFloat = 12
     var lineSpacing: CGFloat = 7
+    /// How narrow the leading ones may break their words to keep the trailing ones beside them; both then start at the
+    /// top (Web `.input-label-text { flex: 1 1 110px }`). Nil keeps the leading ones whole.
+    var leadingLeast: CGFloat?
 
     private struct Arrangement { var frames: [CGRect]; var height: CGFloat }
 
@@ -67,6 +70,12 @@ struct LibraryBarRow: Layout {
         let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
         guard subviews.count == 2 else { return Arrangement(frames: [], height: 0) }
         let width = width ?? ideal[0].width + spacing + ideal[1].width
+        if let leadingLeast, case let beside = width - spacing - ideal[1].width, beside >= leadingLeast {
+            let leading = ideal[0].width <= beside ? ideal[0] : subviews[0].sizeThatFits(ProposedViewSize(width: beside, height: nil))
+            return Arrangement(frames: [CGRect(origin: .zero, size: leading),
+                                        CGRect(origin: CGPoint(x: width - ideal[1].width, y: 0), size: ideal[1])],
+                               height: max(leading.height, ideal[1].height))
+        }
         let room = width - ideal[0].width - spacing
         let least = wraps ? ideal[1].width : subviews[1].sizeThatFits(ProposedViewSize(width: 0, height: nil)).width
         if least <= room {

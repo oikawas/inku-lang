@@ -35,6 +35,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?, Int?) -> Void)? = nil
     var growsToFit = false
+    var focusRequest: UUID? = nil
     var onComposingChanged: ((Bool) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
@@ -99,6 +100,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         private var baseAttributes: [NSAttributedString.Key: Any] = [:]
         private var lastInsertionID: UUID?
         private var lastRevealID: UUID?
+        private var lastFocusRequest: UUID?
         /// Set by the author's own typing; a chosen word, a followed name or a restored text offers nothing.
         private var typedInsertion = false
         private var programmaticEdit = false
@@ -206,6 +208,10 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                     DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(range) }
                 }
             }
+            if let request = settings.focusRequest, request != lastFocusRequest {
+                lastFocusRequest = request
+                takeFocus()
+            }
             if let request = settings.insertion?.wrappedValue, request.id != lastInsertionID {
                 lastInsertionID = request.id
                 let binding = settings.insertion
@@ -213,6 +219,19 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 DispatchQueue.main.async { [weak self] in
                     self?.insert(request)
                     if binding?.wrappedValue?.id == request.id { binding?.wrappedValue = nil }
+                }
+            }
+        }
+
+        /// Asked for from outside. A new editor is not in its window yet.
+        private func takeFocus() {
+            Task { [weak editor] in
+                for _ in 0..<25 {
+                    if let editor, editor.window != nil {
+                        editor.becomeFirstResponder()
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(20))
                 }
             }
         }

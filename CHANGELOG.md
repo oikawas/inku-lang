@@ -8,17 +8,16 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- In **Exhibit** on the Web and in the 3D view on the Mac, iPad, iPhone and Android, the paint on the solids now matches the 2D picture. Saved works and the 2D picture do not change.
+- In **Exhibit** on the Web and in the 3D view on the Mac and iPad, the paint on the solids now matches the 2D picture. Saved works and the 2D picture do not change.
   - Gouache and brush fills show their bands, and media such as watercolor mix with the work's other colors.
   - The paint of a free line takes the same course around earlier shapes as in 2D.
   - In Exhibit, works with arcs or rings that reach far outside the paper are no longer blurred. Films saved from it do the same.
 
-- **Exhibit** on the Web shows unfilled circles in a new way and moves the work as a whole. Films saved from it do the same. Saved works and ordinary listening do not change.
-  - Unfilled circles and ellipses are no longer balls. They become rings that follow the drawn outline, or wire globes. Works with up to 30 clear circles get wire globes, and works with only faint circles, or with many, get rings.
-  - A large filled circle under an unfilled one is not shown as a ball. Small ones, such as a moon or a sun, stay.
-  - In works made mostly of lines, a wave runs along them in drawing order. It gathers speed, and every line springs at the head of the next phrase.
-  - In works with many small scattered shapes, their order in depth breaks up and returns. Where they are arranged instead, whole groups trade places in depth.
-  - Every movement keeps to the bars of the music and follows the new tempo when you change the viewing style.
+- The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
+  - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
+  - On the iPhone, it is to the left of the camera in the **Create** window.
+  - There are 10 examples each in Japanese and English. On the **Examples** page of the settings you can rewrite, add, remove and reorder them, and restore the original ones. Your changes are saved on that device only.
+  - The Mac app asks before it quits with unsaved examples.
 
 - The Mac and iPad screens now follow the Web. The iPhone's screens do not change.
   - With unsaved writing, you are asked before opening another work, pressing **New**, starting the demo or a batch, and similar steps. After a painting, unsaved writing in the fields it was not painted from stays.
@@ -81,6 +80,8 @@ This file records changes chronologically. If a historical note conflicts with t
 - On Android, the record of a drawing that failed before its first instructions stayed on the device for good. The next start now removes it.
 
 - On the Android work page, long-press a thing in the picture to hold it and move it with your finger. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things. **Keep this** then saves the result as one new work in the same series, without an LLM. **Cancel** or the phone's back returns to the saved picture. The original does not change. The new work can be refined by its colors and touch only.
+
+- The **Create** window on Android now has **Examples**. Choosing one of the Japanese or English texts puts it in the description. Drawing does not start, and with unsaved writing you are asked first. On the **Examples** page in Settings you can rewrite, add, delete and reorder them, up to 10 in each language. They are kept on the phone, and each language can go back to the original examples.
 
 
 - Added shared core rules for choosing color and touch options on phones and linking words in a description to sections of the instructions.
@@ -1227,6 +1228,15 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.674 (2026-12-26 / Build 1766)
+
+- **Exhibit** on the Web shows unfilled circles in a new way and moves the work as a whole. Films saved from it do the same. Saved works and ordinary listening do not change.
+  - Unfilled circles and ellipses are no longer balls. They become rings that follow the drawn outline, or wire globes. Works with up to 30 clear circles get wire globes, and works with only faint circles, or with many, get rings.
+  - A large filled circle under an unfilled one is not shown as a ball. Small ones, such as a moon or a sun, stay.
+  - In works made mostly of lines, a wave runs along them in drawing order. It gathers speed, and every line springs at the head of the next phrase.
+  - In works with many small scattered shapes, their order in depth breaks up and returns. Where they are arranged instead, whole groups trade places in depth.
+  - Every movement keeps to the bars of the music and follows the new tempo when you change the viewing style.
 
 ## v2.15.673 (2026-12-26 / Build 1765)
 

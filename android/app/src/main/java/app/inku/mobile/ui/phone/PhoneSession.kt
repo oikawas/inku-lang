@@ -4,6 +4,7 @@ import android.app.Application
 import app.inku.mobile.data.InkuRepository
 import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.ui.InkuUiState
+import app.inku.mobile.ui.SettingsPane
 import app.inku.mobile.ui.i18n.InkuStrings
 import app.inku.mobile.ui.i18n.stringsFor
 import app.inku.mobile.ui.settings.DrawDefaultPurpose
@@ -51,6 +52,7 @@ class PhoneSession internal constructor(
     internal val runner: PhoneRunner = RepositoryPhoneRunner(repository),
     internal val refiner: PhoneRefiner = RepositoryPhoneRefiner(repository),
     internal val grabs: PhoneGrabStore = RepositoryPhoneGrabStore(repository),
+    exampleStore: PhoneExampleStore = RepositoryPhoneExampleStore(repository),
 ) {
     val library = PhoneLibrary(this, works, trashed)
     val navigation = PhoneNavigation(listed = { library.listed() }, act = ::actOn)
@@ -58,6 +60,7 @@ class PhoneSession internal constructor(
     val review = PhoneReview(this)
     val seriesRun = PhoneSeriesRun(this)
     internal val grab = PhoneGrab(this)
+    internal val examples = PhoneExamples(scope, exampleStore)
 
     private val mutableHaptics = MutableStateFlow(0)
     /** Goes up when the hand should feel something ended; [PhoneRoot] answers it. */
@@ -106,6 +109,12 @@ class PhoneSession internal constructor(
             val entry = library.entryOf(workId) ?: return@launch
             navigation.showWork(entry)
         }
+    }
+
+    /** A window closes for one page of the settings. Settings already on view turn to it: [setPane] is the view model's. */
+    internal fun openSettings(pane: SettingsPane, setPane: (SettingsPane) -> Unit) {
+        navigation.closeSheet()
+        if (navigation.state.value.path.lastOrNull() is PhoneRoute.Settings) setPane(pane) else navigation.open(PhoneRoute.Settings(pane))
     }
 
     private fun actOn(band: PhoneRunBand) {

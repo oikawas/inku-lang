@@ -233,6 +233,8 @@ struct InkuTextEditor: View {
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?, Int?) -> Void)? = nil
     var growsToFit = false
+    /// A new value puts the keyboard's focus here.
+    var focusRequest: UUID? = nil
     var onComposingChanged: ((Bool) -> Void)? = nil
     @Environment(DisplaySettings.self) private var display
     @Environment(\.isEnabled) private var isEnabled
@@ -247,7 +249,7 @@ struct InkuTextEditor: View {
                                rangeTable: rangeTable, placementDraft: placementDraft, placementWorkID: placementWorkID,
                                badges: PlacementCaption.captions(placementDraft, source: text, owner: placementWorkID, display: display),
                                onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
-                               growsToFit: growsToFit, onComposingChanged: onComposingChanged)
+                               growsToFit: growsToFit, focusRequest: focusRequest, onComposingChanged: onComposingChanged)
             .clipped()
     }
 }

@@ -4,6 +4,7 @@ use crate::{
     Cycle, Event, FormRecord, Layer, LayerOrigin, LayerRole, Onpu, SAMPLE_RATE, SwellPoint, Tuning,
 };
 use std::collections::BTreeMap;
+pub mod melody;
 pub mod painting;
 
 /// Painted bounds on the 1024 grid. Replicas share a player.

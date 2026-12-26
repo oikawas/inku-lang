@@ -530,6 +530,7 @@ impl Choir {
     /// One sample of what the hall and the crowd are sent (left, right) at a
     /// place of the loop (0 to 1): both channels of what comes back.
     #[inline]
+    #[allow(clippy::needless_range_loop)]
     pub fn tick(&mut self, hall: [f32; 2], crowd: [f32; 2], place: f64) -> [f32; 2] {
         if self.until == 0 {
             self.until = CROWD_STEP;

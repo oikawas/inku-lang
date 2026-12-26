@@ -26,7 +26,7 @@ export type Scene = {
 	canvas: [number, number]; engineVersion: number|string;
 	meshes: (Solid & {
 		sourceIndex:number; relatedSourceIndex?:number; role:string;
-		appearance?:{svg:string; bounds:number[]; beyondSvg?:string; objectBox?:number[]}; outline?:Float32Array;
+		appearance?:{svg:string; bounds:number[]; beyondSvg?:string; objectBox?:number[]; boxedBounds?:number[]}; outline?:Float32Array;
 	})[];
 	inputDigest:string; diagnostics:string[]; recoveries:unknown[];
 };
@@ -97,7 +97,9 @@ async function surface(scene: Scene, pause: Pause) {
 		const tile = document.createElement('canvas');
 		tile.width = laid.width;
 		tile.height = laid.height;
-		tile.getContext('2d')!.drawImage(await image(mark.paint.svg),...laid.at);
+		// A drawing that cannot be painted leaves only its own place empty.
+		const picture = await image(mark.paint.svg).catch(e=>{ if(mark.object) return null; throw e; });
+		if(picture) tile.getContext('2d')!.drawImage(picture,...laid.at);
 		const sheet={tile, part:laid.part as number[], paint:mark.paint, mesh:mark.mesh, source:mark.source, voices:[] as number[], x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h};
 		if(mark.object) sheet.mesh=asDrawing(mark.mesh!,sheet,scene.canvas);
 		sheets.push(sheet);
@@ -276,6 +278,14 @@ async function matched(gl:WebGL2RenderingContext,original:HTMLImageElement,svg:s
 	},pause);
 }
 
+async function pastPaper(sheet:Sheets[number],canvas:Scene['canvas'],card=true) {
+	try { return await wholeTile(sheet,canvas,card?image:null); }
+	catch(e) {
+		if(!sheet.mesh?.drawing) throw e;
+		return wholeTile(sheet,canvas,null);
+	}
+}
+
 // The picture as a space: its places become one painting, and the rest stands
 // in front of it in groups.
 async function spaceOf({sheets,parts,layout}:Judged,scene:Scene,paper:Paper,pause:Pause) {
@@ -286,7 +296,7 @@ async function spaceOf({sheets,parts,layout}:Judged,scene:Scene,paper:Paper,paus
 	for(const [i,sheet] of sheets.entries()){
 		await pause();
 		if(parts[i].role==='place'){placed.push(sheet);continue;}
-		const whole=await wholeTile(sheet,scene.canvas,stands[i].card?image:null);
+		const whole=await pastPaper(sheet,scene.canvas,stands[i].card);
 		const mesh=sheet.mesh as Scene['meshes'][number]|null;
 		placed.push({...sheet,...whole,tile:tint(i,parts,sheets,whole),
 			mesh:mesh && !mesh.filled && mesh.outline?{...mesh,rim:mesh.outline}:mesh});
@@ -342,7 +352,7 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 				const mesh=opened.get(sheet.mesh);
 				return mesh?[{...sheet,mesh}]:[];
 			});
-			for(const [i,sheet] of sheets.entries()) if(sheet.mesh?.drawing) sheets[i]={...sheet,...await wholeTile(sheet,scene.canvas,image)};
+			for(const [i,sheet] of sheets.entries()) if(sheet.mesh?.drawing) sheets[i]={...sheet,...await pastPaper(sheet,scene.canvas)};
 			dropUnused(saved ?? all,sheets);
 			inherit(sheets,folded);
 			broad.kind=chooseMovement(sheets,work.score.instructions as Instruction[]);

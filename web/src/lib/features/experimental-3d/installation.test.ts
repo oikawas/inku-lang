@@ -24,6 +24,25 @@ test('the installed exhibition worker and WASM can perform the current Onpu refe
 		`Exhibit renderer ${scene.engineVersion}, Onpu renderer ${version}. Rebuild and register the 3D viewer.`);
 });
 
+// Failure: numbers of 32 bits in the WASM give the marks of an object, or the
+// Score's own, other courses, outlines and streaks than the flat picture has.
+test('the installed WASM draws an object word as the flat picture does', async () => {
+	const web = new URL('../../../../', import.meta.url);
+	const { viewerUrl } = JSON.parse(readFileSync(new URL('installation.json', import.meta.url), 'utf8'));
+	const wasm = new URL('static' + viewerUrl.replace('index.html', 'wasm/'), web);
+	const adapter = await import(new URL('score_adapter.js', wasm).href);
+	adapter.initSync({ module: readFileSync(new URL('score_adapter_bg.wasm', wasm)) });
+	const fixture = (name: string) => readFileSync(new URL('../experiments/ddl-3d/fixtures/object-marks.' + name, web), 'utf8');
+	const flat = fixture('svg'), { ok, error, scene } = JSON.parse(adapter.prepare_scene(fixture('json')));
+	assert.equal(ok, true, error);
+	assert.deepEqual(scene.marks.map((mark: { appearance: { objectBox?: number[] } }) => !!mark.appearance.objectBox), [true, false, false, false]);
+	for (const { sourceIndex, appearance } of scene.marks) {
+		const drawn = appearance.svg.match(/ (d|seed)="[^"]+"/g);
+		assert.ok(drawn.length > (appearance.objectBox ? 10 : 1));
+		for (const part of drawn) assert.ok(flat.includes(part), `mark ${sourceIndex}: ${part.slice(0, 80)}`);
+	}
+});
+
 test('the registered Onpu WASM keeps both exhibition arrangements playable', async () => {
 	const { ONPU_WEB_BUILD }=await import('../onpu/build.generated');
 	const { scoreMarks }=await import('./painting');

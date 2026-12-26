@@ -286,7 +286,7 @@ def test_vertical_saved_work_uses_even_rounding(people):
     # Validate v12 provenance, then compare the frozen v11 content. The mapping
     # gained technical pen; material identity also includes the render version.
     provenance = answer["provenance"]
-    assert provenance["render_engine_version"] == "112"
+    assert provenance["render_engine_version"] == "113"
     assert provenance["mapping_asset_sha256"] == "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4"
     assert provenance["material_digest"] == "cd8f69fb409096d41685f3cce4e28c52f70b6c839f3c0571e2f9b750c2e8ecb5"
     old_provenance = {**provenance, "render_engine_version": "111",

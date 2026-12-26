@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- Render 113 — Long shapes in a horizontal or vertical line do not sway, and rows that make the parts of one thing sway as one body. Every work writes each SVG id once.
 - DDL 41 / DDL engine 88 / Render 112 — Add the technical pen within Saijiki v5. It preserves resolved positions, color, constant width and dash gaps.
 - DDL 40 / DDL engine 87 / Render 111 — An object template's body draws as the same instruction does outside it, and a medium's solid face writes no unused filter. Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Use endpoints for lines and free lines.
 - For grouped, alternating or repeating shapes, a single leading placement phrase or numeric range applies to the entire group. Give each size before its shape. For example, `In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.`

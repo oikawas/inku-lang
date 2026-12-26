@@ -515,6 +515,7 @@ impl ObjectPainter<'_> {
             None,
             &mut definitions,
             &mut surfaces,
+            &mut Default::default(),
             &mut OutputAllowance::default(),
             &mut diagnostics,
             &mut self.finalized,

@@ -263,15 +263,14 @@ def test_a_linked_work_gives_its_saved_macros_for_the_chunks(people, monkeypatch
     saved = json.loads(store.read_linked_history(user["id"], item["id"]).usable_context_bytes)
     assert sent[-1]["macro_definitions"] == saved["config"]["definitions"] != []
     assert sent[-1]["macro_locks"] == saved["document"]["macro_locks"] != []
-    chunks = {layer["origin"]["chunk"] for layer in answer.json()["layers"]
-              if layer["origin"]["instruction_index"] is not None}
-    assert chunks == {0, 1}
+    # Its song has no windows by chunk; that the chunks were read is seen in
+    # the diagnostics.
+    assert not any("chunk_mismatch" in diagnostic["detail"] for diagnostic in answer.json()["diagnostics"])
 
     monkeypatch.setattr(pipeline_product, "_saved_macro_catalog", lambda _bytes: ([], []))
     without = _onpu(headers, item["id"])
     assert without.status_code == 200, without.text
     assert "macro_definitions" not in sent[-1]
-    assert {layer["origin"]["chunk"] for layer in without.json()["layers"]} == {None}
     assert any(diagnostic["detail"] == "chunk_mismatch:count" for diagnostic in without.json()["diagnostics"])
 
 
@@ -283,16 +282,10 @@ def test_vertical_saved_work_uses_even_rounding(people):
     answer = response.json()
     assert answer["engine_version"] == 14
     assert answer["seed"] == "14315741823210067899"
-    # Validate v13 provenance, then compare the frozen v11 content. The mapping
-    # gained technical pen; material identity also includes the render version.
     provenance = answer["provenance"]
     assert provenance["render_engine_version"] == "113"
     assert provenance["mapping_asset_sha256"] == "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4"
     assert provenance["material_digest"] == "cbf82249ada9c7ca2dc9b84e53dc258f4c6c2d43eee070326c661bcf58fa93ae"
-    old_provenance = {**provenance, "render_engine_version": "111",
-                      "mapping_asset_sha256": "9f47b2109a76864db83f7d72e3c6b6c720f7dd9b3fd3a7c5e44d2eef9a904f3e",
-                      "material_digest": "786d4b3e563c7eb47605881bddc2de0217fab16c16bf632c6283868297528d8e"}
-    data = json.dumps({**answer, "engine_version": 11, "provenance": old_provenance},
-                      ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    data = json.dumps(answer, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     digest = hashlib.sha256(b"inku.onpu.v1\0" + len(data).to_bytes(8, "big") + data).hexdigest()
-    assert digest == "8d9928034568a2b2854c6f9138e8629dd6f2ec94fcd9f8c37094c5ba7ce132c9"
+    assert digest == "12a1c33590c0f28d477eb4564bc7227ddae4d1c1e31c453dfd2b22392be5230d"

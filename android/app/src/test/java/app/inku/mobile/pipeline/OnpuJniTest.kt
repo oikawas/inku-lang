@@ -55,9 +55,9 @@ class OnpuJniTest {
         assertArrayEquals(NativePipelineBridge.onpuFromWork(fixture.toString().encodeToByteArray()), portrait)
         val answer = JSONObject(portrait.decodeToString())
         assertEquals("14315741823210067899", answer.getString("seed"))
-        // Engine 13 and render engine 113 are recorded in the Onpu and its
+        // Engine 14 and render engine 113 are recorded in the Onpu and its
         // material provenance; the 12 frozen works and PCM are checked below.
-        assertEquals("e5a168e6299fa4ace0407ea54c3c2cbf20c836b5f3064b1a8d4447dd5b81b1ed", onpuDigest(answer))
+        assertEquals("12a1c33590c0f28d477eb4564bc7227ddae4d1c1e31c453dfd2b22392be5230d", onpuDigest(answer))
     }
 
     // inku-onpu-compose/src/digest.rs: domain, NUL, big-endian byte length, canonical JSON.

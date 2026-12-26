@@ -17,7 +17,7 @@ use inku_ddl::{
 };
 use inku_onpu::Onpu;
 use inku_onpu_compose::{
-    OnpuMaterial, onpu_from_material, onpu_from_work, onpu_material_from_work, read_input,
+    OnpuMaterial, onpu_from_material, onpu_material_from_work, read_input,
 };
 use inku_score::{Color, Score};
 use serde_json::{Value, json};
@@ -212,15 +212,7 @@ fn t_chk_1_the_macro_definitions_and_locks_are_given() {
     // The chunks shape the windows: the leaves share one, the circles
     // another (S6e: a layer the cap on layers at once ends early keeps its
     // chunk's start).
-    let onpu = onpu_from_work(
-        &read_input(
-            work(&score, Some(ddl), &definitions, &locks)
-                .to_string()
-                .as_bytes(),
-        )
-        .unwrap(),
-    )
-    .unwrap();
+    let onpu = onpu_from_material(&with).unwrap();
     common::check_loop("macro", &onpu);
     let windows = windows_by_chunk(&onpu);
     assert_eq!(windows.len(), 2, "{windows:?}");

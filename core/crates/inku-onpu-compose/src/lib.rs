@@ -2,8 +2,9 @@
 //!
 //! `onpu_material_from_work` reads the saved Score, its drawn geometry and
 //! the DDL's chunks (PLAN §4); `onpu_from_material` composes the Onpu with
-//! the rules of the stage (§6.5); `onpu_from_work_bytes` is the bytes → bytes
-//! boundary the hosts call. Every table is embedded and parsed once per
+//! the rules of the stage (§6.5); `song::song` writes the work's song from
+//! that Onpu and the drawn shapes; `onpu_from_work_bytes` is the bytes →
+//! bytes boundary the hosts call. Every table is embedded and parsed once per
 //! process; its SHA-256 is part of an Onpu's provenance.
 
 #![forbid(unsafe_code)]
@@ -20,6 +21,8 @@ pub mod material;
 pub mod relations;
 pub mod rules;
 pub mod select;
+pub mod shapes;
+pub mod song;
 pub mod tables;
 pub mod techniques;
 
@@ -103,9 +106,14 @@ pub fn onpu_from_material(material: &OnpuMaterial) -> Result<Onpu, ComposeError>
     compose::onpu_from_material(material, mapping_asset(), &scales_asset().scales)
 }
 
-/// A saved work → its Onpu.
+/// A saved work → its Onpu: the song written around one melody
+/// ([`song::song`]), or the performance of its material
+/// ([`onpu_from_material`]) when no song can be written.
 pub fn onpu_from_work(input: &OnpuFromWorkInput) -> Result<Onpu, ComposeError> {
-    onpu_from_material(&onpu_material_from_work(input)?)
+    let (material, scene) = material::material_and_scene(input, mapping_asset())?;
+    let performance = onpu_from_material(&material)?;
+    let song = scene.and_then(|scene| song::song(&performance, &shapes::song_shapes(&scene)));
+    Ok(song.unwrap_or(performance))
 }
 
 /// Read an [`OnpuFromWorkInput`] JSON.

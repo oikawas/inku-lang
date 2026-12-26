@@ -240,6 +240,15 @@ pub fn material_from_work(
     material_from_work_with_limit(input, mapping, MAXIMUM_EXPORTED_MARKS)
 }
 
+/// [`material_from_work`] with the drawn geometry it was read from (none when
+/// the export failed), for a song to be written from the same marks.
+pub fn material_and_scene(
+    input: &OnpuFromWorkInput,
+    mapping: &MappingAsset,
+) -> Result<(OnpuMaterial, Option<GeometryScene>), ComposeError> {
+    read_work(input, mapping, MAXIMUM_EXPORTED_MARKS)
+}
+
 /// [`material_from_work`] asking the geometry export for at most
 /// `maximum_marks` marks (the tests make it fail on purpose).
 pub fn material_from_work_with_limit(
@@ -247,6 +256,14 @@ pub fn material_from_work_with_limit(
     mapping: &MappingAsset,
     maximum_marks: usize,
 ) -> Result<OnpuMaterial, ComposeError> {
+    read_work(input, mapping, maximum_marks).map(|(material, _)| material)
+}
+
+fn read_work(
+    input: &OnpuFromWorkInput,
+    mapping: &MappingAsset,
+    maximum_marks: usize,
+) -> Result<(OnpuMaterial, Option<GeometryScene>), ComposeError> {
     let score = &input.request.score;
     let options = &input.request.options;
     let score_digest = inku_score::canonical_score_digest(score)
@@ -439,7 +456,7 @@ pub fn material_from_work_with_limit(
         .as_ref()
         .and_then(|s| crate::gaze::analyze_gaze_structure(s, score, &instructions, &mirrors));
 
-    Ok(OnpuMaterial {
+    let material = OnpuMaterial {
         schema: MATERIAL_SCHEMA.into(),
         score_digest,
         render_engine_version: inku_render::RENDER_ENGINE_VERSION.into(),
@@ -455,7 +472,8 @@ pub fn material_from_work_with_limit(
         chunk_source: chunk_source.into(),
         diagnostics,
         gaze_structure,
-    })
+    };
+    Ok((material, scene))
 }
 
 /// The drawn marks of one instruction, in performed and instance order,

@@ -1,6 +1,8 @@
 //! A saved work (the `onpu_from_work` input JSON) on stdin → its Onpu JSON on
 //! stdout, or `{"error": …}`. With `--material`, the material instead; with
-//! `--from-material`, stdin is a material and the output its Onpu.
+//! `--from-material`, stdin is a material and the output its Onpu; with
+//! `--performance`, the layered performance a work without a song falls back
+//! to, in place of its song.
 //!
 //! ```text
 //! cargo run -p inku-onpu-compose --example compose < tests/fixtures/works/w01_black_pen_circles.json
@@ -51,6 +53,11 @@ fn main() {
             Ok(material) => serde_json::to_vec_pretty(&material).expect("material JSON"),
             Err(error) => format!("{{\"error\":\"{}\"}}", error.code).into_bytes(),
         }
+    } else if arguments.iter().any(|argument| argument == "--performance") {
+        let input = inku_onpu_compose::read_input(&input).expect("a work JSON");
+        let material = inku_onpu_compose::onpu_material_from_work(&input).expect("a material");
+        let onpu = inku_onpu_compose::onpu_from_material(&material).expect("an Onpu");
+        serde_json::to_vec(&onpu).expect("Onpu JSON")
     } else {
         inku_onpu_compose::onpu_from_work_bytes(input)
     };

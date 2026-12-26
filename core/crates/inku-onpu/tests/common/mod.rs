@@ -22,6 +22,10 @@ pub const WORKS: [&str; 12] = [
     "layers_w11",
     "layers_w12",
 ];
+/// The songs of the same twelve works (`onpu_from_work`).
+pub const SONGS: [&str; 12] = [
+    "w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w09", "w10", "w11", "w12",
+];
 /// The hand-made 12-second loops: notes held over the seam; hits with a
 /// key change; every voice of the table with a notch, a reversed attack, a
 /// pitch motion on a plucked string, grains, a Shepard glide, a tape delay

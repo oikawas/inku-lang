@@ -25,7 +25,7 @@ struct Golden {
 fn t_det_3_the_pcm_matches_the_frozen_digests() {
     let path = common::fixture_path("pcm_sha256");
     let goldens: Vec<Golden> = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    assert_eq!(goldens.len(), 16);
+    assert_eq!(goldens.len(), 28);
     let actual: Vec<(String, String)> = goldens
         .iter()
         .map(|golden| {

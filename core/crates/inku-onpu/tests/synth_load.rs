@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{SEAMS, WORKS, WORST, onpu, render};
+use common::{SEAMS, SONGS, WORKS, WORST, onpu, render};
 use inku_onpu::loudness::TARGET_RMS;
 use inku_onpu::{Synth, SynthStats};
 
@@ -122,6 +122,7 @@ fn t_clip_1_the_score_bound_holds_and_the_limiter_stays_out() {
     let names: Vec<&str> = WORKS
         .iter()
         .chain(SEAMS.iter())
+        .chain(SONGS.iter())
         .copied()
         .chain([WORST])
         .collect();
@@ -137,9 +138,11 @@ fn t_clip_1_the_score_bound_holds_and_the_limiter_stays_out() {
                         .iter()
                         .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
                     assert_eq!(peak, synth.stats().peak_output, "{name}");
+                    let song = SONGS.contains(name);
+                    assert!(!song || synth.stats().steals == 0, "{name}");
                     for (second, frames) in pcm.chunks(2 * 48_000).enumerate() {
                         let loudest = frames.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
-                        assert!(loudest > 1e-3, "{name}: second {second} is silent");
+                        assert!(song || loudest > 1e-3, "{name}: second {second} is silent");
                     }
                     (
                         *name,
@@ -176,7 +179,8 @@ fn the_works_sound_at_one_level() {
     let levels: Vec<(&str, f64)> = std::thread::scope(|scope| {
         let handles: Vec<_> = WORKS
             .iter()
-                .map(|name| {
+            .chain(SONGS.iter())
+            .map(|name| {
                 scope.spawn(move || {
                     let mut synth = Synth::new(&onpu(name)).unwrap();
                     let length = synth.cycle_length() as usize;

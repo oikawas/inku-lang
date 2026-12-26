@@ -36,3 +36,8 @@ export function layTiles(bounds:number[][], [w,h]:number[]):(Tile|null)[] {
 		return {width,height,at,part:[-at[0]/at[2],-at[1]/at[3],at[2]/width,at[3]/height]};
 	});
 }
+
+/** The part of the paper a tile shows, in widths and heights of the paper. */
+export function tileFrame({x,y,w,h,part}:{x:number;y:number;w:number;h:number;part:number[]}){
+	return {left:x-w/2+part[0]*w, top:y-h/2+part[1]*h, width:w/part[2], height:h/part[3]};
+}

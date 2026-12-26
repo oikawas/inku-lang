@@ -490,6 +490,17 @@ const CROWD_GAIN: f32 = 0.577;
 const CHOIR_LINE: usize = 4096;
 const CROWD_STEP: usize = 32;
 
+/// One of the doubling's delays: where it lies (samples), its turns a loop and
+/// where they begin, the delay now and its step a sample.
+#[derive(Clone, Copy, Debug)]
+struct CrowdTap {
+    base: f64,
+    turns: f64,
+    phase: f64,
+    delay: f32,
+    step: f32,
+}
+
 /// What stands around a leading choir: more singers (delayed copies that stray
 /// in pitch, each by itself) and a hall of its own, longer than the ground's.
 #[derive(Clone, Debug)]
@@ -498,9 +509,7 @@ pub struct Choir {
     lines: [Vec<f32>; 2],
     before: [Vec<f32>; 2],
     write: usize,
-    turns: [[f64; 3]; 2],
-    /// Each tap's delay now and its step a sample.
-    taps: [[(f32, f32); 3]; 2],
+    taps: [[CrowdTap; 3]; 2],
     until: usize,
     /// The power sent to the hall and coming back, smoothed.
     sung: f32,
@@ -518,8 +527,15 @@ impl Choir {
             lines: std::array::from_fn(|_| vec![0.0; CHOIR_LINE]),
             before: std::array::from_fn(|_| vec![0.0; HALL_PREDELAY]),
             write: 0,
-            turns: CROWD_HZ.map(|side| side.map(|hz| libm::round(hz * seconds).max(1.0))),
-            taps: [[(0.0, 0.0); 3]; 2],
+            taps: [0, 1].map(|side: usize| {
+                [0, 1, 2].map(|tap: usize| CrowdTap {
+                    base: CROWD_TAPS[side][tap],
+                    turns: libm::round(CROWD_HZ[side][tap] * seconds).max(1.0),
+                    phase: (3 * side + tap) as f64 / 6.0,
+                    delay: 0.0,
+                    step: 0.0,
+                })
+            }),
             until: 0,
             sung: 0.0,
             ringing: 0.0,
@@ -530,48 +546,44 @@ impl Choir {
     /// One sample of what the hall and the crowd are sent (left, right) at a
     /// place of the loop (0 to 1): both channels of what comes back.
     #[inline]
-    #[allow(clippy::needless_range_loop)]
     pub fn tick(&mut self, hall: [f32; 2], crowd: [f32; 2], place: f64) -> [f32; 2] {
         if self.until == 0 {
             self.until = CROWD_STEP;
-            for side in 0..2 {
-                for tap in 0..3 {
-                    let turns = self.turns[side][tap];
-                    let at = |place: f64| {
-                        let turn = place * turns + (3 * side + tap) as f64 / 6.0;
-                        let stray = libm::sin(core::f64::consts::TAU * (turn - libm::floor(turn)));
-                        CROWD_TAPS[side][tap] + CROWD_STRAY * stray
-                    };
-                    let (from, to) = (at(place), at(place + self.step));
-                    self.taps[side][tap] = (from as f32, ((to - from) / CROWD_STEP as f64) as f32);
-                }
+            let (next, tau) = (place + self.step, core::f64::consts::TAU);
+            for tap in self.taps.iter_mut().flatten() {
+                let at = |place: f64| {
+                    let turn = place * tap.turns + tap.phase;
+                    tap.base + CROWD_STRAY * libm::sin(tau * (turn - libm::floor(turn)))
+                };
+                let (from, to) = (at(place), at(next));
+                tap.delay = from as f32;
+                tap.step = ((to - from) / CROWD_STEP as f64) as f32;
             }
         }
         self.until -= 1;
         let write = self.write % CHOIR_LINE;
-        let mut around = [0.0_f32; 2];
-        for side in 0..2 {
-            self.lines[side][write] = crowd[side];
+        for (line, sent) in self.lines.iter_mut().zip(crowd) {
+            line[write] = sent;
         }
-        for side in 0..2 {
-            for (tap, (delay, step)) in self.taps[side].iter_mut().enumerate() {
+        let lines = &self.lines;
+        let mut side = 0;
+        let around = self.taps.each_mut().map(|taps| {
+            let mut sum = 0.0;
+            for (index, tap) in taps.iter_mut().enumerate() {
                 // The middle tap hears the other side.
-                let line = &self.lines[if tap == 1 { 1 - side } else { side }];
-                let whole = *delay as usize;
-                let fraction = *delay - whole as f32;
-                *delay += *step;
+                let line = &lines[if index == 1 { 1 - side } else { side }];
+                let whole = tap.delay as usize;
+                let fraction = tap.delay - whole as f32;
+                tap.delay += tap.step;
                 let read = (write + CHOIR_LINE - whole) % CHOIR_LINE;
                 let further = (read + CHOIR_LINE - 1) % CHOIR_LINE;
-                around[side] += line[read] + fraction * (line[further] - line[read]);
+                sum += line[read] + fraction * (line[further] - line[read]);
             }
-            around[side] *= CROWD_GAIN;
-        }
+            side += 1;
+            CROWD_GAIN * sum
+        });
         let slot = self.write % HALL_PREDELAY;
-        let mut late = [0.0_f32; 2];
-        for side in 0..2 {
-            late[side] = self.before[side][slot];
-            self.before[side][slot] = hall[side];
-        }
+        let late = [0, 1].map(|side| std::mem::replace(&mut self.before[side][slot], hall[side]));
         self.write = (self.write + 1) % (CHOIR_LINE * HALL_PREDELAY);
         let (left, right) = self.hall.tick(late[0], late[1]);
         let sung = hall[0] * hall[0] + hall[1] * hall[1];

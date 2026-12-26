@@ -22,7 +22,7 @@ final class OnpuPlaybackTests: XCTestCase {
         // test_onpu_route.py render_seed cases, including its provenance.
         let cases: [(String, String?, String)] = [
             ("unseeded", nil, "b425abdf361960e2d7b52bbeb2bad5c862dab3bf2633f258bf96ad7d18f9e138"),
-            ("seeded", "9007199254740993", "f96860c08cd86148ae2e9cefbdfad9b7b54593619bfe636c32044a429ef40cf3"),
+            ("seeded", "9007199254740993", "e781f72e11f47e1b79996ae1a2c9d47af772c233f36df5a2e2c24b3d194612e5"),
         ]
         for (id, seed, expected) in cases {
             let work = SavedWork(id: id, at: 1, input: "onpu", score: input["request"]["score"].text, svg: "<svg/>",

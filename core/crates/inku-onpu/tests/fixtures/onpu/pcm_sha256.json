@@ -82,7 +82,7 @@
  {
   "name": "w01",
   "frames": 96000,
-  "sha256": "b9a54f42e0bd48e3f5e1ea85a8bfae6f4e2956b215851cb5c6e73c95fff7c25b"
+  "sha256": "4523847c0d868ec4c949f7ffb42a663f6a69ff87f7425cbd2751dcb77a13f5b5"
  },
  {
   "name": "w02",
@@ -127,7 +127,7 @@
  {
   "name": "w10",
   "frames": 96000,
-  "sha256": "7245096f98bcbb3754b21769c41b29fe7f6476066aea2790d1fb13cdb86ab3b4"
+  "sha256": "d905eb739aa512c130bf27b684d991018e824ef4c9a390b798109162604532cc"
  },
  {
   "name": "w11",

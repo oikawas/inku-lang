@@ -69,9 +69,9 @@ fn nature_keeps_to_its_places() {
     });
     for nature in [Nature::Waves, Nature::Wind, Nature::Stream, Nature::River] {
         for seed in 0..40 {
-            let layers = place(nature, seed, length, &peaks, 0.0);
-            assert_eq!(layers, place(nature, seed, length, &peaks, 0.0));
-            assert_ne!(layers, place(nature, seed + 1000, length, &peaks, 0.0));
+            let layers = place(nature, seed, length, &peaks, &[]);
+            assert_eq!(layers, place(nature, seed, length, &peaks, &[]));
+            assert_ne!(layers, place(nature, seed + 1000, length, &peaks, &[]));
             assert!(layers.len() <= MAX_NATURE_LAYERS);
             for (layer, id) in layers.iter().zip(FIRST_LAYER..) {
                 assert_eq!(layer.id, id);
@@ -80,7 +80,7 @@ fn nature_keeps_to_its_places() {
         }
         // It sounds through the loop's end without a voice stolen.
         let mut onpu = score("keys.tine", 120, &[(0, SECOND, 0, 1)], Value::Null);
-        onpu.layers.extend(place(nature, 3, length, &peaks, 0.0));
+        onpu.layers.extend(place(nature, 3, length, &peaks, &[]));
         let mut synth = Synth::new(&onpu).unwrap();
         let mut most = 0;
         for _ in 0..1200 {
@@ -94,7 +94,7 @@ fn nature_keeps_to_its_places() {
         let seam = play(&mut synth, 64);
         assert!(seam.iter().all(|sample| sample.abs() < 0.8));
     }
-    let waves = place(Nature::Waves, 9, length, &peaks, 0.0);
+    let waves = place(Nature::Waves, 9, length, &peaks, &[]);
     let hits: Vec<u64> = waves
         .iter()
         .filter(|layer| layer.voice_id == "noise.wave.thump")
@@ -102,21 +102,34 @@ fn nature_keeps_to_its_places() {
         .collect();
     // Every opening keeps its large wave, however few the others are.
     assert_eq!(hits, [20, 61, 97]);
-    // A thin song gets lower waves, and no more of them; its wind stays.
-    let thin = place(Nature::Waves, 9, length, &peaks, 1.0);
-    let count = |layers: &[inku_onpu::Layer]| {
-        layers
+    // Where the music is thin a wave is smaller and the small ones are left
+    // out; elsewhere, and for the wind, nothing changes.
+    let full: Vec<(u64, u64, i32, u16)> =
+        (0..120).map(|at| (at * SECOND, SECOND, 0, 800)).collect();
+    let mut holed = full.clone();
+    holed.retain(|note| !(70..120).contains(&(note.0 / SECOND)));
+    let music = |notes: &[_]| score("strings.ensemble", 120, notes, Value::Null).layers;
+    let even = place(Nature::Waves, 9, length, &peaks, &music(&full));
+    assert_eq!(even, waves);
+    let heeding = place(Nature::Waves, 9, length, &peaks, &music(&holed));
+    let rises = |layers: &[inku_onpu::Layer]| {
+        let rise = layers
             .iter()
-            .find(|layer| layer.voice_id == "noise.wave.rise")
-            .map_or(0, |layer| layer.events.len())
+            .find(|layer| layer.voice_id == "noise.wave.rise");
+        rise.expect("a rise").events.clone()
     };
-    assert!(count(&thin) <= count(&waves));
-    for (layer, other) in waves.iter().zip(&thin) {
-        assert_eq!(layer.gain_cdb - 450, other.gain_cdb);
-    }
+    assert!(rises(&heeding).len() < rises(&waves).len());
+    let at_the_hole = |layers| {
+        let strengths = rises(layers).into_iter().filter(|event| {
+            let crest = (event.at + event.dur) / SECOND;
+            (96..99).contains(&crest)
+        });
+        strengths.map(|event| event.velocity_milli).max().unwrap()
+    };
+    assert!(at_the_hole(&heeding) < at_the_hole(&waves));
     assert_eq!(
-        place(Nature::Wind, 9, length, &peaks, 0.0),
-        place(Nature::Wind, 9, length, &peaks, 1.0)
+        place(Nature::Wind, 9, length, &peaks, &[]),
+        place(Nature::Wind, 9, length, &peaks, &music(&holed))
     );
 }
 
@@ -138,7 +151,7 @@ fn percussion_and_nature_leave_the_music_as_loud() {
             length: 4 * SECOND,
             strength_milli: 1000,
         }],
-        0.0,
+        &[],
     ));
     let mut drum = score("drum.great", 24, &[(0, SECOND, 0, 1000)], Value::Null);
     drum.layers[0].id = 1;

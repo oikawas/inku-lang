@@ -3,7 +3,7 @@
 //! the openings the song leaves.
 use inku_onpu::Onpu;
 use inku_onpu::chamber::melody::{Shape, compose};
-use inku_onpu::nature::{self, Nature, place, thinness};
+use inku_onpu::nature::{self, Nature, place};
 
 /// The song of `shapes` in the place of `performance`, whose seed, tuning,
 /// tempo, ground and provenance it keeps. `None` when no song can be written.
@@ -26,9 +26,9 @@ pub fn song(performance: &Onpu, shapes: &[Shape]) -> Option<Onpu> {
             _ => None,
         });
     if let Some(nature) = nature {
-        let (length, thin) = (song.cycle.length_samples, thinness(&song));
-        song.layers
-            .extend(place(nature, song.seed.0, length, &peaks, thin));
+        let length = song.cycle.length_samples;
+        let layers = place(nature, song.seed.0, length, &peaks, &song.layers);
+        song.layers.extend(layers);
     }
     Some(song)
 }

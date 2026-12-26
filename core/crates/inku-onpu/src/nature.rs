@@ -13,7 +13,7 @@
 
 use crate::rng::SplitMix64;
 use crate::types::{
-    Event, FULL_SEND_MILLI, Layer, LayerOrigin, LayerRole, Motion, MotionShape, MotionTarget, Onpu,
+    Event, FULL_SEND_MILLI, Layer, LayerOrigin, LayerRole, Motion, MotionShape, MotionTarget,
     Procedural, SAMPLE_RATE,
 };
 
@@ -53,48 +53,137 @@ const GUST_SPACING: (f64, f64) = (16.0, 30.0);
 const GUST_LEAST: f64 = 11.0;
 const MINIMUM_NOTE: u64 = 960;
 
-/// Notes a second at and above which a song covers its waves, and at which
-/// it is thinnest; how much lower (1/100 dB) and how much further apart the
-/// waves are there.
-const FULL_SONG: f64 = 3.3;
-const THIN_SONG: f64 = 2.5;
-const THIN_DROP: f64 = 450.0;
-const THIN_SPACING: f64 = 0.4;
+/// How far under its own mean the music may lie around a wave (dB) before the
+/// wave is made smaller, dB for dB; a small wave the music did not open for is
+/// left out where it would shrink by more than `BARE`.
+const QUIET_FREE: f64 = 2.5;
+const BARE: f64 = 1.5;
+/// A wave hisses in 1 to 6 kHz: what covers it there. Each voice's level in
+/// that band against its loudness (dB, measured over the notes the songs give
+/// it; a voice not named: `BRIGHT_USUAL`).
+const BRIGHT: [(&str, f64); 15] = [
+    ("strings.ensemble", -9.0),
+    ("formant.lead.a", -7.9),
+    ("formant.lead.u", -11.0),
+    ("formant.lead.low", -12.1),
+    ("keys.tine", -12.2),
+    ("pad.short", -14.2),
+    ("bass.round", -25.2),
+    ("bass.bright", -14.4),
+    ("bass.analog", -9.7),
+    ("seq.square", -9.5),
+    ("fm.bell", -0.9),
+    ("fm.metallophone.tuned", -10.1),
+    ("bell.glass", -3.1),
+    ("sho", -14.7),
+    ("modal.soft_keys", -17.6),
+];
+const BRIGHT_USUAL: f64 = -12.0;
+/// The level in that band (dB, as [`Around`] reckons it) under which a song
+/// leaves its waves bare; from there they sink three times as fast as it, then
+/// as fast, `BARE_KNEE` dB further on, and in all at most `BARE_MOST`; and they
+/// stand further apart by up to `BARE_SPACING`.
+const BARE_FROM: f64 = -20.1;
+const BARE_KNEE: f64 = 1.5;
+const BARE_MOST: f64 = 6.0;
+const BARE_SPACING: f64 = 0.3;
+/// The seconds before and after a crest that count as around it, and how long
+/// a struck note is heard.
+const AROUND: (f64, f64) = (4.0, 5.0);
+const STRUCK: f64 = 1.2;
 
-/// How thin a song is, 0 to 1: few notes a second leave a wave bare, and it
-/// sounds louder than its level.
-#[must_use]
-pub fn thinness(onpu: &Onpu) -> f64 {
-    let notes: usize = onpu.layers.iter().map(|layer| layer.events.len()).sum();
-    let seconds = onpu.cycle.length_samples as f64 / f64::from(SAMPLE_RATE);
-    let rate = notes as f64 / seconds.max(1.0);
-    ((FULL_SONG - rate) / (FULL_SONG - THIN_SONG)).clamp(0.0, 1.0)
+/// What the notes of a song say of the sound around its waves; the drums do
+/// not count.
+struct Around {
+    /// How loud it is, a tenth of a second each (a power).
+    power: Vec<f64>,
+    /// How much its waves sink in it (dB).
+    sink: f64,
+}
+
+impl Around {
+    fn new(music: &[Layer], length: u64) -> Self {
+        let rate = f64::from(SAMPLE_RATE);
+        let count = ((length as f64 / rate * 10.0) as usize).max(1);
+        let mut power = vec![0.0; count];
+        let mut bright = 0.0;
+        for layer in music {
+            if layer.role == LayerRole::Pulse || layer.voice_id.starts_with("noise.") {
+                continue;
+            }
+            let held = ["strings.", "formant.", "pad.", "sho", "bass.", "drone."]
+                .iter()
+                .any(|family| layer.voice_id.starts_with(family));
+            let gain = libm::pow(10.0, f64::from(layer.gain_cdb) / 1000.0);
+            let named = BRIGHT.iter().find(|(id, _)| *id == layer.voice_id);
+            let hiss = libm::pow(10.0, named.map_or(BRIGHT_USUAL, |(_, level)| *level) / 10.0);
+            for event in &layer.events {
+                let velocity = f64::from(event.velocity_milli) / 1000.0;
+                let mut seconds = event.dur as f64 / rate;
+                if !held {
+                    seconds = seconds.min(STRUCK);
+                }
+                let from = (event.at as f64 / rate * 10.0) as usize;
+                let to = ((event.at as f64 / rate + seconds) * 10.0) as usize;
+                for place in from..to.max(from + 1).min(from + count) {
+                    power[place % count] += gain * velocity * velocity;
+                    bright += gain * velocity * velocity * hiss;
+                }
+            }
+        }
+        let sink = if bright > 0.0 {
+            let under = (BARE_FROM - 10.0 * libm::log10(bright / count as f64)).max(0.0);
+            (3.0 * under).min(BARE_KNEE + under).min(BARE_MOST)
+        } else {
+            0.0
+        };
+        Self { power, sink }
+    }
+
+    /// How far the music lies under its mean around `at` seconds, in dB (0
+    /// for none, or a song without notes).
+    fn quiet(&self, at: f64) -> f64 {
+        let count = self.power.len();
+        let mean = self.power.iter().sum::<f64>() / count as f64;
+        if mean <= 0.0 {
+            return 0.0;
+        }
+        let from = libm::floor((at - AROUND.0) * 10.0) as i64;
+        let tenths = ((AROUND.0 + AROUND.1) * 10.0) as i64;
+        let sum: f64 = (from..from + tenths)
+            .map(|place| self.power[place.rem_euclid(count as i64) as usize])
+            .sum();
+        let here = sum / tenths as f64;
+        -10.0 * libm::log10((here / mean).max(1e-6))
+    }
 }
 
 /// The layers of `nature` over a loop of `length` samples (ids from
 /// [`FIRST_LAYER`]; at most [`MAX_NATURE_LAYERS`], and at most 16 notes
 /// sounding at once). Every song comes out about as loud, so the gains are
-/// the same for each. `thin` is the song's [`thinness`]: a thin song gets
-/// fewer and lower waves (the others take no notice of it).
+/// the same for each. `music` is the song's own layers: where it is thin
+/// around a wave the wave is smaller, and a small one is left out (the others
+/// take no notice of it).
 #[must_use]
-pub fn place(nature: Nature, seed: u64, length: u64, peaks: &[Peak], thin: f64) -> Vec<Layer> {
+pub fn place(
+    nature: Nature,
+    seed: u64,
+    length: u64,
+    peaks: &[Peak],
+    music: &[Layer],
+) -> Vec<Layer> {
     if length < u64::from(SAMPLE_RATE) * 4 {
         return Vec::new();
     }
     let mut layers = match nature {
-        Nature::Waves => waves(seed, length, peaks, thin),
+        Nature::Waves => waves(seed, length, peaks, &Around::new(music, length)),
         Nature::Wind => wind(seed, length, peaks),
         Nature::Stream => vec![running(seed, length, "noise.stream", [70, 450], 250, 4)],
         Nature::River => vec![running(seed, length, "noise.river", [50, 700], 300, 3)],
     };
-    let drop = match nature {
-        Nature::Waves => THIN_DROP * thin,
-        _ => 0.0,
-    };
-    let drop = libm::round(drop) as i16;
     for (layer, id) in layers.iter_mut().zip(FIRST_LAYER..) {
         layer.id = id;
-        layer.gain_cdb = (layer.gain_cdb - drop).min(0);
+        layer.gain_cdb = layer.gain_cdb.min(0);
         layer.events.sort_by_key(|event| (event.at, event.dur));
     }
     layers
@@ -320,11 +409,11 @@ fn running(
     layer
 }
 
-fn waves(seed: u64, length: u64, peaks: &[Peak], thin: f64) -> Vec<Layer> {
-    let further = 1.0 + THIN_SPACING * thin;
+fn waves(seed: u64, length: u64, peaks: &[Peak], around: &Around) -> Vec<Layer> {
     let seconds = length as f64 / f64::from(SAMPLE_RATE);
     // The crest falls just after the music has stopped.
-    let crests = crests(
+    let further = 1.0 + BARE_SPACING * (around.sink / BARE_KNEE).min(1.0);
+    let mut crests = crests(
         seed,
         1,
         seconds,
@@ -333,6 +422,11 @@ fn waves(seed: u64, length: u64, peaks: &[Peak], thin: f64) -> Vec<Layer> {
         (WAVE_SPACING.0 * further, WAVE_SPACING.1 * further),
         WAVE_LEAST,
     );
+    crests.retain_mut(|crest| {
+        let drop = (around.quiet(crest.at) - QUIET_FREE).max(0.0);
+        crest.size *= libm::pow(10.0, -(drop + around.sink).min(BARE_MOST) / 20.0);
+        crest.opened || drop <= BARE
+    });
     let sea = bed(
         "noise.waves",
         GAIN_SEA,

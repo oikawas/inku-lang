@@ -33,7 +33,7 @@ enum CoreCheck {
     }
 
     static func checkOnpu(crates: URL) throws {
-        try require(InkuCore.onpuEngineVersion == "12", "unexpected Onpu engine version")
+        try require(InkuCore.onpuEngineVersion == "13", "unexpected Onpu engine version")
         let works = crates.appendingPathComponent("inku-onpu-compose/tests/fixtures/works")
         let onpu = crates.appendingPathComponent("inku-onpu/tests/fixtures/onpu")
         let goldens = try JSONDecoder().decode([OnpuGolden].self, from: Data(contentsOf: onpu.appendingPathComponent("pcm_sha256.json")))

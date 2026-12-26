@@ -43,10 +43,10 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         let data = InkuCore.onpuFromWork(request.data)
         let onpu = try ExactJSON(data: data)
         XCTAssertEqual(onpu["seed"].string, "14315741823210067899")
-        XCTAssertEqual(onpu["engine_version"], .integer(12))
+        XCTAssertEqual(onpu["engine_version"], .integer(13))
         XCTAssertEqual(onpu["provenance"]["render_engine_version"].string, "113")
         XCTAssertEqual(onpu["provenance"]["mapping_asset_sha256"].string, "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4")
-        XCTAssertEqual(onpu["provenance"]["material_digest"].string, "cd8f69fb409096d41685f3cce4e28c52f70b6c839f3c0571e2f9b750c2e8ecb5")
+        XCTAssertEqual(onpu["provenance"]["material_digest"].string, "cbf82249ada9c7ca2dc9b84e53dc258f4c6c2d43eee070326c661bcf58fa93ae")
         let json = try JSONSerialization.data(withJSONObject: JSONSerialization.jsonObject(with: data),
                                               options: [.sortedKeys, .withoutEscapingSlashes])
         var hash = SHA256()
@@ -54,7 +54,7 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         withUnsafeBytes(of: UInt64(json.count).bigEndian) { hash.update(bufferPointer: $0) }
         hash.update(data: json)
         XCTAssertEqual(hash.finalize().map { String(format: "%02x", $0) }.joined(),
-                       "cbc3776af36a8f1b088ab800465681f696990a921d7e8fc1d25be7f08e9788cc")
+                       "e5a168e6299fa4ace0407ea54c3c2cbf20c836b5f3064b1a8d4447dd5b81b1ed")
 
         // As in Server test_onpu_route.py, restore only v11 provenance and check the entire old answer.
         var old = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])

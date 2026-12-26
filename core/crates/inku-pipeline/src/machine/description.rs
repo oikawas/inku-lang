@@ -3699,6 +3699,78 @@ mod tests {
         assert_eq!(composition_record(&state).things, [0, 1, 2]);
     }
 
+    /// B18 sets the colors and no layer's size, and checks them against the
+    /// areas (2026-12-26). The purple circle is about five times the
+    /// triangle's area.
+    #[test]
+    fn the_contrast_of_extension_changes_no_size() {
+        let b18 = |color: &str| {
+            json!({"main_law": "B18", "laws": {"B18": {"use": true}},
+                   "colors": {"layers": [{"layer": 1, "color": color}]},
+                   "reason": "小さい影を明るくする。"})
+        };
+        let state = colors_answer(&reviewed(colored_config()).snapshot, &b18("orange")).snapshot;
+        let shade = SHADE.replace('灰', "橙");
+        assert_eq!(
+            committed_source(&state),
+            declared(&format!(
+                "背景を白で埋める。\n\n「妹」\n{FITTED}\n\n「紫」\n{shade}"
+            ))
+        );
+        assert_eq!(colors_record(&state).laws, ["B18"]);
+        // It takes two colored layers.
+        let asked = colors_answer(&reviewed(colored_config()).snapshot, &b18("black"));
+        assert!(event(&asked, "retry_scheduled").is_some());
+        let state = asked.snapshot;
+        let message = prompt(&state)["message"].as_str().unwrap();
+        assert!(message.contains("層が2つ以上ある時"), "{message}");
+    }
+
+    /// Colors that already fit the areas are kept as they are, neither asked
+    /// again nor dropped; ones that do not are asked again with the reason.
+    #[test]
+    fn colors_that_already_fit_the_areas_are_an_answer() {
+        let run = |shades: &[&str]| {
+            let state = composed_with(colored_config());
+            let state = answer_text(&state, &composition(golden()).to_string()).snapshot;
+            let mut lines = vec![(0, "背景を白で埋める。"), (1, FITTED)];
+            lines.extend(shades.iter().map(|shade| (2, *shade)));
+            let state = sentences(&state, &lines).snapshot;
+            let state = reply(&state, drawn(&state)).snapshot;
+            sentences(&state, &lines).snapshot
+        };
+        let answer = |color: &str| {
+            json!({"main_law": "B18", "laws": {"B18": {"use": true}},
+                   "colors": {"layers": [{"layer": 1, "color": color}]},
+                   "reason": "今の色が面積に合う。"})
+        };
+        // The yellow triangle is a little larger than the green one, so the
+        // picture is not marked as holding B18; both are far smaller than the
+        // purple circle.
+        let green = SHADE.replace('灰', "緑");
+        let yellow = SHADE
+            .replace('灰', "黄")
+            .replace("横0.6、縦0.6", "横0.75、縦0.8")
+            .replace("高さ0.15", "高さ0.2");
+        let kept = colors_answer(&run(&[&green, &yellow]), &answer("green"));
+        assert!(event(&kept, "retry_scheduled").is_none());
+        let state = kept.snapshot;
+        let record = colors_record(&state);
+        assert_eq!(record.state, CompositionState::Used);
+        assert!(record.changes.is_empty(), "{:?}", record.changes);
+        assert!(committed_source(&state).ends_with(&format!("{green}\n{yellow}")));
+        // The larger triangle in the lighter color.
+        let large = SHADE.replace("幅0.2、高さ0.15", "幅0.6、高さ0.5");
+        let asked = colors_answer(&run(&[&large]), &answer("yellow"));
+        assert!(event(&asked, "retry_scheduled").is_some());
+        let state = asked.snapshot;
+        let message = prompt(&state)["message"].as_str().unwrap();
+        assert!(
+            message.contains("光の値の高い yellow の層の面積"),
+            "{message}"
+        );
+    }
+
     #[test]
     fn a_chosen_ground_prints_the_background_sentence() {
         let state = reviewed(colored_config()).snapshot;

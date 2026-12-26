@@ -106,8 +106,6 @@ const C9_SMALL: f64 = 0.22;
 const C9_LARGE: f64 = 0.40;
 const C9_CAP: f64 = 0.92;
 const C9_NEUTRAL: f64 = 0.25;
-/// B18: the scale is kept between 1/φ² and φ².
-const PHI_SQUARED: f64 = 2.618_033_988_749_895;
 /// The tool tries every combination of the colors of the layers it decides up
 /// to this many, and decides them one by one past it.
 const SEARCH_LIMIT: usize = 20_000;
@@ -1904,8 +1902,8 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
             name: ["量の対比", "Contrast of extension"],
             family: SCHEME,
             law: [
-                "色の付いた層の面積を、色の光の値（黄 9・橙 8・赤 6・緑 6・青 4・紫 3）の逆比にする。白・黒・灰は数えない。道具が閉じた形の大きさを変える。",
-                "The colored layers' areas follow the inverse of their colors' light values (yellow 9, orange 8, red 6, green 6, blue 4, purple 3). White, black and gray do not count. The tool resizes the closed shapes.",
+                "今の層の面積（mark_size の幅×高さ×count）に合うように色を選ぶ。光の値（黄 9・橙 8・赤 6・緑 6・青 4・紫 3）の高い色を面積の小さい層に、低い色を面積の大きい層に当てる。白・黒・灰は数えない。道具は大きさを変えず、光の値がいちばん高い色の層の面積の平均が、いちばん低い色の層の平均以下かを確かめる。",
+                "Choose colors that fit the layers' areas as they are (mark_size's width × height × count): colors of higher light values (yellow 9, orange 8, red 6, green 6, blue 4, purple 3) on the layers of smaller area, those of lower values on the layers of larger area. White, black and gray do not count. The tool changes no size; it checks that the layers in the color of the highest light value are on average no larger than those in the color of the lowest.",
             ],
             choose: [
                 "use に true（色は colors に書く。色の付いた閉じた形か弧の層が2つ以上要る）。",
@@ -2125,7 +2123,7 @@ const SYSTEM_JA: &str = "あなたは、作品の配色を決める係です。
 配色の法則の一覧（18）から、この作品に使う法則を選び、法則ごとの値を選択肢から選んでください。明るさ・面積・濃さの計算と、決まりの検査は、道具がします。
 
 決まり:
-1. 主の配色の法則（main_law）を一つ決めます。画を見た人が最初に感じ取る、色の骨組みになる法則です。支える法則の数は決めません。この画ですでに成り立っている法則（本文の「この作品で当てられる法則と選べる値」に印がある）は、主には選べません。支えには使えます。主には、画の色を変える法則を選びます。画を何も変えない答えは退けられます。
+1. 主の配色の法則（main_law）を一つ決めます。画を見た人が最初に感じ取る、色の骨組みになる法則です。支える法則の数は決めません。この画ですでに成り立っている法則（本文の「この作品で当てられる法則と選べる値」に印がある）は、主には選べません。支えには使えます。主には、画の色を変える法則を選びます。画を何も変えない答えは退けられます（B18 を主にし、今の色が面積に合っている時だけは、そのままで通ります）。
 2. C9・D1・D2・D5・B19・B20 は、当てる層を法則の値（layer・layers）で選びます。
 3. 記述が色の言葉で言った層と地は、道具が決めました（「記述の色」に書いたもの）。その色は、どの法則でも替えません（替える答えは退けられます）。
 4. 層の要約に fixed がある層は、前の段が色を決めた層です。色を替えてかまいませんが、空気遠近 B15 の遠い層は、地との描いた明るさの差を 0.2 以上で、遠くない層のうち地との差がいちばん大きい層より小さく保ちます（遠い物ほど地に溶けます）。文様 C2 の層は、地から見えるように保ちます。情景の語の層（arranged が plugin）は、色を替えられません。
@@ -2133,7 +2131,7 @@ const SYSTEM_JA: &str = "あなたは、作品の配色を決める係です。
 6. 地（背景）は画面の大部分を占め、画の色の印象をほとんど決めます（「画面」に割合を書きました）。記述が地の色を言っていない時は、地の色も選べます（ground）。地を替えると、道具が全ての層を新しい地の上で見て確かめます。
 7. 色の表の looks（見え方）と wheel・place（色相環の位置）は、その名が実際に描く絵具のものです。名と違う色に見える絵具があります（暗い黄がオリーブに見える、など）。補色・類似色・色相の対比・色の和音・寒暖は、名でなく、この位置で決まります。二つの名が同じ絵具の時は、一つの色と数えます。
 8. 描いた痕は、表の色より地に近く見えます。細い線ほど、明るさの差も鮮やかさも消えます。層の要約の contrast と chroma は、その層を今の色で描いた時の、地との明るさの差と鮮やかさです。unseen は、その層をその色で描くと地から見えない（描いた明るさの差が 0.15 未満の）色です。答えが名指した層の色が見えない時は、退けられます。名指さない層が見えない時は、道具が、主の法則の色の考えに合う、見える色に替えます。
-9. 道具は、濃さ（B13・B14）→ 色（colors か C8 → B11・B16・C9・C7・B18）→ D1〜D7 → 見え方 → 検査 の順に当てます。明るさの決まり（B19・D7）は、描いた明るさで確かめます。決まりに合わない答えは、理由を添えて返されます。
+9. 道具は、濃さ（B13・B14）→ 色（colors か C8 → B11・B16・C9・C7）→ D1〜D7 → 見え方 → 検査 の順に当てます。明るさの決まり（B19・D7）は、描いた明るさで確かめます。決まりに合わない答えは、理由を添えて返されます。
 10. reason には、記述の言葉を「」で引いて、主の配色の法則を選んだ理由を1〜2行で書きます。
 答えは決まった形の JSON で返します。laws には、使う法則の番号を鍵にして、法則ごとの値を書きます。";
 
@@ -2142,7 +2140,7 @@ The work is a Score made from the description (the author's words). The previous
 From the list of color laws (18), choose the laws this work uses and, for each law, its values from the choices. The tool computes lightness, area and handling and checks the rules.
 
 Rules:
-1. Choose one main color law (main_law): the color framework a viewer feels first. The number of laws that support it is not fixed. A law that already holds in this picture (marked in “The laws this work can take and their values” in the message) cannot be the main law; it can support. As the main law, choose a law that changes the picture's colors. An answer that changes nothing in the picture is refused.
+1. Choose one main color law (main_law): the color framework a viewer feels first. The number of laws that support it is not fixed. A law that already holds in this picture (marked in “The laws this work can take and their values” in the message) cannot be the main law; it can support. As the main law, choose a law that changes the picture's colors. An answer that changes nothing in the picture is refused (except with B18 as the main law, when the present colors already fit the areas).
 2. C9, D1, D2, D5, B19 and B20 choose the layers they work on by their values (layer, layers).
 3. The tool has decided the layers and the ground whose colors the description states in color words (listed under “Stated colors”). No law changes those colors; an answer that does is refused.
 4. A layer with fixed in its summary got its color from the previous stage. It may be recolored, but a distant layer of aerial perspective B15 keeps a drawn lightness difference from the ground of 0.2 or more and less than that of the layer, among the ones not distant, farthest from the ground (distant things melt into the ground), and a pattern layer of C2 stays seen against the ground. A scene word layer (arranged plugin) cannot change its color.
@@ -2150,7 +2148,7 @@ Rules:
 6. The ground (the background) covers most of the canvas and decides most of the picture's impression of color (its share is under “Canvas”). When the description does not state the ground's color, the ground's color may be chosen too (ground). On a new ground, the tool looks at every layer on it again and checks them.
 7. In the color table, looks (how it looks) and wheel and place (its place on the color wheel) describe the paint the name actually draws. Some paints look like another color than their name (a dark yellow looks olive, for one). Complements, analogous colors, hue contrast, chords and warm and cool go by these places, not by the names. Two names that draw one paint count as one color.
 8. A drawn mark looks closer to the ground than the table says; the thinner the line, the more of its lightness difference and vividness it loses. In a layer's summary, contrast and chroma are the drawn lightness difference from the ground and the drawn vividness of the layer in its current color; unseen lists the colors in which the layer, drawn, would not be seen against the ground (a drawn lightness difference under 0.15). An answer that names a layer in a color that is not seen is refused. A layer the answer does not name that is not seen is recolored by the tool, to a seen color that keeps to the main law's idea of color.
-9. The tool applies handling (B13, B14), then color (colors or C8, then B11, B16, C9, C7, B18), then D1 to D7, then what is seen, then the checks. The lightness laws (B19, D7) are checked by the drawn lightness. An answer that breaks the rules comes back with the reason.
+9. The tool applies handling (B13, B14), then color (colors or C8, then B11, B16, C9, C7), then D1 to D7, then what is seen, then the checks. The lightness laws (B19, D7) are checked by the drawn lightness. An answer that breaks the rules comes back with the reason.
 10. In reason, quote the description's words in “ ” and say in one or two lines why you chose the main color law.
 Return the answer as JSON of the given shape. In laws, key each law you use by its number and write its values.";
 
@@ -4124,8 +4122,12 @@ impl<'a> Painting<'a> {
         self.check_aerial()?;
         self.check_d2()?;
         self.check_limits()?;
-        // A new ground changes the picture by itself.
-        if !self.trial && self.out.score == self.context.score && self.context.ground_from.is_none()
+        // A new ground changes the picture by itself, and colors that already
+        // fit the areas are B18's answer as they are.
+        if !self.trial
+            && self.out.score == self.context.score
+            && self.context.ground_from.is_none()
+            && self.answer.main_law != "B18"
         {
             return Err(refusal(
                 "no_change",
@@ -4607,56 +4609,61 @@ impl<'a> Painting<'a> {
         Ok(())
     }
 
-    fn b18(&mut self) -> Result<(), Refusal> {
-        let mut chromatic: Vec<(usize, Color)> = Vec::new();
-        let layers: Vec<usize> = self.context.layers().collect();
-        for layer in layers {
-            let colors = self.colors_of(layer);
+    /// B18: the colors fit the areas as they are. The tool resizes nothing
+    /// (2026-12-26; before, it scaled each colored layer toward the inverse of
+    /// its color's light value) and checks that the layers of the color of the
+    /// highest light value are on average no larger than those of the lowest.
+    fn b18(&self) -> Result<(), Refusal> {
+        let mut colored = 0;
+        // By light value: a color of that value, the layers' areas, and whether
+        // the answer may recolor one of them.
+        let mut areas: Vec<(f64, Color, Vec<f64>, bool)> = Vec::new();
+        for layer in self.context.layers() {
             let shape = self.context.summary(layer).map(|summary| summary.shape);
-            if let [color] = colors.as_slice()
-                && light_value(*color).is_some()
-                && shape
-                    .is_some_and(|shape| laws::SIZED.iter().any(|sized| sized.as_str() == shape))
-                && self.context.movable(layer)
-            {
-                chromatic.push((layer, *color));
+            if !shape.is_some_and(|shape| laws::SIZED.iter().any(|sized| sized.as_str() == shape)) {
+                continue;
+            }
+            let colors = self.colors_of(layer);
+            let [color] = colors.as_slice() else { continue };
+            let Some(value) = light_value(*color) else {
+                continue;
+            };
+            colored += 1;
+            let area = self.area(layer);
+            #[allow(clippy::float_cmp)]
+            match areas.iter_mut().find(|(found, ..)| *found == value) {
+                Some((.., found, open)) => {
+                    found.push(area);
+                    *open |= !self.protected(layer);
+                }
+                None => areas.push((value, *color, vec![area], !self.protected(layer))),
             }
         }
-        if chromatic.len() < 2 {
+        if colored < 2 {
             return Err(refusal(
                 "b18_two",
                 "B18 は、色の付いた閉じた形か弧の層が2つ以上ある時に使う".to_owned(),
                 "B18 takes two or more colored layers of closed shapes or arcs".to_owned(),
             ));
         }
-        let mut reference = chromatic[0];
-        for entry in &chromatic[1..] {
-            if self.area(entry.0) > self.area(reference.0) {
-                reference = *entry;
-            }
-        }
-        let base = self.area(reference.0) * light_value(reference.1).unwrap_or(1.0);
-        for (layer, color) in chromatic {
-            if layer == reference.0 {
-                continue;
-            }
-            let want = base / light_value(color).unwrap_or(1.0);
-            let area = self.area(layer);
-            let mut factor = if area > 0.0 {
-                (want / area).sqrt()
-            } else {
-                1.0
-            };
-            if !(1.0 / PHI_SQUARED..=PHI_SQUARED).contains(&factor) {
-                self.note("b18_clamped", Some(layer), None);
-                factor = factor.clamp(1.0 / PHI_SQUARED, PHI_SQUARED);
-            }
-            for position in self.positions(layer) {
-                laws::scale_geometry(&mut self.out.score.instructions[position], factor);
-            }
-            #[allow(clippy::float_cmp)]
-            if factor != 1.0 {
-                self.out.resized.insert(layer);
+        areas.sort_by(|a, b| a.0.total_cmp(&b.0));
+        #[allow(clippy::cast_precision_loss)]
+        let mean = |found: &[f64]| found.iter().sum::<f64>() / found.len() as f64;
+        if let [(_, dark, low, dark_open), .., (_, light, high, light_open)] = areas.as_slice() {
+            let (low, high) = (mean(low), mean(high));
+            // Equal areas fit (the slack is the rounding of printed sizes), and
+            // colors the answer cannot change are not its fault.
+            if high > low * 1.001 && (*dark_open || *light_open) {
+                let (light, dark) = (light.as_str(), dark.as_str());
+                return Err(refusal(
+                    "b18_areas",
+                    format!(
+                        "B18: 光の値の高い {light} の層の面積（平均 {high:.4}）が、低い {dark} の層（平均 {low:.4}）より大きい。明るい色を小さい層に、暗い色を大きい層に当てる"
+                    ),
+                    format!(
+                        "B18: the layers in {light}, of a higher light value, are larger (on average {high:.4}) than those in {dark}, of a lower one ({low:.4}); put the lighter colors on the smaller layers and the darker ones on the larger"
+                    ),
+                ));
             }
         }
         Ok(())

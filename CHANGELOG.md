@@ -8,6 +8,9 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Works painted **In words** and **With a plan** come out better. This applies to new works; saved ones do not change.
+  - The color law "contrast of extension" no longer resizes shapes. It chooses colors that fit their sizes: lighter colors on smaller shapes, darker ones on larger.
+
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.

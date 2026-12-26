@@ -318,6 +318,10 @@ object InkuStringsJa : InkuStrings {
         "edition_unknown" -> "この歳時記の版には対応していません。"
         "invalid_numeric_position" -> "横と縦は符号を付けず、0〜1の値で書いてください。小数点以下は6桁までです。分数は分子を0〜1,000,000、分母を1〜1,000,000にしてください。"
         "unsupported_numeric_position" -> "この位置の数は桁数が多すぎて扱えません。桁数を減らしてください。"
+        "missing_entity_head" -> "この箇所には形（円・線など）や背景の色を表す語が無いため、描かずに外しました。面・道具・揺らぎの語だけでは描けません。"
+        "missing_action_entity" -> "この箇所の動作（置く・並べる・背景を埋めるなど）が結ぶ形や色が無いため、描かずに外しました。"
+        "missing_position_entity" -> "この箇所の位置が結ぶ形が無いため、描かずに外しました。"
+        "missing_layout_direction_entity" -> "この箇所の向き（並べる向きなど）が結ぶ形が無いため、描かずに外しました。"
         else -> reason
     }
     override fun pipelinePluginDiagnostic(reason: String, name: String, suggestion: String?) = when (reason) {

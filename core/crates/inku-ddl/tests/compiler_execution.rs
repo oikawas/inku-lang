@@ -133,19 +133,21 @@ fn a_sentence_without_a_shape_is_named_and_left_out_while_the_rest_draws() {
     let source = format!("{drawn}{headless}");
     let result = compile(&source);
     let compilation = result.compilation();
-    let named = compilation
-        .blocking_diagnostics
-        .iter()
-        .map(|diagnostic| {
-            let span = diagnostic.span.expect("the sentence is named");
-            assert!(span.start_byte >= drawn.len(), "{diagnostic:?}");
-            diagnostic.kind.as_str()
-        })
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(
-        named,
-        ["missing_action_entity", "missing_entity_head"].into()
-    );
+    let named = |compilation: &inku_ddl::TypedDdlCompilation| {
+        compilation
+            .blocking_diagnostics
+            .iter()
+            .map(|diagnostic| {
+                let span = diagnostic.span.expect("the sentence is named");
+                let source = compilation.document.source();
+                let line = source[..span.start_byte].matches('。').count();
+                (diagnostic.kind.clone(), line)
+            })
+            .collect::<Vec<_>>()
+    };
+    // Once, by its missing head, though its action has no shape either.
+    let once = |line| vec![("missing_entity_head".to_owned(), line)];
+    assert_eq!(named(compilation), once(1));
     assert_eq!(
         result.outcome(),
         ScoreLoweringOutcome::CompleteWithOmissions,
@@ -156,6 +158,30 @@ fn a_sentence_without_a_shape_is_named_and_left_out_while_the_rest_draws() {
     assert_eq!(score.instructions.len(), 1);
     assert_eq!(score.instructions[0].primitive, Primitive::Circle);
     assert_eq!(score.instructions[0].color, Color::Yellow);
+
+    // A word the compiler cannot read, or a conflict, in another sentence
+    // hid it until DDL engine 89; the Score is the one without the sentence.
+    for other in [
+        "画面の横0.5、縦0.3の位置に、直径0.1の茶の円を1個置く。",
+        "画面の横0.5、縦0.3の位置に、直径0.1の赤い青い円を1個置く。",
+    ] {
+        let result = compile(&format!("{other}{headless}{drawn}"));
+        let without = compile(&format!("{other}{drawn}"));
+        assert!(!without.upstream_diagnostics().is_empty(), "{other}");
+        assert!(named(without.compilation()).is_empty(), "{other}");
+        assert_eq!(named(result.compilation()), once(1), "{other}");
+        assert_eq!(
+            result.score().unwrap().instructions,
+            without.score().unwrap().instructions,
+            "{other}"
+        );
+    }
+    // A word the compiler cannot read in the sentence itself is its notice.
+    let held = compile(&format!("{drawn}{}", headless.replace("黒", "茶")));
+    assert_eq!(
+        named(held.compilation()),
+        [("upstream_unknown".to_owned(), 1)]
+    );
 
     // Alone, the sentence leaves nothing to draw, and is still named.
     let alone = compile(headless);

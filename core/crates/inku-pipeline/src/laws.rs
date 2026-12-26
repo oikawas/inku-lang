@@ -335,6 +335,17 @@ pub(crate) fn anchor_region(instruction: &Instruction) -> Option<[f64; 4]> {
     }
 }
 
+/// The region of the anchor, a numeric point as a region of no width.
+pub(crate) fn placed_region(instruction: &Instruction) -> Option<[f64; 4]> {
+    match resolved(instruction).map(|resolved| &resolved.anchor) {
+        Some(
+            ResolvedPlacementAnchor::Numeric { point }
+            | ResolvedPlacementAnchor::GeneratedNumeric { point },
+        ) => Some([point.x, point.y, point.x, point.y]),
+        _ => anchor_region(instruction),
+    }
+}
+
 fn region_or_center(instruction: &Instruction) -> [f64; 4] {
     anchor_region(instruction).unwrap_or([0.5; 4])
 }
@@ -995,7 +1006,7 @@ fn pattern_plan(region: [f64; 4], unit: f64, pattern: &str, units: Units) -> (Ve
         "kikko" => HALF_SQRT_3,
         _ => 1.0,
     };
-    let mut columns = ((w * units.x / unit).round_ties_even() as i64).max(1);
+    let columns = ((w * units.x / unit).round_ties_even() as i64).max(1);
     let rows = ((h * units.y / (unit * row_factor)).round_ties_even() as i64).max(1);
     let (xs, ys, physical) = units.lattice();
     let (xs, ys, physical) = (xs as i64, ys as i64, physical as i64);
@@ -1041,9 +1052,23 @@ fn pattern_plan(region: [f64; 4], unit: f64, pattern: &str, units: Units) -> (Ve
     let t = square_side(side, physical);
     let (sx, sy) = (t * xs, t * ys);
     let side = micro(t * physical);
-    if matches!(pattern, "ichimatsu" | "uroko") && columns % 2 == 0 && columns > 1 {
-        // A color cycle in reading order alternates both ways only over an odd row length.
-        columns -= 1;
+    if matches!(pattern, "ichimatsu" | "uroko") && columns % 2 == 0 {
+        // A color cycle in reading order alternates both ways only over an odd
+        // row length: an even one is laid a row at a time.
+        let (width, height) = (columns * sx, rows * sy);
+        let (left, top) = (centered(middle_x, width), centered(middle_y, height));
+        let parts = (0..rows)
+            .map(|row| {
+                let region = [
+                    micro(left),
+                    micro(top + row * sy),
+                    micro(left + width),
+                    micro(top + (row + 1) * sy),
+                ];
+                Part::Grid(region, columns as u64, 1)
+            })
+            .collect();
+        return (parts, side);
     }
     if pattern != "seigaiha" {
         let (width, height) = (columns * sx, rows * sy);
@@ -3530,6 +3555,8 @@ struct Compiler<'a> {
     fixed: &'a BTreeSet<usize>,
     /// The layers a card rebuilt.
     rebuilt: BTreeSet<usize>,
+    /// The layers C2 tiled in two colors.
+    boards: BTreeSet<usize>,
 }
 
 /// What the laws left: the Score, the notes, the pairs, the opened layers and
@@ -4407,11 +4434,17 @@ impl Compiler<'_> {
         found
     }
 
-    /// A layer whose colors changed must differ from the ground in lightness.
+    /// Whether a color is too near the ground in lightness to be seen.
+    fn near_ground(&self, color: Color) -> bool {
+        match (self.lightness(self.score.background), self.lightness(color)) {
+            (Some(ground), Some(lightness)) => (lightness - ground).abs() < VISIBLE,
+            _ => false,
+        }
+    }
+
+    /// A layer whose colors changed must differ from the ground in lightness;
+    /// a board C2 laid is seen when one of its two colors is.
     fn check_colors(&self) -> Result<(), Refusal> {
-        let Some(ground) = self.lightness(self.score.background) else {
-            return Ok(());
-        };
         let origin = layers(&self.context.score);
         let now = layers(&self.score);
         for summary in &self.context.summaries {
@@ -4429,14 +4462,20 @@ impl Compiler<'_> {
             if after == before && self.score.background == self.context.score.background {
                 continue;
             }
-            for name in after {
-                let Some(color) = Color::ALL.iter().find(|color| color.as_str() == name) else {
-                    continue;
-                };
-                if self
-                    .lightness(*color)
-                    .is_some_and(|lightness| (lightness - ground).abs() < VISIBLE)
-                {
+            let colors: Vec<(&str, Color)> = after
+                .into_iter()
+                .filter_map(|name| {
+                    let color = Color::ALL.iter().find(|color| color.as_str() == name)?;
+                    Some((name, *color))
+                })
+                .collect();
+            if self.boards.contains(&layer)
+                && colors.iter().any(|(_, color)| !self.near_ground(*color))
+            {
+                continue;
+            }
+            for (name, color) in colors {
+                if self.near_ground(color) {
                     let ground_name = self.score.background.as_str();
                     return Err(refusal(
                         "invisible_color",
@@ -4678,30 +4717,30 @@ impl Compiler<'_> {
             ));
         };
         let ground = self.score.background;
-        if let Some(ground_lightness) = self.lightness(ground) {
-            for color in &colors {
-                if self
-                    .lightness(*color)
-                    .is_some_and(|lightness| (lightness - ground_lightness).abs() < VISIBLE)
-                {
-                    return Err(refusal(
-                        "invisible_color",
-                        format!(
-                            "文様の色 {} は地 {} と明るさが 0.15 未満しか違わず見えない",
-                            color.as_str(),
-                            ground.as_str()
-                        ),
-                        format!(
-                            "the pattern's color {} differs from the ground {} by less than 0.15 in lightness and is not seen",
-                            color.as_str(),
-                            ground.as_str()
-                        ),
-                    ));
-                }
-            }
-        }
         let second = colors.get(1).copied().unwrap_or(ground);
         let pattern = value["pattern"].as_str().unwrap_or("seigaiha");
+        // A board is read when one of its two colors is seen; the patterns of
+        // lines draw the first color only.
+        let board = matches!(pattern, "ichimatsu" | "uroko");
+        if self.near_ground(first) && (!board || self.near_ground(second)) {
+            let (first, ground) = (first.as_str(), ground.as_str());
+            let (ja, en) = if board {
+                let second = second.as_str();
+                (
+                    format!("{first}・{second}"),
+                    format!("{first} and {second}"),
+                )
+            } else {
+                (first.to_owned(), first.to_owned())
+            };
+            return Err(refusal(
+                "invisible_color",
+                format!("文様の色 {ja} は地 {ground} と明るさが 0.15 未満しか違わず見えない"),
+                format!(
+                    "a pattern in {en} differs from the ground {ground} by less than 0.15 in lightness and is not seen"
+                ),
+            ));
+        }
         let rings: u64 = if pattern == "seigaiha" { 3 } else { 1 };
         let budget =
             self.context.limits.max_marks as i64 - total_marks(&self.score.instructions) as i64;
@@ -4721,10 +4760,14 @@ impl Compiler<'_> {
         if unit != first_unit {
             self.note("pattern_unit_widened", Some(layer), Some(unit));
         }
-        let cycle = (matches!(pattern, "ichimatsu" | "uroko") && second != first)
-            .then_some([first, second]);
+        let cycle = (board && second != first).then_some([first, second]);
+        if cycle.is_some() {
+            self.boards.insert(layer);
+        }
         let mut built = Vec::new();
-        for part in parts {
+        for (row, part) in parts.into_iter().enumerate() {
+            // The rows of a board of an even length begin with each color in turn.
+            let cycle = cycle.map(|[a, b]| if row % 2 == 1 { [b, a] } else { [a, b] });
             let shapes: Vec<Instruction> = match pattern {
                 "seigaiha" => {
                     let half = (side * 1e6 / 2.0).round_ties_even();
@@ -6132,6 +6175,7 @@ fn apply(
         opened: BTreeSet::new(),
         fixed: &answer.fixed,
         rebuilt: BTreeSet::new(),
+        boards: BTreeSet::new(),
     };
     let applied = compiler.run()?;
     let mut hands = BTreeMap::new();

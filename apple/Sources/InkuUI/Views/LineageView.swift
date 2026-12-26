@@ -730,7 +730,7 @@ private struct LineageNodeCard: View, Equatable {
             if isFocusNode { identityBadge("表示中", active: true) }
             if let work = item.work { LineageNodeLockMark(model: model, work: work) }
             if LineageWorkScope.sameText(item, focus: focusItem) { identityBadge("同じ記述") }
-            if LineageWorkScope.sameEdition(item, focus: focusItem) { identityBadge("同じ版") }
+            if LineageWorkScope.sameEdition(item, focus: focusItem) { identityBadge("同じ Score と seed") }
         }
     }
 

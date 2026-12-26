@@ -2069,7 +2069,7 @@ export const en: LangPack = {
 	provenanceHintSvgSize: 'How heavy the SVG is — a rough measure of the performance.',
 	provenanceHintSvgObjects: 'How many shapes the SVG holds. Containers and notes (svg, defs, title, desc, metadata) are not shapes.',
 	provenanceHintSvgPoints: 'How many points those shapes are drawn from. The same size of file can be far finer lines.',
-	provenanceHintRenderHash: 'The identity of this impression. The same hash is the same picture.',
+	provenanceHintRenderHash: 'The identity of this impression. Works with the same Score, performance seed, engine and color catalog share it. Color assignments are not part of it, so pictures that differ only in their colors have the same hash.',
 	provenanceHintDescriptionHash: 'A fingerprint of the description. It ties together works that came from the same words.',
 	provenanceHintRenderEngine: 'The version of the engine that performed the score.',
 	provenanceHintDdlSpec: 'The version of the DDL specification this work followed.',

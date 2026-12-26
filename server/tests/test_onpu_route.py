@@ -281,14 +281,14 @@ def test_vertical_saved_work_uses_even_rounding(people):
     response = _onpu(headers, item)
     assert response.status_code == 200, response.text
     answer = response.json()
-    assert answer["engine_version"] == 12
+    assert answer["engine_version"] == 13
     assert answer["seed"] == "14315741823210067899"
-    # Validate v12 provenance, then compare the frozen v11 content. The mapping
+    # Validate v13 provenance, then compare the frozen v11 content. The mapping
     # gained technical pen; material identity also includes the render version.
     provenance = answer["provenance"]
-    assert provenance["render_engine_version"] == "112"
+    assert provenance["render_engine_version"] == "113"
     assert provenance["mapping_asset_sha256"] == "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4"
-    assert provenance["material_digest"] == "cd8f69fb409096d41685f3cce4e28c52f70b6c839f3c0571e2f9b750c2e8ecb5"
+    assert provenance["material_digest"] == "cbf82249ada9c7ca2dc9b84e53dc258f4c6c2d43eee070326c661bcf58fa93ae"
     old_provenance = {**provenance, "render_engine_version": "111",
                       "mapping_asset_sha256": "9f47b2109a76864db83f7d72e3c6b6c720f7dd9b3fd3a7c5e44d2eef9a904f3e",
                       "material_digest": "786d4b3e563c7eb47605881bddc2de0217fab16c16bf632c6283868297528d8e"}

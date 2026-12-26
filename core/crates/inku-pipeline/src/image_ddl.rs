@@ -1459,7 +1459,7 @@ pub(crate) mod tests {
     #[test]
     fn an_upstream_unknown_line_is_given_its_unread_words() {
         let ja = ResolvedInstructionLanguage::Ja;
-        let line = "画面の横0.1から横0.1、縦0.3から縦0.633333まで、黒の細いペンの実線を1本引く。";
+        let line = "画面の横0.1から横0.1、縦0.3から縦0.633333まで、黒の細いペンを1本引く。";
         let source = image_ddl_source(
             &format!("画面の横0.3、縦0.7の位置に、直径0.1の黄の塗りの円を1個置く。\n{line}"),
             w003(),

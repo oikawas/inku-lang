@@ -335,6 +335,8 @@ struct Bootstrap: @unchecked Sendable {
             "render_seed": .string(actualSeed), "composition_read": .bool(saved?["composition"]["read"].bool ?? true),
             "route": .string(route), "reads_images": .bool(readsImages), "limits": .object(limits),
             "definitions": plugins["definitions"], "macro_summaries": plugins["macro_summaries"]])
+        // The core reads which paint the work's words fix; an image has only a note.
+        if inputMode != "image", !description.isEmpty { input["description"] = .string(description) }
         if let compositionSeed { input["composition_seed"] = .string(compositionSeed) }
         // The process words (P9, 2026-12-06): the core adds them to the writer's configuration for read and draw only.
         // Off sends nothing, so an off configuration is the one before the key existed.

@@ -213,7 +213,10 @@ fn the_composed_plans_print_the_composed_sources() {
 /// The laws are applied and printed as the prototype applied and printed them:
 /// byte for byte, works, made cases and wide cases, each on its run's canvas.
 /// The works measured with one law are applied as the prototype applied them,
-/// without the request's count rule.
+/// without the request's count rule. Two boards are the product's own since
+/// 2026-12-26: `ja-12-ichimatsu` and `ja-12-ichimatsu-wide` have an even number
+/// of columns, which the prototype cut to an odd one and the product lays a row
+/// a sentence.
 #[test]
 fn the_laws_print_as_the_prototype_printed_them() {
     let fixture = fixture();
@@ -692,7 +695,7 @@ fn the_tool_refuses_cards_it_cannot_lay() {
         choose(&response, &context, &case.composed).expect_err(&format!("{response} is refused"))
     };
     let ichimatsu = json!({"layer": 0, "pattern": "ichimatsu", "area": "whole", "unit": "1/8",
-                           "colors": ["white", "blue"]});
+                           "colors": ["black", "blue"]});
     let still = |layer: u64| json!({"targets": [{"layer": layer, "hand": "still"}]});
     let spiral = |layer: u64, repeats: u64| json!({"layer": layer, "repeats": repeats, "sequence": ["rotate"], "path": "golden_spiral"});
     for (id, response, code, ja) in [
@@ -705,7 +708,7 @@ fn the_tool_refuses_cards_it_cannot_lay() {
                 json!([]),
             ),
             "invisible_color",
-            "文様の色 blue は地 black と明るさが 0.15 未満しか違わず見えない".to_owned(),
+            "文様の色 black・blue は地 black と明るさが 0.15 未満しか違わず見えない".to_owned(),
         ),
         (
             "ja-12",

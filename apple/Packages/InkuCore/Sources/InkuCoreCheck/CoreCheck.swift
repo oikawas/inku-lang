@@ -33,7 +33,7 @@ enum CoreCheck {
     }
 
     static func checkOnpu(crates: URL) throws {
-        try require(InkuCore.onpuEngineVersion == "12", "unexpected Onpu engine version")
+        try require(InkuCore.onpuEngineVersion == "13", "unexpected Onpu engine version")
         let works = crates.appendingPathComponent("inku-onpu-compose/tests/fixtures/works")
         let onpu = crates.appendingPathComponent("inku-onpu/tests/fixtures/onpu")
         let goldens = try JSONDecoder().decode([OnpuGolden].self, from: Data(contentsOf: onpu.appendingPathComponent("pcm_sha256.json")))
@@ -225,7 +225,7 @@ enum CoreCheck {
         let reference = crates.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("apple/Sources/InkuUI/Resources/ui-reference.json")
         let layers = try object(Data(contentsOf: reference))["versions"] as? [String: String]
-        try require(layers?["ddlSpec"] == "41" && layers?["ddlEngine"] == "88" && layers?["renderEngine"] == "112",
+        try require(layers?["ddlSpec"] == "42" && layers?["ddlEngine"] == "89" && layers?["renderEngine"] == "113",
                     "unexpected Apple DDL, DDL engine or render reference")
         try require(InkuCore.scoreVersion == "0.27.0", "unexpected Score version")
         try checkOnpu(crates: crates)

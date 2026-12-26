@@ -76,6 +76,9 @@ pub enum MeasureState {
     Clamped,
     /// Fitting would put a mark off the canvas: left as it was.
     OffCanvas,
+    /// Fitting would take apart sentences that met, or lay a sentence over one
+    /// it did not touch: left as it was.
+    Held,
     /// Nothing to measure (no numeric place, too few parts, a grid of
     /// sentences).
     Unmeasurable,
@@ -866,6 +869,28 @@ enum Fit {
     Refused,
 }
 
+/// Two boxes this near (in short-edge units) meet.
+const MEETING: f64 = 0.01;
+/// Two boxes that met and stand farther than this came apart.
+const APART: f64 = 0.015;
+/// A box over this share of the canvas is a ground the others stand on, not
+/// one they meet.
+const GROUND_SHARE: f64 = 0.25;
+
+/// The gap of two boxes in short-edge units (negative where they overlap).
+fn gap(a: [f64; 4], b: [f64; 4], units: [f64; 2]) -> f64 {
+    let x = (a[0].max(b[0]) - a[2].min(b[2])) * units[0];
+    let y = (a[1].max(b[1]) - a[3].min(b[3])) * units[1];
+    x.max(y)
+}
+
+/// Whether two boxes that met came apart, or two that did not overlap came to:
+/// each box as it stood (`was`) and as it stands (`now`).
+fn contact_broken(was: [[f64; 4]; 2], now: [[f64; 4]; 2], units: [f64; 2]) -> bool {
+    let (was, now) = (gap(was[0], was[1], units), gap(now[0], now[1], units));
+    (was <= MEETING && now > APART) || (was >= -MEETING && now < -MEETING)
+}
+
 /// A thing sized by a base thing: (thing, base) and (law, ratio).
 type Sizing = ((u64, u64), (&'static str, f64));
 
@@ -875,6 +900,14 @@ struct Measurer<'a> {
     fit: bool,
     explicit: bool,
     records: Vec<LawMeasure>,
+}
+
+/// The document as one law found it, and the first of the law's records.
+struct LawStart {
+    lines: Vec<String>,
+    parsed: Vec<Option<Numbers>>,
+    writers: BTreeMap<usize, (String, u64)>,
+    record: usize,
 }
 
 impl Measurer<'_> {
@@ -962,6 +995,80 @@ impl Measurer<'_> {
         }
     }
 
+    fn law_start(&self) -> LawStart {
+        LawStart {
+            lines: self.doc.lines.clone(),
+            parsed: self.doc.parsed.clone(),
+            writers: self.doc.writers.clone(),
+            record: self.records.len(),
+        }
+    }
+
+    /// Once every thing of a law is fitted, put back the ones that came apart
+    /// from what they met or came to lie over what they did not (things the
+    /// law moved together keep their contact). Where a broken contact is
+    /// between two things the law moved, the later goes back first.
+    fn hold_broken(&mut self, law: &str, start: &LawStart) {
+        let mut moved: Vec<u64> = Vec::new();
+        for record in &self.records[start.record..] {
+            if matches!(record.state, MeasureState::Fitted | MeasureState::Clamped)
+                && !moved.contains(&record.thing)
+            {
+                moved.push(record.thing);
+            }
+        }
+        while let Some(at) = self.broken_by(law, start, &moved) {
+            let thing = moved.remove(at);
+            for i in self.doc.sentences_of(thing) {
+                self.doc.lines[i].clone_from(&start.lines[i]);
+                self.doc.parsed[i].clone_from(&start.parsed[i]);
+                match start.writers.get(&i) {
+                    Some(writer) => self.doc.writers.insert(i, writer.clone()),
+                    None => self.doc.writers.remove(&i),
+                };
+            }
+            for record in &mut self.records[start.record..] {
+                if record.thing == thing
+                    && matches!(record.state, MeasureState::Fitted | MeasureState::Clamped)
+                {
+                    record.state = MeasureState::Held;
+                    record.detail.clear();
+                }
+            }
+        }
+    }
+
+    /// The last of the moved things (its place in `moved`) with a contact
+    /// broken since the law's start.
+    fn broken_by(&self, law: &str, start: &LawStart, moved: &[u64]) -> Option<usize> {
+        let units = self.doc.units;
+        let marks: Vec<(u64, [f64; 4], [f64; 4])> = (0..self.doc.lines.len())
+            .filter_map(|i| {
+                let was = sentence_box(start.parsed[i].as_ref()?, units);
+                let now = sentence_box(self.doc.parsed[i].as_ref()?, units);
+                Some((self.doc.things[i], was, now))
+            })
+            .collect();
+        let ground = |b: [f64; 4]| (b[2] - b[0]) * (b[3] - b[1]) >= GROUND_SHARE;
+        let mut last = None;
+        for (i, a) in marks.iter().enumerate() {
+            for b in &marks[i + 1..] {
+                let place = |thing: u64| moved.iter().position(|item| *item == thing);
+                let Some(later) = place(a.0).max(place(b.0)) else {
+                    continue;
+                };
+                // B8 draws a thing's two parts together, however large.
+                let pair = law == "B8" && a.0 == b.0;
+                if (pair || !(ground(a.1) || ground(b.1)))
+                    && contact_broken([a.1, b.1], [a.2, b.2], units)
+                {
+                    last = last.max(Some(later));
+                }
+            }
+        }
+        last
+    }
+
     fn unmeasurable(&mut self, law: &str, thing: u64, detail: &str) {
         self.record(
             law,
@@ -999,6 +1106,20 @@ fn translate_thing(doc: &mut ThingDocument, thing: u64, dx: f64, dy: f64) -> Fit
     } else {
         Fit::Done
     }
+}
+
+/// Whether a thing's two parts are symmetric about the axis (`k` 0 the
+/// vertical one, 1 the horizontal one) where they stand: as far from it on
+/// either side, or both on it.
+fn mirrored(centers: &[[f64; 2]], k: usize, units: [f64; 2]) -> bool {
+    let [a, b] = centers else {
+        return false;
+    };
+    let pair = (a[k] + b[k] - 1.0).abs() * units[k] < 0.04
+        && (a[1 - k] - b[1 - k]).abs() * units[1 - k] < 0.04;
+    pair || centers
+        .iter()
+        .all(|c| (c[k] - 0.5).abs() * units[k] < OK_PLACE)
 }
 
 fn move_parts(doc: &mut ThingDocument, moves: &[(Vec<usize>, f64, f64)]) -> Fit {
@@ -1043,6 +1164,7 @@ fn measure_mode(
             continue;
         };
         let cuts = proportion(law, value);
+        let start = m.law_start();
         for target in value["targets"].as_array().into_iter().flatten() {
             let thing = target["thing"].as_u64().unwrap_or_default();
             let members = m.doc.members(thing);
@@ -1191,9 +1313,11 @@ fn measure_mode(
                 |doc| translate_thing(doc, thing, delta[0], delta[1]),
             );
         }
+        m.hold_broken(law, &start);
     }
 
     if let Some(value) = laws.get("B5") {
+        let start = m.law_start();
         for target in value["targets"].as_array().into_iter().flatten() {
             let thing = target["thing"].as_u64().unwrap_or_default();
             let parts = m.doc.parts_of(thing);
@@ -1238,9 +1362,11 @@ fn measure_mode(
                 |doc| move_parts(doc, &moves),
             );
         }
+        m.hold_broken("B5", &start);
     }
 
     if let Some(value) = laws.get("B8") {
+        let start = m.law_start();
         for target in value["targets"].as_array().into_iter().flatten() {
             let thing = target["thing"].as_u64().unwrap_or_default();
             let parts = m.doc.parts_of(thing);
@@ -1256,6 +1382,10 @@ fn measure_mode(
                         .filter_map(|part| m.doc.box_of(part).map(center))
                         .collect();
                     let k = usize::from(axis != "vertical");
+                    if mirrored(&cs, k, m.doc.units) {
+                        m.record("B8", thing, Some(0.0), "place", MeasureState::Ok, "");
+                        continue;
+                    }
                     let mut order = [0, 1];
                     order.sort_by(|a, z| cs[*a][k].total_cmp(&cs[*z][k]));
                     let mean = f64::midpoint(cs[0][1 - k], cs[1][1 - k]);
@@ -1298,6 +1428,7 @@ fn measure_mode(
                 |doc| move_parts(doc, &moves),
             );
         }
+        m.hold_broken("B8", &start);
     }
 
     // (thing, base) to (law, ratio): B6's secondary 0.618 and accent 0.382 of
@@ -1337,6 +1468,7 @@ fn measure_mode(
                     let cl = center(tb);
                     let (dx, dy) = (goal[0] - cl[0], goal[1] - cl[1]);
                     let deviation = m.doc.length(dx, dy);
+                    let start = m.law_start();
                     m.settle(
                         "B7",
                         thing,
@@ -1346,6 +1478,7 @@ fn measure_mode(
                         deviation > FAR_MOVE,
                         |doc| translate_thing(doc, thing, dx, dy),
                     );
+                    m.hold_broken("B7", &start);
                     if !ratio_of.iter().any(|(pair, _)| *pair == (thing, against)) {
                         ratio_of.push(((thing, against), ("B7", GOLDEN.0)));
                     }
@@ -1354,7 +1487,15 @@ fn measure_mode(
             _ => m.unmeasurable("B7", thing, "no numeric place"),
         }
     }
+    let mut start = m.law_start();
+    let mut sizing = "B6";
     for ((thing, base), (law, ratio)) in ratio_of {
+        if law != sizing {
+            // B7's size follows B6's, held or not.
+            m.hold_broken(sizing, &start);
+            start = m.law_start();
+            sizing = law;
+        }
         let members = m.doc.members(thing);
         let based = m.doc.members(base);
         let (Some(tb), Some(bb)) = (m.doc.box_of(&members), m.doc.box_of(&based)) else {
@@ -1392,14 +1533,17 @@ fn measure_mode(
             }
         });
     }
+    m.hold_broken(sizing, &start);
 
     for law in ["B9", "B10", "B12"] {
         let Some(value) = laws.get(law) else {
             continue;
         };
+        let start = m.law_start();
         for target in value["targets"].as_array().into_iter().flatten() {
             measure_row(&mut m, law, target);
         }
+        m.hold_broken(law, &start);
     }
 
     if let Some(value) = laws.get("C1") {
@@ -2434,6 +2578,150 @@ mod tests {
         assert!(ys[1].contains("縦0.618034から"), "{ys:?}");
     }
 
+    fn placed(lines: &[(u64, &str)]) -> ThingDocument {
+        ThingDocument::new(&sentences(lines), ResolvedInstructionLanguage::Ja, [1., 1.])
+    }
+
+    fn disc(x: f64, y: f64, d: f64) -> String {
+        format!("「物」（横{x}、縦{y}）に、直径{d}の黒の塗りの円を1個置く。")
+    }
+
+    fn two_things(law: &str, rule: Value) -> CompositionAnswer {
+        serde_json::from_value(json!({
+            "thesis":"x","form":"one_corner","things":[
+                {"thing":1,"what":"気球","role":"focal","kind":"cluster","quote":"気球"},
+                {"thing":2,"what":"籠","role":"secondary","kind":"cluster","quote":"籠"}],
+            "main_law":law,"laws":{(law):rule},"reason":"r"
+        }))
+        .unwrap()
+    }
+
+    /// A fit neither parts what met nor covers what stood apart; it leaves the
+    /// thing as written and says so.
+    #[test]
+    fn a_fit_that_changes_what_meets_is_held() {
+        let up_left = json!({"targets":[{"thing":1,"at":"point_ul"}]});
+        let b1 = two_things("B1", up_left);
+        let balloon = disc(0.45, 0.381966, 0.2);
+        // Another thing's basket hangs from the balloon.
+        let basket = disc(0.57, 0.381966, 0.04);
+        // A small thing stands clear, where the balloon would go.
+        let bird = disc(0.3, 0.381966, 0.04);
+        for (other, moved) in [
+            (basket.as_str(), false),
+            (bird.as_str(), false),
+            // Clear of the balloon before and after.
+            (&disc(0.8, 0.8, 0.04), true),
+            // The ground the balloon stands on does not count.
+            (
+                "「地」（横0.72、縦0.5）に、幅0.52、高さ0.9の黒の塗りの四角を1個置く。",
+                true,
+            ),
+        ] {
+            let lines = [(1, balloon.as_str()), (2, other)];
+            let mut doc = placed(&lines);
+            let records = measure(&mut doc, &b1, true);
+            assert_eq!(records.len(), 1);
+            if moved {
+                assert_eq!(records[0].state, MeasureState::Fitted, "{other}");
+                assert!((doc.numbers(0).values[0] - 0.381966).abs() < 1e-6);
+            } else {
+                assert_eq!(records[0].state, MeasureState::Held, "{other}");
+                assert!((records[0].deviation.unwrap() - 0.068).abs() < 1e-3);
+                assert_eq!(doc.lines, placed(&lines).lines);
+                assert!(doc.writers.is_empty());
+            }
+        }
+        assert_eq!(json!(MeasureState::Held), json!("held"));
+    }
+
+    /// Things a law moves together keep their contact and are both fitted;
+    /// when only one of them can follow, neither moves.
+    #[test]
+    fn things_moved_together_by_one_law_keep_their_contact() {
+        let b1 = two_things(
+            "B1",
+            json!({"targets":[{"thing":1,"at":"line_left"},{"thing":2,"at":"line_left"}]}),
+        );
+        for (basket, state) in [(0.45, MeasureState::Fitted), (0.55, MeasureState::Held)] {
+            let lines = [disc(0.45, 0.4, 0.2), disc(basket, 0.5, 0.04)];
+            let lines = [(1, lines[0].as_str()), (2, lines[1].as_str())];
+            let mut doc = placed(&lines);
+            let records = measure(&mut doc, &b1, true);
+            assert!(records.iter().any(|r| r.state == state), "{records:?}");
+            if state == MeasureState::Fitted {
+                assert!(records.iter().all(|r| r.state == state), "{records:?}");
+                assert!((doc.numbers(0).values[0] - 0.381966).abs() < 1e-6);
+                assert!((doc.numbers(1).values[0] - 0.381966).abs() < 1e-6);
+            }
+        }
+    }
+
+    /// Two frames side by side, each over a quarter of the canvas or near it,
+    /// are not laid over one another by B8.
+    #[test]
+    fn frames_that_only_touch_are_not_laid_over_one_another() {
+        let b8 = two_things("B8", json!({"targets":[{"thing":1,"axis":"vertical"}]}));
+        let frame = |x: f64, w: f64| {
+            format!("「枠」（横{x}、縦0.5）に、幅{w}、高さ0.8の黒の塗りの四角を1個置く。")
+        };
+        let lines = [frame(0.25, 0.4), frame(0.7, 0.5)];
+        let lines = [(1, lines[0].as_str()), (1, lines[1].as_str())];
+        let mut doc = placed(&lines);
+        assert_eq!(measure(&mut doc, &b8, true)[0].state, MeasureState::Held);
+        assert_eq!(doc.lines, placed(&lines).lines);
+    }
+
+    /// A head and a body that touch are not drawn to either side of B8's axis;
+    /// a row of houses that stand apart is still set at even steps.
+    #[test]
+    fn touching_parts_stay_together_and_a_row_apart_is_still_spaced() {
+        let b8 = two_things("B8", json!({"targets":[{"thing":1,"axis":"vertical"}]}));
+        let lines = [(1, disc(0.46, 0.4, 0.1)), (1, disc(0.52, 0.5, 0.14))];
+        let lines: Vec<(u64, &str)> = lines.iter().map(|(t, l)| (*t, l.as_str())).collect();
+        let mut doc = placed(&lines);
+        assert_eq!(doc.parts_of(1).len(), 2);
+        assert_eq!(measure(&mut doc, &b8, true)[0].state, MeasureState::Held);
+        assert_eq!(doc.lines, placed(&lines).lines);
+
+        let b9 = two_things("B9", json!({"targets":[{"thing":1}]}));
+        let row = [0.2, 0.46, 0.8].map(|x| disc(x, 0.5, 0.05));
+        let row: Vec<(u64, &str)> = row.iter().map(|line| (1, line.as_str())).collect();
+        let mut doc = placed(&row);
+        assert_eq!(measure(&mut doc, &b9, true)[0].state, MeasureState::Fitted);
+        assert!((doc.numbers(1).values[0] - 0.5).abs() < 1e-6);
+    }
+
+    /// Two parts symmetric about B8's axis, or both on it, stand as they are;
+    /// two that are neither go to 0.382 and 0.618.
+    #[test]
+    fn a_symmetric_pair_is_not_moved() {
+        for (axis, a, b, state) in [
+            ("vertical", (0.3, 0.5), (0.7, 0.5), MeasureState::Ok),
+            ("horizontal", (0.5, 0.3), (0.5, 0.7), MeasureState::Ok),
+            ("vertical", (0.5, 0.25), (0.51, 0.7), MeasureState::Ok),
+            ("horizontal", (0.25, 0.5), (0.7, 0.51), MeasureState::Ok),
+            ("vertical", (0.3, 0.5), (0.6, 0.5), MeasureState::Fitted),
+            ("vertical", (0.35, 0.45), (0.65, 0.55), MeasureState::Fitted),
+        ] {
+            let b8 = two_things("B8", json!({"targets":[{"thing":1,"axis":axis}]}));
+            let (a, b) = (disc(a.0, a.1, 0.1), disc(b.0, b.1, 0.1));
+            let lines = [(1, a.as_str()), (1, b.as_str())];
+            let mut doc = placed(&lines);
+            assert_eq!(
+                measure(&mut doc, &b8, true)[0].state,
+                state,
+                "{axis} {a} {b}"
+            );
+            if state == MeasureState::Ok {
+                assert_eq!(doc.lines, placed(&lines).lines);
+            } else {
+                assert!((doc.numbers(0).values[0] - GOLDEN.0).abs() < 1e-6);
+                assert!((doc.numbers(1).values[0] - GOLDEN.1).abs() < 1e-6);
+            }
+        }
+    }
+
     #[test]
     fn placement_units_and_idempotence() {
         for units in [[1., 1.], [2., 1.], [1., 2.]] {
@@ -2634,5 +2922,113 @@ mod tests {
         assert_eq!(doc.parsed[0].as_ref().unwrap().count, 1);
 
         check(&a, doc, MeasureState::Unmeasurable);
+    }
+
+    /// The sentences C2 lays for one thing on a ground, or the card's reason.
+    fn tiled(
+        ground: &str,
+        pattern: &str,
+        colors: &[&str],
+        area: &str,
+    ) -> Result<Vec<String>, String> {
+        let config = crate::focused_flow::config();
+        let fixture: Value =
+            serde_json::from_str(include_str!("../tests/data/laws-port-v1.json")).unwrap();
+        let palette: ResolvedPaletteDto =
+            serde_json::from_value(fixture["cases"][0]["compiler"]["host"]["palette"].clone())
+                .unwrap();
+        let answer: CompositionAnswer = serde_json::from_value(json!({
+            "thesis": "x", "form": "grid",
+            "things": [{"thing": 1, "what": "board", "role": "field", "kind": "surface", "quote": "board"}],
+            "main_law": "C2",
+            "laws": {"C2": {"thing": 1, "pattern": pattern, "area": area, "unit": "1/8", "colors": colors}},
+            "reason": "r"
+        }))
+        .unwrap();
+        let written = sentences(&[
+            (0, &format!("Fill the background with {ground}.")),
+            (
+                1,
+                "Place one red flat square side length 0.125 at horizontal 0.5, vertical 0.5.",
+            ),
+        ]);
+        let (built, records) = build_cards_with_locks(
+            &written,
+            "Aspect ratio 1:1.",
+            &answer,
+            &CardGround {
+                palette: &palette,
+                canvas_format_id: config.compiler.host.canvas_format_id(),
+                limits: crate::laws::ScoreLimits::of(&config.compiler),
+            },
+            ResolvedInstructionLanguage::En,
+            &[],
+            Some(&[]),
+            &|source| {
+                let document =
+                    NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new())
+                        .ok()?;
+                crate::core_boundary::compile_committed(document, &[], &config.compiler)
+                    .ok()?
+                    .score
+            },
+        );
+        if records[0].built {
+            Ok(built[1..].iter().map(|item| item.text.clone()).collect())
+        } else {
+            Err(records[0].reason.clone())
+        }
+    }
+
+    #[test]
+    fn a_board_is_drawn_when_one_of_its_two_colors_is_seen() {
+        for (ground, colors) in [
+            ("white", vec!["black", "white"]),
+            ("black", vec!["black", "white"]),
+            ("white", vec!["black"]),
+        ] {
+            for pattern in ["ichimatsu", "uroko"] {
+                let rows = tiled(ground, pattern, &colors, "whole").unwrap();
+                assert!(
+                    rows[0].contains("black") && rows[0].contains("white"),
+                    "{rows:?}"
+                );
+            }
+        }
+        for (ground, colors) in [("white", vec!["white"]), ("black", vec!["black", "blue"])] {
+            assert_eq!(
+                tiled(ground, "ichimatsu", &colors, "whole"),
+                Err("invisible_color".to_owned())
+            );
+        }
+        // A pattern of lines draws its first color only.
+        for pattern in ["seigaiha", "shippo", "kikko"] {
+            assert!(tiled("white", pattern, &["black", "white"], "whole").is_ok());
+            assert_eq!(
+                tiled("white", pattern, &["white", "black"], "whole"),
+                Err("invisible_color".to_owned())
+            );
+        }
+    }
+
+    #[test]
+    fn a_board_of_an_even_length_keeps_its_columns() {
+        let rows = tiled("white", "ichimatsu", &["black", "red"], "whole").unwrap();
+        assert_eq!(rows.len(), 8, "{rows:?}");
+        for (k, row) in rows.iter().enumerate() {
+            let begins = if k % 2 == 0 {
+                ("black", "red")
+            } else {
+                ("red", "black")
+            };
+            assert!(
+                row.find(begins.0).unwrap() < row.find(begins.1).unwrap(),
+                "row {k}: {row}"
+            );
+            assert!(
+                row.contains("Tile 8 flat") && row.contains("horizontal 0 to 1,"),
+                "{row}"
+            );
+        }
     }
 }

@@ -1224,6 +1224,47 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.682 (2026-12-26 / Build 1774)
+
+- Works painted **In words** and **With a plan** come out better. This applies to new works; saved ones do not change.
+  - In words: when fitting a thing to a law of composition would part shapes that touch, or lay shapes over others they stood clear of, the thing stays where it was written. A head and its body, or a balloon and its basket, come apart less often. **Refit to the law** in the instruction editor follows the same rule.
+  - The law of symmetry no longer moves two shapes that are already symmetric, or that both stand on the axis.
+  - The color law "contrast of extension" no longer resizes shapes. It chooses colors that fit their sizes: lighter colors on smaller shapes, darker ones on larger.
+
+- The hand's sway on things placed in a horizontal or vertical line is corrected (render engine 113, Onpu engine 13). Painting the same work again may give a different picture. Saved pictures stay as they are.
+  - Shapes at least four times as long as they are wide, such as keys, rungs and pillars, keep their length and stand straight.
+  - Parts laid at the same place, such as a body and its belly or a frame and its picture, sway as one thing instead of parting or tilting against each other. A shape laid under a row a little off in another color (layered *kasane* colors) sways with it too.
+  - Of 652 saved works and recorded drawings, 71 change their picture, and 68 of those also change their Onpu.
+
+- Works that repeat an object definition could write one id twice, so a part could take another part's texture or fill. Every export now writes each id once.
+
+- Instructions can say more, and every sentence that cannot be drawn is named (DDL 42, DDL engine 89).
+  - Each sentence without a word for a shape is named once, whatever is wrong in the other sentences. It used to be left out without a word until every other problem was mended. The Android app now says this in a sentence instead of a code.
+  - `黄色い` is read as a color word in Japanese.
+  - A Japanese sentence that names only 点線, 破線 or 実線, such as 「点線を引く」, now draws a line of that kind. Nothing was drawn before unless it said 点線の線.
+  - Shapes in a group, or that alternate or repeat in order, take one point or two points as their leading position. Only a range was read before, and a sentence with a point or two points was not drawn. Two points belong to a line-up only.
+  - A sentence that fills with alternating or repeating shapes at one point was drawn with its position dropped. It is now left out with its reason, as with one shape.
+
+- Fixed the layered colors law (kasane no irome), which could paint the color under a thing in the middle of the paper, away from the thing. The lower color now shows at the edge of a thing whose place is written in numbers too, and is shifted inward for a thing at the edge of the paper. This applies to new works; saved works do not change.
+
+- The color law "area of the strong color" no longer resizes shapes. It gives the strong color only to a thing that is large enough as it is, and is not used in a picture of small things only. Before, it could enlarge a small thing over others, or shrink a sky as wide as the paper and leave a gap at its edges.
+
+- Fixed the checkerboard (ichimatsu) and scale (uroko) patterns.
+  - They are drawn when one of the two colors is the same as the ground or near it, such as a black and white board on a white ground. Before, the pattern was not drawn when either color was near the ground. It is still not drawn when both are.
+  - A pattern of an even number of columns no longer loses one: a board of eight columns is drawn with eight.
+  - The color laws never recolor single rows of such a board, so its two colors keep alternating.
+
+- **In words** no longer chooses the motif and variation law, which repeats one shape up to nine times, for a thing the description counts as ten or more, such as "twenty squares". When it did, only one of the things could be drawn.
+
+- When a description says 真っ赤 or `pure red`, the work is now painted with a red that looks red. In some color catalogs the same words could give vermilion or a brownish red, depending on the drawing.
+  - Only words that say a color outright count: 真っ赤, 真っ青, 真っ黄色, 真緑, 真っ紫 and 朱, and in English `pure red`, `true red`, `fire-engine red`, `vermilion` and the like. A plain `red` or `bright red` still varies between drawings.
+  - When a description has both an outright red and a plain red, both use the same paint.
+  - Saved works do not change.
+
+- Editing the instructions or changing the layout of a work whose colors were changed with **Change the color arrangement** now keeps those colors. Choosing another color catalog paints with that catalog's colors.
+
+- The lineage badge **Same edition** is now **Same Score and seed**, and the explanation of the render hash is corrected: pictures that differ only in their colors share a hash.
+
 ## v2.15.681 (2026-12-26 / Build 1773)
 
 - Fixed Gemini paintings with long instructions losing their review. A single input over about 80% of the TPM set for the model service (about 13,000 with the first value of 16,000) was refused without being sent.

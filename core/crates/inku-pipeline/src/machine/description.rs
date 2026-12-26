@@ -1398,17 +1398,20 @@ mod tests {
         assert_eq!(message(&again), message(&state));
     }
 
-    /// I-775: a run asked again for the lines to change also names the lines
-    /// its compile finds once the named lines are blanked, compiled as the
-    /// run compiles (69ba940e: the check names 2 lines, and 20 texts on 21
-    /// more lines stand behind them). The round and the retry event still
-    /// count the check's problems.
+    /// A run asked again for the lines to change names every bad line once,
+    /// the sentences without a head beside the other problems (69ba940e: 23
+    /// lines; until DDL engine 89 the check named 2 of them, I-775). The round
+    /// and the retry event count the same problems.
     #[test]
-    fn a_run_asked_again_names_the_lines_behind_the_named_ones() {
+    fn a_run_asked_again_names_every_bad_line_once() {
         let fixture: Value =
             serde_json::from_str(include_str!("../../tests/data/i775-hidden-lines-v1.json"))
                 .unwrap();
-        let ddl = fixture["works"][0]["ddl"].as_str().unwrap();
+        // Since DDL 42 「細い実線」 names its line; a tool names no shape.
+        let ddl = &fixture["works"][0]["ddl"]
+            .as_str()
+            .unwrap()
+            .replace("細い実線", "細いペン");
         assert_eq!(fixture["works"][0]["work"], "69ba940e");
         let state = start(false, SketchRequest::On).snapshot;
         let state = answer_text(&state, &reading().to_string()).snapshot;
@@ -1435,7 +1438,7 @@ mod tests {
             &a4_compiler(),
         )
         .unwrap();
-        assert!(problems.len() > check.problems.len());
+        assert_eq!(problems.len(), check.problems.len());
         assert_eq!(
             rounds(&state),
             [(LlmStage::WriteDescriptionDdl, false, check.problems.len())]
@@ -2181,6 +2184,10 @@ mod tests {
         "画面の横0.6、縦0.6の位置に、幅0.2、高さ0.15の灰の薄い塗りの三角を1個置く。";
 
     fn composed_start(sketch: SketchRequest) -> StepOutput {
+        composed_start_with(sketch, None)
+    }
+
+    fn composed_start_with(sketch: SketchRequest, main_law: Option<&str>) -> StepOutput {
         let AuthoringInput::Description {
             description,
             auto_catalog,
@@ -2203,7 +2210,7 @@ mod tests {
                 source_labels,
                 composition: CompositionRequest::On {
                     form: None,
-                    main_law: None,
+                    main_law: main_law.map(Into::into),
                     thesis: None,
                 },
             },
@@ -2224,27 +2231,28 @@ mod tests {
         // with it the execution, action and snapshot digests. The system text
         // and so the snapshot changed with the laws' list said shorter
         // (2026-12-09 BIII 2-2: no sources, fewer examples, the targets line);
-        // the message, the schema and the record did not.
+        // the message, the schema and the record did not. They changed again
+        // with C4 kept from a thing of ten or more (2026-12-26).
         let expected = [
             [
-                "44b2ca6ac661d0af817fa6e1fe5d92c445772eeb57ef4bd3119ff797a86d3705",
+                "5c3577ae5298ded37e6f6c0e0e42ba194802e14b24b7354e96d0ddbeb4194126",
                 "98b75c87f921452e3c2e5ae22e0a49e4d3b31a876f67744c1bd016d7d75789af",
-                "aab3d1c255198a3c5e3e1dd69b3447ad81ef9b816b465d18d0c93ed37289df27",
+                "63a052fa5b01e160756f0a123726aed74d17a2678cf74a2f97a9294bac4c8e37",
             ],
             [
-                "710ac06ff9ff31e1caa51e3047c3901f8b5b62c2e89a5d01e930df3b12603ede",
+                "5b1b3cfab147771997ed699156cded33d97b04beabdac6fcef8cdab3345a9907",
                 "50b52d6b19f33a7f20ce1a119eb67744bbcaddc80f9b3d9d76277c3aae319afc",
-                "15dcb13a4c4540dc5eaf4cca4bb307395c93bc33113f6eb63960a17650958169",
+                "1249781b631676a1f88b5bac56bd6845c0e8cb163751ffefdf99e54ff4f155c3",
             ],
             [
-                "261d04dc75bd7496e87a847cc49718f7a562cce0c16da70bf51493e07527d8b1",
+                "be4f29c55a6e3f777c739e7e53dcff567be1a454d361cfc83826871be37bb3d9",
                 "8c698e36a4323515d5f4f70227a8c7c5f84fc404d30efd0e60c5f31a970cc2a5",
-                "52157aba2312ad32bd8479478846a7e51e69ddb336b51868d76dd07e1778f710",
+                "cc93e1ba15e065cf80b6f60f391abaa63cfc4b3d58c1c7b824e4bb17ddc04f99",
             ],
             [
-                "7aaf374ea80111ee3f201b4fd5115bf6655d54d4549d6d5cb0de6d9d1a5e691e",
+                "ac598c67a132ce14019ac11b5f603b89df1ab5be11db6d4a512120ad99f5f1cc",
                 "332401119613fd6bd84bf793aea2eb9cd53f598bcfbc964ab46f556cafce8feb",
-                "8d6ba90103dcb6b265a10e1f5c7a16e19d9b87dcac716a333a38212e2f253943",
+                "558b6e8e83b4ca0768f00ad898db9655e32bfc61a6048182c936e7467282e133",
             ],
         ];
         let mut index = 0;
@@ -3419,6 +3427,64 @@ mod tests {
         assert!(message(&state).get("composition").is_none());
     }
 
+    /// A motif (C4) of ten or more is asked for again. The run draws either way:
+    /// by the composition the second answer gives, or without one.
+    #[test]
+    fn a_motif_of_twenty_is_asked_again_and_the_run_still_draws() {
+        let state = composed_start(SketchRequest::Off).snapshot;
+        let mut motif = composition(json!({"C4": {"thing": 1, "repeats": 20,
+            "sequence": ["shrink", "rotate"], "path": "golden_spiral"}}));
+        motif["main_law"] = json!("C4");
+        let asked = answer_text(&state, &motif.to_string()).snapshot;
+        assert_eq!(tag(&asked), "compose_description");
+        let problems = &message(&asked)["composition_feedback"]["problems"];
+        assert_eq!(problems.as_array().unwrap().len(), 1);
+        assert_eq!(problems[0]["where"], "laws.C4");
+
+        let composed = answer_text(&asked, &composition(golden()).to_string()).snapshot;
+        assert_eq!(composition_record(&composed).state, CompositionState::Used);
+        let drawn = sentences(
+            &composed,
+            &[(0, "背景を白で埋める。"), (1, WOMAN), (2, SHADE)],
+        )
+        .snapshot;
+        assert_eq!(drawn.action.as_ref().unwrap().tag, DRAW_IMAGE_REVIEW);
+
+        // A second answer that keeps the law, also when the author fixed it as
+        // the main one, draws without a composition.
+        let fixed = answer_text(
+            &composed_start_with(SketchRequest::Off, Some("C4")).snapshot,
+            &motif.to_string(),
+        )
+        .snapshot;
+        assert_eq!(tag(&fixed), "compose_description");
+        let reason = message(&fixed)["composition_feedback"]["problems"][0]["reason"].clone();
+        assert!(
+            reason
+                .as_str()
+                .unwrap()
+                .contains("主の法則は C4 に決めてある")
+        );
+        for asked in [&asked, &fixed] {
+            let without = answer_text(asked, &motif.to_string()).snapshot;
+            assert_eq!(
+                composition_record(&without).state,
+                CompositionState::Fallback
+            );
+            let rounds = &composition_record(&without).rounds;
+            assert_eq!(rounds.len(), 2);
+            assert!(
+                rounds
+                    .iter()
+                    .all(|round| round.problems[0].place == "laws.C4")
+            );
+            assert_eq!(tag(&without), "write_description_ddl");
+            assert!(message(&without).get("composition").is_none());
+            let drawn = write(&without, GOOD).snapshot;
+            assert_eq!(drawn.action.as_ref().unwrap().tag, DRAW_IMAGE_REVIEW);
+        }
+    }
+
     #[test]
     fn only_a_read_and_draw_run_decides_a_composition() {
         let error = run_error(
@@ -3697,6 +3763,102 @@ mod tests {
         assert_eq!(record.changes[0].after, [shade]);
         // The rewritten sentence still draws its thing.
         assert_eq!(composition_record(&state).things, [0, 1, 2]);
+    }
+
+    /// B18 sets the colors and no layer's size, and checks them against the
+    /// areas (2026-12-26). The purple circle is about five times the
+    /// triangle's area.
+    #[test]
+    fn the_contrast_of_extension_changes_no_size() {
+        let b18 = |color: &str| {
+            json!({"main_law": "B18", "laws": {"B18": {"use": true}},
+                   "colors": {"layers": [{"layer": 1, "color": color}]},
+                   "reason": "小さい影を明るくする。"})
+        };
+        let state = colors_answer(&reviewed(colored_config()).snapshot, &b18("orange")).snapshot;
+        let shade = SHADE.replace('灰', "橙");
+        assert_eq!(
+            committed_source(&state),
+            declared(&format!(
+                "背景を白で埋める。\n\n「妹」\n{FITTED}\n\n「紫」\n{shade}"
+            ))
+        );
+        assert_eq!(colors_record(&state).laws, ["B18"]);
+        // It takes two colored layers.
+        let asked = colors_answer(&reviewed(colored_config()).snapshot, &b18("black"));
+        assert!(event(&asked, "retry_scheduled").is_some());
+        let state = asked.snapshot;
+        let message = prompt(&state)["message"].as_str().unwrap();
+        assert!(message.contains("層が2つ以上ある時"), "{message}");
+    }
+
+    /// C9 as the main law, in a picture whose things are all too small for it,
+    /// is asked again; kept, the picture is drawn in its own colors.
+    #[test]
+    fn a_strong_color_no_layer_is_large_enough_for_ends_in_a_drawing() {
+        let state = reviewed(colored_config()).snapshot;
+        let message = prompt(&state)["message"].as_str().unwrap();
+        assert!(
+            message.contains("- C9: なし（この作品では当てられない）\n"),
+            "{message}"
+        );
+        let answer = json!({"main_law": "C9", "laws": {"C9": {"color": "red", "layer": 1,
+                            "area": "15-30", "others": "keep"}}, "reason": "影を赤くする。"});
+        let asked = colors_answer(&state, &answer);
+        assert!(event(&asked, "retry_scheduled").is_some());
+        let done = colors_answer(&asked.snapshot, &answer).snapshot;
+        assert_eq!(colors_record(&done).state, CompositionState::Fallback);
+        assert!(committed_source(&done).contains(SHADE));
+        // Another law answers in its place.
+        let answer = json!({"main_law": "D5", "laws": {"D5": {"hue": "red", "layer": 1}},
+                            "reason": "影を赤くする。"});
+        let drawn = colors_answer(&asked.snapshot, &answer).snapshot;
+        assert!(committed_source(&drawn).contains(&SHADE.replace('灰', "赤")));
+    }
+
+    /// Colors that already fit the areas are kept as they are, neither asked
+    /// again nor dropped; ones that do not are asked again with the reason.
+    #[test]
+    fn colors_that_already_fit_the_areas_are_an_answer() {
+        let run = |shades: &[&str]| {
+            let state = composed_with(colored_config());
+            let state = answer_text(&state, &composition(golden()).to_string()).snapshot;
+            let mut lines = vec![(0, "背景を白で埋める。"), (1, FITTED)];
+            lines.extend(shades.iter().map(|shade| (2, *shade)));
+            let state = sentences(&state, &lines).snapshot;
+            let state = reply(&state, drawn(&state)).snapshot;
+            sentences(&state, &lines).snapshot
+        };
+        let answer = |color: &str| {
+            json!({"main_law": "B18", "laws": {"B18": {"use": true}},
+                   "colors": {"layers": [{"layer": 1, "color": color}]},
+                   "reason": "今の色が面積に合う。"})
+        };
+        // The yellow triangle is a little larger than the green one, so the
+        // picture is not marked as holding B18; both are far smaller than the
+        // purple circle.
+        let green = SHADE.replace('灰', "緑");
+        let yellow = SHADE
+            .replace('灰', "黄")
+            .replace("横0.6、縦0.6", "横0.75、縦0.8")
+            .replace("高さ0.15", "高さ0.2");
+        let kept = colors_answer(&run(&[&green, &yellow]), &answer("green"));
+        assert!(event(&kept, "retry_scheduled").is_none());
+        let state = kept.snapshot;
+        let record = colors_record(&state);
+        assert_eq!(record.state, CompositionState::Used);
+        assert!(record.changes.is_empty(), "{:?}", record.changes);
+        assert!(committed_source(&state).ends_with(&format!("{green}\n{yellow}")));
+        // The larger triangle in the lighter color.
+        let large = SHADE.replace("幅0.2、高さ0.15", "幅0.6、高さ0.5");
+        let asked = colors_answer(&run(&[&large]), &answer("yellow"));
+        assert!(event(&asked, "retry_scheduled").is_some());
+        let state = asked.snapshot;
+        let message = prompt(&state)["message"].as_str().unwrap();
+        assert!(
+            message.contains("光の値の高い yellow の層の面積"),
+            "{message}"
+        );
     }
 
     #[test]
@@ -4223,63 +4385,63 @@ mod tests {
         const PINS: [(&str, &str, &str); 24] = [
             (
                 "Ja/Numbers/plain/write",
-                "8f3f9bfa2fb9ecc7ba667180bf59e2922bca1a31ef1315da58a30f60683cf0c0",
-                "0df92ed3be5cf82f33f460ed99497f723ffbace2eceb2922ce7de30ed28fd10c",
+                "e36d7fc6b9a8de2a1df8db115e62759c7105d0d8f4e1c34848c0ba20bda24bbe",
+                "55d9cf43996de7e93238e1163eb2c5cbb7edb8b702ca14267dad3cbb9195f9a3",
             ),
             (
                 "Ja/Numbers/plain/again",
-                "ba0d9e1f48a14abbb6a8f1820a268f7e6ba31be78c3a6d3fc8994fb237db73a0",
-                "935475c4152365db2417e2814f7340c656b8e39dd28fc046ed9d715d101f7091",
+                "2ecdc87ad6e6718f6d62e4e77698ceb22ccdbb33010711ca338c557a2631a813",
+                "5bef31e6a639904887d15a02e7826e1819f2acd3e945c38c1d8c0372ceb8dd0c",
             ),
             (
                 "Ja/Numbers/plain/review",
-                "b608e06282e2ed5a6116dd902f81c98bcb0e90d4903de16dcda6d4c13a1eebc5",
-                "40ef747e8f5e614e84c6ef9d851e86d3513b4c9582b18c5bc8f1cf9a5d61c4d1",
+                "aa83e6e36efc4b0552f5af3eb2975b970015e54dda644a214ab4831bae9849b4",
+                "2c62165e69db3b50de98cbadb405ec4b8fc35d0e0b8f8cc8078e943ce6a1e389",
             ),
             (
                 "Ja/Numbers/composed/write",
-                "4c35cde23cc79234660dc322c08768367d4e6e8d9bed1569eeb15a5509302797",
-                "a14d84f97eb9e49fe249185f7c48de768775c7a88d76909be75268cbcaa9d13c",
+                "3d1ef91e356c51aae18c1a79450bfa8d88abe73032678fb23392729be104849e",
+                "ddac53037d6b0a47efc38ae72fc0618331f8908b0f5371499e71b5e62a145020",
             ),
             (
                 "Ja/Numbers/composed/again",
-                "1db708f1133bbb1736982980fe2f4e25161d8fe211d85e96836a99cdf55a097c",
-                "2870e40e38ae5c96007f5a5a4bfe444632b3d041e9afe5798d3e96da3d2e330c",
+                "58281f4d1988a4ea50b7ccd36c70d803076e3382ae8d605436cb7ff4cfe774e6",
+                "513efa3f4ff8be97760e3a753720f7b39fc23000a7e9a8bc5b5d807f970d6c18",
             ),
             (
                 "Ja/Numbers/composed/review",
-                "6d24865efb1e0b6ced2486c7fde3076bf1ed109ad2cee331e878b3f53373fdc1",
-                "e96cf79358f611c3ca4e6607f4edbb9dca9a8a3b4aa521394f1eaee67558b620",
+                "bdddec18d4cb94a98ad885627ba16b428b6e7f42feee02b2b5fe678bf361343c",
+                "3628376609bf441609a73d1ff0c07d9b0e791ecc02e308d0b8a2e1053b4b20d8",
             ),
             (
                 "Ja/Words/plain/write",
-                "7e8ebb8e0409fd2ad384989d1f5847ef793864145a19e817c9928c62d0067d40",
-                "be904667c390963fe644a2afa18f8c2d640e23c4c473bba90f9bcc96ec260ec4",
+                "a3b6287cc62519f5aff5bfbd075623deab45405e25a2163492b95cc9cd9e3a27",
+                "a3ce672336ecbb267a781b1d2081064c993ce986a11c81f7e5a228977e6c9830",
             ),
             (
                 "Ja/Words/plain/again",
-                "6c54688c67be9338cd839c91ba823e76ee209a1a987974f49410947ed094668f",
-                "cff48d758bd370f5965601ebd76a748eb2ef12673ea79ad03abc83ad3338d348",
+                "e9005dbfca81ea5f131eaa328bb9833c519986029cec429fe620b5fd28243736",
+                "0a4c324de7fd3a46defe1b4c912c7d561bfb3368a66663983bf1f9bceaa14250",
             ),
             (
                 "Ja/Words/plain/review",
-                "d791f262712bd938fc32237c27d22b11a7158ac0ac20452cb4e74916938e5f59",
-                "19dce7b9dbfd54c719d28cfd9ba693d7eaeb5422a43d349e08451c67301d8a9d",
+                "11190b770db846bac9b8df7c550fcc605909fa2f6716b4c21f75ac7decaba233",
+                "baf888d5ee735c5ebf98e1e99c735edc2f49a03089ce65c3b98c3e7e1566ef58",
             ),
             (
                 "Ja/Words/composed/write",
-                "3ae0a1906bd3bb49ad1e635ef69bb315a62fd5125df83d5c286cf0000d7d03c3",
-                "f986c01f3396f7ceba63f924e23ba41b2e998918b1a1637a9431cce65c4e9d7a",
+                "35363563cb827a72ca8e3cc46d3b5fac5ed0e088b0188f25365e191664f03a34",
+                "385a413bb6369bbf8c0a790ec5a07ca23d659fa450359f726953f19ad90eff2f",
             ),
             (
                 "Ja/Words/composed/again",
-                "e713f85a07189f427b9b4e4bbbec70e75070870d3cb7ceb3ae493ac69efe266e",
-                "95678df55a012dd78c83e86c18c8a8523ebf1fba8560f5d5008f15cee6629403",
+                "2fceb6c51b2bb9b8d19818f8cc9551c070c583e059e1163cbdca0e05206621b6",
+                "aa3b57bb156c9cfc82b8064322accc203fd3e40e995a05df3f73b0c39e383918",
             ),
             (
                 "Ja/Words/composed/review",
-                "4cd236df348ab0d74a2966cce893d7424c3c0e44e01c7d40e0901c7ad05e04dd",
-                "0f4123cec31c0c294e408e5431c27f2404723c9ad6d904507361e2bb00b4ccf6",
+                "c7bd07da7230582fb44229d129b09895edb6e5ab7bcf9b28b7ed37178b4014db",
+                "0a6cb935f24648402d11d28c20bac07a82403240a28669248f44cb1f6fe03276",
             ),
             (
                 "En/Numbers/plain/write",

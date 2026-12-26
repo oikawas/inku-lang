@@ -190,6 +190,7 @@ fn build_config(spec: &Spec) -> Outcome<(Value, Value, Value)> {
         "definitions": config["definitions"], "macro_summaries": config["macro_summaries"],
         "route": route,
         "reads_images": spec.0["reads_images"].as_bool().unwrap_or(false),
+        "description": spec.0["description"],
         "kotei": spec.0["kotei"].as_bool().unwrap_or(false) && route == "read_and_draw",
         "parent": {"config": config, "catalog_id": Value::Null, "color_map": Value::Null},
     }))?;

@@ -209,6 +209,8 @@ pub struct NeutralParseResult {
 // V1 closed Japanese morphology classes. These are grammatical classes over accepted
 // canonical rows, not aliases or independent semantic vocabulary.
 const JAPANESE_COLOR_I_ADJECTIVE_STEMS_V1: &[&str] = &["白", "黒", "青", "赤"];
+// The color nouns that take い only after 色 (`黄色い`), DDL 42.
+const JAPANESE_COLOR_IROI_ADJECTIVE_STEMS_V1: &[&str] = &["黄"];
 const JAPANESE_COUNTERS_V1: &[&str] = &["本", "個", "枚"];
 
 pub(crate) fn is_japanese_counter_surface(surface: &str) -> bool {
@@ -1088,6 +1090,9 @@ fn asset_word_candidates(
                 if language == ResolvedInstructionLanguage::Ja && category.key == "iro" {
                     if JAPANESE_COLOR_I_ADJECTIVE_STEMS_V1.contains(&word.surface_ja.as_str()) {
                         add(surface.to_owned(), Some("い"));
+                    }
+                    if JAPANESE_COLOR_IROI_ADJECTIVE_STEMS_V1.contains(&word.surface_ja.as_str()) {
+                        add(surface.to_owned(), Some("色い"));
                     }
                     add(surface.to_owned(), Some("色"));
                 }

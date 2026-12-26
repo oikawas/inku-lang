@@ -139,6 +139,8 @@ struct Builder<'a> {
     /// Dense Score being built; its groups are rebuilt from the compact ones.
     output: Score,
     dense: Vec<DenseInstruction>,
+    /// The placed statements whose members the hand sways once all are placed.
+    layers: Vec<crate::member_sway::Layer<'a>>,
     original_anchor_indices: Vec<usize>,
     /// Expansion contexts; each maps source indices to its copies and those of its children.
     contexts: Vec<ContextMap>,
@@ -202,6 +204,7 @@ impl<'a> Builder<'a> {
             request,
             output,
             dense: Vec::new(),
+            layers: Vec::new(),
             original_anchor_indices: Vec::new(),
             contexts: vec![ContextMap::default()],
             global_instructions: BTreeMap::new(),
@@ -351,7 +354,8 @@ impl<'a> Builder<'a> {
         old: usize,
         innermost_fill: Option<usize>,
     ) -> Fragment {
-        let arrangement = self.request.score.instructions[old]
+        let score = self.request.score;
+        let arrangement = score.instructions[old]
             .arrangement
             .as_ref()
             .expect("validated Score 0.10 arrangement");
@@ -398,16 +402,18 @@ impl<'a> Builder<'a> {
             );
         }
         let end = self.output.instructions.len();
-        let arrangement = self.request.score.instructions[old]
-            .arrangement
-            .as_ref()
-            .expect("validated Score 0.10 arrangement");
-        if let Some(fades) = crate::arrangement_performance::finish_members(
+        if !matches!(resolved.recipe, ResolvedPlacementRecipe::Grid { .. }) {
+            self.layers.push(crate::member_sway::Layer {
+                stated: &score.instructions[old],
+                context,
+                members: start..end,
+                seed: placement_seed,
+            });
+        }
+        if let Some(fades) = crate::arrangement_performance::fade_members(
             &mut self.output.instructions[start..end],
             arrangement,
-            &arrangement.resolved.as_ref().expect("validated").recipe,
-            placement_seed,
-            self.request.canvas,
+            &resolved.recipe,
         ) {
             for (dense, fade) in self.dense[start..end].iter_mut().zip(fades) {
                 dense.effects.fade = Some(fade);
@@ -417,6 +423,29 @@ impl<'a> Builder<'a> {
             start,
             end,
             ..Fragment::default()
+        }
+    }
+
+    /// Sway the placed members, and carry the anchors a mirror reads with the
+    /// members whose centers moved.
+    fn sway_members(&mut self) {
+        let moved = crate::member_sway::sway(
+            &mut self.output.instructions,
+            &self.layers,
+            self.request.canvas,
+        );
+        let carry = |anchor: &mut Option<Point>, index: usize| {
+            if let (Some(anchor), Some(step)) = (anchor, moved.get(&index)) {
+                *anchor = Point::new(anchor.x + step.x, anchor.y + step.y);
+            }
+        };
+        for (index, dense) in self.dense.iter_mut().enumerate() {
+            carry(&mut dense.semantic_anchor, index);
+        }
+        for body in self.repetition_bodies.iter_mut().flatten() {
+            if let Some(&first) = body.instruction_indices.first() {
+                carry(&mut body.semantic_anchor, first);
+            }
         }
     }
 
@@ -1211,6 +1240,7 @@ impl<'a> Builder<'a> {
         input_digest: Option<&str>,
     ) -> (Score, TypedExecutionPlan, Vec<usize>, Vec<usize>) {
         self.expand_range(0, 0, self.request.score.instructions.len(), &[], None);
+        self.sway_members();
         self.clone_top_level_state();
         self.remap_relations();
         self.placements.sort_by_key(|placement| {

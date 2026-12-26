@@ -27,7 +27,7 @@
 "一括操作の対象にする" = "Check for bulk actions";
 "ゴミ箱（復元可能）" = "In trash (restorable)";
 "同じ記述" = "Same text";
-"同じ版" = "Same edition";
+"同じ Score と seed" = "Same Score and seed";
 "全体を上から下へ見渡せます。" = "Review the complete tree from top to bottom.";
 "全体を左から右へ見渡せます。" = "Review the complete tree from left to right.";
 "支持体" = "Ground";

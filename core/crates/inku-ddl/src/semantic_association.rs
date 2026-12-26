@@ -2784,11 +2784,10 @@ fn build_semantic_entities(
     if crate::saijiki::reader().grammar().group_leading_range {
         let markers =
             crate::attachment::collect_coordination_marker_evidence(document, &clause_stream);
-        // Only a range can place a group. Leave point/segment ownership
-        // and its diagnostics to the existing individual-shape path.
-        for region in regions.values().filter(|r| {
-            r.heads.len() > 1 && r.numeric_positions.is_empty() && r.numeric_segments.is_empty()
-        }) {
+        // One range, point or pair of points before the first head places the
+        // group. More than one place, one written after a head, and a path of
+        // more points stay on the individual-shape path with its diagnostics.
+        for region in regions.values().filter(|r| r.heads.len() > 1) {
             let mut heads = region.heads.iter().map(|h| h.source()).collect::<Vec<_>>();
             heads.sort_by_key(|h| h.span.start_byte);
             let first = heads[0];
@@ -2803,6 +2802,28 @@ fn build_semantic_entities(
                         .contains(&sequence.target_head_start)
             }) {
                 continue;
+            }
+            let spots = region
+                .numeric_positions
+                .iter()
+                .map(|position| position.source().span)
+                .chain(
+                    region
+                        .numeric_segments
+                        .iter()
+                        .map(|segment| segment.source().span),
+                )
+                .collect::<Vec<_>>();
+            match spots.as_slice() {
+                [] => {}
+                [spot]
+                    if region.numeric_ranges.is_empty()
+                        && region.numeric_segments.iter().all(|s| s.via.is_empty())
+                        && spot.end_byte <= first.span.start_byte =>
+                {
+                    pre_head_ownership.insert(first.span, *spot);
+                }
+                _ => continue,
             }
             for range in &region.numeric_ranges {
                 if range.source().span.end_byte <= first.span.start_byte {

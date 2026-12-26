@@ -217,23 +217,28 @@ pub struct FinishedGroup {
     pub fade_levels: Option<Vec<f64>>,
 }
 
-/// Typed-path member finishing: fade, then the tool's size and rotation hand.
-/// Color cycles are already applied per logical ordinal on that path.
-pub(crate) fn finish_members_in_place(
-    mut items: Vec<Instruction>,
+/// Rank and record each member's fade on the typed path, whose color cycles
+/// are already applied per logical ordinal.
+pub(crate) fn fade_members(
+    items: &mut [Instruction],
+    arrangement: &Arrangement,
+) -> Option<Vec<f64>> {
+    apply_fade_levels(items, arrangement, None)
+}
+
+/// The tool's size and rotation hand, one draw for each member.
+pub(crate) fn sway_members(
+    items: &mut [Instruction],
     arrangement: &Arrangement,
     member_seed: Seed,
     canvas: Option<CanvasSize>,
-) -> FinishedGroup {
-    let fade_levels = apply_fade_levels(&mut items, arrangement, None);
-    FinishedGroup {
-        members: member_rotations(
-            member_sizes(items, arrangement, Some(member_seed), canvas),
-            arrangement,
-            Some(member_seed),
-        ),
-        fade_levels,
-    }
+) {
+    let swayed = member_rotations(
+        member_sizes(items.to_vec(), arrangement, Some(member_seed), canvas),
+        arrangement,
+        Some(member_seed),
+    );
+    items.clone_from_slice(&swayed);
 }
 
 /// Apply group color, fade, size, and rotation in their canonical order.

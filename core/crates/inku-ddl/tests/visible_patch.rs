@@ -24,6 +24,52 @@ struct FixtureIds {
     patch_case_ids: Vec<String>,
 }
 
+/// A right answer for a clause was turned away as a new diagnostic when a
+/// sentence without a shape stood beside it, because filling the clause was
+/// what named that sentence (until DDL engine 89).
+#[test]
+fn a_clause_is_filled_beside_a_sentence_without_a_shape() {
+    let clause = "画面の横0.5、縦0.3の位置に、直径0.1の茶の円を置く。";
+    let headless =
+        "画面の横0.5、縦0.7の位置に、幅0.6、高さ0.3の緑のガッシュの塗りの半円を1個置く。";
+    for (source, notices) in [
+        (clause.to_owned(), 0),
+        (format!("{clause}\n{headless}"), 1),
+        (format!("{headless}\n{clause}"), 1),
+    ] {
+        let base = compile_typed_ddl(
+            NormalizedDdlDocument::new(&source, ResolvedInstructionLanguage::Ja, Vec::new())
+                .unwrap(),
+            &[],
+            Some(23),
+            LIMITS,
+        );
+        assert_eq!(base.blocking_diagnostics.len(), notices, "{source}");
+        let holes = source_ordered_holes(&base);
+        assert_eq!(holes.len(), 1, "{source}");
+        let accepted = validate_visible_ddl_patch(
+            &base,
+            &patch(
+                &base,
+                vec![edit(
+                    holes[0],
+                    clause.trim_end_matches('。').replace("茶", "橙").as_str(),
+                )],
+            ),
+            &[],
+            Some(23),
+            LIMITS,
+        )
+        .unwrap_or_else(|failure| panic!("{source}: {failure:?}"));
+        assert_eq!(accepted.document.source(), source.replace("茶", "橙"));
+        assert!(accepted.compilation.holes.is_empty(), "{source}");
+        assert_eq!(
+            accepted.compilation.blocking_diagnostics, base.blocking_diagnostics,
+            "{source}"
+        );
+    }
+}
+
 #[test]
 fn unresolved_clause_patch_keeps_typed_facts_and_resolves_the_clause() {
     let source = "青で背景を塗りつぶす\n様々な色の四角30個をチョークとデジタルで塗りつぶす。";

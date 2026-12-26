@@ -14,9 +14,9 @@
 //! already holds in the picture is not offered as the main law (F2). Where the
 //! tool chooses colors, it takes the combination that recolors the main layer
 //! first, and among those the one of the highest harmony (F3). The ground
-//! stays as it is (V1), so C8 takes no ground and C9 only enlarges the main
-//! layer. The lightness laws (B19, D7) and whether a layer is seen are checked
-//! with the drawn difference from the ground, which the core estimates from
+//! stays as it is (V1), so C8 takes no ground and C9 only fills a layer that is
+//! large as it is. The lightness laws (B19, D7) and whether a layer is seen are
+//! checked with the drawn difference from the ground, which the core estimates from
 //! the renderer's SVG ([`crate::appearance`]); the prototype checked B19 and D7
 //! with the table's lightness. A plugin sentence prints no color, so its layer
 //! keeps its own.
@@ -100,14 +100,12 @@ const ACHROMATIC: f64 = 0.035;
 /// C7: the offsets of a kasane's lower colors, in canvas fractions.
 const KASANE_SMALL: f64 = 0.008;
 const KASANE_MEDIUM: f64 = 0.016;
-/// C9: the main layer's target areas and the largest size it may take; the
-/// other layers' lightness from the ground under which they turn neutral.
-const C9_SMALL: f64 = 0.22;
-const C9_LARGE: f64 = 0.40;
-const C9_CAP: f64 = 0.92;
+/// C9: the ranges of the canvas its layer may take, with the least of each. A
+/// layer is offered the ranges its area reaches as it is.
+const C9_AREAS: [(&str, f64); 2] = [("15-30", 0.15), ("30-50", 0.30)];
+/// C9: the other layers' lightness from the ground under which they turn
+/// neutral.
 const C9_NEUTRAL: f64 = 0.25;
-/// B18: the scale is kept between 1/φ² and φ².
-const PHI_SQUARED: f64 = 2.618_033_988_749_895;
 /// The tool tries every combination of the colors of the layers it decides up
 /// to this many, and decides them one by one past it.
 const SEARCH_LIMIT: usize = 20_000;
@@ -881,6 +879,9 @@ pub struct ColorsContext {
     stated: BTreeMap<usize, String>,
     stated_ground: Option<String>,
     plugins: BTreeSet<usize>,
+    /// The layers that are the rows of one board, whose colors alternate
+    /// across them.
+    boards: BTreeSet<usize>,
     summaries: Vec<laws::LayerSummary>,
     object_labels: BTreeMap<usize, (String, String)>,
     object_sources: BTreeMap<usize, Color>,
@@ -1251,6 +1252,7 @@ impl ColorsContext {
             .filter(|(layer, _)| found.contains(layer))
             .map(|(layer, law)| (*layer, law.clone()))
             .collect();
+        let boards = board_rows(&score);
         // The layers whose color the laws stage decided may be recolored as
         // long as its laws still hold (the author's answer, 2026-10-20).
         let colorable: Vec<usize> = found
@@ -1259,10 +1261,13 @@ impl ColorsContext {
             .filter(|layer| {
                 !stated.contains_key(layer)
                     && !plugins.contains(layer)
+                    && !boards.contains(layer)
                     && (!objects.contains(layer) || object_colorable.contains(layer))
             })
             .collect();
-        let (now, by_color) = drawings(&painter, &score, &colorable, &object_sources)?;
+        let (mut now, mut by_color) = drawings(&painter, &score, &colorable, &object_sources)?;
+        see_boards(&boards, &score, &paints, std::slice::from_mut(&mut now));
+        see_boards(&boards, &score, &paints, &mut by_color);
         let by = |layer: usize| summaries.iter().find(|summary| summary.layer == layer);
         let movable = |layer: &usize| {
             by(*layer).is_some_and(|summary| !matches!(summary.arranged, Some("plugin" | "fill")))
@@ -1309,6 +1314,7 @@ impl ColorsContext {
             stated,
             stated_ground,
             plugins,
+            boards,
             summaries,
             object_labels,
             object_sources,
@@ -1343,8 +1349,15 @@ impl ColorsContext {
         // not cloned first only to be replaced.
         let mut score = self.score.clone();
         score.background = ground;
-        let (now, by_color) =
+        let (mut now, mut by_color) =
             drawings(&self.painter, &score, &self.colorable, &self.object_sources)?;
+        see_boards(
+            &self.boards,
+            &score,
+            &self.paints,
+            std::slice::from_mut(&mut now),
+        );
+        see_boards(&self.boards, &score, &self.paints, &mut by_color);
         let mut context = Self {
             score,
             printed: self.printed.clone(),
@@ -1354,6 +1367,7 @@ impl ColorsContext {
             stated: self.stated.clone(),
             stated_ground: self.stated_ground.clone(),
             plugins: self.plugins.clone(),
+            boards: self.boards.clone(),
             summaries: self.summaries.clone(),
             object_labels: self.object_labels.clone(),
             object_sources: self.object_sources.clone(),
@@ -1771,6 +1785,27 @@ impl ColorsContext {
     }
 }
 
+/// The area of the marks at these positions in short-edge units squared, as
+/// the prototype counted it: a closed shape its width by its height by its
+/// shape's factor, a line a hundredth of its length, a point a little.
+fn marks_area(score: &Score, positions: &[usize], units: laws::Units) -> f64 {
+    positions
+        .iter()
+        .map(|position| {
+            let instruction = &score.instructions[*position];
+            let (hx, hy) = laws::extent(instruction, units);
+            let one = match area_factor(instruction.primitive) {
+                Some(factor) => factor * (2.0 * hx) * (2.0 * hy),
+                None if laws::is_line(instruction.primitive) => {
+                    laws::py_max(2.0 * hx, 2.0 * hy) * 0.01
+                }
+                None => 0.0001,
+            };
+            f64::from(count_of(instruction)) * one
+        })
+        .sum()
+}
+
 /// An instruction drawn in one color: its colors in turn are dropped.
 fn paint_instruction(instruction: &mut Instruction, color: Color) {
     instruction.color = color;
@@ -1904,8 +1939,8 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
             name: ["量の対比", "Contrast of extension"],
             family: SCHEME,
             law: [
-                "色の付いた層の面積を、色の光の値（黄 9・橙 8・赤 6・緑 6・青 4・紫 3）の逆比にする。白・黒・灰は数えない。道具が閉じた形の大きさを変える。",
-                "The colored layers' areas follow the inverse of their colors' light values (yellow 9, orange 8, red 6, green 6, blue 4, purple 3). White, black and gray do not count. The tool resizes the closed shapes.",
+                "今の層の面積（mark_size の幅×高さ×count）に合うように色を選ぶ。光の値（黄 9・橙 8・赤 6・緑 6・青 4・紫 3）の高い色を面積の小さい層に、低い色を面積の大きい層に当てる。白・黒・灰は数えない。道具は大きさを変えず、光の値がいちばん高い色の層の面積の平均が、いちばん低い色の層の平均以下かを確かめる。",
+                "Choose colors that fit the layers' areas as they are (mark_size's width × height × count): colors of higher light values (yellow 9, orange 8, red 6, green 6, blue 4, purple 3) on the layers of smaller area, those of lower values on the layers of larger area. White, black and gray do not count. The tool changes no size; it checks that the layers in the color of the highest light value are on average no larger than those in the color of the lowest.",
             ],
             choose: [
                 "use に true（色は colors に書く。色の付いた閉じた形か弧の層が2つ以上要る）。",
@@ -1989,12 +2024,12 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
             name: ["強い色の面積", "Area of the strong color"],
             family: CARD,
             law: [
-                "最も強い色に、画面の大きな面積を与える（選んだ層を大きくして、その色で塗る）。",
-                "The strongest color takes a large area of the canvas (the chosen layer is enlarged and filled with it).",
+                "最も強い色に、画面の大きな面積を与える（今のままで十分に大きい層を、その色で塗る。大きさは変えない）。",
+                "The strongest color takes a large area of the canvas (a layer already large enough is filled with it; no size changes).",
             ],
             choose: [
-                "強い色（表の chroma の高い色から）、大きくする層（layer。閉じた形の層）、面積の目安、ほかの層の色（無彩に寄せる・そのまま）。",
-                "The strong color (among the table's most vivid), the layer to enlarge (layer: a layer of closed shapes), the area it takes, and the other layers' colors (turn them neutral, or keep them).",
+                "強い色（表の chroma の高い色から）、塗る層（layer。閉じた形の、本文に示した層）、その層が今占める面積（area。本文に示した範囲）、ほかの層の色（無彩に寄せる・そのまま）。",
+                "The strong color (among the table's most vivid), the layer to fill (layer: a layer of closed shapes the message offers), the area it covers now (area: a range the message gives it), and the other layers' colors (turn them neutral, or keep them).",
             ],
             example: Some(both(
                 r#"{"color":"red","layer":0,"area":"30-50","others":"neutral"}"#,
@@ -2125,7 +2160,7 @@ const SYSTEM_JA: &str = "あなたは、作品の配色を決める係です。
 配色の法則の一覧（18）から、この作品に使う法則を選び、法則ごとの値を選択肢から選んでください。明るさ・面積・濃さの計算と、決まりの検査は、道具がします。
 
 決まり:
-1. 主の配色の法則（main_law）を一つ決めます。画を見た人が最初に感じ取る、色の骨組みになる法則です。支える法則の数は決めません。この画ですでに成り立っている法則（本文の「この作品で当てられる法則と選べる値」に印がある）は、主には選べません。支えには使えます。主には、画の色を変える法則を選びます。画を何も変えない答えは退けられます。
+1. 主の配色の法則（main_law）を一つ決めます。画を見た人が最初に感じ取る、色の骨組みになる法則です。支える法則の数は決めません。この画ですでに成り立っている法則（本文の「この作品で当てられる法則と選べる値」に印がある）は、主には選べません。支えには使えます。主には、画の色を変える法則を選びます。画を何も変えない答えは退けられます（B18 を主にし、今の色が面積に合っている時だけは、そのままで通ります）。
 2. C9・D1・D2・D5・B19・B20 は、当てる層を法則の値（layer・layers）で選びます。
 3. 記述が色の言葉で言った層と地は、道具が決めました（「記述の色」に書いたもの）。その色は、どの法則でも替えません（替える答えは退けられます）。
 4. 層の要約に fixed がある層は、前の段が色を決めた層です。色を替えてかまいませんが、空気遠近 B15 の遠い層は、地との描いた明るさの差を 0.2 以上で、遠くない層のうち地との差がいちばん大きい層より小さく保ちます（遠い物ほど地に溶けます）。文様 C2 の層は、地から見えるように保ちます。情景の語の層（arranged が plugin）は、色を替えられません。
@@ -2133,7 +2168,7 @@ const SYSTEM_JA: &str = "あなたは、作品の配色を決める係です。
 6. 地（背景）は画面の大部分を占め、画の色の印象をほとんど決めます（「画面」に割合を書きました）。記述が地の色を言っていない時は、地の色も選べます（ground）。地を替えると、道具が全ての層を新しい地の上で見て確かめます。
 7. 色の表の looks（見え方）と wheel・place（色相環の位置）は、その名が実際に描く絵具のものです。名と違う色に見える絵具があります（暗い黄がオリーブに見える、など）。補色・類似色・色相の対比・色の和音・寒暖は、名でなく、この位置で決まります。二つの名が同じ絵具の時は、一つの色と数えます。
 8. 描いた痕は、表の色より地に近く見えます。細い線ほど、明るさの差も鮮やかさも消えます。層の要約の contrast と chroma は、その層を今の色で描いた時の、地との明るさの差と鮮やかさです。unseen は、その層をその色で描くと地から見えない（描いた明るさの差が 0.15 未満の）色です。答えが名指した層の色が見えない時は、退けられます。名指さない層が見えない時は、道具が、主の法則の色の考えに合う、見える色に替えます。
-9. 道具は、濃さ（B13・B14）→ 色（colors か C8 → B11・B16・C9・C7・B18）→ D1〜D7 → 見え方 → 検査 の順に当てます。明るさの決まり（B19・D7）は、描いた明るさで確かめます。決まりに合わない答えは、理由を添えて返されます。
+9. 道具は、濃さ（B13・B14）→ 色（colors か C8 → B11・B16・C9・C7）→ D1〜D7 → 見え方 → 検査 の順に当てます。明るさの決まり（B19・D7）は、描いた明るさで確かめます。決まりに合わない答えは、理由を添えて返されます。
 10. reason には、記述の言葉を「」で引いて、主の配色の法則を選んだ理由を1〜2行で書きます。
 答えは決まった形の JSON で返します。laws には、使う法則の番号を鍵にして、法則ごとの値を書きます。";
 
@@ -2142,7 +2177,7 @@ The work is a Score made from the description (the author's words). The previous
 From the list of color laws (18), choose the laws this work uses and, for each law, its values from the choices. The tool computes lightness, area and handling and checks the rules.
 
 Rules:
-1. Choose one main color law (main_law): the color framework a viewer feels first. The number of laws that support it is not fixed. A law that already holds in this picture (marked in “The laws this work can take and their values” in the message) cannot be the main law; it can support. As the main law, choose a law that changes the picture's colors. An answer that changes nothing in the picture is refused.
+1. Choose one main color law (main_law): the color framework a viewer feels first. The number of laws that support it is not fixed. A law that already holds in this picture (marked in “The laws this work can take and their values” in the message) cannot be the main law; it can support. As the main law, choose a law that changes the picture's colors. An answer that changes nothing in the picture is refused (except with B18 as the main law, when the present colors already fit the areas).
 2. C9, D1, D2, D5, B19 and B20 choose the layers they work on by their values (layer, layers).
 3. The tool has decided the layers and the ground whose colors the description states in color words (listed under “Stated colors”). No law changes those colors; an answer that does is refused.
 4. A layer with fixed in its summary got its color from the previous stage. It may be recolored, but a distant layer of aerial perspective B15 keeps a drawn lightness difference from the ground of 0.2 or more and less than that of the layer, among the ones not distant, farthest from the ground (distant things melt into the ground), and a pattern layer of C2 stays seen against the ground. A scene word layer (arranged plugin) cannot change its color.
@@ -2150,7 +2185,7 @@ Rules:
 6. The ground (the background) covers most of the canvas and decides most of the picture's impression of color (its share is under “Canvas”). When the description does not state the ground's color, the ground's color may be chosen too (ground). On a new ground, the tool looks at every layer on it again and checks them.
 7. In the color table, looks (how it looks) and wheel and place (its place on the color wheel) describe the paint the name actually draws. Some paints look like another color than their name (a dark yellow looks olive, for one). Complements, analogous colors, hue contrast, chords and warm and cool go by these places, not by the names. Two names that draw one paint count as one color.
 8. A drawn mark looks closer to the ground than the table says; the thinner the line, the more of its lightness difference and vividness it loses. In a layer's summary, contrast and chroma are the drawn lightness difference from the ground and the drawn vividness of the layer in its current color; unseen lists the colors in which the layer, drawn, would not be seen against the ground (a drawn lightness difference under 0.15). An answer that names a layer in a color that is not seen is refused. A layer the answer does not name that is not seen is recolored by the tool, to a seen color that keeps to the main law's idea of color.
-9. The tool applies handling (B13, B14), then color (colors or C8, then B11, B16, C9, C7, B18), then D1 to D7, then what is seen, then the checks. The lightness laws (B19, D7) are checked by the drawn lightness. An answer that breaks the rules comes back with the reason.
+9. The tool applies handling (B13, B14), then color (colors or C8, then B11, B16, C9, C7), then D1 to D7, then what is seen, then the checks. The lightness laws (B19, D7) are checked by the drawn lightness. An answer that breaks the rules comes back with the reason.
 10. In reason, quote the description's words in “ ” and say in one or two lines why you chose the main color law.
 Return the answer as JSON of the given shape. In laws, key each law you use by its number and write its values.";
 
@@ -2175,6 +2210,12 @@ const MESSAGE_LAYER_COLUMNS: &str = "layer | shape | tool | count | color | fill
 const FIXED_LAYER_HEAD: [&str; 2] = [
     "## 色を替えられない層（記述の色・情景の語）",
     "## The layers whose color cannot change (stated colors, scene words)",
+];
+
+/// Written under the head only when the work has a board.
+const BOARD_NOTE: [&str; 2] = [
+    "reason が board の層は、二色を交互に敷いた一枚の盤の行。",
+    "The layers whose reason is board are the rows of one board of two colors in turn.",
 ];
 
 const FIXED_LAYER_COLUMNS: &str = "layer | shape | color | area | contrast | chroma | reason";
@@ -2268,8 +2309,8 @@ struct ColorChoices {
     colorable_two: bool,
     /// C7's layers.
     kasane: Option<Value>,
-    /// C9's colors and layers.
-    c9: Option<(Value, Value)>,
+    /// C9's colors, layers and areas.
+    c9: Option<(Value, Value, Value)>,
     /// D1's and D5's hues and layers.
     hued: [Option<(Value, Value)>; 2],
     /// D7's levels.
@@ -2291,7 +2332,11 @@ impl ColorChoices {
             colorable: open_layer(),
             colorable_two: true,
             kasane: Some(open_layer()),
-            c9: Some((color_enum(), open_layer())),
+            c9: Some((
+                color_enum(),
+                open_layer(),
+                json!({"type": "string", "enum": C9_AREAS.map(|(area, _)| area)}),
+            )),
             hued: [
                 Some((wheel_enum(), open_layer())),
                 Some((wheel_enum(), open_layer())),
@@ -2391,13 +2436,13 @@ fn law_shape(law: &str, choices: &ColorChoices) -> Option<Value> {
             "required": ["chord", "assignments"]
         }),
         "C9" => {
-            let (colors, layers) = choices.c9.clone()?;
+            let (colors, layers, areas) = choices.c9.clone()?;
             json!({
                 "type": "object",
                 "properties": {
                     "color": colors,
                     "layer": layers,
-                    "area": {"type": "string", "enum": ["15-30", "30-50"]},
+                    "area": areas,
                     "others": {"type": "string", "enum": ["neutral", "keep"]}
                 },
                 "required": ["color", "layer", "area", "others"]
@@ -2513,11 +2558,14 @@ impl ColorsContext {
             )
         });
         // The ground stays (V1), so C9's strong color takes a layer: a closed
-        // shape the stage may recolor and move.
-        let c9 = some_layers(&self.c9_layers()).map(|layers| {
+        // shape the stage may recolor, as large as a range asks.
+        let c9 = self.c9_layers();
+        let c9 = some_layers(&c9.keys().copied().collect::<Vec<_>>()).map(|layers| {
+            let areas: BTreeSet<&str> = c9.values().flatten().copied().collect();
             (
                 json!({"type": "string", "enum": self.vivid.iter().map(|color| color.as_str()).collect::<Vec<_>>()}),
                 layers,
+                json!({"type": "string", "enum": areas}),
             )
         });
         let pairs: Vec<String> = self.pairs.iter().map(|(a, b)| format!("{a}-{b}")).collect();
@@ -2599,13 +2647,27 @@ impl ColorsContext {
         choices
     }
 
-    /// The layers C9 may enlarge: closed shapes the stage may recolor and move.
-    fn c9_layers(&self) -> Vec<usize> {
+    /// The layers C9 may fill, with the ranges each reaches: closed shapes the
+    /// stage may recolor, but the canvas filled whole, whose area as it is is
+    /// the least of a range or more. The tool resizes nothing (2026-12-26;
+    /// before, it enlarged a smaller layer).
+    fn c9_layers(&self) -> BTreeMap<usize, Vec<&'static str>> {
+        let canvas = self.units.x * self.units.y;
+        let positions = laws::layers(&self.score);
         self.colorable
             .iter()
             .copied()
             .filter(|layer| {
                 self.movable(*layer) && self.first_primitive(*layer).and_then(area_factor).is_some()
+            })
+            .filter_map(|layer| {
+                let area = marks_area(&self.score, positions.get(&layer)?, self.units);
+                let reached: Vec<&'static str> = C9_AREAS
+                    .iter()
+                    .filter(|(_, least)| area >= least * canvas)
+                    .map(|(name, _)| *name)
+                    .collect();
+                (!reached.is_empty()).then_some((layer, reached))
             })
             .collect()
     }
@@ -2723,10 +2785,12 @@ impl ColorsContext {
             );
             let color = if object.is_some() { "" } else { summary.color };
             if !colorable {
-                // Not colorable: a stated color, a scene word or an object
-                // word without a color (`ColorsContext::build`).
+                // Not colorable: a stated color, a row of a board, a scene word
+                // or an object word without a color (`ColorsContext::build`).
                 let reason = if line.stated.is_some() {
                     "stated"
+                } else if self.boards.contains(&layer) {
+                    "board"
                 } else {
                     "plugin"
                 };
@@ -2763,6 +2827,9 @@ impl ColorsContext {
         if !fixed_rows.is_empty() {
             rows.push(String::new());
             rows.push(FIXED_LAYER_HEAD[at].to_owned());
+            if !self.boards.is_empty() {
+                rows.push(BOARD_NOTE[at].to_owned());
+            }
             rows.push(FIXED_LAYER_COLUMNS.to_owned());
             rows.extend(fixed_rows);
         }
@@ -2887,7 +2954,7 @@ impl ColorsContext {
                     let pairs: Vec<String> = self
                         .c9_layers()
                         .into_iter()
-                        .filter_map(|layer| {
+                        .filter_map(|(layer, areas)| {
                             let seen = self.seen_colors(layer);
                             let colors: Vec<&str> = self
                                 .vivid
@@ -2895,7 +2962,9 @@ impl ColorsContext {
                                 .map(|color| color.as_str())
                                 .filter(|color| seen.contains(color))
                                 .collect();
-                            (!colors.is_empty()).then(|| format!("{layer} → {}", colors.join(", ")))
+                            (!colors.is_empty()).then(|| {
+                                format!("{layer} ({}) → {}", areas.join(", "), colors.join(", "))
+                            })
                         })
                         .collect();
                     if pairs.is_empty() {
@@ -2904,9 +2973,9 @@ impl ColorsContext {
                         format!(
                             "{}{}",
                             if ja {
-                                "layer と color: "
+                                "layer (area) と color: "
                             } else {
-                                "layer and color: "
+                                "layer (area) and color: "
                             },
                             pairs.join(between)
                         )
@@ -3514,12 +3583,80 @@ fn named(answer: &Answer) -> BTreeMap<usize, &'static str> {
     out
 }
 
+/// The layers that are the rows of one board: two or more in order, each one
+/// row of the same tiles in two colors in turn, laid under the one before and
+/// beginning with the other color. A color given to one row would break the
+/// alternation of the board, so the stage recolors none.
+fn board_rows(score: &Score) -> BTreeSet<usize> {
+    let layers = laws::layers(score);
+    let row = |layer: usize| -> Option<(&Instruction, [f64; 4], [Color; 2])> {
+        let [position] = layers.get(&layer)?.as_slice() else {
+            return None;
+        };
+        let instruction = &score.instructions[*position];
+        let one_row = matches!(
+            laws::recipe(instruction),
+            Some(inku_score::ResolvedPlacementRecipe::Grid { rows: 1, .. })
+        );
+        let cycle = instruction.arrangement.as_ref()?.color_cycle.as_slice();
+        let [a, b] = cycle else { return None };
+        one_row.then_some((instruction, laws::anchor_region(instruction)?, [*a, *b]))
+    };
+    let mut found = BTreeSet::new();
+    for layer in layers.keys().copied() {
+        let (Some((above, over, [a, b])), Some((below, under, cycle))) =
+            (row(layer), row(layer + 1))
+        else {
+            continue;
+        };
+        let near = |x: f64, y: f64| (x - y).abs() < 1e-5;
+        if cycle == [b, a]
+            && above.primitive == below.primitive
+            && above.size == below.size
+            && count_of(above) == count_of(below)
+            && near(over[0], under[0])
+            && near(over[2], under[2])
+            && near(over[3], under[1])
+        {
+            found.extend([layer, layer + 1]);
+        }
+    }
+    found
+}
+
+/// The estimate reads one color a layer, the median of its ink; a row of a
+/// board is as far from the ground as the farther of its two colors, so that
+/// it is seen while one of them is.
+fn see_boards(boards: &BTreeSet<usize>, score: &Score, paints: &[Paint], drawings: &mut [Drawing]) {
+    let ground = paints[index_of(score.background)].lightness;
+    let layers = laws::layers(score);
+    for layer in boards {
+        let positions = layers.get(layer).map_or(&[][..], Vec::as_slice);
+        let contrast = layer_colors(score, positions)
+            .into_iter()
+            .filter_map(color_named)
+            .map(|color| (paints[index_of(color)].lightness - ground).abs())
+            .fold(0.0, f64::max);
+        for drawing in &mut *drawings {
+            if let Some(look) = drawing.looks.get_mut(layer) {
+                look.contrast = contrast;
+            }
+        }
+    }
+}
+
 /// Why a layer's color is kept, in both languages.
 fn kept_because(context: &ColorsContext, layer: usize) -> Option<(String, String)> {
     if let Some(word) = context.stated.get(&layer) {
         return Some((
             format!("記述が言った色（「{word}」）"),
             format!("in a color the description states (“{word}”)"),
+        ));
+    }
+    if context.boards.contains(&layer) {
+        return Some((
+            "二色の盤の行".to_owned(),
+            "a row of a board of two colors".to_owned(),
         ));
     }
     context.plugins.contains(&layer).then(|| {
@@ -3846,9 +3983,7 @@ struct Painted {
     cycles: BTreeMap<usize, (Vec<Color>, bool)>,
     fades: BTreeMap<usize, FadeDirection>,
     handled: BTreeSet<usize>,
-    resized: BTreeSet<usize>,
     filled: BTreeSet<usize>,
-    moved: BTreeSet<usize>,
     /// The colors a kasane lays under a layer, from the lowest.
     kasane: BTreeMap<usize, Vec<Color>>,
 }
@@ -3949,9 +4084,7 @@ impl<'a> Painting<'a> {
                 cycles: BTreeMap::new(),
                 fades: BTreeMap::new(),
                 handled: BTreeSet::new(),
-                resized: BTreeSet::new(),
                 filled: BTreeSet::new(),
-                moved: BTreeSet::new(),
                 kasane: BTreeMap::new(),
             },
             tool_assigned: BTreeSet::new(),
@@ -4027,9 +4160,7 @@ impl<'a> Painting<'a> {
     /// drawn again. A faded layer is not: the estimate reads a layer's marks
     /// by one opacity, which a fade's faintest marks would set.
     fn reshaped(&self, layer: usize) -> bool {
-        self.out.handled.contains(&layer)
-            || self.out.resized.contains(&layer)
-            || self.out.filled.contains(&layer)
+        self.out.handled.contains(&layer) || self.out.filled.contains(&layer)
     }
 
     /// Draw the Score as painted so far, for the layers it reshaped.
@@ -4124,8 +4255,12 @@ impl<'a> Painting<'a> {
         self.check_aerial()?;
         self.check_d2()?;
         self.check_limits()?;
-        // A new ground changes the picture by itself.
-        if !self.trial && self.out.score == self.context.score && self.context.ground_from.is_none()
+        // A new ground changes the picture by itself, and colors that already
+        // fit the areas are B18's answer as they are.
+        if !self.trial
+            && self.out.score == self.context.score
+            && self.context.ground_from.is_none()
+            && self.answer.main_law != "B18"
         {
             return Err(refusal(
                 "no_change",
@@ -4376,26 +4511,9 @@ impl<'a> Painting<'a> {
         Ok(())
     }
 
-    /// The area of a layer's marks in short-edge units squared, as the
-    /// prototype counted it: a closed shape its width by its height by its
-    /// shape's factor, a line a hundredth of its length, a point a little.
+    /// The area of a layer's marks.
     fn area(&self, layer: usize) -> f64 {
-        let units = self.context.units;
-        self.positions(layer)
-            .into_iter()
-            .map(|position| {
-                let instruction = &self.out.score.instructions[position];
-                let (hx, hy) = laws::extent(instruction, units);
-                let one = match area_factor(instruction.primitive) {
-                    Some(factor) => factor * (2.0 * hx) * (2.0 * hy),
-                    None if laws::is_line(instruction.primitive) => {
-                        laws::py_max(2.0 * hx, 2.0 * hy) * 0.01
-                    }
-                    None => 0.0001,
-                };
-                f64::from(count_of(instruction)) * one
-            })
-            .sum()
+        marks_area(&self.out.score, &self.positions(layer), self.context.units)
     }
 
     /// The neutral farthest from the ground in lightness.
@@ -4416,79 +4534,28 @@ impl<'a> Painting<'a> {
         let Some(color) = color_of(&value["color"]) else {
             return Ok(());
         };
-        let units = self.context.units;
         let main = layer_number(&value["layer"]);
-        let positions = self.positions(main);
-        let Some(first) = positions.first() else {
+        let chosen = value["area"].as_str().unwrap_or_default();
+        let areas = self.context.c9_layers().remove(&main).unwrap_or_default();
+        if !areas.contains(&chosen) {
+            let areas = areas.join(", ");
             return Err(refusal(
-                "no_main",
-                format!("C9: layer {main} が無い"),
-                format!("C9: there is no layer {main}"),
-            ));
-        };
-        let primitive = self.out.score.instructions[*first].primitive;
-        let Some(_) = area_factor(primitive) else {
-            return Err(refusal(
-                "not_closed",
-                format!("C9: layer {main} は {} で塗れない", primitive.as_str()),
+                "c9_area",
                 format!(
-                    "C9: layer {main} is a {} and cannot be filled",
-                    primitive.as_str()
+                    "C9: layer {main} の今の面積は範囲 {chosen} に届かない。大きさは変えないので、area は {areas} にするか、ほかの層か法則にする"
+                ),
+                format!(
+                    "C9: layer {main} as it is does not reach the range {chosen}; no size changes, so make area {areas}, or take another layer or law"
                 ),
             ));
-        };
-        let target = if value["area"] == "15-30" {
-            C9_SMALL
-        } else {
-            C9_LARGE
-        };
-        let area = self.area(main);
-        let canvas = units.x * units.y;
-        let wanted = if area > 0.0 {
-            (target * canvas / area).sqrt()
-        } else {
-            1.0
-        };
-        let largest = positions
-            .iter()
-            .map(|position| {
-                2.0 * laws::largest_extent(&self.out.score.instructions[*position], units)
-            })
-            .fold(0.0, f64::max);
-        let factor = if largest > 0.0 {
-            wanted.min(C9_CAP / largest)
-        } else {
-            wanted
-        };
-        for position in &positions {
-            let instruction = &mut self.out.score.instructions[*position];
+        }
+        for position in self.positions(main) {
+            let instruction = &mut self.out.score.instructions[position];
             paint_instruction(instruction, color);
             instruction.filled = true;
-            laws::scale_geometry(instruction, factor);
-            if let Some(region) = laws::anchor_region(instruction) {
-                #[allow(clippy::float_cmp)]
-                if region[0] == region[2] {
-                    let half = laws::largest_extent(instruction, units);
-                    let (hx, hy) = (half / units.x, half / units.y);
-                    let x = laws::clamp_between(region[0], hx, 1.0 - hx);
-                    let y = laws::clamp_between(region[1], hy, 1.0 - hy);
-                    #[allow(clippy::float_cmp)]
-                    if x != region[0] || y != region[1] {
-                        laws::set_point_region(instruction, x, y);
-                        self.out.moved.insert(main);
-                    }
-                }
-            }
         }
         self.out.cycles.remove(&main);
         self.out.filled.insert(main);
-        #[allow(clippy::float_cmp)]
-        if factor != 1.0 {
-            self.out.resized.insert(main);
-        }
-        if factor < wanted {
-            self.note("c9_capped", Some(main), Some(color));
-        }
         let ground = self.context.paint(self.ground()).lightness;
         let neutral = self.neutral_for_ground();
         let neutralize = value["others"] == "neutral";
@@ -4582,8 +4649,14 @@ impl<'a> Painting<'a> {
                 .iter()
                 .map(|(color, d)| {
                     let mut clone = top.clone();
-                    if let Some(region) = laws::anchor_region(&clone) {
-                        let moved = [region[0] + d, region[1] + d, region[2] + d, region[3] + d];
+                    if let Some(region) = laws::placed_region(&clone) {
+                        let [dx, dy] = kasane_shift(region, *d, offset);
+                        let moved = [
+                            region[0] + dx,
+                            region[1] + dy,
+                            region[2] + dx,
+                            region[3] + dy,
+                        ];
                         clone.at = Some(inku_score::AtRegion { region: moved });
                         if let Some(resolved) = laws::resolved_mut(&mut clone) {
                             resolved.anchor =
@@ -4607,56 +4680,61 @@ impl<'a> Painting<'a> {
         Ok(())
     }
 
-    fn b18(&mut self) -> Result<(), Refusal> {
-        let mut chromatic: Vec<(usize, Color)> = Vec::new();
-        let layers: Vec<usize> = self.context.layers().collect();
-        for layer in layers {
-            let colors = self.colors_of(layer);
+    /// B18: the colors fit the areas as they are. The tool resizes nothing
+    /// (2026-12-26; before, it scaled each colored layer toward the inverse of
+    /// its color's light value) and checks that the layers of the color of the
+    /// highest light value are on average no larger than those of the lowest.
+    fn b18(&self) -> Result<(), Refusal> {
+        let mut colored = 0;
+        // By light value: a color of that value, the layers' areas, and whether
+        // the answer may recolor one of them.
+        let mut areas: Vec<(f64, Color, Vec<f64>, bool)> = Vec::new();
+        for layer in self.context.layers() {
             let shape = self.context.summary(layer).map(|summary| summary.shape);
-            if let [color] = colors.as_slice()
-                && light_value(*color).is_some()
-                && shape
-                    .is_some_and(|shape| laws::SIZED.iter().any(|sized| sized.as_str() == shape))
-                && self.context.movable(layer)
-            {
-                chromatic.push((layer, *color));
+            if !shape.is_some_and(|shape| laws::SIZED.iter().any(|sized| sized.as_str() == shape)) {
+                continue;
+            }
+            let colors = self.colors_of(layer);
+            let [color] = colors.as_slice() else { continue };
+            let Some(value) = light_value(*color) else {
+                continue;
+            };
+            colored += 1;
+            let area = self.area(layer);
+            #[allow(clippy::float_cmp)]
+            match areas.iter_mut().find(|(found, ..)| *found == value) {
+                Some((.., found, open)) => {
+                    found.push(area);
+                    *open |= !self.protected(layer);
+                }
+                None => areas.push((value, *color, vec![area], !self.protected(layer))),
             }
         }
-        if chromatic.len() < 2 {
+        if colored < 2 {
             return Err(refusal(
                 "b18_two",
                 "B18 は、色の付いた閉じた形か弧の層が2つ以上ある時に使う".to_owned(),
                 "B18 takes two or more colored layers of closed shapes or arcs".to_owned(),
             ));
         }
-        let mut reference = chromatic[0];
-        for entry in &chromatic[1..] {
-            if self.area(entry.0) > self.area(reference.0) {
-                reference = *entry;
-            }
-        }
-        let base = self.area(reference.0) * light_value(reference.1).unwrap_or(1.0);
-        for (layer, color) in chromatic {
-            if layer == reference.0 {
-                continue;
-            }
-            let want = base / light_value(color).unwrap_or(1.0);
-            let area = self.area(layer);
-            let mut factor = if area > 0.0 {
-                (want / area).sqrt()
-            } else {
-                1.0
-            };
-            if !(1.0 / PHI_SQUARED..=PHI_SQUARED).contains(&factor) {
-                self.note("b18_clamped", Some(layer), None);
-                factor = factor.clamp(1.0 / PHI_SQUARED, PHI_SQUARED);
-            }
-            for position in self.positions(layer) {
-                laws::scale_geometry(&mut self.out.score.instructions[position], factor);
-            }
-            #[allow(clippy::float_cmp)]
-            if factor != 1.0 {
-                self.out.resized.insert(layer);
+        areas.sort_by(|a, b| a.0.total_cmp(&b.0));
+        #[allow(clippy::cast_precision_loss)]
+        let mean = |found: &[f64]| found.iter().sum::<f64>() / found.len() as f64;
+        if let [(_, dark, low, dark_open), .., (_, light, high, light_open)] = areas.as_slice() {
+            let (low, high) = (mean(low), mean(high));
+            // Equal areas fit (the slack is the rounding of printed sizes), and
+            // colors the answer cannot change are not its fault.
+            if high > low * 1.001 && (*dark_open || *light_open) {
+                let (light, dark) = (light.as_str(), dark.as_str());
+                return Err(refusal(
+                    "b18_areas",
+                    format!(
+                        "B18: 光の値の高い {light} の層の面積（平均 {high:.4}）が、低い {dark} の層（平均 {low:.4}）より大きい。明るい色を小さい層に、暗い色を大きい層に当てる"
+                    ),
+                    format!(
+                        "B18: the layers in {light}, of a higher light value, are larger (on average {high:.4}) than those in {dark}, of a lower one ({low:.4}); put the lighter colors on the smaller layers and the darker ones on the larger"
+                    ),
+                ));
             }
         }
         Ok(())
@@ -5283,6 +5361,27 @@ impl<'a> Painting<'a> {
         }
     }
 
+    /// Whether a layer is a board, tiles of two colors in turn, with one of the
+    /// two seen: the other is the ground between them.
+    fn board_seen(&self, layer: usize) -> bool {
+        let positions = self.positions(layer);
+        !positions.is_empty()
+            && positions.iter().all(|position| {
+                let instruction = &self.out.score.instructions[*position];
+                matches!(
+                    laws::recipe(instruction),
+                    Some(inku_score::ResolvedPlacementRecipe::Grid { .. })
+                ) && instruction
+                    .arrangement
+                    .as_ref()
+                    .is_some_and(|arrangement| arrangement.color_cycle.len() == 2)
+            })
+            && self
+                .colors_of(layer)
+                .into_iter()
+                .any(|color| self.seen(layer, color) >= VISIBLE)
+    }
+
     fn visible_fix(&mut self) -> Result<(), Refusal> {
         let named = named(self.answer);
         let layers: Vec<usize> = self.context.layers().collect();
@@ -5300,6 +5399,9 @@ impl<'a> Painting<'a> {
             };
             if named.contains_key(&layer) || self.chosen_by_answer.contains(&layer) {
                 return Err(self.unseen(layer, unseen));
+            }
+            if self.board_seen(layer) {
+                continue;
             }
             let fixed: BTreeMap<usize, Vec<Color>> = self
                 .context
@@ -5737,6 +5839,26 @@ pub struct ColorsPrint {
     pub changed: BTreeSet<usize>,
 }
 
+/// How far a kasane's lower copy moves from the mark it lies under: right and
+/// down, and on a side where the widest shift (`offset`) would leave the paper,
+/// inward. A region with no room either way keeps that side; one with no room
+/// on both sides moves off the paper, and the answer is refused.
+fn kasane_shift(region: [f64; 4], d: f64, offset: f64) -> [f64; 2] {
+    let toward = |low: f64, high: f64| {
+        if high + offset <= 1.0 {
+            Some(d)
+        } else if low - offset >= 0.0 {
+            Some(-d)
+        } else {
+            None
+        }
+    };
+    match (toward(region[0], region[2]), toward(region[1], region[3])) {
+        (None, None) => [d, d],
+        (x, y) => [x.unwrap_or(0.0), y.unwrap_or(0.0)],
+    }
+}
+
 /// The place a kasane's lower copy is printed at, and the action it takes.
 fn copy_place(
     copy: &Instruction,
@@ -5859,19 +5981,8 @@ fn print_colors(context: &ColorsContext, painted: &Painted) -> Option<ColorsPrin
                 }
             }
         }
-        if painted.resized.contains(&layer) {
-            numeric.size = Some(laws::numeric_size(top, units)?);
-            edited.proportion = None;
-        }
         if painted.filled.contains(&layer) && !before_mark.filled {
             edited.set_untextured_surface("flat");
-        }
-        let mut range = printed.ranges[k].clone();
-        if painted.moved.contains(&layer) {
-            numeric.place = Some(NumericPlace::Point {
-                at: laws::center_of(top),
-            });
-            range = None;
         }
         // A kasane's lower colors, printed first so that they are drawn under it.
         for copy in copies {
@@ -5897,7 +6008,7 @@ fn print_colors(context: &ColorsContext, painted: &Painted) -> Option<ColorsPrin
         }
         out.changed.insert(out.printed.plan.layers.len());
         out.printed.plan.layers.push(edited);
-        out.printed.ranges.push(range);
+        out.printed.ranges.push(printed.ranges[k].clone());
         out.printed.joints.push(printed.joints[k].clone());
         out.printed.numeric.push(Some(numeric));
         out.from.push(k);
@@ -6173,6 +6284,9 @@ pub fn reprinted_record(
     }
     out
 }
+
+#[cfg(test)]
+mod law_tests;
 
 #[cfg(test)]
 mod regrounded_tests;

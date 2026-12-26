@@ -134,7 +134,7 @@ docker compose exec -T --user 10001:10001 api inku-chatgpt import < sealed.json
 
 応答に補助的なメッセージが含まれていても、正しい完了関数呼出しの引数だけを採用します。メッセージ本文から JSON を推測しません。「描画用の関数呼出し形式と一致しませんでした」は応答形式の診断で、再認証の指示ではありません。
 
-利用枠の上限に達したときは同じ登録の後続送信を止めます。「利用枠を管理」から ChatGPT の利用枠画面へ進み、回復後に本人が「利用枠を確認して再試行」を選びます。401/403 だけでトークンを削除せず、認可・利用枠上限・未対応機能・一時通信失敗を区別します。[モデルと推論](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)・[復旧](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
+利用枠の上限に達したときは同じ登録の後続送信を止めます。もう送った描画は、答えが届くまで続けます。「利用枠を管理」から ChatGPT の利用枠画面へ進み、回復後に本人が「利用枠を確認して再試行」を選びます。401/403 だけでトークンを削除せず、認可・利用枠上限・未対応機能・一時通信失敗を区別します。[モデルと推論](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)・[復旧](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
 
 ## 描画とサインアウト
 

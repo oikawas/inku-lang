@@ -64,8 +64,8 @@ def chatgpt_demo(monkeypatch):
         return "registered-profile", 17
 
     class Store:
-        def lock(self, key, deadline, check):
-            assert key == "wire:viewer:registered-profile"
+        def slot(self, key, count, deadline, check):
+            assert (key, count) == ("send:viewer:registered-profile", chatgpt_provider.SENDS_AT_ONCE)
             return nullcontext()
 
     def check_session(owner, profile, generation, cancel=None):

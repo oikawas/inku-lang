@@ -35,6 +35,13 @@ PUBLIC_CODES = frozenset(_CONSTANTS["public_codes"])
 FAILURE_ACTIONS = frozenset(_CONSTANTS["failure_actions"])
 
 
+# How many requests one registration has in flight at once: the drawings the
+# server works on at a time (host_limits.max_workers) and the Web's fan-out of
+# refinement candidates are both 4. OpenAI's documents name no limit; they ask
+# only that token refreshes are serialized, which the core's `refresh` lock does.
+SENDS_AT_ONCE = 4
+
+
 class ResponseFailure(ChatGPTError):
     """A failure the ChatGPT backend reported, as the shared core classified it."""
 
@@ -129,11 +136,11 @@ class _AdmissionCatalogAvailable(Exception):
 
 
 async def catalog(owner: str, profile_id: str, generation: int, deadline: float, cancel=None, *,
-                  force: bool = False, _wire_held: bool = False, _admission: bool = False) -> list[dict]:
+                  force: bool = False, _admission: bool = False) -> list[dict]:
     # The core's `catalog` procedure: a current list is local data; a refresh
-    # takes the wire slot inference holds (a send passes it held), refreshes the
-    # token, asks for the list, pauses the plan on a usage limit, and keeps the
-    # list in the registration read again under the edit lock.
+    # takes the `wire` lock, so one refresh serves every send that waits for it,
+    # refreshes the token, asks for the list, pauses the plan on a usage limit,
+    # and keeps the list in the registration read again under the edit lock.
     check = session_checker(owner, profile_id, generation, cancel, validate=check_session)
     check()
 
@@ -148,7 +155,7 @@ async def catalog(owner: str, profile_id: str, generation: int, deadline: float,
     try:
         listed = await run_flow("catalog", {"profile_id": profile_id, "generation": generation, "force": force,
                                             "deadline": time.time() + (deadline - time.monotonic())},
-                                owner, store=CredentialStore(), check=check, held=("wire",) if _wire_held else (),
+                                owner, store=CredentialStore(), check=check,
                                 on_wire_busy=use_saved_catalog if _admission else None)
     except _AdmissionCatalogAvailable as saved:
         return publication(saved.profile, saved.models)["models"]
@@ -169,11 +176,21 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
     # Validate image references before catalog refresh or any other HTTP call.
     built = (provider_wire.chatgpt_request(model, prompt, limit, images=images) if image_effect else None)
     check = session_checker(owner, profile_id, generation, cancel, validate=check_session)
+
+    def check_sent(*, force=False):
+        # A usage limit another send met pauses new requests. One already sent
+        # is let finish: its answer may still come, and is worth keeping.
+        try:
+            check(force=force)
+        except ChatGPTError as error:
+            if error.code != "chatgpt_quota":
+                raise
+
     store = CredentialStore()
     with ExitStack() as stack:
         wait_started = time.monotonic()
         try:
-            stack.enter_context(store.lock("wire:" + owner + ":" + profile_id, deadline, check))
+            stack.enter_context(store.slot("send:" + owner + ":" + profile_id, SENDS_AT_ONCE, deadline, check))
         finally:
             wait_finished = time.monotonic()
             if deadline is None:
@@ -183,10 +200,10 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
                 if on_wire_wait_finished is not None:
                     on_wire_wait_finished(wait_finished)
         if deadline is None:
-            # Pipeline attempts start their budget when the communication lock is acquired.
+            # Pipeline attempts start their budget when they get their place among the sends.
             deadline = wait_finished + int(action["timeout_ms"]) / 1000
         try:
-            models = await catalog(owner, profile_id, generation, deadline, cancel, _wire_held=True)
+            models = await catalog(owner, profile_id, generation, deadline, cancel)
             if not model_offered(models, model, purpose):
                 raise ChatGPTError("chatgpt_model_not_offered")
             token = await access_token(owner, profile_id, generation, deadline, cancel)
@@ -219,12 +236,12 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
                     stream = client.stream(built["method"], built["url"], content=built["body"].encode("utf-8"),
                                            headers=provider_wire.headers(built, token),
                                            timeout=max(0.001, deadline - time.monotonic()))
-                    response = await guarded(stream.__aenter__(), check, deadline)
+                    response = await guarded(stream.__aenter__(), check_sent, deadline)
                     status = response.status_code
                     request_id = response.headers.get(built["request_id_header"])
                     try:
                         if not response.is_success:
-                            content = await read_limited(response, check, deadline, built["error_limit"])
+                            content = await read_limited(response, check_sent, deadline, built["error_limit"])
                             if observation and image_effect:
                                 raw.extend(content)
                             raise response_error(status=status, request_id=request_id,
@@ -242,7 +259,7 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
                                     on_bytes(received)
                             return decoder.finish(status=status, request_id=request_id)
                         try:
-                            answer = await guarded(consume(), check, deadline)
+                            answer = await guarded(consume(), check_sent, deadline)
                         except (TimeoutError, httpx.TransportError) as error:
                             kind = "timeout" if isinstance(error, (TimeoutError, httpx.TimeoutException)) else "unavailable"
                             failure = transport_error(kind)
@@ -252,7 +269,7 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
                             ).get("diagnostic", {})
                             failure.diagnostic = {key: partial[key] for key in ("status", "request_id", "event_count", "last_event") if key in partial}
                             raise failure from None
-                        check(force=True)
+                        check_sent(force=True)
                         return answer
                     finally:
                         await stream.__aexit__(None, None, None)

@@ -6,6 +6,7 @@ import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
@@ -50,6 +51,17 @@ def seed(store, value):
         store.write("owner", saved)
 
 
+@contextmanager
+def every_send_taken(store, value):
+    """All the places a registration has for its requests, held by other drawings."""
+    from inku_server.chatgpt_provider import SENDS_AT_ONCE
+
+    with ExitStack() as held:
+        for _ in range(SENDS_AT_ONCE):
+            held.enter_context(store.slot("send:owner:" + value["id"], SENDS_AT_ONCE, time.monotonic() + 5))
+        yield
+
+
 @pytest.mark.parametrize("cache_lifetime", [300, -1], ids=["fresh", "expired"])
 def test_cached_model_admission_ignores_busy_wire_without_allowing_another_send(isolated, monkeypatch, cache_lifetime):
     from inku_server import chatgpt_provider as provider, chatgpt_store
@@ -77,13 +89,92 @@ def test_cached_model_admission_ignores_busy_wire_without_allowing_another_send(
             assert not provider.offered("owner", "not-published")
             with pytest.raises(ChatGPTError, match="chatgpt_session_changed"):
                 provider.offered("owner", "gpt-6-luna", profile_id=value["id"], generation=2)
-        # Refresh and inference still need the occupied wire slot; the core names
-        # a slot not had by the deadline as a time limit.
+        # A refresh still needs the occupied lock; the core names a lock not had
+        # by the deadline as a time limit.
         with pytest.raises(ChatGPTError, match="chatgpt_transport_timeout"):
             asyncio.run(provider.catalog("owner", value["id"], 1, time.monotonic() + 0.05, force=True))
-        with pytest.raises(TimeoutError):
-            asyncio.run(provider.request("owner", value["id"], 1, "gpt-6-luna",
-                                         {"tag": "generate_normalized_ddl", "payload": {"prompt": {}}}, time.monotonic() + 0.05, 1024))
+    with every_send_taken(isolated, value), pytest.raises(TimeoutError):
+        asyncio.run(provider.request("owner", value["id"], 1, "gpt-6-luna",
+                                     {"tag": "generate_normalized_ddl", "payload": {"prompt": {}}}, time.monotonic() + 0.05, 1024))
+
+
+SEND = {"tag": "generate_normalized_ddl", "payload": {"prompt": {"system": "Rust", "message": "Rust",
+                                                                 "response_schema": {"type": "object"}}}}
+
+
+def test_four_requests_of_one_registration_are_in_flight_at_once_and_a_fifth_waits(isolated):
+    from inku_server.chatgpt_provider import SENDS_AT_ONCE, request
+
+    value = profile(published_models=["model"], catalog={"expires_at": time.time() + 300, "models": [{"id": "model"}]})
+    seed(isolated, value)
+    wire, arguments = stream_bytes()
+    lock, let_go, full = threading.Lock(), threading.Event(), threading.Event()
+    flying, most, arrived = 0, 0, 0
+
+    async def answer(_request):
+        nonlocal flying, most, arrived
+        with lock:
+            flying, arrived = flying + 1, arrived + 1
+            most = max(most, flying)
+            if flying == SENDS_AT_ONCE:
+                full.set()
+        while not let_go.is_set():
+            await asyncio.sleep(0.01)
+        with lock:
+            flying -= 1
+        return httpx.Response(200, content=wire)
+
+    def send():
+        return asyncio.run(request("owner", value["id"], 1, "model", SEND, time.monotonic() + 10, 4096,
+                                   transport=httpx.MockTransport(answer)))
+
+    assert SENDS_AT_ONCE == 4
+    with ThreadPoolExecutor(SENDS_AT_ONCE + 1) as pool:
+        sends = [pool.submit(send) for _ in range(SENDS_AT_ONCE + 1)]
+        try:
+            assert full.wait(5)
+            time.sleep(0.3)
+            assert arrived == SENDS_AT_ONCE
+        finally:
+            let_go.set()
+        assert [each.result(timeout=5) for each in sends] == [arguments] * (SENDS_AT_ONCE + 1)
+    assert (most, arrived) == (SENDS_AT_ONCE, SENDS_AT_ONCE + 1)
+
+
+def test_a_usage_limit_stops_new_requests_and_lets_those_already_sent_finish(isolated):
+    from inku_server.chatgpt_provider import request
+
+    value = profile(published_models=["model"], catalog={"expires_at": time.time() + 300, "models": [{"id": "model"}]})
+    seed(isolated, value)
+    wire, arguments = stream_bytes()
+    refused, _ = stream_bytes(failed=True)
+    sent, let_go = threading.Event(), threading.Event()
+
+    async def slow(_request):
+        sent.set()
+        while not let_go.is_set():
+            await asyncio.sleep(0.01)
+        return httpx.Response(200, content=wire)
+
+    def send(transport):
+        return asyncio.run(request("owner", value["id"], 1, "model", SEND, time.monotonic() + 10, 4096, transport=transport))
+
+    with ThreadPoolExecutor(1) as pool:
+        earlier = pool.submit(send, httpx.MockTransport(slow))
+        try:
+            assert sent.wait(5)
+            with pytest.raises(ChatGPTError) as limit:
+                send(httpx.MockTransport(lambda _: httpx.Response(200, content=refused)))
+            assert limit.value.code == "subscription_sharing_usage_limit_exceeded"
+            assert isolated.profile("owner")["state"] == "quota"
+            with pytest.raises(ChatGPTError, match="chatgpt_quota"):
+                send(httpx.MockTransport(lambda _: pytest.fail("a new request after the usage limit")))
+            # Longer than the second for which a send trusts its last look at the registration.
+            time.sleep(1.2)
+            assert not earlier.done()
+        finally:
+            let_go.set()
+        assert earlier.result(timeout=5) == arguments
 
 
 @pytest.mark.parametrize("case, status, code", [
@@ -454,16 +545,9 @@ def observed_chatgpt_attempt(isolated, tmp_path, monkeypatch):
         "expires_at": time.time() + 300, "models": [{"id": "model"}],
     })
     seed(isolated, value)
-    wire_name = "wire:owner:" + value["id"]
     waiting = threading.Event()
-    original_lock = CredentialStore.lock
-
-    def lock(store, name, deadline=None, check=None, **kwargs):
-        if name == wire_name:
-            kwargs["on_busy"] = waiting.set
-        return original_lock(store, name, deadline, check, **kwargs)
-
-    monkeypatch.setattr(CredentialStore, "lock", lock)
+    original_slot = CredentialStore.slot
+    monkeypatch.setattr(CredentialStore, "slot", lambda *args, **kwargs: original_slot(*args, **{**kwargs, "on_busy": waiting.set}))
     engine = create_engine(f"sqlite:///{tmp_path / 'observed-attempt.db'}")
     ProviderObservationRow.__table__.create(engine)
     capture = ProviderObservationStore(engine, limit=16384)
@@ -476,7 +560,7 @@ def observed_chatgpt_attempt(isolated, tmp_path, monkeypatch):
               "timeout_ms": "250", "payload": {"prompt": {"system": "Rust", "message": "Rust",
                                                           "response_schema": {"type": "object"}}}}
     try:
-        yield SingleAttemptProvider(options, observation=(capture, "owner", "execution")), action, capture, wire_name, waiting, cancel
+        yield SingleAttemptProvider(options, observation=(capture, "owner", "execution")), action, capture, value, waiting, cancel
     finally:
         engine.dispose()
 
@@ -500,12 +584,12 @@ def test_observed_chatgpt_timeout_before_request_preserves_transport_failure(obs
 
 
 def test_chatgpt_wire_wait_does_not_spend_attempt_budget(isolated, observed_chatgpt_attempt, caplog):
-    attempt, action, capture, wire_name, waiting, _ = observed_chatgpt_attempt
+    attempt, action, capture, value, waiting, _ = observed_chatgpt_attempt
     wire, arguments = stream_bytes()
     attempt.transport = httpx.MockTransport(lambda _: httpx.Response(200, content=wire))
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        with isolated.lock(wire_name):
+        with every_send_taken(isolated, value):
             future = pool.submit(attempt, action)
             assert waiting.wait(2)
             time.sleep(0.35)
@@ -522,11 +606,11 @@ def test_chatgpt_wire_wait_does_not_spend_attempt_budget(isolated, observed_chat
 
 
 def test_chatgpt_wire_wait_can_be_cancelled(isolated, observed_chatgpt_attempt):
-    attempt, action, capture, wire_name, waiting, cancel = observed_chatgpt_attempt
+    attempt, action, capture, value, waiting, cancel = observed_chatgpt_attempt
     attempt.transport = httpx.MockTransport(lambda _: pytest.fail("unexpected provider communication"))
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        with isolated.lock(wire_name):
+        with every_send_taken(isolated, value):
             future = pool.submit(attempt, action)
             assert waiting.wait(2)
             cancel.set()
@@ -849,7 +933,7 @@ def test_runtime_cancel_closes_blocked_stream_and_releases_slot(isolated, monkey
     with pytest.raises(ChatGPTError, match="cancelled"):
         asyncio.run(request("owner", value["id"], 1, "model", action, time.monotonic() + 5, 1024, cancel))
     assert closed.is_set()
-    with isolated.lock("wire:owner:" + value["id"], time.monotonic() + 1):
+    with every_send_taken(isolated, value):
         pass
     wire, _ = stream_bytes()
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: real_client(transport=httpx.MockTransport(lambda _request: httpx.Response(200, content=wire)), **kwargs))

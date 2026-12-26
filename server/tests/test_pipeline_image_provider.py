@@ -131,7 +131,7 @@ def _chatgpt(monkeypatch, purposes):
     from inku_server import chatgpt_runtime
     monkeypatch.setattr(chatgpt_runtime, "_stopping", __import__("threading").Event())
     class Store:
-        def lock(self, *args):
+        def slot(self, *args):
             return nullcontext()
 
     monkeypatch.setattr(chatgpt_provider, "CredentialStore", Store)

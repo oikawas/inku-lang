@@ -1469,6 +1469,10 @@ export interface LangPack {
 	museumPlayingOriginal: string;
 	museumPlayingStandard: string;
 	museumNextTime: string;
+	museumView: string;
+	museumViewAuto: string;
+	museumViewSolid: string;
+	museumViewSpace: string;
 	museumBackdrop: string;
 	museumBackdropAuto: string;
 	museumBackdropWater: string;

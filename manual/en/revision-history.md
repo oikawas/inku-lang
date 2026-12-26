@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-26 — How the Web exhibition shows a work
+
+Added section 7.3, "View a work in the exhibition", to "Creating Images". It covers the three choices of `Show as` in `Viewing settings`, what happens during a change, and the effect on the backdrop and films.
+
 ## 2026-12-25 — Moving things in the picture on the Web
 
 Added section 8.7, "Move Things in the Picture", to "Creating Images". It covers how to start, `Choose from a list`, keeping the result, the works where things cannot be moved, and the refinements a kept work can take. The passages on the held description (section 6), the places in `Composition and laws`, and the `Derived by` row in the lineage and the provenance now cover works whose things were moved.

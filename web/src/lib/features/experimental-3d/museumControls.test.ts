@@ -6,7 +6,7 @@ import { readMusic } from './museumIntro';
 import { readBackdrop, setBackdrop } from './museumSky';
 import { readStyle, setStyle, type MuseumStyle } from './museumStyle';
 
-const { LastChoice, museumNotice, OptionsWindow } = await import('./museumControls.svelte.ts' as string) as typeof import('./museumControls.svelte');
+const { LastChoice, museumNotice, OptionsWindow, withinTime } = await import('./museumControls.svelte.ts' as string) as typeof import('./museumControls.svelte');
 const { default: MuseumOptions } = await import('./MuseumOptions.svelte' as string);
 const { default: MuseumSettings } = await import('../settings/MuseumSettings.svelte' as string);
 
@@ -70,6 +70,47 @@ test('only the style chosen last takes effect',async()=>{
 	assert.equal(style,'festival');
 });
 
+test('a change of view and a change of style wait for each other, and a failure keeps what was shown',async()=>{
+	type Look={style:string;view:string};
+	let now:Look={style:'quiet',view:'solid'}, broken=false;
+	const steps:string[]=[];
+	const choice=new LastChoice<Look>(()=>now,async(next,signal)=>{
+		for(const part of ['style','view'] as const){
+			if(next[part]===now[part]) continue;
+			await new Promise(done=>setTimeout(done,5));
+			signal.throwIfAborted();
+			if(part==='view' && broken) throw Error('no scene');
+			now={...now,[part]:next[part]};
+			steps.push(next[part]);
+		}
+	},(a,b)=>a.style===b.style && a.view===b.view);
+	const first=choice.choose({style:'quiet',view:'space'});
+	assert.equal(await choice.choose({style:'beat',view:'space'}),'later');
+	assert.equal(await first,'done');
+	assert.deepEqual(steps,['beat','space'],'the view is made for the style that is playing');
+	assert.equal(await choice.choose({...now}),'done');
+	assert.equal(steps.length,2,'the same choice again does nothing');
+	broken=true;
+	assert.equal(await choice.choose({style:'beat',view:'solid'}),'failed');
+	assert.deepEqual(now,{style:'beat',view:'space'});
+});
+
+test('a change that takes too long, or that nobody waits for, ends',async()=>{
+	const never=new Promise<void>(()=>{}), exhibition=new AbortController();
+	const slow=withinTime(5,exhibition.signal);
+	await assert.rejects(slow.wait(never));
+	assert.equal(slow.signal.aborted,true);
+	const left=withinTime(1000,exhibition.signal), waiting=assert.rejects(left.wait(never));
+	exhibition.abort();
+	await waiting;
+	assert.equal(withinTime(1000,exhibition.signal).signal.aborted,true);
+	const quick=withinTime(5,new AbortController().signal);
+	assert.equal(await quick.wait(Promise.resolve(7)),7);
+	quick.done();
+	await new Promise(done=>setTimeout(done,15));
+	assert.equal(quick.signal.aborted,false);
+});
+
 test('the settings page and the window show the same saved choices under the same keys',()=>{
 	const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
 	const store=new Map([['inku.ddl3d.museum.chamber.v1','painting'],['inku.ddl3d.museum.intro','off']]);
@@ -88,6 +129,8 @@ test('the settings page and the window show the same saved choices under the sam
 		const window=render(MuseumOptions,{props:{backdrop:readBackdrop(),style:readStyle(),onBackdrop(){},onStyle(){}}}).body;
 		assert.deepEqual(chosen(page),['beat',readMusic(),'silk','no intro']);
 		assert.deepEqual(chosen(window),chosen(page));
+		const shown=render(MuseumOptions,{props:{view:'space',onView(){},backdrop:readBackdrop(),style:readStyle(),onBackdrop(){},onStyle(){}}}).body;
+		assert.deepEqual(chosen(shown),['space',...chosen(page)],'the view is chosen for one work, in the window alone');
 	} finally {
 		if(old) Object.defineProperty(globalThis,'localStorage',old);
 		else Reflect.deleteProperty(globalThis,'localStorage');

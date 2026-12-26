@@ -7,13 +7,17 @@
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
 	import MuseumOptions from './MuseumOptions.svelte';
-	import { LastChoice, museumNotice, OptionsWindow } from './museumControls.svelte';
+	import { LastChoice, museumNotice, OptionsWindow, withinTime } from './museumControls.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { readMuseumIntro, readMusic } from './museumIntro';
 	import { readStyle, setStyle, exhibitionMix, keepPerformance, type MuseumStyle } from './museumStyle';
 	import { exhibitionAudio } from './museumSpace';
-	// `chosen` is what the window shows; `style` is what is playing.
-	let style = $state<MuseumStyle>('quiet'), chosen = $state<MuseumStyle>('quiet');
+	import { readView, setView, type View } from './museumView';
+	// `chosen` is what the window shows; `style` is what is playing and `view`
+	// what is on screen.
+	type Look = { style:MuseumStyle; view:View };
+	let style = $state<MuseumStyle>('quiet'), view = $state<View>('auto');
+	let chosen = $state<Look>({style:'quiet',view:'auto'});
 	let switching = $state(false), switchFailed = $state(false);
 	let originalScore = '';
 	import { historyListDescription } from '../../historyManagerPresentation';
@@ -28,14 +32,22 @@
 	const description=$derived(historyListDescription(rawDescription));
 	let background=$state<Sky>('auto');
 	let intro=$state(true), standard=$state(false);
-	let dialog:HTMLDialogElement, canvas:HTMLCanvasElement;
+	let dialog:HTMLDialogElement;
+	// The canvas on screen, and while the view changes also the one it is made
+	// ready on. Every scene has a canvas of its own.
+	let boards=$state<number[]>([]), front=$state(0);
+	const canvases=new Map<number,HTMLCanvasElement>();
+	let guard:AbortController|undefined;
 	let stage=$state<'closed'|'show'>('closed');
 	let original=$state(''), compare=$state(false), reading=$state(false);
 	let caption=$state(false);
 	let status=$state<OnpuSnapshot['status']>('idle');
 	let ready=$state(false), unavailable=$state(false), preparing=$state(false);
 	let owned=false, frame=0, abort:AbortController|undefined;
-	let scene:Awaited<ReturnType<typeof prepareMuseum>>|undefined;
+	type Scenes=Awaited<ReturnType<typeof prepareMuseum>>;
+	let scene:Scenes|undefined;
+	// The shapes stay when the scene goes, and what suits the work once known.
+	let shapes:Scene|undefined, suited:Scenes['shown']|undefined;
 	const words=$derived(!!title.trim() || !!description.trim());
 	$effect(()=>{
 		const current=player;
@@ -51,7 +63,7 @@
 	const options=new OptionsWindow();
 	const optionsId=$props.id();
 	let optionsButton:HTMLButtonElement, optionsPanel=$state<HTMLElement>(), optionsHeight=$state(0);
-	let styleChoice:LastChoice<MuseumStyle>;
+	let lookChoice:LastChoice<Look>;
 	async function toggleOptions(){
 		options.open=!options.open;
 		if(!options.open) return;
@@ -80,7 +92,8 @@
 		abort?.abort();
 		cancelAnimationFrame(frame);
 		scene?.dispose();
-		scene=undefined;
+		scene=shapes=suited=undefined;
+		for(const id of [...boards]) removeBoard(id);
 		if(owned && player.snapshot.workId===workId) player.endExhibition();
 		owned=false;
 		originalScore='';
@@ -95,14 +108,36 @@
 		if(preparing || status==='loading') finish();
 		else player.pause();
 	}
+	async function addBoard(){
+		const id=Math.max(front,...boards)+1;
+		boards.push(id);
+		await tick();
+		return id;
+	}
+	function removeBoard(id:number){
+		if(id===front) guard?.abort();
+		// Browsers keep few contexts, and one left to the collector still counts.
+		canvases.get(id)?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+		boards=boards.filter(other=>other!==id);
+	}
+	function showBoard(id:number){
+		guard?.abort();
+		guard=new AbortController();
+		front=id;
+		canvases.get(id)!.addEventListener('webglcontextlost',()=>{
+			ready=false; unavailable=true; cancelAnimationFrame(frame);
+		},{signal:guard.signal});
+	}
+	function drawNow(on:Scenes, position:number){
+		const length=player.snapshot.cycleLength, sample=Math.floor(position*length);
+		on.draw(sample,background,skyPhase(sample,length,SYNTH_RATE));
+	}
 	function draw(){
 		if(!scene || stage!=='show') return;
 		const pos=player.position(true);
 		if(ready && pos!==null) {
-			const length=player.snapshot.cycleLength;
-			const sample=Math.floor(pos*length);
 			try {
-				scene.draw(sample,background,skyPhase(sample,length,SYNTH_RATE));
+				drawNow(scene,pos);
 			} catch {
 				scene.dispose();
 				scene=undefined;
@@ -116,9 +151,14 @@
 		const signal=abort!.signal;
 		const timer=setTimeout(()=>{if(!signal.aborted && preparing) finish();},30000);
 		try {
-			const next=await prepareMuseum(canvas,result,viewerUrl,text,signal,prepared,style);
+			const id=await addBoard();
+			if(signal.aborted) return;
+			showBoard(id);
+			const next=await prepareMuseum(canvases.get(id)!,result,viewerUrl,text,signal,prepared,style,view);
 			if(signal.aborted) {next.dispose();return;}
 			scene=next;
+			shapes=next.scene;
+			if(view==='auto') suited=next.shown;
 			ready=true;
 			await tick();
 			if(!signal.aborted) draw();
@@ -142,22 +182,58 @@
 		setStyle(next);
 		owned=true;
 	}
-	async function changeStyle(next:MuseumStyle){
+	// Made ready out of sight while the present scene plays on, and put in its
+	// place with the picture of the same moment.
+	async function applyView(next:View, attempt:AbortSignal){
+		const target=next==='auto'?suited:next;
+		if(!scene || target!==scene.shown){
+			const {signal,wait,done}=withinTime(30000,abort!.signal,attempt);
+			let id:number|undefined, made:Scenes|undefined;
+			try {
+				id=await addBoard();
+				signal.throwIfAborted();
+				made=await wait(prepareMuseum(canvases.get(id)!,result,viewerUrl,player.scoreText,signal,shapes,style,target ?? next,true));
+				signal.throwIfAborted();
+				const position=player.position(true);
+				if(!scene || position===null) throw Error('performance ended');
+				drawNow(made,position);
+				const last=front;
+				scene.dispose();
+				scene=made;
+				showBoard(id);
+				removeBoard(last);
+			} catch(error) {
+				made?.dispose();
+				if(id!==undefined) removeBoard(id);
+				throw error;
+			} finally {done();}
+			if(next==='auto') suited=scene.shown;
+		}
+		view=next;
+		setView(workId,next);
+	}
+	async function applyLook(next:Look, attempt:AbortSignal){
+		if(next.style!==style) await applyStyle(next.style,attempt);
+		if(next.view!==view) await applyView(next.view,attempt);
+	}
+	async function changeLook(next:Partial<Look>){
 		const signal=abort!.signal;
-		chosen=next;
+		chosen={...chosen,...next};
 		switching=true;
 		switchFailed=false;
-		const result=await styleChoice.choose(next);
+		const result=await lookChoice.choose(chosen);
 		if(signal.aborted || result==='later') return;
 		switching=false;
-		if(result==='failed') {chosen=style;switchFailed=true;}
+		if(result==='failed') {chosen={style,view};switchFailed=true;}
 	}
 	function start(){
 		caption=intro && words;
 		stage='show';
 		preparing=true;
 		const music=readMusic();
-		style=chosen=readStyle();
+		style=readStyle();
+		view=readView(workId);
+		chosen={style,view};
 		const mode=style;
 		const preview=music!=='off' || mode!=='quiet';
 		standard=false;
@@ -209,10 +285,7 @@
 		intro=readMuseumIntro();
 		background=readBackdrop();
 		abort=new AbortController();
-		styleChoice=new LastChoice(()=>style,applyStyle);
-		canvas.addEventListener('webglcontextlost',()=>{
-			ready=false; unavailable=true; cancelAnimationFrame(frame);
-		},{signal:abort.signal});
+		lookChoice=new LastChoice(()=>({style,view}),applyLook,(a,b)=>a.style===b.style && a.view===b.view);
 		compare=reading=unavailable=ready=preparing=false;
 		original=svgURL(result.svg);
 		dialog.showModal();
@@ -239,8 +312,10 @@
 			{#if original}
 				<img src={original} alt={title} class:conceal={ready} />
 			{/if}
-			<canvas bind:this={canvas} class:conceal={!ready}
-				ondblclick={()=>{if(options.doublePressEnds) finish();}}></canvas>
+			{#each boards as id (id)}
+				<canvas class:conceal={!ready || id!==front} ondblclick={()=>{if(options.doublePressEnds) finish();}}
+					{@attach canvas=>{canvases.set(id,canvas);return ()=>{canvases.delete(id);};}}></canvas>
+			{/each}
 			{#snippet titles()}
 				<div class="titles">
 					{#if title}<h2>{title}</h2>{/if}
@@ -262,8 +337,8 @@
 			{/if}
 			{#if options.open}
 				<section class="options" id="{optionsId}-options" aria-label={t().museumOptions} bind:this={optionsPanel} bind:clientHeight={optionsHeight}>
-					<MuseumOptions backdrop={background} style={chosen} noBackdrop={unavailable} styleHeld={preparing || !performing} {switching}
-						onBackdrop={value=>setBackdrop(background=value)} onStyle={changeStyle} />
+					<MuseumOptions view={chosen.view} viewHeld={!ready || !performing} backdrop={background} style={chosen.style} noBackdrop={unavailable} styleHeld={preparing || !performing} {switching}
+						onBackdrop={value=>setBackdrop(background=value)} onView={view=>changeLook({view})} onStyle={style=>changeLook({style})} />
 				</section>
 			{/if}
 		</div>
@@ -282,7 +357,7 @@
 		{#if stage==='show'}
 			<MoviePanel disabled={!ready || switching || !performing || player.snapshot.workId!==workId} pause={()=>player.pause()} source={()=>({
 				work:result,viewer:viewerUrl,music:player.scoreText,cycle:player.snapshot.cycleLength,
-				title,description,sky:background,style
+				title,description,sky:background,style,view:scene!.shown
 			})}/>
 		{/if}
 		{@render tool('btn-close',t().museumExit,{onclick:finish})}

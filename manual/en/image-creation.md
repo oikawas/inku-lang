@@ -393,6 +393,23 @@ On the Web, choose “Onpu (looping WAV)” under “More” in a saved work's e
   - `This browser cannot play sound.`: open it in a browser that can play sound.
 - In developer mode, use the “10 seconds before the seam” icon to jump near the end of the loop, or the “Advance 10 seconds” icon to move forward from the current position. The current and total loop time stay visible while paused.
 
+### 7.3 View a work in the exhibition
+
+For a saved work, the exhibition button (an easel) at the lower right shows the picture across the whole screen with music. It plays sound. `Exit` or Esc returns to the previous screen. The saved work does not change.
+
+`Show as` in `Viewing settings` chooses how the work appears.
+
+| Show as | How it appears |
+|---|---|
+| `Automatic` | Selects the one that suits the work (the default) |
+| `Solids` | The shapes become spheres, prisms and tubes that move |
+| `Picture space` | Sky, sea and land spread out at the back and things stand in them. Rings and faint paint stay as painted. It suits landscapes |
+
+- You can change it while the music plays. The music and the present scene go on while `Switching…` shows. If it says `Could not switch`, the work stays as it was.
+- This browser remembers the choice for each work. Returning to `Automatic` clears it.
+- When you choose a `Backdrop` in `Picture space`, only the bands of sky, sea and land in the picture stand in front of it.
+- `Save video` exports what is on screen at that moment. It cannot be pressed during a change.
+
 ## 8. Refine
 
 A refinement changes exactly one element at a time, chosen from the work-editing menu (`Refine` on the Work tab, or `…` on each work in the Lineage tab). The menu runs lightest first in three groups: `Color and texture`, `Form and instructions`, and `Redraw from the description`. The items that always call the LLM carry an `LLM` mark (they take time and tokens).
@@ -818,7 +835,7 @@ Open it from `Settings` in the app rail. The pages are in four groups: `Viewing`
 
 | Group | Pages and contents |
 |---|---|
-| Viewing | `Display` (text size, caption position, UI mode, facts under history thumbnails, mascot, and related controls) and `Exhibit` (the title and description, music, and viewing style of the exhibition) |
+| Viewing | `Display` (text size, caption position, UI mode, facts under history thumbnails, mascot, and related controls) and `Exhibit` (the backdrop, viewing style and music of the exhibition, and whether the title and description show at the start) |
 | Making | `Drawing defaults` (also what goes into an image's source note, under `Picture`, and the retry count, under `Batch: descriptions`), `Examples`, `Demo`, and `Export` (six tabs: `Save location`, `PNG`, `Animation`, `Share card`, `Watermark`, and `Clipboard`) |
 | Connections and administration | Administrators manage shared `Models`, `Users`, `DB settings`, and `Log retention`. Leaders can also manage users within their scope. Where Sign in with ChatGPT is enabled, members can open `ChatGPT` and their own `Models` settings. Administrators' `Detailed` mode also shows `Other (server)` and `Limits` |
 | Extensions and details | `Detailed` shows `Plugins` and `Unread words` |

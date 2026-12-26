@@ -43,7 +43,8 @@ export class OptionsWindow {
 export class LastChoice<T> {
 	#wanted!:{value:T};
 	#run:AbortController|undefined;
-	constructor(private readonly current:()=>T, private readonly apply:(value:T,signal:AbortSignal)=>Promise<void>) {}
+	constructor(private readonly current:()=>T, private readonly apply:(value:T,signal:AbortSignal)=>Promise<void>,
+		private readonly same:(a:T,b:T)=>boolean=Object.is) {}
 	/** 'later' when a run already under way will take the value up. */
 	async choose(value:T):Promise<'done'|'failed'|'later'> {
 		this.#wanted={value};
@@ -53,10 +54,33 @@ export class LastChoice<T> {
 				const now=this.#wanted;
 				this.#run=new AbortController();
 				let failed=false;
-				try {if(now.value!==this.current()) await this.apply(now.value,this.#run.signal);}
+				try {if(!this.same(now.value,this.current())) await this.apply(now.value,this.#run.signal);}
 				catch {failed=true;}
 				if(now===this.#wanted) return failed?'failed':'done';
 			}
 		} finally {this.#run=undefined;}
 	}
+}
+
+/** A signal that also ends with any of `others`, or after `limit` milliseconds.
+ * `wait` ends with it, even when the work itself never answers. Call `done` when
+ * the work is over. */
+export function withinTime(limit:number,...others:AbortSignal[]) {
+	const own=new AbortController(), end=()=>own.abort();
+	const timer=setTimeout(end,limit);
+	for(const other of others){
+		if(other.aborted) end();
+		other.addEventListener('abort',end,{once:true});
+	}
+	const {signal}=own;
+	return {signal,wait<T>(work:Promise<T>) {
+		return new Promise<T>((resolve,reject)=>{
+			if(signal.aborted) reject(signal.reason);
+			signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+			work.then(resolve,reject);
+		});
+	},done(){
+		clearTimeout(timer);
+		for(const other of others) other.removeEventListener('abort',end);
+	}};
 }

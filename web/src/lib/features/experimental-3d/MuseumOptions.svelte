@@ -6,10 +6,14 @@
 	import { readMuseumIntro, setMuseumIntro, readMusic, setMusic, type ExhibitionMusic } from './museumIntro';
 	import type { Sky } from './museumSky';
 	import type { MuseumStyle } from './museumStyle';
-	let { backdrop, style, onBackdrop, onStyle, page=false, noBackdrop=false, styleHeld=false, switching=false }: {
+	import type { View } from './museumView';
+	let { view, backdrop, style, onView, onBackdrop, onStyle, page=false, viewHeld=false, noBackdrop=false, styleHeld=false, switching=false }: {
+		/** Chosen for one work, so the settings page has none. */
+		view?:View; onView?:(value:View)=>void;
 		backdrop:Sky; style:MuseumStyle; onBackdrop:(value:Sky)=>void; onStyle:(value:MuseumStyle)=>void;
 		/** On the settings page: its spacing, and a note on the styles. */
 		page?:boolean;
+		viewHeld?:boolean;
 		/** Only the original is shown, so there is no backdrop to change. */
 		noBackdrop?:boolean;
 		/** Nothing is playing yet. The choice keeps the focus but does not move. */
@@ -18,6 +22,9 @@
 	}=$props();
 	const id=$props.id();
 	const field=$derived(page?'settings-field':'field');
+	const views=$derived([
+		['auto',t().museumViewAuto],['solid',t().museumViewSolid],['space',t().museumViewSpace]
+	] as const satisfies readonly (readonly [View,string])[]);
 	const backdrops=$derived([
 		['auto',t().museumBackdropAuto],['water',t().museumBackdropWater],['mist',t().museumBackdropMist],['stars',t().museumBackdropStars],
 		['silk',t().museumBackdropSilk],['leaves',t().museumBackdropLeaves],['plain',t().museumBackdropPlain]
@@ -45,6 +52,9 @@
 	</div>
 {/snippet}
 
+{#if view && onView}
+	{@render segments('view',t().museumView,views,view,value=>onView(value as View),viewHeld,switching)}
+{/if}
 <div class={field}>
 	<label for="{id}-backdrop">{t().museumBackdrop}</label>
 	<select id="{id}-backdrop" value={backdrop} disabled={noBackdrop} onchange={event=>onBackdrop(event.currentTarget.value as Sky)}>

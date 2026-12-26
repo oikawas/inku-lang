@@ -28,3 +28,13 @@ If a saved range has a record, editing just its words makes the drawing model up
 In {{ui:web:ddlNewButton}}, quoted words also appear without vocabulary highlighting and numbers are folded. When there are phrases to place, “Uses an LLM” and the phrase count appear below the editor before you draw.
 
 Click {{ui:web:placementMoved}} and then {{ui:web:placementBind}} to keep its current words and numbers together. For {{ui:web:placementOff}}, press {{ui:web:placementFit}} to restore the target without contacting a model. For an untagged phrase, click its words or mark and open Refine. The same menu offers actions for all phrases. {{ui:web:placementAgain}} asks the model to place one or all phrases again and creates a child work.
+
+### View it in the exhibition
+
+See the picture across the whole screen with music. It plays sound.
+
+1. In the {{ui:web:tabCanvas}} tab, press the {{ui:web:museumRoom}} button (the easel icon) at the bottom right of the work.
+2. Press {{ui:web:museumOptions}} to choose {{ui:web:museumView}}. It starts with {{ui:web:museumViewAuto}}, which selects the one that suits the work. {{ui:web:museumViewSolid}} turns the shapes into solids that move. {{ui:web:museumViewSpace}} spreads sky, sea and land at the back, with things standing in them.
+3. Press {{ui:web:museumExit}} to return.
+
+{{ui:web:museumView}} can be changed while the music plays, and this browser remembers it for each work. The saved work does not change.

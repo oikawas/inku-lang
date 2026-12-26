@@ -28,3 +28,13 @@
 {{ui:web:ddlNewButton}}でも、引用内の言葉に歳時記の色は付かず、括弧の数字は畳まれる。描くときに置く句があれば、編集欄の下に「LLM を呼びます」と件数が出る。
 
 {{ui:web:placementMoved}}の札を押して{{ui:web:placementBind}}を押すと今の言葉と数字を結ぶ。{{ui:web:placementOff}}には{{ui:web:placementFit}}で送信せずに戻せる。札のない句は言葉か印を押して推敲を開く。全句の操作もここにある。{{ui:web:placementAgain}}は選んだ句か全ての句をモデルが読み直して子の作品を作る。
+
+### 展示で見る
+
+絵を画面いっぱいに出し、曲と一緒に見る。音が鳴る。
+
+1. {{ui:web:tabCanvas}}のタブで、作品の右下の{{ui:web:museumRoom}}のボタン（イーゼルのアイコン）を押す。
+2. {{ui:web:museumOptions}}を押すと、{{ui:web:museumView}}を選べる。初めは{{ui:web:museumViewAuto}}で、作品に合う方になる。{{ui:web:museumViewSolid}}は、描いた形が立体になって動く。{{ui:web:museumViewSpace}}は、空や海や地面が後ろに広がり、その中に物が立つ。
+3. {{ui:web:museumExit}}を押すと、元の画面に戻る。
+
+{{ui:web:museumView}}は曲の途中でも替えられ、作品ごとにこのブラウザに残る。保存した作品は変わらない。

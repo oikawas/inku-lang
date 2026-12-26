@@ -5,6 +5,7 @@ import type { OnpuWorkerReply } from '../onpu/protocol';
 import { prepareMuseum } from './museum';
 import { exhibitionAudio } from './museumSpace';
 import type { MuseumStyle } from './museumStyle';
+import type { View } from './museumView';
 import { limitMovieDuration } from './movieTiming';
 import { skyPhase, type Sky } from './museumSky';
 import { exposure, logo, moviePlan, rate, titlePlate, type MovieOptions } from './movieLayout';
@@ -13,7 +14,7 @@ import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Mp4OutputFo
 
 type Source={
 	work:PaintResult; viewer:string; music:string; cycle:number;
-	title:string; description:string; sky:Sky; style:MuseumStyle;
+	title:string; description:string; sky:Sky; style:MuseumStyle; view:View;
 };
 
 type Picker=(options:{suggestedName:string;types:{description:string;accept:Record<string,string[]>}[]})=>Promise<FileSystemFileHandle>;
@@ -76,7 +77,7 @@ export async function saveMovie(source:Source,options:MovieOptions,signal:AbortS
 	const ctx=composite.getContext('2d',{alpha:false})!;
 	const plate=options.words && (source.title.trim()||source.description.trim())?
 		titlePlate(width,height,source.title,source.description):null;
-	const scene=await prepareMuseum(surface,source.work,source.viewer,source.music,signal,undefined,source.style);
+	const scene=await prepareMuseum(surface,source.work,source.viewer,source.music,signal,undefined,source.style,source.view);
 	const pcm=options.music?sound(source,options.loop,signal):null;
 	let file:FileSystemWritableFileStream|undefined, output:Output|undefined;
 	try {

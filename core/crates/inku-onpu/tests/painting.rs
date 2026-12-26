@@ -8,7 +8,7 @@ use inku_onpu::{
 };
 
 fn base() -> Onpu {
-    serde_json::from_str(include_str!("fixtures/onpu/w03.json")).unwrap()
+    serde_json::from_str(include_str!("fixtures/onpu/layers_w03.json")).unwrap()
 }
 fn paint(id: u32, x: u16, y: u16) -> Pigment {
     Pigment {

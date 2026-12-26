@@ -7,11 +7,11 @@ use sha2::{Digest, Sha256};
 fn steady_wav_has_pcm_and_loop_headers() {
     for (name, expected) in [
         (
-            "w01",
+            "layers_w01",
             "59a6f1497517dc3d41771bb2c0e0ad6d30478c332f0f40a64454ffafff143a3e",
         ),
         (
-            "w02",
+            "layers_w02",
             "cdbbcb2e6cd99d689ad96555bca493eec89f50f256b90a6f5e560673e8307af3",
         ),
     ] {

@@ -97,7 +97,7 @@ fn orbit_and_polyphony_follow_the_same_clock() {
 
 #[test]
 fn orbit_visits_the_reverse_and_overhead_without_pumping() {
-    let work: Onpu = serde_json::from_str(include_str!("fixtures/onpu/w03.json")).unwrap();
+    let work: Onpu = serde_json::from_str(include_str!("fixtures/onpu/layers_w03.json")).unwrap();
     let show = Exhibition::prepare(&work).unwrap();
     let mut last = 0.;
     let (mut high, mut rear) = (false, false);

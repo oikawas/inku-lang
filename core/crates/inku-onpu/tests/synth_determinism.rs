@@ -4,7 +4,8 @@
 //! (macOS arm64 by hand, Linux x86_64 in CI) and
 //! `inku-onpu-wasm/tests/node/run.mjs` checks it on wasm32.
 //!
-//! The twelve works are hashed over their first two seconds (PLAN §14), the
+//! The twelve works (their layered performances and their songs) are hashed
+//! over their first two seconds (PLAN §14), the
 //! seam fixtures over two whole turns (both sides of the seam, the key
 //! change, the ticks and the tied drone) and the worst case over two seconds.
 

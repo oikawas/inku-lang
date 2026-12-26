@@ -39,7 +39,7 @@ static ALLOCATOR: Counting = Counting;
 
 #[test]
 fn t_alloc_1_render_allocates_nothing() {
-    for name in SEAMS.iter().copied().chain(["w03", WORST]) {
+    for name in SEAMS.iter().copied().chain(["layers_w03", WORST]) {
         let mut synth = synth(name);
         let mut out = vec![0.0_f32; 2 * 333];
         // Over a seam, with notes starting, tied, stolen and released.

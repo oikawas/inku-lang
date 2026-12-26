@@ -6,10 +6,21 @@ use std::path::PathBuf;
 use inku_onpu::{Onpu, Synth};
 use sha2::{Digest, Sha256};
 
-/// The Onpu of the twelve S2a works (layer C of PLAN §10.4: frozen here,
+/// The layered performances of the twelve S2a works (`onpu_from_material`; layer C of PLAN §10.4: frozen here,
 /// kept by hand from now on).
 pub const WORKS: [&str; 12] = [
-    "w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w09", "w10", "w11", "w12",
+    "layers_w01",
+    "layers_w02",
+    "layers_w03",
+    "layers_w04",
+    "layers_w05",
+    "layers_w06",
+    "layers_w07",
+    "layers_w08",
+    "layers_w09",
+    "layers_w10",
+    "layers_w11",
+    "layers_w12",
 ];
 /// The hand-made 12-second loops: notes held over the seam; hits with a
 /// key change; every voice of the table with a notch, a reversed attack, a

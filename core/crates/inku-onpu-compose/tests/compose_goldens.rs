@@ -148,6 +148,9 @@
 //! hall/plate reverb send (2200); and `shepard.*` and `sho` roll off harsh
 //! upper harmonics/formants (warm vowel o/u formants, softer shō breath
 //! and stereo width with chest resonance, milder shō strength).
+//!
+//! All twelve changed on 2026-12-26 (engine 14): only the engine version and
+//! the voices table's digest, which gained the voices of the songs.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -156,62 +159,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "3fbc64d0f7c23ce9246d373d3ed9d8e87cf8e52b6b8680a1ed7d6cf51b953e25",
+        "73be9608f9ffbf48a7c54456119c21b53311d42bf22c97113b2a28e5d89c3dae",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "563abe505832e4854f21097b727879d2c8c3ca17dd41a8de9c8953f8ff139d2a",
+        "37c530f0b2029f0860e2383dcb400e83bc8a0eedf3ef1a2edda664a81a080491",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "b3944ff783c1ae722b40653d1fa31e54d221b1a0b8cfe5143d157221f7caedc3",
+        "9cf3d140529f1d025867a805d62923223afdeb1ca46e5c74ce7df9862fc86ed7",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "011c84f78a736cca7be8c0645d7d2b97a77a162c3fc80eed91038079e36a04cd",
+        "e1bc52eb90e4ee7a62384ed1578a157563a4aacd318f6b446ce7e03d34be9878",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "32480085553f68e60a355e9e4c4360067961b7ac00e227ac03126fa1fdb46255",
+        "9e8514666ee1f2e869f65e5b999e841b2b66772cd501840e9b7793b8075e9174",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "5d0c824555598f80098c275391d24e574bc275ac35515d294ae33ce52ba463eb",
+        "1fae9f95f9e4844a495a285e09475b95e26c7568309880b54911be6fd8b068a4",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "5f7b7523c1bdd254484cd5ee26a69537e5374eddc83c2cdef26104ab9c1690a1",
+        "dab0743175d4651c91202f97e5fdbb0005e0fe1580c70e10469610c9dbaec86b",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "92e10a68f4332e789f3c064633a424b8de5a3a798b39294a9237c43869ace68f",
+        "513d334b0d3e2874fd1d34d3246eacc6840ee120110309b3f14a85d30ac718be",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "a202faccae736017ea3af484ebb69f0c4875c6d3f9287ba4a978fd3bd0f7e186",
+        "bbb7bbae4c169dc5d0596f4a57f10854adfee3ba537947d37327640ae9d82051",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "7c623fb8d3554f24a568f8133e63d98544e4f18ae7cd5894f3a5707b7982c16a",
+        "074f239e1670d6693dd35f719ebee23e74a0e45e009f54b19929ef65265f7a64",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "f576beaae8f01b8030b71450bf592bdced1b774c170c439897b6e26893884cb0",
+        "e2c2c6452cb1b3dc7b5bd2bcd854d7737da1583b8736fd6489f82a59fb5980de",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "d976b9f81bbdad98e2f5c6cdf1650a8d5930a8662f2942a1e72ea8bafe76efad",
+        "59420e620aff7d6f536a9da9d24ba577e342080da605fbe1c54ab6aa93382e78",
     ),
 ];
 
@@ -246,7 +249,10 @@ fn saved_inputs_reach_the_frozen_seed_and_digest() {
             .unwrap();
         let input = inku_onpu_compose::read_input(&std::fs::read(file.path()).unwrap()).unwrap();
         let frozen: OnpuMaterial = serde_json::from_str(text).unwrap();
-        let score = inku_onpu_compose::onpu_from_work(&input).unwrap();
+        let score = inku_onpu_compose::onpu_from_material(
+            &inku_onpu_compose::onpu_material_from_work(&input).unwrap(),
+        )
+        .unwrap();
         assert_eq!(score.seed, frozen.seed, "{key}");
         assert_eq!(onpu_digest(&score).unwrap(), expected, "{key}");
     }

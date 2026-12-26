@@ -8,7 +8,7 @@ test('regional performances retain the original tuning and form; tempo changes k
 	const root = new URL('../../../../../core/crates/inku-onpu/tests/fixtures/onpu/',import.meta.url);
 	const traditions = new Set();
 	for (let n=1;n<=12;n++) {
-		const text=readFileSync(new URL('w'+String(n).padStart(2,'0')+'.json',root),'utf8');
+		const text=readFileSync(new URL('layers_w'+String(n).padStart(2,'0')+'.json',root),'utf8');
 		const original=JSON.parse(text);
 		if (keepPerformance(text)) traditions.add(original.tuning.tradition);
 		for(const [mode,speed] of [['quiet',1],['beat',1.18],['festival',1.09]] as const) {

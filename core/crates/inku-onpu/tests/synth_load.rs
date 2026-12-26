@@ -12,7 +12,7 @@ use inku_onpu::{Synth, SynthStats};
 #[test]
 fn the_synthesizer_refuses_another_schema_engine_or_voices_table() {
     let code = |change: fn(&mut inku_onpu::Onpu)| {
-        let mut value = onpu("w01");
+        let mut value = onpu("layers_w01");
         change(&mut value);
         Synth::new(&value).err().map(|error| error.code)
     };
@@ -115,7 +115,8 @@ fn the_synthesizer_refuses_an_onpu_outside_its_limits() {
 /// the next, the dry mix never passes the bound read from the score, the
 /// soft limiter never bends a sample, and the output stays within ±1. No
 /// second is silent (below -60 dBFS): the ground drone sounds throughout,
-/// even when notes steal voices (w03 steals hundreds).
+/// even when notes steal voices (layers_w03 steals hundreds); a song may
+/// fall silent, but keeps every voice.
 #[test]
 fn t_clip_1_the_score_bound_holds_and_the_limiter_stays_out() {
     let names: Vec<&str> = WORKS
@@ -167,7 +168,7 @@ fn t_clip_1_the_score_bound_holds_and_the_limiter_stays_out() {
 }
 
 /// S6a: the master gain comes from the loudness estimate, so the twelve works
-/// sound at one level. Over the steady turn each is within 3 dB of the
+/// and their songs sound at one level. Over the steady turn each is within 3 dB of the
 /// target RMS (−28 dBFS), and the loudest is within 6 dB of the quietest
 /// (they were 11.7 dB apart with the gain set from the bound).
 #[test]
@@ -175,7 +176,7 @@ fn the_works_sound_at_one_level() {
     let levels: Vec<(&str, f64)> = std::thread::scope(|scope| {
         let handles: Vec<_> = WORKS
             .iter()
-            .map(|name| {
+                .map(|name| {
                 scope.spawn(move || {
                     let mut synth = Synth::new(&onpu(name)).unwrap();
                     let length = synth.cycle_length() as usize;
@@ -213,7 +214,7 @@ fn the_works_sound_at_one_level() {
 
 #[test]
 fn coincident_piano_points_count_shared_energy_only_on_the_same_key() {
-    let mut score = onpu("w04");
+    let mut score = onpu("layers_w04");
     let mut layer = score
         .layers
         .iter()
@@ -248,7 +249,7 @@ fn coincident_piano_points_count_shared_energy_only_on_the_same_key() {
 
 #[test]
 fn overlapping_point_tones_include_additive_unisons_and_excess_room_send() {
-    let mut score = onpu("w04");
+    let mut score = onpu("layers_w04");
     let mut layer = score
         .layers
         .iter()

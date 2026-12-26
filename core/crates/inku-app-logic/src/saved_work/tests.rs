@@ -488,6 +488,32 @@ fn the_pack_leaves_out_why_a_request_brought_no_answer() {
     );
 }
 
+/// Apps older than `held` refuse a record with a state they do not know.
+#[test]
+fn the_pack_writes_a_held_thing_as_off() {
+    let record = |state: &str| {
+        let mut measure =
+            json!({"law":"B1","thing":1,"deviation":0.1,"unit":"place","state":state});
+        if state == "off" {
+            measure["detail"] = json!("held");
+        }
+        json!({"description":"d","reading_state":"off","composition":{"state":"used","measures":[
+            {"stage":"write_description_ddl","written":[],"fit":[measure],"fit_kept":true,"after":[]}]}})
+    };
+    let mut input = request("import-mac-b409");
+    input["refinement"]["description_ddl"] = record("held");
+    let answer = call(&input);
+    let context: Value =
+        serde_json::from_str(ok(&answer)["context"]["bytes"].as_str().unwrap()).unwrap();
+    assert_eq!(context["description_ddl"], record("held"));
+    let exported = call(
+        &json!({"action":"export_refinement","bytes":answer["context"]["bytes"],"history":{"id":"w"}}),
+    );
+    assert_eq!(ok(&exported)["record"]["description_ddl"], record("off"));
+    input["refinement"]["description_ddl"] = record("off");
+    ok(&call(&input));
+}
+
 #[test]
 fn export_writes_the_pack_record_of_the_context() {
     let import = request("import-mac-b409");

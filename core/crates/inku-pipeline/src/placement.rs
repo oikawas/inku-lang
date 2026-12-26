@@ -1150,6 +1150,28 @@ mod tests {
         req["description_ddl"] = Value::Null;
         assert!(!run(req, false).to_string().contains("off_law"));
     }
+
+    /// The editor's fitting follows the same rule: a mark that would come
+    /// apart from another thing's is not offered a fit.
+    #[test]
+    fn refit_leaves_marks_that_meet() {
+        let moon = "「月」（横0.8、縦0.8）に、直径0.1の赤い円を1個置く。";
+        let answer = json!({"thesis":"x","form":"one_corner","things":[{"thing":1,"what":"円","role":"focal","kind":"cluster","quote":"円"},{"thing":2,"what":"星","role":"accent","kind":"cluster","quote":"星"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"point_ul"}]}},"reason":"r"});
+        for (star, offered) in [("0.87", false), ("0.2", true)] {
+            let source =
+                format!("{moon}\n「星」（横{star}、縦0.8）に、直径0.04の青い円を1個置く。");
+            let mut req = json!({"operation":"refit","source":source,"description_ddl":{"composition":{"answer":answer,"known":[
+                {"thing":1,"text":moon.replace("0.8","0.4")},
+                {"thing":2,"text":source.lines().nth(1).unwrap()}]}}});
+            req["placement_record"] = run(
+                json!({"source":source.replacen("0.8","0.4",2),"operation":"bind","index":0}),
+                true,
+            )["placement_record"]
+                .clone();
+            let state = run(req.clone(), false);
+            assert_eq!(state.to_string().contains("off_law"), offered, "{state}");
+        }
+    }
     #[test]
     fn far_move_only_offers_refitting_after_an_author_action() {
         let line = "「月」（横0.8、縦0.8）に、直径0.1の赤い円を1個置く。";

@@ -1758,9 +1758,13 @@ pub fn composition_targets(
                     };
                     let pair = match (ja, pair_ja.is_empty()) {
                         (_, true) => String::new(),
-                        (true, false) => format!("。二つの形でなる物なら、{pair_ja} に鏡に置く"),
+                        (true, false) => format!(
+                            "。二つの形でなる物なら、{pair_ja} を目安に軸の両側へ鏡に置くか、二つとも軸の上に置く"
+                        ),
                         (false, false) => {
-                            format!("; a thing of two shapes is mirrored at {pair_en}")
+                            format!(
+                                "; a thing of two shapes is mirrored on either side of the axis, about {pair_en}, or has both on the axis"
+                            )
                         }
                     };
                     out.push(if ja {
@@ -2307,8 +2311,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
     (
         "B8",
         [
-            r#"中心線に対して対に置く。物の中心を軸に置き、二つでなる物は軸の両側（0.382 と 0.618）に鏡に置く。"#,
-            r#"Place in pairs about a central line. The thing's center goes on the axis, and a thing of two parts is mirrored on either side of it (at 0.382 and 0.618)."#,
+            r#"中心線に対して対に置く。物の中心を軸に置き、二つでなる物は、軸の両側（0.382 と 0.618 が目安）に鏡に置くか、二つとも軸の上に置く。"#,
+            r#"Place in pairs about a central line. The thing's center goes on the axis, and a thing of two parts is mirrored on either side of it (about 0.382 and 0.618) or has both parts on it."#,
         ],
         [
             r#"物ごとに軸 axis（vertical 縦の中心線・horizontal 横の中心線・both 中心の点）。"#,

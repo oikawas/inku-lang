@@ -2232,24 +2232,24 @@ mod tests {
         // with C4 kept from a thing of ten or more (2026-12-26).
         let expected = [
             [
-                "9be19838bb2afa1934a4fbc68829ff7ff25dbd96e330bf3c6022090c76db06df",
+                "5c3577ae5298ded37e6f6c0e0e42ba194802e14b24b7354e96d0ddbeb4194126",
                 "98b75c87f921452e3c2e5ae22e0a49e4d3b31a876f67744c1bd016d7d75789af",
-                "12b43a6a42ae0de6069c41835b3ede0f3b0c5c5d154eee91a294eed2e8cfd4f8",
+                "63a052fa5b01e160756f0a123726aed74d17a2678cf74a2f97a9294bac4c8e37",
             ],
             [
-                "4aeab93704a408bae3969d3a446b475f846c384bb5909da095af89260dfdbfd7",
+                "5b1b3cfab147771997ed699156cded33d97b04beabdac6fcef8cdab3345a9907",
                 "50b52d6b19f33a7f20ce1a119eb67744bbcaddc80f9b3d9d76277c3aae319afc",
-                "79c8fc915b3abe22b2eef1fbbf6519603cfb5ce7fe043a1a1c9f546634d832c6",
+                "1249781b631676a1f88b5bac56bd6845c0e8cb163751ffefdf99e54ff4f155c3",
             ],
             [
-                "b8a7696f5a20762a9210f0bd6800039bda5fd9f7d736b3081ad73b893fae5ead",
+                "be4f29c55a6e3f777c739e7e53dcff567be1a454d361cfc83826871be37bb3d9",
                 "8c698e36a4323515d5f4f70227a8c7c5f84fc404d30efd0e60c5f31a970cc2a5",
-                "bb39780560fe940be98bd14f8da834bd92c6d474d66b64b499863a9bf7d2d755",
+                "cc93e1ba15e065cf80b6f60f391abaa63cfc4b3d58c1c7b824e4bb17ddc04f99",
             ],
             [
-                "df1e58e6fbc7ff54e5520bc666f5a5709249b8e659916c40eb7e9fe72566e0da",
+                "ac598c67a132ce14019ac11b5f603b89df1ab5be11db6d4a512120ad99f5f1cc",
                 "332401119613fd6bd84bf793aea2eb9cd53f598bcfbc964ab46f556cafce8feb",
-                "ff6d1323ddb7de726b42cda53ba128ebc10446a191f04acc4418c28a29ac4ad2",
+                "558b6e8e83b4ca0768f00ad898db9655e32bfc61a6048182c936e7467282e133",
             ],
         ];
         let mut index = 0;
@@ -3760,6 +3760,78 @@ mod tests {
         assert_eq!(record.changes[0].after, [shade]);
         // The rewritten sentence still draws its thing.
         assert_eq!(composition_record(&state).things, [0, 1, 2]);
+    }
+
+    /// B18 sets the colors and no layer's size, and checks them against the
+    /// areas (2026-12-26). The purple circle is about five times the
+    /// triangle's area.
+    #[test]
+    fn the_contrast_of_extension_changes_no_size() {
+        let b18 = |color: &str| {
+            json!({"main_law": "B18", "laws": {"B18": {"use": true}},
+                   "colors": {"layers": [{"layer": 1, "color": color}]},
+                   "reason": "小さい影を明るくする。"})
+        };
+        let state = colors_answer(&reviewed(colored_config()).snapshot, &b18("orange")).snapshot;
+        let shade = SHADE.replace('灰', "橙");
+        assert_eq!(
+            committed_source(&state),
+            declared(&format!(
+                "背景を白で埋める。\n\n「妹」\n{FITTED}\n\n「紫」\n{shade}"
+            ))
+        );
+        assert_eq!(colors_record(&state).laws, ["B18"]);
+        // It takes two colored layers.
+        let asked = colors_answer(&reviewed(colored_config()).snapshot, &b18("black"));
+        assert!(event(&asked, "retry_scheduled").is_some());
+        let state = asked.snapshot;
+        let message = prompt(&state)["message"].as_str().unwrap();
+        assert!(message.contains("層が2つ以上ある時"), "{message}");
+    }
+
+    /// Colors that already fit the areas are kept as they are, neither asked
+    /// again nor dropped; ones that do not are asked again with the reason.
+    #[test]
+    fn colors_that_already_fit_the_areas_are_an_answer() {
+        let run = |shades: &[&str]| {
+            let state = composed_with(colored_config());
+            let state = answer_text(&state, &composition(golden()).to_string()).snapshot;
+            let mut lines = vec![(0, "背景を白で埋める。"), (1, FITTED)];
+            lines.extend(shades.iter().map(|shade| (2, *shade)));
+            let state = sentences(&state, &lines).snapshot;
+            let state = reply(&state, drawn(&state)).snapshot;
+            sentences(&state, &lines).snapshot
+        };
+        let answer = |color: &str| {
+            json!({"main_law": "B18", "laws": {"B18": {"use": true}},
+                   "colors": {"layers": [{"layer": 1, "color": color}]},
+                   "reason": "今の色が面積に合う。"})
+        };
+        // The yellow triangle is a little larger than the green one, so the
+        // picture is not marked as holding B18; both are far smaller than the
+        // purple circle.
+        let green = SHADE.replace('灰', "緑");
+        let yellow = SHADE
+            .replace('灰', "黄")
+            .replace("横0.6、縦0.6", "横0.75、縦0.8")
+            .replace("高さ0.15", "高さ0.2");
+        let kept = colors_answer(&run(&[&green, &yellow]), &answer("green"));
+        assert!(event(&kept, "retry_scheduled").is_none());
+        let state = kept.snapshot;
+        let record = colors_record(&state);
+        assert_eq!(record.state, CompositionState::Used);
+        assert!(record.changes.is_empty(), "{:?}", record.changes);
+        assert!(committed_source(&state).ends_with(&format!("{green}\n{yellow}")));
+        // The larger triangle in the lighter color.
+        let large = SHADE.replace("幅0.2、高さ0.15", "幅0.6、高さ0.5");
+        let asked = colors_answer(&run(&[&large]), &answer("yellow"));
+        assert!(event(&asked, "retry_scheduled").is_some());
+        let state = asked.snapshot;
+        let message = prompt(&state)["message"].as_str().unwrap();
+        assert!(
+            message.contains("光の値の高い yellow の層の面積"),
+            "{message}"
+        );
     }
 
     #[test]

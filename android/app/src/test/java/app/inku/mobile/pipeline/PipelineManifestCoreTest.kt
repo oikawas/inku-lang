@@ -103,6 +103,44 @@ class PipelineManifestCoreTest {
         assertFalse(localConfig.has("colors"))
     }
 
+    /** The seed alone picks this catalog's bright vermilion; 「真っ赤」 fixes the red, and a child of the work keeps it. */
+    @Test fun outrightWordsFixThePaintAndAnEditedChildKeepsIt() {
+        val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
+        val catalog = "ink_porcelain"
+        val request = SharedPipelineConfigRequest("ja", "square", catalog, renderSeed = 2,
+            plugins = PluginInstallation.bundled(false), kind = "description")
+        fun red(config: PreparedPipelineConfig): String {
+            val paints = JSONObject(config.configJson).getJSONObject("compiler").getJSONObject("host")
+                .getJSONObject("palette").getJSONArray("observations")
+            val rgb = (0 until paints.length()).map(paints::getJSONObject)
+                .single { it.getString("abstract_color") == "red" }.getJSONArray("concrete_rgb")
+            return "#" + (0 until 3).joinToString("") { "%02x".format(rgb.getInt(it)) }
+        }
+        val plain = builder.build(request)
+        assertEquals("#ff4d00", red(plain))
+        for (description in listOf("", "赤い丸")) {
+            assertEquals(canonical(JSONObject(plain.configJson)),
+                canonical(JSONObject(builder.build(request.copy(description = description)).configJson)))
+        }
+        val named = builder.build(request.copy(description = "真っ赤な丸"))
+        assertEquals("#c91f24", red(named))
+        val map = named.renderColorMaps.getValue(catalog)
+        assertEquals("#c91f24", map["recolor:#ff4d00"])
+        val child = builder.build(request.copy(kind = "ddl", description = "真っ赤な丸", parent = named,
+            parentColorRecord = ParentColorRecord(catalog, map, catalog)))
+        assertEquals("#c91f24", red(child))
+        assertEquals(map, child.renderColorMaps.getValue(catalog))
+        // A changed color arrangement lives in the same entries.
+        val arranged = map + mapOf("recolor:#c91f24" to "#0057a8", "recolor:#ff4d00" to "#0057a8")
+        val rearranged = builder.build(request.copy(kind = "ddl", description = "真っ赤な丸", parent = named,
+            parentColorRecord = ParentColorRecord(catalog, arranged, catalog)))
+        assertEquals("#0057a8", red(rearranged))
+        // Another catalog takes none of the parent's.
+        val moved = builder.build(request.copy(kind = "ddl", catalogSelectionId = "default", parent = named,
+            parentColorRecord = ParentColorRecord(catalog, arranged, catalog)))
+        assertFalse(moved.renderColorMaps.getValue("default").keys.any { it.startsWith("recolor:") })
+    }
+
     /** P9 (2026-12-06): off leaves the configuration as it was; on adds one key for read and draw only. */
     @Test fun processWordsReachTheWriterOnlyWhenOnAndReadAndDraw() {
         val builder = SharedPipelineConfigBuilder(NativePipelineBridge)

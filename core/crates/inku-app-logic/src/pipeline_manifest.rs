@@ -7,6 +7,9 @@
 //! installation overrides supply the remaining host decisions. `parent`
 //! holds an optional saved `config`, `composition_seed`, and the
 //! `catalog_id` and `color_map` recorded when the parent was drawn.
+//! `description` is the text the work is drawn from, when it has one: a color
+//! it says outright fixes that paint in `color_maps` (`description_paints`). A
+//! `ddl` child in its parent's catalog keeps the parent's `recolor:` entries.
 //! The answer carries `config`, `color_maps`, `catalog_id` and the initial
 //! `render` template. After delivery, `render_options` completes that
 //! template from the delivery's `compiler_options` and the `color_maps`,
@@ -17,6 +20,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::description_paints::NamedPaints;
 use crate::shipping_defaults::{Refused, refused};
 use inku_pipeline::core_boundary::{ResolvedPaletteColorDto, ResolvedPaletteDto};
 
@@ -63,6 +67,8 @@ struct Request {
     macro_summaries: Vec<String>,
     route: String,
     reads_images: bool,
+    #[serde(default)]
+    description: Option<String>,
     #[serde(default)]
     kotei: bool,
     #[serde(default)]
@@ -154,6 +160,39 @@ fn palette(
         paints: names,
     })
     .map_err(|_| invalid("palette"))
+}
+
+/// The `recolor:` entries of the work's color map in one catalog.
+///
+/// A child that draws its parent's instructions in the parent's catalog keeps
+/// the entries the parent was drawn with, whether a word of its description or
+/// a changed color arrangement made them, and gains none. Any other work with
+/// a description takes the paints its words fix. An image has no words: its
+/// note says where it came from.
+fn recolors(
+    request: &Request,
+    saved: Option<&Value>,
+    named: Option<&NamedPaints>,
+    catalog_id: &str,
+) -> BTreeMap<String, String> {
+    if request.kind == "ddl"
+        && let Some(parent) = &request.parent
+        && parent.catalog_id.as_deref() == Some(catalog_id)
+    {
+        return parent
+            .color_map
+            .iter()
+            .flatten()
+            .filter(|(key, _)| key.starts_with("recolor:"))
+            .map(|(key, paint)| (key.clone(), paint.clone()))
+            .collect();
+    }
+    let from_image =
+        request.kind == "ddl" && saved.is_some_and(|config| !config["image"].is_null());
+    match named {
+        Some(named) if request.kind != "image" && !from_image => named.recolors(catalog_id),
+        _ => BTreeMap::new(),
+    }
 }
 
 fn manifest(request: Request) -> Result<Value, Refused> {
@@ -337,11 +376,21 @@ fn manifest(request: Request) -> Result<Value, Refused> {
     } else {
         return Err(refused("unknown_color_catalog", catalog_id));
     };
-    let catalogs = if let Some(snapshot) = snapshot {
+    let mut catalogs = if let Some(snapshot) = snapshot {
         vec![snapshot]
     } else {
         current.clone()
     };
+    // Before any color is resolved, so the compiler's palette, the stages'
+    // prompts and the drawing all read the same map.
+    let named = request.description.as_deref().map(NamedPaints::read);
+    for catalog in &mut catalogs {
+        let id = catalog["id"].as_str().unwrap_or_default().to_owned();
+        let entries = recolors(&request, saved, named.as_ref(), &id);
+        if let Some(map) = catalog["render_color_map"].as_object_mut() {
+            map.extend(entries.into_iter().map(|(key, paint)| (key, json!(paint))));
+        }
+    }
     let background = host.get("background").cloned().unwrap_or(json!("white"));
     let use_paints = config.get("colors").is_some_and(|v| !v.is_null());
     let mut resolved = BTreeMap::new();

@@ -46,6 +46,8 @@ data class SharedPipelineConfigRequest(
     val parentCompositionSeed: Long? = null,
     val parentColorRecord: ParentColorRecord? = null,
     val placement: PositionNotation = PositionNotation.Words,
+    /** The work's description, when it has one: the core reads which paint its words fix. */
+    val description: String? = null,
 )
 
 data class PreparedPipelineConfig(
@@ -118,6 +120,7 @@ class SharedPipelineConfigBuilder(
                     manifest.put("placement", request.placement.wire)
                 }
             }
+            .also { manifest -> request.description?.takeIf(String::isNotBlank)?.let { manifest.put("description", it) } }
             // Off sends nothing, so an off configuration is the one before the key existed.
             .also { manifest -> if (request.kotei) manifest.put("kotei", true) }
             .put("parent", if (parent != null || request.parentCompositionSeed != null || request.parentColorRecord != null) {

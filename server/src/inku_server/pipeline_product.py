@@ -582,6 +582,9 @@ class ProductPipelineEffects:
             core_parent["colors"] = {}
         composition = core_parent.get("composition")
         composition_read = composition.get("read", True) if isinstance(composition, dict) else True
+        # The core reads which paint the work's words fix; an image has only a
+        # note. Nothing is sent when there is no description.
+        described = {"description": text, "direct_ddl": (work or {}).get("description")}.get(kind)
         answer = saved_work({
             "action": "pipeline_manifest",
             "kind": "ddl" if kind == "direct_ddl" else kind,
@@ -596,6 +599,7 @@ class ProductPipelineEffects:
             "macro_summaries": core_parent.get("macro_summaries", []),
             "route": selected.get("route") or "stages",
             "reads_images": reads_images_for_config,
+            **({"description": described} if described else {}),
             "placement": options.get("placement"),
             "kotei": selected.get("kotei") == "on" and (selected.get("route") or "stages") == "read_and_draw",
             "parent": {"config": core_parent, "catalog_id": parent_catalog_id, "color_map": parent_color_map},

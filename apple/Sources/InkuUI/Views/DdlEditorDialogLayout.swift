@@ -162,7 +162,7 @@ private struct InkuEditorKeyboardEditingKey: EnvironmentKey {
 
 extension EnvironmentValues {
     /// Told whether the editor below holds the focus with the software keyboard up (iOS `BatchIOSTextView`).
-    /// Set around the DDL editor and the iPad's input panel, so other editors report nothing; the Mac editor does not
+    /// Set around the DDL editor, the iPad's input panel and the examples' page, so other editors report nothing; the Mac editor does not
     /// read it.
     var inkuEditorKeyboardEditing: (@MainActor (Bool) -> Void)? {
         get { self[InkuEditorKeyboardEditingKey.self] }

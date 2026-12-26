@@ -139,6 +139,8 @@ private struct ExampleTextButtonStyle: ButtonStyle {
     let examples: ExampleTexts
     @State private var chosen: ExampleLanguage
     @State private var textFocus: (row: Int, request: UUID)?
+    /// Written in with the on-screen keyboard up: on an iPhone the save row would leave the text two lines.
+    @State private var writingOnScreen = false
     @FocusState private var focus: Focus?
     @Environment(\.inkuPhoneLayout) private var phone
 
@@ -173,8 +175,10 @@ private struct ExampleTextButtonStyle: ButtonStyle {
                     .padding(.horizontal, phone ? 16 : 24).padding(.vertical, 18)
                 }
             }
-            saveBar
+            if !(phone && writingOnScreen) { saveBar }
         }
+        .environment(\.inkuEditorKeyboardEditing, { if writingOnScreen != $0 { writingOnScreen = $0 } })
+        .inkuOnScreenKeyboardHidden { writingOnScreen = false }
         .onAppear { examples.load(); examples.startEditing() }
     }
 
@@ -286,7 +290,11 @@ private struct ExampleTextButtonStyle: ButtonStyle {
     private func remove(_ id: Int) {
         guard let at = rows.firstIndex(where: { $0.id == id }) else { return }
         examples.remove(id, in: chosen)
-        if rows.isEmpty { focus = .add } else { textFocus = (rows[min(at, rows.count - 1)].id, UUID()) }
+        if rows.isEmpty { focus = .add; return }
+        #if os(macOS)
+        // On iOS the box would bring up the on-screen keyboard.
+        textFocus = (rows[min(at, rows.count - 1)].id, UUID())
+        #endif
     }
 
     /// The button pressed keeps the focus where its row goes; at an end the other one takes it.

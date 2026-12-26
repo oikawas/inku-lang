@@ -905,7 +905,7 @@ struct CreationView: View {
     /// InputPanel.svelte:271-305: a 14px heading with a 12px hint, the box (14px, line 1.65), then the meter row.
     private var input: some View {
         VStack(alignment: .leading, spacing: 6) {
-            LibraryBarRow(wraps: true, spacing: 8) {
+            LibraryBarRow(wraps: true, spacing: 8, leadingLeast: 110 * display.preferences.textScale) {
                 VStack(alignment: .leading, spacing: 1) {
                     WrappingHStack(spacing: 8, fitsItems: true) {
                         InkuIconLabel(icon: .tabDescribe, title: display.webCopy("inputSectionLabel", "記述")).inkuFont(14, weight: .semibold)
@@ -915,6 +915,7 @@ struct CreationView: View {
                         }
                     }
                     Text(display.webCopy("inputSectionHint", "短い文で、表現したいものを入力。")).inkuFont(12).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 WrappingHStack(spacing: 6) {
                     Button { ui.examplesOpen = true } label: { InkuIconLabel(icon: .btnExamples, title: display.webCopy("examplesTitle", "例文")) }

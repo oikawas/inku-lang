@@ -8,12 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Fixed Gemini paintings with long instructions losing their review. A single input over about 80% of the TPM set for the model service (about 13,000 with the first value of 16,000) was refused without being sent.
-  - Such a request is now sent by itself, about a minute after the previous one. Paintings with long instructions, and others painted at the same time, may take that much longer.
-  - When the provider refuses it too, the same request is not repeated.
-  - The work information in Web says why a review or a repeated request is missing. Works painted before this version have no record of the reason.
-  - The Android, Mac, iPad and iPhone apps will send such requests the same way from their next versions.
-
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.
@@ -1229,6 +1223,14 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.681 (2026-12-26 / Build 1773)
+
+- Fixed Gemini paintings with long instructions losing their review. A single input over about 80% of the TPM set for the model service (about 13,000 with the first value of 16,000) was refused without being sent.
+  - Such a request is now sent by itself, about a minute after the previous one. Paintings with long instructions, and others painted at the same time, may take that much longer.
+  - When the provider refuses it too, the same request is not repeated.
+  - The work information in Web says why a review or a repeated request is missing. Works painted before this version have no record of the reason.
+  - The Android, Mac, iPad and iPhone apps will send such requests the same way from their next versions.
 
 ## v2.15.680 (2026-12-26 / Build 1772)
 

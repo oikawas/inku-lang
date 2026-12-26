@@ -36,6 +36,7 @@ mod mark_paths;
 pub mod marks;
 pub mod materials;
 mod media;
+mod member_sway;
 mod object_template;
 pub mod palette;
 pub mod performance;

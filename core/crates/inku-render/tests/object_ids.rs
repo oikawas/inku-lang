@@ -1,12 +1,22 @@
 //! Several words in one Score, whose bodies perform more marks than they state, must
 //! not write one id twice: every id is defined once and every reference has its target.
 
+mod typed_score;
+
 use std::collections::BTreeSet;
 
 use inku_render::compat_clip::ClipLimits;
 use inku_render::render::{CompatFillClipPolicy, render_with_resources};
 use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, Score, SvgProfile};
 use serde_json::{Value, json};
+use typed_score::{arrangement, unlimited};
+
+const PROFILES: [SvgProfile; 4] = [
+    SvgProfile::Display,
+    SvgProfile::Editable,
+    SvgProfile::Compat,
+    SvgProfile::Live,
+];
 
 fn svg(score: &Value, profile: SvgProfile) -> String {
     let score: Score = serde_json::from_value(score.clone()).expect("a Score");
@@ -43,48 +53,6 @@ fn svg(score: &Value, profile: SvgProfile) -> String {
     )
     .expect("the Score renders")
     .svg
-}
-
-fn unlimited(identity: &str) -> Value {
-    let maximum: Value = [
-        "logical_objects",
-        "primitive_marks",
-        "object_templates",
-        "maximum_per_template_primitive_marks",
-        "maximum_resolved_count",
-        "template_nodes",
-        "anchor_instances",
-        "transform_instances",
-        "placement_instances",
-        "fill_instances",
-    ]
-    .iter()
-    .map(|name| ((*name).to_owned(), json!(4096)))
-    .collect::<serde_json::Map<_, _>>()
-    .into();
-    json!({
-        "accounting_id": "inku.resource-accounting.v1",
-        "hard_policy": {"identity": identity, "budget": {"maximum": maximum}},
-        "operational_budget": {"maximum": maximum}
-    })
-}
-
-fn arrangement(owner: usize, count: u32, anchor: Value, recipe: Value) -> Value {
-    let origin = match anchor["kind"].as_str() {
-        Some("enclosing_group") => "template_single",
-        _ if count == 1 => "omitted_default",
-        _ => "explicit",
-    };
-    json!({
-        "count": count, "layout": "horizontal",
-        "resolved": {
-            "owner": {"kind": "source_instruction", "instruction_index": owner},
-            "count_origin": {"kind": origin},
-            "anchor": anchor, "recipe": recipe, "domain": [1.0, 1.0],
-            "first_instance_ordinal": 0,
-            "ordinal_scheme": "source_member_then_instance_v1"
-        }
-    })
 }
 
 /// `words` copies of one word side by side; its body is `body`, with `fill` groups.
@@ -234,7 +202,10 @@ fn words_that_count_their_marks_write_every_id_once() {
 fn words_that_fill_a_range_write_every_id_once() {
     for weight in ["watercolor", "painting_knife", "computer"] {
         let (mark, fill) = filling(weight);
-        check(&svg(&score(2, &[mark], &[fill]), SvgProfile::Display));
+        let score = score(2, &[mark], &[fill]);
+        for profile in PROFILES {
+            check(&svg(&score, profile));
+        }
     }
 }
 
@@ -244,7 +215,10 @@ fn words_with_a_surface_write_every_id_once() {
         let mut mark = counted("pen");
         mark["filled"] = json!(false);
         mark["surface"] = json!({"texture": texture, "density": 0.5, "scale": 1.0, "opacity": 0.8});
-        check(&svg(&score(2, &[mark], &[]), SvgProfile::Display));
+        let score = score(2, &[mark], &[]);
+        for profile in PROFILES {
+            check(&svg(&score, profile));
+        }
     }
 }
 
@@ -276,8 +250,14 @@ fn words_with_leaves_write_every_id_once() {
         let mut body = leaf(0, 0.25, weight).to_vec();
         body.push(counted_four(2, weight));
         body.extend(leaf(3, 0.75, weight));
-        let svg = svg(&score(2, &body, &[]), SvgProfile::Display);
-        assert!(svg.contains("closed-arc-pair-fill-v1"), "{weight}");
-        check(&svg);
+        let score = score(2, &body, &[]);
+        for profile in PROFILES {
+            let svg = svg(&score, profile);
+            assert!(
+                svg.contains("closed-arc-pair-fill-v1"),
+                "{weight} {profile:?}"
+            );
+            check(&svg);
+        }
     }
 }

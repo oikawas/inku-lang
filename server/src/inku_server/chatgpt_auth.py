@@ -29,7 +29,7 @@ import httpx
 import jwt
 
 from . import chatgpt_runtime
-from .chatgpt_runtime import check_owner, check_session, guarded
+from .chatgpt_runtime import check_owner, check_session, guarded, past_usage_limit
 from .chatgpt_store import ChatGPTError, CredentialStore
 from .verified_model_catalog import sign_in, sign_in_service
 
@@ -178,18 +178,18 @@ class Procedure:
     """One procedure of the core, done step by step.
 
     `check` runs before each wait and while HTTP is in flight; it raises when
-    the trusted runtime, the session or the attempt changed. Locks the caller
-    already holds (`held`) are taken as given. With `soft_http`, a check that
-    stops HTTP reads as an unavailable server, as sign-out's revocation did.
+    the trusted runtime, the session or the attempt changed. With `soft_http`,
+    a check that stops HTTP reads as an unavailable server, as sign-out's
+    revocation did.
     """
 
     def __init__(self, flow: str, input: dict, owner: str | None, *, store: CredentialStore | None = None,
-                 check=None, held: tuple[str, ...] = (), soft_http: bool = False,
+                 check=None, soft_http: bool = False,
                  callback: Callback | None = None, on_write=None, on_end=None, on_wire_busy=None):
         self.flow, self.owner = flow, owner
         self.store = store or CredentialStore()
         self.check = check or (lambda: None)
-        self.given, self.soft_http = set(held), soft_http
+        self.soft_http = soft_http
         self.callback, self.on_write, self.on_end = callback, on_write, on_end
         self.on_wire_busy = on_wire_busy
         self.locks: dict[str, object] = {}
@@ -247,8 +247,6 @@ class Procedure:
     async def _do(self, todo: dict) -> dict:
         kind = todo["todo"]
         if kind == "acquire":
-            if todo["lock"] in self.given:
-                return {"acquired": True}
             lock_options = {}
             if todo["lock"] == "wire" and self.on_wire_busy is not None:
                 lock_options["on_busy"] = self.on_wire_busy
@@ -373,7 +371,7 @@ async def access_token(owner: str, profile_id: str, generation: int, deadline: f
     check()
     return (await run_flow("access", {"profile_id": profile_id, "generation": generation,
                                       "deadline": time.time() + (deadline - time.monotonic())},
-                           owner, check=check))["access_token"]
+                           owner, check=past_usage_limit(check)))["access_token"]
 
 
 async def sign_out(owner: str, profile_id: str) -> dict:

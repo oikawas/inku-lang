@@ -570,7 +570,16 @@ impl Flow {
             "ac_save_got" => self.todo("ac_save_read", json!({"todo":"read"})),
             "ac_save_read" => {
                 let mut store = result["value"].clone();
-                let profile = self.get("profile").clone();
+                let mut profile = self.get("profile").clone();
+                // A usage limit another request met while this refresh was out
+                // stays: the new tokens are kept, and the read after the save
+                // stops here.
+                if self.profile_of(&store)["state"] == "quota" {
+                    profile["state"] = json!("quota");
+                    if let Some(fields) = profile.as_object_mut() {
+                        fields.remove("catalog");
+                    }
+                }
                 let generation = self.input("generation").clone();
                 check!(Self::save(&mut store, profile.clone(), generation, false));
                 self.set("access_token", profile["access_token"].clone());

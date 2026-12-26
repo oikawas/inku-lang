@@ -134,13 +134,13 @@ docker compose exec -T --user 10001:10001 api inku-chatgpt import < sealed.json
 
 応答に補助的なメッセージが含まれていても、正しい完了関数呼出しの引数だけを採用します。メッセージ本文から JSON を推測しません。「描画用の関数呼出し形式と一致しませんでした」は応答形式の診断で、再認証の指示ではありません。
 
-利用枠の上限に達したときは同じ登録の後続送信を止めます。「利用枠を管理」から ChatGPT の利用枠画面へ進み、回復後に本人が「利用枠を確認して再試行」を選びます。401/403 だけでトークンを削除せず、認可・利用枠上限・未対応機能・一時通信失敗を区別します。[モデルと推論](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)・[復旧](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
+利用枠の上限に達したときは同じ登録の後続送信を止めます。もう送った分は、答えが届くまで待ちます。「利用枠を管理」から ChatGPT の利用枠画面へ進み、回復後に本人が「利用枠を確認して再試行」を選びます。401/403 だけでトークンを削除せず、認可・利用枠上限・未対応機能・一時通信失敗を区別します。[モデルと推論](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)・[復旧](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
 
 ## 描画とサインアウト
 
 写生文、色カタログ選択、言葉で描く（`read_and_draw` の書く・見比べ）、型を埋める、構図の読み、法則の段、配色の段、画像から書く作品（Vision 公開モデル使用時）、可視ホールの補完、作品名（`work_title`）へ同じ描画モデルを使います。構図の読みは `read_composition` を、法則の段は `choose_laws` を、配色の段は `choose_colors` を受け、観測の時間と利用量は主段から分けてそれぞれ `composition`・`laws`・`colors` へ記録します。読み・法則・配色が使えないときの既定フォールバックは共有 Rust が決めます。Rust のプロンプト・スキーマ・検証・再試行・Score/SVG は継承します。Responses は `store:false`・SSE で、温度や出力トークンの旧パラメータを流用せず、必要な JSON を一つの名前空間付き関数呼出しで受け取ります。正しい `response.completed` だけを採用し、途中切断、拒否、未知ツール、サイズ超過、後続の利用枠超過では部分 JSON があっても失敗です。
 
-実行は開始時のプロファイル・世代へ固定し、再認証は次の実行に適用します。キャンセル、サインアウト、inku ログアウト、モード変更、サーバー終了は新規通信と遅い結果の採用を止めます。プロファイルごとに一通信スロット、所有者単位で更新排他を持ちます。サインアウトは、離れた所のボタンをその場で確かめてから行い、ローカルのトークンを直ちに消し、登録の識別情報・クライアント ID・ホスト ID・公開設定を残します。OpenAI には登録を消す API が無いため、inku に削除はありません。ChatGPT の設定で inku の接続を外せ、外した後のサインインは新しい登録になります。リモート失効の失敗は未確認と表示します。[セッション](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
+実行は開始時のプロファイル・世代へ固定し、再認証は次の実行に適用します。キャンセル、サインアウト、inku ログアウト、モード変更、サーバー終了は新規通信と遅い結果の採用を止めます。プロファイルごとに同時に 4 本まで送り、超えた分は空くのを待ちます。トークンの更新は所有者単位で 1 つずつです。サインアウトは、離れた所のボタンをその場で確かめてから行い、ローカルのトークンを直ちに消し、登録の識別情報・クライアント ID・ホスト ID・公開設定を残します。OpenAI には登録を消す API が無いため、inku に削除はありません。ChatGPT の設定で inku の接続を外せ、外した後のサインインは新しい登録になります。リモート失効の失敗は未確認と表示します。[セッション](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
 
 ## 確認結果の読み方
 

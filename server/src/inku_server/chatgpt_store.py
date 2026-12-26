@@ -86,6 +86,14 @@ def protected_write(path: Path, data: bytes, *, exclusive: bool = False) -> None
             os.unlink(temporary)
 
 
+def _taken(fd: int) -> bool:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        return False
+
+
 class CredentialStore:
     def __init__(self, root: Path | None = None):
         self.root = root or Path(os.environ.get("INKU_CHATGPT_AUTH_DIR", "~/.config/ddl-server/chatgpt")).expanduser()
@@ -96,31 +104,39 @@ class CredentialStore:
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
             raise ChatGPTError("chatgpt_storage_unsafe")
 
-    @contextmanager
     def lock(self, name: str, deadline: float | None = None, check=None, *, on_busy=None):
+        return self._hold((name,), deadline, check, on_busy)
+
+    def slot(self, name: str, count: int, deadline: float | None = None, check=None, *, on_busy=None):
+        """One of `count` places under a name: a lock that `count` holders may have at once."""
+        return self._hold(tuple(f"{name}:{index}" for index in range(count)), deadline, check, on_busy)
+
+    @contextmanager
+    def _hold(self, names: tuple[str, ...], deadline: float | None, check, on_busy):
         self._directory()
-        path = self.root / (hashlib.sha256(name.encode()).hexdigest() + ".lock")
-        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        held: list[int] = []
         try:
-            _check_file(os.fstat(fd))
+            for name in names:
+                path = self.root / (hashlib.sha256(name.encode()).hexdigest() + ".lock")
+                held.append(os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600))
+                _check_file(os.fstat(held[-1]))
             delay = 0.02
             while True:
                 if check:
                     check()
                 if deadline is not None and time.monotonic() >= deadline:
                     raise TimeoutError
-                try:
-                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if any(_taken(fd) for fd in held):
                     break
-                except BlockingIOError:
-                    if on_busy is not None:
-                        on_busy()
-                    remaining = delay if deadline is None else min(delay, max(0, deadline - time.monotonic()))
-                    time.sleep(remaining)
-                    delay = min(0.5, delay * 2)
+                if on_busy is not None:
+                    on_busy()
+                remaining = delay if deadline is None else min(delay, max(0, deadline - time.monotonic()))
+                time.sleep(remaining)
+                delay = min(0.5, delay * 2)
             yield
         finally:
-            os.close(fd)
+            for fd in held:
+                os.close(fd)
 
     def _cipher(self) -> Fernet:
         path = self.root / "credential.key"

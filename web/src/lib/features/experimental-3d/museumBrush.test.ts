@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { paintBounds, strokeTip } from './museumBrush';
+import { COURSE, paintBounds, strokeCourse, strokeTip } from './museumBrush';
 
 test('a moving cap follows arc length across bends and skips dash gaps',()=>{
 	const p:number[]=[],a:number[]=[],indices:number[]=[];
@@ -26,6 +26,13 @@ test('a moving cap follows arc length across bends and skips dash gaps',()=>{
 	assert.deepEqual([...at(.875).tip.slice(18)],[8.5,2,0]);
 	assert.equal(at(.875).cap,32);
 	assert.deepEqual([...at(.75).tip.slice(18)],[1,2,0]);
+	// Seen from (1,2), downwards: the first bend, and the end of the last dash.
+	const {placed,length}=strokeCourse([1,2],points,axis,new Uint32Array(indices))!;
+	assert.equal(length,4);
+	assert.deepEqual([...placed.slice(0,3)],[-1,2,0]);
+	assert.deepEqual([...placed.slice(-3)],[8,0,4]);
+	for(let i=1;i<COURSE;i++) assert.ok(placed[3*i+2]>placed[3*i-1]);
+	assert.equal(strokeCourse([0,0],points,undefined,new Uint32Array(indices)),null);
 	assert.equal(strokeTip(points,undefined,new Uint32Array(indices)),null);
 	assert.equal(strokeTip(points,axis,new Uint32Array(indices.slice(1))),null);
 });

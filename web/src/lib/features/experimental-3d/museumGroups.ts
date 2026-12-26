@@ -2,7 +2,7 @@
 // follow one another keep the spacing they were painted with, in paint order.
 import { GRID as N, type Part } from './museumRoles';
 
-type Instruction={arrangement?:unknown};
+export type Instruction={arrangement?:unknown};
 export type Layout={rows:Set<number>;scattered:Set<number>};
 
 /** The instructions that set out several marks: side by side, or strewn. */

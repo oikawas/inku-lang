@@ -53,6 +53,34 @@ void main(){
 	gl_Position=vec4(corner*2.-1.,0.,1.);
 }`;
 
+/** A thread of light between two marks, over any ground. */
+export const threadLight = `
+vec3 threadLight(vec3 c,vec2 p,vec4 path,vec4 beam,vec2 arc,float progress){
+	if(beam.a>0.){
+		vec2 v=path.zw-path.xy;
+		float along=clamp(dot(p-path.xy,v)/max(.00001,dot(v,v)),0.,1.);
+		vec2 crossway=vec2(-v.y,v.x)/max(.001,length(v));
+		vec2 curve=path.xy+along*v+crossway*(4.*along*(1.-along)*arc.x);
+		float d=length(p-curve);
+		float front=exp(-12.*abs(progress-along));
+		front+=arc.y*exp(-12.*abs(1.-progress-along));
+		vec3 fire=mix(beam.rgb,vec3(1.,.94,.77),.42);
+		float bright=smoothstep(.42,.88,dot(c,vec3(.2126,.7152,.0722)));
+		vec3 ink=.58*beam.rgb+vec3(.045,.025,.09);
+		float thread=exp(-d*410.)*(.52+.38*front)+.14*exp(-d*80.);
+		c=mix(c,ink,clamp(bright*beam.a*thread,0.,1.));
+		c+=fire*beam.a*(.23+front)*(.63*exp(-d*430.)+.26*exp(-d*72.))*(1.-bright);
+		if(arc.x!=0.){
+			vec2 bow=crossway*(4.*progress*(1.-progress)*arc.x);
+			float bead=length(p-path.xy-progress*v-bow);
+			if(arc.y>0.) bead=min(bead,length(p-path.zw+progress*v-bow));
+			c=mix(c,ink,bright*beam.a*.86*exp(-bead*58.));
+			c+=beam.a*(vec3(1.,.94,.76)*exp(-bead*220.)+fire*.36*exp(-bead*44.)*(1.-bright));
+		}
+	}
+	return c;
+}`;
+
 const fragment = `#version 300 es
 precision highp float;
 uniform vec2 resolution, parallax;
@@ -253,31 +281,7 @@ void main(){
 	c=threadLight(c,p,path,beam,arc,progress);
 	color=vec4(threadLight(c,p,path2,beam2,arc2,progress2),1.);
 }
-vec3 threadLight(vec3 c,vec2 p,vec4 path,vec4 beam,vec2 arc,float progress){
-	if(beam.a>0.){
-		vec2 v=path.zw-path.xy;
-		float along=clamp(dot(p-path.xy,v)/max(.00001,dot(v,v)),0.,1.);
-		vec2 crossway=vec2(-v.y,v.x)/max(.001,length(v));
-		vec2 curve=path.xy+along*v+crossway*(4.*along*(1.-along)*arc.x);
-		float d=length(p-curve);
-		float front=exp(-12.*abs(progress-along));
-		front+=arc.y*exp(-12.*abs(1.-progress-along));
-		vec3 fire=mix(beam.rgb,vec3(1.,.94,.77),.42);
-		float bright=smoothstep(.42,.88,dot(c,vec3(.2126,.7152,.0722)));
-		vec3 ink=.58*beam.rgb+vec3(.045,.025,.09);
-		float thread=exp(-d*410.)*(.52+.38*front)+.14*exp(-d*80.);
-		c=mix(c,ink,clamp(bright*beam.a*thread,0.,1.));
-		c+=fire*beam.a*(.23+front)*(.63*exp(-d*430.)+.26*exp(-d*72.))*(1.-bright);
-		if(arc.x!=0.){
-			vec2 bow=crossway*(4.*progress*(1.-progress)*arc.x);
-			float bead=length(p-path.xy-progress*v-bow);
-			if(arc.y>0.) bead=min(bead,length(p-path.zw+progress*v-bow));
-			c=mix(c,ink,bright*beam.a*.86*exp(-bead*58.));
-			c+=beam.a*(vec3(1.,.94,.76)*exp(-bead*220.)+fire*.36*exp(-bead*44.)*(1.-bright));
-		}
-	}
-	return c;
-}`;
+${threadLight}`;
 
 export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
 	const program=gl.createProgram();
@@ -294,13 +298,12 @@ export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
 	if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return;}
 	const loc=(name:string)=>gl.getUniformLocation(program,name);
 	const resolution=loc('resolution'), phase=loc('phase'), style=loc('style'), light=loc('tone');
-	const tone=skyTone(ground);
 	const season=loc('season'),path=loc('path'),beam=loc('beam'),progress=loc('progress'),plain=loc('ground');
 	const arc=loc('arc'), parallax=loc('parallax'), accent=loc('accent');
 	const path2=loc('path2'),beam2=loc('beam2'),arc2=loc('arc2'),progress2=loc('progress2'),rings=loc('wakes[0]');
 	return {
 		draw(choice:Sky,time:number,width:number,height:number,cycle:number,link:Link,reply:Link,wakes:Float32Array,
-			yawSine:number,pitchSine:number,energy:number){
+			yawSine:number,pitchSine:number,energy:number,tone=skyTone(ground)){
 			if(choice==='plain' && !link.power && !reply.power) return;
 			gl.useProgram(program);
 			gl.uniform3fv(plain,ground);

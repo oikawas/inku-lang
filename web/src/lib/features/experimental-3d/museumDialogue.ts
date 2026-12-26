@@ -6,8 +6,11 @@ type Actor={
 	sx:number; sy:number; forward:number; angle:number; scale:number; opacity:number;
 	end:{continuous:boolean;tip:Float32Array}|null;
 	rim?:Float32Array;
+	/** Its own turn from the visitor, when it does not share the room's. */
+	turn?:Turn; thin?:number;
 };
-type View={w:number;h:number;scale:number;ca:number;sa:number;ce:number;se:number;vw:number;vh:number};
+export type Turn={ca:number;sa:number;ce:number;se:number};
+type View=Turn & {w:number;h:number;scale:number;vw:number;vh:number};
 export type ResponseLight={color:RGB;gain:number;x:number;y:number;radius:number;wave:number};
 
 // Match the vertex shader, including local depth. The sky measures
@@ -18,11 +21,11 @@ function locate(m:Actor,v:View,point?:[number,number,number]){
 		const c=Math.cos(m.angle),s=Math.sin(m.angle);
 		const a=point[0]-(m.x-.5)*v.w,b=-point[1]-(m.y-.5)*v.h;
 		const dx=c*a-s*b,dy=s*a+c*b;
-		const k=v.scale*m.scale;
-		const f=point[2]*v.ca-dx*v.sa;
-		x=k*(dx*v.ca+point[2]*v.sa);
-		y=k*(dy*v.ce-f*v.se);
-		z=k*(f*v.ce+dy*v.se);
+		const k=v.scale*m.scale,{ca,sa,ce,se}=m.turn??v,out=point[2]*(m.thin??1);
+		const f=out*ca-dx*sa;
+		x=k*(dx*ca+out*sa);
+		y=k*(dy*ce-f*se);
+		z=k*(f*ce+dy*se);
 	}
 	const d=Math.max(.65,1-(m.forward+z)*.27);
 	return {px:(m.sx+x)/d,py:-(m.sy+y)/d,d};

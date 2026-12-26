@@ -1,10 +1,12 @@
 import type {RGB} from './museumColor';
 
-type Mark={source:number;x:number;y:number;w:number;h:number;alpha:number;finish:Float32Array;voices?:number[]};
+type Mark={source:number;x:number;y:number;w:number;h:number;alpha:number;finish:Float32Array;voices?:number[];flat?:boolean};
 
 // Resolve repeated voices before depth sorting. Camera motion must never
 // switch the recipient or the refracting surface.
-export function composition<T extends Mark>(layers:T[]){
+// Something shown flat cannot refract. A place speaks only for a voice that has
+// no other mark.
+export function composition<T extends Mark>(layers:T[],places:T[]=[]){
 	const cast=new Map<number,T>();
 	let glass:T|undefined, area=0, bias=0, rise=0;
 	const mass=(m:T)=>m.w*m.h*m.alpha;
@@ -12,11 +14,17 @@ export function composition<T extends Mark>(layers:T[]){
 		if(m.source<0||!(mass(m)>0)) continue;
 		const prev=cast.get(m.source);
 		if(!prev||mass(prev)<mass(m)) cast.set(m.source,m);
-		if(m.finish[0]===7 && (!glass||mass(glass)<mass(m))) glass=m;
+		if(m.finish[0]===7 && !m.flat && (!glass||mass(glass)<mass(m))) glass=m;
 		area+=mass(m); bias+=mass(m)*(m.x-.5); rise+=mass(m)*(.5-m.y);
 	}
 	// A mark that took over another voice answers for it.
 	for(const m of layers) for(const id of m.voices??[]) if(!cast.has(id)) cast.set(id,m);
+	const heard=new Set(cast.keys());
+	for(const m of places){
+		if(m.source<0 || heard.has(m.source) || !(mass(m)>0)) continue;
+		const prev=cast.get(m.source);
+		if(!prev||mass(prev)<mass(m)) cast.set(m.source,m);
+	}
 	const balance=(v:number)=>Math.max(-1,Math.min(1,3*v/(area||1)));
 	const left=balance(bias), up=balance(rise);
 	return {cast,glass,tilt(yaw:number,pitch:number){

@@ -6,6 +6,13 @@ type Line = {
 	window:[number,number]; events:{at:number;dur:number;degree:number;velocity_milli:number}[];
 };
 
+type Gesture={x:number;y:number;z:number;angle:number;scale:number;opacity:number};
+/** A large mark makes a smaller gesture, and hardly turns on the spot. */
+export function soften(path:Gesture|undefined,calm:number,spin:number):Gesture|undefined {
+	return path && {x:path.x*calm,y:path.y*calm,z:path.z*calm,angle:path.angle*spin,
+		scale:1+(path.scale-1)*calm,opacity:1+(path.opacity-1)*calm};
+}
+
 // Express the core's per-object pulse as a path. Compute from score time,
 // never frame deltas: seeking and film export must land in the same place.
 export function movement(text:string, style:MuseumStyle) {

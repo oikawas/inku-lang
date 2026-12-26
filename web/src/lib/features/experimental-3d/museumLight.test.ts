@@ -26,6 +26,16 @@ test('a round answers for the voice of a disc that is not shown',()=>{
 	assert.equal(cast.get(2),own);
 });
 
+test('a place answers only for a voice without a mark, and paint shown flat does not refract',()=>{
+	const own=mark(0,.4), card={...mark(1,.6,2),flat:true}, wide=mark(2,.5,3), high=mark(2,.5,2);
+	const {cast,glass,tilt}=composition([own,card],[mark(0,.5,9),mark(-1,.5,9),high,wide]);
+	assert.equal(glass,own);
+	assert.equal(cast.get(0),own);
+	assert.equal(cast.get(2),wide);
+	assert.equal(cast.size,3);
+	assert.equal(tilt(90,0),composition([own,card]).tilt(90,0),'places do not sway the eye');
+});
+
 test('asymmetric works alter elevation without disturbing the orbit seam',()=>{
 	const left=composition([mark(0,0)]), right=composition([mark(0,1)]);
 	for(const yaw of [0,180,360]) assert.equal(left.tilt(yaw,9),9);

@@ -1,15 +1,19 @@
 import { exhibitionGround, type RGB } from './museumColor';
-import { makeSky, type Sky } from './museumSky';
-import { paintBounds, strokeTip } from './museumBrush';
+import { makeSky, skyChoice, skyTone, type Sky } from './museumSky';
+import { COURSE, paintBounds, strokeCourse, strokeTip } from './museumBrush';
 import { backplate, composition, illumination, type Link } from './museumLight';
 import { skyAir } from './museumSky';
-import { interact } from './museumDialogue';
-import type { movement } from './museumMovement';
+import { interact, type Turn } from './museumDialogue';
+import { soften, type movement } from './museumMovement';
+import { hangPlate, posePlate, seenAt, type Plate } from './museumPlate';
+import type { Pause } from './museumPause';
+import type { Part } from './museumRoles';
+import type { Stand } from './museumGroups';
 import type { Stage } from './museumStage';
 
 // The same object coordinates drive paint on every face. No longitude cut,
 // per-face UV islands or discontinuous normals enter the texture lookup.
-const vertex = `#version 300 es
+const vertex = (space:boolean) => `#version 300 es
 precision highp float;
 layout(location=0) in vec3 point;
 layout(location=1) in vec3 normal;
@@ -29,6 +33,16 @@ vec3 orbit(vec3 p){
 	return vec3(p.x*cos(a.x)+p.z*sin(a.x),
 		p.y*cos(a.y)-f*sin(a.y),f*cos(a.y)+p.y*sin(a.y));
 }
+${space?`
+uniform float thin;
+out vec2 onPaper;
+// The lamp follows a mark that only turns part of the way, by camera.w.
+vec3 facing(vec3 p){
+	vec2 a=radians(camera.yz)*(1.-camera.w);
+	float f=p.z*cos(a.x)-p.x*sin(a.x);
+	return vec3(p.x*cos(a.x)+p.z*sin(a.x),
+		p.y*cos(a.y)-f*sin(a.y),f*cos(a.y)+p.y*sin(a.y));
+}`:''}
 void main(){
 	float factor=voice.y, angle=voice.z;
 	mat2 spin=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
@@ -42,14 +56,16 @@ void main(){
 		if(cut.x>=0 && gl_VertexID>=cut.x && gl_VertexID!=cut.y)
 			p=tip[min(6,gl_VertexID-cut.x)];
 		paintXY=(p.xy-bounds.xy)*bounds.zw;
-		vec3 offset=vec3(p.x,-p.y,p.z)-pivot;
+		${space?'onPaper=vec2(p.x,-p.y)/paper+.5;':''}
+		vec3 offset=vec3(p.x,-p.y,p.z${space?'*thin':''})-pivot;
 		brush=vec3(offset.xy/(rect.zw*paper)+.5,offset.z/max(.0001,min(rect.z*paper.x,rect.w*paper.y)));
 		offset.xy=spin*offset.xy;
 		local=orbit(offset)*(size.x/paper.x)*factor;
-		eyeNormal=orbit(vec3(spin*vec2(normal.x,-normal.y),normal.z));
+		eyeNormal=${space?'facing(vec3(spin*vec2(normal.x,-normal.y)*thin,normal.z))':'orbit(vec3(spin*vec2(normal.x,-normal.y),normal.z))'};
 	}else{
 		brush=vec3(float(gl_VertexID&1),float(gl_VertexID>>1),0.);
 		local=vec3(spin*((brush.xy-.5)*rect.zw*size)*factor,0.);
+		${space?'local=orbit(local); onPaper=vec2(.5);':''}
 		eyeNormal=vec3(0.,0.,1.);
 	}
 	vec2 p=rect.xy+local.xy;
@@ -57,7 +73,28 @@ void main(){
 	float distanceToEye=max(.65,1.-depth*.27);
 	gl_Position=vec4(vec2(p.x,-p.y)*2./viewport,-.23*depth,distanceToEye);
 }`;
-const fragment = (enhanced:boolean) => `#version 300 es
+// Paint that stands as a sheet takes light from its peers, but no shading, and
+// grows with the tip of its brush.
+const sheetLight = (enhanced:boolean) => `
+	if(sheet.x>0.){
+		vec3 c=color.rgb*(1.+.22*glow);
+		${enhanced?`if(touch.z>0.){
+			float d=length((gl_FragCoord.xy-.5*screen)/min(screen.x,screen.y)-touch.xy)/touch.z;
+			float halo=borrowed.a*(exp(-1.6*d*d)+.4*exp(-32.*abs(d-1.7*touch.w))*(1.-touch.w));
+			c=mix(c,mix(borrowed.rgb,vec3(1.,.93,.77),.12),min(1.,.7*halo))+.12*halo;
+		}else c+=.35*borrowed.rgb*borrowed.a;`:''}
+		if(sheet.y>=0.){
+			float near=1e9, at=0.;
+			for(int i=1;i<${COURSE};i++){
+				vec2 a=course[i-1].xy, v=course[i].xy-a, q=(brush.xy-.5)*extent.zw-a;
+				float u=clamp(dot(q,v)/max(1e-9,dot(v,v)),0.,1.), d=length(q-u*v);
+				if(d<near){near=d;at=mix(course[i-1].z,course[i].z,u);}
+			}
+			color.a*=1.-smoothstep(-sheet.z,sheet.z,at-sheet.y);
+		}
+		color.rgb=c;
+	}`;
+const fragment = (enhanced:boolean, space:boolean) => `#version 300 es
 precision highp float;
 uniform sampler2D paint;
 uniform vec4 pigment, part;
@@ -69,21 +106,30 @@ in vec3 brush, eyeNormal;
 in float glow;
 out vec4 color;
 ${enhanced?illumination:''}
+${space?`
+in vec2 onPaper;
+uniform vec4 extent;
+uniform vec3 sheet, course[${COURSE}];
+uniform vec2 keep;`:''}
 // The tile holds the mark's part on the paper. Past it there is no paint.
 vec4 painted(vec2 p){
 	vec2 at=(p-part.xy)*part.zw;
 	return texture(paint,at)*step(0.,min(min(at.x,at.y),1.-max(at.x,at.y)));
 }
 void main(){
-	vec4 ink=painted(brush.xy);
+	vec2 at=brush.xy;
+	${space?`// Past the paper a solid keeps the colour it has at the edge.
+	if(solid) at+=(clamp(onPaper,.006,.994)-onPaper)/extent.xy;`:''}
+	vec4 ink=painted(at);
 	if(!solid){
 		color=vec4(ink.rgb/max(ink.a,.0001),ink.a*opacity);
+		${space?sheetLight(enhanced):''}
 		return;
 	}
 	// Fold grain into the side, gradually, through the object's depth.
 	// Premultiplied mipmaps and the underlying pigment keep transparent
 	// filter margins from drawing dark fringes or opening cracks.
-	vec2 sideUV=.5+(brush.xy-.5)*.68+vec2(.21,-.23)*brush.z;
+	vec2 sideUV=.5+(at-.5)*.68+vec2(.21,-.23)*brush.z;
 	vec4 side=painted(sideUV);
 	ink=mix(ink,side,.52*smoothstep(.0,.45,abs(brush.z)));
 	vec3 base=ink.rgb+pigment.rgb*(1.-ink.a);
@@ -97,7 +143,7 @@ void main(){
 	vec3 warm=vec3(1.,.935,.79);
 	vec3 body=base*(.62+.48*diffuse)*(.83+.17*coverage);
 	float dark=1.-smoothstep(.04,.48,max(max(base.r,base.g),base.b));
-	body+=warm*(.18*shine+.18*glow)+vec3(.14,.17,.22)*(rim+dark*diffuse);
+	body+=warm*(.18*shine+.18*glow)+vec3(.14,.17,.22)*(rim+${space?'.35*':''}dark*diffuse);
 	// A curved meniscus on facets, concentric pigment on rounded forms.
 	// Keep a translucent shell behind the moving edge.
 	// Follow the visible dome through the orbit. A fixed planar circle
@@ -113,6 +159,9 @@ void main(){
 	vec4 lit=vec4(body,1.);
 	${enhanced?'vec4 surface=illuminate(body,base,n,rim); if(finishInfo.x!=0.) lit=surface;':''}
 	color=vec4(lit.rgb,pigment.a*lit.a*opacity*(1.-dry*(.84-.52*rim)));
+	${space?`// A large body keeps the gaps of its paint, and more of its flat colour.
+	color=vec4(mix(lit.rgb,base*(.86+.2*diffuse)+warm*.12*glow,keep.y),
+		mix(pigment.a*lit.a,ink.a,keep.x)*opacity*(1.-dry*(.84-.52*rim)));`:''}
 }`;
 
 export type Solid = {
@@ -134,18 +183,28 @@ export type Motion = (sources:number[]) => {
 	stage?:Stage;
 };
 
-export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
-	background:string, [w,h]:number[], sheets:Sheet[], prepare:Motion) {
+/** What each mark is to the picture and where it stands, in the order of the sheets. */
+export type Space={parts:Part[]; stands:Stand[]; plate:Plate};
+
+// A scenery behind a picture lends it light and dark only: how strongly, and
+// how blurred.
+const sceneryLight:Partial<Record<Sky,readonly [number,number]>>={mist:[1.25,5],stars:[1.25,0],water:[.9,1.6]};
+const lightOf=(sky:Sky)=>sceneryLight[sky] ?? [1.25,0] as const;
+
+export async function relief(canvas: HTMLCanvasElement, original: HTMLImageElement|HTMLCanvasElement,
+	background:string, [w,h]:number[], sheets:Sheet[], prepare:Motion, pause:Pause, space?:Space) {
 	const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
 	if (!gl) throw Error('WebGL2 unavailable');
 	let program=gl.createProgram()!;
 	let sky:ReturnType<typeof makeSky>;
 	let plate:ReturnType<typeof backplate>|undefined;
+	let scenery:ReturnType<typeof hangPlate>|undefined;
 	const textures:WebGLTexture[]=[];
 	const buffers:WebGLBuffer[]=[];
 	const arrays:WebGLVertexArrayObject[]=[];
 	function dispose(){
 		plate?.dispose();
+		scenery?.dispose();
 		sky?.dispose();
 		gl!.bindVertexArray(null);
 		for(const array of arrays) gl!.deleteVertexArray(array);
@@ -187,9 +246,17 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		gl!.generateMipmap(gl!.TEXTURE_2D);
 		return texture;
 	}
+	// Asking for errors waits for all that is still to be painted. Let the
+	// graphics finish first, a few marks at a time, and leave room between.
+	async function settle(){
+		const done=gl!.fenceSync(gl!.SYNC_GPU_COMMANDS_COMPLETE,0);
+		gl!.flush();
+		while(done && !gl!.isContextLost() && gl!.getSyncParameter(done,gl!.SYNC_STATUS)!==gl!.SIGNALED) await pause(true);
+		gl!.deleteSync(done);
+	}
 	try {
 		for(const enhanced of [true,false]){
-			for(const [kind,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment(enhanced)]] as const){
+			for(const [kind,src] of [[gl.VERTEX_SHADER,vertex(!!space)],[gl.FRAGMENT_SHADER,fragment(enhanced,!!space)]] as const){
 				const shader=gl.createShader(kind)!;
 				gl.shaderSource(shader,src);
 				gl.compileShader(shader);
@@ -209,6 +276,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const size=loc('size');
 		const pivot=loc('pivot'), solid=loc('solid'), pigment=loc('pigment');
 		const cut=loc('cut'), tip=loc('tip[0]'), wash=loc('wash'), bounds=loc('bounds'), part=loc('part');
+		const thin=loc('thin'), keep=loc('keep'), extent=loc('extent'), flatSheet=loc('sheet'), course=loc('course[0]');
 		gl.uniform2f(loc('paper'),w,h);
 		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
 		gl.depthFunc(gl.LEQUAL);
@@ -231,6 +299,8 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 			mesh?[{rgb:rgb(mesh.color),opacity:mesh.opacity}]:[]));
 		gl.clearColor(...ground,1);
 		sky=makeSky(gl,ground);
+		if(space) scenery=hangPlate(gl,space.plate);
+		await pause();
 		const flat=upload(original);
 		if(loc('behind')) plate=backplate(gl,flat);
 		gl.uniform1i(loc('behind'),1);
@@ -242,28 +312,39 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const {finishes}=motion;
 		const empty=new Float32Array(8);
 		const short=Math.min(w,h);
-		const layers=sheets.map(({tile,part,source,voices=[],x,y,w,h,mesh},i)=>{
-			const texture=upload(tile);
+		const layer=({tile,part,source,voices=[],x,y,w:width,h:height,mesh}:Sheet,i:number)=>{
+			const own=space?.parts[i], stand=space?.stands[i], place=own?.role==='place', card=!mesh || !!stand?.card;
+			const texture=place?null:upload(tile);
 			tile.width=tile.height=0;
 			const index=sources.indexOf(source);
 			return {texture,part,source,voices,parts:[index,...voices.map(id=>sources.indexOf(id))],
-				x,y,w,h,index,rim:mesh?.rim,finish:finishes[index]??empty,
-				stroke:mesh?strokeTip(mesh.positions,mesh.axis,mesh.indices):null,
+				x,y,w:width,h:height,index,rim:mesh?.rim,finish:finishes[index]??empty,own,stand,place,flat:card,
+				stroke:mesh && !place?strokeTip(mesh.positions,mesh.axis,mesh.indices):null,
+				course:mesh && card && !place?strokeCourse([(x-.5)*w,(.5-y)*h],mesh.positions,mesh.axis,mesh.indices):null,
 				fill:mesh?.filled && !mesh.axis?paintBounds(mesh.positions):null,
 				round:mesh?.primitive==='circle'||mesh?.primitive==='ellipse',
 				depth:mesh?mesh.layerZ/short:0,
-				vao:mesh?geometry(mesh):null, indexed:!!mesh?.indices,
-				count:mesh?(mesh.indices?.length??mesh.positions.length/3):4,
+				vao:mesh && !card && !place?geometry(mesh):null, indexed:!!mesh?.indices,
+				count:mesh && !card?(mesh.indices?.length??mesh.positions.length/3):4,
 				color:mesh?rgb(mesh.color):ground, alpha:mesh?.opacity??1,
-				order:i, sx:0, sy:0, forward:0, energy:0,
+				order:i, sx:0, sy:0, forward:0, near:0, energy:0,
+				yaw:0,pitch:0,lamp:0,thin:stand?.thin??1,turn:undefined as Turn|undefined,
 				amount:0,end:null as ReturnType<NonNullable<ReturnType<typeof strokeTip>>>|null,
 				angle:0,scale:1,opacity:1,pulse:0,glow:0};
-		});
+		};
+		const layers:ReturnType<typeof layer>[]=[];
+		for(const [i,sheet] of sheets.entries()){
+			await pause();
+			layers.push(layer(sheet,i));
+			if(i%8===7) await settle();
+		}
+		await settle();
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
-		const {cast,glass,tilt}=composition(layers);
+		const places=layers.filter(m=>m.place), things=layers.filter(m=>!m.place);
+		const {cast,glass,tilt}=composition(things,places);
 		const link:Link={path:new Float32Array(4),color:[0,0,0],power:0,progress:0,bend:0,reunion:false};
 		const reply:Link={...link,path:new Float32Array(4),color:[0,0,0]};
-		const wakes=new Float32Array(16);
+		const wakes=new Float32Array(16), calm=new Float32Array(16), unlit:Link={...link,path:new Float32Array(4)};
 		let lastFrame=-1, lastSky:Sky|undefined;
 		return {
 			prepareMotion(next:Motion) {
@@ -281,13 +362,15 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				const [open,orbit,elevation,,solo,power]=data;
 				const yaw=orbit+(stage?open*stage.yaw(frame):0);
 				const pitch=tilt(yaw,elevation);
+				// A chosen background keeps its own scenery, behind the bands of the picture.
+				const ownPlace=!!space && background==='auto';
 				if(canvas.width!==width || canvas.height!==height){canvas.width=width; canvas.height=height;}
 				if(output && (gl.isContextLost() || gl.drawingBufferWidth!==width || gl.drawingBufferHeight!==height))
 					throw Error('video surface unavailable');
 				gl.viewport(0,0,width,height);
 				gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 				gl.useProgram(program);
-				gl.uniform3fv(air,skyAir(background,ground));
+				gl.uniform3fv(air,ownPlace && space?space.plate.high:skyAir(background,ground));
 				const span=Math.min(width,height), vw=width/span, vh=height/span;
 				const fit=Math.min(vw/w,vh/h), sw=w*fit, sh=h*fit;
 				gl.uniform2f(viewport,vw,vh);
@@ -300,29 +383,52 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				// mark retains its aspect even when the window is very wide.
 				const roomW=sw+(vw-sw)*open, roomH=sh+(vh-sh)*open;
 				let accent=0;
+				const plateAt=space && posePlate(yaw,-pitch,open,space.plate.horizon);
 				for(const m of layers){
 					m.pulse=m.index<0?0:Math.max(...m.parts.map(i=>data[9+i]));
 					m.energy=open*m.pulse;
 					if(m.alpha>0) accent=Math.max(accent,m.energy);
+					if(m.place && space && plateAt){
+						// It stays in the painting, and takes light where it is seen there.
+						const at=seenAt(...m.own!.heart,plateAt,space.plate.horizon,space.plate.inset);
+						m.sx=at.x*sw; m.sy=at.y*sh; m.opacity=at.clear;
+						continue;
+					}
 					m.amount=m.index<0?0:open*data[9+sources.length+m.index];
 					m.end=m.stroke && (m.amount>0 || dialogue?.[7]) ? m.stroke(1-.86*m.amount):null;
+					const {stand}=m;
 					const g=stage?.at(m.order,frame);
-					const x=(m.x-.5)*roomW+(g?.x??0)*open*roomW, y=(m.y-.5)*roomH+(g?.y??0)*open*roomW;
+					const x=((stand?.x??m.x)-.5)*(stand?sw+(roomW-sw)*stand.spread:roomW)+(g?.x??0)*open*roomW;
+					const y=((stand?.y??m.y)-.5)*roomH+(g?.y??0)*open*roomW;
 					m.glow=(g?.glow??0)*open;
-					const path=motion.move(m.source,frame,m.energy);
+					const moved=motion.move(m.source,frame,m.energy), path=stand?soften(moved,stand.calm,stand.spin):moved;
 					m.angle=(path?.angle??0)+(g?.angle??0)*open;
 					m.scale=(path?.scale??1)*(1+((g?.scale??1)-1)*open);
 					m.opacity=path?.opacity??1;
-					const z=(m.depth+(g?.z??0))*open*roomW+.055*m.energy+(path?.z??0);
+					const z=((stand?.z??m.depth)+(g?.z??0))*open*roomW+.055*m.energy*(stand?.calm??1)+(path?.z??0);
 					const forward=z*ca-x*sa;
 					m.sx=x*ca+z*sa+(path?.x??0);
 					m.sy=y*ce-forward*se+(path?.y??0);
 					m.forward=forward*ce+y*se;
+					if(stand){
+						// Groups pass each other whole. Within one, marks keep the
+						// spacing of the picture and turn only part of the way.
+						m.near=(stand.z*open*roomW*ca-x*sa)*ce+y*se;
+						const part=stand.limit>0, layered=1+.6*sa*sa;
+						m.yaw=part?stand.limit*sa:yaw; m.pitch=part?.3*pitch:pitch; m.lamp=part?.7:0;
+						const a=m.yaw*Math.PI/180, b=m.pitch*Math.PI/180;
+						const turn=m.turn={ca:Math.cos(a),sa:Math.sin(a),ce:Math.cos(b),se:Math.sin(b)};
+						const lx=(m.x-stand.x)*sw, ly=(m.y-stand.y)*sh, lz=stand.rise*open*sw*layered;
+						const f=lz*turn.ca-lx*turn.sa;
+						m.sx+=lx*turn.ca+lz*turn.sa;
+						m.sy+=ly*turn.ce-f*turn.se;
+						m.forward+=f*turn.ce+ly*turn.se;
+					}
 				}
 				// Transparent paint must be composited back to front from
 				// the current eye, including the return behind the work.
-				layers.sort((a,b)=>Number(b.source<0)-Number(a.source<0) ||
-					a.forward-b.forward || a.order-b.order);
+				things.sort((a,b)=>Number(b.source<0)-Number(a.source<0) ||
+					(space?a.near-b.near:a.forward-b.forward) || a.order-b.order);
 				const from=dialogue?undefined:cast.get(light[1]), to=dialogue?undefined:cast.get(light[2]);
 				link.power=reply.power=0;
 				wakes.fill(0);
@@ -344,9 +450,27 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					link.progress=u;
 					if(Math.hypot(dx,dy)>.04 && link.path.every((v,i)=>Math.abs(v)<.5*(i%2?vh:vw))) link.power=strength;
 				}
-				sky?.draw(background,time,width,height,light[0],link,reply,wakes,sa,se,accent);
+				if(scenery && space && plateAt && (ownPlace || scenery.bands)){
+					const {mean,above,land,wet}=space.plate, tone=ownPlace?skyTone(mean):skyTone(ground);
+					const behind=(kind:Sky)=>sky?.draw(kind,time,width,height,light[0],unlit,unlit,calm,sa,se,accent,tone);
+					let upper=skyChoice(background,tone), lower=upper;
+					if(ownPlace){
+						// The ripples of water belong to a picture with blue in it.
+						if(land){upper=skyTone(above)<.32?'stars':'mist'; lower=wet?'water':'mist';}
+						else if(upper==='water' && mean[2]-mean[0]<=.12*Math.max(...mean)) upper=lower='mist';
+					}
+					if(lower!==upper){behind(lower);scenery.keepBelow(width,height);}
+					behind(upper);
+					scenery.draw(width,height,[vw/sw,vh/sh],plateAt,ownPlace,{
+						motion:[...lightOf(upper),...(lower===upper?[0,0] as const:lightOf(lower))],
+						link,reply,wakes,spots:places.flatMap(m=>{
+							const lit=responses?.get(m)??answers?.get(m);
+							return lit?[{...lit,gain:lit.gain*m.opacity}]:[];
+						})
+					});
+				}else sky?.draw(background,time,width,height,light[0],link,reply,wakes,sa,se,accent);
 				gl.useProgram(program);
-				for(const m of layers){
+				for(const m of things){
 					if(m.alpha<=0) continue;
 					const glow=(m.source===solo||m.voices.includes(solo)?power:0)*.65+open*m.pulse*.35+m.glow;
 					gl.bindTexture(gl.TEXTURE_2D,m.texture);
@@ -356,25 +480,36 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					gl.uniform1f(opacity,m.opacity);
 					gl.bindVertexArray(m.vao);
 					gl.uniform1i(solid,m.vao?1:0);
-					if(m.vao){
+					if(m.own){
+						gl.uniform4f(camera,open,m.yaw,m.pitch,m.lamp);
+						gl.uniform1f(thin,m.thin);
+						gl.uniform4f(extent,m.w,m.h,m.w*w,m.h*h);
+						const mass=m.own.role==='mass';
+						gl.uniform2f(keep,mass?1:0,mass?.8:0);
+					}
+					const amount=m.amount;
+					const end=amount>0?m.end:null;
+					if(m.vao || space){
 						const peer=m===from?to:m===to?from:undefined;
 						const share=peer?light[4]*open*(m===from?1-light[3]:light[3]):0;
 						const response=responses?.get(m)??answers?.get(m);
 						gl.uniform4f(borrowed,...(response?.color??peer?.color??ground),response?.gain??share);
 						if(response) gl.uniform4f(touch,response.x,response.y,response.radius,response.wave);
 						else gl.uniform4f(touch,0,0,0,0);
+					}
+					if(m.vao){
 						gl.uniform4fv(finishInfo,m.finish,0,4);
 						gl.uniform4fv(grain,m.finish,4,4);
 						gl.uniform4fv(note,notes[m.index]??empty,0,4);
 						gl.uniform2f(moment,light[0]*Math.PI*2,m===cast.get(light[5])?light[6]*open:0);
 						gl.uniform1i(refraction,m===glass && open>0 && plate?.copy(width,height)?1:0);
-						const amount=m.amount;
-						const end=amount>0?m.end:null;
 						gl.uniform2i(cut,end?.ring??-1,end?.cap??-1);
 						if(end) gl.uniform3fv(tip,end.tip);
-						gl.uniform2f(wash,m.fill?amount:0,m.round?1:0);
+						gl.uniform2f(wash,m.fill?amount*(m.stand?.calm??1):0,m.round?1:0);
 						if(m.fill) gl.uniform4fv(bounds,m.fill);
 						gl.enable(gl.DEPTH_TEST);
+						// Clear paint must not hide the pieces of its group behind it.
+						if(m.own) gl.depthMask(m.alpha*m.opacity>.85 && !(m.own.role==='mass' && m.own.firm<.8));
 						// Closed solids contribute the camera-facing shell once.
 						// Blending rear triangles too leaves stripes on washes.
 						gl.enable(gl.CULL_FACE);
@@ -383,10 +518,20 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 						if(m.indexed) gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);
 						else gl.drawArrays(gl.TRIANGLES,0,m.count);
 					}else{
-						gl.disable(gl.DEPTH_TEST);
+						if(m.own){
+							gl.enable(gl.DEPTH_TEST);
+							gl.depthMask(false);
+							const drawn=end && m.course?m.course.length*(1-.86*amount):-1;
+							gl.uniform3f(flatSheet,1,drawn,.012*short);
+							if(drawn>=0) gl.uniform3fv(course,m.course!.placed);
+						}else gl.disable(gl.DEPTH_TEST);
 						gl.disable(gl.CULL_FACE);
 						gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 					}
+				}
+				if(space){
+					gl.depthMask(true);
+					gl.uniform3f(flatSheet,0,-1,0);
 				}
 				gl.bindVertexArray(null);
 				gl.disable(gl.DEPTH_TEST);

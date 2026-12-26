@@ -28,7 +28,8 @@ export type Look={
 	margin:number;
 	/** Left, top, right, bottom. */
 	box:Box;
-	mid:[number,number]; centre:[number,number];
+	/** The middle of its solid and of its frame, and the heart of its paint. */
+	mid:[number,number]; centre:[number,number]; heart:[number,number];
 	/** The solid's extent, and its reach from the picture plane, in the canvas
 	 * units of its mesh. */
 	size:[number,number,number]; reach:number;

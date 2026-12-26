@@ -97,3 +97,12 @@ test('light passes on through a round that answers for two voices in one chain',
 	assert.ok(Math.abs(Math.hypot(light.x-middle.sx,light.y+middle.sy)-.2)<.002);
 	assert.ok(Math.abs(middle.sx)<=.037+1e-9);
 });
+
+test('a mark that only turns part of the way is lit on its own face',()=>{
+	const tip=new Float32Array(21);tip.set([10,0,10],18);
+	const line={...actor(0),end:{tip,continuous:true},turn:{ca:0,sa:1,ce:1,se:0}};
+	const {px,d}=project(line,view);
+	assert.ok(Math.abs(px*d-.1)<1e-8,'its depth is seen from the side');
+	const {px:flat,d:near}=project({...line,thin:.1},view);
+	assert.ok(Math.abs(flat*near-.01)<1e-8);
+});

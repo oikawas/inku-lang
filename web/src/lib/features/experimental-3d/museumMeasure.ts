@@ -58,11 +58,12 @@ export function measurer([cw,ch]:readonly number[]){
 		pen.drawImage(tile,N+at.left*N,N+at.top*N,at.width*N,at.height*N);
 		const ink=pen.getImageData(N,N,N,N).data;
 		const mask=new Uint8Array(N*N), rows=new Uint8Array(N), cols=new Uint8Array(N), edge=[0,0,0,0];
-		let cover=0, strong=0, x0=N, y0=N, x1=-1, y1=-1;
+		let cover=0, strong=0, sumX=0, sumY=0, x0=N, y0=N, x1=-1, y1=-1;
 		for(let y=0;y<N;y++) for(let x=0;x<N;x++){
 			const alpha=ink[4*(y*N+x)+3]/255;
 			if(alpha<=.12) continue;
 			cover++;
+			sumX+=x+.5; sumY+=y+.5;
 			if(alpha>.5) strong++;
 			rows[y]=cols[x]=mask[y*N+x]=1;
 			x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y);
@@ -79,7 +80,8 @@ export function measurer([cw,ch]:readonly number[]){
 			acrossY:!!rows[0] && !!rows[N-1] && sum(rows)>=.95*N,
 			relief:0, front:0, beyond:0, filling:0, density:1, face:0, spill:0, width:0, margin:0,
 			box:x1<0?[sheet.x,sheet.y,sheet.x,sheet.y]:[x0/N,y0/N,(x1+1)/N,(y1+1)/N],
-			mid:[sheet.x,sheet.y], size:[0,0,0], reach:0, centre:[sheet.x,sheet.y]
+			mid:[sheet.x,sheet.y], size:[0,0,0], reach:0, centre:[sheet.x,sheet.y],
+			heart:cover?[sumX/cover/N,sumY/cover/N]:[sheet.x,sheet.y]
 		};
 		if(mesh){
 			const p=mesh.positions, low=[Infinity,Infinity,Infinity], high=[-Infinity,-Infinity,-Infinity];

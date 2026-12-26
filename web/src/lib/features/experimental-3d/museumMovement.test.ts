@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { movement } from './museumMovement';
+import { movement, soften } from './museumMovement';
 import { exhibitionMix } from './museumStyle';
 
 const length=480000;
@@ -55,4 +55,11 @@ test('a brief bowed accent and a drum survive, sustained low strings get rests',
 	assert.deepEqual(result.layers.slice(1),[drum,accent]);
 	const only=JSON.stringify({cycle,layers:[{...bass,voice_id:'drone.air',role:'Drone'}]});
 	assert.equal(exhibitionMix(only,'quiet'),only);
+});
+
+test('a large mark makes a smaller gesture and hardly turns',()=>{
+	const path={x:.1,y:-.2,z:.3,angle:2,scale:.5,opacity:.25};
+	assert.deepEqual(soften(path,1,1),path);
+	assert.deepEqual(soften(path,.5,0),{x:.05,y:-.1,z:.15,angle:0,scale:.75,opacity:.625});
+	assert.equal(soften(undefined,.5,0),undefined);
 });

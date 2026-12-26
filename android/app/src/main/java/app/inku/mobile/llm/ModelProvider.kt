@@ -107,7 +107,10 @@ class ModelProviderHttpException(
      * keys this send used already hidden; null when the send did not make one.
      */
     val httpMessage: String? = null,
-) : IllegalStateException(message)
+) : IllegalStateException(message) {
+    /** The request was over the input budget and sent by itself (I-797); set by [ProviderAdmission]. */
+    internal var sentAlone = false
+}
 
 private const val HTTP_MESSAGE_CHARS = 1000
 private val KEY_LIKE = Regex("""\b(?:sk|key|AIza)[-_A-Za-z0-9*]{6,}""")

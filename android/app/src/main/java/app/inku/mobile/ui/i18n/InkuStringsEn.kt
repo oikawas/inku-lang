@@ -303,6 +303,7 @@ object InkuStringsEn : InkuStrings {
             "transport_timeout" -> "the model did not answer within the time limit"
             "transport_unavailable" -> "the model could not be reached"
             "rate_limited" -> "the model provider rate-limited the request"
+            "input_over_budget" -> "the input is too long for the send budget; paint again a little later or choose another model"
             "provider_rejected" -> if (detail == "credentials_unavailable") "the model has no API key" else "the model provider refused the request"
             "malformed_payload" -> "the model's answer could not be read"
             "schema_violation" -> "the model's answer was not in the expected form"

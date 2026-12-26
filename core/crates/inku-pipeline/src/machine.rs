@@ -349,7 +349,7 @@ pub struct ImageDdlRecord {
     /// Lines left out because each alone stopped the whole work.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dropped: Vec<String>,
-    /// The requests that brought no answer, which the DDL went on without.
+    /// The requests the run went on without.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stops: Vec<WrittenDdlStop>,
 }
@@ -374,11 +374,12 @@ pub struct WrittenDdlRound {
     pub figures: Vec<DrawnFigure>,
 }
 
-/// A writing or review request that brought no answer, while the DDL kept
-/// before it was committed (I-797, 2026-12-26): its stage, whether it gave the
-/// compiler's findings back, and why. The reason is the provider's failure, a
-/// detail that names it better, or `undrawn` or `prompt` for a review that
-/// could not be asked for.
+/// A writing or review request that brought no answer to use, while the run
+/// went on with the DDL it had (I-797, 2026-12-26): its stage, whether it gave
+/// the compiler's findings back, and why. The reason is the provider's
+/// failure, a detail that names it better, `undrawable` for a review's answer
+/// that drew nothing, or `undrawn` or `prompt` for a review that could not be
+/// asked for.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WrittenDdlStop {
@@ -463,7 +464,7 @@ pub struct DescriptionDdlRecord {
     /// Lines left out because each alone stopped the whole work.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dropped: Vec<String>,
-    /// The requests that brought no answer, which the DDL went on without.
+    /// The requests the run went on without.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stops: Vec<WrittenDdlStop>,
     /// The composition and laws, when the run decides them (2026-10-26).

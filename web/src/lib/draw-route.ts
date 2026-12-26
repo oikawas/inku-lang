@@ -159,7 +159,7 @@ export const compositionColorsChangeLabel = (how: unknown, isJapanese: boolean) 
 
 /** Why a request brought no answer, in words. */
 const STOP_REASONS: Record<string, [string, string]> = {
-	input_over_budget: ['入力がモデル設定の TPM を超え、提供元にも断られた。契約の枠を確かめるか、ほかのモデルを選ぶ', "the input is over the TPM set for the model service, and the provider refused it too; check your plan's limit or choose another model"],
+	input_over_budget: ['入力が長く、モデル設定の TPM の枠に収まらないので単独で送ったが、提供元に断られた。少し待って描き直すか、契約の枠を確かめるか、ほかのモデルを選ぶ', "the input is too long for the TPM set for the model service, so it was sent by itself, and the provider refused it; paint again a little later, check your plan's limit or choose another model"],
 	rate_limited: ['提供元の制限か、モデル設定の RPM・TPM・RPD の枠で送れなかった', "the provider's limit, or the RPM, TPM or RPD set for the model service, stopped it"],
 	transport_timeout: ['モデルの答えが時間内に返らなかった', 'the model did not answer in time'],
 	transport_unavailable: ['モデルに接続できなかった', 'the model could not be reached'],
@@ -167,6 +167,7 @@ const STOP_REASONS: Record<string, [string, string]> = {
 	malformed_payload: ['モデルの答えを読めなかった', "the model's answer could not be read"],
 	schema_violation: ['モデルの答えが決まった形でなかった', "the model's answer was not in the expected form"],
 	semantic_violation: ['モデルの答えを描画に使えなかった', "the model's answer could not be used"],
+	undrawable: ['モデルの答えを描けなかった', "the model's answer could not be drawn"],
 	undrawn: ['見比べる画を描けなかった', 'its drawing could not be made'],
 	prompt: ['頼む文を作れなかった', 'the request could not be made'],
 };
@@ -286,17 +287,23 @@ export type DescriptionDdlRound = {
 /** A request the work went on without, as the core keeps it (I-797). */
 export type WrittenDdlStop = { stage?: string; asked_again?: boolean; reason?: string };
 
-export const stopReason = (stop: WrittenDdlStop, isJapanese: boolean): string => fallbackReason(stop.reason, isJapanese);
+export function stopNote(stop: WrittenDdlStop, isJapanese: boolean): string {
+	const reason = fallbackReason(stop.reason, isJapanese);
+	const again = stop.asked_again ? (isJapanese ? '（聞き直し）' : ' (asked again)') : '';
+	return isJapanese ? `${again} · 使える答えなし（${reason}）` : `${again} · no answer to use (${reason})`;
+}
 
 /** Whether the written DDL was corrected beside its drawing, and why not when
- * the review was asked for and brought no answer. */
+ * the review was asked for and brought no answer that draws. */
 export function reviewStateNote(record: { rounds?: { stage?: string }[]; stops?: WrittenDdlStop[] } | null | undefined, isJapanese: boolean): string {
 	const reviews = (item: { stage?: string }) => item.stage === 'review_description_ddl' || item.stage === 'review_image_ddl';
-	if (record?.rounds?.some(reviews)) return isJapanese ? '描いた画を見て一度直した' : 'Corrected once beside its drawing';
-	const stop = record?.stops?.find(reviews);
+	const answers = record?.rounds?.filter(reviews).length ?? 0;
+	const stops = record?.stops?.filter(reviews) ?? [];
+	if (answers > stops.filter((stop) => stop.reason === 'undrawable').length) return isJapanese ? '描いた画を見て一度直した' : 'Corrected once beside its drawing';
+	const stop = stops.at(-1);
 	if (!stop) return isJapanese ? '見比べなし' : 'Not reviewed';
-	const reason = stopReason(stop, isJapanese);
-	return isJapanese ? `見比べられなかった（${reason}）` : `Could not be reviewed (${reason})`;
+	const reason = fallbackReason(stop.reason, isJapanese);
+	return isJapanese ? `見比べて直せなかった（${reason}）` : `Could not be corrected beside its drawing (${reason})`;
 }
 
 export function readingStateNote(state: unknown, isJapanese: boolean): string {

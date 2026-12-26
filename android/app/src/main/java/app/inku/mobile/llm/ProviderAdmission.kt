@@ -67,8 +67,10 @@ class ProviderAdmission(
                 .put("limits", limits).put("input_tokens", inputTokens))
             if (preflight.optString("decision") == "reject") throw ProviderBudgetRejectedException(preflight.getString("reason"))
             if (preflight.has("error")) throw ProviderRateStateException()
+            val alone = preflight.optBoolean("alone")
             val id = java.util.UUID.randomUUID().toString()
-            while (true) {
+            var waited = false
+            try { while (true) {
                 val now = clockMs()
                 val answer = transitions.transition(providerId, JSONObject().put("action", "admit").put("kind", kind)
                     .put("limits", limits).put("input_tokens", inputTokens).put("id", id).put("now", now / 1000.0))
@@ -78,11 +80,18 @@ class ProviderAdmission(
                     "reject" -> throw ProviderBudgetRejectedException(answer.getString("reason"))
                     "wait" -> {
                         val wait = ceil(answer.getDouble("seconds") * 1000.0).toLong().coerceAtLeast(1)
+                        waited = true
                         if (deadline != null && (now >= deadline || wait > deadline - now)) throw ProviderRateLimitWaitException()
                         sleepMs(wait)
                     }
                     else -> throw ProviderRateStateException()
                 }
+            } } catch (stopped: Throwable) {
+                // A request that stops waiting must not hold up those after it.
+                if (waited) withContext(NonCancellable) { runCatching {
+                    transitions.transition(providerId, JSONObject().put("action", "leave").put("id", id))
+                } }
+                throw stopped
             }
             var used: Long? = null
             try {
@@ -91,6 +100,7 @@ class ProviderAdmission(
                 return result
             } catch (refused: ModelProviderHttpException) {
                 if (refused.statusCode == 429) {
+                    refused.sentAlone = alone
                     pauseFor429(providerId, refused)
                 }
                 throw refused

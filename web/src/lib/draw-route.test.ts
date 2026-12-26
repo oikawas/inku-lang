@@ -22,6 +22,7 @@ import {
 	drawSwitchLabel,
 	readingStateNote,
 	reviewStateNote,
+	stopNote,
 	sketchModeForRoute,
 } from './draw-route.ts';
 import { paintStageLabel, runningStageLabel } from './paintStream.ts';
@@ -219,9 +220,14 @@ test('a missing review says why, and one nobody asked for does not', () => {
 	const stage = 'review_description_ddl';
 	assert.equal(reviewStateNote({ rounds: [{ stage: 'write_description_ddl' }] }, true), '見比べなし');
 	assert.equal(reviewStateNote({ rounds: [{ stage }], stops: [{ stage, asked_again: true, reason: 'transport_timeout' }] }, true), '描いた画を見て一度直した');
-	assert.match(reviewStateNote({ stops: [{ stage, reason: 'input_over_budget' }] }, true), /^見比べられなかった（.*TPM.*ほかのモデルを選ぶ）$/);
-	assert.match(reviewStateNote({ stops: [{ stage: 'review_image_ddl', reason: 'undrawn' }] }, false), /^Could not be reviewed \(its drawing/);
-	assert.equal(reviewStateNote({ stops: [{ stage, reason: 'something_new' }] }, false), 'Could not be reviewed (something_new)');
+	assert.match(reviewStateNote({ stops: [{ stage, reason: 'input_over_budget' }] }, true), /^見比べて直せなかった（.*TPM.*ほかのモデルを選ぶ）$/);
+	assert.match(reviewStateNote({ stops: [{ stage: 'review_image_ddl', reason: 'undrawn' }] }, false), /^Could not be corrected beside its drawing \(its drawing/);
+	assert.equal(reviewStateNote({ stops: [{ stage, reason: 'something_new' }] }, false), 'Could not be corrected beside its drawing (something_new)');
+	// An answer that draws nothing corrected nothing, unless another one did.
+	const undrawable = { stage, reason: 'undrawable' };
+	assert.equal(reviewStateNote({ rounds: [{ stage }], stops: [undrawable, { stage, asked_again: true, reason: 'transport_timeout' }] }, true), '見比べて直せなかった（モデルの答えが時間内に返らなかった）');
+	assert.equal(reviewStateNote({ rounds: [{ stage }, { stage }], stops: [undrawable] }, true), '描いた画を見て一度直した');
+	assert.equal(stopNote({ ...undrawable, asked_again: true }, true), '（聞き直し） · 使える答えなし（モデルの答えを描けなかった）');
 	for (const strings of [ja, en]) assert.match(strings.pipelineFailureCause('input_over_budget', 1), /TPM/);
 });
 

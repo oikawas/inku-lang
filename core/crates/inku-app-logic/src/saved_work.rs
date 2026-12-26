@@ -1689,6 +1689,13 @@ fn export_refinement(request: &Map<String, Value>) -> Check<Value> {
     for name in PACK_RECORDS {
         if let Some(value) = context.get(name) {
             record[name] = value.clone();
+            // Apps older than `stops` (I-797) refuse a record that has it, and
+            // the work would lose all of its refinement context.
+            if ["description_ddl", "image_ddl"].contains(&name)
+                && let Some(fields) = record[name].as_object_mut()
+            {
+                fields.remove("stops");
+            }
         }
     }
     if let Some(provenance) = context.get("image_provenance") {

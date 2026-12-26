@@ -170,6 +170,7 @@ enum DrawingFailureMessage {
         "transport_timeout": ("モデルの応答が制限時間内に返りませんでした", "the model did not answer within the time limit"),
         "transport_unavailable": ("モデルに接続できませんでした", "the model could not be reached"),
         "rate_limited": ("モデルの提供元が要求を制限しました", "the model provider rate-limited the request"),
+        "input_over_budget": ("入力が長く、送信の枠に収まりません。少し待って描き直すか、ほかのモデルを選んでください", "the input is too long for the send budget; paint again a little later or choose another model"),
         "provider_rejected": ("モデルの提供元が要求を断りました", "the model provider refused the request"),
         "malformed_payload": ("モデルの応答を読めませんでした", "the model's answer could not be read"),
         "schema_violation": ("モデルの応答が決まった形になっていませんでした", "the model's answer was not in the expected form"),

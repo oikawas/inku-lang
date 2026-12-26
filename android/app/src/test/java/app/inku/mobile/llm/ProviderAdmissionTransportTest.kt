@@ -81,6 +81,21 @@ class ProviderAdmissionTransportTest {
         paced.admit("gemini", "gemini", limits, 14401, 120_000) { sent = true }
         assertEquals(listOf(62_000L), waits)
         assertEquals(true, sent)
+        // Refused all the same, it is not named as one that may pass.
+        val refused = assertThrows(ModelProviderHttpException::class.java) {
+            runBlocking { paced.admit("gemini", "gemini", limits, 14401, 120_000) { throw ModelProviderHttpException(429, "", failure = "rate_limited") } }
+        }
+        assertEquals("input_over_budget", app.inku.mobile.pipeline.classifyProviderFailure(app.inku.mobile.pipeline.providerFailureEvent(refused)))
+
+        // A wait that does not fit its deadline gives its turn back.
+        waits.clear()
+        val leaving = ProviderAdmission({ now }, { waits += it; now += it })
+        leaving.admit("gemini", "gemini", limits, 100, 120_000) { }
+        assertThrows(ProviderRateLimitWaitException::class.java) {
+            runBlocking { leaving.admit("gemini", "gemini", limits, 14401, 30_000) { } }
+        }
+        leaving.admit("gemini", "gemini", limits, 100, 120_000) { }
+        assertEquals(emptyList<Long>(), waits)
     }
 
     @Test fun geminiCountPreservesJsonTypesForTheCore() = runBlocking {

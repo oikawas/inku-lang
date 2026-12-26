@@ -41,8 +41,11 @@ public enum ProviderAdmission {
         if let countResponse { input["count_response"] = countResponse }
         return try call(input)
     }
-    public static func preflight(_ tokens: ExactJSON, limits: EffectiveProviderRateLimits) throws {
+    /// Whether the request is over the paced budget, so it is sent by itself (I-797).
+    @discardableResult
+    public static func preflight(_ tokens: ExactJSON, limits: EffectiveProviderRateLimits) throws -> Bool {
         let result = try call(.object(["action": .string("preflight"), "limits": self.limits(limits), "input_tokens": tokens]))
         guard result["decision"].string == "continue" else { throw HostError("rate_limited") }
+        return result["alone"] == .bool(true)
     }
 }

@@ -59,6 +59,9 @@ impl ImageReviewError {
 /// The effect that asks the host to draw the written DDL for the model to see.
 pub(super) const DRAW_IMAGE_REVIEW: &str = "draw_image_review";
 
+/// Why a review's answer was not used: it drew nothing.
+const UNDRAWABLE: &str = "undrawable";
+
 /// Which run writes its DDL directly.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Written {
@@ -662,6 +665,7 @@ impl PipelineSnapshot {
             let document = match usable {
                 Some(document) => self.composed_description_document(document, stage)?,
                 None => {
+                    self.record_stop(stage, asked_again, UNDRAWABLE)?;
                     self.event(
                         events,
                         &format!("{prefix}_review_fallback"),
@@ -758,6 +762,8 @@ impl PipelineSnapshot {
         };
         if check.drawable {
             self.image_fallback = Some(candidate.clone());
+        } else if !Written::writes(stage) {
+            self.record_stop(stage, false, UNDRAWABLE)?;
         }
         self.reissue(stage, again, None, total, next, events)?;
         self.event(
@@ -876,7 +882,7 @@ impl PipelineSnapshot {
                     &format!("{}_review_skipped", written.prefix()),
                     json!({"reason": "prompt"}),
                 )?;
-                self.record_stop(written.review(), "prompt")?;
+                self.record_stop(written.review(), false, "prompt")?;
                 self.image_fallback = None;
                 self.commit_written(written, document, events)
             }
@@ -902,7 +908,7 @@ impl PipelineSnapshot {
             &format!("{}_review_skipped", written.prefix()),
             json!({"reason": "undrawn"}),
         )?;
-        self.record_stop(written.review(), "undrawn")?;
+        self.record_stop(written.review(), false, "undrawn")?;
         self.commit_written(written, document, events)
     }
 
@@ -925,7 +931,13 @@ impl PipelineSnapshot {
             Some(detail) => detail.to_owned(),
             None => json!(failure).as_str().unwrap_or_default().to_owned(),
         };
-        self.record_stop(stage, &reason)?;
+        // A stage that has answered once was asked again.
+        let asked_again = self
+            .written_record()?
+            .rounds()
+            .iter()
+            .any(|round| round.stage == stage);
+        self.record_stop(stage, asked_again, &reason)?;
         if Written::writes(stage) {
             match self.image_fallback.take() {
                 Some(document) => {
@@ -949,12 +961,14 @@ impl PipelineSnapshot {
         }
     }
 
-    /// Keep in the work's record why a request brought no answer. A stage that
-    /// has answered once was asked again.
-    fn record_stop(&mut self, stage: LlmStage, reason: &str) -> Result<(), ProtocolError> {
-        let record = self.written_record()?;
-        let asked_again = record.rounds().iter().any(|round| round.stage == stage);
-        record.stops().push(WrittenDdlStop {
+    /// Keep in the work's record why a request brought no answer to use.
+    fn record_stop(
+        &mut self,
+        stage: LlmStage,
+        asked_again: bool,
+        reason: &str,
+    ) -> Result<(), ProtocolError> {
+        self.written_record()?.stops().push(WrittenDdlStop {
             stage,
             asked_again,
             reason: reason.to_owned(),

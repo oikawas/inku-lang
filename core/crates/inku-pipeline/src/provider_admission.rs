@@ -150,6 +150,16 @@ fn retry(request: &Value) -> f64 {
     }
     wait.min(86400.0)
 }
+/// The stored state names the turns only while somebody waits.
+fn keep_turns(state: &mut Value, turns: Vec<Value>) {
+    if let Some(state) = state.as_object_mut() {
+        if turns.is_empty() {
+            state.remove("turns");
+        } else {
+            state.insert("turns".into(), json!(turns));
+        }
+    }
+}
 fn process(r: &Value) -> Result<Value, &'static str> {
     let action = r["action"].as_str().ok_or("invalid_request")?;
     if action == "retry" {
@@ -201,6 +211,20 @@ fn process(r: &Value) -> Result<Value, &'static str> {
     }
     if action == "limits" {
         return Ok(json!({"rpm":limit(&r["limits"]["rpm"])?, "tpm":limit(&r["limits"]["tpm"])?}));
+    }
+    if action == "leave" {
+        // A request that stops waiting gives its turn back at once.
+        let mut state = r["state"].clone();
+        if !state.is_object() {
+            return Err("corrupt_state");
+        }
+        let mut turns = match state.get("turns") {
+            Some(kept) => kept.as_array().ok_or("corrupt_state")?.clone(),
+            None => Vec::new(),
+        };
+        turns.retain(|turn| turn["id"] != r["id"]);
+        keep_turns(&mut state, turns);
+        return Ok(json!({"state":state}));
     }
     let now = num(&r["now"])?;
     if action == "day" {
@@ -271,24 +295,28 @@ fn process(r: &Value) -> Result<Value, &'static str> {
         );
     }
     let mut delay = (num(&state["not_before"])? - now).max(0.0);
-    // The turn a request over the budget is waiting for: without it, smaller
-    // requests would keep filling the window before it empties.
-    let turn = match state.get("turn").filter(|turn| !turn.is_null()) {
-        Some(turn) => {
-            let until = num(&turn["until"])?;
-            let holder = turn["id"].as_str().ok_or("corrupt_state")?;
-            (until > now).then(|| (holder == id, until))
+    // Who waits, in the order they came (I-797). A request over the budget
+    // needs the window empty, so it lets those before it go first; the others
+    // wait only for such a request. Without the turns smaller requests would
+    // keep filling the window. An entry nobody came back for runs out.
+    let mut turns = Vec::new();
+    if let Some(kept) = state.get("turns") {
+        for turn in kept.as_array().ok_or("corrupt_state")? {
+            turn["id"].as_str().ok_or("corrupt_state")?;
+            turn["alone"].as_bool().ok_or("corrupt_state")?;
+            if num(&turn["until"])? > now {
+                turns.push(turn.clone());
+            }
         }
-        None => None,
-    };
-    let others_turn = turn.filter(|(own, _)| !own).map(|(_, until)| until);
-    if others_turn.is_none()
-        && let Some(state) = state.as_object_mut()
-    {
-        state.remove("turn");
     }
-    if let Some(until) = others_turn {
-        delay = delay.max(until - now);
+    let place = turns
+        .iter()
+        .position(|turn| turn["id"] == id)
+        .unwrap_or(turns.len());
+    for turn in &turns[..place] {
+        if alone || turn["alone"] == true {
+            delay = delay.max(num(&turn["until"])? - now);
+        }
     }
     let events = state["events"].as_array().ok_or("corrupt_state")?;
     let mut total = input;
@@ -310,11 +338,18 @@ fn process(r: &Value) -> Result<Value, &'static str> {
         delay = delay.max(oldest + WINDOW - now);
     }
     if delay > 0.0 {
-        if alone && others_turn.is_none() {
-            state["turn"] = json!({"id":id, "until":now + delay + TURN_GRACE});
+        if alone || turns.iter().any(|turn| turn["alone"] == true) {
+            let turn = json!({"id":id, "until":now + delay + TURN_GRACE, "alone":alone});
+            match turns.get_mut(place) {
+                Some(kept) => *kept = turn,
+                None => turns.push(turn),
+            }
         }
+        keep_turns(&mut state, turns);
         return Ok(json!({"decision":"wait", "seconds":delay, "state":state}));
     }
+    turns.retain(|turn| turn["id"] != id);
+    keep_turns(&mut state, turns);
     let daily = daily.checked_add(1).ok_or("corrupt_state")?;
     state["events"]
         .as_array_mut()
@@ -538,7 +573,8 @@ mod tests {
         );
         let sent = ask(&small["state"], start + 72.0, "long", 15000);
         assert_eq!(sent["decision"], "admit");
-        assert!(sent["state"].get("turn").is_none());
+        assert_eq!(sent["state"]["turns"].as_array().unwrap().len(), 1);
+        assert_eq!(sent["state"]["turns"][0]["id"], "c");
         // It fills the window by itself.
         let after = ask(&sent["state"], start + 77.0, "c", 100);
         assert_eq!(
@@ -549,7 +585,49 @@ mod tests {
         // A turn nobody took passes on.
         let left = ask(&waits["state"], start + 78.0, "c", 100);
         assert_eq!(left["decision"], "admit");
-        assert!(left["state"].get("turn").is_none());
+        assert!(left["state"].get("turns").is_none());
+        // One given back frees the others at once.
+        let request = json!({"action":"leave", "state":waits["state"], "id":"long"});
+        let state = process(&request).unwrap()["state"].clone();
+        assert!(state.get("turns").is_none());
+        assert_eq!(ask(&state, start + 21.0, "c", 100)["decision"], "admit");
+    }
+
+    /// Each waiting request goes in the order it came, however many wait.
+    #[test]
+    fn waiting_requests_go_in_the_order_they_came() {
+        let mut state = json!({"events":[],"day":"","daily":0,"not_before":0});
+        // Wakes: when, who, input; a wait puts its request back at its time.
+        let mut due = vec![
+            (0.0, "first", 5000),
+            (2.0, "long", 15000),
+            (3.0, "small", 3000),
+            (4.0, "small too", 3000),
+            (5.0, "long too", 15000),
+        ];
+        let mut sent = Vec::new();
+        while !due.is_empty() {
+            due.sort_by(|a, b| f64::total_cmp(&a.0, &b.0));
+            let (now, id, input) = due.remove(0);
+            let answer = ask(&state, now, id, input);
+            state = answer["state"].clone();
+            match answer["decision"].as_str() {
+                Some("admit") => sent.push((id, now)),
+                _ => due.push((now + answer["seconds"].as_f64().unwrap(), id, input)),
+            }
+            assert!(now < 400.0);
+        }
+        assert_eq!(
+            sent,
+            [
+                ("first", 0.0),
+                ("long", 62.0),
+                ("small", 124.0),
+                ("small too", 124.0),
+                ("long too", 186.0)
+            ]
+        );
+        assert!(state.get("turns").is_none());
     }
 
     #[test]

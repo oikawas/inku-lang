@@ -244,7 +244,7 @@ export const ja: LangPack = {
 			transport_timeout: 'モデルの応答が制限時間内に返りませんでした',
 			transport_unavailable: 'モデルに接続できませんでした',
 			rate_limited: 'モデルの提供元が要求を制限しました',
-			input_over_budget: '入力がモデル設定のTPMを超え、提供元にも断られました。契約の枠を確かめるか、ほかのモデルを選んでください',
+			input_over_budget: '入力が長く、モデル設定のTPMの枠に収まらないので単独で送りましたが、提供元に断られました。少し待って描き直すか、契約の枠を確かめるか、ほかのモデルを選んでください',
 			provider_rejected: detail === 'credentials_unavailable' ? 'モデルのAPIキーがありません' : 'モデルの提供元が要求を断りました',
 			malformed_payload: 'モデルの応答を読めませんでした',
 			schema_violation: 'モデルの応答が決まった形になっていませんでした',

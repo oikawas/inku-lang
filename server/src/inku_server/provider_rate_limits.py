@@ -127,6 +127,20 @@ class ProviderRateBudget:
     async def reserve(self, provider: str, kind: str, limits: dict, input_tokens: int) -> str:
         token = uuid.uuid4().hex
         over_input_budget(limits, input_tokens)
+        try:
+            return await self._wait_for_turn(provider, kind, limits, input_tokens, token)
+        except BaseException:
+            # A request that stops waiting must not hold up those after it.
+            try:
+                await asyncio.shield(asyncio.to_thread(self._leave, provider, token))
+            except Exception:
+                pass
+            raise
+
+    def _leave(self, provider: str, token: str):
+        self._change(provider, lambda state: _replace_state(state, _core("leave", state=state, id=token)))
+
+    async def _wait_for_turn(self, provider: str, kind: str, limits: dict, input_tokens: int, token: str) -> str:
         while True:
             now = self.clock()
 

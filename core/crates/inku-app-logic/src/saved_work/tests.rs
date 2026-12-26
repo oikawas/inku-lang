@@ -468,6 +468,26 @@ fn placement_record_round_trips_through_the_pack() {
     assert_eq!(ok(&read)["inherit"]["placement_record"], rec);
 }
 
+/// I-797: apps older than `stops` refuse a record that has it.
+#[test]
+fn the_pack_leaves_out_why_a_request_brought_no_answer() {
+    let stops = json!([{"stage":"review_description_ddl","reason":"input_over_budget"}]);
+    let mut input = request("import-mac-b409");
+    input["refinement"]["description_ddl"] =
+        json!({"description":"d","reading_state":"off","stops":stops});
+    let answer = call(&input);
+    let context: Value =
+        serde_json::from_str(ok(&answer)["context"]["bytes"].as_str().unwrap()).unwrap();
+    assert_eq!(context["description_ddl"]["stops"], stops);
+    let exported = call(
+        &json!({"action":"export_refinement","bytes":answer["context"]["bytes"],"history":{"id":"w"}}),
+    );
+    assert_eq!(
+        ok(&exported)["record"]["description_ddl"],
+        json!({"description":"d","reading_state":"off"})
+    );
+}
+
 #[test]
 fn export_writes_the_pack_record_of_the_context() {
     let import = request("import-mac-b409");

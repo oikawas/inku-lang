@@ -164,7 +164,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                     }
                     guard estimate["decision"].string == "estimate" else { throw HostError("rate_limited") }
                     let exactTokens = estimate["input_tokens"]
-                    try ProviderAdmission.preflight(exactTokens, limits: limits)
+                    let alone = try ProviderAdmission.preflight(exactTokens, limits: limits)
                     guard let inputTokens = exactTokens.number.flatMap(Int.init), inputTokens >= 0 else { throw HostError("rate_limited") }
                     recorder?.setOperation(.admission)
                     rateWait.set(true)
@@ -186,7 +186,9 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                         used = read["input_tokens"].number.flatMap(Int.init)
                     } catch { attemptError = error }
                     recorder?.setOperation(.admission)
-                    if let status = attemptError as? HTTPFailure, status.status == 429 {
+                    if var status = attemptError as? HTTPFailure, status.status == 429 {
+                        status.alone = alone
+                        attemptError = status
                         try await self.budget.coolDown(providerID: provider.id, seconds: status.retryAfter)
                     }
                     // Unknown TPM retains its reservation and closes admission for 62 seconds.
@@ -228,7 +230,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
         catch let error as HTTPFailure {
             recorder?.recordFailure(error, httpStatus: error.status, httpBody: error.body)
             failure = try ProviderWire.classifyAttemptFailure(.object(["kind": .string("http"), "status": .integer(error.status),
-                "format": .string(failureFormat), "body": .string(String(decoding: error.body ?? Data(), as: UTF8.self))]))
+                "format": .string(failureFormat), "body": .string(String(decoding: error.body ?? Data(), as: UTF8.self)), "alone": .bool(error.alone)]))
             httpStatus = error.status
             // An image send's refusal may echo the image, so only text sends carry one.
             // Without the core's list the send counts as an image one: the refusal
@@ -531,6 +533,8 @@ enum ProviderHTTPFailureMessage {
 
 struct HTTPFailure: Error {
     let status: Int; let retryAfter: Double; var body: Data? = nil
+    /// The request was over the input budget and sent by itself (I-797).
+    var alone = false
 }
 private final class RejectRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,

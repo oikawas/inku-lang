@@ -205,6 +205,7 @@ struct DrawingLogView: View {
         case "transport_timeout": "モデルの応答が制限時間内に届きませんでした。"
         case "provider_rejected": "モデルサービスが要求を受け付けませんでした。"
         case "rate_limited": "モデルサービスの利用上限に達しました。"
+        case "input_over_budget": "入力が長く、モデルサービスの送信の枠に収まりませんでした。"
         case "malformed_payload", "schema_violation": "モデルの応答を読み取れませんでした。"
         default: "描画を完了できませんでした。"
         }

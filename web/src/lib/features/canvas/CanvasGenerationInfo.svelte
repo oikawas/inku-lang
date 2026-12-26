@@ -19,7 +19,7 @@
 	import {
 		compositionColorsChangeLabel, compositionColorsChanges, compositionColorsStateNote,
 		compositionFormLabel, compositionKindLabel, compositionMeasureLabel, compositionMeasureSummary, compositionRoleLabel,
-		compositionStateNote, drawRouteLabel, droppedReadingLines, figureWhoLabel, readingStateNote, reviewStateNote, stopReason, type DescriptionDdlRecord, type WrittenDdlStop
+		compositionStateNote, drawRouteLabel, droppedReadingLines, figureWhoLabel, readingStateNote, reviewStateNote, stopNote, type DescriptionDdlRecord, type WrittenDdlStop
 	} from '$lib/draw-route';
 	import type { SvgWeight } from '$lib/svgWeight';
 	import { loadSystemPrompts, type SystemPromptsState } from './system-prompts';
@@ -354,7 +354,7 @@
 						<h4>{t().imageTab} · {t().imageProvenanceLabel}</h4>
 						<p class="detail-note">{detailImageProvenance || '-'}</p>
 						{#each (detailImageRecord.stops ?? []) as WrittenDdlStop[] as stop, index (index)}
-							<p class="detail-note">{stop.stage === 'review_image_ddl' ? t().runStageImageReview : t().runStageImageWriting}{stop.asked_again ? (isJapanese ? '（聞き直し）' : ' (asked again)') : ''} · {isJapanese ? `答えなし（${stopReason(stop, true)}）` : `no answer (${stopReason(stop, false)})`}</p>
+							<p class="detail-note">{stop.stage === 'review_image_ddl' ? t().runStageImageReview : t().runStageImageWriting}{stopNote(stop, isJapanese)}</p>
 						{/each}
 					</section>
 				{/if}
@@ -436,7 +436,7 @@
 									</li>
 								{/each}
 								{#each detailReadRecord.stops ?? [] as stop, index (index)}
-									<li>{readRoundLabel(stop.stage)}{stop.asked_again ? (isJapanese ? '（聞き直し）' : ' (asked again)') : ''} · {isJapanese ? `答えなし（${stopReason(stop, true)}）` : `no answer (${stopReason(stop, false)})`}</li>
+									<li>{readRoundLabel(stop.stage)}{stopNote(stop, isJapanese)}</li>
 								{/each}
 							</ol>
 						{/if}

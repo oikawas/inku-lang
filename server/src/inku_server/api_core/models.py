@@ -506,7 +506,8 @@ class HistoryItem(HistoryPostBody):
         description=(
             "The record of a work drawn by reading its description (read and draw): the reading and its state, "
             "the items dropped because the description and its labels do not hold them, each round's answer "
-            "and the drawing it was corrected beside. It holds metadata only, never image bytes. Null when "
+            "and the drawing it was corrected beside, and the requests that brought no answer to use, with why "
+            "(`stops`). It holds metadata only, never image bytes. Null when "
             "the work was drawn through the stages."
         ),
     )

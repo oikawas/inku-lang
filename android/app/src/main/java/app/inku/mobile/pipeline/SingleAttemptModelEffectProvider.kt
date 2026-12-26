@@ -196,7 +196,9 @@ internal fun providerFailureEvent(error: Throwable): JSONObject {
     val event = JSONObject()
     when (error) {
         is app.inku.mobile.llm.ChatGptException -> event.put("kind", "classified").put("failure", error.failure)
-        is ModelProviderHttpException -> if (error.failure != null) {
+        is ModelProviderHttpException -> if (error.sentAlone) {
+            event.put("kind", "http").put("status", error.statusCode).put("format", "openai_chat").put("body", error.retryBody).put("alone", true)
+        } else if (error.failure != null) {
             event.put("kind", "classified").put("failure", error.failure)
         } else {
             // Unclassified HTTP failures originate in the OpenAI-compatible token-count path.

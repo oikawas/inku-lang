@@ -311,5 +311,36 @@ def test_a_request_over_the_budget_waits_and_is_sent_by_itself(tmp_path, monkeyp
     else:
         assert result["tag"] == "normalized_ddl_generated"
     with engine.connect() as connection:
-        assert "turn" not in json.loads(connection.execute(select(AppSettingRow.value)).scalar_one())
+        assert "turns" not in json.loads(connection.execute(select(AppSettingRow.value)).scalar_one())
+    engine.dispose()
+
+
+def test_a_cancelled_wait_gives_its_turn_back(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'turn.db'}")
+    AppSettingRow.__table__.create(engine)
+    limits = {"rpm": 30, "tpm": 16_000, "rpd": 100}
+    now, waits = [1000.0], []
+
+    async def run():
+        waiting = asyncio.Event()
+
+        async def hold(_seconds):
+            waiting.set()
+            await asyncio.Event().wait()
+
+        async def count(seconds):
+            waits.append(seconds)
+            now[0] += seconds
+
+        clock = lambda: now[0]
+        await ProviderRateBudget(engine, clock=clock, sleep=count).reserve("p", "gemini", limits, 3000)
+        long = asyncio.create_task(ProviderRateBudget(engine, clock=clock, sleep=hold).reserve("p", "gemini", limits, 15_000))
+        await waiting.wait()
+        long.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await long
+        await ProviderRateBudget(engine, clock=clock, sleep=count).reserve("p", "gemini", limits, 3000)
+
+    asyncio.run(run())
+    assert waits == []
     engine.dispose()

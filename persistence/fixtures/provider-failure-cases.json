@@ -13,6 +13,8 @@
     {"name":"observation failed","event":{"kind":"observation_failed"},"expected":{"outcome":"failure","failure":"provider_rejected"}},
     {"name":"unexpected","event":{"kind":"unexpected"},"expected":{"outcome":"failure","failure":"transport_unavailable"}},
     {"name":"HTTP 429","event":{"kind":"http","status":429,"format":"openai_chat","body":"{}"},"expected":{"outcome":"failure","failure":"rate_limited"}},
+    {"name":"HTTP 429 for a request sent by itself","event":{"kind":"http","status":429,"format":"gemini","body":"{}","alone":true},"expected":{"outcome":"failure","failure":"input_over_budget"}},
+    {"name":"HTTP 500 for a request sent by itself","event":{"kind":"http","status":500,"format":"gemini","body":"{}","alone":true},"expected":{"outcome":"failure","failure":"transport_unavailable"}},
     {"name":"HTTP 500","event":{"kind":"http","status":500,"format":"anthropic","body":"not JSON"},"expected":{"outcome":"failure","failure":"transport_unavailable"}},
     {"name":"HTTP 400","event":{"kind":"http","status":400,"format":"gemini","body":"{}"},"expected":{"outcome":"failure","failure":"provider_rejected"}},
     {"name":"HTTP redirect","event":{"kind":"http","status":302,"format":"openai_responses","body":""},"expected":{"outcome":"failure","failure":"provider_rejected"}},

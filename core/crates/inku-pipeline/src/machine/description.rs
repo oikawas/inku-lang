@@ -1579,6 +1579,29 @@ mod tests {
         );
     }
 
+    /// A review whose answers draw nothing keeps the DDL before it, and says so.
+    #[test]
+    fn a_review_that_draws_nothing_is_kept_as_a_stop() {
+        let reviewing = || {
+            let state = write(&start(true, SketchRequest::Off).snapshot, GOOD).snapshot;
+            let state = reply(&state, drawn(&state)).snapshot;
+            write(&state, HEADLESS).snapshot
+        };
+        let stops = |state: &PipelineSnapshot| json!(state.description_ddl.as_ref().unwrap().stops);
+        let first = json!({"stage":"review_description_ddl","reason":"undrawable"});
+        let again =
+            json!({"stage":"review_description_ddl","asked_again":true,"reason":"undrawable"});
+
+        let state = write(&reviewing(), HEADLESS).snapshot;
+        assert_eq!(committed_source(&state), declared(GOOD));
+        assert_eq!(stops(&state), json!([first, again]));
+
+        let better = format!("{GOOD}\n{ADDED}");
+        let state = write(&reviewing(), &better).snapshot;
+        assert_eq!(committed_source(&state), declared(&better));
+        assert_eq!(stops(&state), json!([first]));
+    }
+
     /// I-797: a request over the input budget the provider refused is not
     /// sent again, and the work keeps why its review is missing.
     #[test]

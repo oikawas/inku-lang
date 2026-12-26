@@ -298,6 +298,7 @@ object InkuStringsJa : InkuStrings {
             "transport_timeout" -> "モデルの応答が制限時間内に返りませんでした"
             "transport_unavailable" -> "モデルに接続できませんでした"
             "rate_limited" -> "モデルの提供元が要求を制限しました"
+            "input_over_budget" -> "入力が長く、送信の枠に収まりません。少し待って描き直すか、ほかのモデルを選んでください"
             "provider_rejected" -> if (detail == "credentials_unavailable") "モデルのAPIキーがありません" else "モデルの提供元が要求を断りました"
             "malformed_payload" -> "モデルの応答を読めませんでした"
             "schema_violation" -> "モデルの応答が決まった形になっていませんでした"

@@ -236,16 +236,24 @@ export function followStroke(positions: { count: number; getX(i: number): number
     ring.radius = Math.max(ring.radius, Math.abs((positions.getX(i) - cx) * ring.nx + (positions.getY(i) - cy) * ring.ny));
   }
   const list = [...rings.values()], bare: number[] = [];
+  // Across a path that never turns back, all the paint is the stroke beside
+  // the ring, so a stroke that sways past the near reach is looked for further.
+  const direct = list.every(ring => ring.nx * list[0].nx + ring.ny * list[0].ny > 0.8);
   for (const [index, ring] of list.entries()) {
-    const reach = Math.max(4 * ring.radius, 16 * texel, 0.015);
-    let sum = 0, moment = 0, low = Infinity, high = -Infinity, peak = 0;
-    const samples: [number, number][] = [];
-    for (let s = -reach; s <= reach; s += texel / 2) {
-      const a = alphaAt(ring.cx + ring.nx * s, ring.cy + ring.ny * s);
-      samples.push([s, a]); sum += a; moment += a * s; peak = Math.max(peak, a);
-    }
+    const measure = (reach: number) => {
+      let sum = 0, moment = 0, low = Infinity, high = -Infinity, peak = 0;
+      const samples: [number, number][] = [];
+      for (let s = -reach; s <= reach; s += texel / 2) {
+        const a = alphaAt(ring.cx + ring.nx * s, ring.cy + ring.ny * s);
+        samples.push([s, a]); sum += a; moment += a * s; peak = Math.max(peak, a);
+      }
+      for (const [s, a] of samples) if (a > 0 && a >= peak / 4) { low = Math.min(low, s); high = Math.max(high, s); }
+      return { sum, moment, low, high, cut: samples[0][1] > 0 || samples[samples.length - 1][1] > 0 };
+    };
+    let paint = measure(Math.max(4 * ring.radius, 16 * texel, 0.015));
+    if (direct && (paint.sum < 1e-6 || paint.cut)) paint = measure(Math.hypot(bounds[2], bounds[3]));
+    const { sum, moment, low, high } = paint;
     if (sum < 1e-6) { ring.half = ring.radius; bare.push(index); continue; }
-    for (const [s, a] of samples) if (a >= peak / 4) { low = Math.min(low, s); high = Math.max(high, s); }
     ring.shift = moment / sum; ring.half = Math.max(ring.radius, (high - low) / 2 + texel / 2);
   }
   // A ring with no paint across it (the end of a dash, a gap the paper's tooth

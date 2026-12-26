@@ -1,7 +1,7 @@
 // The place in a picture as one painting behind the things in it: the paper
 // with its ground, sky and bands, carried on past the paper's sides.
 import type { RGB } from './museumColor';
-import type { Link } from './museumLight';
+import { soundRings, type Link } from './museumLight';
 import type { Pause } from './museumPause';
 import { surfaceCanvas } from './museumMeasure';
 import { GRID, type Part } from './museumRoles';
@@ -277,7 +277,8 @@ uniform vec4 pose;
 uniform float horizon, inset;
 uniform bool chosen;
 uniform vec4 motion;
-uniform vec4 path,beam,path2,beam2,wakes[4],spots[4],tints[4];
+uniform vec4 path,beam,path2,beam2,wakes[4],tints[4];
+uniform vec3 spots[4];
 uniform vec2 arc,arc2,progress;
 out vec4 color;
 const vec3 luma=vec3(.2126,.7152,.0722);
@@ -305,7 +306,7 @@ float shade(sampler2D image,vec2 s,vec2 way){
 	vec3 c=way.y>3.?soft(image,s,way.y):textureLod(image,s,way.y).rgb;
 	return way.x*(dot(c,luma)-dot(soft(image,s,7.).rgb,luma));
 }
-${threadLight}
+${threadLight}${soundRings}
 void main(){
 	vec2 s=gl_FragCoord.xy/screen;
 	vec2 p=(vec2(s.x,1.-s.y)-.5)*span;
@@ -325,17 +326,14 @@ void main(){
 	vec2 q=(gl_FragCoord.xy-.5*screen)/min(screen.x,screen.y);
 	float echo=0.;
 	for(int i=0;i<4;i++){
-		if(wakes[i].w>0.){
-			float r=length(q-wakes[i].xy);
-			echo+=wakes[i].w*exp(-abs(r-.08-.48*wakes[i].z)*12.)*(.69+.26*sin(48.*r-12.*wakes[i].z));
-		}
+		if(wakes[i].w>0.) echo+=wakes[i].w*soundRings(q-wakes[i].xy,1.,wakes[i].z,1./min(screen.x,screen.y));
 		if(tints[i].a>0.){
 			float d=length(q-spots[i].xy)/spots[i].z;
-			float halo=exp(-1.35*d*d)+.4*exp(-32.*abs(d-1.7*spots[i].w))*(1.-spots[i].w);
+			float halo=exp(-1.35*d*d);
 			c=mix(c,mix(tints[i].rgb,vec3(1.,.93,.77),.12),min(1.,.45*tints[i].a*halo))+.1*tints[i].a*halo;
 		}
 	}
-	c=mix(c,vec3(1.,.87,.62),.3*min(1.,echo));
+	c=ringed(c,vec3(1.,.87,.62),echo,smoothstep(.5,.75,dot(seen.rgb,luma)));
 	c=threadLight(c,q,path,beam,arc,progress.x);
 	color=vec4(clamp(threadLight(c,q,path2,beam2,arc2,progress.y),0.,1.),1.);
 }`;
@@ -369,7 +367,7 @@ export type Scenery={
 	/** The strength of the scenery's light and its blur, above and below the horizon. */
 	motion:readonly [number,number,number,number];
 	link:Link; reply:Link; wakes:Float32Array;
-	spots:{x:number;y:number;radius:number;wave:number;color:RGB;gain:number}[];
+	spots:{x:number;y:number;radius:number;color:RGB;gain:number}[];
 };
 
 /** Texture units 2 to 5 are its own. Images are taken as premultiplied. */
@@ -414,7 +412,7 @@ export function hangPlate(gl:WebGL2RenderingContext,plate:Plate){
 	const screen=loc('screen'),span=loc('span'),pose=loc('pose'),horizon=loc('horizon'),inset=loc('inset');
 	const chosen=loc('chosen'),motion=loc('motion'),progress=loc('progress'),wakes=loc('wakes[0]'),spots=loc('spots[0]'),tints=loc('tints[0]');
 	const lines=[['path','beam','arc'],['path2','beam2','arc2']].map(names=>names.map(loc));
-	const around=new Float32Array(16), colours=new Float32Array(16);
+	const around=new Float32Array(12), colours=new Float32Array(16);
 	function copy(into:WebGLTexture,width:number,height:number){
 		gl.activeTexture(gl.TEXTURE2);
 		gl.bindTexture(gl.TEXTURE_2D,into);
@@ -454,10 +452,10 @@ export function hangPlate(gl:WebGL2RenderingContext,plate:Plate){
 			gl.uniform4fv(wakes,look.wakes);
 			colours.fill(0);
 			for(const [i,s] of look.spots.slice(0,4).entries()){
-				around.set([s.x,s.y,s.radius,s.wave],4*i);
+				around.set([s.x,s.y,s.radius],3*i);
 				colours.set([...s.color,s.gain],4*i);
 			}
-			gl.uniform4fv(spots,around);
+			gl.uniform3fv(spots,around);
 			gl.uniform4fv(tints,colours);
 			gl.disable(gl.BLEND);
 			gl.drawArrays(gl.TRIANGLES,0,3);

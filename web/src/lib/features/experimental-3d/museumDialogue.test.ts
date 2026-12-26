@@ -60,6 +60,10 @@ test('a separate pair bends the other way and leaves an independent wake',()=>{
 	const data=pair.slice();
 	data[10]=.45;
 	interact(data,cast,view,main,1,wakes);
+	assert.ok(wakes.every(v=>!v),'nothing spreads before the light arrives');
+	data[8]=1.3;
+	const lit=interact(data,cast,view,main,1,wakes).get(cast.get(1)!)!;
+	assert.deepEqual(lit.wake,wakes.slice(0,4),'the same rings cross the mark and the ground');
 	const original=wakes.slice(0,12);
 	data.set([2,3]);data[10]=.25;
 	interact(data,cast,view,other,1,wakes,true);

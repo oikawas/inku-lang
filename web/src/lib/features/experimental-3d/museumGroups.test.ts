@@ -34,6 +34,7 @@ test('strewn marks drift alone unless they lie on something',()=>{
 	const {stands}=group(strewn,{scattered:[0]});
 	assert.equal(stands[1].spread,1,'free to use the whole room');
 	assert.equal(stands[1].limit,0,'and turned all the way round');
+	assert.ok(stands[1].turns && !stands[0].turns);
 	assert.ok(stands[0].spread<.3);
 	assert.equal(stands[0].limit,38);
 });
@@ -54,7 +55,7 @@ test('paint order becomes depth within a group and the pile stays shallow',()=>{
 	for(let i=1;i<stands.length;i++) assert.ok(stands[i].rise>stands[i-1].rise);
 	const front=Math.max(...stands.map((s,i)=>s.rise+parts[i].reach*s.thin));
 	assert.ok(front<=.16,`${front}`);
-	assert.ok(stands.every(s=>s.thin<1 && s.spin===.06));
+	assert.ok(stands.every(s=>s.thin<1 && !s.turns));
 	assert.ok(stands[0].calm<.11 && group([dot(.1,.1)]).stands[0].calm===1,'large marks answer less');
 });
 

@@ -1,5 +1,6 @@
 // Which marks move as one body, and where each stands. Marks that overlap or
 // follow one another keep the spacing they were painted with, in paint order.
+import { mayTurn } from './museumMovement';
 import { GRID as N, type Part } from './museumRoles';
 
 export type Instruction={arrangement?:unknown};
@@ -140,8 +141,8 @@ export type Stand={
 	thin:number;
 	/** The farthest it turns from the visitor in degrees; 0 to go all round. */
 	limit:number;
-	/** The share of its voice's gesture, and of the turn on the spot, it makes. */
-	calm:number; spin:number;
+	/** The share of its voice's gesture it makes, and whether it turns on the spot. */
+	calm:number; turns:boolean;
 	/** The share of the room beyond the paper it may use. */
 	spread:number;
 };
@@ -186,7 +187,7 @@ export function standMarks(parts:Part[],groups:number[],short:number):Stand[] {
 		if(p.role==='mass' || (p.role==='sheet' && p.area>.06)) for(const k of painted[i]) body[k]=1;
 		const thin=half[i]>0?t/half[i]:1, calm=1-.9*smooth(.012,.06,Math.max(p.area,.3*Math.max(x1-x0,y1-y0)**2));
 		half[i]=card?.004:half[i]*thin;
-		return {card,x:0,y:0,z:0,rise:0,thin,limit:0,calm,spin:0,spread:1};
+		return {card,x:0,y:0,z:0,rise:0,thin,limit:0,calm,turns:false,spread:1};
 	});
 	const count=Math.max(-1,...groups)+1, members=Array.from({length:count},():number[]=>[]);
 	for(const [i,g] of groups.entries()) if(g>=0) members[g].push(i);
@@ -244,7 +245,7 @@ export function standMarks(parts:Part[],groups:number[],short:number):Stand[] {
 			if(count>1) stand.z=(g/(count-1)-.5)*.8*Math.min(1,(count-1)/6)*(1-.92*smooth(.12,.5,size));
 			stand.spread=1-smooth(.15,.45,size);
 			const small=p.role==='solid' && Math.max(x1-x0,y1-y0)<.12;
-			stand.spin=many && !small?.06:stand.calm*stand.calm;
+			stand.turns=(!many || small) && mayTurn(x1-x0,y1-y0);
 			stand.limit=many || p.role==='mass' || stand.card?38:0;
 		}
 	}

@@ -8,6 +8,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In the Web's **Exhibit**, the turns made to the sound and the spreading waves are corrected. Films saved from the exhibition are the same. Saved works and the music do not change.
+  - A turning shape no longer goes back halfway. It makes exactly one full circle in one direction and stops. A turn takes about 2 to 4 seconds, and is slower in **Quiet**. Large shapes do not turn.
+  - The spreading waves are now thin, evenly spaced rings instead of blurred bands. They keep a clean circle as they spread and fade. On water they are flat ellipses.
+
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.

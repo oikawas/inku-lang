@@ -74,15 +74,47 @@ export function backplate(gl:WebGL2RenderingContext, fallback:WebGLTexture){
 	}};
 }
 
-export const illumination=`
+/** Sound spreading from where it arrives, drawn the same way on the ground, on
+ * the painting and across the marks it passes: thin rings, evenly spaced, that
+ * leave the centre at one speed. `q` is measured from the centre in short sides
+ * of the screen, `flatten` lays the rings on a surface seen at an angle, and
+ * `pixel` is the size of one. No ring is thinner or brighter on any side. */
+export const soundRings=`
+float soundRings(vec2 q,float flatten,float age,float pixel){
+	vec2 s=vec2(q.x,q.y*flatten);
+	float r=length(s);
+	// Distances are taken across the line as it is seen, so its width is even.
+	float slope=length(vec2(s.x,s.y*flatten))/max(r,1e-5);
+	float width=max(.0022,.8*pixel), sum=0.;
+	for(int i=0;i<3;i++){
+		float ring=.6*age-.06*float(i);
+		if(ring<=0.) break;
+		float line=1.-smoothstep(width-.6*pixel,width+.6*pixel,abs(r-ring)/max(slope,1e-5));
+		sum+=line*smoothstep(0.,.05,ring)*(1.-.5*ring/.6);
+	}
+	return sum;
+}
+// A ring brightens dark ground, and is drawn into bright ground where light
+// would not show.
+vec3 ringed(vec3 c,vec3 light,float rings,float bright){
+	float e=min(1.,2.*rings);
+	return mix(mix(c,light,.25*e)+.3*light*e,mix(c,light*.5,.45*e),bright);
+}`;
+
+export const illumination=`${soundRings}
 uniform sampler2D behind;
 uniform vec4 finishInfo, grain, note, borrowed;
-uniform vec4 touch;
+uniform vec4 wake;
+uniform vec3 touch;
 uniform vec2 screen;
 uniform vec3 air;
 uniform vec2 moment;
 uniform bool refractScene;
 
+// The rings that leave this mark, as they cross it.
+float ringsAt(vec2 pos){
+	return wake.w>0.?wake.w*soundRings(pos-wake.xy,1.,wake.z,1./min(screen.x,screen.y)):0.;
+}
 float speck(vec2 p){
 	vec3 a=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
 	a+=dot(a,a.yzx+19.19);
@@ -150,9 +182,8 @@ vec4 illuminate(vec3 body,vec3 base,vec3 normal,float rim){
 		vec2 pos=(gl_FragCoord.xy-.5*screen)/min(screen.x,screen.y);
 		float dist=length(pos-touch.xy)/touch.z;
 		float halo=exp(-dist*dist*mix(1.35,4.,metal));
-		float wavefront=exp(-32.*abs(dist-1.7*touch.w))*(1.-touch.w);
 		vec3 tint=mix(borrowed.rgb,vec3(1.,.93,.77),.12);
-		float light=borrowed.a*(halo*(.74-.23*rough)+wavefront*.36);
+		float light=borrowed.a*halo*(.74-.23*rough)+.6*ringsAt(pos);
 		c=mix(c,tint*(1.+.33*metal),light*.83)+light*(.17+.15*rim);
 	}else c+=borrowed.rgb*borrowed.a*(.16+.5*radius);
 	c+=crystal*pearl*(.12+.23*rim+.27*detail*step(.94,fleck));

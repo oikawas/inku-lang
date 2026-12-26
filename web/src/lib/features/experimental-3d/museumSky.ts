@@ -1,5 +1,5 @@
 import type { RGB } from './museumColor';
-import type { Link } from './museumLight';
+import { soundRings, type Link } from './museumLight';
 
 export const skies = ['auto','water','mist','stars','silk','leaves','plain'] as const;
 export type Sky = typeof skies[number];
@@ -237,6 +237,7 @@ vec3 foreground(vec3 c,vec2 p,float t,float border){
 	return c;
 }
 vec3 threadLight(vec3 c,vec2 p,vec4 path,vec4 beam,vec2 arc,float progress);
+${soundRings}
 void main(){
 	vec2 p=(gl_FragCoord.xy-.5*resolution)/min(resolution.x,resolution.y);
 	float t=phase*tau;
@@ -250,22 +251,7 @@ void main(){
 	else c=ground;
 	vec2 edge=gl_FragCoord.xy/resolution-.5;
 	if(style!=6){
-		// Local rings expand after arrival. The same wave becomes glints
-		// in water, a break in cloud, or a halo among the stars.
-		float echo=0.;
-		for(int i=0;i<4;i++){
-			vec4 w=wakes[i];
-			if(w.w<=0.) continue;
-			vec2 q=p-w.xy;
-			if(style==1) q.y*=1.75;
-			float r=length(q), front=r-.08-.48*w.z;
-			float ring=exp(-abs(front)*(style==1?55.:12.));
-			float shimmer=.58+.42*sin(48.*r-12.*w.z+3.*sin(q.x*17.+t));
-			echo+=w.w*ring*(.38+.62*shimmer);
-		}
-		vec3 lightColor=style==1?vec3(.40,.75,.82):style==3?vec3(.43,.57,1.):vec3(1.,.73,.37);
 		c=(c-.45)*1.18+.45;
-		c=mix(c,lightColor,.19*min(1.,echo))+.24*lightColor*min(1.,echo);
 		float hour=season*tau;
 		float sun=.5-.5*cos(hour);
 		float ray=pow(max(0.,cos(11.*(p.x-.35*p.y)+sin(hour)*2.+.4*sin(t))),8.);
@@ -274,6 +260,13 @@ void main(){
 		float border=smoothstep(.12,.59,length(edge));
 		c=foreground(c,p,t,border);
 		c*=1.-.58*dot(edge,edge);
+		// Rings lie over the finished scenery, which must not bend or break them.
+		// On water they are seen at an angle.
+		float echo=0.;
+		for(int i=0;i<4;i++) if(wakes[i].w>0.)
+			echo+=wakes[i].w*soundRings(p-wakes[i].xy,style==1?1.75:1.,wakes[i].z,1./min(resolution.x,resolution.y));
+		vec3 lightColor=style==1?vec3(.40,.75,.82):style==3?vec3(.43,.57,1.):vec3(1.,.73,.37);
+		c=ringed(c,lightColor,echo,smoothstep(.5,.75,tone));
 		// Roll off bright highlights instead of clipping them to white.
 		vec3 excess=max(c-.82,vec3(0.));
 		c=min(c,vec3(.82))+.18*excess/(.18+excess);

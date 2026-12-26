@@ -11,7 +11,7 @@ type Actor={
 };
 export type Turn={ca:number;sa:number;ce:number;se:number};
 type View=Turn & {w:number;h:number;scale:number;vw:number;vh:number};
-export type ResponseLight={color:RGB;gain:number;x:number;y:number;radius:number;wave:number};
+export type ResponseLight={color:RGB;gain:number;x:number;y:number;radius:number;wake?:Float32Array};
 
 // Match the vertex shader, including local depth. The sky measures
 // distances in short sides of the viewport, positive Y up.
@@ -53,12 +53,12 @@ export function project(m:Actor,v:View){
 	const radius=tip ? .055*m.scale : Math.min(.22,Math.max(.025,Math.min(m.w*v.w,m.h*v.h)*v.scale*m.scale*.52/d));
 	const margin=Math.min(v.vw/2-Math.abs(px),v.vh/2-Math.abs(py));
 	return {m,px,py,d,radius,tip:!!tip,visible:smooth(margin/.085)*smooth(m.alpha*4)*m.opacity,
-		dx:0,dy:0,light:{color:[0,0,0] as RGB,gain:0,x:0,y:0,radius,wave:0}};
+		dx:0,dy:0,light:{color:[0,0,0] as RGB,gain:0,x:0,y:0,radius} as ResponseLight};
 }
 type Point=ReturnType<typeof project>;
 function smooth(x:number){x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);}
 
-function stain(p:Point,peer:Point,gain:number,wave:number){
+function stain(p:Point,peer:Point,gain:number){
 	if(gain<=0) return;
 	const l=p.light;
 	const f=gain/(l.gain+gain);
@@ -68,7 +68,6 @@ function stain(p:Point,peer:Point,gain:number,wave:number){
 	const offset=p.tip?0:p.m.rim?1:.62*p.radius/Math.max(.001,Math.hypot(dx,dy));
 	l.x+=(dx*offset-l.x)*f; l.y+=(dy*offset-l.y)*f;
 	l.gain+=gain;
-	l.wave+=(wave-l.wave)*f;
 }
 
 export function interact(data:Float32Array,cast:Map<number,Actor>,v:View,link:Link,open:number,wakes?:Float32Array,secondary=false){
@@ -99,11 +98,13 @@ export function interact(data:Float32Array,cast:Map<number,Actor>,v:View,link:Li
 		const side=.018*power*Math.sin(Math.PI*u)*(i%2?1:-1);
 		const dx=(x*pull-y*side)/d,dy=(y*pull+x*side)/d;
 		a.dx+=dx; a.dy+=dy; b.dx-=dx; b.dy-=dy;
-		stain(a,b,reply+.38*preview,0);
-		stain(b,a,contact+.38*preview,Math.max(0,u-1));
-		if(wakes && contact>0){
+		stain(a,b,reply+.38*preview);
+		stain(b,a,contact+.38*preview);
+		// The rings start when the light arrives.
+		if(wakes && contact>0 && u>1){
 			const offset=secondary?12:4*(i-1);
-			wakes.set([b.px,b.py,Math.max(0,u-1),contact],offset);
+			wakes.set([b.px,b.py,u-1,contact],offset);
+			b.light.wake=wakes.subarray(offset,offset+4);
 		}
 		if(power>0){
 			flight=[a,b];link.power=power;link.progress=u;

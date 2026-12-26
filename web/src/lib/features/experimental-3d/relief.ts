@@ -4,7 +4,7 @@ import { COURSE, paintBounds, strokeCourse, strokeTip } from './museumBrush';
 import { backplate, composition, illumination, type Link } from './museumLight';
 import { skyAir } from './museumSky';
 import { interact, type Turn } from './museumDialogue';
-import { soften, type movement } from './museumMovement';
+import { mayTurn, soften, type movement } from './museumMovement';
 import { hangPlate, posePlate, seenAt, type Plate } from './museumPlate';
 import type { Pause } from './museumPause';
 import type { Part } from './museumRoles';
@@ -81,8 +81,9 @@ const sheetLight = (enhanced:boolean, space:boolean) => `
 		// Among solids, dark paint is lifted off a dark sky as a dark solid is.
 		c+=vec3(.14,.17,.22)*.62*(1.-smoothstep(.04,.48,max(max(c.r,c.g),c.b)));`}
 		${enhanced?`if(touch.z>0.){
-			float d=length((gl_FragCoord.xy-.5*screen)/min(screen.x,screen.y)-touch.xy)/touch.z;
-			float halo=borrowed.a*(exp(-1.6*d*d)+.4*exp(-32.*abs(d-1.7*touch.w))*(1.-touch.w));
+			vec2 pos=(gl_FragCoord.xy-.5*screen)/min(screen.x,screen.y);
+			float d=length(pos-touch.xy)/touch.z;
+			float halo=borrowed.a*exp(-1.6*d*d)+.6*ringsAt(pos);
 			c=mix(c,mix(borrowed.rgb,vec3(1.,.93,.77),.12),min(1.,.7*halo))+.12*halo;
 		}else c+=.35*borrowed.rgb*borrowed.a;`:''}
 		if(sheet.y>=0.){
@@ -324,11 +325,11 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		gl.uniform1i(loc('behind'),1);
 		const refraction=loc('refractScene'), air=loc('air'), moment=loc('moment');
 		const finishInfo=loc('finishInfo'), grain=loc('grain'), note=loc('note'), borrowed=loc('borrowed');
-		const touch=loc('touch'), screen=loc('screen');
+		const touch=loc('touch'), wake=loc('wake'), screen=loc('screen');
 		const sources=[...new Set(sheets.flatMap(m=>[m.source,...m.voices??[]]).filter(id=>id>=0))];
 		let motion=prepare(sources);
 		const {finishes}=motion;
-		const empty=new Float32Array(8);
+		const empty=new Float32Array(8), still=new Float32Array(4);
 		const short=Math.min(w,h);
 		const layer=({tile,part,source,voices=[],gain=1,x,y,w:width,h:height,mesh}:Sheet,i:number)=>{
 			const own=space?.parts[i], stand=space?.stands[i], place=own?.role==='place', card=!mesh || !!mesh.drawing || !!stand?.card;
@@ -419,7 +420,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 					const x=((stand?.x??m.x)-.5)*(stand?sw+(roomW-sw)*stand.spread:roomW)+(g?.x??0)*open*roomW;
 					const y=((stand?.y??m.y)-.5)*roomH+(g?.y??0)*open*roomW;
 					m.glow=(g?.glow??0)*open;
-					const moved=motion.move(m.source,frame,m.energy), path=stand?soften(moved,stand.calm,stand.spin):moved;
+					const moved=motion.move(m.source,frame,m.energy), path=soften(moved,stand?.calm??1,stand?.turns??mayTurn(m.w,m.h));
 					m.angle=(path?.angle??0)+(g?.angle??0)*open;
 					m.scale=(path?.scale??1)*(1+((g?.scale??1)-1)*open);
 					m.opacity=path?.opacity??1;
@@ -512,8 +513,8 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 						const share=peer?light[4]*open*(m===from?1-light[3]:light[3]):0;
 						const response=responses?.get(m)??answers?.get(m);
 						gl.uniform4f(borrowed,...(response?.color??peer?.color??ground),response?.gain??share);
-						if(response) gl.uniform4f(touch,response.x,response.y,response.radius,response.wave);
-						else gl.uniform4f(touch,0,0,0,0);
+						gl.uniform3f(touch,response?.x??0,response?.y??0,response?.radius??0);
+						gl.uniform4fv(wake,response?.wake??still);
 					}
 					if(m.vao){
 						gl.uniform4fv(finishInfo,m.finish,0,4);

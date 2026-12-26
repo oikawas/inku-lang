@@ -184,9 +184,15 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 		lights.fill(0);
 		const light=lights.subarray(0,8);
 		const notes=sources.map((_,i)=>lights.subarray(8+i*4,12+i*4));
+		const view=new Float32Array(api.memory.buffer,out,9);
+		// How long the original still shows at the seam.
+		let still=0;
+		for(;still<cycle.length_samples/2;still+=2400){
+			api.museum_frame(still,out);
+			if(view[0]>=1) break;
+		}
 		let stage;
 		if(broad.kind){
-			const view=new Float32Array(api.memory.buffer,out,9);
 			const holds=findHolds(frame=>{
 				api.museum_frame(frame,out);
 				api.museum_motion(frame,out+24,0);
@@ -194,7 +200,7 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 			},cycle.length_samples);
 			stage=makeStage(broad.kind,broad.pieces,broad.short,cycle,holds);
 		}
-		return {finishes,light,notes,dialogue,counter,stage,move:movement(text,style),pose(frame:number) {
+		return {finishes,light,notes,dialogue,counter,stage,move:movement(text,style,still),pose(frame:number) {
 			const data = new Float32Array(api.memory.buffer, out, 9+2*sources.length);
 			data.set(sources,9);
 			data.set(sources,9+sources.length);

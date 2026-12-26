@@ -80,7 +80,7 @@ export function measurer([cw,ch]:readonly number[]){
 			acrossY:!!rows[0] && !!rows[N-1] && sum(rows)>=.95*N,
 			relief:0, front:0, beyond:0, filling:0, density:1, face:0, spill:0, width:0, margin:0,
 			box:x1<0?[sheet.x,sheet.y,sheet.x,sheet.y]:[x0/N,y0/N,(x1+1)/N,(y1+1)/N],
-			mid:[sheet.x,sheet.y], size:[0,0,0], reach:0, centre:[sheet.x,sheet.y],
+			mid:[sheet.x,sheet.y], size:[0,0,0], reach:0,
 			heart:cover?[sumX/cover/N,sumY/cover/N]:[sheet.x,sheet.y]
 		};
 		if(mesh){

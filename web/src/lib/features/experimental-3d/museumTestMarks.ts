@@ -32,7 +32,7 @@ export function mark([x0,y0,x1,y1]:Box,{source=0,primitive='square',color='#2040
 	const whole=(x1-x0)*(y1-y0), on=(Math.min(1,x1)-Math.max(0,x0))*(Math.min(1,y1)-Math.max(0,y0));
 	const measured:Look={mask,hold:mask,cover,firm:1,edge,acrossX:cols.size>=.95*N,acrossY:rows.size>=.95*N,relief:foot-crest,
 		front:solid?cover:0,beyond:whole>0?1-on/whole:0,filling:paint*opacity,density:paint,face:whole,spill:0,width:Math.min(x1-x0,y1-y0),
-		margin:0,box:[left/N,top/N,(right+1)/N,(bottom+1)/N],mid,centre:mid,heart:mid,size:[x1-x0,y1-y0,thick],reach:thick/2,...look};
+		margin:0,box:[left/N,top/N,(right+1)/N,(bottom+1)/N],mid,heart:mid,size:[x1-x0,y1-y0,thick],reach:thick/2,...look};
 	const mesh:RoleMark['mesh']={primitive:line?'line':primitive,color,filled:solid,opacity,axis:line?new Float32Array(4):undefined};
 	return {source,mesh,look:measured};
 }

@@ -6,7 +6,7 @@ import { readMusic } from './museumIntro';
 import { readBackdrop, setBackdrop } from './museumSky';
 import { readStyle, setStyle, type MuseumStyle } from './museumStyle';
 
-const { LastChoice, museumNotice, OptionsWindow, withinTime } = await import('./museumControls.svelte.ts' as string) as typeof import('./museumControls.svelte');
+const { Exhibit, LastChoice, museumNotice, OptionsWindow, withinTime } = await import('./museumControls.svelte.ts' as string) as typeof import('./museumControls.svelte');
 const { default: MuseumOptions } = await import('./MuseumOptions.svelte' as string);
 const { default: MuseumSettings } = await import('../settings/MuseumSettings.svelte' as string);
 
@@ -93,6 +93,24 @@ test('a change of view and a change of style wait for each other, and a failure 
 	broken=true;
 	assert.equal(await choice.choose({style:'beat',view:'solid'}),'failed');
 	assert.deepEqual(now,{style:'beat',view:'space'});
+});
+
+test('a scene made after a loss or a first failure is shown again',()=>{
+	const gone:string[]=[], made=(shown:string,name:string)=>({shown,dispose(){gone.push(name);}});
+	const exhibit=new Exhibit();
+	exhibit.lose();
+	assert.deepEqual([exhibit.unavailable,exhibit.shows('solid'),exhibit.shows(undefined)],[true,false,false]);
+	exhibit.show(made('solid','a'));
+	assert.deepEqual([exhibit.unavailable,exhibit.shows('solid'),exhibit.shows('space')],[false,true,false]);
+	exhibit.lose();
+	assert.deepEqual([exhibit.unavailable,exhibit.shows('solid')],[true,false],'the same view has to be made again');
+	exhibit.show(made('solid','b'));
+	exhibit.show(made('space','c'));
+	assert.deepEqual([exhibit.unavailable,exhibit.shows('space')],[false,true]);
+	exhibit.clear();
+	assert.equal(exhibit.scene,undefined);
+	assert.equal(exhibit.unavailable,false);
+	assert.deepEqual(gone,['a','b','c']);
 });
 
 test('a change that takes too long, or that nobody waits for, ends',async()=>{

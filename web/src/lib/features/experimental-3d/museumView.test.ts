@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readView, setView } from './museumView';
+import { readView, setView, showAs } from './museumView';
 
 const key='inku.ddl3d.museum.view';
 function withStorage(storage:Partial<Storage>,run:()=>void){
@@ -45,4 +45,26 @@ test('without storage a choice lasts for the session',()=>{
 		setView('a','space');
 		assert.equal(readView('a'),'space');
 	});
+});
+
+test('left open, a picture space that fails gives solids; a choice and a stop are kept',async()=>{
+	const run=async(view:'auto'|'solid'|'space',suits:()=>Promise<'solid'|'space'>,broken:string[]=[],stop=new AbortController())=>{
+		const made:string[]=[];
+		const result=await showAs(view,stop.signal,suits,async shown=>{
+			made.push(shown);
+			if(broken.includes(shown)) throw Error(shown);
+			return shown;
+		}).then(({shown})=>shown,error=>error.name==='AbortError'?'stopped':`failed ${error.message}`);
+		return [result,...made];
+	};
+	const space=async()=>'space' as const, solid=async()=>'solid' as const, fails=async():Promise<'space'>=>{throw Error('measure');};
+	assert.deepEqual(await run('auto',space),['space','space']);
+	assert.deepEqual(await run('auto',solid),['solid','solid']);
+	assert.deepEqual(await run('auto',fails),['solid','solid']);
+	assert.deepEqual(await run('auto',space,['space']),['solid','space','solid']);
+	assert.deepEqual(await run('auto',space,['space','solid']),['failed solid','space','solid']);
+	assert.deepEqual(await run('space',fails,['space']),['failed space','space'],'a choice is not replaced');
+	assert.deepEqual(await run('solid',fails),['solid','solid']);
+	const stop=new AbortController();
+	assert.deepEqual(await run('auto',async()=>{stop.abort();throw Error('any');},[],stop),['stopped']);
 });

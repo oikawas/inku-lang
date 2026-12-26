@@ -408,7 +408,7 @@ For a saved work, the exhibition button (an easel) at the lower right shows the 
 - You can change it while the music plays. The music and the present scene go on while `Switching…` shows. If it says `Could not switch`, the work stays as it was.
 - This browser remembers the choice for each work. Returning to `Automatic` clears it.
 - When you choose a `Backdrop` in `Picture space`, only the bands of sky, sea and land in the picture stand in front of it.
-- `Save video` exports what is on screen at that moment. It cannot be pressed during a change.
+- `Save video` exports the work as `Show as` has it at that moment. It cannot be pressed during a change.
 
 ## 8. Refine
 

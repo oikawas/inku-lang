@@ -1,6 +1,18 @@
 // How a work is shown: as solids, as the space of its picture, or whichever suits it.
+import type { Shown } from './museumRoles';
+
 export const views=['auto','solid','space'] as const;
 export type View=typeof views[number];
+
+/** Make what was chosen. When the choice is left open, a picture space that
+ * cannot be judged or made is no reason to go without a scene. */
+export async function showAs<T>(view:View,signal:AbortSignal,suits:()=>Promise<Shown>,make:(shown:Shown)=>Promise<T>):Promise<{shown:Shown;made:T}> {
+	if(view!=='auto') return {shown:view,made:await make(view)};
+	try {
+		if(await suits()==='space') return {shown:'space',made:await make('space')};
+	} catch {signal.throwIfAborted();}
+	return {shown:'solid',made:await make('solid')};
+}
 
 const key='inku.ddl3d.museum.view', MOST=200;
 type Choice=[work:string,view:View];

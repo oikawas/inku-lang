@@ -186,7 +186,7 @@ export function standMarks(parts:Part[],groups:number[],short:number):Stand[] {
 		if(p.role==='mass' || (p.role==='sheet' && p.area>.06)) for(const k of painted[i]) body[k]=1;
 		const thin=half[i]>0?t/half[i]:1, calm=1-.9*smooth(.012,.06,Math.max(p.area,.3*Math.max(x1-x0,y1-y0)**2));
 		half[i]=card?.004:half[i]*thin;
-		return {card,x:p.centre[0],y:p.centre[1],z:0,rise:0,thin,limit:0,calm,spin:0,spread:1};
+		return {card,x:0,y:0,z:0,rise:0,thin,limit:0,calm,spin:0,spread:1};
 	});
 	const count=Math.max(-1,...groups)+1, members=Array.from({length:count},():number[]=>[]);
 	for(const [i,g] of groups.entries()) if(g>=0) members[g].push(i);

@@ -5,15 +5,16 @@ import { base } from '$app/paths';
 import { ONPU_WEB_BUILD } from '../onpu/build.generated';
 import type { PaintResult } from '../run/current-work';
 import { snapshot } from './input';
-import { relief, type Motion, type Solid, type Space } from './relief';
+import { open3d, painted, relief, type Motion, type Solid, type Space } from './relief';
 import { inherit, openRounds, voice } from './museumRounds';
 import { layTiles } from './museumTiles';
 import { pacer, type Pause } from './museumPause';
 import { measurer } from './museumMeasure';
-import { assignRoles, suitedView, type Shown } from './museumRoles';
+import { assignRoles, suitedView, type Look } from './museumRoles';
 import { groupMarks, layoutOf, standMarks, type Instruction } from './museumGroups';
-import { layPlate, paperOnly, PAST, tint, wholeTile } from './museumPlate';
-import type { View } from './museumView';
+import { beyondPaper, layPlate, paperOnly, tint, wholeTile } from './museumPlate';
+import { showAs, type View } from './museumView';
+import { canvasAspectOptions } from '$lib/plugins/system/canvas-aspect';
 import { chooseMovement, findHolds, makeStage, type Cycle, type Movement, type Piece } from './museumStage';
 import installation from './installation.json';
 import { samePerformanceEngine } from './protocol';
@@ -61,8 +62,7 @@ async function geometry(input: string, viewer: string, signal: AbortSignal): Pro
 
 /** The exhibition also asks for the paint past the paper, in short sides of it. */
 function request(work:PaintResult) {
-	const aspect=Number(work.render_canvas_aspect_ratio), long=aspect>0?Math.max(aspect,1/aspect):1;
-	return JSON.stringify({...JSON.parse(snapshot(work)),beyond_paper:Math.min(4,PAST*long)});
+	return JSON.stringify({...JSON.parse(snapshot(work)),beyond_paper:beyondPaper(work,canvasAspectOptions())});
 }
 
 export function svgURL(svg: string) {
@@ -208,24 +208,34 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 }
 
 type Sheets=Awaited<ReturnType<typeof surface>>;
-type Judged={parts:ReturnType<typeof assignRoles>;layout:ReturnType<typeof layoutOf>};
+type Judged={sheets:Sheets;parts:ReturnType<typeof assignRoles>;layout:ReturnType<typeof layoutOf>};
 
-async function judge(sheets:Sheets,scene:Scene,score:PaintResult['score'],pause:Pause):Promise<Judged> {
-	const measure=measurer(scene.canvas), looks=[];
+async function judge(gl:WebGL2RenderingContext,scene:Scene,score:PaintResult['score'],pause:Pause):Promise<Judged> {
+	const sheets=await surface(scene,pause), measure=measurer(scene.canvas), looks:Look[]=[];
+	await painted(gl,pause);
 	for(const sheet of sheets){
 		looks.push(measure(sheet));
 		await pause();
 	}
 	const layout=layoutOf(score.instructions as Instruction[],sheets.map(s=>s.source));
-	return {layout,parts:assignRoles(sheets,looks,layout.rows)};
+	return {sheets,layout,parts:assignRoles(sheets,looks,layout.rows)};
+}
+
+/** Which way of showing suits a work whose shapes are known. */
+export async function suits(canvas:HTMLCanvasElement,work:PaintResult,scene:Scene,signal:AbortSignal) {
+	const pause=pacer(signal);
+	const {shown}=await showAs('auto',signal,async()=>
+		suitedView((await judge(open3d(canvas),scene,work.score,pause)).parts,scene.canvas[0]),async()=>{});
+	return shown;
 }
 
 // The picture as a space: its places become one painting, and the rest stands
 // in front of it in groups.
-async function spaceOf(sheets:Sheets,{parts,layout}:Judged,scene:Scene,svg:string,pause:Pause) {
+async function spaceOf({sheets,parts,layout}:Judged,scene:Scene,svg:string,pause:Pause) {
 	const stands=standMarks(parts,groupMarks(parts,layout),Math.min(...scene.canvas));
 	await pause();
 	const paper=paperOnly(svg);
+	await pause();
 	const plate=await layPlate(paper?await image(paper):null,scene.background,sheets,parts,scene.canvas,image,pause);
 	const placed=[];
 	for(const [i,sheet] of sheets.entries()){
@@ -252,32 +262,39 @@ function quickly(image:HTMLImageElement) {
 export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, signal: AbortSignal, prepared?: Scene, style: MuseumStyle='quiet', view: View='auto', running=false) {
 	const version = JSON.parse(music).provenance.render_engine_version;
 	const score=JSON.stringify(work.score), pause=pacer(signal);
+	// Opening it later would wait for all the paint queued by then.
+	const gl=open3d(canvas);
 	const [scene, original, pose] = await Promise.all([
 		prepared ?? geometry(request(work), viewer, signal), image(work.svg),
 		choreography(music, score, signal, style)
 	]);
 	if (!samePerformanceEngine(scene.engineVersion,version))
 		throw Error('different render version');
-	let sheets:Sheets|undefined, space:Space|undefined, shown:Shown=view==='space'?view:'solid';
-	if(view!=='solid'){
-		sheets=await surface(scene,pause);
-		const judged=await judge(sheets,scene,work.score,pause);
-		if(view==='auto') shown=suitedView(judged.parts,scene.canvas[0]);
-		if(shown==='space') ({sheets,space}=await spaceOf(sheets,judged,scene,work.svg,pause));
-	}
-	const broad:Broad={kind:null,pieces:[],short:Math.min(...scene.canvas)};
-	if(!space){
-		// The composer has already heard the scene as drawn. Reshape a copy.
-		const {meshes,folded}=openRounds(scene.meshes,scene.canvas);
-		if(sheets && !folded.length){
-			const opened=new Map<Solid|null,Solid>(scene.meshes.map((mesh,i)=>[mesh,meshes[i]]));
-			for(const sheet of sheets) sheet.mesh=opened.get(sheet.mesh) ?? null;
-		}else sheets=await surface({...scene,meshes}, pause);
-		inherit(sheets,folded);
-		broad.kind=chooseMovement(sheets,work.score.instructions as Instruction[]);
-		broad.pieces=sheets.map(({source,mesh,w,h})=>({source,mesh,w,h}));
-	}
-	const drawing=await relief(canvas, space || running?quickly(original):original, scene.background, scene.canvas, sheets!, pose(broad), pause, space);
+	let judged:Judged|undefined;
+	const {shown,made:{drawing,broad}}=await showAs(view,signal,async()=>{
+		judged=await judge(gl,scene,work.score,pause);
+		return suitedView(judged.parts,scene.canvas[0]);
+	},async shown=>{
+		// Its tiles are used up from here on, also when this fails.
+		const known=judged;
+		judged=undefined;
+		let sheets=known?.sheets, space:Space|undefined;
+		const broad:Broad={kind:null,pieces:[],short:Math.min(...scene.canvas)};
+		if(shown==='space') ({sheets,space}=await spaceOf(known ?? await judge(gl,scene,work.score,pause),scene,work.svg,pause));
+		else {
+			// The composer has already heard the scene as drawn. Reshape a copy.
+			const {meshes,folded}=openRounds(scene.meshes,scene.canvas);
+			if(sheets && !folded.length){
+				const opened=new Map<Solid|null,Solid>(scene.meshes.map((mesh,i)=>[mesh,meshes[i]]));
+				for(const sheet of sheets) sheet.mesh=opened.get(sheet.mesh) ?? null;
+			}else sheets=await surface({...scene,meshes}, pause);
+			inherit(sheets,folded);
+			broad.kind=chooseMovement(sheets,work.score.instructions as Instruction[]);
+			broad.pieces=sheets.map(({source,mesh,w,h})=>({source,mesh,w,h}));
+		}
+		const flat=()=>space || running?quickly(original):original;
+		return {broad,drawing:await relief(gl, flat, scene.background, scene.canvas, sheets, pose(broad), pause, space)};
+	});
 	return {...drawing, scene, shown, async prepareMix(text:string, next:MuseumStyle) {
 		return drawing.prepareMotion((await choreography(text,score,signal,next))(broad));
 	}};

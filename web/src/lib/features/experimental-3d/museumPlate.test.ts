@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assignRoles } from './museumRoles';
-import { bandsOf, horizonOf, insetOf, pastSide, posePlate, seenAt } from './museumPlate';
+import { bandsOf, beyondPaper, horizonOf, insetOf, markGroups, pastSide, posePlate, seenAt } from './museumPlate';
 import { mark } from './museumTestMarks';
 
 type Marks=ReturnType<typeof mark>[];
@@ -52,4 +52,29 @@ test('the painting turns its mirrored back, and the ground rises when seen from 
 	assert.ok(Math.abs(behind.x+.25)<1e-9);
 	assert.ok(up.y<ahead.y);
 	assert.equal(seenAt(.75,.8,side,.6,0).clear,0);
+});
+
+test('the marks are found on the paper, in the frame of a fitted work and in an editable picture',()=>{
+	type Node={id:string;children:Node[]};
+	const g=(id:string,...children:Node[]):Node=>({id,children}), ids=(root:Node)=>markGroups(root).map(m=>m.id);
+	const marks=g('layer_10_content',g('mark',g('layer_10_content'))), ground=g('layer_05_ground',g('fibre'));
+	assert.deepEqual(ids(g('',ground,marks)),['layer_10_content']);
+	const framed=markGroups(g('',ground,g('inku_fitted_frame',marks)));
+	assert.equal(framed[0],marks);
+	assert.equal(framed.length,1);
+	assert.deepEqual(ids(g('',g('inku_artboard',ground,g('inku_fitted_frame',marks),g('inku_fitted_frame',g('layer_20_presence'))))),
+		['layer_10_content','layer_20_presence']);
+	assert.deepEqual(ids(g('',ground)),[]);
+});
+
+test('the paint past the paper is asked for in short sides, also without a saved ratio',()=>{
+	const formats=[{id:'square',ratioW:1,ratioH:1},{id:'oban',ratioW:2,ratioH:3},{id:'long',ratioW:10,ratioH:1}];
+	const ask=(work:object)=>beyondPaper({score:{},...work},formats);
+	assert.equal(ask({render_canvas_aspect_ratio:2}),1.5);
+	assert.equal(ask({render_canvas_aspect_ratio:.5,render_canvas_aspect_id:'square'}),1.5);
+	assert.equal(ask({score:{canvas:'oban'}}),.75*1.5);
+	assert.equal(ask({score:{canvas:{aspect:'oban'}}}),.75*1.5);
+	assert.equal(ask({score:{canvas:'square'},render_canvas_aspect_id:'oban'}),.75*1.5);
+	assert.equal(ask({score:{canvas:'long'}}),4);
+	assert.equal(ask({score:{canvas:'unknown'}}),.75);
 });

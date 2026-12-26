@@ -2,12 +2,12 @@
 	import { onDestroy, tick } from 'svelte';
 	import type { PaintResult } from '../run/current-work';
 	import type { OnpuPlayer, OnpuSnapshot } from '../onpu/player';
-	import { prepareMuseum, svgURL, chamber, type Scene } from './museum';
+	import { prepareMuseum, suits, svgURL, chamber, type Scene } from './museum';
 	import { readBackdrop, setBackdrop, skyPhase, type Sky } from './museumSky';
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
 	import MuseumOptions from './MuseumOptions.svelte';
-	import { LastChoice, museumNotice, OptionsWindow, withinTime } from './museumControls.svelte';
+	import { Exhibit, LastChoice, museumNotice, OptionsWindow, withinTime } from './museumControls.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { readMuseumIntro, readMusic } from './museumIntro';
 	import { readStyle, setStyle, exhibitionMix, keepPerformance, type MuseumStyle } from './museumStyle';
@@ -42,10 +42,10 @@
 	let original=$state(''), compare=$state(false), reading=$state(false);
 	let caption=$state(false);
 	let status=$state<OnpuSnapshot['status']>('idle');
-	let ready=$state(false), unavailable=$state(false), preparing=$state(false);
+	let preparing=$state(false);
 	let owned=false, frame=0, abort:AbortController|undefined;
 	type Scenes=Awaited<ReturnType<typeof prepareMuseum>>;
-	let scene:Scenes|undefined;
+	const exhibit=new Exhibit<Scenes>(), ready=$derived(!!exhibit.scene);
 	// The shapes stay when the scene goes, and what suits the work once known.
 	let shapes:Scene|undefined, suited:Scenes['shown']|undefined;
 	const words=$derived(!!title.trim() || !!description.trim());
@@ -55,7 +55,7 @@
 	});
 	const performing=$derived(status==='playing'||status==='paused');
 	const captioned=$derived(caption && status!=='error' && status!=='idle');
-	const notice=$derived(stage==='show'?museumNotice({status,preparing,switching,failed:switchFailed,original:unavailable,standard}):null);
+	const notice=$derived(stage==='show'?museumNotice({status,preparing,switching,failed:switchFailed,original:exhibit.unavailable,standard}):null);
 	const noticeText=$derived(notice && {
 		stopped:t().museumStopped, preparing:t().museumPreparing, switching:t().museumSwitching,
 		failed:t().museumSwitchFailed, original:t().museumPlayingOriginal, standard:t().museumPlayingStandard
@@ -91,8 +91,8 @@
 		options.open=false;
 		abort?.abort();
 		cancelAnimationFrame(frame);
-		scene?.dispose();
-		scene=shapes=suited=undefined;
+		exhibit.clear();
+		shapes=suited=undefined;
 		for(const id of [...boards]) removeBoard(id);
 		if(owned && player.snapshot.workId===workId) player.endExhibition();
 		owned=false;
@@ -125,7 +125,7 @@
 		guard=new AbortController();
 		front=id;
 		canvases.get(id)!.addEventListener('webglcontextlost',()=>{
-			ready=false; unavailable=true; cancelAnimationFrame(frame);
+			exhibit.lose();
 		},{signal:guard.signal});
 	}
 	function drawNow(on:Scenes, position:number){
@@ -133,15 +133,14 @@
 		on.draw(sample,background,skyPhase(sample,length,SYNTH_RATE));
 	}
 	function draw(){
-		if(!scene || stage!=='show') return;
+		cancelAnimationFrame(frame);
+		if(!exhibit.scene || stage!=='show') return;
 		const pos=player.position(true);
-		if(ready && pos!==null) {
+		if(pos!==null) {
 			try {
-				drawNow(scene,pos);
+				drawNow(exhibit.scene,pos);
 			} catch {
-				scene.dispose();
-				scene=undefined;
-				ready=false; unavailable=true;
+				exhibit.lose();
 				return;
 			}
 		}
@@ -149,6 +148,7 @@
 	}
 	async function prepare(text:string, prepared?:Scene){
 		const signal=abort!.signal;
+		shapes=prepared;
 		const timer=setTimeout(()=>{if(!signal.aborted && preparing) finish();},30000);
 		try {
 			const id=await addBoard();
@@ -156,14 +156,13 @@
 			showBoard(id);
 			const next=await prepareMuseum(canvases.get(id)!,result,viewerUrl,text,signal,prepared,style,view);
 			if(signal.aborted) {next.dispose();return;}
-			scene=next;
+			exhibit.show(next);
 			shapes=next.scene;
 			if(view==='auto') suited=next.shown;
-			ready=true;
 			await tick();
 			if(!signal.aborted) draw();
 		} catch {
-			if(!signal.aborted) unavailable=true;
+			if(!signal.aborted) exhibit.lose();
 		} finally {
 			clearTimeout(timer);
 			if(!signal.aborted) preparing=false;
@@ -172,7 +171,7 @@
 	async function applyStyle(next:MuseumStyle, attempt:AbortSignal){
 		const signal=abort!.signal;
 		const text=exhibitionMix(originalScore,next);
-		const [apply,colour]=await Promise.all([scene?.prepareMix(text,next),exhibitionAudio(text,next)]);
+		const [apply,colour]=await Promise.all([exhibit.scene?.prepareMix(text,next),exhibitionAudio(text,next)]);
 		signal.throwIfAborted();
 		attempt.throwIfAborted();
 		if(player.snapshot.workId!==workId || !await player.switchMix(text,attempt,colour)) throw Error('mix unavailable');
@@ -185,29 +184,33 @@
 	// Made ready out of sight while the present scene plays on, and put in its
 	// place with the picture of the same moment.
 	async function applyView(next:View, attempt:AbortSignal){
-		const target=next==='auto'?suited:next;
-		if(!scene || target!==scene.shown){
+		if(!exhibit.shows(next==='auto'?suited:next)){
 			const {signal,wait,done}=withinTime(30000,abort!.signal,attempt);
 			let id:number|undefined, made:Scenes|undefined;
 			try {
-				id=await addBoard();
-				signal.throwIfAborted();
-				made=await wait(prepareMuseum(canvases.get(id)!,result,viewerUrl,player.scoreText,signal,shapes,style,target ?? next,true));
-				signal.throwIfAborted();
-				const position=player.position(true);
-				if(!scene || position===null) throw Error('performance ended');
-				drawNow(made,position);
-				const last=front;
-				scene.dispose();
-				scene=made;
-				showBoard(id);
-				removeBoard(last);
+				if(next==='auto' && !suited && shapes && exhibit.scene) suited=await wait(suits(canvases.get(front)!,result,shapes,signal));
+				if(!exhibit.shows(next==='auto'?suited:next)){
+					id=await addBoard();
+					signal.throwIfAborted();
+					made=await wait(prepareMuseum(canvases.get(id)!,result,viewerUrl,player.scoreText,signal,shapes,style,next,true));
+					signal.throwIfAborted();
+					const position=player.position(true);
+					if(position===null) throw Error('performance ended');
+					drawNow(made,position);
+					const last=front;
+					exhibit.show(made);
+					shapes=made.scene;
+					if(next==='auto') suited=made.shown;
+					showBoard(id);
+					removeBoard(last);
+					// The picture before may have been lost, and its drawing with it.
+					draw();
+				}
 			} catch(error) {
 				made?.dispose();
 				if(id!==undefined) removeBoard(id);
 				throw error;
 			} finally {done();}
-			if(next==='auto') suited=scene.shown;
 		}
 		view=next;
 		setView(workId,next);
@@ -286,7 +289,7 @@
 		background=readBackdrop();
 		abort=new AbortController();
 		lookChoice=new LastChoice(()=>({style,view}),applyLook,(a,b)=>a.style===b.style && a.view===b.view);
-		compare=reading=unavailable=ready=preparing=false;
+		compare=reading=preparing=false;
 		original=svgURL(result.svg);
 		dialog.showModal();
 		start();
@@ -337,7 +340,7 @@
 			{/if}
 			{#if options.open}
 				<section class="options" id="{optionsId}-options" aria-label={t().museumOptions} bind:this={optionsPanel} bind:clientHeight={optionsHeight}>
-					<MuseumOptions view={chosen.view} viewHeld={!ready || !performing} backdrop={background} style={chosen.style} noBackdrop={unavailable} styleHeld={preparing || !performing} {switching}
+					<MuseumOptions view={chosen.view} viewHeld={preparing || !performing} backdrop={background} style={chosen.style} noBackdrop={exhibit.unavailable} styleHeld={preparing || !performing} {switching}
 						onBackdrop={value=>setBackdrop(background=value)} onView={view=>changeLook({view})} onStyle={style=>changeLook({style})} />
 				</section>
 			{/if}
@@ -357,7 +360,7 @@
 		{#if stage==='show'}
 			<MoviePanel disabled={!ready || switching || !performing || player.snapshot.workId!==workId} pause={()=>player.pause()} source={()=>({
 				work:result,viewer:viewerUrl,music:player.scoreText,cycle:player.snapshot.cycleLength,
-				title,description,sky:background,style,view:scene!.shown
+				title,description,sky:background,style,view:exhibit.scene!.shown
 			})}/>
 		{/if}
 		{@render tool('btn-close',t().museumExit,{onclick:finish})}

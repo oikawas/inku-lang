@@ -191,10 +191,24 @@ export type Space={parts:Part[]; stands:Stand[]; plate:Plate};
 const sceneryLight:Partial<Record<Sky,readonly [number,number]>>={mist:[1.25,5],stars:[1.25,0],water:[.9,1.6]};
 const lightOf=(sky:Sky)=>sceneryLight[sky] ?? [1.25,0] as const;
 
-export async function relief(canvas: HTMLCanvasElement, original: HTMLImageElement|HTMLCanvasElement,
-	background:string, [w,h]:number[], sheets:Sheet[], prepare:Motion, pause:Pause, space?:Space) {
+export function open3d(canvas:HTMLCanvasElement) {
 	const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
 	if (!gl) throw Error('WebGL2 unavailable');
+	return gl;
+}
+
+/** Linking, asking for errors and reading paint all wait for whatever is still to
+ * be painted. This lets the graphics finish first and leaves the page free. */
+export async function painted(gl:WebGL2RenderingContext, pause:Pause) {
+	const done=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+	gl.flush();
+	while(done && !gl.isContextLost() && gl.getSyncParameter(done,gl.SYNC_STATUS)!==gl.SIGNALED) await pause(true);
+	gl.deleteSync(done);
+}
+
+export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImageElement|HTMLCanvasElement,
+	background:string, [w,h]:number[], sheets:Sheet[], prepare:Motion, pause:Pause, space?:Space) {
+	const canvas=gl.canvas as HTMLCanvasElement;
 	let program=gl.createProgram()!;
 	let sky:ReturnType<typeof makeSky>;
 	let plate:ReturnType<typeof backplate>|undefined;
@@ -206,55 +220,50 @@ export async function relief(canvas: HTMLCanvasElement, original: HTMLImageEleme
 		plate?.dispose();
 		scenery?.dispose();
 		sky?.dispose();
-		gl!.bindVertexArray(null);
-		for(const array of arrays) gl!.deleteVertexArray(array);
-		for(const buffer of buffers) gl!.deleteBuffer(buffer);
-		for(const texture of textures) gl!.deleteTexture(texture);
-		gl!.useProgram(null);
-		gl!.deleteProgram(program);
+		gl.bindVertexArray(null);
+		for(const array of arrays) gl.deleteVertexArray(array);
+		for(const buffer of buffers) gl.deleteBuffer(buffer);
+		for(const texture of textures) gl.deleteTexture(texture);
+		gl.useProgram(null);
+		gl.deleteProgram(program);
 	}
 	function geometry(mesh:Solid){
-		const vao=gl!.createVertexArray();
+		const vao=gl.createVertexArray();
 		if(!vao) throw Error('vertex array');
 		arrays.push(vao);
-		gl!.bindVertexArray(vao);
+		gl.bindVertexArray(vao);
 		for(const [i,data] of [mesh.positions,mesh.normals,mesh.indices].entries()){
 			if(!data) continue;
-			const target=i===2?gl!.ELEMENT_ARRAY_BUFFER:gl!.ARRAY_BUFFER;
-			const buffer=gl!.createBuffer();
+			const target=i===2?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER;
+			const buffer=gl.createBuffer();
 			if(!buffer) throw Error('geometry allocation');
 			buffers.push(buffer);
-			gl!.bindBuffer(target,buffer);
-			gl!.bufferData(target,data,gl!.STATIC_DRAW);
+			gl.bindBuffer(target,buffer);
+			gl.bufferData(target,data,gl.STATIC_DRAW);
 			if(i<2){
-				gl!.enableVertexAttribArray(i);
-				gl!.vertexAttribPointer(i,3,gl!.FLOAT,false,0,0);
+				gl.enableVertexAttribArray(i);
+				gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);
 			}
 		}
-		gl!.bindVertexArray(null);
+		gl.bindVertexArray(null);
 		return vao;
 	}
 	function upload(image:HTMLImageElement|HTMLCanvasElement){
-		const texture=gl!.createTexture();
+		const texture=gl.createTexture();
 		if(!texture) throw Error('texture allocation');
 		textures.push(texture);
-		gl!.bindTexture(gl!.TEXTURE_2D,texture);
-		for(const axis of [gl!.TEXTURE_WRAP_S,gl!.TEXTURE_WRAP_T])
-			gl!.texParameteri(gl!.TEXTURE_2D,axis,gl!.CLAMP_TO_EDGE);
-		gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_MIN_FILTER,gl!.LINEAR_MIPMAP_LINEAR);
-		gl!.texImage2D(gl!.TEXTURE_2D,0,gl!.RGBA,gl!.RGBA,gl!.UNSIGNED_BYTE,image);
-		gl!.generateMipmap(gl!.TEXTURE_2D);
+		gl.bindTexture(gl.TEXTURE_2D,texture);
+		for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
+			gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+		gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+		gl.generateMipmap(gl.TEXTURE_2D);
 		return texture;
 	}
-	// Asking for errors waits for all that is still to be painted. Let the
-	// graphics finish first, a few marks at a time, and leave room between.
-	async function settle(){
-		const done=gl!.fenceSync(gl!.SYNC_GPU_COMMANDS_COMPLETE,0);
-		gl!.flush();
-		while(done && !gl!.isContextLost() && gl!.getSyncParameter(done,gl!.SYNC_STATUS)!==gl!.SIGNALED) await pause(true);
-		gl!.deleteSync(done);
-	}
 	try {
+		await painted(gl,pause);
+		// What an attempt before this one on the same canvas left behind.
+		while(gl.getError()!==gl.NO_ERROR);
 		for(const enhanced of [true,false]){
 			for(const [kind,src] of [[gl.VERTEX_SHADER,vertex(!!space)],[gl.FRAGMENT_SHADER,fragment(enhanced,!!space)]] as const){
 				const shader=gl.createShader(kind)!;
@@ -269,6 +278,7 @@ export async function relief(canvas: HTMLCanvasElement, original: HTMLImageEleme
 			gl.deleteProgram(program);
 			program=gl.createProgram()!;
 		}
+		await pause();
 		gl.useProgram(program);
 		const loc=(key:string)=>gl.getUniformLocation(program,key);
 		const camera=loc('camera'), viewport=loc('viewport'), rect=loc('rect');
@@ -282,7 +292,7 @@ export async function relief(canvas: HTMLCanvasElement, original: HTMLImageEleme
 		gl.depthFunc(gl.LEQUAL);
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-		const paper=document.createElement('canvas').getContext('2d')!;
+		const paper=document.createElement('canvas').getContext('2d',{willReadFrequently:true})!;
 		const palette=new Map<string,RGB>();
 		function rgb(color:string):RGB {
 			const known=palette.get(color);
@@ -298,10 +308,12 @@ export async function relief(canvas: HTMLCanvasElement, original: HTMLImageEleme
 		const ground=exhibitionGround(rgb(background),sheets.flatMap(({mesh})=>
 			mesh?[{rgb:rgb(mesh.color),opacity:mesh.opacity}]:[]));
 		gl.clearColor(...ground,1);
+		await pause();
 		sky=makeSky(gl,ground);
+		await pause();
 		if(space) scenery=hangPlate(gl,space.plate);
 		await pause();
-		const flat=upload(original);
+		const flat=upload(original());
 		if(loc('behind')) plate=backplate(gl,flat);
 		gl.uniform1i(loc('behind'),1);
 		const refraction=loc('refractScene'), air=loc('air'), moment=loc('moment');
@@ -336,9 +348,9 @@ export async function relief(canvas: HTMLCanvasElement, original: HTMLImageEleme
 		for(const [i,sheet] of sheets.entries()){
 			await pause();
 			layers.push(layer(sheet,i));
-			if(i%8===7) await settle();
+			if(i%8===7) await painted(gl,pause);
 		}
-		await settle();
+		await painted(gl,pause);
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		const places=layers.filter(m=>m.place), things=layers.filter(m=>!m.place);
 		const {cast,glass,tilt}=composition(things,places);

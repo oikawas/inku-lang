@@ -18,10 +18,29 @@ type Paint={svg:string;bounds:number[];beyondSvg?:string};
 type Sheet={tile:HTMLCanvasElement;part:number[];x:number;y:number;w:number;h:number;paint?:Paint;mesh:{positions:Float32Array}|null};
 type Decode=(svg:string)=>Promise<HTMLImageElement>;
 
+type Paper={render_canvas_aspect_ratio?:number|null;render_canvas_aspect_id?:string|null;render_canvas_aspect?:string|null;score:unknown};
+/** `PAST` in short sides of the paper. A work saved without its ratio has the
+ * one of the format its Score names. */
+export function beyondPaper(work:Paper,formats:{id:string;ratioW:number;ratioH:number}[]){
+	const {canvas}=work.score as {canvas?:string|{aspect?:string}|null};
+	const id=work.render_canvas_aspect_id ?? work.render_canvas_aspect ?? (typeof canvas==='string'?canvas:canvas?.aspect);
+	const format=formats.find(f=>f.id===id), ratio=Number(work.render_canvas_aspect_ratio) || (format?format.ratioW/format.ratioH:1);
+	return Math.min(4,PAST*Math.max(ratio,1/ratio));
+}
+
+type Group={id:string;children:Iterable<Group>};
+/** The groups that hold the marks. A work fitted into its paper has them in a
+ * frame, and an editable picture has all of it in one group. */
+export function markGroups<G extends Group>(parent:G):G[] {
+	return ([...parent.children] as G[]).flatMap(g=>
+		g.id==='layer_10_content' || g.id==='layer_20_presence'?[g]:
+		g.id==='inku_fitted_frame' || g.id==='inku_artboard'?markGroups(g):[]);
+}
+
 /** The picture without its marks, or null when they cannot be told apart. */
 export function paperOnly(svg:string){
 	const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
-	const marks=[...doc.documentElement.children].filter(g=>g.id==='layer_10_content');
+	const marks=markGroups<Element>(doc.documentElement);
 	if(!marks.length) return null;
 	for(const g of marks) g.remove();
 	return new XMLSerializer().serializeToString(doc);

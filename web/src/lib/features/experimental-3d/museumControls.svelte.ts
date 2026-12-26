@@ -14,6 +14,29 @@ export function museumNotice(now:{
 	return now.standard?'standard':null;
 }
 
+/** The scene on show. Without one the original takes its place, until another
+ * scene is made. */
+export class Exhibit<S extends {shown:string;dispose():void}> {
+	scene=$state.raw<S>();
+	unavailable=$state(false);
+	shows(kind:string|undefined) {return !!this.scene && this.scene.shown===kind;}
+	show(next:S) {
+		this.scene?.dispose();
+		this.scene=next;
+		this.unavailable=false;
+	}
+	/** It cannot be drawn any more, or could not be made. */
+	lose() {
+		this.clear();
+		this.unavailable=true;
+	}
+	clear() {
+		this.scene?.dispose();
+		this.scene=undefined;
+		this.unavailable=false;
+	}
+}
+
 /** The exhibition's settings window: it is not modal, so the picture under it
  * still hears presses and the exhibition itself still hears Escape. */
 export class OptionsWindow {

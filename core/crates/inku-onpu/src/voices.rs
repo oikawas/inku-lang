@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "2216487236714ab24e7ce78de87398bd41bd5bdaa2f908df35dc0f2661d1f5e8";
+    "93384af293238307d9f1fa328f0aa92e09788d3101432b18900e8a10b00c091e";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -277,6 +277,21 @@ impl VoiceAlgorithm {
                 // around it (`crate::dsp::Choir`): the shares sent there.
                 ("hall_milli", Integer(0, 2000)),
                 ("crowd_milli", Integer(0, 2000)),
+                // Singers who are not machines: how freely each one's pitch,
+                // level, vibrato and slides go their own way, and how far
+                // each period of the voice differs from the last.
+                ("loose_milli", Integer(0, 2000)),
+                ("jitter_milli", Integer(0, 3000)),
+                // The voice's own low pass (it opens with a strong note and
+                // closes first as the note dies), how far the mouths move,
+                // their bands' width against the usual, the band where a
+                // choir rings (about 3 kHz) and the share of the breath
+                // that comes in the voice's own pulses.
+                ("tilt_hz", Integer(0, 20_000)),
+                ("stir_milli", Integer(0, 2000)),
+                ("band_milli", Integer(0, 4000)),
+                ("singer_milli", Integer(0, 2000)),
+                ("pulse_milli", Integer(0, 1000)),
             ],
             // A swarm: the band split in this many, each a noise whose level
             // is the sum of many small bursts (about `overlap` at once, each

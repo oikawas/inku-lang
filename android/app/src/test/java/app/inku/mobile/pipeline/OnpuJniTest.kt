@@ -57,7 +57,7 @@ class OnpuJniTest {
         assertEquals("14315741823210067899", answer.getString("seed"))
         // Engine 14 and render engine 114 are recorded in the Onpu and its
         // material provenance; the 12 frozen works and PCM are checked below.
-        assertEquals("bd3a9731119dd58eb294d6adaa653dbfe091d5a59034eca73b9a28916f980f37", onpuDigest(answer))
+        assertEquals("69bdb299eaec9949914a0699cecf2826702da55b28cce190bf872616de4a7de4", onpuDigest(answer))
     }
 
     // inku-onpu-compose/src/digest.rs: domain, NUL, big-endian byte length, canonical JSON.

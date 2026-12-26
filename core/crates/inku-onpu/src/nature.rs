@@ -70,7 +70,7 @@ const BRIGHT: [(&str, f64); 15] = [
     ("pad.short", -14.2),
     ("bass.round", -25.2),
     ("bass.bright", -14.4),
-    ("bass.analog", -9.7),
+    ("bass.analog", -10.5),
     ("seq.square", -9.5),
     ("fm.bell", -0.9),
     ("fm.metallophone.tuned", -10.1),

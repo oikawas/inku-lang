@@ -55,13 +55,13 @@ use crate::types::{
 use crate::voice::EnvelopeCurve;
 pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
-    BREATH_HIGH_SHARE, Bubbles, CHEST_HZ, CLOSED_SHARE, CLOSED_VOWEL, CRASH_CAP, CRASH_HIT_DECAY,
-    CRASH_SMOOTH_POLE, Churn, Engine, Envelope, EnvelopeSamples, FmPiano, Lead, MAX_PARTIALS,
-    MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, STEEP_Q, SWARM_BANDS, SYMPATHETIC_HZ,
-    SYMPATHETIC_LINE, SYMPATHETIC_LOSS, Stage, Swarm, SwarmState, Swells, TRACK_HZ,
+    BREATH_HIGH_SHARE, BREATH_PULSE_MOST, Bubbles, CHEST_HZ, CLOSED_SHARE, CLOSED_VOWEL, CRASH_CAP,
+    CRASH_HIT_DECAY, CRASH_SMOOTH_POLE, Churn, Engine, Envelope, EnvelopeSamples, FmPiano, Lead,
+    MAX_PARTIALS, MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, STEEP_Q, SWARM_BANDS,
+    SYMPATHETIC_HZ, SYMPATHETIC_LINE, SYMPATHETIC_LOSS, Stage, Swarm, SwarmState, Swells, TRACK_HZ,
     VOICE_CEILING_HZ, colored_band_l1, colored_band_typical, decay_factor, formant_bands,
     formants_between, halves_power, karplus_period, karplus_smoothing, mallet_samples,
-    oscillator_groups, raise_formants, sympathetic_match, vowel_weight,
+    oscillator_groups, raise_formants, singer_band, sympathetic_match, vowel_weight,
 };
 use crate::voices::{VOICES_ASSET_SHA256, VoicesAsset, song_voices, voices_asset};
 
@@ -156,6 +156,36 @@ const SINGER_ENTRIES: [f64; MAX_PARTIALS] = [
 const SINGER_RAMP_SAMPLES: f64 = 2400.0;
 /// Each singer's level sinks slowly by up to this share.
 const SINGER_SWAY: f32 = 0.2;
+/// A loose choir ([`crate::voice::Lead::loose`]): how far the singers'
+/// vibratos differ in depth, how far below a new phrase's pitch each
+/// starts (at least, and up to that much more) and how soon it is there.
+const SINGER_DEPTH: f64 = 0.6;
+const SINGER_SCOOP_CENTS: [f64; 2] = [10.0, 55.0];
+const SINGER_SCOOP_S: f64 = 0.06;
+/// Its pitch's two walks: a value this often (samples), this far (cents,
+/// about the deviation), and a walk's usual speed against its step.
+const WANDER_SAMPLES: [f64; 2] = [16_800.0, 4200.0];
+const WANDER_CENTS: [f64; 2] = [9.0, 7.0];
+const WANDER_SPEED: f64 = 0.55;
+/// The vibrato's phase moves by this share of a turn with the slow walk.
+const VIBRATO_WAVER: f64 = 0.45;
+/// The voice's uneven periods: a phase this far off at 400 Hz, anew
+/// this often.
+const JITTER_CYCLES: f64 = 0.016;
+const JITTER_SAMPLES: f64 = 128.0;
+/// A smooth slide's time against the usual one's: it starts more slowly.
+const SLIDE_PACE: f64 = 0.6;
+/// A singer's level wanders by up to this share, and by this from one
+/// period to the next.
+const SINGER_SWELL: f64 = 0.35;
+const SINGER_SHIMMER: f64 = 0.12;
+/// How far a mouth's first two formants move by themselves, and how often.
+const STIR: [f64; 2] = [0.10, 0.12];
+const STIR_SAMPLES: f64 = 13_000.0;
+/// A choir's usual level a singer (the breath's pulses follow it).
+const PULSE_USUAL: f32 = 0.45;
+/// The low pass of a loose voice opens over this long.
+const TILT_OPEN_S: f64 = 0.15;
 /// The breath at a formant voice's onset dies away with this time constant.
 const ONSET_BREATH_S: f64 = 0.12;
 /// An additive overtone `i` swells this many times a loop (S6d).
@@ -392,6 +422,15 @@ struct Voice {
     vibrato_depth: [[f64; 2]; MAX_PARTIALS],
     vibrato_delay: f64,
     vibrato_ramp: f64,
+    /// How freely a choir's singers go, and how uneven their periods are.
+    loose: f64,
+    jitter: f64,
+    /// Where the last block left each singer ([`Synth::singer_at`]).
+    sung: [[f64; 2]; MAX_PARTIALS],
+    sung_to: u64,
+    /// The voice's low pass (sum and difference) and the singers' bands.
+    tilt: [f32; 2],
+    singer_filters: [Svf; 2],
     /// The phase (cycles) each oscillator's scoop leaves behind, and its
     /// time constant (samples).
     scoop_cycles: [f64; MAX_PARTIALS],
@@ -1769,6 +1808,35 @@ impl Synth {
                 voice.formant_floor = lead.floor * frequency;
                 voice.count = count;
                 set_vibrato(&mut voice, count, *vibrato_cents, length);
+                voice.loose = lead.loose;
+                voice.jitter = lead.jitter;
+                voice.tilt = [0.0; 2];
+                if lead.loose > 0.0 {
+                    voice.slide_rng = SplitMix64::from_parts(&[
+                        u64::from(layer.id),
+                        u64::from(index),
+                        event.at,
+                        7,
+                    ]);
+                    for depth in &mut voice.vibrato_depth[..count] {
+                        let own = 1.0
+                            + SINGER_DEPTH
+                                * lead.loose
+                                * f64::from(voice.slide_rng.next_signed_f32());
+                        *depth = depth.map(|depth| depth * own);
+                    }
+                    // Each singer finds a new phrase's pitch from below.
+                    voice.scoop_tau = SINGER_SCOOP_S * SAMPLE_RATE_HZ;
+                    for slot in 0..count {
+                        let hz = voice.cycles[slot] as f64 * SAMPLE_RATE_HZ / length as f64;
+                        let cents = lead.loose
+                            * (SINGER_SCOOP_CENTS[0]
+                                + SINGER_SCOOP_CENTS[1]
+                                    * f64::from(voice.slide_rng.next_unit_f32()));
+                        voice.scoop_cycles[slot] =
+                            hz * (1.0 - libm::exp2(-cents / 1200.0)) * SINGER_SCOOP_S;
+                    }
+                }
                 // S6e: the slide from the note before, as a scoop whose
                 // depth is that note's pitch (exact at the onset).
                 if *portamento_s > 0.0 && event.glide_cents != 0.0 {
@@ -2095,6 +2163,60 @@ impl Synth {
             phase.1 -= scoop * (1.0 - libm::exp(-t1 / voice.scoop_tau));
         }
         phase
+    }
+
+    /// A singer of [`crate::voice::Lead::loose`] at a loop position, `t`
+    /// samples after the onset: the extra phase and the level. The pitch
+    /// wanders by chance, the vibrato's pace wavers and comes at the
+    /// singer's own time, each period is a little off, and a slide starts
+    /// and ends smoothly, sooner or later than the others'.
+    fn singer_at(&self, voice: &Voice, slot: usize, position: u64, t: f64) -> [f64; 2] {
+        let length = self.length;
+        let own = u64::from(voice.layer) * 64 + slot as u64 * 4;
+        let hz = voice.cycles[slot] as f64 * SAMPLE_RATE_HZ / length as f64;
+        let cent = hz * std::f64::consts::LN_2 / 1200.0;
+        let loose = voice.loose;
+        let place = SINGER_PLACES[(slot + 3) % MAX_PARTIALS];
+        let late = voice.vibrato_delay * (1.0 + 0.6 * loose.min(1.0) * place);
+        // A slide's own pace.
+        let pace = 1.0 + 0.35 * loose.min(1.0) * SINGER_PLACES[(slot + 9) % MAX_PARTIALS];
+        let (depth, cycles) = (voice.vibrato_depth[slot], voice.vibrato_cycles[slot]);
+        let slow = wander(own, WANDER_SAMPLES[0], position, length);
+        let quick = wander(own + 1, WANDER_SAMPLES[1], position, length);
+        let mut phase = loose
+            * cent
+            * (WANDER_CENTS[0] * slow * WANDER_SAMPLES[0] / WANDER_SPEED
+                + WANDER_CENTS[1] * quick * WANDER_SAMPLES[1] / WANDER_SPEED)
+            / SAMPLE_RATE_HZ;
+        let mut level = 1.0
+            - SINGER_SWELL
+                * loose.min(1.0)
+                * (0.5 + 0.5 * wander(own + 3, WANDER_SAMPLES[0], position, length));
+        if voice.jitter > 0.0 {
+            let off = wander(own + 2, JITTER_SAMPLES, position, length);
+            phase += voice.jitter * (JITTER_CYCLES * hz / 400.0) * off;
+            level -= SINGER_SHIMMER * voice.jitter.min(2.0) * (0.5 + 0.5 * off);
+        }
+        if depth[0] != 0.0 {
+            let swing = depth[0]
+                * libm::sin(
+                    TAU * (cycle_fraction(cycles[0], position, length)
+                        + CHORUS_PHASES[slot]
+                        + loose * VIBRATO_WAVER * slow),
+                )
+                + depth[1]
+                    * libm::sin(
+                        TAU * (cycle_fraction(cycles[1], position, length)
+                            + CHORUS_PHASES[(slot + 7) % MAX_PARTIALS]),
+                    );
+            phase += ((t - late) / voice.vibrato_ramp).clamp(0.0, 1.0) * swing;
+        }
+        let scoop = voice.scoop_cycles[slot];
+        if scoop != 0.0 {
+            let u = t / (SLIDE_PACE * pace * voice.scoop_tau);
+            phase -= SLIDE_PACE * pace * scoop * (2.0 - (2.0 + u) * libm::exp(-u));
+        }
+        [phase, level]
     }
 
     // The modal and oscillator loops index several per-mode arrays together.
@@ -2854,12 +2976,26 @@ impl Synth {
         // A leading voice's level evened for where its formants are now.
         let mut even = 1.0_f32;
         let mut other = None;
+        let wide_bands = lead.band_width();
+        let stir = |half: u64, formants: [f64; 3]| {
+            if lead.stir <= 0.0 {
+                return formants;
+            }
+            let middle = start + (offset + frames) as u64 / 2;
+            let own = (1 << 16) + u64::from(voice.layer) * 8 + half * 2;
+            let [a, b] = [0, 1].map(|band| {
+                1.0 + lead.stir
+                    * STIR[band]
+                    * wander(own + band as u64, STIR_SAMPLES, middle, self.length)
+            });
+            [formants[0] * a, formants[1] * b, formants[2]]
+        };
         let bands = if *vowel_cycles > 0 && from != to {
             let middle = start + (offset + frames) as u64 / 2;
             let turn = cycle_fraction(*vowel_cycles, middle, self.length) + voice.vowel_phase;
             let formants = formants_between(*from, *to, 0.5 - 0.5 * libm::cos(TAU * turn));
             if *lead == Lead::default() {
-                formant_bands(formants)
+                formant_bands(formants, 1.0)
             } else {
                 // The mouth opens, and the jaw follows the pitch.
                 let closed = if lead.open_s > 0.0 && !voice.slid {
@@ -2876,7 +3012,7 @@ impl Synth {
                     let pitch = voice.formant_floor / lead.floor;
                     let power = halves_power(
                         formants,
-                        lead.tract,
+                        [lead.tract, wide_bands],
                         voice.formant_floor,
                         f64::from(chest),
                         pitch,
@@ -2884,12 +3020,16 @@ impl Synth {
                     even = libm::pow((lead.least / power).min(1.0), 0.5 * lead.even) as f32;
                 }
                 if lead.tract > 0.0 {
-                    other = Some(formant_bands(raise_formants(
-                        formants.map(|hz| hz * lead.tract),
+                    let bands = raise_formants(
+                        stir(1, formants.map(|hz| hz * lead.tract)),
                         voice.formant_floor,
-                    )));
+                    );
+                    other = Some(formant_bands(bands, wide_bands));
                 }
-                formant_bands(formants)
+                formant_bands(
+                    raise_formants(stir(0, formants), voice.formant_floor),
+                    wide_bands,
+                )
             }
         } else {
             *bands
@@ -2921,7 +3061,21 @@ impl Synth {
         for oscillator in 0..voice.count {
             let (mut phase, mut advance) =
                 self.phase_span(voice, oscillator, first, fraction, span, values.shape);
-            let (from, to) = self.extra_phase(voice, oscillator, ends, times);
+            let mut own = [1.0_f64; 2];
+            let (from, to) = if lead.loose > 0.0 {
+                // The block before ended where this one starts.
+                let from = if voice.sung_to == ends[0] && times[0] > 0.0 {
+                    voice.sung[oscillator]
+                } else {
+                    self.singer_at(voice, oscillator, ends[0], times[0])
+                };
+                let to = self.singer_at(voice, oscillator, ends[1], times[1]);
+                voice.sung[oscillator] = to;
+                own = [from[1], to[1]];
+                (from[0], to[0])
+            } else {
+                self.extra_phase(voice, oscillator, ends, times)
+            };
             phase += from;
             advance += to - from;
             phases[oscillator] = (phase - libm::floor(phase)) as f32;
@@ -2936,12 +3090,13 @@ impl Synth {
                 } else {
                     sway[1]
                 };
-                even * voice.amplitude[oscillator]
-                    * (entered * (1.0 - SINGER_SWAY * (0.5 + 0.5 * place as f32)))
+                let own = own[side] as f32 * (1.0 - SINGER_SWAY * (0.5 + 0.5 * place as f32));
+                even * voice.amplitude[oscillator] * (entered * own)
             };
             singer_gain[oscillator] = gain(0);
             singer_step[oscillator] = (gain(1) - singer_gain[oscillator]) / played;
         }
+        voice.sung_to = ends[1];
         let groups: [usize; MAX_PARTIALS / 4] =
             std::array::from_fn(|i| voice.count.saturating_sub(i * 4).min(4));
         let phase_groups = phases.as_chunks_mut::<4>().0;
@@ -2950,16 +3105,50 @@ impl Synth {
         let step_groups = singer_step.as_chunks::<4>().0;
         let signs = voice.lean.map(|lean| 2.0 * lean - 1.0);
         let sign_groups = signs.as_chunks::<4>().0;
+        // The voice's low pass: a strong note opens it, and it opens after
+        // the onset and closes before the note is gone.
+        let tilt_pole = if lead.tilt_hz > 0.0 {
+            let opened = 1.0 - 0.6 * libm::exp(-since.max(0.0) / (TILT_OPEN_S * SAMPLE_RATE_HZ));
+            let touch = f64::from(voice.touch);
+            let hz = lead.tilt_hz
+                * (0.25 + 0.75 * touch * touch)
+                * opened
+                * f64::from(1.0 - 0.7 * fading);
+            Some((1.0 - libm::exp(-TAU * hz / SAMPLE_RATE_HZ)) as f32)
+        } else {
+            None
+        };
+        let mut second = other.map(|other| {
+            let sizes = [1.0, lead.tract].map(|size| lead.scale * size);
+            let [one, two] = sizes.map(singer_band);
+            (
+                BandBank::new(
+                    [bands[0], bands[1], bands[2], one],
+                    [
+                        voice.filters[0],
+                        voice.filters[1],
+                        voice.filters[2],
+                        voice.singer_filters[0],
+                    ],
+                ),
+                BandBank::new(
+                    [other[0], other[1], other[2], two],
+                    [
+                        voice.side_filters[0],
+                        voice.side_filters[1],
+                        voice.slide_filter,
+                        voice.singer_filters[1],
+                    ],
+                ),
+            )
+        });
+        let sung = [gains[0], gains[1], gains[2], lead.singer];
+        let pulse = lead.pulse;
+        let pulse_scale = pulse / (PULSE_USUAL * libm::sqrtf(voice.count.max(1) as f32));
         let [f0, f1, f2] = voice.filters;
         let [side_f1, mut side_f2] = voice.side_filters;
-        let mut third = voice.slide_filter;
         let mut band_bank = BandBank::new(
-            [
-                bands[0],
-                bands[1],
-                bands[2],
-                other.map_or(bands[0], |other| other[0]),
-            ],
+            [bands[0], bands[1], bands[2], bands[0]],
             [f0, f1, f2, side_f1],
         );
         let side_f2_gain = 0.5 * gains[1];
@@ -2993,24 +3182,48 @@ impl Synth {
                     *sample += darkness * (*memory - *sample);
                 }
             }
+            if let Some(pole) = tilt_pole {
+                for (memory, sample) in voice.tilt.iter_mut().zip([&mut x, &mut leaning]) {
+                    *memory = flush(*memory + pole * (*sample - *memory));
+                    *sample = *memory;
+                }
+            }
             // The larger mouths' chests ring with the voice, not the breath.
             let tone = x;
             let mut out = 0.0;
-            if breath > 0.0 {
+            if pulse > 0.0 {
+                // The breath comes as the throats open, on each side its own.
+                let breath = breath
+                    * (1.0 - pulse + (pulse_scale * sum.abs()).min(pulse * BREATH_PULSE_MOST));
+                let one = voice
+                    .color
+                    .tick(NoiseColor::Pink, voice.rng.next_signed_f32());
+                let two = voice
+                    .slide_color
+                    .tick(NoiseColor::Pink, voice.slide_rng.next_signed_f32());
+                x += breath * 0.5 * (one + two);
+                leaning += breath * 0.5 * (one - two);
+                out += BREATH_HIGH_SHARE * breath * voice.noise_filter.band(&breath_band, one);
+            } else if breath > 0.0 {
                 let noise = voice
                     .color
                     .tick(NoiseColor::Pink, voice.rng.next_signed_f32());
                 x += breath * noise;
                 out += BREATH_HIGH_SHARE * breath * voice.noise_filter.band(&breath_band, noise);
             }
-            if let Some(other) = &other {
+            if let Some((left, right)) = &mut second {
                 // Each half of the choir through its own mouths.
-                let (one, two) = (0.5 * (x + leaning), 0.5 * (x - leaning));
-                let filtered = band_bank.band([one, one, one, two]);
-                let one = gains[0] * filtered[0] + gains[1] * filtered[1] + gains[2] * filtered[2];
-                let two = gains[0] * filtered[3]
-                    + gains[1] * side_f2.band(&other[1], two)
-                    + gains[2] * third.band(&other[2], two);
+                let (one, two) = (
+                    left.band([0.5 * (x + leaning); 4]),
+                    right.band([0.5 * (x - leaning); 4]),
+                );
+                let mouths = |bands: [f32; 4]| {
+                    sung[0] * bands[0]
+                        + sung[1] * bands[1]
+                        + sung[2] * bands[2]
+                        + sung[3] * bands[3]
+                };
+                let (one, two) = (mouths(one), mouths(two));
                 side[frame] = one - two;
                 out += one + two;
             } else {
@@ -3030,9 +3243,16 @@ impl Synth {
             }
             buffer[frame] = out;
         }
+        if let Some((left, right)) = second {
+            let ([a, b, c, one], [d, e, f, two]) = (left.states(), right.states());
+            voice.filters = [a, b, c];
+            voice.side_filters = [d, e];
+            voice.slide_filter = f;
+            voice.singer_filters = [one, two];
+            return;
+        }
         let [f0, f1, f2, side_filter] = band_bank.states();
         voice.filters = [f0, f1, f2];
-        voice.slide_filter = third;
         if wide {
             voice.side_filters = [side_filter, side_f2];
         }
@@ -3335,6 +3555,20 @@ fn sway_at([depth, rate]: [f64; 2], position: u64, length: u64) -> [f32; 2] {
     let cycles = (libm::round(rate * length as f64 / SAMPLE_RATE_HZ) as u64).max(1);
     let lean = depth * libm::sin(TAU * cycle_fraction(cycles, position, length));
     [libm::sqrt(1.0 + lean) as f32, libm::sqrt(1.0 - lean) as f32]
+}
+
+/// A smooth walk by chance in [-1, 1], periodic in the loop: a value every
+/// `spacing` samples or so, joined by a quadratic spline.
+fn wander(stream: u64, spacing: f64, position: u64, length: u64) -> f64 {
+    let count = (libm::round(length as f64 / spacing) as u64).max(3);
+    // At most length² (a loop is far under 2³² samples).
+    let place = count * position;
+    let (knot, t) = (place / length, (place % length) as f64 / length as f64);
+    let value = |after: u64| {
+        let knot = (knot + after) % count;
+        f64::from(SplitMix64::new((stream << 40) ^ knot).next_signed_f32())
+    };
+    0.5 * (1.0 - t) * (1.0 - t) * value(0) + (0.5 + t - t * t) * value(1) + 0.5 * t * t * value(2)
 }
 
 /// Each oscillator's vibrato (S6d): two swings of whole cycles a loop, the

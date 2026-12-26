@@ -54,7 +54,7 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         withUnsafeBytes(of: UInt64(json.count).bigEndian) { hash.update(bufferPointer: $0) }
         hash.update(data: json)
         XCTAssertEqual(hash.finalize().map { String(format: "%02x", $0) }.joined(),
-                       "bd3a9731119dd58eb294d6adaa653dbfe091d5a59034eca73b9a28916f980f37")
+                       "69bdb299eaec9949914a0699cecf2826702da55b28cce190bf872616de4a7de4")
     }
 
     func testSharedSavedWorkFixtures() throws {

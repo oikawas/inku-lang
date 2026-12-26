@@ -366,6 +366,40 @@ pub struct Lead {
     /// The shares sent to the choir's hall and to its doubling.
     pub hall: f32,
     pub crowd: f32,
+    /// How freely each singer goes, how uneven the voice's periods are, the
+    /// voice's low pass (Hz, 0 for none), how far the mouths move, the
+    /// bands' width (0 for the usual), the singers' band and the share of
+    /// the breath that comes in pulses.
+    pub loose: f64,
+    pub jitter: f64,
+    pub tilt_hz: f64,
+    pub stir: f64,
+    pub band: f64,
+    pub singer: f32,
+    pub pulse: f32,
+    /// The mouths' size against the usual.
+    pub scale: f64,
+}
+
+impl Lead {
+    /// The formant bands' width against the usual.
+    #[must_use]
+    pub fn band_width(&self) -> f64 {
+        if self.band > 0.0 { self.band } else { 1.0 }
+    }
+}
+
+/// Where a choir rings above its vowel: the band's centre at the usual
+/// formants' third (Hz) and its width.
+const SINGER_BAND: [f64; 2] = [2900.0, 420.0];
+/// The pulsed breath reaches at most this much of its usual level.
+pub const BREATH_PULSE_MOST: f32 = 3.0;
+
+/// The singers' band of a mouth of this size.
+#[must_use]
+pub fn singer_band(size: f64) -> SvfCoefficients {
+    let hz = SINGER_BAND[0] * size;
+    SvfCoefficients::new(hz, hz / SINGER_BAND[1])
 }
 
 /// The vowel a mouth opens from, and how much of the way it is closed at
@@ -376,11 +410,17 @@ pub const CLOSED_SHARE: f64 = 0.6;
 /// The power two halves of a choir sing at a pitch, the second's formants at
 /// `tract` of the first's (0 for one choir).
 #[must_use]
-pub fn halves_power(formants: [f64; 3], tract: f64, floor_hz: f64, chest: f64, hz: f64) -> f64 {
-    let one = sung_power(raise_formants(formants, floor_hz), chest, hz);
+pub fn halves_power(
+    formants: [f64; 3],
+    [tract, wide]: [f64; 2],
+    floor_hz: f64,
+    chest: f64,
+    hz: f64,
+) -> f64 {
+    let one = sung_power(raise_formants(formants, floor_hz), wide, chest, hz);
     if tract > 0.0 {
         let two = raise_formants(formants.map(|hz| hz * tract), floor_hz);
-        0.5 * (one + sung_power(two, chest, hz))
+        0.5 * (one + sung_power(two, wide, chest, hz))
     } else {
         one
     }
@@ -398,17 +438,17 @@ pub fn raise_formants(mut formants: [f64; 3], floor_hz: f64) -> [f64; 3] {
     formants
 }
 
-/// The power a saw at `frequency` leaves through the formants (and the
-/// chest), as the ear counts it (the lows a little less).
+/// The power a saw at `frequency` leaves through the formants (their bands
+/// `wide` times the usual, and the chest), as the ear counts it (the lows a little less).
 #[must_use]
-pub fn sung_power(formants: [f64; 3], chest: f64, frequency: f64) -> f64 {
+pub fn sung_power(formants: [f64; 3], wide: f64, chest: f64, frequency: f64) -> f64 {
     let mut power = 0.0;
     let mut n = 1.0;
     while n * frequency < 6000.0 {
         let hz = n * frequency;
         let mut gain = chest * chest / (1.0 + (hz / CHEST_HZ) * (hz / CHEST_HZ));
         for band in 0..3 {
-            let q = formants[band] / FORMANT_BANDWIDTH_HZ[band];
+            let q = formants[band] / (wide * FORMANT_BANDWIDTH_HZ[band]);
             let off = q * (hz / formants[band] - formants[band] / hz);
             gain += FORMANT_GAIN[band] * FORMANT_GAIN[band] / (1.0 + off * off);
         }
@@ -968,9 +1008,9 @@ pub const MAX_SHEPARD_HARMONICS: usize = 6;
 
 /// The formant band-passes for formants `hz`.
 #[must_use]
-pub fn formant_bands(hz: [f64; 3]) -> [SvfCoefficients; 3] {
+pub fn formant_bands(hz: [f64; 3], wide: f64) -> [SvfCoefficients; 3] {
     std::array::from_fn(|band| {
-        SvfCoefficients::new(hz[band], hz[band] / FORMANT_BANDWIDTH_HZ[band])
+        SvfCoefficients::new(hz[band], hz[band] / (wide * FORMANT_BANDWIDTH_HZ[band]))
     })
 }
 
@@ -1686,12 +1726,16 @@ impl PreparedVoice {
                 // The L1 norm is convex in the gains of F2 and F3, so
                 // its maximum over the touch range is at one of the ends.
                 let tract = int("tract_milli") as f64 / 1000.0;
+                let wide = match int("band_milli") {
+                    0 => 1.0,
+                    milli => milli as f64 / 1000.0,
+                };
                 let l1 = (0..=points)
                     .flat_map(|point| [(point, 1.0), (point, tract)])
                     .filter(|&(_, size)| size > 0.0)
                     .flat_map(|(point, size)| {
                         let formants = formants_between(from, to, f64::from(point) / 8.0);
-                        let bands = formant_bands(formants.map(|hz| hz * size));
+                        let bands = formant_bands(formants.map(|hz| hz * size), wide);
                         [0.75, 1.0].map(|touch| {
                             let gains = [gains[0], gains[1] * touch, gains[2] * touch];
                             let mut filters = [Svf::default(); 3];
@@ -1707,7 +1751,7 @@ impl PreparedVoice {
                 let side_l1 = (0..=points)
                     .flat_map(|point| {
                         let bands =
-                            formant_bands(formants_between(from, to, f64::from(point) / 8.0));
+                            formant_bands(formants_between(from, to, f64::from(point) / 8.0), wide);
                         // As for the mid filter, the absolute response is
                         // convex in the touch-dependent F2 gain.
                         [0.75, 1.0].map(|touch| {
@@ -1721,7 +1765,7 @@ impl PreparedVoice {
                     .fold(0.0, f64::max)
                     * 1.05;
                 let breath_band = SvfCoefficients::band(BREATH_HIGH_BAND.0, BREATH_HIGH_BAND.1);
-                let start = formant_bands(from);
+                let start = formant_bands(from, wide);
                 let mut formants = [Svf::default(); 3];
                 let through_formants = colored_band_typical(NoiseColor::Pink, |_, x| {
                     (0..3)
@@ -1743,7 +1787,9 @@ impl PreparedVoice {
                             .map(|step| {
                                 let hz = f64::from(low) * libm::pow(span, f64::from(step) / 24.0);
                                 [from, to]
-                                    .map(|vowel| halves_power(vowel, tract, floor * hz, chest, hz))
+                                    .map(|vowel| {
+                                        halves_power(vowel, [tract, wide], floor * hz, chest, hz)
+                                    })
                                     .into_iter()
                                     .fold(f64::INFINITY, f64::min)
                             })
@@ -1757,19 +1803,34 @@ impl PreparedVoice {
                     late: int("vibrato_late_ms") as f64 * SAMPLE_RATE_HZ / 1000.0,
                     hall: int("hall_milli") as f32 / 1000.0,
                     crowd: int("crowd_milli") as f32 / 1000.0,
+                    loose: int("loose_milli") as f64 / 1000.0,
+                    jitter: int("jitter_milli") as f64 / 1000.0,
+                    tilt_hz: int("tilt_hz") as f64,
+                    stir: int("stir_milli") as f64 / 1000.0,
+                    band: int("band_milli") as f64 / 1000.0,
+                    singer: int("singer_milli") as f32 / 1000.0,
+                    pulse: int("pulse_milli") as f32 / 1000.0,
+                    scale: if int("singer_milli") > 0 { scale } else { 0.0 },
+                };
+                let singers = if lead.singer > 0.0 {
+                    let band = singer_band(scale);
+                    let mut filter = Svf::default();
+                    f64::from(lead.singer) * impulse_l1(4096, |x| filter.band(&band, x))
+                } else {
+                    0.0
                 };
                 // An opening mouth and raised formants pass places the nine
                 // points above do not.
                 let l1 = if lead == Lead::default() {
                     l1
                 } else {
-                    1.1 * l1
+                    1.1 * l1 + singers
                 };
                 // Two halves apart: their difference is as large as their sum.
                 let side_l1 = if tract > 0.0 { l1 } else { side_l1 };
                 Engine::Formant {
                     lead,
-                    bands: formant_bands(from),
+                    bands: formant_bands(from, wide),
                     gains,
                     voices: int("voices").clamp(1, 16) as usize,
                     spread_cents: int("spread_cents_x100") as f64 / 100.0,
@@ -1777,7 +1838,8 @@ impl PreparedVoice {
                     to,
                     vowel_cycles,
                     breath: int("breath_milli") as f32 / 1000.0,
-                    breath_l1: colored_band_l1(NoiseColor::Pink, &breath_band),
+                    breath_l1: colored_band_l1(NoiseColor::Pink, &breath_band)
+                        * f64::from(1.0 + lead.pulse * (BREATH_PULSE_MOST - 1.0)),
                     breath_typical: through_formants + f64::from(BREATH_HIGH_SHARE) * high,
                     breath_band,
                     vibrato_cents: int("vibrato_cents_x100") as f64 / 100.0,

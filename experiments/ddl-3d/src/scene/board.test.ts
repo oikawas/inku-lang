@@ -40,3 +40,19 @@ test('a filled square over half the canvas is a board; a small one stays a cube'
   assert.equal(depth(square([1, 0.6], false)).board, undefined);
   assert.equal(depth(square([1, 0.6], true, 'polygon')).board, undefined);
 });
+
+// Failure: the box an object's drawing was placed in, which 2D never draws, stands as a dark block.
+test("an object's drawing is a flat sheet over its paint, not its box", () => {
+  const appearance = { svg: '<svg/>', bounds: [0.4, 0.1, 0.2, 0.7] as [number, number, number, number], center: [0.5, 0.5] as [number, number],
+    objectBox: [0.42, 0.2, 0.16, 0.6] as [number, number, number, number] };
+  const mark = { sourceIndex: 0, performedIndex: 0, instanceIndex: 0, primitive: 'square',
+    shape: { kind: 'contour' as const, points: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][] }, transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
+    color: '#000000', width: 0.002, filled: true, opacity: 1, dash: [], weight: 'pen', clips: [] as [number, number][][], appearance };
+  const input = (marks: (typeof mark)[]) => ({ ok: true as const, inputDigest: '', schemaDigest: '', mappingVersion: '', engineVersion: 1,
+    scene: { canvas: [1, 1] as [number, number], background: '#ffffff', ground: true, diagnostics: [], recoveries: [], marks } });
+  const [mesh] = buildScene(input([mark])).meshes, p = mesh.positions, side = (k: number) => [...p].filter((_, i) => i % 3 === k);
+  assert.ok(side(2).every(z => z === 0)); assert.equal(mesh.board, undefined); assert.equal(mesh.appearance, appearance);
+  for (const [got, want] of [[Math.min(...side(0)), -0.1], [Math.max(...side(0)), 0.1], [Math.min(...side(1)), -0.3], [Math.max(...side(1)), 0.4]]) assert.ok(Math.abs(got - want) < 1e-6);
+  const cut = buildScene(input([{ ...mark, clips: [[[2, 2], [3, 2], [3, 3], [2, 3]]] }]));
+  assert.equal(cut.meshes.length, 0); assert.equal(cut.clippedObjects, 1);
+});

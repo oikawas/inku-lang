@@ -136,7 +136,9 @@ export class Viewer {
       // cast the shadow of a full disc. A thin paint casts a thinner shadow.
       const round = data.primitive === 'circle' || data.primitive === 'ellipse';
       mesh.castShadow = !(round && !data.filled); mesh.receiveShadow = true;
-      if (data.opacity < 1) mesh.customDepthMaterial = ditheredDepth(data.opacity);
+      // An object's sheet has nothing to show before its paint, and its paint's own shadow after.
+      if (data.appearance?.objectBox) mesh.visible = false;
+      else if (data.opacity < 1) mesh.customDepthMaterial = ditheredDepth(data.opacity);
       let group = groups.get(data.sourceIndex);
       if (!group) { group = new THREE.Group(); group.name = `instruction-${data.sourceIndex}`; groups.set(data.sourceIndex, group); this.model.add(group); }
       group.add(mesh);
@@ -280,7 +282,8 @@ export class Viewer {
   get paintTotal() { return (this.packet.presenceSvg ? 1 : 0) + this.packet.meshes.filter(packet => packet.appearance).length; }
 
   /** Paint the shown solids: the presence plane first, then marks from the
-   * front layer back. A mark whose paint fails keeps its plain color. */
+   * front layer back. A mark whose paint fails keeps its plain color;
+   * an object's drawing, which has only its paint, is not shown. */
   paint(progress: (done: number, total: number) => void): Promise<Unpainted[]> {
     const marks = paintOrder([...this.meshPackets].filter(([, packet]) => packet.appearance), ([, packet]) => packet.layerZ);
     const tasks = this.packet.presenceSvg ? [null, ...marks] : marks;
@@ -332,7 +335,7 @@ export class Viewer {
     try {
       const resource = applyPaint(mesh, packet, this.packet.canvas, painted, this.shared);
       old.dispose(); resource.materials.forEach(material => { material.wireframe = this.wire; });
-      this.appearances.set(mesh, resource);
+      this.appearances.set(mesh, resource); mesh.visible = true;
     } catch (error) { painted.dispose(); throw error; }
     finally {
       const update = objectDepth(mesh, packet); this.objectDepths.set(mesh, update); update(this.depth, this.layerSpacing); this.foldMesh(mesh); this.shadowDirty = true;

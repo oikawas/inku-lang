@@ -36,8 +36,8 @@ use crate::surfaces::render_surface;
 use crate::svg::{Document, Element, format_number};
 use crate::types::{
     Bleed, Canvas, CanvasFit, CanvasGroundSpec, CanvasSize, CanvasSpec, Instruction,
-    InstructionMode, Primitive, Process, RenderMetadata, RenderOutput, RenderRequest, Score,
-    SurfaceTexture, SurfaceTextureMetadata, SvgProfile,
+    InstructionMode, Primitive, Process, RenderMetadata, RenderOptions, RenderOutput,
+    RenderRequest, Score, SurfaceTexture, SurfaceTextureMetadata, SvgProfile,
 };
 use crate::{RENDER_ENGINE_ID, RENDER_ENGINE_VERSION};
 
@@ -303,7 +303,7 @@ fn safe_svg_id(value: &str) -> String {
 /// without a group transform is unrotated by the mark's own rotation (it is
 /// still to come as an SVG rotate), so it is turned here to where the mark
 /// lies.
-fn process_bbox(
+pub(crate) fn process_bbox(
     geometry: MarkGeometry,
     instruction: &Instruction,
     context: MarkContext<'_>,
@@ -525,7 +525,7 @@ pub const MAX_MARK_EXTENT: f64 = 8.0;
 /// a host authorized. Saved works stay far below it: at most 7 MB over 12,798
 /// renders, and the Server measures about 16 KB per mark.
 #[derive(Clone, Copy, Debug)]
-struct OutputAllowance {
+pub(crate) struct OutputAllowance {
     per_mark: usize,
     allowed: usize,
     spent: usize,
@@ -631,6 +631,10 @@ fn validate_request(request: &RenderRequest) -> Result<(), RenderError> {
         .map_err(RenderError::InvalidScore)
 }
 
+/// What [`paint_object_body`] tells of a mark it draws.
+type DrawnMark<'a> =
+    dyn FnMut(&Instruction, MarkGeometry, MarkContext<'_>, Option<&[crate::types::Point]>) + 'a;
+
 /// Paint one local template into an already performed box. The template's
 /// geometry receives the box transform, while mark widths and texture scales
 /// keep the work's short-side unit.
@@ -639,12 +643,15 @@ fn validate_request(request: &RenderRequest) -> Result<(), RenderError> {
 /// instruction: a closed arc pair's ink spread goes on its fill alone, and a
 /// free line turns away from every mark drawn before it, the body's and the
 /// Score's (`obstacles`, in the pixels of the paper, shared with the main route).
+///
+/// `drawn` is told of every mark, with the contour its fill scope cuts it to, in
+/// the pixels of the paper.
 #[allow(clippy::too_many_arguments)]
-fn paint_object_body(
+pub(crate) fn paint_object_body(
     template: &inku_score::ObjectTemplate,
     parent: &Instruction,
     containing: crate::affine::AffineTransform,
-    request: &RenderRequest,
+    options: &RenderOptions,
     assignment: &std::collections::BTreeMap<String, String>,
     support: crate::support::Support,
     owner_index: usize,
@@ -662,11 +669,12 @@ fn paint_object_body(
     obstacles: &mut Vec<Obstacle>,
     keeps_obstacles: bool,
     scoped_touch_filter: Option<&str>,
+    drawn: &mut DrawnMark<'_>,
 ) -> Result<Element, RenderError> {
     let (canvas, box_transform) =
-        crate::object_template::object_box_transform(parent, request.options.canvas, containing)
+        crate::object_template::object_box_transform(parent, options.canvas, containing)
             .map_err(RenderError::InvalidScore)?;
-    let seed = request.options.render_seed.unwrap_or(0);
+    let seed = options.render_seed.unwrap_or(0);
     let digest = crate::determinism::seed_salt_index_digest(
         seed,
         "object-copy",
@@ -678,7 +686,7 @@ fn paint_object_body(
     let body_request = PerformanceRequest {
         score: &template.body,
         performance_seed: Some(copy_seed),
-        composition_seed: request.options.composition_seed,
+        composition_seed: options.composition_seed,
         canvas: Some(canvas),
     };
     let performed = if let Some(policy) = &template.body.resource_policy {
@@ -708,16 +716,16 @@ fn paint_object_body(
                 body_request,
                 finalized,
                 digest,
-                request.options.wild,
+                options.wild,
             )
         } else {
             resolve_checked_performance_with_resources_and_omissions(
                 body_request,
-                request.options.error_policy,
+                options.error_policy,
                 &policy.hard_policy,
                 policy.operational_budget,
                 &[],
-                request.options.wild,
+                options.wild,
             )
         };
         result.map_err(|error| match error {
@@ -729,34 +737,29 @@ fn paint_object_body(
             }
         })
     } else {
-        resolve_checked_performance_with_wild(
-            body_request,
-            request.options.error_policy,
-            request.options.wild,
-        )
-        .map_err(RenderError::from_checked_performance)
+        resolve_checked_performance_with_wild(body_request, options.error_policy, options.wild)
+            .map_err(RenderError::from_checked_performance)
     };
-    let performed = match performed {
-        Ok(performed) => performed,
-        Err(RenderError::CheckedPerformance(error))
-            if request.options.error_policy == inku_score::ScoreErrorPolicy::OmitAndContinue
-                && error.diagnostics.iter().any(|d| {
-                    d.reason == inku_score::ScoreExecutionReason::NoDrawableInstructions
-                }) =>
-        {
-            body_diagnostics.extend(
-                error.diagnostics.into_iter().filter(|d| {
+    let performed =
+        match performed {
+            Ok(performed) => performed,
+            Err(RenderError::CheckedPerformance(error))
+                if options.error_policy == inku_score::ScoreErrorPolicy::OmitAndContinue
+                    && error.diagnostics.iter().any(|d| {
+                        d.reason == inku_score::ScoreExecutionReason::NoDrawableInstructions
+                    }) =>
+            {
+                body_diagnostics.extend(error.diagnostics.into_iter().filter(|d| {
                     d.reason != inku_score::ScoreExecutionReason::NoDrawableInstructions
-                }),
-            );
-            return Ok(Element::new("g"));
-        }
-        Err(error) => return Err(error),
-    };
+                }));
+                return Ok(Element::new("g"));
+            }
+            Err(error) => return Err(error),
+        };
     if let Some(execution) = &performed.execution {
         body_diagnostics.extend(execution.diagnostics.iter().cloned());
     }
-    let profile = request.options.svg_profile;
+    let profile = options.svg_profile;
     let use_filters = matches!(profile, SvgProfile::Display | SvgProfile::Live);
     let oil_fill_pass_limit = crate::fills::oil_fill_pass_limit(&performed.score.instructions);
     let mark_stride = performed
@@ -808,14 +811,14 @@ fn paint_object_body(
             ))?;
         let context = MarkContext {
             canvas,
-            clip_canvas: Some(request.options.canvas),
-            color_map: &request.options.resolved_color_map,
+            clip_canvas: Some(options.canvas),
+            color_map: &options.resolved_color_map,
             work_assignment: assignment,
             render_seed: Some(copy_seed),
             instruction_seed_override: body_entry.seed_override,
             instruction_index,
             mark_index: mark_base,
-            wild: request.options.wild,
+            wild: options.wild,
             use_filters,
             profile,
             support,
@@ -894,6 +897,14 @@ fn paint_object_body(
                 ..context
             };
             check_mark_extent(geometry, instruction, context)?;
+            drawn(
+                instruction,
+                geometry,
+                context,
+                body_entry
+                    .fill_scope_index
+                    .map(|scope| scopes[scope].prepared_region.contour()),
+            );
             allowance.add_mark();
             let definitions_start = (material_definitions.len(), surface_definitions.len());
             material_definitions.extend(accepted_fills::definitions(
@@ -997,6 +1008,18 @@ fn paint_object_body(
     }
     Ok(group)
 }
+
+/// The weights whose texture filter a document defines once, when it draws with them.
+pub(crate) const TEXTURE_FILTER_WEIGHTS: [crate::types::Weight; 6] = [
+    crate::types::Weight::Pencil,
+    crate::types::Weight::Crayon,
+    crate::types::Weight::Chalk,
+    crate::types::Weight::BrushThick,
+    // The drypoint's (and the etching's) filter is written by no mark: the
+    // general branch of `with_texture_filter` leaves it out (render engine 111).
+    crate::types::Weight::BrushThin,
+    crate::types::Weight::Pen,
+];
 
 /// The Compat cutting limits of an entry that receives no host authority.
 fn default_clip_policy() -> CompatFillClipPolicy {
@@ -1766,16 +1789,7 @@ fn render_attempt(
                 .any(|instruction| instruction.weight != crate::types::Weight::TechnicalPen);
     let mut material_definitions = Vec::new();
     if use_filters {
-        for weight in [
-            crate::types::Weight::Pencil,
-            crate::types::Weight::Crayon,
-            crate::types::Weight::Chalk,
-            crate::types::Weight::BrushThick,
-            // The drypoint's (and the etching's) filter is written by no mark: the
-            // general branch of `with_texture_filter` leaves it out (render engine 111).
-            crate::types::Weight::BrushThin,
-            crate::types::Weight::Pen,
-        ] {
+        for weight in TEXTURE_FILTER_WEIGHTS {
             if scanned_instructions
                 .iter()
                 .chain(
@@ -2073,7 +2087,7 @@ fn render_attempt(
                     template,
                     single,
                     instruction_transform.in_pixels(request.options.canvas.unit()),
-                    &request,
+                    &request.options,
                     &assignment,
                     support,
                     instruction_index,
@@ -2098,6 +2112,7 @@ fn render_attempt(
                     } else {
                         None
                     },
+                    &mut |_, _, _, _| {},
                 )?;
                 if visible {
                     for mut diagnostic in body_diagnostics {
@@ -3060,7 +3075,7 @@ mod tests {
             &template,
             &parent,
             crate::affine::AffineTransform::identity(),
-            &request,
+            &request.options,
             &Default::default(),
             DEFAULT_SUPPORT,
             0,
@@ -3075,6 +3090,7 @@ mod tests {
             &mut Vec::new(),
             false,
             None,
+            &mut |_, _, _, _| {},
         )
         .unwrap();
         assert_eq!(body.children().len(), 2);
@@ -3197,7 +3213,7 @@ mod tests {
                 &template,
                 &parent,
                 crate::affine::AffineTransform::identity(),
-                &request,
+                &request.options,
                 &Default::default(),
                 DEFAULT_SUPPORT,
                 0,
@@ -3212,6 +3228,7 @@ mod tests {
                 &mut Vec::new(),
                 false,
                 None,
+                &mut |_, _, _, _| {},
             )
             .unwrap();
             let mut doc = Document::new(request.options.canvas);

@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, ClampToEdgeWrapping, DataTexture, Float32BufferAttribute, FrontSide, LinearFilter,
+  BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, Float32BufferAttribute, FrontSide, LinearFilter,
   Mesh, MeshLambertMaterial, RGBAFormat, SRGBColorSpace, Uint32BufferAttribute, UnsignedByteType, Vector3,
 } from 'three';
 import type { MeshPacket, XY } from '../scene/types.ts';
@@ -305,7 +305,7 @@ export function applyPaint(mesh: Mesh, packet: MeshPacket, canvas: XY, painted: 
     map.magFilter = map.minFilter = LinearFilter; map.generateMipmaps = false; map.needsUpdate = true;
   }
   const material = new MeshLambertMaterial({ map: texture, color: 0xffffff, opacity: 1,
-    transparent: true, alphaTest: 1 / 255, side: FrontSide });
+    transparent: true, alphaTest: 1 / 255, side: packet.appearance!.objectBox ? DoubleSide : FrontSide });
   shadeSolid(material, shared, { blur: blurTexture, wallOpacity: packet.opacity, texel: [1 / width, 1 / height] });
   mesh.material = material;
   return { texture, materials: [material], dispose() {

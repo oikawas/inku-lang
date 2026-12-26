@@ -1,6 +1,6 @@
 import {
   BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute, SphereGeometry,
-  Shape, ExtrudeGeometry, Matrix4, Vector3, EdgesGeometry, MeshBasicMaterial,
+  PlaneGeometry, Shape, ExtrudeGeometry, Matrix4, Vector3, EdgesGeometry, MeshBasicMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Brush, Evaluator, INTERSECTION } from 'three-bvh-csg';
@@ -291,6 +291,11 @@ export function markBoard(mark: GeometryMark, canvas: XY): number {
   return boardShare(canvasCoverage(mark.shape.points, mark.transform, canvas));
 }
 
+/** An object's drawing is a flat sheet over its paint; its box is not drawn. */
+function sheet([x, y, width, height]: [number, number, number, number], canvas: XY): BufferGeometry {
+  return attributes(new PlaneGeometry(width, height).translate(x + (width - canvas[0]) / 2, (canvas[1] - height) / 2 - y, 0));
+}
+
 function localGeometry(mark: GeometryMark, roundCount: number, canvas: XY): BufferGeometry {
   const { shape, width } = mark;
   if (!(width > 0 && finite(width))) throw new Error('invalid_width');
@@ -416,6 +421,9 @@ export function buildScene(input: PreparedScene): ScenePacket {
   const append = (geometry: BufferGeometry, mark: GeometryMark, role: MeshPacket['role']) => {
     try {
       if (mark.clips.length) geometry = clip(geometry, mark.clips, scene.canvas);
+      const appearance = role === 'object' ? mark.appearance : mark.pairFill?.appearance;
+      // The paint carries the clips itself; a box they leave nothing of is still not shown.
+      if (appearance?.objectBox && geometry.getAttribute('position').count) { geometry.dispose(); geometry = sheet(appearance.bounds, scene.canvas); }
       const positions = new Float32Array(geometry.getAttribute('position').array);
       const axisAttribute = geometry.getAttribute('axis');
       const axis = role === 'object' && mark.shape.kind === 'path' && mark.appearance && axisAttribute ? new Float32Array(axisAttribute.array) : null;
@@ -426,7 +434,6 @@ export function buildScene(input: PreparedScene): ScenePacket {
       const indices = geometry.index ? new Uint32Array(geometry.index.array) : null;
       output.triangles += (indices?.length ?? positions.length / 3) / 3;
       output.bytes += positions.byteLength + normals.byteLength + (indices?.byteLength ?? 0);
-      const appearance = role === 'object' ? mark.appearance : mark.pairFill?.appearance;
       if (appearance) {
         if (appearance.svg.length > 2 * 1024 * 1024 || appearance.bounds.length !== 4
           || !appearance.bounds.every(finite) || appearance.bounds[2] <= 0 || appearance.bounds[3] <= 0
@@ -440,7 +447,7 @@ export function buildScene(input: PreparedScene): ScenePacket {
       output.meshes.push({ ...(axis ? { axis } : {}), ...(outline ? { outline } : {}), positions, normals, indices, color: mark.color, opacity: mark.opacity,
         sourceIndex: mark.sourceIndex, performedIndex: mark.performedIndex, instanceIndex: mark.instanceIndex, primitive: mark.primitive,
         role, filled: role === 'pair-fill' || mark.filled, layerIndex: 0, layerZ: 0, ...(appearance ? { appearance } : {}),
-        ...(role === 'object' && markBoard(mark, scene.canvas) > 0 ? { board: markBoard(mark, scene.canvas) } : {}),
+        ...(role === 'object' && !appearance?.objectBox && markBoard(mark, scene.canvas) > 0 ? { board: markBoard(mark, scene.canvas) } : {}),
         ...(role === 'pair-fill' ? { relatedSourceIndex: mark.pairFill?.sourceIndex,
           relatedPerformedIndex: mark.pairFill?.performedIndex, relatedInstanceIndex: mark.pairFill?.instanceIndex } : {}) });
     } finally { geometry.dispose(); }

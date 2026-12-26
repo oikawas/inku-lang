@@ -3,6 +3,8 @@ export type Shape = { kind: 'round'; center: XY; radii: XY }
   | { kind: 'contour' | 'path'; points: XY[] };
 export interface PaintAppearance {
   svg: string; bounds: [number, number, number, number]; center: XY;
+  /** Only on an object's local drawing: `bounds` of the box it was placed in, which is the mark's shape and is never drawn. */
+  objectBox?: [number, number, number, number];
 }
 export interface GeometryMark {
   sourceIndex: number; performedIndex: number; instanceIndex: number;

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In 3D, words that are drawings of their own, such as reeds, no longer turn into dark boxes. They now appear as painted, on a flat sheet. This applies to **Exhibit** on the Web, the films saved from it, and the 3D view on the Mac and iPad. The picture and its music do not change.
+
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.

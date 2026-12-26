@@ -1254,6 +1254,15 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 - **In words** no longer chooses the motif and variation law, which repeats one shape up to nine times, for a thing the description counts as ten or more, such as "twenty squares". When it did, only one of the things could be drawn.
 
+- When a description says 真っ赤 or `pure red`, the work is now painted with a red that looks red. In some color catalogs the same words could give vermilion or a brownish red, depending on the drawing.
+  - Only words that say a color outright count: 真っ赤, 真っ青, 真っ黄色, 真緑, 真っ紫 and 朱, and in English `pure red`, `true red`, `fire-engine red`, `vermilion` and the like. A plain `red` or `bright red` still varies between drawings.
+  - When a description has both an outright red and a plain red, both use the same paint.
+  - Saved works do not change.
+
+- Editing the instructions or changing the layout of a work whose colors were changed with **Change the color arrangement** now keeps those colors. Choosing another color catalog paints with that catalog's colors.
+
+- The lineage badge **Same edition** is now **Same Score and seed**, and the explanation of the render hash is corrected: pictures that differ only in their colors share a hash.
+
 ## v2.15.681 (2026-12-26 / Build 1773)
 
 - Fixed Gemini paintings with long instructions losing their review. A single input over about 80% of the TPM set for the model service (about 13,000 with the first value of 16,000) was refused without being sent.

@@ -2061,7 +2061,7 @@ export const ja: LangPack = {
 	provenanceHintSvgSize: 'SVG のデータ量。演奏の重さの目安。',
 	provenanceHintSvgObjects: 'SVG が持つ図形の数。入れ物と注記（svg・defs・title・desc・metadata）は数えない。',
 	provenanceHintSvgPoints: 'その図形が持つ点の数。同じデータ量でも、点が多いほど線が細かい。',
-	provenanceHintRenderHash: 'この刷りの同一性 ID。同じ hash なら同じ絵。',
+	provenanceHintRenderHash: 'この刷りの同一性 ID。Score・描画 seed・描画エンジン・色カタログが同じなら同じ hash になる。色の割り当ては含まないので、配色だけが違う絵も同じ hash になる。',
 	provenanceHintDescriptionHash: '記述の指紋。同じ言葉から来た作品を束ねる。',
 	provenanceHintRenderEngine: '演奏を行った engine の版。',
 	provenanceHintDdlSpec: 'この作品が従った DDL 仕様の版。',

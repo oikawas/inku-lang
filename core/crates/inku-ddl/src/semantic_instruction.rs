@@ -1861,10 +1861,10 @@ fn group_layout(
         .end_byte
         .max(action.provenance.source.span.end_byte)
         .max(position.map_or(0, |term| term.provenance.source.span.end_byte));
-    // With a leading range the English layout word can immediately
+    // With a leading place the English layout word can immediately
     // follow the last member. Never search past the next atom.
     let atoms = &association.clause_stream.clauses[clause_index].atoms;
-    let end_byte = if first.numeric_range.is_some()
+    let end_byte = if leading_place_span(first).is_some()
         && action.provenance.source.span.end_byte <= first.head.source().span.start_byte
     {
         atoms
@@ -2607,6 +2607,30 @@ fn collect_english_group_ownership(
     }
 }
 
+/// The range, point or pair of points written before an entity's head, which
+/// places the whole group when the entity is its first member.
+fn leading_place_span(entity: &crate::SemanticEntity) -> Option<SourceSpan> {
+    let head = entity.head.source().span.start_byte;
+    entity
+        .numeric_range
+        .as_ref()
+        .map(|range| range.source().span)
+        .or_else(|| {
+            entity
+                .numeric_position
+                .as_ref()
+                .map(|position| position.source().span)
+        })
+        .or_else(|| {
+            entity
+                .numeric_segment
+                .as_ref()
+                .filter(|segment| segment.via.is_empty())
+                .map(|segment| segment.source().span)
+        })
+        .filter(|span| span.end_byte <= head)
+}
+
 fn japanese_group_segment_is_clear(
     association: &SemanticAssociationResult,
     group: &SemanticCoordinatedHeadGroup,
@@ -2617,9 +2641,10 @@ fn japanese_group_segment_is_clear(
         .head
         .source()
         .clause_index;
-    let leading = association.ast.entities[group.member_instruction_indices[0]]
-        .numeric_range
-        .as_ref();
+    let first_member = &association.ast.entities[group.member_instruction_indices[0]];
+    let leading = leading_place_span(first_member);
+    let leading_is_point = leading.is_some() && first_member.numeric_range.is_none();
+    let first_head_start = first_member.head.source().span.start_byte;
     let owned_spans = group
         .member_instruction_indices
         .iter()
@@ -2651,15 +2676,31 @@ fn japanese_group_segment_is_clear(
         .all(|atom| {
             let key = (atom.span().start_byte, atom.span().end_byte);
             leading.is_some_and(|r| {
-                r.source().span == atom.span()
+                r == atom.span()
                     || (matches!(
                         atom,
                         ClauseAtom::GrammarMarker {
                             marker_id: MarkerId::JaNi,
                             ..
                         }
-                    ) && r.source().span.end_byte == atom.span().start_byte)
+                    ) && r.end_byte == atom.span().start_byte)
             }) || owned_spans.contains(&key)
+                // The words of a leading point, `画面の横0.3、縦0.7の位置に`.
+                || (leading_is_point
+                    && atom.span().end_byte <= first_head_start
+                    && matches!(
+                        atom,
+                        ClauseAtom::FunctionWord {
+                            geometry_keyword: Some(_),
+                            ..
+                        } | ClauseAtom::FunctionWord {
+                            exact_decimal: Some(_),
+                            ..
+                        } | ClauseAtom::GrammarMarker {
+                            marker_id: MarkerId::JaNo | MarkerId::JaNi,
+                            ..
+                        }
+                    ))
                 || marker_spans.contains(&key)
                 || japanese_owned_genitive_bridge(
                     association,

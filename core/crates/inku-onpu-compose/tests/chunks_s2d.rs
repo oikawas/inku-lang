@@ -237,7 +237,7 @@ fn t_chk_1_the_macro_definitions_and_locks_are_given() {
 /// when the saved Score has the same count by chance.
 #[test]
 fn t_chk_1_a_hole_is_checked_against_the_score() {
-    let ddl = "「線」\n画面の横0.5、縦0.8から横0.5、縦0.2まで、鉛筆の線・赤い鉛筆の線の順に繰り返して、4本並べる。\n「円」\n黒い円を三つ並べる。";
+    let ddl = "「線」\n鉛筆の線を引く。赤い青い鉛筆の線を引く。\n「円」\n黒い円を三つ並べる。";
     let score = drawn_score(ddl, &[], &[], true);
     assert_eq!(score.instructions.len(), 3);
     let agreed = material(&work(&score, Some(ddl), &[], &[]));

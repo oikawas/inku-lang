@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { accentMotion, exhibitionMix, keepPerformance, readStyle, setStyle } from './museumStyle';
+import { accentMotion, exhibitionMix, keepPerformance, readStyle, setStyle, songPart } from './museumStyle';
 import { percussion } from './museumPercussion';
 import { readFileSync } from 'node:fs';
 
@@ -36,6 +36,105 @@ test('regional performances retain the original tuning and form; tempo changes k
 		}
 	}
 	assert.deepEqual(traditions,new Set(['carnatic','japanese','hindustani']));
+});
+
+// A bar of a written song, with voices the older mix would take for something
+// else, and one wave: its rise, break and wash are notes of three layers.
+function song(over:object={}) {
+	const layer=(rule:string,role:string,voice_id:string,gain_cdb:number,pan_milli:number,send_milli:number|undefined,events:number[][])=>({
+		origin:{instruction_index:null,chunk:null,rule},role,voice_id,window:[0,960000],window_fade_samples:0,gain_cdb,pan_milli,
+		...(send_milli===undefined ? {} : {send_milli}),
+		events:events.map(([at,dur,velocity_milli])=>({at,dur,degree:0,detune_cents_x100:0,velocity_milli}))
+	});
+	const own='song.melody.v1', nature='ground.nature';
+	return {seed:'18446744073709551615',cycle:{sample_rate:48000,beat_samples:60000,beats_per_bar:4,bars:4,length_samples:960000},
+		tuning:{tradition:'western'},form:{bpm_x100:4800},swell:[{at_milli:0},{at_milli:250}],
+		layers:[
+			layer(own,'Melody','pluck.soft',-450,-60,540,Array.from({length:14},(_,i)=>[i*60000,24000,700])),
+			layer(own,'Vocal','formant.solo.a',-600,4,540,[[840000,90000,800]]),
+			layer(own,'Texture','formant.lead.u',-1400,-104,900,[[0,480000,500],[480000,480000,500]]),
+			layer(own,'Texture','strings.low',-1000,0,300,[[0,600000,600]]),
+			layer(own,'Texture','bell.glass',-1600,320,undefined,[[120000,20000,400]]),
+			layer(own,'Pulse','drum.great',-600,0,500,[[0,60000,1000]]),
+			layer(own,'Pulse','modal.wood',-900,300,400,[[180000,12000,500]]),
+			layer(nature,'Noise','noise.wave.rise',-900,0,undefined,[[300000,150000,900]]),
+			layer(nature,'Noise','noise.wave.break',-700,-880,undefined,[[450000,60000,900],[455000,60000,700]]),
+			layer(nature,'Noise','noise.wave.wash',-1200,0,undefined,[[520000,200000,800]]),
+		],...over};
+}
+
+test('a written song plays exactly as written in Quiet',()=>{
+	const text=JSON.stringify(song(),null,1);
+	assert.equal(exhibitionMix(text,'quiet'),text);
+});
+
+test('a faster style keeps the notes of a written song, and its waves in one piece',()=>{
+	const original=song(), text=JSON.stringify(original), end=(e:any)=>e.at+e.dur;
+	for(const [mode,speed] of [['beat',1.18],['festival',1.09]] as const) {
+		const mix=JSON.parse(exhibitionMix(text,mode)), k=mix.cycle.beat_samples/original.cycle.beat_samples;
+		assert.ok(Math.abs(k*speed-1)<.001);
+		assert.equal(mix.cycle.length_samples,16*mix.cycle.beat_samples);
+		assert.equal(mix.layers.length,original.layers.length);
+		for(const [i,l] of mix.layers.entries()) {
+			const before=original.layers[i];
+			for(const key of ['voice_id','role','origin'] as const) assert.deepEqual(l[key],before[key]);
+			assert.equal(l.events.length,before.events.length);
+			for(const [j,e] of l.events.entries()) {
+				const prior=before.events[j], written=prior.velocity_milli;
+				assert.ok(Math.abs(e.at-prior.at*k)<=.5 && Math.abs(end(e)-end(prior)*k)<=.5);
+				if(mode==='beat' && l.role==='Pulse' && written<1000) assert.ok(e.velocity_milli>written && e.velocity_milli<1000);
+				else assert.equal(e.velocity_milli,written);
+			}
+			if(before.origin.rule==='ground.nature') for(const key of ['gain_cdb','pan_milli','send_milli'] as const) assert.equal(l[key],(before as any)[key]);
+		}
+		// The rise still ends where the wave breaks, and the wash follows it.
+		const [rise,surf,wash]=mix.layers.slice(7).map((l:any)=>l.events);
+		assert.equal(end(rise[0]),surf[0].at);
+		assert.ok(surf[0].at<surf[1].at && end(surf[1])<=wash[0].at);
+	}
+});
+
+test('the tune of a written song stays in front, told by role and not by voice',()=>{
+	const original=song(), text=JSON.stringify(original);
+	assert.deepEqual(original.layers.map(songPart),['tune','tune','backing','backing','backing','strike','strike',undefined,undefined,undefined]);
+	for(const mode of ['beat','festival'] as const) {
+		const mix=JSON.parse(exhibitionMix(text,mode)).layers;
+		const lift=(i:number)=>mix[i].gain_cdb-original.layers[i].gain_cdb;
+		for(const tune of [0,1]) for(const backing of [2,3,4]) assert.ok(lift(tune)>lift(backing));
+		assert.ok(mix.every((l:any)=>l.gain_cdb<=0));
+		assert.equal(mix[0].pan_milli,-60);
+		assert.equal(mix[3].pan_milli,0);
+		const other=structuredClone(original);
+		for(const l of other.layers) l.voice_id='keys.tine';
+		assert.deepEqual(JSON.parse(exhibitionMix(JSON.stringify(other),mode)).layers.map((l:any)=>l.gain_cdb),mix.map((l:any)=>l.gain_cdb));
+	}
+	const beat=JSON.parse(exhibitionMix(text,'beat')).layers, festival=JSON.parse(exhibitionMix(text,'festival')).layers;
+	// The heaviest strike gains on the backing without coming nearer the ceiling.
+	assert.ok(beat[5].gain_cdb<=original.layers[5].gain_cdb);
+	assert.ok(beat[5].gain_cdb-beat[2].gain_cdb>800);
+	for(const i of [0,2,4,5]) {
+		const send=original.layers[i].send_milli ?? 1000;
+		assert.ok(beat[i].send_milli<send);
+		assert.ok(festival[i].send_milli>=send);
+	}
+	assert.ok(festival[2].pan_milli<-200);
+	assert.ok(festival[4].pan_milli>400 && festival[4].pan_milli<1000);
+});
+
+test('a song at the ceiling is lowered as a whole, nature with it',()=>{
+	const hot=song();
+	hot.layers[0].gain_cdb=0;
+	const mix=JSON.parse(exhibitionMix(JSON.stringify(hot),'festival')).layers;
+	assert.equal(mix[0].gain_cdb,0);
+	assert.ok(mix[7].gain_cdb<hot.layers[7].gain_cdb);
+	assert.equal(mix[7].gain_cdb-mix[2].gain_cdb,hot.layers[7].gain_cdb-hot.layers[2].gain_cdb);
+});
+
+test('recorded strikes join the wood of a written song and leave its own drums alone',async()=>{
+	const read=async()=>new Float32Array(64).fill(.5);
+	const of=(voice:string)=>JSON.stringify(song({layers:song().layers.filter(l=>l.voice_id===voice)}));
+	assert.equal(await percussion(of('drum.great'),read),undefined);
+	assert.ok(await percussion(of('modal.wood'),read));
 });
 
 test('the opening release overlaps the entry without ducking its first attack twice',()=>{

@@ -135,6 +135,8 @@ function easeEntry(score: Performance) {
 	return true;
 }
 
+const speeds = {beat: 1.18, festival: 1.09};
+
 // Retime from absolute endpoints so bar lines, loop seams, shifts and windows
 // round to the same sample. The synth's pitch and physical decay clocks stay fixed.
 function tempo(score: Performance, factor: number) {
@@ -206,8 +208,55 @@ function balanceVoices(score: Performance, mode: MuseumStyle) {
 	return changed;
 }
 
+// A song is balanced when it is written: its tune, chords, bass and strikes
+// have their levels, and its waves and wind are placed where the music opens.
+// Tell its parts by what the composer says they are, never by the voice that
+// plays them: any voice can carry the tune. Nature has a rule of its own.
+const SONG = 'song.melody.v1';
+type SongPart = 'tune' | 'strike' | 'backing';
+export function songPart(layer: {role: string; origin?: {rule: string}}): SongPart | undefined {
+	if (layer.origin?.rule !== SONG) return undefined;
+	if (layer.role === 'Melody' || layer.role === 'Vocal') return 'tune';
+	return layer.role === 'Pulse' ? 'strike' : 'backing';
+}
+
+// Gain (hundredths of a dB) and reverb send. The synth sets the loudness from
+// the tune and its backing, so what the backing gives up brings the tune and
+// the strikes forward. The heaviest strikes are near the ceiling already: in
+// Beat only the lighter ones between them are struck harder.
+const songFaders: Record<Exclude<MuseumStyle, 'quiet'>, Record<SongPart, [number, number]>> = {
+	beat: {tune: [100, .6], strike: [-30, .4], backing: [-150, .5]},
+	festival: {tune: [100, 1.1], strike: [0, 1.3], backing: [0, 1.4]}
+};
+// Spread the backing without reordering it. The bass, in the centre, stays.
+const spread = (pan: number) => Math.sign(pan) * Math.round(1000 * (Math.abs(pan) / 1000) ** .6);
+
+function mixSong(score: Performance, mode: Exclude<MuseumStyle, 'quiet'>) {
+	for (const layer of score.layers) {
+		const part = songPart(layer);
+		if (!part) continue;
+		const [gain, room] = songFaders[mode][part];
+		layer.gain_cdb += gain;
+		layer.send_milli = Math.min(1000, Math.round((layer.send_milli ?? 1000) * room));
+		if (mode === 'festival' && part === 'backing') layer.pan_milli = spread(layer.pan_milli);
+		if (mode === 'beat' && part === 'strike') {
+			for (const e of layer.events) e.velocity_milli = Math.round(1000 * (e.velocity_milli / 1000) ** .6);
+		}
+	}
+	// The synth takes nothing above 0. Lower everything alike, nature too.
+	const trim = Math.max(0, ...score.layers.map(l => l.gain_cdb));
+	for (const layer of score.layers) layer.gain_cdb = Math.max(-12000, layer.gain_cdb - trim);
+	// Waves and wind follow the tempo: each note keeps its place among the others.
+	tempo(score, speeds[mode]);
+}
+
 export function exhibitionMix(text: string, mode: MuseumStyle): string {
 	const score: Performance = JSON.parse(text);
+	if (score.layers.some(songPart)) {
+		if (mode === 'quiet') return text;
+		mixSong(score, mode);
+		return JSON.stringify(score);
+	}
 	const balanced = balanceVoices(score,mode);
 	if (mode === 'quiet') return easeEntry(score) || balanced ? JSON.stringify(score) : text;
 	const sections = score.layers.map(section);
@@ -241,7 +290,7 @@ export function exhibitionMix(text: string, mode: MuseumStyle): string {
 	}
 	// The release overlap is not part of the sung line. Apply it after ducking.
 	easeEntry(score);
-	tempo(score, mode === 'beat' ? 1.18 : 1.09);
+	tempo(score, speeds[mode]);
 	return JSON.stringify(score);
 }
 

@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- In the Web's **Exhibit**, the turns made to the sound and the spreading waves are corrected. Films saved from the exhibition are the same. Saved works and the music do not change.
-  - A turning shape no longer goes back halfway. It makes exactly one full circle in one direction and stops. A turn takes about 2 to 4 seconds, and is slower in **Quiet**. Large shapes do not turn.
-  - The spreading waves are now thin, evenly spaced rings instead of blurred bands. They keep a clean circle as they spread and fade. On water they are flat ellipses.
-
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.
@@ -1227,6 +1223,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.680 (2026-12-26 / Build 1772)
+
+- In the Web's **Exhibit**, the turns made to the sound and the spreading waves are corrected. Films saved from the exhibition are the same. Saved works and the music do not change.
+  - A turning shape no longer goes back halfway. It makes exactly one full circle in one direction and stops. A turn takes about 2 to 4 seconds, and is slower in **Quiet**. Large shapes do not turn.
+  - The spreading waves are now thin, evenly spaced rings instead of blurred bands. They keep a clean circle as they spread and fade. On water they are flat ellipses.
 
 ## v2.15.679 (2026-12-26 / Build 1771)
 

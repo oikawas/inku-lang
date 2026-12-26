@@ -46,7 +46,14 @@ pub struct GeometryMark {
     pub width: f64,
     pub filled: bool,
     pub opacity: f64,
+    /// The lengths of a broken line's dashes and gaps in turn, in canvas
+    /// units, for a reader that breaks the shape itself. Empty where the paint
+    /// carries the gaps (a hand tool's `appearance`).
     pub dash: Vec<f64>,
+    /// Where the painted dashes of an open hand-drawn stroke lie on `shape`, as
+    /// shares of its length (0 to 1). A stroke too short to break has none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dash_spans: Vec<[f64; 2]>,
     pub weight: Weight,
     pub clips: Vec<Vec<[f64; 2]>>,
     pub pair_fill: Option<GeometryPairFill>,
@@ -1434,6 +1441,7 @@ fn export_scene(
             let is_object = objects
                 .templates
                 .contains_key(&performed.original_instruction_index);
+            let mut dash_spans = Vec::new();
             let appearance = if with_appearance && is_object {
                 boxed_obstacles.get_or_insert_with(|| obstacles.clone());
                 let shown = displayed(context, oil_fill_pass_limit);
@@ -1472,22 +1480,29 @@ fn export_scene(
                 Some(painted.unwrap_or_else(|_| GeometryAppearance::without_drawing(object_box)))
             } else if with_appearance {
                 let mut appearance = paint_bytes.paint(canvas, reach, |canvas| {
-                    mark_appearance(
-                        instruction,
-                        geometry,
-                        MarkContext {
-                            canvas,
-                            ..displayed(context, oil_fill_pass_limit)
-                        },
-                        transform,
-                        &clips,
-                        Some(&shape),
-                        MarkPaint::Instruction {
-                            line_centerline: performed.line_centerline.as_deref(),
-                            obstacles: &obstacles,
-                            spread: !pair_spread_marks.contains(&performed_index),
-                        },
-                    )
+                    let (appearance, spans) = crate::broken_line::spans::recorded(|| {
+                        mark_appearance(
+                            instruction,
+                            geometry,
+                            MarkContext {
+                                canvas,
+                                ..displayed(context, oil_fill_pass_limit)
+                            },
+                            transform,
+                            &clips,
+                            Some(&shape),
+                            MarkPaint::Instruction {
+                                line_centerline: performed.line_centerline.as_deref(),
+                                obstacles: &obstacles,
+                                spread: !pair_spread_marks.contains(&performed_index),
+                            },
+                        )
+                    });
+                    // The paint past the paper has its dashes at the same places.
+                    if dash_spans.is_empty() {
+                        dash_spans = spans;
+                    }
+                    appearance
                 })?;
                 if let MarkGeometry::FreeLine { from, to } = geometry
                     && let Some(boxed) = &boxed_obstacles
@@ -1548,6 +1563,15 @@ fn export_scene(
                 },
                 dash: if instruction.style == LineStyle::Solid {
                     vec![]
+                } else if crate::broken_line::cuts(instruction) {
+                    if appearance.is_some() {
+                        vec![]
+                    } else {
+                        crate::broken_line::lengths(instruction.style, style.width / unit * 1000.0)
+                            .into_iter()
+                            .map(|length| length / 1000.0)
+                            .collect()
+                    }
                 } else {
                     style_dash(instruction.style, instruction.weight, 0.001)
                         .unwrap_or_default()
@@ -1555,6 +1579,7 @@ fn export_scene(
                         .filter_map(|s| s.parse::<f64>().ok())
                         .collect()
                 },
+                dash_spans,
                 weight: instruction.weight,
                 clips,
                 pair_fill: None,

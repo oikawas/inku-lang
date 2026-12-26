@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `113` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `114` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `13` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `89` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `42` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,14 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 114 — A broken line of a hand tool is its own stroke cut across
+
+Up to engine 113 a dotted, dashed or dash-dot line of a hand tool was a solid hand-drawn band with a thin geometric dashed line beside it. The band was never cut, so the picture showed a solid line. Engine 114 drops the thin line and cuts the stroke, performed as the solid one is, along the length of its performed centreline. This holds for lines, free lines, arcs and the contours of closed shapes, and not only the band but its secondary lines, ridges, pooled rim and grain leave the gaps. The lengths of dots and gaps follow the width of the stroke; the formulas are in [SPEC.md](../../SPEC.md), after the numeric characteristics. No mask or clip is added: the shapes are cut and joined into one path, so the gaps lie at the same places in every SVG profile. The form handed to 3D carries the painted stretches as shares of the length (`dashSpans`).
+
+What stays: the place, sway, width and random draws of every line, solid pictures, the dash patterns of the technical pen and the rotring, the digital lattice with its thin line, points, fills and surfaces. A line too short for a gap is drawn uncut.
+
+205 saved works and 447 recorded drawings were performed with engines 113 and 114. 19 change (11 saved, 8 recorded), and every one of them holds a dotted or dashed line of a hand tool. Apart from one that does not draw, the display SVG of the other 632 is byte-identical. The music does not change, and the Onpu version stays 13.
 
 ## engine 113 — The parts of one thing sway as one body, and long shapes in a line do not sway
 

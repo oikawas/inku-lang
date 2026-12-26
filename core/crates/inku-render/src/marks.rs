@@ -1678,8 +1678,9 @@ pub(crate) fn free_line_obstacle(
 }
 
 /// Draw a free line along [`free_line_centerline`]: a hand tool's open stroke,
-/// tapered at both ends and anchored at the corners, or the rotring's path. A
-/// broken style lays the thin broken line along it, as on a hand-drawn Line.
+/// tapered at both ends and anchored at the corners, or the rotring's path. The
+/// computer's broken style lays a thin broken line along it, as on its Line; a
+/// hand tool's stroke is cut (`broken_line`).
 fn render_free_line(
     instruction: &Instruction,
     from: Point,
@@ -1700,7 +1701,7 @@ fn render_free_line(
         );
     }
     let stroke = hand_contour(instruction, &points, &corners, style, context, false);
-    if instruction.style == LineStyle::Solid {
+    if instruction.style == LineStyle::Solid || crate::broken_line::cuts(instruction) {
         return stroke;
     }
     let mut line_style = style.clone();

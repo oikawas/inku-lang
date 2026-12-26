@@ -22,7 +22,10 @@ if (!wasmPath) {
   console.error("usage: node run.mjs <inku_onpu_wasm.wasm>");
   process.exit(2);
 }
-const fixtures = join(dirname(fileURLToPath(import.meta.url)), "../../../inku-onpu/tests/fixtures/onpu");
+const onpu = join(dirname(fileURLToPath(import.meta.url)), "../../../inku-onpu");
+const fixtures = join(onpu, "tests/fixtures/onpu");
+const engine = readFileSync(join(onpu, "src/types.rs"), "utf8").match(/pub const ONPU_ENGINE_VERSION: u32 = (\d+);/)?.[1];
+if (!engine) throw new Error("cannot read ONPU_ENGINE_VERSION from inku-onpu");
 const { instance } = await WebAssembly.instantiate(readFileSync(wasmPath), {});
 const abi = instance.exports;
 const memory = () => new Uint8Array(abi.memory.buffer);
@@ -37,7 +40,8 @@ function lastError() {
 }
 
 function synth(name, json = readFileSync(join(fixtures, `${name}.json`))) {
-  if (JSON.parse(json).engine_version !== 12) throw new Error("unexpected fixture edition");
+  const edition = JSON.parse(json).engine_version;
+  if (edition !== Number(engine)) throw new Error(`${name}: the Onpu is of engine ${edition}, the core of ${engine}`);
   const pointer = abi.onpu_alloc(json.length);
   memory().set(json, pointer);
   const handle = abi.onpu_synth_new(pointer, json.length);

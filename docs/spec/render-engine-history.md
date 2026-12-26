@@ -171,8 +171,8 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `112` | **the same Score and seed perform differently, or the performable vocabulary grows** |
-| `onpu_engine_version` | Onpu generation and synthesis | `12` | the same input produces a different Onpu or sound |
+| `render_engine_version` | the drawing engine | `113` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `onpu_engine_version` | Onpu generation and synthesis | `13` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `88` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `41` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
 | Score `version` | the JSON Score schema | `0.27.0` | the schema's structure changes |
@@ -455,6 +455,14 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 113 — The parts of one thing sway as one body, and long shapes in a line do not sway
+
+On a horizontal or vertical line each row had its own sway in size and tilt, so keys and rungs came out at uneven lengths, and parts laid at the same place (a body and its belly, a frame and its picture) parted or tilted against each other. Engine 113 changes two things. (1) A shape at least four times as long as it is wide does not sway in a line. (2) Where two or more rows of one expansion take the same places along the line, the parts that hold each other's center sway by one scale and one tilt about their common center. The same shape in other colors sways apart when it lies exactly on itself, and together when it lies under its row a little off. A member whose center moves carries the anchor a mirror reads. The full rule is in [SPEC.md](../../SPEC.md), "Performance inside a typed placement".
+
+The same version fixes words (object definitions) that perform more marks than they state: they wrote one id twice, so a reference could point at another mark's definition. From the second time on, the id and its references take `-w<number>`. An id written once does not change.
+
+205 saved works and 447 recorded drawings were performed with engines 112 and 113. No work changes through the id fix; 71 change through the sway (25 saved, 46 recorded), and the display SVG of the other 581 is byte-identical. Scattered and bundled members, diagonal and polyline rows, grids, and stout shapes in a row of their own do not change, nor do the rows of Scores before 0.10, which carry no recipe.
 
 ## engine 112 — Technical pen
 

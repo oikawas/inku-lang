@@ -672,6 +672,8 @@ pub(crate) fn paint_object_body(
     clip_policy: Option<CompatFillClipPolicy>,
     material_definitions: &mut Vec<Element>,
     surface_definitions: &mut Vec<Element>,
+    // The ids every object body of this drawing has written so far.
+    used_ids: &mut BTreeSet<String>,
     allowance: &mut OutputAllowance,
     body_diagnostics: &mut Vec<inku_score::ScoreExecutionDiagnostic>,
     finalized_templates: &mut std::collections::BTreeMap<
@@ -871,7 +873,7 @@ pub(crate) fn paint_object_body(
             };
             let follower_geometry = MarkGeometry::of(follower)?;
             check_mark_extent(follower_geometry, follower, follower_context)?;
-            if let Some(fill) =
+            if let Some(mut fill) =
                 render_closed_arc_pair_fill(instruction, context, follower, follower_context)?
             {
                 if follower.ink_spread.is_some() {
@@ -884,6 +886,13 @@ pub(crate) fn paint_object_body(
                     follower_geometry,
                     follower_context,
                 ));
+                name_apart(
+                    &mut fill,
+                    &mut material_definitions[before..],
+                    &mut [],
+                    surface_definitions,
+                    used_ids,
+                );
                 allowance.spend(std::iter::once(&fill).chain(&material_definitions[before..]))?;
                 instruction_group.push(fill);
             }
@@ -936,16 +945,17 @@ pub(crate) fn paint_object_body(
             {
                 obstacles.push(obstacle);
             }
+            let mut own_surface = Vec::new();
             let mark = if let Some(surface) = render_surface(instruction, geometry, context) {
                 let mut combined = Element::new("g");
                 combined.push(mark);
                 combined.push(surface.group);
-                crate::surfaces::extend_definitions(surface_definitions, surface.definitions);
+                crate::surfaces::extend_definitions(&mut own_surface, surface.definitions);
                 combined
             } else {
                 mark
             };
-            let mark = if closed_arc_pair_spread_marks.contains(&performed_index) {
+            let mut mark = if closed_arc_pair_spread_marks.contains(&performed_index) {
                 mark
             } else {
                 crate::ink_spread::wrap(
@@ -955,9 +965,18 @@ pub(crate) fn paint_object_body(
                     &[
                         material_definitions.as_slice(),
                         surface_definitions.as_slice(),
+                        own_surface.as_slice(),
                     ],
                 )
             };
+            name_apart(
+                &mut mark,
+                &mut material_definitions[definitions_start.0..],
+                &mut own_surface,
+                surface_definitions,
+                used_ids,
+            );
+            crate::surfaces::extend_definitions(surface_definitions, own_surface);
             allowance.spend(
                 std::iter::once(&mark)
                     .chain(&material_definitions[definitions_start.0..])
@@ -1012,6 +1031,53 @@ pub(crate) fn paint_object_body(
         }
     }
     Ok(group)
+}
+
+/// Two copies of a word can reach one mark number, so the second mark that
+/// would define an id again takes a suffix, on the id and on its references.
+/// A definition two marks share by design is equal in both and keeps its id.
+fn name_apart(
+    mark: &mut Element,
+    material: &mut [Element],
+    own_surface: &mut [Element],
+    surface_definitions: &[Element],
+    used_ids: &mut BTreeSet<String>,
+) {
+    let mut ids = BTreeSet::new();
+    mark.collect_ids(&mut ids);
+    for definition in material.iter().chain(own_surface.iter()) {
+        definition.collect_ids(&mut ids);
+    }
+    let clash = ids
+        .iter()
+        .filter(|id| used_ids.contains(id.as_str()))
+        .filter(|id| {
+            own_surface
+                .iter()
+                .find(|definition| definition.attribute("id") == Some(id.as_str()))
+                .is_none_or(|definition| !surface_definitions.contains(definition))
+        })
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    if !clash.is_empty() {
+        let mut number = 1;
+        while clash
+            .iter()
+            .any(|id| used_ids.contains(&format!("{id}-w{number}")))
+        {
+            number += 1;
+        }
+        let suffix = format!("-w{number}");
+        mark.rename_ids(&clash, &suffix);
+        for definition in material.iter_mut().chain(own_surface.iter_mut()) {
+            definition.rename_ids(&clash, &suffix);
+        }
+        for id in &clash {
+            ids.remove(id);
+            ids.insert(format!("{id}{suffix}"));
+        }
+    }
+    used_ids.extend(ids);
 }
 
 /// The weights whose texture filter a document defines once, when it draws with them.
@@ -1855,6 +1921,7 @@ fn render_attempt(
         .iter()
         .map(|template| (template.instruction_index, template))
         .collect::<std::collections::BTreeMap<_, _>>();
+    let mut object_ids = BTreeSet::new();
     let child_stride = request
         .score
         .object_templates
@@ -2101,6 +2168,7 @@ fn render_attempt(
                     resources.map(|(_, _, clip)| clip),
                     &mut material_definitions,
                     &mut surface_definitions,
+                    &mut object_ids,
                     &mut allowance,
                     &mut body_diagnostics,
                     &mut digests.templates,
@@ -3089,6 +3157,7 @@ mod tests {
             None,
             &mut definitions,
             &mut surfaces,
+            &mut Default::default(),
             &mut allowance,
             &mut Vec::new(),
             &mut Default::default(),
@@ -3227,6 +3296,7 @@ mod tests {
                 None,
                 &mut Vec::new(),
                 &mut Vec::new(),
+                &mut Default::default(),
                 &mut OutputAllowance::default(),
                 &mut Vec::new(),
                 &mut Default::default(),

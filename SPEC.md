@@ -158,7 +158,7 @@ The core vocabulary consists of thirteen Saijiki categories plus relations. The 
 | relations | あいだ | mirrored |
 | colors | いろ | white, black, blue, red, green, gray, yellow, orange, purple |
 
-Saijiki v5 has 83 words (DDL 41, DDL engine 88, Render 112). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
+Saijiki v5 has 83 words (DDL 41, DDL engine 88, Render 113). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
 
 Only a crescent arc accepts a width alone (for example, “crescent arc width 0.36”). Its height equals the width divided by the reference aspect ratio.
 
@@ -3547,6 +3547,14 @@ expanded marks never consulted a declared coordinate**.
 #### Performance inside a typed placement (render engine 67)
 
 A Score 0.10 `arrangement.resolved` recipe, anchor, and domain fix where a group lives and how far it extends. Inside that extent the renderer performs the same arrangement's `density`, `cluster_count`, `rhythm_spacing`, `jitter`, and `fade`. Scatter members gather toward `cluster_count` clusters (a density-dependent number when omitted) by an amount set by density; rows other than polylines follow `rhythm_spacing`; each recipe except a polyline offsets positions by `jitter`; and `fade` attenuates intensity across the group. Several marks placed or drawn at one spot through the `place` recipe form a bounded bundle around it instead of an exact overlay. Performed members also receive the tool's existing member hand for size and rotation. Tiled grids are not disturbed by these fields.
+
+On a horizontal or vertical line that hand works on whole things (render engine 113).
+
+- **A shape at least four times as long as it is wide (a square, triangle, ellipse, or any other shape with a width and a height) sways in neither size nor tilt.** Keys, rungs and pillars keep their length and stand straight. Long shapes that are scattered, bundled, or placed on a diagonal or a polyline sway as before.
+- **Two or more rows of one expansion that take the same places along the line are the parts of one thing at each place.** Two centers are at one place when they differ by at most a quarter of the wider member's extent along the line; a row with fewer members may take only some of the places. At a place, only the parts that hold each other's center sway together, by one scale and one tilt, about the center of the box around them all. Parts that stand apart across the line sway about their own centers. The largest part decides whether the thing tilts. One long shape, or one tool without a member hand, holds the whole set still.
+- **Rows of the same shape in other colors that lie exactly on each other (the bands of a rainbow) sway apart,** because only the sway shows the lower color. The same shape in another color laid under a row within 1.65% of the canvas (layered *kasane* colors) sways with its row however narrow the shape is. Rows a quarter of the spacing or more apart take turns and sway apart.
+
+A member whose center moves with its thing carries the anchor a mirror reads by the same step. The 3D export and the export that paints nothing read the same performed positions.
 
 Every choice is bound to `render_seed` and the original owner and reads only Score fields; nothing branches on words, subjects, or source text. `density: none`, `jitter: 0`, `rhythm_spacing: none`, and `fade: none` leave recipe centers unchanged. The compiler writes these explicit defaults when no performance vocabulary is present, so stored Score meaning is unchanged and only its replayed appearance follows this engine.
 

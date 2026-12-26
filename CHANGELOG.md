@@ -13,6 +13,13 @@ This file records changes chronologically. If a historical note conflicts with t
   - The law of symmetry no longer moves two shapes that are already symmetric, or that both stand on the axis.
   - The color law "contrast of extension" no longer resizes shapes. It chooses colors that fit their sizes: lighter colors on smaller shapes, darker ones on larger.
 
+- The hand's sway on things placed in a horizontal or vertical line is corrected (render engine 113, Onpu engine 13). Painting the same work again may give a different picture. Saved pictures stay as they are.
+  - Shapes at least four times as long as they are wide, such as keys, rungs and pillars, keep their length and stand straight.
+  - Parts laid at the same place, such as a body and its belly or a frame and its picture, sway as one thing instead of parting or tilting against each other. A shape laid under a row a little off in another color (layered *kasane* colors) sways with it too.
+  - Of 652 saved works and recorded drawings, 71 change their picture, and 68 of those also change their Onpu.
+
+- Works that repeat an object definition could write one id twice, so a part could take another part's texture or fill. Every export now writes each id once.
+
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.

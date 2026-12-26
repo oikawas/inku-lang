@@ -79,11 +79,7 @@ fn score_chunks(
     inku_ddl::score_instruction_chunks(&result).filter(|names| names.len() == expected)
 }
 
-fn convert(input: &str) -> Result<Value, String> {
-    if input.len() > 16 * 1024 * 1024 {
-        return Err("input_budget_exceeded".into());
-    }
-    let value: Value = serde_json::from_str(input).map_err(|_| "invalid_json")?;
+fn saved_request(value: &Value) -> Result<RenderRequest, String> {
     let raw = value.get("score").ok_or("missing_score")?;
     let score =
         inku_score::read_saved_score_json(&serde_json::to_vec(raw).map_err(|_| "invalid_json")?)
@@ -116,7 +112,7 @@ fn convert(input: &str) -> Result<Value, String> {
                 .collect()
         })
         .unwrap_or_default();
-    let request = RenderRequest {
+    Ok(RenderRequest {
         score,
         options: RenderOptions {
             resolved_color_map: color_map,
@@ -135,7 +131,15 @@ fn convert(input: &str) -> Result<Value, String> {
                 .unwrap_or(false),
             error_policy: ScoreErrorPolicy::Stop,
         },
-    };
+    })
+}
+
+fn convert(input: &str) -> Result<Value, String> {
+    if input.len() > 16 * 1024 * 1024 {
+        return Err("input_budget_exceeded".into());
+    }
+    let value: Value = serde_json::from_str(input).map_err(|_| "invalid_json")?;
+    let request = saved_request(&value)?;
     let maximum = ResourceDemand {
         logical_objects: 4096,
         primitive_marks: 4096,
@@ -232,6 +236,44 @@ mod tests {
         assert!(!result["scene"]["marks"].as_array().unwrap().is_empty());
     }
 
+    // Failure: a number as wide as the host's pointer seeds a shape, and a mark is
+    // drawn one way here and in WASM another. The SVG is what this 64-bit host
+    // draws; the Web compares the registered WASM's marks with it. After a change
+    // of the picture, run this with UPDATE_FIXTURE=1.
+    #[test]
+    fn the_flat_picture_beside_the_object_fixture_is_current() {
+        let input = include_str!("../../fixtures/object-marks.json");
+        let mut request = saved_request(&serde_json::from_str(input).unwrap()).unwrap();
+        request.options.svg_profile = SvgProfile::Display;
+        let policy = request.score.resource_policy.clone().unwrap();
+        let clip = inku_render::render::CompatFillClipPolicy {
+            tolerance_pixels: 0.1,
+            limits: inku_render::compat_clip::ClipLimits {
+                max_nodes: 1000,
+                max_path_elements: 10_000,
+                max_flattened_points: 10_000,
+                max_work: 100_000,
+                max_output_vertices: 10_000,
+            },
+        };
+        let flat = inku_render::render::render_with_resources(
+            request,
+            &policy.hard_policy,
+            policy.operational_budget,
+            clip,
+        )
+        .unwrap()
+        .svg;
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/object-marks.svg");
+        if std::env::var_os("UPDATE_FIXTURE").is_some() {
+            std::fs::write(path, &flat).unwrap();
+        }
+        assert!(
+            flat == std::fs::read_to_string(path).unwrap(),
+            "object-marks.svg is out of date"
+        );
+    }
+
     // Failure: a viewer built from an older core rejects the newest saved works
     // as invalid_score_or_version (I-734: 0.24 against a 0.23 build).
     #[test]
@@ -267,21 +309,35 @@ mod tests {
     fn recovered_score_keeps_drawable_content_and_reports_each_recovery() {
         let result = convert(RECOVERED).unwrap();
         let marks = result["scene"]["marks"].as_array().unwrap();
-        assert_eq!(marks.iter().map(|m| m["sourceIndex"].as_u64().unwrap()).collect::<Vec<_>>(), vec![0, 0, 1]);
-        assert_eq!(result["scene"]["recoveries"], json!([{
-            "kind": "execution", "instruction_index": 1, "dependency_instruction_index": 0,
-            "reason": "unsupported_joint_geometry", "disposition": "relation_omitted"
-        }]));
+        assert_eq!(
+            marks
+                .iter()
+                .map(|m| m["sourceIndex"].as_u64().unwrap())
+                .collect::<Vec<_>>(),
+            vec![0, 0, 1]
+        );
+        assert_eq!(
+            result["scene"]["recoveries"],
+            json!([{
+                "kind": "execution", "instruction_index": 1, "dependency_instruction_index": 0,
+                "reason": "unsupported_joint_geometry", "disposition": "relation_omitted"
+            }])
+        );
 
         let mut value: Value = serde_json::from_str(RECOVERED).unwrap();
-        value["score"]["resource_policy"]["operational_budget"]["maximum"]["primitive_marks"] = json!(1);
+        value["score"]["resource_policy"]["operational_budget"]["maximum"]["primitive_marks"] =
+            json!(1);
         let limited = convert(&value.to_string()).unwrap();
         let marks = limited["scene"]["marks"].as_array().unwrap();
         assert_eq!(marks.len(), 1);
         assert_eq!(marks[0]["sourceIndex"], json!(1));
         let recoveries = limited["scene"]["recoveries"].as_array().unwrap();
         assert!(recoveries.iter().any(|d| d["kind"] == "resource_omitted"));
-        assert!(recoveries.iter().any(|d| d["kind"] == "relation_omitted" && d["instruction_index"] == 1));
+        assert!(
+            recoveries
+                .iter()
+                .any(|d| d["kind"] == "relation_omitted" && d["instruction_index"] == 1)
+        );
     }
 
     // Failure: saved ratio/seed are replaced by current defaults or rounded in JS.
@@ -367,9 +423,21 @@ mod tests {
         let marks = wide["scene"]["marks"].as_array_mut().unwrap();
         let beyond = marks
             .iter_mut()
-            .map(|mark| mark["appearance"].as_object_mut().unwrap().remove("beyondSvg"))
+            .map(|mark| {
+                mark["appearance"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("beyondSvg")
+            })
             .collect::<Vec<_>>();
-        assert!(beyond[0].as_ref().unwrap().as_str().unwrap().starts_with("<svg"));
+        assert!(
+            beyond[0]
+                .as_ref()
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .starts_with("<svg")
+        );
         assert!(beyond.iter().any(Option::is_none));
         assert_eq!(wide["scene"], plain["scene"]);
         for bad in [json!(0), json!(-1), json!(5), json!("0.75"), json!(true)] {

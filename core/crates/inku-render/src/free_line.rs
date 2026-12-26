@@ -28,7 +28,7 @@ use crate::types::{Point, Seed, Weight};
 #[must_use]
 pub(crate) fn free_line_seed(
     performance_seed: Seed,
-    instruction_index: usize,
+    instruction_index: u64,
     mark_index: usize,
 ) -> Seed {
     let digest = Sha256::digest(

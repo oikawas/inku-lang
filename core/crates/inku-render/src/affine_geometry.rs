@@ -280,7 +280,7 @@ pub(crate) fn bounds(
                     seed_override
                         .unwrap_or_else(|| crate::determinism::instruction_seed(instruction, seed)),
                 ),
-                instruction_index: index,
+                instruction_index: index as u64,
                 mark_index: 0,
                 variation: instruction.variation.as_ref(),
                 weight: instruction.weight,

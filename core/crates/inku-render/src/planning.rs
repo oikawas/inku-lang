@@ -472,7 +472,7 @@ fn performed_instruction_bounds_with_options(
                     seed_override
                         .unwrap_or_else(|| instruction_seed(instruction, performance_seed)),
                 ),
-                instruction_index,
+                instruction_index: instruction_index as u64,
                 mark_index: 0,
                 variation: instruction.variation.as_ref(),
                 weight: instruction.weight,
@@ -856,7 +856,7 @@ pub fn resolve_relation_on_canvas(
                     center,
                     size,
                     performance_seed: Some(instruction_seed(prior, Some(seed))),
-                    instruction_index: index.saturating_sub(1),
+                    instruction_index: index.saturating_sub(1) as u64,
                     mark_index: 0,
                     variation: prior.variation.as_ref(),
                     weight: prior.weight,

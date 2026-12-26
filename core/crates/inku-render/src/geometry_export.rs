@@ -74,9 +74,32 @@ pub struct GeometryAppearance {
     /// drawing may leave its box.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub object_box: Option<[f64; 4]>,
+    /// Only for a free line that an object's drawing before it sends another way
+    /// than the box of that object would: `bounds` as they would be going around
+    /// the box. A reader of where the marks stand keeps to it, as to `object_box`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boxed_bounds: Option<[f64; 4]>,
 }
 
-/// Paint limits: one mark's SVG and all the marks' together.
+impl GeometryAppearance {
+    /// An object whose drawing is not shown: nothing is painted, and its box
+    /// still tells a reader where it stands.
+    fn without_drawing(object_box: [f64; 4]) -> Self {
+        let [x, y, width, height] = object_box;
+        let blank = crate::svg::Document::new(CanvasSize::new(width, height));
+        Self {
+            svg: blank.serialize(),
+            beyond_svg: None,
+            bounds: object_box,
+            center: [x + width / 2.0, y + height / 2.0],
+            object_box: Some(object_box),
+            boxed_bounds: None,
+        }
+    }
+}
+
+/// Paint limits: one mark's SVG, and all the marks' together. An object's
+/// drawing is many marks, so it has only the second, after the other marks.
 const MARK_SVG_BYTES: usize = 2 * 1024 * 1024;
 const TOTAL_SVG_BYTES: usize = 16 * 1024 * 1024;
 
@@ -289,7 +312,10 @@ fn mark_appearance(
         }
     };
     let touch = if touched { Touch::Whole } else { Touch::None };
-    let svg = finish_appearance(document, mark, touch, bounds, clips, context)?;
+    let svg = finish_appearance(document, mark, touch, bounds, clips, context);
+    if svg.len() > MARK_SVG_BYTES {
+        return Err("appearance_budget_exceeded".into());
+    }
     let center = match geometry {
         MarkGeometry::Circle { center, .. } | MarkGeometry::Ellipse { center, .. } => {
             let center = point_to_pixels(center, context.canvas);
@@ -303,6 +329,7 @@ fn mark_appearance(
         bounds: bounds.map(|v| v / unit),
         center: [center.x, center.y],
         object_box: None,
+        boxed_bounds: None,
     })
 }
 
@@ -325,7 +352,7 @@ fn finish_appearance(
     bounds: [f64; 4],
     clips: &[Vec<[f64; 2]>],
     context: MarkContext<'_>,
-) -> Result<String, String> {
+) -> String {
     use crate::svg::{Element, format_number};
     let unit = context.canvas.unit();
     if !matches!(touch, Touch::None)
@@ -408,11 +435,7 @@ fn finish_appearance(
             )
             .with_children(vec![mark.into()]),
     );
-    let svg = document.serialize();
-    if svg.len() > MARK_SVG_BYTES {
-        return Err("appearance_budget_exceeded".into());
-    }
-    Ok(svg)
+    document.serialize()
 }
 
 /// The object templates of a Score, and what their drawings share.
@@ -433,18 +456,16 @@ impl ObjectPainter<'_> {
     fn paint(
         &mut self,
         parent: &Instruction,
-        geometry: MarkGeometry,
         context: MarkContext<'_>,
-        transform: AffineTransform,
         clips: &[Vec<[f64; 2]>],
         original_index: usize,
+        object_box: [f64; 4],
         obstacles: &mut Vec<Obstacle>,
         recovered: &mut bool,
     ) -> Result<GeometryAppearance, String> {
         use crate::render::{OutputAllowance, TEXTURE_FILTER_WEIGHTS, paint_object_body};
         let template = self.templates[&original_index];
         let unit = context.canvas.unit();
-        let (_, object_box) = mark_bounds(parent, geometry, context, transform, None)?;
         let drawn = &template.body.instructions;
         let has_pen = drawn.iter().any(|i| i.weight == Weight::TechnicalPen);
         let has_other = drawn.iter().any(|i| i.weight != Weight::TechnicalPen);
@@ -488,7 +509,7 @@ impl ObjectPainter<'_> {
             },
             context.work_assignment,
             context.support,
-            context.instruction_index,
+            context.instruction_index as usize,
             context.mark_index,
             self.child_stride,
             None,
@@ -507,17 +528,13 @@ impl ObjectPainter<'_> {
                 );
             },
         )
-        .map_err(|error| match error {
-            crate::render::RenderError::OutputTooLarge { .. } => {
-                "appearance_budget_exceeded".into()
-            }
-            error => format!("object_drawing: {error}"),
-        })?;
+        .map_err(|error| error.to_string())?;
         *recovered |= !diagnostics.is_empty();
         // A drawing whose every mark was left out has only its box.
-        let bounds = extent.map_or(object_box, |[left, top, right, bottom]| {
-            [left, top, right - left, bottom - top]
-        });
+        let bounds = extent.map_or(
+            object_box.map(|v| v * unit),
+            |[left, top, right, bottom]| [left, top, right - left, bottom - top],
+        );
         if bounds.iter().any(|v| !v.is_finite()) || bounds[2] <= 0.0 || bounds[3] <= 0.0 {
             return Err("invalid_mark_appearance_bounds".into());
         }
@@ -525,7 +542,7 @@ impl ObjectPainter<'_> {
         for definition in definitions.into_iter().chain(surfaces) {
             document.push_definition(definition);
         }
-        let svg = finish_appearance(document, paint, touch, bounds, clips, context)?;
+        let svg = finish_appearance(document, paint, touch, bounds, clips, context);
         Ok(GeometryAppearance {
             svg,
             beyond_svg: None,
@@ -534,7 +551,8 @@ impl ObjectPainter<'_> {
                 (bounds[0] + bounds[2] / 2.0) / unit,
                 (bounds[1] + bounds[3] / 2.0) / unit,
             ],
-            object_box: Some(object_box.map(|v| v / unit)),
+            object_box: Some(object_box),
+            boxed_bounds: None,
         })
     }
 }
@@ -859,6 +877,8 @@ enum Painting {
 #[derive(Default)]
 struct PaintBytes {
     paper: usize,
+    /// The objects' drawings, which give way to the other marks.
+    objects: usize,
     beyond: usize,
     omitted: bool,
 }
@@ -873,9 +893,17 @@ impl PaintBytes {
         mut mark: impl FnMut(CanvasSize) -> Result<GeometryAppearance, String>,
     ) -> Result<GeometryAppearance, String> {
         let mut appearance = mark(canvas)?;
-        self.paper = self.paper.saturating_add(appearance.svg.len());
-        if self.paper > TOTAL_SVG_BYTES {
-            return Err("appearance_budget_exceeded".into());
+        let bytes = appearance.svg.len();
+        if appearance.object_box.is_some() {
+            if self.drawn().saturating_add(bytes) > TOTAL_SVG_BYTES {
+                return Err("appearance_budget_exceeded".into());
+            }
+            self.objects += bytes;
+        } else {
+            self.paper = self.paper.saturating_add(bytes);
+            if self.paper > TOTAL_SVG_BYTES {
+                return Err("appearance_budget_exceeded".into());
+            }
         }
         let Some(reach) = reach else {
             return Ok(appearance);
@@ -884,7 +912,9 @@ impl PaintBytes {
         let [left, top, right, bottom] = canvas.paper();
         let on_paper = x < right && y < bottom && x + width > left && y + height > top;
         let inside = x >= left && y >= top && x + width <= right && y + height <= bottom;
-        if on_paper && !inside && self.fits() {
+        if on_paper && !inside && !self.fits() {
+            self.omitted = true;
+        } else if on_paper && !inside {
             match mark(wider_paper(canvas, reach)) {
                 Ok(wide) => {
                     self.beyond = self.beyond.saturating_add(wide.svg.len());
@@ -896,23 +926,43 @@ impl PaintBytes {
         Ok(appearance)
     }
 
+    fn drawn(&self) -> usize {
+        self.paper.saturating_add(self.objects)
+    }
+
     fn fits(&self) -> bool {
-        self.paper.saturating_add(self.beyond) <= TOTAL_SVG_BYTES
+        self.drawn().saturating_add(self.beyond) <= TOTAL_SVG_BYTES
     }
 
     /// Past the total limit every mark goes without the paint past the paper,
     /// so that no part of the picture stops at the edge while the rest goes on.
-    fn keep_within_limit(&mut self, marks: &mut [GeometryMark]) {
+    /// Then the last objects go without their drawings until the rest fits. Gives
+    /// the instructions of those.
+    fn keep_within_limit(&mut self, marks: &mut [GeometryMark]) -> Vec<usize> {
+        let mut undrawn = Vec::new();
         if self.fits() {
-            return;
+            return undrawn;
         }
-        self.omitted = true;
-        for mark in marks {
+        self.omitted |= self.beyond > 0;
+        for mark in marks.iter_mut() {
             let pair = mark.pair_fill.as_mut().and_then(|f| f.appearance.as_mut());
             for appearance in mark.appearance.iter_mut().chain(pair) {
                 appearance.beyond_svg = None;
             }
         }
+        for mark in marks.iter_mut().rev() {
+            if self.drawn() <= TOTAL_SVG_BYTES {
+                break;
+            }
+            if let Some(appearance) = &mut mark.appearance
+                && let Some(object_box) = appearance.object_box
+            {
+                self.objects = self.objects.saturating_sub(appearance.svg.len());
+                *appearance = GeometryAppearance::without_drawing(object_box);
+                undrawn.push(mark.source_index);
+            }
+        }
+        undrawn
     }
 }
 
@@ -1034,6 +1084,8 @@ fn export_scene(
         .collect::<Vec<_>>();
     ordered.sort_by_key(|(_, (i, _))| i.mode_ == InstructionMode::Carve);
     let mut obstacles = Vec::new();
+    // The same with each object's box in place of its drawing, from the first one on.
+    let mut boxed_obstacles: Option<Vec<Obstacle>> = None;
     let mut point_count = 0;
     let mut paint_bytes = PaintBytes::default();
     let mut arc_appearances = std::collections::BTreeMap::new();
@@ -1132,7 +1184,7 @@ fn export_scene(
         instruction_seed_override: Some(performed.seed_override.unwrap_or_else(|| {
             crate::determinism::instruction_seed(instruction, request.options.render_seed)
         })),
-        instruction_index: performed.instruction_index,
+        instruction_index: performed.instruction_index as u64,
         mark_index,
         wild: request.options.wild,
         use_filters: false,
@@ -1299,7 +1351,7 @@ fn export_scene(
                         center: point_to_pixels(center, canvas),
                         size: size_to_pixels(size, canvas),
                         performance_seed: Some(context.seed_for(instruction)),
-                        instruction_index: performed.instruction_index,
+                        instruction_index: performed.instruction_index as u64,
                         mark_index: instance_index,
                         variation: instruction.variation.as_ref(),
                         weight: instruction.weight,
@@ -1382,37 +1434,43 @@ fn export_scene(
                 .templates
                 .contains_key(&performed.original_instruction_index);
             let appearance = if with_appearance && is_object {
+                boxed_obstacles.get_or_insert_with(|| obstacles.clone());
+                let shown = displayed(context, oil_fill_pass_limit);
+                let (_, object_box) = mark_bounds(instruction, geometry, shown, transform, None)?;
+                let object_box = object_box.map(|v| v / unit);
                 // The paint past the paper goes around the same marks before it.
                 let mut after = None;
                 let mut recovered = false;
-                let appearance = paint_bytes.paint(canvas, reach, |canvas| {
+                let painted = paint_bytes.paint(canvas, reach, |canvas| {
                     let mut around = obstacles.clone();
                     let painted = objects.paint(
                         instruction,
-                        geometry,
-                        MarkContext {
-                            canvas,
-                            ..displayed(context, oil_fill_pass_limit)
-                        },
-                        transform,
+                        MarkContext { canvas, ..shown },
                         &clips,
                         performed.original_instruction_index,
+                        object_box,
                         &mut around,
                         &mut recovered,
-                    )?;
+                    );
+                    // Also when it is not shown: 2D has it there.
                     after.get_or_insert(around);
-                    Ok(painted)
-                })?;
+                    painted
+                });
                 obstacles = after.unwrap_or_default();
-                if recovered {
-                    scene.diagnostics.push(format!(
-                        "object_drawing_recovered:{}",
-                        performed.original_instruction_index
-                    ));
+                // The drawing alone gives way, never the rest of the scene.
+                let what = match (&painted, recovered) {
+                    (Err(_), _) => Some("object_drawing_omitted"),
+                    (Ok(_), true) => Some("object_drawing_recovered"),
+                    (Ok(_), false) => None,
+                };
+                if let Some(what) = what {
+                    scene
+                        .diagnostics
+                        .push(format!("{what}:{}", performed.original_instruction_index));
                 }
-                Some(appearance)
+                Some(painted.unwrap_or_else(|_| GeometryAppearance::without_drawing(object_box)))
             } else if with_appearance {
-                Some(paint_bytes.paint(canvas, reach, |canvas| {
+                let mut appearance = paint_bytes.paint(canvas, reach, |canvas| {
                     mark_appearance(
                         instruction,
                         geometry,
@@ -1429,17 +1487,35 @@ fn export_scene(
                             spread: !pair_spread_marks.contains(&performed_index),
                         },
                     )
-                })?)
+                })?;
+                if let MarkGeometry::FreeLine { from, to } = geometry
+                    && let Some(boxed) = &boxed_obstacles
+                {
+                    let (path, _) = free_line_centerline(instruction, from, to, context, boxed);
+                    let shape = GeometryShape::Path {
+                        points: points(path),
+                    };
+                    let context = displayed(context, oil_fill_pass_limit);
+                    let (_, bounds) =
+                        mark_bounds(instruction, geometry, context, transform, Some(&shape))?;
+                    let bounds = bounds.map(|v| v / unit);
+                    appearance.boxed_bounds = (bounds != appearance.bounds).then_some(bounds);
+                }
+                Some(appearance)
             } else {
                 None
             };
             // The mark's own line goes around the marks before it only. A painted
             // object has left its drawing's marks there, as in 2D, not its box.
-            if !(with_appearance && is_object)
-                && let Some(obstacle) =
-                    free_line_obstacle(instruction, geometry, context, performed.transform)
+            if let Some(obstacle) =
+                free_line_obstacle(instruction, geometry, context, performed.transform)
             {
-                obstacles.push(obstacle);
+                if !(with_appearance && is_object) {
+                    obstacles.push(obstacle);
+                }
+                if let Some(boxed) = &mut boxed_obstacles {
+                    boxed.push(obstacle);
+                }
             }
             // These name what a 3D view without the painted mark loses; the
             // marks-only reader asked for no painting.
@@ -1583,7 +1659,11 @@ fn export_scene(
     if scene.marks.is_empty() && !scene.ground && scene.presence_svg.is_none() {
         return Err("no_drawable_content".into());
     }
-    paint_bytes.keep_within_limit(&mut scene.marks);
+    for index in paint_bytes.keep_within_limit(&mut scene.marks) {
+        scene
+            .diagnostics
+            .push(format!("object_drawing_omitted:{index}"));
+    }
     if paint_bytes.omitted {
         scene.diagnostics.push("beyond_paper_omitted".into());
     }
@@ -1605,9 +1685,13 @@ fn place_fitted_marks_on_paper(marks: &mut [GeometryMark], frame: CanvasSize, pa
         let [x, y] = on_paper([x, y]);
         appearance.bounds = [x, y, width * scale, height * scale];
         appearance.center = on_paper(appearance.center);
-        if let Some([x, y, width, height]) = appearance.object_box {
+        for bounds in [&mut appearance.object_box, &mut appearance.boxed_bounds]
+            .into_iter()
+            .flatten()
+        {
+            let [x, y, width, height] = *bounds;
             let [x, y] = on_paper([x, y]);
-            appearance.object_box = Some([x, y, width * scale, height * scale]);
+            *bounds = [x, y, width * scale, height * scale];
         }
     };
     for mark in marks {
@@ -1937,16 +2021,16 @@ mod tests {
         };
         let budget = inku_score::ResourceBudget {
             maximum: inku_score::ResourceDemand {
-                logical_objects: 16,
-                primitive_marks: 16,
-                object_templates: 16,
-                maximum_per_template_primitive_marks: 16,
-                maximum_resolved_count: 16,
-                template_nodes: 16,
-                anchor_instances: 16,
-                transform_instances: 16,
-                placement_instances: 16,
-                fill_instances: 16,
+                logical_objects: 64,
+                primitive_marks: 64,
+                object_templates: 64,
+                maximum_per_template_primitive_marks: 64,
+                maximum_resolved_count: 64,
+                template_nodes: 64,
+                anchor_instances: 64,
+                transform_instances: 64,
+                placement_instances: 64,
+                fill_instances: 64,
             },
         };
         let hard = HardResourcePolicy {
@@ -2238,8 +2322,6 @@ mod tests {
         }
     }
 
-    // Failure: an isolated brush fill points at a band tile (or, inside a closed
-    // arc pair, at a mask) that its document lacks, and loses its streaks.
     fn placed(
         mut instruction: serde_json::Value,
         anchor: serde_json::Value,
@@ -2359,6 +2441,104 @@ mod tests {
         }
     }
 
+    // Failure: a line that goes around a drawing changes the composed music, which
+    // has always known the box.
+    #[test]
+    fn a_line_after_an_object_keeps_the_bounds_the_box_gives_it() {
+        let mut moved = 0;
+        for y in [0.35, 0.4, 0.45, 0.55, 0.6, 0.65] {
+            let (mut request, hard, budget) = object_request(
+                [0.5, 0.5],
+                vec![serde_json::json!(
+                    {"primitive":"circle","center":[0.5,0.5],"radius":0.4,"color":"black","weight":"pen"}
+                )],
+            );
+            let line = &mut request.score.instructions[1];
+            line.from_ = Some(Point::new(0.1, y));
+            line.to = Some(Point::new(0.9, y));
+            let drawn = export_geometry(&request, &hard, budget, 16).unwrap();
+            request.score.object_templates.clear();
+            let boxed = export_geometry(&request, &hard, budget, 16).unwrap();
+            let [line, boxed] = [&drawn, &boxed].map(|s| s.marks[1].appearance.as_ref().unwrap());
+            assert_eq!(
+                line.boxed_bounds.unwrap_or(line.bounds),
+                boxed.bounds,
+                "{y}"
+            );
+            assert_eq!(line.boxed_bounds.is_some(), line.bounds != boxed.bounds);
+            moved += usize::from(line.boxed_bounds.is_some());
+        }
+        assert!(moved > 0);
+    }
+
+    // Failure: one heavy drawing refuses the whole scene, or comes back as the box.
+    #[test]
+    fn a_drawing_too_large_is_left_out_alone() {
+        let slab = |k: usize| {
+            serde_json::json!({"primitive":"square","position":[-3.0 + 0.1 * k as f64,-1.0],
+            "size":[6.0,6.0],"filled":true,"color":"red","weight":"painting_knife"})
+        };
+        let paint = |count| {
+            let (request, hard, budget) =
+                object_request([0.5, 0.5], (0..count).map(slab).collect());
+            export_geometry(&request, &hard, budget, 16).unwrap()
+        };
+        let shown = paint(8);
+        let drawing = shown.marks[0].appearance.as_ref().unwrap();
+        assert!(drawing.svg.len() > MARK_SVG_BYTES && shown.diagnostics.is_empty());
+
+        let left_out = paint(60);
+        let [object, line] = &left_out.marks[..] else {
+            panic!();
+        };
+        let blank = object.appearance.as_ref().unwrap();
+        assert_eq!(left_out.diagnostics, ["object_drawing_omitted:0"]);
+        assert!(!blank.svg.contains("<g") && !blank.svg.contains("<rect"));
+        assert_eq!(blank.object_box, drawing.object_box);
+        assert_eq!(Some(blank.bounds), blank.object_box);
+        assert!(line.appearance.as_ref().unwrap().svg.contains("<path"));
+    }
+
+    // Failure: drawings take the room of the marks after them.
+    #[test]
+    fn drawings_give_way_to_the_other_marks() {
+        let (request, hard, budget) = object_request(
+            [0.5, 0.5],
+            vec![serde_json::json!(
+                {"primitive":"circle","center":[0.5,0.5],"radius":0.4,"color":"black","weight":"pen"}
+            )],
+        );
+        let scene = export_geometry(&request, &hard, budget, 16).unwrap();
+        let canvas = CanvasSize::new(1000.0, 1000.0);
+        let megabytes = |count: usize| "x".repeat(count << 20);
+        let mut bytes = PaintBytes::default();
+        let mut marks = Vec::new();
+        for (index, (object, size)) in [(true, 5), (true, 5), (true, 5), (true, 5), (false, 2)]
+            .into_iter()
+            .chain([(false, 2); 3])
+            .enumerate()
+        {
+            let mut mark = scene.marks[usize::from(!object)].clone();
+            mark.source_index = index;
+            let mut appearance = mark.appearance.take().unwrap();
+            appearance.svg = megabytes(size);
+            let painted = bytes.paint(canvas, None, |_| Ok(appearance.clone()));
+            // Three of the four fit while nothing else is known.
+            assert_eq!(painted.is_ok(), index != 3);
+            mark.appearance = painted.ok();
+            marks.push(mark);
+        }
+        // Eight megabytes of other marks leave room for one drawing.
+        assert_eq!(bytes.keep_within_limit(&mut marks), [2, 1]);
+        let lengths = marks
+            .iter()
+            .filter_map(|mark| mark.appearance.as_ref())
+            .map(|appearance| appearance.svg.len() >> 20)
+            .collect::<Vec<_>>();
+        assert_eq!(lengths, [5, 0, 0, 2, 2, 2, 2]);
+        assert!(!bytes.omitted);
+    }
+
     #[test]
     fn an_object_s_paint_goes_on_past_the_paper() {
         let (request, hard, budget) = object_request(
@@ -2384,6 +2564,8 @@ mod tests {
         );
     }
 
+    // Failure: an isolated brush fill points at a band tile (or, inside a closed
+    // arc pair, at a mask) that its document lacks, and loses its streaks.
     #[test]
     fn isolated_fills_define_everything_they_point_at() {
         let [leader, follower] = closed_pair([0.5, 0.5], ["brush_thick"; 2], false);
@@ -2589,6 +2771,7 @@ mod tests {
             let mut marks = scene.marks.clone();
             let mut bytes = PaintBytes {
                 paper: 1,
+                objects: 0,
                 beyond,
                 omitted: false,
             };
@@ -2609,6 +2792,7 @@ mod tests {
             bounds: [0.9, 0.4, 0.2, 0.2],
             center: [1.0, 0.5],
             object_box: None,
+            boxed_bounds: None,
         };
         let mut bytes = PaintBytes::default();
         let painted = bytes.paint(canvas, Some(750.0), |canvas| {

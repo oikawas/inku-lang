@@ -83,7 +83,9 @@ pub struct MarkContext<'a> {
     pub work_assignment: &'a BTreeMap<String, String>,
     pub render_seed: Option<Seed>,
     pub instruction_seed_override: Option<Seed>,
-    pub instruction_index: usize,
+    /// The same width on every host: it seeds shapes, and an object's drawing
+    /// numbers its marks from the middle of the range.
+    pub instruction_index: u64,
     pub mark_index: usize,
     pub wild: bool,
     pub use_filters: bool,
@@ -1651,10 +1653,11 @@ pub(crate) fn free_line_obstacle(
                 .then_some(obstacle)
         }
         _ => {
+            // Only a cloudform's contour depends on the index, and it is above.
             let bounds = crate::affine_geometry::bounds(
                 instruction,
                 context.render_seed,
-                context.instruction_index,
+                0,
                 Some(canvas),
                 context.instruction_seed_override,
                 transform,

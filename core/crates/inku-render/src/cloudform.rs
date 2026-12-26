@@ -8,7 +8,7 @@ use crate::types::{Amplitude, Frequency, Point, Quality, Seed, Variation, Weight
 
 fn cloudform_seed(
     performance_seed: Option<Seed>,
-    instruction_index: usize,
+    instruction_index: u64,
     mark_index: usize,
 ) -> Seed {
     let performance_seed =
@@ -150,7 +150,7 @@ pub struct CloudformRequest<'a> {
     pub center: Point,
     pub size: Point,
     pub performance_seed: Option<Seed>,
-    pub instruction_index: usize,
+    pub instruction_index: u64,
     pub mark_index: usize,
     pub variation: Option<&'a Variation>,
     pub weight: Weight,

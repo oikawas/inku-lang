@@ -5,6 +5,8 @@ export interface PaintAppearance {
   svg: string; bounds: [number, number, number, number]; center: XY;
   /** Only on an object's local drawing: `bounds` of the box it was placed in, which is the mark's shape and is never drawn. */
   objectBox?: [number, number, number, number];
+  /** Only on a free line whose course an object's drawing changed: its bounds going around the box instead. */
+  boxedBounds?: [number, number, number, number];
 }
 export interface GeometryMark {
   sourceIndex: number; performedIndex: number; instanceIndex: number;

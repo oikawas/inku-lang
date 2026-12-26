@@ -1566,7 +1566,7 @@ fn target_contour(
                                 center,
                                 size: Point::new(*width, *height),
                                 performance_seed: Some(seed),
-                                instruction_index: owner,
+                                instruction_index: owner as u64,
                                 mark_index: 0,
                                 variation: contour_variation.as_ref(),
                                 weight: inku_score::Weight::Pen,

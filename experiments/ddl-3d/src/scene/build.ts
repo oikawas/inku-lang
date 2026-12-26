@@ -418,6 +418,8 @@ export function buildScene(input: PreparedScene): ScenePacket {
   });
   const lineDepth = lineDepthLayout(marks, scene.canvas);
   if (scene.marks.some(m => m.appearance && m.shape.kind === 'round' && roundSegments(m, roundCount) < 96)) output.diagnostics.push('round_detail_adapted');
+  // The core holds objects' drawings to their own total, so they never fail the rest here.
+  let drawings = 0;
   const append = (geometry: BufferGeometry, mark: GeometryMark, role: MeshPacket['role']) => {
     try {
       if (mark.clips.length) geometry = clip(geometry, mark.clips, scene.canvas);
@@ -435,12 +437,13 @@ export function buildScene(input: PreparedScene): ScenePacket {
       output.triangles += (indices?.length ?? positions.length / 3) / 3;
       output.bytes += positions.byteLength + normals.byteLength + (indices?.byteLength ?? 0);
       if (appearance) {
-        if (appearance.svg.length > 2 * 1024 * 1024 || appearance.bounds.length !== 4
+        if (appearance.svg.length > (appearance.objectBox ? 16 : 2) * 1024 * 1024 || appearance.bounds.length !== 4
           || !appearance.bounds.every(finite) || appearance.bounds[2] <= 0 || appearance.bounds[3] <= 0
           || !validPoint(appearance.center)) throw new Error('invalid_mark_appearance');
         output.bytes += appearance.svg.length * 2;
+        if (appearance.objectBox) drawings += appearance.svg.length * 2;
       }
-      if (output.triangles > MAX_TRIANGLES || output.bytes > MAX_BYTES) throw new Error('mesh_budget_exceeded');
+      if (output.triangles > MAX_TRIANGLES || output.bytes - drawings > MAX_BYTES) throw new Error('mesh_budget_exceeded');
       if (axis) output.bytes += axis.byteLength;
       const outline = role === 'object' ? roundOutlinePoints(mark, scene.canvas) : null;
       if (outline) output.bytes += outline.byteLength;

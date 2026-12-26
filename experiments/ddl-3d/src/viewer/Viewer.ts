@@ -329,6 +329,8 @@ export class Viewer {
     const painted = await rasterizePaint(packet, maxSide);
     if (!painted) return;
     if (this.disposed) { painted.dispose(); return; }
+    // An object whose drawing is left out, or lies off the paper, stays hidden.
+    if (packet.appearance?.objectBox && !painted.pixels.data.some((v, i) => i % 4 === 3 && v > 0)) { painted.dispose(); return; }
     // Paint maps the line's own Z; its joint depth returns on the new vertices.
     if (packet.depthPath) this.objectDepths.get(mesh)?.(1, 0);
     const old = mesh.material as THREE.Material;

@@ -581,7 +581,7 @@ fn check_mark_extent(
     match mark_extent_bbox(geometry, instruction, context) {
         Some((_, _, width, height)) if !(width.abs() <= limit && height.abs() <= limit) => {
             Err(RenderError::MarkTooLarge {
-                instruction_index: context.instruction_index,
+                instruction_index: usize::try_from(context.instruction_index).unwrap_or(usize::MAX),
             })
         }
         _ => Ok(()),
@@ -629,6 +629,18 @@ fn validate_request(request: &RenderRequest) -> Result<(), RenderError> {
         .score
         .validate_work_ranges()
         .map_err(RenderError::InvalidScore)
+}
+
+/// The number of a mark's instruction in an object's drawing, apart from every
+/// instruction of the Score. It seeds shapes, so its width is not the host's.
+fn object_index(owner: usize, stride: usize, index: usize) -> Result<u64, RenderError> {
+    (owner as u64)
+        .checked_mul(stride as u64)
+        .and_then(|first| first.checked_add(index as u64))
+        .and_then(|index| index.checked_add(u64::MAX / 2))
+        .ok_or(RenderError::InvalidScore(
+            "object instruction index overflow",
+        ))
 }
 
 /// What [`paint_object_body`] tells of a mark it draws.
@@ -802,13 +814,8 @@ pub(crate) fn paint_object_body(
     {
         let mut instruction_group = Element::new("g");
         let body_transform = body_entry.transform.in_pixels(canvas.unit());
-        let instruction_index = owner_index
-            .checked_mul(child_stride)
-            .and_then(|index| index.checked_add(body_entry.instruction_index))
-            .and_then(|index| index.checked_add(usize::MAX / 2))
-            .ok_or(RenderError::InvalidScore(
-                "object instruction index overflow",
-            ))?;
+        let instruction_index =
+            object_index(owner_index, child_stride, body_entry.instruction_index)?;
         let context = MarkContext {
             canvas,
             clip_canvas: Some(options.canvas),
@@ -852,13 +859,11 @@ pub(crate) fn paint_object_body(
         {
             let follower_context = MarkContext {
                 instruction_seed_override: follower_entry.seed_override,
-                instruction_index: owner_index
-                    .checked_mul(child_stride)
-                    .and_then(|index| index.checked_add(follower_entry.instruction_index))
-                    .and_then(|index| index.checked_add(usize::MAX / 2))
-                    .ok_or(RenderError::InvalidScore(
-                        "object instruction index overflow",
-                    ))?,
+                instruction_index: object_index(
+                    owner_index,
+                    child_stride,
+                    follower_entry.instruction_index,
+                )?,
                 geometry_transform: box_transform
                     .compose(follower_entry.transform.in_pixels(canvas.unit())),
                 effects: follower_entry.effects,
@@ -1908,7 +1913,7 @@ fn render_attempt(
                     instruction_seed_override: Some(performed.seed_override.unwrap_or_else(|| {
                         crate::determinism::instruction_seed(single, request.options.render_seed)
                     })),
-                    instruction_index: performed.instruction_index,
+                    instruction_index: performed.instruction_index as u64,
                     mark_index,
                     wild: request.options.wild,
                     use_filters,
@@ -2025,7 +2030,7 @@ fn render_attempt(
                 work_assignment: &assignment,
                 render_seed: request.options.render_seed,
                 instruction_seed_override,
-                instruction_index,
+                instruction_index: instruction_index as u64,
                 mark_index: 0,
                 wild: request.options.wild,
                 use_filters,
@@ -2037,7 +2042,7 @@ fn render_attempt(
             };
             let follower_context = MarkContext {
                 instruction_seed_override: follower_performed.seed_override,
-                instruction_index: follower_performed.instruction_index,
+                instruction_index: follower_performed.instruction_index as u64,
                 geometry_transform: follower_performed
                     .transform
                     .in_pixels(request.options.canvas.unit()),
@@ -2160,7 +2165,7 @@ fn render_attempt(
                             )
                         },
                     )),
-                    instruction_index,
+                    instruction_index: instruction_index as u64,
                     mark_index,
                     wild: request.options.wild,
                     use_filters,

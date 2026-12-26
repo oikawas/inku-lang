@@ -104,7 +104,7 @@ export function measurer([cw,ch]:readonly number[]){
 				const cell=(y-N)*N+x-N;
 				if(x>=N && x<2*N && y>=N && y<2*N){
 					within++;
-					look.hold[cell]=1;
+					if(!mesh.drawing) look.hold[cell]=1;
 					if(mesh.axis) mask[cell]=1;
 					under+=ink[4*cell+3]/255;
 				}else outside++;

@@ -75,9 +75,11 @@ void main(){
 }`;
 // Paint that stands as a sheet takes light from its peers, but no shading, and
 // grows with the tip of its brush.
-const sheetLight = (enhanced:boolean) => `
+const sheetLight = (enhanced:boolean, space:boolean) => `
 	if(sheet.x>0.){
-		vec3 c=color.rgb*(1.+.22*glow);
+		vec3 c=color.rgb*(1.+.22*glow);${space?'':`
+		// Among solids, dark paint is lifted off a dark sky as a dark solid is.
+		c+=vec3(.14,.17,.22)*.62*(1.-smoothstep(.04,.48,max(max(c.r,c.g),c.b)));`}
 		${enhanced?`if(touch.z>0.){
 			float d=length((gl_FragCoord.xy-.5*screen)/min(screen.x,screen.y)-touch.xy)/touch.z;
 			float halo=borrowed.a*(exp(-1.6*d*d)+.4*exp(-32.*abs(d-1.7*touch.w))*(1.-touch.w));
@@ -94,7 +96,7 @@ const sheetLight = (enhanced:boolean) => `
 		}
 		color.rgb=c;
 	}`;
-const fragment = (enhanced:boolean, space:boolean) => `#version 300 es
+const fragment = (enhanced:boolean, space:boolean, cards:boolean) => `#version 300 es
 precision highp float;
 uniform sampler2D paint;
 uniform vec4 pigment, part;
@@ -107,9 +109,9 @@ in float glow;
 out vec4 color;
 ${enhanced?illumination:''}
 ${space?`
-in vec2 onPaper;
+in vec2 onPaper;`:''}${cards?`
 uniform vec4 extent;
-uniform vec3 sheet, course[${COURSE}];
+uniform vec3 sheet, course[${COURSE}];`:''}${space?`
 uniform vec2 keep;`:''}
 // The tile holds the mark's part on the paper. Past it there is no paint.
 vec4 painted(vec2 p){
@@ -123,7 +125,7 @@ void main(){
 	vec4 ink=painted(at);
 	if(!solid){
 		color=vec4(ink.rgb/max(ink.a,.0001),ink.a*opacity);
-		${space?sheetLight(enhanced):''}
+		${cards?sheetLight(enhanced,space):''}
 		return;
 	}
 	// Fold grain into the side, gradually, through the object's depth.
@@ -170,6 +172,8 @@ export type Solid = {
 	color:string; opacity:number; layerZ:number;
 	/** The outline of a hollow round on the canvas plane (x, y pairs). */
 	rim?:Float32Array;
+	/** An object's local drawing: shown as painted, as large as its paint. */
+	drawing?:boolean;
 };
 /** `voices`: instructions without a mark of their own that this one answers for. */
 /** `part`: the mark's own 0–1 coordinates to its tile's, (p - xy) * zw.
@@ -265,8 +269,9 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		await painted(gl,pause);
 		// What an attempt before this one on the same canvas left behind.
 		while(gl.getError()!==gl.NO_ERROR);
+		const cards=!!space || sheets.some(({mesh})=>mesh?.drawing);
 		for(const enhanced of [true,false]){
-			for(const [kind,src] of [[gl.VERTEX_SHADER,vertex(!!space)],[gl.FRAGMENT_SHADER,fragment(enhanced,!!space)]] as const){
+			for(const [kind,src] of [[gl.VERTEX_SHADER,vertex(!!space)],[gl.FRAGMENT_SHADER,fragment(enhanced,!!space,cards)]] as const){
 				const shader=gl.createShader(kind)!;
 				gl.shaderSource(shader,src);
 				gl.compileShader(shader);
@@ -326,12 +331,12 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		const empty=new Float32Array(8);
 		const short=Math.min(w,h);
 		const layer=({tile,part,source,voices=[],gain=1,x,y,w:width,h:height,mesh}:Sheet,i:number)=>{
-			const own=space?.parts[i], stand=space?.stands[i], place=own?.role==='place', card=!mesh || !!stand?.card;
+			const own=space?.parts[i], stand=space?.stands[i], place=own?.role==='place', card=!mesh || !!mesh.drawing || !!stand?.card;
 			const texture=place?null:upload(tile);
 			tile.width=tile.height=0;
 			const index=sources.indexOf(source);
 			return {texture,part,source,voices,parts:[index,...voices.map(id=>sources.indexOf(id))],
-				x,y,w:width,h:height,index,rim:mesh?.rim,finish:finishes[index]??empty,own,stand,place,flat:card,
+				x,y,w:width,h:height,index,rim:mesh?.rim,finish:finishes[index]??empty,own,stand,place,flat:card,drawing:!!mesh?.drawing,
 				stroke:mesh && !place?strokeTip(mesh.positions,mesh.axis,mesh.indices):null,
 				course:mesh && card && !place?strokeCourse([(x-.5)*w,(.5-y)*h],mesh.positions,mesh.axis,mesh.indices):null,
 				fill:mesh?.filled && !mesh.axis?paintBounds(mesh.positions):null,
@@ -502,7 +507,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 					}
 					const amount=m.amount;
 					const end=amount>0?m.end:null;
-					if(m.vao || space){
+					if(m.vao || space || m.drawing){
 						const peer=m===from?to:m===to?from:undefined;
 						const share=peer?light[4]*open*(m===from?1-light[3]:light[3]):0;
 						const response=responses?.get(m)??answers?.get(m);
@@ -531,7 +536,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 						if(m.indexed) gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);
 						else gl.drawArrays(gl.TRIANGLES,0,m.count);
 					}else{
-						if(m.own){
+						if(m.own || m.drawing){
 							gl.enable(gl.DEPTH_TEST);
 							gl.depthMask(false);
 							const drawn=end && m.course?m.course.length*(1-.86*amount):-1;
@@ -540,6 +545,10 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 						}else gl.disable(gl.DEPTH_TEST);
 						gl.disable(gl.CULL_FACE);
 						gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+						if(!space && m.drawing){
+							gl.depthMask(true);
+							gl.uniform3f(flatSheet,0,-1,0);
+						}
 					}
 				}
 				if(space){

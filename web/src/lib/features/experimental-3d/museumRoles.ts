@@ -43,13 +43,16 @@ export type Part=Look & {
 	order:number; source:number; role:Role;
 	/** Which kind of place, for a mark that is one. */
 	kind?:PlaceKind;
+	/** An object's local drawing, which has no body to give up. */
+	drawing?:boolean;
 	area:number; primitive:string; color:string; filled:boolean; stroke:boolean; opacity:number;
 };
-export type RoleMark={source:number; mesh:Pick<Solid,'primitive'|'color'|'filled'|'opacity'|'axis'>|null};
+export type RoleMark={source:number; mesh:Pick<Solid,'primitive'|'color'|'filled'|'opacity'|'axis'|'drawing'>|null};
 
 function roleOf(p:Part):[Role,PlaceKind?] {
 	const [left,right,top,bottom]=p.edge, [x0,y0,x1,y1]=p.box;
 	if(!p.primitive) return ['place','air'];
+	if(p.drawing) return ['sheet'];
 	if(p.stroke) return p.acrossX && y1-y0<=.08?['place','streak']:['line'];
 	if(p.area>=.5) return ['place','ground'];
 	const mountain=p.relief>=.16 && bottom<.5 && top<.5 && left<.15 && right<.15 && y1<.97;
@@ -82,13 +85,13 @@ export function assignRoles(marks:RoleMark[],looks:Look[],rows:Set<number>):Part
 	const parts=marks.map(({source,mesh},order):Part=>{
 		const look=looks[order], stroke=!!mesh?.axis, filled=!!mesh?.filled;
 		const part:Part={...look,order,source,role:'solid',stroke,filled,primitive:mesh?.primitive ?? '',color:mesh?.color ?? '',opacity:mesh?.opacity ?? 1,
-			area:Math.max(look.cover,filled && !stroke?look.front:0)};
+			drawing:mesh?.drawing,area:Math.max(look.cover,filled && !stroke && !mesh?.drawing?look.front:0)};
 		[part.role,part.kind]=roleOf(part);
 		return part;
 	});
 	// Marks set out by one instruction are also seen as one surface.
 	const laid=new Map<number,Part[]>();
-	for(const p of parts) if(rows.has(p.source)) laid.set(p.source,[...laid.get(p.source) ?? [],p]);
+	for(const p of parts) if(rows.has(p.source) && !p.drawing) laid.set(p.source,[...laid.get(p.source) ?? [],p]);
 	for(const list of laid.values()){
 		if(list.every(p=>p.role==='place') || list.some(p=>p.stroke)) continue;
 		const cols=new Uint8Array(GRID);
@@ -116,12 +119,12 @@ export type Shown='solid'|'space';
 /** Which way of showing suits a work: solids, unless they would break a picture
  * that has a place, a large body or a large faint face to keep. */
 export function suitedView(parts:Part[],width:number):Shown {
-	const large=(p:Part)=>p.front>=.2;
+	const large=(p:Part)=>!p.drawing && p.front>=.2;
 	if(!parts.some(p=>p.role==='place' || p.role==='mass' ||
 		(p.role==='sheet' && p.filled && !p.stroke && large(p)))) return 'solid';
 	const broken=parts.some(p=>{
 		if(p.kind==='laid') return true;
-		if(!p.primitive || p.stroke) return false;
+		if(!p.primitive || p.stroke || p.drawing) return false;
 		return (
 			// A broad face turns into a ball or a block.
 			(large(p) && p.size[2]/width>=.1) ||

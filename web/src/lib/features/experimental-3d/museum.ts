@@ -9,6 +9,7 @@ import { open3d, painted, relief, type Motion, type Solid, type Space } from './
 import { inherit, openRounds, voice } from './museumRounds';
 import { layTiles } from './museumTiles';
 import { pacer, type Pause } from './museumPause';
+import { asDrawing } from './museumObject';
 import { measurer } from './museumMeasure';
 import { assignRoles, suitedView, type Look } from './museumRoles';
 import { groupMarks, layoutOf, standMarks, type Instruction } from './museumGroups';
@@ -25,7 +26,7 @@ export type Scene = {
 	canvas: [number, number]; engineVersion: number|string;
 	meshes: (Solid & {
 		sourceIndex:number; relatedSourceIndex?:number; role:string;
-		appearance?:{svg:string; bounds:number[]; beyondSvg?:string}; outline?:Float32Array;
+		appearance?:{svg:string; bounds:number[]; beyondSvg?:string; objectBox?:number[]}; outline?:Float32Array;
 	})[];
 	inputDigest:string; diagnostics:string[]; recoveries:unknown[];
 };
@@ -83,9 +84,9 @@ async function surface(scene: Scene, pause: Pause) {
 	const [w,h] = scene.canvas;
 	const layers = scene.meshes.map(mesh=>{
 		if(!mesh.appearance) throw Error('missing paint');
-		return {source:voice(mesh),paint:mesh.appearance,mesh:mesh as Solid|null};
+		return {source:voice(mesh),paint:mesh.appearance,mesh:mesh as Solid|null,object:!!mesh.appearance.objectBox};
 	});
-	if(scene.presenceSvg) layers.unshift({source:-1,paint:{svg:scene.presenceSvg,bounds:[0,0,w,h]},mesh:null});
+	if(scene.presenceSvg) layers.unshift({source:-1,paint:{svg:scene.presenceSvg,bounds:[0,0,w,h]},mesh:null,object:false});
 	if(layers.some(({paint})=>!paint.svg || !paint.bounds.every(Number.isFinite))) throw Error('missing paint');
 	const tiles = layTiles(layers.map(m=>m.paint.bounds), scene.canvas);
 	const sheets = [];
@@ -97,7 +98,9 @@ async function surface(scene: Scene, pause: Pause) {
 		tile.width = laid.width;
 		tile.height = laid.height;
 		tile.getContext('2d')!.drawImage(await image(mark.paint.svg),...laid.at);
-		sheets.push({tile, part:laid.part as number[], paint:mark.paint, mesh:mark.mesh, source:mark.source, voices:[] as number[], x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h});
+		const sheet={tile, part:laid.part as number[], paint:mark.paint, mesh:mark.mesh, source:mark.source, voices:[] as number[], x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h};
+		if(mark.object) sheet.mesh=asDrawing(mark.mesh!,sheet,scene.canvas);
+		sheets.push(sheet);
 	}
 	if (!sheets.length) throw Error('empty relief');
 	return sheets;
@@ -263,8 +266,10 @@ async function matched(gl:WebGL2RenderingContext,original:HTMLImageElement,svg:s
 		const {tiles,shifts}=await matchPaint(original,await ready,sheets,scene.canvas,settled,pause);
 		const made=sheets.map((sheet,i)=>{
 			const {beyondSvg}=sheet.paint as {beyondSvg?:string}, shift=shifts[i];
-			return shift?{...sheet,tile:tiles[i],gain:shift.gain,paint:{...sheet.paint,matched:true,
-				beyondSvg:beyondSvg && carriedSvg(beyondSvg,shift)}}:sheet;
+			if(!shift) return sheet;
+			const changed={...sheet,tile:tiles[i],gain:shift.gain,paint:{...sheet.paint,matched:true,
+				beyondSvg:beyondSvg && carriedSvg(beyondSvg,shift)}};
+			return sheet.mesh?.drawing?{...changed,mesh:asDrawing(sheet.mesh,changed,scene.canvas)}:changed;
 		});
 		dropUnused(sheets,made);
 		return made;
@@ -333,10 +338,11 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 			// Tiles are finer when fewer marks share the room for them.
 			if(folded.length && !saved) sheets=await surface({...scene,meshes},pause);
 			else sheets=(saved ?? all).flatMap(sheet=>{
-				if(!sheet.mesh) return [sheet];
+				if(!sheet.mesh || sheet.mesh.drawing) return [sheet];
 				const mesh=opened.get(sheet.mesh);
 				return mesh?[{...sheet,mesh}]:[];
 			});
+			for(const [i,sheet] of sheets.entries()) if(sheet.mesh?.drawing) sheets[i]={...sheet,...await wholeTile(sheet,scene.canvas,image)};
 			dropUnused(saved ?? all,sheets);
 			inherit(sheets,folded);
 			broad.kind=chooseMovement(sheets,work.score.instructions as Instruction[]);

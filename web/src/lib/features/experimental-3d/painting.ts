@@ -1,6 +1,6 @@
 type Painted = {
 	sourceIndex:number; relatedSourceIndex?:number; role:string;
-	appearance?:{bounds:number[]};
+	appearance?:{bounds:number[]; objectBox?:number[]};
 	color:string; primitive:string; filled:boolean; opacity:number;
 };
 
@@ -12,7 +12,8 @@ export function scoreMarks(scene:{canvas:[number,number];meshes:Painted[]}, pain
 	const marks=[];
 	for(const mesh of scene.meshes){
 		if(!mesh.appearance || mesh.role==='pair-fill' || (painting && !(mesh.opacity>0)))continue;
-		const [x,y,bw,bh]=mesh.appearance.bounds;
+		// An object counts where it was placed, whatever its drawing reaches.
+		const [x,y,bw,bh]=mesh.appearance.objectBox ?? mesh.appearance.bounds;
 		const left=grid(x/w),right=grid((x+bw)/w),top=grid(y/h),bottom=grid((y+bh)/h);
 		if(left>=right || top>=bottom)continue;
 		const mark={source:mesh.sourceIndex,related:mesh.relatedSourceIndex??null,

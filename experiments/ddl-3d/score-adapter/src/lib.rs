@@ -40,14 +40,15 @@ fn beyond_paper(value: Option<&Value>) -> Result<Option<f64>, String> {
 }
 
 /// The chunk (DDL 27 title) of each saved Score instruction, read by compiling
-/// the saved DDL again. `None` when it does not compile to as many instructions
-/// as the saved Score has (plugin words, a later edit of the Score, an engine
-/// change): the viewer then gives each instruction its own layer.
+/// the saved DDL again. A sentence that only today's DDL reads is passed over.
+/// `None` when the instructions do not agree (plugin words, a later edit of the
+/// Score, an engine change): the viewer then gives each instruction its own
+/// layer.
 fn score_chunks(
     ddl: &str,
     language: Option<&str>,
     composition_seed: Option<Seed>,
-    expected: usize,
+    saved: &[inku_score::Instruction],
     hard: &HardResourcePolicy,
     operational: ResourceBudget,
 ) -> Option<Vec<Option<String>>> {
@@ -76,7 +77,7 @@ fn score_chunks(
         hard.clone(),
         OperationalResourceBudget(operational),
     );
-    inku_ddl::score_instruction_chunks(&result).filter(|names| names.len() == expected)
+    inku_ddl::saved_instruction_chunks(&result, saved)
 }
 
 fn saved_request(value: &Value) -> Result<RenderRequest, String> {
@@ -191,7 +192,7 @@ fn convert(input: &str) -> Result<Value, String> {
                 .get("instruction_lang_resolved")
                 .and_then(Value::as_str),
             request.options.composition_seed,
-            request.score.instructions.len(),
+            &request.score.instructions,
             &hard,
             operational,
         ) {

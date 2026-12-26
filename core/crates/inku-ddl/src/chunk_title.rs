@@ -244,6 +244,55 @@ pub fn score_instruction_chunks(
     )
 }
 
+/// The chunk each instruction of a saved Score belongs to, when its DDL,
+/// compiled again, gives more instructions than the Score has: a later DDL
+/// reads a sentence the drawing left out. Each saved instruction is then met in
+/// order among the compiled ones, which must be the same but for the sentence
+/// number they were counted under. `None` when any is not met, or when the
+/// compile gives fewer.
+#[must_use]
+pub fn saved_instruction_chunks(
+    result: &crate::CompilerResourceExecutionResult,
+    saved: &[inku_score::Instruction],
+) -> Option<Vec<Option<String>>> {
+    let names = score_instruction_chunks(result)?;
+    if names.len() <= saved.len() {
+        return (names.len() == saved.len()).then_some(names);
+    }
+    let mut compiled = result.score()?.instructions.iter().zip(names);
+    saved
+        .iter()
+        .map(|saved| {
+            compiled
+                .find(|(compiled, _)| same_but_for_sentence(saved, compiled))
+                .map(|(_, name)| name)
+        })
+        .collect()
+}
+
+fn same_but_for_sentence(
+    saved: &inku_score::Instruction,
+    compiled: &inku_score::Instruction,
+) -> bool {
+    let mut compiled = compiled.clone();
+    if let (Some(from), Some(to)) = (
+        resolved_arrangement(saved),
+        compiled
+            .arrangement
+            .as_mut()
+            .and_then(|arrangement| arrangement.resolved.as_mut()),
+    ) {
+        to.owner = from.owner.clone();
+    }
+    *saved == compiled
+}
+
+fn resolved_arrangement(
+    instruction: &inku_score::Instruction,
+) -> Option<&inku_score::ResolvedArrangement> {
+    instruction.arrangement.as_ref()?.resolved.as_ref()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

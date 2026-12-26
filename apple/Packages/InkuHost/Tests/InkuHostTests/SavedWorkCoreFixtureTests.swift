@@ -43,7 +43,7 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         let data = InkuCore.onpuFromWork(request.data)
         let onpu = try ExactJSON(data: data)
         XCTAssertEqual(onpu["seed"].string, "14315741823210067899")
-        XCTAssertEqual(onpu["engine_version"], .integer(13))
+        XCTAssertEqual(onpu["engine_version"], .integer(14))
         XCTAssertEqual(onpu["provenance"]["render_engine_version"].string, "113")
         XCTAssertEqual(onpu["provenance"]["mapping_asset_sha256"].string, "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4")
         XCTAssertEqual(onpu["provenance"]["material_digest"].string, "cbf82249ada9c7ca2dc9b84e53dc258f4c6c2d43eee070326c661bcf58fa93ae")

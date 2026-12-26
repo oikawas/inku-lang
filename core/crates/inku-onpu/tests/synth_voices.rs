@@ -97,6 +97,10 @@ fn sine_table() -> VoicesAsset {
         level_cdb: 0,
         reverb_milli: None,
         width_milli: None,
+        register_hz: None,
+        gain_cdb: None,
+        sway: None,
+        apart: false,
         note: "test".into(),
     });
     table

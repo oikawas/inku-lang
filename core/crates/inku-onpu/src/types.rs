@@ -19,7 +19,11 @@ pub const ONPU_SCHEMA: &str = "inku.onpu.v1";
 /// input sounds otherwise or the engine can play more. 0 while music-core
 /// is being built: the sound may change without a raise, and it becomes 1
 /// when the last stage (S9) is done.
-pub const ONPU_ENGINE_VERSION: u32 = 13;
+pub const ONPU_ENGINE_VERSION: u32 = 14;
+/// The rule (`LayerOrigin::rule`) of the layers of a song written around one
+/// melody. An Onpu that has one is a song, and plays with the voices tuned
+/// for it ([`crate::song_voices`]).
+pub const SONG_RULE: &str = "song.melody.v1";
 pub const SAMPLE_RATE: u32 = 48_000;
 
 /// Upper bounds of one Onpu; the composer drops whole trailing layers past

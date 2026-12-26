@@ -31,5 +31,5 @@ pub use synth::{Loudness, Synth, SynthError, SynthStats, render_steady_cycle};
 pub use types::*;
 pub use voices::{
     VOICES_ASSET_BYTES, VOICES_ASSET_SHA256, VOICES_SCHEMA, VoiceAlgorithm, VoiceEnvelope,
-    VoicePatch, VoicesAsset, voices_asset,
+    VoicePatch, VoicesAsset, song_voices, voices_asset,
 };

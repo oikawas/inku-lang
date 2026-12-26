@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 
-use crate::dsp::{ColorFilter, NoiseColor, SAMPLE_RATE_HZ, Svf, SvfCoefficients};
+use crate::dsp::{ColorFilter, NoiseColor, SAMPLE_RATE_HZ, Svf, SvfCoefficients, flush};
 use crate::rng::SplitMix64;
 use crate::voices::{VoiceAlgorithm, VoiceEnvelope, VoicePatch};
 
@@ -341,6 +341,94 @@ fn bubbles_typical(spec: &BubbleSpec) -> f64 {
 /// S6f: the chest's low-pass (Hz).
 pub const CHEST_HZ: f64 = 320.0;
 
+/// How a formant voice sings a tune: its mouth opens over `open_s` (time
+/// constant) from [`CLOSED_VOWEL`], its first formant stays at or above
+/// `floor` times the pitch (a singer opens the jaw as she rises; else the
+/// tone falls between the formants), its level is evened over its register
+/// by `even` towards `least` (the power of its weakest pitch), and `men`
+/// sing an octave below at the level `men_level`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Lead {
+    pub open_s: f64,
+    pub floor: f64,
+    pub even: f64,
+    pub least: f64,
+    pub men: usize,
+    pub men_level: f32,
+    /// The other half's formants, a share of the first's (0 for the same).
+    pub tract: f64,
+    /// How long the breath leads the tone (samples), how far the vowel
+    /// moves from note to note (turns), and the vibrato's delay (samples; 0
+    /// for the usual).
+    pub aspirate: f64,
+    pub words: f64,
+    pub late: f64,
+    /// The shares sent to the choir's hall and to its doubling.
+    pub hall: f32,
+    pub crowd: f32,
+}
+
+/// The vowel a mouth opens from, and how much of the way it is closed at
+/// the onset.
+pub const CLOSED_VOWEL: [f64; 3] = [320.0, 760.0, 2200.0];
+pub const CLOSED_SHARE: f64 = 0.6;
+
+/// The power two halves of a choir sing at a pitch, the second's formants at
+/// `tract` of the first's (0 for one choir).
+#[must_use]
+pub fn halves_power(formants: [f64; 3], tract: f64, floor_hz: f64, chest: f64, hz: f64) -> f64 {
+    let one = sung_power(raise_formants(formants, floor_hz), chest, hz);
+    if tract > 0.0 {
+        let two = raise_formants(formants.map(|hz| hz * tract), floor_hz);
+        0.5 * (one + sung_power(two, chest, hz))
+    } else {
+        one
+    }
+}
+
+/// The formants with the first at or above `floor_hz` (0 for none) and the
+/// others above it.
+#[must_use]
+pub fn raise_formants(mut formants: [f64; 3], floor_hz: f64) -> [f64; 3] {
+    if floor_hz > formants[0] {
+        formants[0] = floor_hz;
+        formants[1] = formants[1].max(1.25 * floor_hz);
+        formants[2] = formants[2].max(1.25 * formants[1]);
+    }
+    formants
+}
+
+/// The power a saw at `frequency` leaves through the formants (and the
+/// chest), as the ear counts it (the lows a little less).
+#[must_use]
+pub fn sung_power(formants: [f64; 3], chest: f64, frequency: f64) -> f64 {
+    let mut power = 0.0;
+    let mut n = 1.0;
+    while n * frequency < 6000.0 {
+        let hz = n * frequency;
+        let mut gain = chest * chest / (1.0 + (hz / CHEST_HZ) * (hz / CHEST_HZ));
+        for band in 0..3 {
+            let q = formants[band] / FORMANT_BANDWIDTH_HZ[band];
+            let off = q * (hz / formants[band] - formants[band] / hz);
+            gain += FORMANT_GAIN[band] * FORMANT_GAIN[band] / (1.0 + off * off);
+        }
+        power += gain / (n * n) * (hz * hz / (hz * hz + 158.0 * 158.0));
+        n += 1.0;
+    }
+    power
+}
+
+/// The usual peak of a drum's modes against their bound.
+const DRUM_PEAK: f64 = 0.55;
+const APART_PEAK: f64 = 0.8;
+/// How much of a noise's usual peak a drum's slap and its stick reach: they
+/// open over a millisecond or two and are gone in some tens.
+const SLAP_SHARE: f64 = 0.6;
+const TAP_SHARE: f64 = 0.3;
+
+/// The pitch a tracking cutoff is given at.
+pub const TRACK_HZ: f64 = 110.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Engine {
     /// Sines from recursive oscillators; each partial's pitch drifts by up to
@@ -377,6 +465,22 @@ pub enum Engine {
         sub: f32,
         scoop_cents: f64,
         scoop_s: f64,
+        /// How far the cutoff follows the pitch from [`TRACK_HZ`], and the
+        /// slide's time constant (seconds, 0 for none).
+        track: f64,
+        portamento_s: f64,
+        /// The level of the oscillators beside the middle one: low in a
+        /// bass, so that their beating never takes its fundamental away.
+        sides: f32,
+        /// The level of a square in phase with each saw (0 for none).
+        pulse: f32,
+        /// A second low pass, and the sweep's share a soft note loses.
+        steep: bool,
+        accent: f64,
+        /// The output's rounding (0 for none), and the frequency the wide
+        /// voice's sides stay above.
+        round: f32,
+        centre_hz: f64,
         /// The low-pass's largest output for an input in [-1, 1], at any
         /// cutoff of its sweep.
         l1: f64,
@@ -415,11 +519,16 @@ pub enum Engine {
         modes: Vec<PartialSpec>,
         sweep: Option<Sweep>,
         strike: Option<Strike>,
+        /// The stick's own short, higher burst.
+        tap: Option<Strike>,
         /// S6f: a piano's strings (none for the other resonators).
         piano: Option<Piano>,
         /// S6g: the mallet's contact, a share of the period
         /// ([`mallet_samples`]).
         contact: f64,
+        /// Each mode opens with this time constant (seconds; empty for
+        /// modes that sound at once).
+        opens: Vec<f64>,
     },
     /// Detuned saws and breath noise through three band-passes at a
     /// vowel's formants; the formants move to another vowel and back
@@ -460,6 +569,8 @@ pub enum Engine {
         /// at [`CHEST_HZ`]) and the breath's extra share at a note's end.
         chest: f32,
         release_breath: f32,
+        /// A leading voice's extras (all 0 for the others).
+        lead: Lead,
     },
     /// Coloured noise through a band, dying away.
     Noise {
@@ -487,11 +598,228 @@ pub enum Engine {
         /// darkening as it draws back), and the level's irregular churn.
         rise: Option<f64>,
         churn: Option<Churn>,
+        /// The band's place goes with the note's strength to this power.
+        speed: f64,
         /// S6h: a breaking wave's water hitting (the band's level), and a
         /// procedural layer's swells (the sea's ground).
         crash: Option<Crash>,
         swells: Option<Swells>,
+        /// The band as a swarm of small bursts in place of one filtered
+        /// noise.
+        swarm: Option<Box<Swarm>>,
     },
+}
+
+/// A swarm's bands at most, the cap of a band's level and the RMS of the
+/// whole.
+pub const SWARM_BANDS: usize = 8;
+pub const SWARM_CAP: f32 = 3.5;
+const SWARM_RMS: f64 = 0.2;
+
+/// Breaking water (and wind in the open) is not one noise: it is thousands
+/// of bubbles and drops, each a short burst whose length goes with its
+/// size. Each band is a noise times a sum of random bursts (a strength
+/// `3·u²`), about `overlap` sounding at once, each dying in `cycles` of the
+/// band's centre: the lows come in slow lumps, the highs in a fine hiss,
+/// and no two bands or sides move together.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Swarm {
+    pub count: usize,
+    /// Each band's filter, by coefficient.
+    a1: [f32; SWARM_BANDS],
+    a2: [f32; SWARM_BANDS],
+    a3: [f32; SWARM_BANDS],
+    k: [f32; SWARM_BANDS],
+    pub weight: [f32; SWARM_BANDS],
+    /// The mean samples between bursts, a burst's decay a step and the pole
+    /// that rounds its onset.
+    pub gap: [f64; SWARM_BANDS],
+    pub decay: [f32; SWARM_BANDS],
+    pub pole: [f32; SWARM_BANDS],
+    /// 1 / the RMS of the bursts' sum, and its mean (where a note starts).
+    pub scale: f32,
+    pub mean: f32,
+    /// Seconds each band takes to fall 60 dB (0 holds).
+    pub fall_s: [f64; SWARM_BANDS],
+    pub touch: f64,
+    pub l1: f64,
+    pub typical: f64,
+}
+
+impl Swarm {
+    fn new(
+        count: usize,
+        [low, high]: [f64; 2],
+        tilt_db: f64,
+        overlap: f64,
+        cycles: f64,
+        falls: [f64; 2],
+        touch: f64,
+    ) -> Self {
+        let step = libm::pow(high / low, 1.0 / count as f64);
+        let mut swarm = Self {
+            count,
+            a1: [0.0; SWARM_BANDS],
+            a2: [0.0; SWARM_BANDS],
+            a3: [0.0; SWARM_BANDS],
+            k: [0.0; SWARM_BANDS],
+            weight: [0.0; SWARM_BANDS],
+            gap: [0.0; SWARM_BANDS],
+            decay: [0.0; SWARM_BANDS],
+            pole: [0.0; SWARM_BANDS],
+            // Bursts of mean 1 and mean square 9/5 as a shot noise: the
+            // mean `N`, the variance `0.9·N`.
+            scale: (1.0 / libm::sqrt(overlap * overlap + 0.9 * overlap)) as f32,
+            mean: overlap as f32,
+            fall_s: [0.0; SWARM_BANDS],
+            touch,
+            l1: 0.0,
+            typical: 4.0 * SWARM_RMS,
+        };
+        let mut levels = [0.0; SWARM_BANDS];
+        let mut power = 0.0;
+        for (band, level) in levels.iter_mut().enumerate().take(count) {
+            let edge = low * libm::pow(step, band as f64);
+            let centre = edge * libm::sqrt(step);
+            let octaves = libm::log2(centre / libm::sqrt(low * high));
+            *level = libm::pow(10.0, tilt_db * octaves / 20.0);
+            power += *level * *level;
+            let tau = cycles * SAMPLE_RATE_HZ / centre;
+            let turn = f64::from(SWARM_STEP) / tau;
+            swarm.gap[band] = tau / overlap;
+            swarm.decay[band] = libm::exp(-turn) as f32;
+            swarm.pole[band] = (1.0 - libm::exp(-6.0 * turn)) as f32;
+            let place = band as f64 / (count - 1).max(1) as f64;
+            swarm.fall_s[band] = if falls[0] > 0.0 && falls[1] > 0.0 {
+                falls[0] * libm::pow(falls[1] / falls[0], place)
+            } else {
+                0.0
+            };
+        }
+        for (band, level) in levels.iter().enumerate().take(count) {
+            let edge = low * libm::pow(step, band as f64);
+            let coefficients = SvfCoefficients::band(edge, edge * step);
+            [
+                swarm.a1[band],
+                swarm.a2[band],
+                swarm.a3[band],
+                swarm.k[band],
+            ] = coefficients.parts();
+            let mut filter = Svf::default();
+            let (mut square, mut sum) = (0.0, 0.0);
+            for n in 0..16_384 {
+                let input = if n == 0 { 1.0 } else { 0.0 };
+                let y = f64::from(filter.band(&coefficients, input));
+                square += y * y;
+                sum += y.abs();
+            }
+            // Equal power an octave (pink) before the tilt; white in
+            // [-1, 1] has the mean square 1/3.
+            let weight = SWARM_RMS * level / libm::sqrt(power * square / 3.0);
+            swarm.weight[band] = weight as f32;
+            swarm.l1 += weight * sum * f64::from(SWARM_CAP) * 1.01;
+        }
+        swarm
+    }
+}
+
+/// How many samples the bursts are drawn for at a time (their levels move
+/// in a line between; the shortest burst is far longer).
+const SWARM_STEP: u32 = 8;
+
+/// A sounding swarm on one side, laid out by operation so that the compiler
+/// can take the bands together.
+#[derive(Clone, Copy, Debug, Default)]
+struct SwarmSide {
+    wait: [f32; SWARM_BANDS],
+    sum: [f32; SWARM_BANDS],
+    smooth: [f32; SWARM_BANDS],
+    level: [f32; SWARM_BANDS],
+    slope: [f32; SWARM_BANDS],
+    ic1: [f32; SWARM_BANDS],
+    ic2: [f32; SWARM_BANDS],
+    left: u32,
+    noise: SplitMix64,
+    draws: SplitMix64,
+}
+
+/// A sounding swarm: both sides, each with its own draws.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SwarmState {
+    sides: [SwarmSide; 2],
+}
+
+impl SwarmState {
+    /// A swarm already busy, drawn from the note's parts.
+    #[must_use]
+    pub fn start(swarm: &Swarm, parts: [u64; 3]) -> Self {
+        let stream =
+            |salt: u64| SplitMix64::from_parts(&[parts[0], parts[1], parts[2], 0x7377, salt]);
+        let mut state = Self::default();
+        for (place, side) in state.sides.iter_mut().enumerate() {
+            side.noise = stream(place as u64);
+            side.draws = stream(2 + place as u64);
+            for band in 0..swarm.count {
+                side.wait[band] = (f64::from(side.draws.next_unit_f32()) * swarm.gap[band]) as f32;
+                side.sum[band] = swarm.mean;
+                side.smooth[band] = swarm.mean;
+            }
+        }
+        state
+    }
+
+    /// One side's sample; `gain` is each band's weight now.
+    #[inline]
+    #[allow(clippy::needless_range_loop)]
+    pub fn tick(&mut self, swarm: &Swarm, side: usize, gain: &[f32; SWARM_BANDS]) -> f32 {
+        let side = &mut self.sides[side];
+        if side.left == 0 {
+            side.step(swarm, gain);
+        }
+        side.left -= 1;
+        let white = side.noise.next_signed_f32();
+        // [`Svf::band`] on every band.
+        let mut out = [0.0_f32; SWARM_BANDS];
+        for band in 0..SWARM_BANDS {
+            let input = white * side.level[band];
+            side.level[band] += side.slope[band];
+            let v3 = input - side.ic2[band];
+            let v1 = swarm.a1[band] * side.ic1[band] + swarm.a2[band] * v3;
+            let v2 = side.ic2[band] + swarm.a2[band] * side.ic1[band] + swarm.a3[band] * v3;
+            side.ic1[band] = 2.0 * v1 - side.ic1[band];
+            side.ic2[band] = 2.0 * v2 - side.ic2[band];
+            out[band] = swarm.k[band] * v1;
+        }
+        (out[0] + out[1] + out[2] + out[3]) + (out[4] + out[5] + out[6] + out[7])
+    }
+}
+
+impl SwarmSide {
+    /// Draw the bursts of the next [`SWARM_STEP`] samples.
+    #[allow(clippy::needless_range_loop)]
+    fn step(&mut self, swarm: &Swarm, gain: &[f32; SWARM_BANDS]) {
+        let first = self.level == [0.0; SWARM_BANDS];
+        self.left = SWARM_STEP;
+        for band in 0..swarm.count {
+            self.wait[band] -= SWARM_STEP as f32;
+            while self.wait[band] <= 0.0 {
+                let strength = self.draws.next_unit_f32();
+                self.sum[band] += 3.0 * strength * strength;
+                let rest = 1.0 - f64::from(self.draws.next_unit_f32());
+                self.wait[band] += (-libm::log(rest) * swarm.gap[band]) as f32;
+            }
+            self.sum[band] = flush(self.sum[band] * swarm.decay[band]);
+            self.smooth[band] =
+                flush(self.smooth[band] + swarm.pole[band] * (self.sum[band] - self.smooth[band]));
+            let level = gain[band] * (self.smooth[band] * swarm.scale).min(SWARM_CAP);
+            if first {
+                self.level[band] = level;
+            }
+            self.slope[band] = (level - self.level[band]) / SWARM_STEP as f32;
+            self.ic1[band] = flush(self.ic1[band]);
+            self.ic2[band] = flush(self.ic2[band]);
+        }
+    }
 }
 
 /// S6h: an FM piano (the author: "not a classical piano, an FM piano"):
@@ -667,6 +995,13 @@ pub struct PreparedVoice {
     pub engine: Engine,
     pub envelope: EnvelopeSamples,
     pub register_cents: Option<[i32; 2]>,
+    pub register_hz: Option<[f64; 2]>,
+    /// The voice's own gain (a factor), its sway (depth, Hz), its release
+    /// in a line (samples) and whether the loudness leaves it out.
+    pub trim: f64,
+    pub sway: Option<[f64; 2]>,
+    pub legato: Option<u32>,
+    pub apart: bool,
     /// A Shepard voice's octaves, bell width (octaves) and each
     /// component's harmonics, for the procedural glide; `None` for the
     /// other methods.
@@ -684,6 +1019,12 @@ pub struct PreparedVoice {
     /// the width (1 without).
     pub width_bound: f64,
 }
+
+/// The Q of a steep voice's second low pass, the most it adds to a peak, and a
+/// rounded filter's usual top over its bound.
+pub const STEEP_Q: f64 = 1.0;
+const STEEP_L1: f64 = 1.4;
+const ROUND_PEAK: f64 = 0.55;
 
 /// S6e: whether a method can sound wide (its parts fall in two groups).
 #[must_use]
@@ -742,9 +1083,13 @@ impl PreparedVoice {
             }
             Engine::Modal {
                 strike: Some(strike),
+                tap,
                 ..
+            } => {
+                let tap = tap.map_or(0.0, |tap| f64::from(tap.level) * tap.l1);
+                1.0 + f64::from(strike.level) * strike.l1 + tap
             }
-            | Engine::Fm {
+            Engine::Fm {
                 strike: Some(strike),
                 ..
             } => 1.0 + f64::from(strike.level) * strike.l1,
@@ -754,6 +1099,8 @@ impl PreparedVoice {
                 drive,
                 noise,
                 rosin_boost,
+                steep,
+                round,
                 ..
             } => {
                 // The drive's tanh holds its input within 1/tanh(drive).
@@ -762,7 +1109,12 @@ impl PreparedVoice {
                 } else {
                     BLEP_PEAK + f64::from(noise * rosin_boost) * pink_l1()
                 };
-                input * l1
+                let rounded = if *round > 0.0 {
+                    (input * l1).min(1.0 / f64::from(*round))
+                } else {
+                    input * l1
+                };
+                if *steep { rounded * STEEP_L1 } else { rounded }
             }
             Engine::Formant {
                 l1,
@@ -805,7 +1157,10 @@ impl PreparedVoice {
     /// never reaches.
     #[must_use]
     pub fn typical_peak(&self) -> f64 {
-        self.mono_typical_peak() * self.width_bound
+        // A drum's or a wave's top lasts an instant and stays this far under
+        // its usual peak measured alone.
+        let short = if self.apart { APART_PEAK } else { 1.0 };
+        short * self.mono_typical_peak() * self.width_bound
     }
 
     fn mono_typical_peak(&self) -> f64 {
@@ -818,8 +1173,9 @@ impl PreparedVoice {
                 drive,
                 noise,
                 rosin_boost,
+                round,
                 ..
-            } if *drive <= 1.0 => {
+            } if *drive <= 1.0 && *round == 0.0 => {
                 (BLEP_PEAK + f64::from(noise * rosin_boost) * pink_typical()) * l1
             }
             Engine::Formant {
@@ -827,8 +1183,32 @@ impl PreparedVoice {
                 breath,
                 breath_typical,
                 chest,
+                voices,
+                lead,
                 ..
-            } => BLEP_PEAK * (l1 + f64::from(*chest)) + f64::from(*breath) * breath_typical,
+            } => {
+                // Many singers add as power, and an evened level is far
+                // under its bound; the shared table's songs keep the bound
+                // of singers in step.
+                let crowd = 1.0 / libm::sqrt((*voices + lead.men).max(1) as f64);
+                let crowd = if *lead != Lead::default() {
+                    0.5 * crowd
+                } else if self.trim != 1.0 {
+                    crowd
+                } else {
+                    1.0
+                };
+                crowd * BLEP_PEAK * (l1 + f64::from(*chest)) + f64::from(*breath) * breath_typical
+            }
+            // The rounding and the second filter never reach their bounds at once.
+            Engine::Subtractive { round, .. } if *round > 0.0 => ROUND_PEAK * self.mono_peak(),
+            // A drum's modes never meet at their tops, and the slap is noise.
+            Engine::Modal { strike, tap, .. } if self.apart => {
+                let [slap, tap] =
+                    [strike, tap].map(|x| x.map_or(0.0, |x| f64::from(x.level) * x.typical));
+                let (slap, tap) = (SLAP_SHARE * slap, TAP_SHARE * tap);
+                libm::sqrt(DRUM_PEAK * DRUM_PEAK + slap * slap + tap * tap)
+            }
             Engine::Noise {
                 typical,
                 low,
@@ -1084,7 +1464,9 @@ impl PreparedVoice {
                 shimmer: int("shimmer_milli") as f64 / 1000.0,
             },
             VoiceAlgorithm::Subtractive => {
-                let q = 0.6 + 0.6 * int("resonance_milli") as f64 / 1000.0;
+                let q = 0.6
+                    + 0.6 * int("resonance_milli") as f64 / 1000.0
+                    + int("ring_milli") as f64 / 1000.0;
                 let cutoff_hz = int("cutoff_hz") as f64;
                 let sweep_octaves = int("sweep_cents_x100") as f64 / 120_000.0;
                 // Include the darkest touch and the open sweep, sampling
@@ -1125,6 +1507,17 @@ impl PreparedVoice {
                     sub: int("sub_milli") as f32 / 1000.0,
                     scoop_cents: int("scoop_cents_x100") as f64 / 100.0,
                     scoop_s: int("scoop_ms") as f64 / 1000.0,
+                    track: int("track_milli") as f64 / 1000.0,
+                    portamento_s: int("portamento_ms") as f64 / 3000.0,
+                    sides: match int("sides_milli") {
+                        0 => 1.0,
+                        milli => milli as f32 / 1000.0,
+                    },
+                    pulse: int("pulse_milli") as f32 / 1000.0,
+                    steep: int("steep") > 0,
+                    accent: int("accent_milli") as f64 / 1000.0,
+                    round: int("round_milli") as f32 / 1000.0,
+                    centre_hz: int("centre_hz") as f64,
                     l1,
                 }
             }
@@ -1201,10 +1594,47 @@ impl PreparedVoice {
                         stretch,
                         hardness: int("hardness_milli") as f64 / 1000.0,
                     }),
-                    sweep: None,
-                    strike: (hammer > 0.0)
-                        .then(|| strike(hammer, HAMMER_BAND.0, HAMMER_BAND.1, HAMMER_BAND.2)),
+                    sweep: (int("pitch_drop_cents_x100") > 0 && int("drop_ms") > 0).then(|| {
+                        Sweep {
+                            depth: libm::exp2(int("pitch_drop_cents_x100") as f64 / 120_000.0)
+                                - 1.0,
+                            tau_s: int("drop_ms") as f64 / 3000.0,
+                        }
+                    }),
+                    strike: (hammer > 0.0).then(|| {
+                        let or = |value: i64, usual: f64| {
+                            if value > 0 { value as f64 } else { usual }
+                        };
+                        let decay_s = match int("strike_ms") {
+                            0 => HAMMER_BAND.2,
+                            ms => ms as f64 / 1000.0,
+                        };
+                        strike(
+                            hammer,
+                            or(int("strike_low_hz"), HAMMER_BAND.0),
+                            or(int("strike_high_hz"), HAMMER_BAND.1),
+                            decay_s,
+                        )
+                    }),
+                    tap: (int("tap_milli") > 0).then(|| {
+                        strike(
+                            int("tap_milli") as f32 / 1000.0,
+                            int("tap_low_hz") as f64,
+                            int("tap_high_hz") as f64,
+                            int("tap_ms") as f64 / 1000.0,
+                        )
+                    }),
                     contact: int("mallet_milli") as f64 / 1000.0,
+                    opens: patch
+                        .params
+                        .get("opens_ms")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .map(|row| {
+                            row.get(0).and_then(Value::as_i64).unwrap_or_default() as f64 / 1000.0
+                        })
+                        .collect(),
                 }
             }
             VoiceAlgorithm::Membrane => {
@@ -1219,8 +1649,10 @@ impl PreparedVoice {
                             decay_s: decay * decay_scale,
                         })
                         .collect(),
+                    tap: None,
                     piano: None,
                     contact: MALLET_CONTACT,
+                    opens: Vec::new(),
                     sweep: Some(Sweep {
                         depth: libm::exp2(int("pitch_drop_cents_x100") as f64 / 120_000.0) - 1.0,
                         tau_s: int("drop_ms") as f64 / 3000.0,
@@ -1253,10 +1685,13 @@ impl PreparedVoice {
                 let points = if vowel_cycles > 0 && from != to { 8 } else { 0 };
                 // The L1 norm is convex in the gains of F2 and F3, so
                 // its maximum over the touch range is at one of the ends.
+                let tract = int("tract_milli") as f64 / 1000.0;
                 let l1 = (0..=points)
-                    .flat_map(|point| {
-                        let bands =
-                            formant_bands(formants_between(from, to, f64::from(point) / 8.0));
+                    .flat_map(|point| [(point, 1.0), (point, tract)])
+                    .filter(|&(_, size)| size > 0.0)
+                    .flat_map(|(point, size)| {
+                        let formants = formants_between(from, to, f64::from(point) / 8.0);
+                        let bands = formant_bands(formants.map(|hz| hz * size));
                         [0.75, 1.0].map(|touch| {
                             let gains = [gains[0], gains[1] * touch, gains[2] * touch];
                             let mut filters = [Svf::default(); 3];
@@ -1295,7 +1730,45 @@ impl PreparedVoice {
                 });
                 let high =
                     colored_band_typical(NoiseColor::Pink, |band, x| band.band(&breath_band, x));
+                let chest = int("chest_milli") as f64 / 1000.0;
+                let floor = int("floor_milli") as f64 / 1000.0;
+                let lead = Lead {
+                    open_s: int("open_ms") as f64 / 1000.0,
+                    floor,
+                    even: int("even_milli") as f64 / 1000.0,
+                    // The weakest of 25 pitches over the register.
+                    least: patch.register_hz.map_or(0.0, |[low, high]| {
+                        let span = f64::from(high) / f64::from(low);
+                        (0..=24)
+                            .map(|step| {
+                                let hz = f64::from(low) * libm::pow(span, f64::from(step) / 24.0);
+                                [from, to]
+                                    .map(|vowel| halves_power(vowel, tract, floor * hz, chest, hz))
+                                    .into_iter()
+                                    .fold(f64::INFINITY, f64::min)
+                            })
+                            .fold(f64::INFINITY, f64::min)
+                    }),
+                    men: int("men").clamp(0, 8) as usize,
+                    men_level: int("men_milli") as f32 / 1000.0,
+                    tract: int("tract_milli") as f64 / 1000.0,
+                    aspirate: int("aspirate_ms") as f64 * SAMPLE_RATE_HZ / 1000.0,
+                    words: int("words_milli") as f64 / 1000.0,
+                    late: int("vibrato_late_ms") as f64 * SAMPLE_RATE_HZ / 1000.0,
+                    hall: int("hall_milli") as f32 / 1000.0,
+                    crowd: int("crowd_milli") as f32 / 1000.0,
+                };
+                // An opening mouth and raised formants pass places the nine
+                // points above do not.
+                let l1 = if lead == Lead::default() {
+                    l1
+                } else {
+                    1.1 * l1
+                };
+                // Two halves apart: their difference is as large as their sum.
+                let side_l1 = if tract > 0.0 { l1 } else { side_l1 };
                 Engine::Formant {
+                    lead,
                     bands: formant_bands(from),
                     gains,
                     voices: int("voices").clamp(1, 16) as usize,
@@ -1339,7 +1812,8 @@ impl PreparedVoice {
                 });
                 // The largest output over the band's fall and rise (both
                 // below the band), a quarter octave apart.
-                let quarters = libm::ceil(4.0 * (fall_octaves + rise_octaves)) as i32;
+                let slow = 2.0 * int("speed_milli") as f64 / 1000.0;
+                let quarters = libm::ceil(4.0 * (fall_octaves + rise_octaves + slow)) as i32;
                 let l1 = (0..=quarters)
                     .map(|quarter| {
                         let down = libm::exp2(-f64::from(quarter) / 4.0);
@@ -1378,10 +1852,29 @@ impl PreparedVoice {
                     spec.typical = f64::from(bubble_level) * bubbles_typical(&spec);
                     spec
                 });
+                let swarm = (int("swarm_bands") > 0).then(|| {
+                    Box::new(Swarm::new(
+                        int("swarm_bands") as usize,
+                        band,
+                        int("swarm_tilt_cdb") as f64 / 100.0,
+                        (int("swarm_overlap_milli") as f64 / 1000.0).max(0.5),
+                        (int("swarm_cycles") as f64).max(1.0),
+                        [int("swarm_low_ms"), int("swarm_high_ms")].map(|ms| ms as f64 / 1000.0),
+                        int("swarm_touch_milli") as f64 / 1000.0,
+                    ))
+                });
+                let (l1, typical) = match &swarm {
+                    Some(swarm) => (swarm.l1, swarm.typical),
+                    None => (
+                        l1,
+                        colored_band_typical(color, |band, x| band.band(&filter, x)),
+                    ),
+                };
                 Engine::Noise {
                     color,
                     l1,
-                    typical: colored_band_typical(color, |band, x| band.band(&filter, x)),
+                    typical,
+                    swarm,
                     filter,
                     decay_s: int("decay_ms") as f64 / 1000.0,
                     fizz: int("fizz_milli") as f32 / 1000.0,
@@ -1391,6 +1884,7 @@ impl PreparedVoice {
                     bubbles,
                     rise,
                     churn,
+                    speed: int("speed_milli") as f64 / 1000.0,
                     crash: (int("hits_per_s") > 0).then(|| Crash {
                         peak: int("hits_per_s") as f64,
                         tau_s: int("hits_ms") as f64 / 1000.0,
@@ -1472,6 +1966,19 @@ impl PreparedVoice {
             },
             engine,
             register_cents: patch.register_cents,
+            register_hz: patch.register_hz.map(|range| range.map(f64::from)),
+            trim: match patch.gain_cdb.unwrap_or(0) {
+                0 => 1.0,
+                gain => libm::pow(10.0, f64::from(gain) / 2000.0),
+            },
+            sway: patch
+                .sway
+                .map(|[depth, rate]| [f64::from(depth) / 1000.0, f64::from(rate) / 100.0]),
+            legato: patch
+                .envelope
+                .legato_ms
+                .map(|ms| ms_to_samples(ms).clamp(MIN_RELEASE_SAMPLES, MAX_RELEASE_SAMPLES)),
+            apart: patch.apart,
             shepard,
             level: libm::pow(10.0, f64::from(patch.level_cdb) / 1000.0),
             reverb: patch.reverb_milli.unwrap_or(1000) as f32 / 1000.0,
@@ -1480,12 +1987,20 @@ impl PreparedVoice {
             width_bound: 1.0,
         };
         voice.envelope = envelope_samples(&patch.envelope, &voice);
+        // A synth bass speaks at once; the usual floor is a held tone's.
+        if let (Engine::Subtractive { .. }, onset @ 1..) = (&voice.engine, int("onset_ms")) {
+            voice.envelope.attack =
+                ms_to_samples(patch.envelope.attack_ms).max(ms_to_samples(onset as u32));
+        }
         let width = f64::from(patch.width_milli.unwrap_or(0)) / 1000.0;
         if width > 0.0 && widens(&voice.engine) {
             let norm = 1.0 / libm::sqrt(1.0 + width * width);
             voice.width = width as f32;
             voice.width_gains = [norm as f32, (norm * width) as f32];
             voice.width_bound = norm * width_reach(&voice.engine, width);
+        }
+        if let Some([depth, _]) = voice.sway {
+            voice.width_bound *= libm::sqrt(1.0 + depth);
         }
         Ok(voice)
     }
@@ -1782,7 +2297,11 @@ impl EnvelopeCurve {
             smooth_attack: !reverse && !grain && voice.envelope.attack >= 4800,
             // Keep the FM piano's existing release. The other curves are
             // for struck and plucked voices, including modal membranes.
+            // A leading voice floats off first and is gone early, before it
+            // blurs the next chord.
             curved_release: matches!(voice.engine, Engine::Fm { piano: Some(_), .. })
+                || matches!(voice.engine, Engine::Formant { lead, .. }
+                    if lead != Lead::default() && !reverse && !grain)
                 || (!reverse
                     && !grain
                     && matches!(
@@ -1814,6 +2333,10 @@ pub struct Envelope {
 }
 
 impl Envelope {
+    pub(crate) fn set_release(&mut self, samples: u32) {
+        self.release_samples = samples.max(1);
+    }
+
     pub(crate) fn set_curves(&mut self, curves: EnvelopeCurve) {
         self.smooth_attack = curves.smooth_attack;
         self.curved_release = curves.curved_release;

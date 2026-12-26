@@ -193,7 +193,7 @@ final class OnpuPlaybackTests: XCTestCase {
 
     func testAboutShowsTheLinkedCoreOnpuVersion() {
         XCTAssertEqual(AboutInkuView.onpuVersionRow(DisplaySettings()).title, "音譜エンジンの版")
-        XCTAssertEqual(AboutInkuView.onpuVersionRow(DisplaySettings()).value, "13")
+        XCTAssertEqual(AboutInkuView.onpuVersionRow(DisplaySettings()).value, "14")
     }
 
     private func until(_ done: () -> Bool) async {

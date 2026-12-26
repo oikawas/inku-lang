@@ -150,6 +150,11 @@ fn smooth_attack_power(from: f64, to: f64, attack: f64) -> f64 {
     attack * (integral(to) - integral(from)) + (to - from.max(attack)).max(0.0)
 }
 
+/// The master gain of a score whose voices all count apart (a drum or a wave
+/// played alone, to try it): about what a song gets, so it sounds as loud as
+/// in one.
+pub const APART_GAIN: f64 = 0.4;
+
 /// The master gain for an estimated RMS and an estimated peak (both before
 /// the gain): the target RMS, but no more than puts the estimated peak at
 /// [`PEAK_CEILING`], and at most [`MASTER_GAIN_MAX`].
@@ -191,11 +196,18 @@ pub fn measured_level_cdb(table: &VoicesAsset, voice_id: &str) -> i32 {
         .find(|patch| patch.id == voice_id)
         .expect("a voice of the table");
     patch.level_cdb = 0;
+    patch.apart = false;
     let patch = patch.clone();
     let probes: Vec<Onpu> = if patch.algorithm == VoiceAlgorithm::Shepard {
         vec![reference_onpu(voice_id, 20, None)]
     } else {
-        let [low, high] = patch.register_cents.unwrap_or([-1200, 1200]);
+        let [low, high] = patch.register_hz.map_or_else(
+            || patch.register_cents.unwrap_or([-1200, 1200]),
+            |range| {
+                let tonic = f64::from(REFERENCE_TONIC_MILLIHZ) / 1000.0;
+                range.map(|hz| libm::round(1200.0 * libm::log2(f64::from(hz) / tonic)) as i32)
+            },
+        );
         let prepared =
             crate::voice::PreparedVoice::from_patch(&patch).expect("a valid voice of the table");
         let seconds = if prepared.sustains() {

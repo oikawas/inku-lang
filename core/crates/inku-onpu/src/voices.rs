@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "905595e3ff87cf4cd94533a96ac209847ef05746fe158eb10a04e3ea34d17c94";
+    "2216487236714ab24e7ce78de87398bd41bd5bdaa2f908df35dc0f2661d1f5e8";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -35,6 +35,55 @@ pub fn voices_asset() -> &'static VoicesAsset {
 pub struct VoicesAsset {
     pub schema: String,
     pub voices: Vec<VoicePatch>,
+    /// How a song plays some of the voices ([`song_voices`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tuned: Vec<TunedVoice>,
+}
+
+impl VoicesAsset {
+    /// The table with its `tuned` changes on the voices they name.
+    ///
+    /// # Panics
+    ///
+    /// When a change names no voice of the table.
+    #[must_use]
+    pub fn song(&self) -> Self {
+        let mut table = self.clone();
+        for tuned in std::mem::take(&mut table.tuned) {
+            let patch = table
+                .voices
+                .iter_mut()
+                .find(|patch| patch.id == tuned.id)
+                .expect("a tuned voice of the table");
+            patch.gain_cdb = tuned.gain_cdb;
+            patch.envelope.legato_ms = tuned.legato_ms;
+            patch.apart = tuned.apart;
+        }
+        table
+    }
+}
+
+/// A voice as a song plays it: the same sound at another level, with a legato,
+/// or counted apart.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TunedVoice {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gain_cdb: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legato_ms: Option<u32>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub apart: bool,
+}
+
+static SONG_VOICES: OnceLock<VoicesAsset> = OnceLock::new();
+
+/// The table a song plays with ([`crate::SONG_RULE`]): the voices with
+/// the `tuned` changes on them, made once. Every other Onpu plays with
+/// [`voices_asset`] and sounds as it did before the changes came.
+pub fn song_voices() -> &'static VoicesAsset {
+    SONG_VOICES.get_or_init(|| voices_asset().song())
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -64,7 +113,30 @@ pub struct VoicePatch {
     /// left and one right (noise: two streams), the power kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width_milli: Option<u32>,
+    /// The range in Hz, whatever the tonic (a note folds by octaves into it;
+    /// into a range narrower than an octave, a drum's, by a fourth too), in
+    /// place of `register_cents`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub register_hz: Option<[u32; 2]>,
+    /// The voice's own output gain (1/100 dB, 0 when left out), so the
+    /// voices of one strength sound equally loud.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gain_cdb: Option<i32>,
+    /// The voice sways between left and right: its depth (1/1000) and its
+    /// rate (1/100 Hz, rounded to whole turns a loop).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sway: Option<[u32; 2]>,
+    /// The voice is left out of the loudness the master gain is set from
+    /// and counts in the estimated peak only (percussion, nature), so a
+    /// heavy hit does not make the music quieter.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub apart: bool,
     pub note: String,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +149,10 @@ pub struct VoiceEnvelope {
     pub sustain_milli: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_ms: Option<u32>,
+    /// The release of a note that the layer's next note follows at once (a
+    /// sung line); the last of a phrase keeps `release_ms`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legato_ms: Option<u32>,
 }
 
 /// The ten synthesis methods.
@@ -129,6 +205,100 @@ impl VoiceAlgorithm {
         Self::Membrane,
         Self::Shepard,
     ];
+
+    /// The parameters a voice may leave out: 0 (or empty) sounds as if the
+    /// parameter did not exist.
+    #[must_use]
+    pub const fn optional_parameters(self) -> &'static [(&'static str, ParameterRange)] {
+        use ParameterRange::{Integer, Rows};
+        match self {
+            // The cutoff follows the pitch by this share (the table's at
+            // 110 Hz), the shortest attack in place of 30 ms, a slide from
+            // the layer's note before, and the level of the oscillators
+            // beside the middle one (0: as loud).
+            Self::Subtractive => &[
+                ("track_milli", Integer(0, 1000)),
+                ("onset_ms", Integer(0, 30)),
+                ("portamento_ms", Integer(0, 2000)),
+                ("sides_milli", Integer(0, 1000)),
+                // A square from the same phase as each saw, at this level.
+                ("pulse_milli", Integer(0, 1000)),
+                // The filter's Q beyond the resonance's own (it whistles).
+                ("ring_milli", Integer(0, 6000)),
+                // A second low pass after the first (24 dB an octave).
+                ("steep", Integer(0, 1)),
+                // How far a soft note keeps the filter's sweep shut.
+                ("accent_milli", Integer(0, 1000)),
+                // The filter's output rounded, so its whistle never spikes.
+                ("round_milli", Integer(0, 4000)),
+                // A wide voice's sides keep above this: its low core stays
+                // in the middle.
+                ("centre_hz", Integer(0, 2000)),
+            ],
+            // The modes fall in pitch after the strike (a membrane's), each
+            // opens over its own time (a gong's upper partials come late:
+            // one row a mode), and the strike's noise has a band and a
+            // decay of its own.
+            Self::Modal => &[
+                ("pitch_drop_cents_x100", Integer(0, 240_000)),
+                ("drop_ms", Integer(0, 2000)),
+                ("opens_ms", Rows(0, 16, &[(0, 5000)])),
+                ("strike_low_hz", Integer(0, 20_000)),
+                ("strike_high_hz", Integer(0, 20_000)),
+                ("strike_ms", Integer(0, 1000)),
+                // The stick itself: a second, short burst in a higher band
+                // (0 for none).
+                ("tap_milli", Integer(0, 4000)),
+                ("tap_low_hz", Integer(20, 20_000)),
+                ("tap_high_hz", Integer(20, 20_000)),
+                ("tap_ms", Integer(1, 1000)),
+            ],
+            // A leading voice: the mouth opens over this long from a closed
+            // vowel (not on a note that slides from another), the first
+            // formant stays at or above this share of the pitch, the level
+            // is evened over the register by this share, and this many men
+            // sing an octave below at this level.
+            Self::Formant => &[
+                ("open_ms", Integer(0, 1000)),
+                ("floor_milli", Integer(0, 1500)),
+                ("even_milli", Integer(0, 1000)),
+                ("men", Integer(0, 8)),
+                ("men_milli", Integer(0, 1000)),
+                // The right half of the choir has larger mouths: its
+                // formants lie at this share of the others' (0: the same).
+                ("tract_milli", Integer(0, 1200)),
+                // The breath leads the tone by this on a new phrase, the
+                // vowel moves this far from one note to the next, and the
+                // vibrato comes this late.
+                ("aspirate_ms", Integer(0, 500)),
+                ("words_milli", Integer(0, 1000)),
+                ("vibrato_late_ms", Integer(0, 3000)),
+                // The choir's own hall, and its doubling by more singers
+                // around it (`crate::dsp::Choir`): the shares sent there.
+                ("hall_milli", Integer(0, 2000)),
+                ("crowd_milli", Integer(0, 2000)),
+            ],
+            // A swarm: the band split in this many, each a noise whose level
+            // is the sum of many small bursts (about `overlap` at once, each
+            // dying in `cycles` of its band: large and slow low, fine
+            // high). `tilt` is against pink; the lowest and the highest
+            // band fall 60 dB in their own times (0 holds) and `touch`
+            // thins the high bands of a soft note.
+            Self::Noise => &[
+                ("swarm_bands", Integer(0, 8)),
+                ("swarm_tilt_cdb", Integer(-1500, 1500)),
+                ("swarm_overlap_milli", Integer(0, 50_000)),
+                ("swarm_cycles", Integer(0, 2000)),
+                ("swarm_low_ms", Integer(0, 30_000)),
+                ("swarm_high_ms", Integer(0, 30_000)),
+                ("swarm_touch_milli", Integer(0, 3000)),
+                // The band's place follows the note's strength: strength to
+                // this power (the wind's speed).
+                ("speed_milli", Integer(0, 2000)),
+            ],
+            _ => &[],
+        }
+    }
 
     /// Every parameter the method takes; a voice names each exactly once.
     #[must_use]
@@ -316,8 +486,14 @@ impl VoicePatch {
     /// envelope and register against their ranges.
     pub fn validate(&self) -> Result<(), String> {
         let expected = self.algorithm.parameters();
+        let optional = self.algorithm.optional_parameters();
+        for (name, range) in optional {
+            if let Some(value) = self.params.get(*name) {
+                check(value, *range).map_err(|error| format!("{}: {name}: {error}", self.id))?;
+            }
+        }
         for key in self.params.keys() {
-            if !expected.iter().any(|(name, _)| name == key) {
+            if !expected.iter().chain(optional).any(|(name, _)| name == key) {
                 return Err(format!("{}: unknown parameter {key}", self.id));
             }
         }
@@ -333,6 +509,7 @@ impl VoicePatch {
             || envelope.decay_ms.is_some_and(|ms| ms > 60_000)
             || envelope.sustain_milli.is_some_and(|milli| milli > 1000)
             || envelope.release_ms.is_some_and(|ms| ms > 60_000)
+            || envelope.legato_ms.is_some_and(|ms| ms > 60_000)
         {
             return Err(format!("{}: envelope out of range", self.id));
         }
@@ -341,6 +518,21 @@ impl VoicePatch {
         }
         if self.width_milli.is_some_and(|milli| milli > 1000) {
             return Err(format!("{}: width out of range", self.id));
+        }
+        // A range of at least a fifth: octaves and a fourth reach it.
+        if let Some([low, high]) = self.register_hz
+            && (low < 20 || high > 8000 || low * 3 > high * 2 || self.register_cents.is_some())
+        {
+            return Err(format!("{}: register out of range", self.id));
+        }
+        if self
+            .gain_cdb
+            .is_some_and(|gain| !(-4000..=4000).contains(&gain))
+            || self
+                .sway
+                .is_some_and(|[depth, rate]| depth > 900 || !(1..=2000).contains(&rate))
+        {
+            return Err(format!("{}: gain or sway out of range", self.id));
         }
         if !(-9000..=1000).contains(&self.level_cdb) {
             return Err(format!("{}: level out of range", self.id));

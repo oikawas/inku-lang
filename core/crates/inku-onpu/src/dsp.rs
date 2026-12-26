@@ -83,6 +83,20 @@ impl SvfCoefficients {
         }
     }
 
+    /// The same cutoff with another Q.
+    #[must_use]
+    pub fn damped(&self, q: f64) -> Self {
+        let g = f64::from(self.a2) / f64::from(self.a1);
+        let k = 1.0 / q;
+        let a1 = 1.0 / (1.0 + g * (g + k));
+        Self {
+            a1: a1 as f32,
+            a2: (g * a1) as f32,
+            a3: (g * g * a1) as f32,
+            k: k as f32,
+        }
+    }
+
     /// The band `[low, high]` Hz as a centre and a Q.
     #[must_use]
     pub fn band(low_hz: f64, high_hz: f64) -> Self {
@@ -90,6 +104,11 @@ impl SvfCoefficients {
         let high = high_hz.max(low + 1.0);
         let centre = libm::sqrt(low * high);
         Self::new(centre, (centre / (high - low)).clamp(0.1, 20.0))
+    }
+
+    /// `a1`, `a2`, `a3` and `k`, for a bank of filters.
+    pub(crate) const fn parts(&self) -> [f32; 4] {
+        [self.a1, self.a2, self.a3, self.k]
     }
 
     /// The sum of the absolute impulse response (8192 samples): no input in
@@ -448,6 +467,120 @@ impl Fdn {
             (out[1] + out[3] + out[5] + out[7]) * FDN_OUTPUT_GAIN
                 + ER_GAIN * (early[1] + 0.30 * early[0]),
         )
+    }
+}
+
+/// The choir's hall: the time it takes to fall 60 dB, its feedback's low-pass
+/// coefficient × 1000, and the pause before it answers (samples), which keeps
+/// the words ahead of it.
+const HALL_TIME_S: f64 = 4.4;
+const HALL_LOWPASS_MILLI: u16 = 420;
+const HALL_PREDELAY: usize = 1920;
+/// How far the hall draws back while the choir sings (it blooms when a phrase
+/// ends), and how fast it hears the choir begin and stop (one-pole, a sample).
+const HALL_DUCK: f32 = 0.82;
+const HALL_LEVEL: f32 = 0.05;
+const HALL_HEAR: [f32; 2] = [1.0 / 1200.0, 1.0 / 12_000.0];
+/// The doubling: each side's taps (samples), how far each strays (samples) and
+/// how fast (Hz, rounded to whole turns of the loop).
+const CROWD_TAPS: [[f64; 3]; 2] = [[823.0, 1489.0, 2141.0], [1097.0, 1693.0, 2459.0]];
+const CROWD_STRAY: f64 = 62.0;
+const CROWD_HZ: [[f64; 3]; 2] = [[0.41, 0.57, 0.33], [0.49, 0.37, 0.61]];
+const CROWD_GAIN: f32 = 0.577;
+const CHOIR_LINE: usize = 4096;
+const CROWD_STEP: usize = 32;
+
+/// What stands around a leading choir: more singers (delayed copies that stray
+/// in pitch, each by itself) and a hall of its own, longer than the ground's.
+#[derive(Clone, Debug)]
+pub struct Choir {
+    hall: Fdn,
+    lines: [Vec<f32>; 2],
+    before: [Vec<f32>; 2],
+    write: usize,
+    turns: [[f64; 3]; 2],
+    /// Each tap's delay now and its step a sample.
+    taps: [[(f32, f32); 3]; 2],
+    until: usize,
+    /// The power sent to the hall and coming back, smoothed.
+    sung: f32,
+    ringing: f32,
+    /// The share of the loop between two reckonings of the delays.
+    step: f64,
+}
+
+impl Choir {
+    #[must_use]
+    pub fn new(length: u64) -> Self {
+        let seconds = length as f64 / SAMPLE_RATE_HZ;
+        Self {
+            hall: Fdn::new(HALL_TIME_S, HALL_LOWPASS_MILLI),
+            lines: std::array::from_fn(|_| vec![0.0; CHOIR_LINE]),
+            before: std::array::from_fn(|_| vec![0.0; HALL_PREDELAY]),
+            write: 0,
+            turns: CROWD_HZ.map(|side| side.map(|hz| libm::round(hz * seconds).max(1.0))),
+            taps: [[(0.0, 0.0); 3]; 2],
+            until: 0,
+            sung: 0.0,
+            ringing: 0.0,
+            step: CROWD_STEP as f64 / length.max(1) as f64,
+        }
+    }
+
+    /// One sample of what the hall and the crowd are sent (left, right) at a
+    /// place of the loop (0 to 1): both channels of what comes back.
+    #[inline]
+    pub fn tick(&mut self, hall: [f32; 2], crowd: [f32; 2], place: f64) -> [f32; 2] {
+        if self.until == 0 {
+            self.until = CROWD_STEP;
+            for side in 0..2 {
+                for tap in 0..3 {
+                    let turns = self.turns[side][tap];
+                    let at = |place: f64| {
+                        let turn = place * turns + (3 * side + tap) as f64 / 6.0;
+                        let stray = libm::sin(core::f64::consts::TAU * (turn - libm::floor(turn)));
+                        CROWD_TAPS[side][tap] + CROWD_STRAY * stray
+                    };
+                    let (from, to) = (at(place), at(place + self.step));
+                    self.taps[side][tap] = (from as f32, ((to - from) / CROWD_STEP as f64) as f32);
+                }
+            }
+        }
+        self.until -= 1;
+        let write = self.write % CHOIR_LINE;
+        let mut around = [0.0_f32; 2];
+        for side in 0..2 {
+            self.lines[side][write] = crowd[side];
+        }
+        for side in 0..2 {
+            for (tap, (delay, step)) in self.taps[side].iter_mut().enumerate() {
+                // The middle tap hears the other side.
+                let line = &self.lines[if tap == 1 { 1 - side } else { side }];
+                let whole = *delay as usize;
+                let fraction = *delay - whole as f32;
+                *delay += *step;
+                let read = (write + CHOIR_LINE - whole) % CHOIR_LINE;
+                let further = (read + CHOIR_LINE - 1) % CHOIR_LINE;
+                around[side] += line[read] + fraction * (line[further] - line[read]);
+            }
+            around[side] *= CROWD_GAIN;
+        }
+        let slot = self.write % HALL_PREDELAY;
+        let mut late = [0.0_f32; 2];
+        for side in 0..2 {
+            late[side] = self.before[side][slot];
+            self.before[side][slot] = hall[side];
+        }
+        self.write = (self.write + 1) % (CHOIR_LINE * HALL_PREDELAY);
+        let (left, right) = self.hall.tick(late[0], late[1]);
+        let sung = hall[0] * hall[0] + hall[1] * hall[1];
+        let hear = HALL_HEAR[usize::from(sung < self.sung)];
+        self.sung = flush(self.sung + hear * (sung - self.sung));
+        let ringing = left * left + right * right;
+        self.ringing = flush(self.ringing + HALL_HEAR[1] * (ringing - self.ringing));
+        let share = self.sung / (self.sung + HALL_LEVEL * self.ringing + 1e-12);
+        let gain = 1.0 - HALL_DUCK * share;
+        [around[0] + gain * left, around[1] + gain * right]
     }
 }
 

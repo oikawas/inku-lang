@@ -281,7 +281,7 @@ def test_vertical_saved_work_uses_even_rounding(people):
     response = _onpu(headers, item)
     assert response.status_code == 200, response.text
     answer = response.json()
-    assert answer["engine_version"] == 13
+    assert answer["engine_version"] == 14
     assert answer["seed"] == "14315741823210067899"
     # Validate v13 provenance, then compare the frozen v11 content. The mapping
     # gained technical pen; material identity also includes the render version.

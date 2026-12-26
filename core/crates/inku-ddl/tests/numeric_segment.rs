@@ -11,7 +11,9 @@ use inku_ddl::{
 };
 use inku_render::{
     checked_performance::resolve_checked_performance_with_resources,
-    performance::PerformanceRequest, types::CanvasSize,
+    geometry::{point_from_short_side_units, point_to_short_side_units},
+    performance::PerformanceRequest,
+    types::CanvasSize,
 };
 use inku_score::{
     Color, HardResourcePolicy, Instruction, OperationalResourceBudget, Point,
@@ -155,7 +157,9 @@ fn performed_centers(score: &Score, canvas: CanvasSize, per_row: u64) -> Vec<Poi
         .iter()
         .enumerate()
         .map(|(index, instruction)| {
-            performed.instruction_transforms()[index].apply(instruction.center.unwrap())
+            let center = point_to_short_side_units(instruction.center.unwrap(), Some(canvas));
+            let moved = performed.instruction_transforms()[index].apply(center);
+            point_from_short_side_units(moved, Some(canvas))
         })
         .collect()
 }
@@ -485,34 +489,237 @@ fn what_two_points_cannot_do_is_left_out_with_its_reason() {
             "{source}"
         );
     }
-    // A group of marks has no single owner for the points, as for a range.
-    for source in [
-        "横0.1、縦0.5から横0.9、縦0.5まで、赤い円と青い円を並べる。",
-        "赤い円と青い円を、横0.1、縦0.5から横0.9、縦0.5まで並べる。",
+    // A group of shapes takes two points as the ends of its row only (DDL 42),
+    // and only before its first shape.
+    for (rest, reason) in [
+        (
+            "赤い円と青い円の組を置く。",
+            ScoreFieldGap::UnsupportedNumericSegment,
+        ),
+        (
+            "赤い円と青い円を交互に6個散らす。",
+            ScoreFieldGap::UnsupportedNumericSegment,
+        ),
+        (
+            "赤い円と青い円を交互に6個敷き詰める。",
+            ScoreFieldGap::UnsupportedNumericSegment,
+        ),
+        (
+            "赤い円と青い円を交互に6個埋める。",
+            ScoreFieldGap::UnsupportedNumericSegment,
+        ),
+        (
+            "赤い円と青い円を交互に1個並べる。",
+            ScoreFieldGap::UnsupportedNumericSegment,
+        ),
     ] {
-        let hard = policy(240);
-        let result = compile_ddl_to_score_with_resources(
-            NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, Vec::new())
-                .unwrap(),
-            &[],
-            Some(19),
-            LIMITS,
-            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-            ScoreErrorPolicy::OmitAndContinue,
-            hard.clone(),
-            OperationalResourceBudget(hard.budget),
-        );
-        let segment = source.find("横0.1").unwrap();
-        assert!(
-            result.upstream_diagnostics().iter().any(|diagnostic| {
-                diagnostic.reason == "ambiguous_entity_ownership"
-                    && diagnostic
-                        .span
-                        .is_some_and(|span| span.start_byte <= segment && segment < span.end_byte)
-            }),
-            "{source}: {:?}",
-            result.upstream_diagnostics()
-        );
+        let source = format!("{points}{rest}");
+        let compiled = compile(&source, "square", 240);
+        assert_eq!(compiled.gaps, vec![reason], "{source}");
+        assert!(compiled.score.is_none(), "{source}");
+    }
+    let source = "赤い円と青い円を、横0.1、縦0.5から横0.9、縦0.5まで並べる。";
+    let hard = policy(240);
+    let result = compile_ddl_to_score_with_resources(
+        NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, Vec::new()).unwrap(),
+        &[],
+        Some(19),
+        LIMITS,
+        ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+        ScoreErrorPolicy::OmitAndContinue,
+        hard.clone(),
+        OperationalResourceBudget(hard.budget),
+    );
+    let segment = source.find("横0.1").unwrap();
+    assert!(
+        result.upstream_diagnostics().iter().any(|diagnostic| {
+            diagnostic.reason == "ambiguous_entity_ownership"
+                && diagnostic
+                    .span
+                    .is_some_and(|span| span.start_byte <= segment && segment < span.end_byte)
+        }),
+        "{:?}",
+        result.upstream_diagnostics()
+    );
+}
+
+/// The author's decision of 2026-12-26 (DDL 42): shapes that alternate, repeat
+/// in order or stand in a group take a point or two points as copies of one
+/// shape do. Each sentence lands its marks where the one-shape sentence does.
+#[test]
+fn a_group_of_shapes_takes_a_point_and_two_points_as_one_shape_does() {
+    let points = [
+        "画面の横0.3、縦0.7の位置に、",
+        "「灯り」（横0.3、縦0.7）に、",
+        "At horizontal 0.3, vertical 0.7, ",
+        "At \"lamp\" (horizontal 0.3, vertical 0.7), ",
+    ];
+    let segments = [
+        "画面の横0.1、縦0.2から横0.9、縦0.8まで、",
+        "「列」（横0.1、縦0.2から横0.9、縦0.8まで）に、",
+        "From horizontal 0.1, vertical 0.2 to horizontal 0.9, vertical 0.8, ",
+        "On \"row\" (from horizontal 0.1, vertical 0.2 to horizontal 0.9, vertical 0.8), ",
+    ];
+    let circle = "半径0.02の赤い円";
+    let other = "半径0.02の青い円";
+    let red = "radius 0.02 red circle";
+    let blue = "radius 0.02 blue circle";
+    // (of two shapes, of one shape, whether two points give its ends). A group
+    // that is placed lies on the point itself, with no one-shape sentence.
+    let japanese = [
+        (
+            format!("{circle}と{other}を交互に6個並べる。"),
+            format!("{circle}を6個並べる。"),
+            true,
+        ),
+        (
+            format!("{circle}と{other}の順に6個並べる。"),
+            format!("{circle}を6個並べる。"),
+            true,
+        ),
+        (
+            format!("{circle}と{other}を並べる。"),
+            format!("{circle}を2個並べる。"),
+            true,
+        ),
+        (
+            format!("{circle}と{other}の組を並べる。"),
+            format!("{circle}を2個並べる。"),
+            true,
+        ),
+        (
+            format!("{circle}と{other}の組を置く。"),
+            String::new(),
+            false,
+        ),
+        (
+            format!("{circle}と{other}を重ねて置く。"),
+            String::new(),
+            false,
+        ),
+        (
+            format!("{circle}と{other}を交互に6個置く。"),
+            String::new(),
+            false,
+        ),
+        (
+            format!("{circle}と{other}を交互に6個敷き詰める。"),
+            format!("{circle}を6個敷き詰める。"),
+            false,
+        ),
+    ];
+    let english = [
+        (
+            format!("line up 6, alternating a {red} and a {blue}."),
+            format!("line up 6 {red}s."),
+            true,
+        ),
+        (
+            format!("line up a group of a {red} and a {blue}."),
+            format!("line up 2 {red}s."),
+            true,
+        ),
+        (
+            format!("line up a {red} and a {blue}."),
+            format!("line up 2 {red}s."),
+            true,
+        ),
+        (
+            format!("place a group of a {red} and a {blue}."),
+            String::new(),
+            false,
+        ),
+        (format!("place a {red} and a {blue}."), String::new(), false),
+    ];
+    for (canvas, size) in [("square", SQUARE), ("wide", WIDE)] {
+        for (lead, segment) in points
+            .iter()
+            .map(|lead| (lead, false))
+            .chain(segments.iter().map(|lead| (lead, true)))
+        {
+            let bodies = if lead.is_ascii() {
+                english.as_slice()
+            } else {
+                japanese.as_slice()
+            };
+            for (several, one, row) in bodies {
+                if segment && !row {
+                    continue;
+                }
+                let several = format!("{lead}{several}");
+                let score_of_several = score(&several, canvas, 240);
+                assert_eq!(score_of_several.instructions.len(), 2, "{several}");
+                let actual = performed_centers(&score_of_several, size, 240);
+                let expected = if one.is_empty() {
+                    vec![Point::new(0.3, 0.7); actual.len()]
+                } else {
+                    let one = score(&format!("{lead}{one}"), canvas, 240);
+                    performed_centers(&one, size, 240)
+                };
+                assert_eq!(actual.len(), expected.len(), "{several}");
+                for (actual, expected) in actual.iter().zip(&expected) {
+                    assert!(
+                        (actual.x - expected.x).abs() < 1e-9
+                            && (actual.y - expected.y).abs() < 1e-9,
+                        "{several}: {actual:?} != {expected:?}"
+                    );
+                }
+                if segment {
+                    assert_row(&actual, [0.1, 0.2], [0.9, 0.8]);
+                }
+            }
+        }
+    }
+
+    // One shape whose tool or color alternates takes them by the same path.
+    let tools = score(
+        "画面の横0.1、縦0.2から横0.9、縦0.8まで、ペンとチョークを交互にして、半径0.02の赤い円を6個並べる。",
+        "square",
+        240,
+    );
+    assert_row(
+        &performed_centers(&tools, SQUARE, 240),
+        [0.1, 0.2],
+        [0.9, 0.8],
+    );
+
+    // A scatter is centered on the point.
+    let scattered = performed_centers(
+        &score(
+            "画面の横0.5、縦0.5の位置に、半径0.02の赤い円と半径0.02の青い円を交互に6個散らす。",
+            "square",
+            240,
+        ),
+        SQUARE,
+        240,
+    );
+    close(
+        scattered.iter().map(|center| center.x).sum::<f64>() / 6.0,
+        0.5,
+    );
+    close(
+        scattered.iter().map(|center| center.y).sum::<f64>() / 6.0,
+        0.5,
+    );
+
+    // A point off the canvas places nothing, and a fill takes no point.
+    for (source, reason) in [
+        (
+            "画面の横1.3、縦0.7の位置に、赤い円と青い円を交互に6個並べる。",
+            ScoreFieldGap::PositionOutOfRange,
+        ),
+        (
+            "画面の横1.3、縦0.7の位置に、赤い円と青い円の組を置く。",
+            ScoreFieldGap::PositionOutOfRange,
+        ),
+        (
+            "画面の横0.3、縦0.7の位置に、赤い円と青い円を交互に6個埋める。",
+            ScoreFieldGap::InvalidFillTarget,
+        ),
+    ] {
+        let compiled = compile(source, "square", 240);
+        assert_eq!(compiled.gaps, vec![reason], "{source}");
+        assert!(compiled.score.is_none(), "{source}");
     }
 }
 

@@ -603,3 +603,48 @@ fn macro_member_geometry_finishes_internal_scopes_before_outer_placement() {
     );
     assert!((circle.x - target.x).abs() < 1e-9 && (circle.y - target.y).abs() < 1e-9);
 }
+
+/// The range, point or two points before a group whose first member is a word
+/// place the group; they are not left over as the word's own.
+#[test]
+fn a_leading_place_belongs_to_the_group_a_macro_starts() {
+    let single = definition(json!([emit("circle", "red", "0.5", 1)]));
+    let row = "line up ｛Pair｝ and one blue square.";
+    let place = "place ｛Pair｝ and one blue square.";
+    let cycle =
+        "line up five, alternating a group of ｛Pair｝ and a red circle with a blue square.";
+    let range = "In the range horizontal 0.2 to 0.8, vertical 0.6 to 0.7, ";
+    let point = "At horizontal 0.3, vertical 0.7, ";
+    let points = "From horizontal 0.1, vertical 0.2 to horizontal 0.9, vertical 0.8, ";
+    for (lead, body, center) in [
+        (range, row, [0.5, 0.65]),
+        (range, place, [0.5, 0.65]),
+        (range, cycle, [0.5, 0.65]),
+        (point, row, [0.3, 0.7]),
+        (point, place, [0.3, 0.7]),
+        (point, cycle, [0.3, 0.7]),
+        (points, row, [0.5, 0.5]),
+        (points, cycle, [0.5, 0.5]),
+    ] {
+        let source = format!("{lead}{body}");
+        let transformed = stage(&source, &single);
+        let plan = plan_verified_stage15(transformed.verified_effective_view(), context());
+        assert!(
+            plan.diagnostics().is_empty(),
+            "{source}: {:?}",
+            plan.diagnostics()
+        );
+        let groups = plan
+            .placement_groups()
+            .iter()
+            .map(|group| group.placement().at.region)
+            .collect::<Vec<_>>();
+        assert!(
+            groups.iter().any(|[left, top, right, bottom]| {
+                ((left + right) / 2.0 - center[0]).abs() < 1e-9
+                    && ((top + bottom) / 2.0 - center[1]).abs() < 1e-9
+            }),
+            "{source}: {groups:?}"
+        );
+    }
+}

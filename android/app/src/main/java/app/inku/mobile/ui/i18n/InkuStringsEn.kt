@@ -323,6 +323,10 @@ object InkuStringsEn : InkuStrings {
         "edition_unknown" -> "This Saijiki edition is not supported."
         "invalid_numeric_position" -> "Write both coordinates from 0 to 1 without signs. Use at most six decimal places. For fractions, use a numerator from 0 to 1,000,000 and a denominator from 1 to 1,000,000."
         "unsupported_numeric_position" -> "This coordinate has too many digits to represent. Use fewer digits."
+        "missing_entity_head" -> "This part has no word naming a shape (such as a circle or line) or a background color, so it was left out. Surface, tool or sway words alone cannot be drawn."
+        "missing_action_entity" -> "The action in this part (such as placing, lining up or filling the background) has no shape or color to belong to, so this part was left out."
+        "missing_position_entity" -> "The position in this part has no shape to belong to, so this part was left out."
+        "missing_layout_direction_entity" -> "The direction in this part (such as the direction of a row) has no shape to belong to, so this part was left out."
         else -> reason
     }
     override fun pipelinePluginDiagnostic(reason: String, name: String, suggestion: String?) = when (reason) {

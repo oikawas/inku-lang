@@ -484,9 +484,10 @@ fn with_line_edits_feedback(
 /// each line and the places of each one's lines.
 type HiddenProblems = (Vec<ImageDdlProblem>, Vec<Vec<String>>, Vec<Vec<usize>>);
 
-/// The problems found behind the named lines of a rejected DDL (I-775): the
-/// compiler names a sentence without a head only when nothing else in the
-/// work is wrong, so the lines a check names can hide bad lines behind them.
+/// The problems found behind the named lines of a rejected DDL (I-775), when
+/// the lines a check names hide bad lines behind them. Since DDL engine 89 the
+/// compiler names a sentence without a head whatever is wrong in the others,
+/// so a check names those lines itself and this finds none of them again.
 /// The DDL is compiled once more through `recheck` with each named line
 /// (`numbers`, the places of the check's problems) blanked: the line is left
 /// empty, so every other line keeps its place, as the compiler reads a title
@@ -2199,51 +2200,51 @@ mod tests {
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "cbccd866627a370e33e5b048864fb2017446e434c9b64b719f3b75a5032273d9",
+            "2ea2b3d2d96cfba84142432ab1c0d7e19fd747bbc1bf38d1acf8dc81403eb261",
         ),
         (
             "plain/Ja/read=true/review",
-            "e924b443509167a93b9c7be5645afa2c4302c7261859a983e4bd3f9adb8e1b73",
+            "6b8df54943327b767936c83c9b3c571a054864b79c9c71e55462461d0db3d4d3",
         ),
         (
             "plain/Ja/read=true/again",
-            "d1e0db19da9444efab8b3ebc04454e9ea72ed01217b1778f079d2f7b68e71591",
+            "ac278849c90dc596789bdc549a690997c92edadef3ac105a8e58f7cd0eb67026",
         ),
         (
             "composed/Ja/read=true/write",
-            "c12d7b09a984b76a322c5b109f2263fb8fd09100b06aa0654e7f1f798dd8ceb5",
+            "d68291f6a5d0ce2e849422bf32ecf52793cfd387f69eeec486bdfd1c2092ec5c",
         ),
         (
             "composed/Ja/read=true/review",
-            "e436dc54c9b97b348a0ff8691413f1a87ba6738ebe969cbd2a4a21f2f594e580",
+            "6ad25a6cfe37bd8232f28690b836bee9bcaf4cb7053d6324cb1a6badfeb4329f",
         ),
         (
             "composed/Ja/read=true/again",
-            "e62ae6791d0a3028006d5c3ac436aafde92a4288093f1da8a4e342ba7b96c85d",
+            "c7ee120ddf06979993667f55997e5ea94def44e758ce8a497a49e071400c4db7",
         ),
         (
             "plain/Ja/read=false/write",
-            "6ac4ae8c7faff36761ecf7a41552a61ceb655288fd1bea6e2f1ca8f1e63082e8",
+            "db314c9b123ec6f3c6734f79d99794e9b352469c888924f27038bedeceece39d",
         ),
         (
             "plain/Ja/read=false/review",
-            "90192400060bce67d24e94580315a806bad52082252a01fd7406f48cec315776",
+            "fe7ff8cf4409a40339a74067f13919f5249a949c53500c7b54a0d033983c50fd",
         ),
         (
             "plain/Ja/read=false/again",
-            "eb27178be7bd38108ab0e2c227ae1768935341477b32bae92095d701538104c4",
+            "d73c8bb10a7f960af84cfd60bc93c266614100e0dd200cbf3207047f71c691b3",
         ),
         (
             "composed/Ja/read=false/write",
-            "6dd254e78c35f622fd319c806cd289fb267ccc151bf395c1c7166b44cfb82b76",
+            "f907970bcd5aa533b926f7cd582d67baebc099e2f55aef1a4b05cb268b38bd97",
         ),
         (
             "composed/Ja/read=false/review",
-            "bb2935c32e3a91fbb823211d92d59a6042be9db607dad64ab47dc403d4b5f47d",
+            "4321087895c732427af9578269fb7e605bc54a72c7bd677bf983eb03cb5fb24a",
         ),
         (
             "composed/Ja/read=false/again",
-            "0a46bf0240ecb6c3116cc52696356b801d8def308e47327234bade7fa2a15536",
+            "097551f14fa1bfdad04ec1bf83ca4191e21abec4da0c5672a9eb6d296e059c86",
         ),
         (
             "plain/En/read=true/write",
@@ -3030,9 +3031,9 @@ mod tests {
             .collect()
     }
 
-    /// I-775: a sentence without a head is named only when nothing else in
-    /// the work is wrong, so a check can name a few lines and leave the bad
-    /// lines behind them unnamed. A Japanese writing request asked again for
+    /// I-775: a check can name a few lines and leave the bad lines behind
+    /// them unnamed, as it did with the sentences without a head until DDL
+    /// engine 89. A Japanese writing request asked again for
     /// the lines to change compiles once more the DDL with the named lines
     /// blanked, and names the lines that compile finds after the named ones,
     /// in the same form. The named items, the rest of the message, the
@@ -3067,14 +3068,42 @@ mod tests {
                 .find(|item| item["work"] == work)
                 .unwrap()["ddl"]
                 .as_str()
-                .unwrap();
+                .unwrap()
+                // Since DDL 42 「細い実線」 names its line; a tool names no shape.
+                .replace("細い実線", "細いペン");
+            let ddl = ddl.as_str();
+            // The check now names every line itself, and compiling once more
+            // names none of them twice.
             let check = checked(ddl).unwrap();
+            let [whole, twice] = [None, Some(&checked as Recheck<'_>)].map(|recheck| {
+                with_description_ddl_feedback(
+                    write.clone(),
+                    ddl,
+                    &check.problems,
+                    check.unread(),
+                    check.lines(),
+                    true,
+                    limits(),
+                    recheck,
+                )
+                .unwrap()
+            });
+            assert_eq!(whole, twice, "{work}");
+            let whole: Value = serde_json::from_str(&whole.message).unwrap();
+            assert_eq!(named_places(&whole).len(), all, "{work}");
+            // A check that leaves the sentences without a head unnamed.
+            let kept: Vec<usize> = (0..check.problems.len())
+                .filter(|index| check.problems[*index].kind != "missing_entity_head")
+                .collect();
+            let problems: Vec<_> = kept.iter().map(|i| check.problems[*i].clone()).collect();
+            let unread: Vec<_> = kept.iter().map(|i| check.unread()[*i].clone()).collect();
+            let places: Vec<_> = kept.iter().map(|i| check.lines()[*i].clone()).collect();
             let before = with_description_ddl_feedback(
                 write.clone(),
                 ddl,
-                &check.problems,
-                check.unread(),
-                check.lines(),
+                &problems,
+                &unread,
+                &places,
                 true,
                 limits(),
                 None,
@@ -3088,9 +3117,9 @@ mod tests {
             let again = with_description_ddl_feedback(
                 write.clone(),
                 ddl,
-                &check.problems,
-                check.unread(),
-                check.lines(),
+                &problems,
+                &unread,
+                &places,
                 true,
                 limits(),
                 Some(&recheck),
@@ -3122,7 +3151,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .clone();
-            let count = check.problems.len();
+            let count = problems.len();
             assert!(items.len() > count, "{work}");
             assert_eq!(
                 items[..count],

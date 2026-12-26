@@ -2651,6 +2651,8 @@ fn lower_verified_stage15_shared<'a>(
     let mut field_cycle_members = BTreeMap::new();
     let mut standalone_macro_repetitions = Vec::new();
     let mut supported_member_cycles = Vec::new();
+    // The members whose leading range, point or two points places their group.
+    let mut place_owners: BTreeSet<usize> = BTreeSet::new();
     let mut mirror_relations = Vec::new();
 
     let ground =
@@ -2782,6 +2784,58 @@ fn lower_verified_stage15_shared<'a>(
                     }
                 },
             });
+            let owner = group.member_instruction_indices[0];
+            if let (Some(counts), Some(layout)) = (&counts, layout)
+                && let Some(action) = group_layout_action(layout)
+                && let Some(spot) = group_spot(
+                    &document.instructions[owner].entity,
+                    action,
+                    counts
+                        .iter()
+                        .fold(0, |total: u64, count| total.saturating_add(*count)),
+                    context.canvas_format,
+                )
+                .transpose()
+            {
+                match spot {
+                    Ok(spot) => {
+                        for (&member, &count) in group.member_instruction_indices.iter().zip(counts)
+                        {
+                            group_members.insert(member, (spot.region, count));
+                        }
+                        place_owners.insert(owner);
+                        supported_groups.push((
+                            group_index,
+                            source_member_instruction_indices,
+                            layout,
+                            GroupPlace::Spot(spot),
+                        ));
+                    }
+                    Err(reason) => {
+                        omitted_group_members
+                            .extend(group.member_instruction_indices.iter().copied());
+                        diagnostics.push(ScoreLoweringDiagnostic {
+                            owner: ScoreDiagnosticOwner::CoordinatedGroup {
+                                group_index,
+                                member_instruction_indices: source_member_instruction_indices
+                                    .clone(),
+                                spans,
+                            },
+                            disposition: diagnostic_disposition(
+                                error_policy,
+                                &reason,
+                                ScoreOmissionUnit::CoordinatedGroup {
+                                    group_index,
+                                    member_instruction_indices: source_member_instruction_indices,
+                                },
+                                None,
+                            ),
+                            reason,
+                        });
+                    }
+                }
+                continue;
+            }
             let bounds = layout.and_then(|layout| {
                 let range = document.instructions[group.member_instruction_indices[0]]
                     .entity
@@ -2814,12 +2868,12 @@ fn lower_verified_stage15_shared<'a>(
                 for (&member, count) in group.member_instruction_indices.iter().zip(counts) {
                     group_members.insert(member, (region, count));
                 }
+                place_owners.insert(owner);
                 supported_groups.push((
                     group_index,
                     source_member_instruction_indices,
                     layout,
-                    region,
-                    bounds,
+                    GroupPlace::Range { region, bounds },
                 ));
                 continue;
             }
@@ -2974,9 +3028,44 @@ fn lower_verified_stage15_shared<'a>(
             PlacementAction::Tile => inku_score::GroupLayout::Tile,
             PlacementAction::Fill => inku_score::GroupLayout::Overlap,
         };
-        let region = bounds
+        let mut region = bounds
             .and_then(|bounds| group_anchor_region(layout, bounds))
             .unwrap_or([0.5; 4]);
+        let spot = match group_spot(
+            &instruction.entity,
+            action,
+            count.unwrap_or(1),
+            context.canvas_format,
+        ) {
+            Ok(spot) => spot,
+            Err(reason) => {
+                match &members {
+                    SupportedCycleMembers::Field { .. } => {
+                        omitted_group_members.insert(owner_projected_index);
+                    }
+                    SupportedCycleMembers::Units(units) => {
+                        omitted_group_members.extend(units.iter().flatten().copied());
+                    }
+                }
+                diagnostics.push(ScoreLoweringDiagnostic {
+                    owner: source_owner_for_gap(first_source_index, instruction, &reason),
+                    disposition: diagnostic_disposition(
+                        error_policy,
+                        &reason,
+                        ScoreOmissionUnit::SourceInstruction {
+                            instruction_index: first_source_index,
+                        },
+                        None,
+                    ),
+                    reason,
+                });
+                continue;
+            }
+        };
+        if let Some(spot) = &spot {
+            region = spot.region;
+        }
+        place_owners.insert(owner_projected_index);
         match &members {
             SupportedCycleMembers::Field {
                 owner_projected_index,
@@ -3009,6 +3098,7 @@ fn lower_verified_stage15_shared<'a>(
             region,
             domain,
             line_axis,
+            spot,
             fill_region,
         });
     }
@@ -3140,8 +3230,7 @@ fn lower_verified_stage15_shared<'a>(
                 document.coordinated_head_groups.len() + projected_index,
                 vec![source_index],
                 layout,
-                region,
-                bounds,
+                GroupPlace::Range { region, bounds },
             ));
         }
     }
@@ -3334,6 +3423,10 @@ fn lower_verified_stage15_shared<'a>(
                 input.group_region = Some(*region);
                 // The cycle's region already came from the source's range.
                 input.numeric_range = None;
+                if place_owners.contains(&projected_index) {
+                    input.numeric_position = None;
+                    input.numeric_segment = None;
+                }
                 if let Some(objects) = objects.as_deref_mut() {
                     let attempt =
                         resolve_projected_instruction(input, context, |input, context| {
@@ -3479,6 +3572,10 @@ fn lower_verified_stage15_shared<'a>(
                     input.has_named_position = true;
                     input.group_region = Some(*region);
                     input.numeric_range = None;
+                    if place_owners.contains(&projected_index) {
+                        input.numeric_position = None;
+                        input.numeric_segment = None;
+                    }
                 }
                 if let Some(objects) = objects.as_deref_mut() {
                     let relation = instruction
@@ -3631,6 +3728,11 @@ fn lower_verified_stage15_shared<'a>(
                         && !coordinated_members.contains(&projected_index);
                     if implicit_repetition || standalone_fill_members.contains(&projected_index) {
                         body_caller.entity.numeric_range = None;
+                    }
+                    if place_owners.contains(&projected_index) {
+                        body_caller.entity.numeric_range = None;
+                        body_caller.entity.numeric_position = None;
+                        body_caller.entity.numeric_segment = None;
                     }
                     if !implicit_repetition {
                         body_caller.position = None;
@@ -3939,8 +4041,12 @@ fn lower_verified_stage15_shared<'a>(
             continue;
         }
         let count = cycle.count.expect("non-fill cycles resolve an outer count");
-        let recipe = placement_recipe(cycle.action, count, cycle.domain, cycle.line_axis, false)
-            .expect("bounded member cycle recipe");
+        let mut domain = cycle.domain;
+        let recipe = match &cycle.spot {
+            Some(spot) => spot.recipe(cycle.action, count, &mut domain, context.canvas_format),
+            None => placement_recipe(cycle.action, count, domain, cycle.line_axis, false),
+        }
+        .expect("bounded member cycle recipe");
         placement_groups.push(PlacementGroupPlan {
             group_index,
             placement: inku_score::PlacementGroup {
@@ -3955,13 +4061,13 @@ fn lower_verified_stage15_shared<'a>(
                 cycle_members: None,
             },
             logical_count: count,
-            domain: cycle.domain,
+            domain,
             recipe,
             members,
             cycle_occurrence_count: Some(count),
         });
     }
-    for (group_index, members, layout, region, bounds) in supported_groups {
+    for (group_index, members, layout, place) in supported_groups {
         let members = members
             .iter()
             .filter_map(|source| lowered_members.remove(source))
@@ -3976,50 +4082,58 @@ fn lower_verified_stage15_shared<'a>(
             .map(|member| u64::from(member.logical_count()))
             .sum();
         let mut domain = canvas_domain(context).expect("valid canvas ratio");
-        if matches!(
-            layout,
-            inku_score::GroupLayout::Scatter
-                | inku_score::GroupLayout::Tile
-                | inku_score::GroupLayout::Cells
-        ) {
-            scale_domain_to_range(&mut domain, bounds).expect("a closed range scales exactly");
-        }
-        let action = match layout {
-            inku_score::GroupLayout::Overlap => Some(PlacementAction::Place),
-            inku_score::GroupLayout::HorizontalSourceOrder => Some(PlacementAction::LineUp),
-            inku_score::GroupLayout::Scatter => Some(PlacementAction::Scatter),
-            inku_score::GroupLayout::Tile => Some(PlacementAction::Tile),
-            // Performance sizes the cells from the drawn copies.
-            inku_score::GroupLayout::Cells => None,
-        };
-        // Like a shape, a scene row crosses the canvas through the range's
-        // center. Keep the group's other layouts and unranged rows unchanged.
-        let (axis, region) = if layout == inku_score::GroupLayout::HorizontalSourceOrder
-            && group_index >= document.coordinated_head_groups.len()
-            && document.instructions[group_index - document.coordinated_head_groups.len()]
-                .entity
-                .numeric_range
-                .is_some()
-        {
-            let axis = range_long_axis(bounds);
-            let region = match line_up_chord(bounds, axis, &mut domain)
-                .expect("validated axis-aligned scene row")
-            {
-                Some([x, y]) => {
-                    let x = x.to_f64().expect("bounded chord center");
-                    let y = y.to_f64().expect("bounded chord center");
-                    [x, y, x, y]
+        let action = group_layout_action(layout);
+        let (region, recipe) = match place {
+            GroupPlace::Spot(spot) => (
+                spot.region,
+                match action {
+                    Some(action) => spot
+                        .recipe(action, logical_count, &mut domain, context.canvas_format)
+                        .expect("validated group spot"),
+                    None => PlacementRecipe::Cells,
+                },
+            ),
+            GroupPlace::Range { region, bounds } => {
+                if matches!(
+                    layout,
+                    inku_score::GroupLayout::Scatter
+                        | inku_score::GroupLayout::Tile
+                        | inku_score::GroupLayout::Cells
+                ) {
+                    scale_domain_to_range(&mut domain, bounds)
+                        .expect("a closed range scales exactly");
                 }
-                None => region,
-            };
-            (axis, region)
-        } else {
-            ([1, 0], region)
-        };
-        let recipe = match action {
-            Some(action) => placement_recipe(action, logical_count, domain, axis, false)
-                .expect("bounded validated group recipe"),
-            None => PlacementRecipe::Cells,
+                // Like a shape, a scene row crosses the canvas through the range's
+                // center. Keep the group's other layouts and unranged rows unchanged.
+                let (axis, region) = if layout == inku_score::GroupLayout::HorizontalSourceOrder
+                    && group_index >= document.coordinated_head_groups.len()
+                    && document.instructions[group_index - document.coordinated_head_groups.len()]
+                        .entity
+                        .numeric_range
+                        .is_some()
+                {
+                    let axis = range_long_axis(bounds);
+                    let region = match line_up_chord(bounds, axis, &mut domain)
+                        .expect("validated axis-aligned scene row")
+                    {
+                        Some([x, y]) => {
+                            let x = x.to_f64().expect("bounded chord center");
+                            let y = y.to_f64().expect("bounded chord center");
+                            [x, y, x, y]
+                        }
+                        None => region,
+                    };
+                    (axis, region)
+                } else {
+                    ([1, 0], region)
+                };
+                let recipe = match action {
+                    Some(action) => placement_recipe(action, logical_count, domain, axis, false)
+                        .expect("bounded validated group recipe"),
+                    None => PlacementRecipe::Cells,
+                };
+                (region, recipe)
+            }
         };
         // These are local coordinates; only the group carries the semantic placement.
         for member in &members {
@@ -5785,21 +5899,7 @@ fn resolve_object_plan(
         } else if !path.is_empty() {
             PlacementRecipe::Polyline { points: path }
         } else if let Some(ends) = segment.filter(|_| resolved.action == PlacementAction::LineUp) {
-            // A row between two points: n cells along a horizontal or vertical
-            // row, as a named row's cells divide the canvas; the canvas for
-            // any other row.
-            let recipe =
-                segment_row_recipe(segment_span(ends, context.canvas_format)?, u64::from(n))?;
-            match &recipe {
-                PlacementRecipe::HorizontalLine { cell_width } => {
-                    domain[0] = reduced_ratio(cell_width.mul_i128(n.into())?);
-                }
-                PlacementRecipe::VerticalLine { cell_height } => {
-                    domain[1] = reduced_ratio(cell_height.mul_i128(n.into())?);
-                }
-                _ => {}
-            }
-            recipe
+            segment_row(ends, u64::from(n), &mut domain, context.canvas_format)?
         } else {
             placement_recipe(
                 resolved.action,
@@ -5934,6 +6034,8 @@ struct SupportedMemberCycle {
     region: [f64; 4],
     domain: [Rational; 2],
     line_axis: [i8; 2],
+    /// The point or two points that place the cycle instead of its region.
+    spot: Option<GroupSpot>,
     fill_region: Option<ResolvedFillRegion>,
 }
 
@@ -7409,6 +7511,105 @@ fn resolve_complete_object<'a>(
     })
 }
 
+/// Where a group of different shapes goes: over a range, or at the point or
+/// between the two points its first member carries for it.
+enum GroupPlace {
+    Range {
+        region: [f64; 4],
+        bounds: crate::geometry::RationalRange,
+    },
+    Spot(GroupSpot),
+}
+
+/// A point, or two points, that place a group of different shapes as they
+/// place copies of one shape (DDL 42).
+#[derive(Clone, Copy)]
+struct GroupSpot {
+    /// The point, or the middle of the two points, as one point of a range.
+    region: [f64; 4],
+    /// The two points a row runs between.
+    row: Option<[Rational; 4]>,
+}
+
+/// The point or two points `entity` carries for a group that lays out `count`
+/// occurrences by `action`, or `None` when it carries neither. As for one
+/// shape, a point off the canvas places nothing, two points are only the ends
+/// of a row of two or more, and a fill takes a region rather than a point.
+fn group_spot(
+    entity: &crate::SemanticEntity,
+    action: PlacementAction,
+    count: u64,
+    canvas: CanvasFormat,
+) -> Result<Option<GroupSpot>, ScoreFieldGap> {
+    if let Some(position) = &entity.numeric_position {
+        if action == PlacementAction::Fill {
+            return Err(ScoreFieldGap::InvalidFillTarget);
+        }
+        let exact: crate::geometry::ExactPosition = position.into();
+        let x = Rational::from_decimal(exact.x)?;
+        let y = Rational::from_decimal(exact.y)?;
+        if !x.in_unit_interval() || !y.in_unit_interval() {
+            return Err(ScoreFieldGap::PositionOutOfRange);
+        }
+        let (x, y) = (x.to_f64()?, y.to_f64()?);
+        return Ok(Some(GroupSpot {
+            region: [x, y, x, y],
+            row: None,
+        }));
+    }
+    let Some(segment) = entity
+        .numeric_segment
+        .as_ref()
+        .filter(|segment| segment.via.is_empty())
+    else {
+        return Ok(None);
+    };
+    if action != PlacementAction::LineUp || count < 2 {
+        return Err(ScoreFieldGap::UnsupportedNumericSegment);
+    }
+    let ends = segment_ends(segment)?;
+    // The cells of any row up to `count` stay representable, so the recipe can
+    // be built after a member that cannot be drawn has left the group.
+    for extent in segment_span(ends, canvas)? {
+        extent.mul_i128(count.into())?;
+        extent.div_i128(count.max(1).into())?;
+    }
+    let x = reduced_ratio(ends[0].add(ends[2])?.div_i128(2)?).to_f64()?;
+    let y = reduced_ratio(ends[1].add(ends[3])?.div_i128(2)?).to_f64()?;
+    Ok(Some(GroupSpot {
+        region: [x, y, x, y],
+        row: Some(ends),
+    }))
+}
+
+impl GroupSpot {
+    /// The recipe of `n` occurrences; a row sets the domain its cells divide.
+    fn recipe(
+        self,
+        action: PlacementAction,
+        n: u64,
+        domain: &mut [Rational; 2],
+        canvas: CanvasFormat,
+    ) -> Result<PlacementRecipe, ScoreFieldGap> {
+        match self.row {
+            None => placement_recipe(action, n, *domain, [1, 0], true),
+            Some(ends) => segment_row(ends, n, domain, canvas),
+        }
+    }
+}
+
+/// The action a group's layout performs, or `None` for cells, which the
+/// performance sizes from the drawn copies.
+fn group_layout_action(layout: inku_score::GroupLayout) -> Option<PlacementAction> {
+    match layout {
+        inku_score::GroupLayout::Overlap => Some(PlacementAction::Place),
+        inku_score::GroupLayout::HorizontalSourceOrder => Some(PlacementAction::LineUp),
+        inku_score::GroupLayout::Scatter => Some(PlacementAction::Scatter),
+        inku_score::GroupLayout::Tile => Some(PlacementAction::Tile),
+        inku_score::GroupLayout::Cells => None,
+    }
+}
+
 /// How a coordinated group uses the range of its position: overlapping members
 /// place at one spot, and every other layout distributes over the range.
 fn group_range_use(layout: inku_score::GroupLayout) -> crate::geometry::RangeUse {
@@ -7663,6 +7864,28 @@ pub(crate) fn segment_row_recipe(
         (0, 1) => PlacementRecipe::VerticalLine { cell_height: y },
         _ => PlacementRecipe::DiagonalLine { step: [x, y] },
     })
+}
+
+/// The recipe of a row of `n` marks between two points, with the domain its
+/// cells divide: n cells along a horizontal or vertical row, as a named row's
+/// cells divide the canvas; the canvas for any other row.
+fn segment_row(
+    ends: [Rational; 4],
+    n: u64,
+    domain: &mut [Rational; 2],
+    canvas: CanvasFormat,
+) -> Result<PlacementRecipe, ScoreFieldGap> {
+    let recipe = segment_row_recipe(segment_span(ends, canvas)?, n)?;
+    match &recipe {
+        PlacementRecipe::HorizontalLine { cell_width } => {
+            domain[0] = reduced_ratio(cell_width.mul_i128(n.into())?);
+        }
+        PlacementRecipe::VerticalLine { cell_height } => {
+            domain[1] = reduced_ratio(cell_height.mul_i128(n.into())?);
+        }
+        _ => {}
+    }
+    Ok(recipe)
 }
 
 /// A line drawn between two points written in numbers: from the first to the

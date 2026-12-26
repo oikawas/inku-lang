@@ -69,17 +69,28 @@ fn unresolved_clause_owns_its_invalid_sequence_diagnostic() {
 
     assert_eq!(
         result.compiler_lock.as_ref().unwrap().state,
-        CompilerLockState::IncompleteKnownHole,
+        CompilerLockState::BlockedDiagnostic,
         "holes={:?}; conflicts={:?}; blocking={:?}",
         result.holes,
         result.conflicts,
         result.blocking_diagnostics
     );
     assert!(result.conflicts.is_empty(), "{:?}", result.conflicts);
-    assert!(
-        result.blocking_diagnostics.is_empty(),
-        "{:?}",
-        result.blocking_diagnostics
+    // The clause holds its own sequence; the sway without a shape after it is
+    // named by itself (DDL engine 89).
+    assert_eq!(
+        result
+            .blocking_diagnostics
+            .iter()
+            .map(|diagnostic| {
+                let span = diagnostic.span.unwrap();
+                (
+                    diagnostic.kind.as_str(),
+                    &source[span.start_byte..span.end_byte],
+                )
+            })
+            .collect::<Vec<_>>(),
+        [("missing_entity_head", "小さく")]
     );
     assert_eq!(result.holes.len(), 1, "{:?}", result.holes);
     let hole = &result.holes[0];

@@ -2212,7 +2212,7 @@ const STAGE1_CONTEXT_EN: &str = "The canvas format, catalog ID, and catalog mode
 fn stage1_vocabulary_roles(language: ResolvedInstructionLanguage) -> String {
     match language {
         ResolvedInstructionLanguage::Ja => r#"一覧の語は、書かれた形のまま上の構文に当てて使い、同義語や複合語を作らない。行頭の部類の名（「かたち:」など）は見出しで、文に書かない。
-部類の役：かたち＝描く形の head、てざわり＝道具、つらなり＝線の続き方、おもて＝面。てざわり・つらなり・おもての語だけでは、head にも動作にもならない。
+部類の役：かたち＝描く形の head、てざわり＝道具、つらなり＝線の続き方、おもて＝面。てざわり・おもての語だけでは、head にも動作にもならない。つらなりの語は、ほかに形の語の無い文でだけ「点線の線」と同じに読む。
 図形命令と支持体・背景は別の構文である。地を指定するなら、じの語を単独の文にする。背景色は「背景を<色>で埋める。」。いずれも任意で、必要な描画対象の代用ではない。"#.to_owned(),
         ResolvedInstructionLanguage::En => r#"Use the listed forms exactly as written, with the grammar above; do not invent synonyms or compound terms. The category name at the start of each row ("forms:" and so on) is a heading, not a word for a sentence.
 Category roles: forms = the drawing head; touches = the tool; continuity = how a line continues; surfaces = the face. A touches, continuity, or surfaces word alone is never a head or an action.

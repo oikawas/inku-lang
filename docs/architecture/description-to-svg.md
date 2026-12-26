@@ -217,7 +217,7 @@ Core hands the host the visible DDL and the next authority state as one CAS save
 | `blocked_conflict` | There is a conflict of meaning | Only the independent remainder is drawn through the sealed projection. Not sent for completion |
 | `blocked_diagnostic` | Stopped by a diagnostic such as integrity | Stops unless the sealed projection can draw something |
 
-An ambiguous reference, a reference with no candidate, or several candidates are never guessed by first/nearest/last; they fail closed as typed issues. When the state is not `canonical_ready`, `execution_projection` still delivers independent instructions by omitting established local units, and records the omissions as upstream diagnostics. Omitting every drawing unit, or an integrity failure, stops. A sentence without a shape (a surface, tool or sway word written as a shape, for example) that no hole holds is named by a blocking diagnostic with its span (`missing_entity_head` and the like) and left out (DDL engine 71 onward; until then the whole document stopped with `missing_canonical_semantic_identity`, which carries no span).
+An ambiguous reference, a reference with no candidate, or several candidates are never guessed by first/nearest/last; they fail closed as typed issues. When the state is not `canonical_ready`, `execution_projection` still delivers independent instructions by omitting established local units, and records the omissions as upstream diagnostics. Omitting every drawing unit, or an integrity failure, stops. A sentence without a shape (a surface, tool or sway word written as a shape, for example) that no hole, conflict or blocking diagnostic in it holds is named once by a blocking diagnostic with its span (`missing_entity_head` and the like) and left out (DDL engine 71 onward, and since 89 whatever is wrong in the other sentences; until then the whole document stopped with `missing_canonical_semantic_identity`, which carries no span).
 
 ## Completion (formerly Stage 2)
 
@@ -297,7 +297,7 @@ The host supplies trusted render options (resolved color map, render seed, Lift 
 | 14 | Completion | Valid candidate | Waits for the author (409 on compatibility routes) | `awaiting_patch_approval` |
 | 15 | Completion | Failure or decline | Keeps the saved DDL and waits for the author's edit | `needs_user_edit` |
 | 16 | Lower | Part cannot hold | Omits the smallest unit and continues | Downstream diagnostics, `complete_with_omissions` |
-| 16a | Compile | A sentence without a shape that no hole holds | Names that sentence alone with its span and leaves it out | `missing_entity_head` and the like, `complete_with_omissions` |
+| 16a | Compile | A sentence without a shape that no hole, conflict or blocking diagnostic in it holds | Names that sentence alone with its span and leaves it out | `missing_entity_head` and the like, `complete_with_omissions` |
 | 17 | Resources | A single primitive's count exceeds the limit | Delivers the largest executable prefix | Resource diagnostic (requested, executed, reason) |
 | 18 | Resources | A coordinated unit exceeds the limit | Omits the whole unit | Resource omission |
 | 19 | Lower | Nothing left to draw | Stops | `stopped`, `needs_user_edit` |

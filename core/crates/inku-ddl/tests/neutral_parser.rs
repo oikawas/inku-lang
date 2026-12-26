@@ -894,6 +894,9 @@ fn japanese_color_inflection_classes_keep_canonical_identity_and_exact_surface()
         ("黒い円", "黒"),
         ("青い", "青"),
         ("赤い", "赤"),
+        ("黄色い", "黄"),
+        ("黄色い円", "黄"),
+        ("黄色の円", "黄"),
         ("灰色", "灰"),
         ("紫色", "紫"),
     ] {
@@ -929,7 +932,7 @@ fn japanese_color_inflection_classes_keep_canonical_identity_and_exact_surface()
         );
     }
 
-    for source in ["緑い", "灰い", "極黒い"] {
+    for source in ["黄い", "緑い", "灰い", "極黒い", "極黄色い"] {
         let document = NormalizedDdlDocument::new(
             source.to_owned(),
             ResolvedInstructionLanguage::Ja,

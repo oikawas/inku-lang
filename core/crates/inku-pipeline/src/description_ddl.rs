@@ -484,9 +484,10 @@ fn with_line_edits_feedback(
 /// each line and the places of each one's lines.
 type HiddenProblems = (Vec<ImageDdlProblem>, Vec<Vec<String>>, Vec<Vec<usize>>);
 
-/// The problems found behind the named lines of a rejected DDL (I-775): the
-/// compiler names a sentence without a head only when nothing else in the
-/// work is wrong, so the lines a check names can hide bad lines behind them.
+/// The problems found behind the named lines of a rejected DDL (I-775), when
+/// the lines a check names hide bad lines behind them. Since DDL engine 89 the
+/// compiler names a sentence without a head whatever is wrong in the others,
+/// so a check names those lines itself and this finds none of them again.
 /// The DDL is compiled once more through `recheck` with each named line
 /// (`numbers`, the places of the check's problems) blanked: the line is left
 /// empty, so every other line keeps its place, as the compiler reads a title
@@ -3030,9 +3031,9 @@ mod tests {
             .collect()
     }
 
-    /// I-775: a sentence without a head is named only when nothing else in
-    /// the work is wrong, so a check can name a few lines and leave the bad
-    /// lines behind them unnamed. A Japanese writing request asked again for
+    /// I-775: a check can name a few lines and leave the bad lines behind
+    /// them unnamed, as it did with the sentences without a head until DDL
+    /// engine 89. A Japanese writing request asked again for
     /// the lines to change compiles once more the DDL with the named lines
     /// blanked, and names the lines that compile finds after the named ones,
     /// in the same form. The named items, the rest of the message, the
@@ -3068,13 +3069,38 @@ mod tests {
                 .unwrap()["ddl"]
                 .as_str()
                 .unwrap();
+            // The check now names every line itself, and compiling once more
+            // names none of them twice.
             let check = checked(ddl).unwrap();
+            let [whole, twice] = [None, Some(&checked as Recheck<'_>)].map(|recheck| {
+                with_description_ddl_feedback(
+                    write.clone(),
+                    ddl,
+                    &check.problems,
+                    check.unread(),
+                    check.lines(),
+                    true,
+                    limits(),
+                    recheck,
+                )
+                .unwrap()
+            });
+            assert_eq!(whole, twice, "{work}");
+            let whole: Value = serde_json::from_str(&whole.message).unwrap();
+            assert_eq!(named_places(&whole).len(), all, "{work}");
+            // A check that leaves the sentences without a head unnamed.
+            let kept: Vec<usize> = (0..check.problems.len())
+                .filter(|index| check.problems[*index].kind != "missing_entity_head")
+                .collect();
+            let problems: Vec<_> = kept.iter().map(|i| check.problems[*i].clone()).collect();
+            let unread: Vec<_> = kept.iter().map(|i| check.unread()[*i].clone()).collect();
+            let places: Vec<_> = kept.iter().map(|i| check.lines()[*i].clone()).collect();
             let before = with_description_ddl_feedback(
                 write.clone(),
                 ddl,
-                &check.problems,
-                check.unread(),
-                check.lines(),
+                &problems,
+                &unread,
+                &places,
                 true,
                 limits(),
                 None,
@@ -3088,9 +3114,9 @@ mod tests {
             let again = with_description_ddl_feedback(
                 write.clone(),
                 ddl,
-                &check.problems,
-                check.unread(),
-                check.lines(),
+                &problems,
+                &unread,
+                &places,
                 true,
                 limits(),
                 Some(&recheck),
@@ -3122,7 +3148,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .clone();
-            let count = check.problems.len();
+            let count = problems.len();
             assert!(items.len() > count, "{work}");
             assert_eq!(
                 items[..count],

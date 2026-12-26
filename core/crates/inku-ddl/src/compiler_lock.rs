@@ -1,6 +1,6 @@
 //! Typed delivery, canonical compiler identity, and lock construction.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 
 use crate::sha256_hex;
 use serde::Serialize;
@@ -521,8 +521,9 @@ struct Projection {
     conflicts: Vec<CompilerConflict>,
     blocking: Vec<CompilerBlockingDiagnostic>,
     /// The local issues of a sentence without a head, an action, a position
-    /// or a direction, left to the holes around them: when there are none,
-    /// each is named at its first occurrence (DDL engine 71).
+    /// or a direction, left to a hole, conflict or blocking diagnostic of that
+    /// sentence: when it has none, the sentence is named
+    /// (`name_deferred_sentences`).
     deferred: Vec<(String, SourceSpan)>,
 }
 
@@ -539,6 +540,66 @@ struct ExclusiveContinuationClaimProjection {
 }
 
 type ContinuationClaimKey = (usize, usize);
+
+/// Name each sentence whose local issues nothing in it holds, once: the
+/// sentence is left out rather than the whole document stopped (a surface word
+/// written as a shape, DDL engine 71), whatever is wrong in the others (DDL
+/// engine 89). The missing head speaks for the sentence before the action,
+/// position or direction left without one. Incompleteness that the compiler
+/// cannot name still stops the document.
+fn name_deferred_sentences(
+    projection: &mut Projection,
+    semantic_document: &SemanticDocumentResult,
+) {
+    let deferred = std::mem::take(&mut projection.deferred);
+    let held = projection
+        .holes
+        .iter()
+        .map(|hole| hole.span)
+        .chain(projection.conflicts.iter().filter_map(|item| item.span))
+        .chain(projection.blocking.iter().filter_map(|item| item.span))
+        .collect::<Vec<_>>();
+    if deferred.is_empty() {
+        if projection.holes.is_empty()
+            && projection.conflicts.is_empty()
+            && projection.blocking.is_empty()
+        {
+            add_blocking(projection, MISSING_CANONICAL_SEMANTIC_IDENTITY, None);
+        }
+        return;
+    }
+    let clauses = &semantic_document
+        .instruction_association
+        .association
+        .clause_stream
+        .clauses;
+    let mut named = BTreeMap::<(usize, usize), (String, SourceSpan)>::new();
+    for (kind, span) in deferred {
+        let sentence = clauses
+            .iter()
+            .map(|clause| clause.span)
+            .find(|clause| clause.start_byte <= span.start_byte && span.end_byte <= clause.end_byte)
+            .unwrap_or(span);
+        if held.iter().any(|other| {
+            other.start_byte < sentence.end_byte && sentence.start_byte < other.end_byte
+        }) {
+            continue;
+        }
+        let missing_head = kind == SemanticAssociationIssueKind::MissingEntityHead.as_str();
+        match named.entry(span_key(sentence)) {
+            Entry::Vacant(entry) => {
+                entry.insert((kind, span));
+            }
+            Entry::Occupied(mut entry) if missing_head && entry.get().0 != kind => {
+                entry.insert((kind, span));
+            }
+            Entry::Occupied(_) => {}
+        }
+    }
+    for (kind, span) in named.into_values() {
+        add_blocking(projection, &kind, Some(span));
+    }
+}
 
 /// Compile one source-preserving document without selecting defaults, targets, Score, or runtime
 /// behavior. I-581 and, when eligible, I-582 are each invoked exactly once.
@@ -581,22 +642,8 @@ pub fn compile_typed_ddl(
     );
     let mut projection = project_deliveries(&document, &semantic_document);
     let canonical_ready = semantic_document.canonical_bytes.is_some();
-    if !canonical_ready
-        && projection.holes.is_empty()
-        && projection.conflicts.is_empty()
-        && projection.blocking.is_empty()
-    {
-        // With no hole to hold a sentence's local issues, the sentence is named
-        // and left out rather than the whole document stopped (a surface word
-        // written as a shape, 2026-10-24). Incompleteness the compiler cannot
-        // name still stops it.
-        let deferred = std::mem::take(&mut projection.deferred);
-        if deferred.is_empty() {
-            add_blocking(&mut projection, MISSING_CANONICAL_SEMANTIC_IDENTITY, None);
-        }
-        for (kind, span) in deferred {
-            add_blocking(&mut projection, &kind, Some(span));
-        }
+    if !canonical_ready {
+        name_deferred_sentences(&mut projection, &semantic_document);
     }
     sort_projection(&mut projection);
     let structured_semantic_occurrence_digest = sha256_hex(&structured_semantic_occurrence_bytes(

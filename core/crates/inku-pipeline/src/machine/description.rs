@@ -1398,13 +1398,12 @@ mod tests {
         assert_eq!(message(&again), message(&state));
     }
 
-    /// I-775: a run asked again for the lines to change also names the lines
-    /// its compile finds once the named lines are blanked, compiled as the
-    /// run compiles (69ba940e: the check names 2 lines, and 20 texts on 21
-    /// more lines stand behind them). The round and the retry event still
-    /// count the check's problems.
+    /// A run asked again for the lines to change names every bad line once,
+    /// the sentences without a head beside the other problems (69ba940e: 23
+    /// lines; until DDL engine 89 the check named 2 of them, I-775). The round
+    /// and the retry event count the same problems.
     #[test]
-    fn a_run_asked_again_names_the_lines_behind_the_named_ones() {
+    fn a_run_asked_again_names_every_bad_line_once() {
         let fixture: Value =
             serde_json::from_str(include_str!("../../tests/data/i775-hidden-lines-v1.json"))
                 .unwrap();
@@ -1435,7 +1434,7 @@ mod tests {
             &a4_compiler(),
         )
         .unwrap();
-        assert!(problems.len() > check.problems.len());
+        assert_eq!(problems.len(), check.problems.len());
         assert_eq!(
             rounds(&state),
             [(LlmStage::WriteDescriptionDdl, false, check.problems.len())]

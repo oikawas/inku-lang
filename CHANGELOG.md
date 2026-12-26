@@ -1228,6 +1228,10 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 - Fixed the area of the strong color law, which could shrink a thing that was already large enough and leave a gap at the edges of a sky or a ground as wide as the paper. The law now changes a size only to make a small thing larger.
 
+- Fixed the checkerboard (ichimatsu) and scale (uroko) patterns.
+  - They are drawn when one of the two colors is the same as the ground or near it, such as a black and white board on a white ground. Before, the pattern was not drawn when either color was near the ground. It is still not drawn when both are.
+  - A pattern of an even number of columns no longer loses one: a board of eight columns is drawn with eight.
+
 ## v2.15.681 (2026-12-26 / Build 1773)
 
 - Fixed Gemini paintings with long instructions losing their review. A single input over about 80% of the TPM set for the model service (about 13,000 with the first value of 16,000) was refused without being sent.

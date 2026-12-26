@@ -164,3 +164,12 @@ fn a_strong_color_enlarges_a_small_layer_and_never_shrinks_one() {
     let kept = painted_source(&band, En, "C9", &strong("15-30")).unwrap();
     assert!(kept.contains("width 1.0, height 0.1"), "{kept}");
 }
+
+#[test]
+fn a_board_with_one_color_in_the_ground_keeps_its_alternation() {
+    let tiles = "Tile 8 flat squares side length 0.125 in the range horizontal 0 to 1, vertical 0 to 0.125, alternating black and white.";
+    let circle = "Place one blue flat circle diameter 0.3 at horizontal 0.3, vertical 0.6.";
+    let source = format!("{EN_HEAD}{circle}\n{tiles}");
+    let after = painted_source(&source, En, "C7", &kasane("none", "small")).unwrap();
+    assert_eq!(after.lines().last(), Some(tiles), "{after}");
+}

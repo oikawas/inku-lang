@@ -2635,4 +2635,112 @@ mod tests {
 
         check(&a, doc, MeasureState::Unmeasurable);
     }
+
+    /// The sentences C2 lays for one thing on a ground, or the card's reason.
+    fn tiled(
+        ground: &str,
+        pattern: &str,
+        colors: &[&str],
+        area: &str,
+    ) -> Result<Vec<String>, String> {
+        let config = crate::focused_flow::config();
+        let fixture: Value =
+            serde_json::from_str(include_str!("../tests/data/laws-port-v1.json")).unwrap();
+        let palette: ResolvedPaletteDto =
+            serde_json::from_value(fixture["cases"][0]["compiler"]["host"]["palette"].clone())
+                .unwrap();
+        let answer: CompositionAnswer = serde_json::from_value(json!({
+            "thesis": "x", "form": "grid",
+            "things": [{"thing": 1, "what": "board", "role": "field", "kind": "surface", "quote": "board"}],
+            "main_law": "C2",
+            "laws": {"C2": {"thing": 1, "pattern": pattern, "area": area, "unit": "1/8", "colors": colors}},
+            "reason": "r"
+        }))
+        .unwrap();
+        let written = sentences(&[
+            (0, &format!("Fill the background with {ground}.")),
+            (
+                1,
+                "Place one red flat square side length 0.125 at horizontal 0.5, vertical 0.5.",
+            ),
+        ]);
+        let (built, records) = build_cards_with_locks(
+            &written,
+            "Aspect ratio 1:1.",
+            &answer,
+            &CardGround {
+                palette: &palette,
+                canvas_format_id: config.compiler.host.canvas_format_id(),
+                limits: crate::laws::ScoreLimits::of(&config.compiler),
+            },
+            ResolvedInstructionLanguage::En,
+            &[],
+            Some(&[]),
+            &|source| {
+                let document =
+                    NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new())
+                        .ok()?;
+                crate::core_boundary::compile_committed(document, &[], &config.compiler)
+                    .ok()?
+                    .score
+            },
+        );
+        if records[0].built {
+            Ok(built[1..].iter().map(|item| item.text.clone()).collect())
+        } else {
+            Err(records[0].reason.clone())
+        }
+    }
+
+    #[test]
+    fn a_board_is_drawn_when_one_of_its_two_colors_is_seen() {
+        for (ground, colors) in [
+            ("white", vec!["black", "white"]),
+            ("black", vec!["black", "white"]),
+            ("white", vec!["black"]),
+        ] {
+            for pattern in ["ichimatsu", "uroko"] {
+                let rows = tiled(ground, pattern, &colors, "whole").unwrap();
+                assert!(
+                    rows[0].contains("black") && rows[0].contains("white"),
+                    "{rows:?}"
+                );
+            }
+        }
+        for (ground, colors) in [("white", vec!["white"]), ("black", vec!["black", "blue"])] {
+            assert_eq!(
+                tiled(ground, "ichimatsu", &colors, "whole"),
+                Err("invisible_color".to_owned())
+            );
+        }
+        // A pattern of lines draws its first color only.
+        for pattern in ["seigaiha", "shippo", "kikko"] {
+            assert!(tiled("white", pattern, &["black", "white"], "whole").is_ok());
+            assert_eq!(
+                tiled("white", pattern, &["white", "black"], "whole"),
+                Err("invisible_color".to_owned())
+            );
+        }
+    }
+
+    #[test]
+    fn a_board_of_an_even_length_keeps_its_columns() {
+        let rows = tiled("white", "ichimatsu", &["black", "red"], "whole").unwrap();
+        assert_eq!(rows.len(), 8, "{rows:?}");
+        for (k, row) in rows.iter().enumerate() {
+            let begins = if k % 2 == 0 {
+                ("black", "red")
+            } else {
+                ("red", "black")
+            };
+            assert!(
+                row.find(begins.0).unwrap() < row.find(begins.1).unwrap(),
+                "row {k}: {row}"
+            );
+            assert!(
+                row.contains("Tile 8 flat") && row.contains("horizontal 0 to 1,"),
+                "{row}"
+            );
+        }
+    }
 }

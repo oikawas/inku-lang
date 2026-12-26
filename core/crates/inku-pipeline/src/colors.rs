@@ -5299,6 +5299,27 @@ impl<'a> Painting<'a> {
         }
     }
 
+    /// Whether a layer is a board, tiles of two colors in turn, with one of the
+    /// two seen: the other is the ground between them.
+    fn board_seen(&self, layer: usize) -> bool {
+        let positions = self.positions(layer);
+        !positions.is_empty()
+            && positions.iter().all(|position| {
+                let instruction = &self.out.score.instructions[*position];
+                matches!(
+                    laws::recipe(instruction),
+                    Some(inku_score::ResolvedPlacementRecipe::Grid { .. })
+                ) && instruction
+                    .arrangement
+                    .as_ref()
+                    .is_some_and(|arrangement| arrangement.color_cycle.len() == 2)
+            })
+            && self
+                .colors_of(layer)
+                .into_iter()
+                .any(|color| self.seen(layer, color) >= VISIBLE)
+    }
+
     fn visible_fix(&mut self) -> Result<(), Refusal> {
         let named = named(self.answer);
         let layers: Vec<usize> = self.context.layers().collect();
@@ -5316,6 +5337,9 @@ impl<'a> Painting<'a> {
             };
             if named.contains_key(&layer) || self.chosen_by_answer.contains(&layer) {
                 return Err(self.unseen(layer, unseen));
+            }
+            if self.board_seen(layer) {
+                continue;
             }
             let fixed: BTreeMap<usize, Vec<Color>> = self
                 .context

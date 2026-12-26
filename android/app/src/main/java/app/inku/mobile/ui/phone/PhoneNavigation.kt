@@ -48,6 +48,9 @@ class PhoneNavigation(
 
     fun closeSheet() = mutableState.update { it.copy(sheet = null) }
 
+    /** The examples go back to 「作る」. A late dismissal finds another window and leaves it. */
+    fun closeExamples() = mutableState.update { if (it.sheet == PhoneSheet.Examples) it.copy(sheet = PhoneSheet.Make) else it }
+
     /** Only the work's page has covers. */
     fun openCover(cover: PhoneCover) =
         mutableState.update { if (it.path.lastOrNull() == PhoneRoute.Work) it.copy(cover = cover) else it }
@@ -106,6 +109,7 @@ class PhoneNavigation(
     fun back(): Boolean {
         val current = state.value
         when {
+            current.sheet == PhoneSheet.Examples -> closeExamples()
             current.sheet != null -> closeSheet()
             current.cover != null -> closeCover()
             current.path.isNotEmpty() -> close(current.path.last())

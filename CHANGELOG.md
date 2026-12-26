@@ -76,6 +76,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On the Android work page, long-press a thing in the picture to hold it and move it with your finger. Choose whether what overlaps it, such as a shadow, moves too, and go on to move other things. **Keep this** then saves the result as one new work in the same series, without an LLM. **Cancel** or the phone's back returns to the saved picture. The original does not change. The new work can be refined by its colors and touch only.
 
+- The **Create** window on Android now has **Examples**. Choosing one of the Japanese or English texts puts it in the description. Drawing does not start, and with unsaved writing you are asked first. On the **Examples** page in Settings you can rewrite, add, delete and reorder them, up to 10 in each language. They are kept on the phone, and each language can go back to the original examples.
+
 
 - Added shared core rules for choosing color and touch options on phones and linking words in a description to sections of the instructions.
 
@@ -1221,6 +1223,15 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.674 (2026-12-26 / Build 1766)
+
+- **Exhibit** on the Web shows unfilled circles in a new way and moves the work as a whole. Films saved from it do the same. Saved works and ordinary listening do not change.
+  - Unfilled circles and ellipses are no longer balls. They become rings that follow the drawn outline, or wire globes. Works with up to 30 clear circles get wire globes, and works with only faint circles, or with many, get rings.
+  - A large filled circle under an unfilled one is not shown as a ball. Small ones, such as a moon or a sun, stay.
+  - In works made mostly of lines, a wave runs along them in drawing order. It gathers speed, and every line springs at the head of the next phrase.
+  - In works with many small scattered shapes, their order in depth breaks up and returns. Where they are arranged instead, whole groups trade places in depth.
+  - Every movement keeps to the bars of the music and follows the new tempo when you change the viewing style.
 
 ## v2.15.673 (2026-12-26 / Build 1765)
 

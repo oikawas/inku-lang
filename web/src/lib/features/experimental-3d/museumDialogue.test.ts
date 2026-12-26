@@ -67,3 +67,33 @@ test('a separate pair bends the other way and leaves an independent wake',()=>{
 	assert.deepEqual(wakes.slice(0,12),original);
 	assert.ok(wakes[3]>0 && wakes[15]>0 && wakes[0]<0 && wakes[12]>0);
 });
+
+function hollow(sx:number,color?:RGB){
+	const rim=new Float32Array(128);
+	for(let i=0;i<64;i++) rim.set([20*Math.cos(i/32*Math.PI),20*Math.sin(i/32*Math.PI)],2*i);
+	return {...actor(sx,color),rim};
+}
+test('a hollow round lights up on its outline, on the side of its peer',()=>{
+	const lit=pair.slice();lit.set([1.3,0,.7,.9,1],8);
+	for(const turn of [view,{...view,ca:Math.cos(1),sa:Math.sin(1)}]){
+		const a=hollow(-.25),b=actor(.25,[1,0,0]);
+		const light=interact(lit,new Map([[0,a],[1,b]]),turn,thread(),1).get(a)!;
+		const radius=.2*turn.ca;
+		assert.ok(Math.abs(light.x-a.sx-radius)<.03 && Math.abs(light.y+a.sy)<.02);
+	}
+});
+test('light passes on through a round that answers for two voices in one chain',()=>{
+	// The disc (1) and its round (3) are one mark in the middle of 0, 1, 3, 2.
+	const ends=[actor(-.3),actor(.3,[1,0,0])],middle=hollow(0,[0,1,0]);
+	const cast=new Map([[0,ends[0]],[1,middle],[3,middle],[2,ends[1]]]);
+	const data=new Float32Array(24);
+	data.set([0,1,3,2]);data[7]=4;
+	data.set([1.5,0,.6,.5,0],8);data.set([1.2,0,.6,.5,0],13);data.set([.5,1,.6,.5,0],18);
+	const link=thread(),lights=interact(data,cast,view,link,1);
+	assert.equal(lights.size,3);
+	assert.ok(link.power>0 && Math.abs(link.path[0]-middle.sx)<1e-6);
+	const light=lights.get(middle)!;
+	assert.ok(light.color[0]>0 && light.color[2]>0); // from both neighbours
+	assert.ok(Math.abs(Math.hypot(light.x-middle.sx,light.y+middle.sy)-.2)<.002);
+	assert.ok(Math.abs(middle.sx)<=.037+1e-9);
+});

@@ -65,6 +65,7 @@ import kotlinx.coroutines.delay
 internal val PHONE_SETTINGS_PAGES = listOf(
     SettingsPane.Misc,
     SettingsPane.DrawDefaults,
+    SettingsPane.Examples,
     SettingsPane.Models,
     SettingsPane.ChatGpt,
     SettingsPane.Export,
@@ -89,6 +90,7 @@ internal val PHONE_DRAW_PURPOSES = listOf(DrawDefaultPurpose.Describe, DrawDefau
 internal fun phoneSettingsTitle(pane: SettingsPane, words: PhoneSettingsStrings, strings: InkuStrings): String = when (pane) {
     SettingsPane.Misc -> words.display
     SettingsPane.DrawDefaults -> strings.drawDefaultsTitle
+    SettingsPane.Examples -> words.examples
     SettingsPane.Models -> strings.modelSettings
     SettingsPane.ChatGpt -> strings.chatGptPlan
     SettingsPane.Export -> words.export
@@ -119,6 +121,7 @@ internal fun PhoneSettingsPage(session: PhoneSession, state: InkuUiState, viewMo
         when (pane) {
             SettingsPane.Misc -> Display(state, viewModel, words, page)
             SettingsPane.DrawDefaults -> DrawDefaultsSettingsPanel(state, viewModel, page, purposes = PHONE_DRAW_PURPOSES, header = {})
+            SettingsPane.Examples -> PhoneExamplesPage(session, state.uiLanguage, page)
             SettingsPane.Models -> ModelSettingsPanel(state, viewModel, page, header = {})
             SettingsPane.ChatGpt -> ChatGptSettingsPanel(state, viewModel, page, header = {})
             SettingsPane.Export -> Export(state, viewModel, words, page)

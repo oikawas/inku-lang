@@ -176,7 +176,7 @@ internal fun PhoneRefineModelRow(groups: List<PhoneModelGroup>, chosen: String?,
 /** A field that keeps its own text: a value that comes back a frame later breaks a word being composed. */
 @Composable
 internal fun PhoneRefineField(initial: String, name: String, style: TextStyle, minHeight: Dp, modifier: Modifier = Modifier,
-                              limit: (String) -> String = { it }, onText: (String) -> Unit) {
+                              limit: (String) -> String = { it }, enabled: Boolean = true, onText: (String) -> Unit) {
     var field by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
     BasicTextField(
         value = field,
@@ -186,6 +186,7 @@ internal fun PhoneRefineField(initial: String, name: String, style: TextStyle, m
             onText(text)
         },
         modifier = modifier.fillMaxWidth().heightIn(min = minHeight).semantics { contentDescription = name },
+        enabled = enabled,
         textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { inner ->

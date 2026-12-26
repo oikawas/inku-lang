@@ -5,6 +5,7 @@ import { backplate, composition, illumination, type Link } from './museumLight';
 import { skyAir } from './museumSky';
 import { interact } from './museumDialogue';
 import type { movement } from './museumMovement';
+import type { Stage } from './museumStage';
 
 // The same object coordinates drive paint on every face. No longitude cut,
 // per-face UV islands or discontinuous normals enter the texture lookup.
@@ -113,14 +114,18 @@ export type Solid = {
 	axis?:Float32Array; filled:boolean; primitive:string;
 	positions:Float32Array; normals:Float32Array; indices:Uint32Array|null;
 	color:string; opacity:number; layerZ:number;
+	/** The outline of a hollow round on the canvas plane (x, y pairs). */
+	rim?:Float32Array;
 };
-type Sheet = {tile:HTMLCanvasElement; mesh:Solid|null; source:number; x:number; y:number; w:number; h:number};
-type Motion = (sources:number[]) => {
+/** `voices`: instructions without a mark of their own that this one answers for. */
+type Sheet = {tile:HTMLCanvasElement; mesh:Solid|null; source:number; voices?:number[]; x:number; y:number; w:number; h:number};
+export type Motion = (sources:number[]) => {
 	pose:(frame:number)=>Float32Array;
 	move:ReturnType<typeof movement>;
 	finishes:Float32Array[]; notes:Float32Array[]; light:Float32Array;
 	dialogue:Float32Array|null;
 	counter:Float32Array|null;
+	stage?:Stage;
 };
 
 export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
@@ -226,16 +231,17 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const refraction=loc('refractScene'), air=loc('air'), moment=loc('moment');
 		const finishInfo=loc('finishInfo'), grain=loc('grain'), note=loc('note'), borrowed=loc('borrowed');
 		const touch=loc('touch'), screen=loc('screen');
-		const sources=[...new Set(sheets.map(m=>m.source).filter(id=>id>=0))];
+		const sources=[...new Set(sheets.flatMap(m=>[m.source,...m.voices??[]]).filter(id=>id>=0))];
 		let motion=prepare(sources);
 		const {finishes}=motion;
 		const empty=new Float32Array(8);
 		const short=Math.min(w,h);
-		const layers=sheets.map(({tile,source,x,y,w,h,mesh},i)=>{
+		const layers=sheets.map(({tile,source,voices=[],x,y,w,h,mesh},i)=>{
 			const texture=upload(tile);
 			tile.width=tile.height=0;
 			const index=sources.indexOf(source);
-			return {texture,source,x,y,w,h,index,finish:finishes[index]??empty,
+			return {texture,source,voices,parts:[index,...voices.map(id=>sources.indexOf(id))],
+				x,y,w,h,index,rim:mesh?.rim,finish:finishes[index]??empty,
 				stroke:mesh?strokeTip(mesh.positions,mesh.axis,mesh.indices):null,
 				fill:mesh?.filled && !mesh.axis?paintBounds(mesh.positions):null,
 				round:mesh?.primitive==='circle'||mesh?.primitive==='ellipse',
@@ -245,7 +251,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				color:mesh?rgb(mesh.color):ground, alpha:mesh?.opacity??1,
 				order:i, sx:0, sy:0, forward:0, energy:0,
 				amount:0,end:null as ReturnType<NonNullable<ReturnType<typeof strokeTip>>>|null,
-				angle:0,scale:1,opacity:1};
+				angle:0,scale:1,opacity:1,pulse:0,glow:0};
 		});
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		const {cast,glass,tilt}=composition(layers);
@@ -259,14 +265,15 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				return ()=>{motion=prepared; lastFrame=-1;};
 			},
 			draw(frame:number,background:Sky,time:number,output?:readonly [number,number]) {
-				const {pose,notes,light,dialogue,counter}=motion;
+				const {pose,notes,light,dialogue,counter,stage}=motion;
 				const density=Math.min(devicePixelRatio,2,2560/Math.max(1,canvas.clientWidth,canvas.clientHeight));
 				const [width,height]=output??[Math.round(canvas.clientWidth*density),Math.round(canvas.clientHeight*density)];
 				if(!width || !height) return;
 				if(!output && frame===lastFrame && background===lastSky && canvas.width===width && canvas.height===height) return;
 				lastFrame=frame; lastSky=background;
 				const data=pose(frame);
-				const [open,yaw,elevation,,solo,power]=data;
+				const [open,orbit,elevation,,solo,power]=data;
+				const yaw=orbit+(stage?open*stage.yaw(frame):0);
 				const pitch=tilt(yaw,elevation);
 				if(canvas.width!==width || canvas.height!==height){canvas.width=width; canvas.height=height;}
 				if(output && (gl.isContextLost() || gl.drawingBufferWidth!==width || gl.drawingBufferHeight!==height))
@@ -288,16 +295,19 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				const roomW=sw+(vw-sw)*open, roomH=sh+(vh-sh)*open;
 				let accent=0;
 				for(const m of layers){
-					m.energy=m.index<0?0:open*data[9+m.index];
+					m.pulse=m.index<0?0:Math.max(...m.parts.map(i=>data[9+i]));
+					m.energy=open*m.pulse;
 					if(m.alpha>0) accent=Math.max(accent,m.energy);
 					m.amount=m.index<0?0:open*data[9+sources.length+m.index];
 					m.end=m.stroke && (m.amount>0 || dialogue?.[7]) ? m.stroke(1-.86*m.amount):null;
-					const x=(m.x-.5)*roomW, y=(m.y-.5)*roomH;
+					const g=stage?.at(m.order,frame);
+					const x=(m.x-.5)*roomW+(g?.x??0)*open*roomW, y=(m.y-.5)*roomH+(g?.y??0)*open*roomW;
+					m.glow=(g?.glow??0)*open;
 					const path=motion.move(m.source,frame,m.energy);
-					m.angle=path?.angle??0;
-					m.scale=path?.scale??1;
+					m.angle=(path?.angle??0)+(g?.angle??0)*open;
+					m.scale=(path?.scale??1)*(1+((g?.scale??1)-1)*open);
 					m.opacity=path?.opacity??1;
-					const z=m.depth*open*roomW+.055*m.energy+(path?.z??0);
+					const z=(m.depth+(g?.z??0))*open*roomW+.055*m.energy+(path?.z??0);
 					const forward=z*ca-x*sa;
 					m.sx=x*ca+z*sa+(path?.x??0);
 					m.sy=y*ce-forward*se+(path?.y??0);
@@ -332,8 +342,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				gl.useProgram(program);
 				for(const m of layers){
 					if(m.alpha<=0) continue;
-					const pulse=m.index<0?0:data[9+m.index];
-					const glow=(m.source===solo?power:0)*.65+open*pulse*.35;
+					const glow=(m.source===solo||m.voices.includes(solo)?power:0)*.65+open*m.pulse*.35+m.glow;
 					gl.bindTexture(gl.TEXTURE_2D,m.texture);
 					gl.uniform4f(rect,m.sx,m.sy,m.w,m.h);
 					gl.uniform4f(voice,m.forward,m.scale,m.angle,glow);

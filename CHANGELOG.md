@@ -8,7 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- **Server.** With inku running in containers, `inku-cli paint` and its batch no longer fail with HTTP 500 when a drawing takes longer than five minutes. Calls such as `/api/paint` made through the web port were cut off when no answer had come for 300 seconds. The web server's proxy now sets no limit on how long it waits for an answer. Painting in the web app was not affected.
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.
@@ -1224,6 +1223,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.678 (2026-12-26 / Build 1770)
+
+- **Server.** With inku running in containers, `inku-cli paint` and its batch no longer fail with HTTP 500 when a drawing takes longer than five minutes. Calls such as `/api/paint` made through the web port were cut off when no answer had come for 300 seconds. The web server's proxy now sets no limit on how long it waits for an answer. Painting in the web app was not affected.
 
 ## v2.15.677 (2026-12-26 / Build 1769)
 

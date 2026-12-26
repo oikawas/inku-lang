@@ -2181,6 +2181,10 @@ mod tests {
         "画面の横0.6、縦0.6の位置に、幅0.2、高さ0.15の灰の薄い塗りの三角を1個置く。";
 
     fn composed_start(sketch: SketchRequest) -> StepOutput {
+        composed_start_with(sketch, None)
+    }
+
+    fn composed_start_with(sketch: SketchRequest, main_law: Option<&str>) -> StepOutput {
         let AuthoringInput::Description {
             description,
             auto_catalog,
@@ -2203,7 +2207,7 @@ mod tests {
                 source_labels,
                 composition: CompositionRequest::On {
                     form: None,
-                    main_law: None,
+                    main_law: main_law.map(Into::into),
                     thesis: None,
                 },
             },
@@ -2224,27 +2228,28 @@ mod tests {
         // with it the execution, action and snapshot digests. The system text
         // and so the snapshot changed with the laws' list said shorter
         // (2026-12-09 BIII 2-2: no sources, fewer examples, the targets line);
-        // the message, the schema and the record did not.
+        // the message, the schema and the record did not. They changed again
+        // with C4 kept from a thing of ten or more (2026-12-26).
         let expected = [
             [
-                "44b2ca6ac661d0af817fa6e1fe5d92c445772eeb57ef4bd3119ff797a86d3705",
+                "9be19838bb2afa1934a4fbc68829ff7ff25dbd96e330bf3c6022090c76db06df",
                 "98b75c87f921452e3c2e5ae22e0a49e4d3b31a876f67744c1bd016d7d75789af",
-                "aab3d1c255198a3c5e3e1dd69b3447ad81ef9b816b465d18d0c93ed37289df27",
+                "12b43a6a42ae0de6069c41835b3ede0f3b0c5c5d154eee91a294eed2e8cfd4f8",
             ],
             [
-                "710ac06ff9ff31e1caa51e3047c3901f8b5b62c2e89a5d01e930df3b12603ede",
+                "4aeab93704a408bae3969d3a446b475f846c384bb5909da095af89260dfdbfd7",
                 "50b52d6b19f33a7f20ce1a119eb67744bbcaddc80f9b3d9d76277c3aae319afc",
-                "15dcb13a4c4540dc5eaf4cca4bb307395c93bc33113f6eb63960a17650958169",
+                "79c8fc915b3abe22b2eef1fbbf6519603cfb5ce7fe043a1a1c9f546634d832c6",
             ],
             [
-                "261d04dc75bd7496e87a847cc49718f7a562cce0c16da70bf51493e07527d8b1",
+                "b8a7696f5a20762a9210f0bd6800039bda5fd9f7d736b3081ad73b893fae5ead",
                 "8c698e36a4323515d5f4f70227a8c7c5f84fc404d30efd0e60c5f31a970cc2a5",
-                "52157aba2312ad32bd8479478846a7e51e69ddb336b51868d76dd07e1778f710",
+                "bb39780560fe940be98bd14f8da834bd92c6d474d66b64b499863a9bf7d2d755",
             ],
             [
-                "7aaf374ea80111ee3f201b4fd5115bf6655d54d4549d6d5cb0de6d9d1a5e691e",
+                "df1e58e6fbc7ff54e5520bc666f5a5709249b8e659916c40eb7e9fe72566e0da",
                 "332401119613fd6bd84bf793aea2eb9cd53f598bcfbc964ab46f556cafce8feb",
-                "8d6ba90103dcb6b265a10e1f5c7a16e19d9b87dcac716a333a38212e2f253943",
+                "ff6d1323ddb7de726b42cda53ba128ebc10446a191f04acc4418c28a29ac4ad2",
             ],
         ];
         let mut index = 0;
@@ -3417,6 +3422,64 @@ mod tests {
         assert_eq!(tag(&state), "write_description_ddl");
         assert!(prompt(&state)["response_schema"]["properties"]["ddl"].is_object());
         assert!(message(&state).get("composition").is_none());
+    }
+
+    /// A motif (C4) of ten or more is asked for again. The run draws either way:
+    /// by the composition the second answer gives, or without one.
+    #[test]
+    fn a_motif_of_twenty_is_asked_again_and_the_run_still_draws() {
+        let state = composed_start(SketchRequest::Off).snapshot;
+        let mut motif = composition(json!({"C4": {"thing": 1, "repeats": 20,
+            "sequence": ["shrink", "rotate"], "path": "golden_spiral"}}));
+        motif["main_law"] = json!("C4");
+        let asked = answer_text(&state, &motif.to_string()).snapshot;
+        assert_eq!(tag(&asked), "compose_description");
+        let problems = &message(&asked)["composition_feedback"]["problems"];
+        assert_eq!(problems.as_array().unwrap().len(), 1);
+        assert_eq!(problems[0]["where"], "laws.C4");
+
+        let composed = answer_text(&asked, &composition(golden()).to_string()).snapshot;
+        assert_eq!(composition_record(&composed).state, CompositionState::Used);
+        let drawn = sentences(
+            &composed,
+            &[(0, "背景を白で埋める。"), (1, WOMAN), (2, SHADE)],
+        )
+        .snapshot;
+        assert_eq!(drawn.action.as_ref().unwrap().tag, DRAW_IMAGE_REVIEW);
+
+        // A second answer that keeps the law, also when the author fixed it as
+        // the main one, draws without a composition.
+        let fixed = answer_text(
+            &composed_start_with(SketchRequest::Off, Some("C4")).snapshot,
+            &motif.to_string(),
+        )
+        .snapshot;
+        assert_eq!(tag(&fixed), "compose_description");
+        let reason = message(&fixed)["composition_feedback"]["problems"][0]["reason"].clone();
+        assert!(
+            reason
+                .as_str()
+                .unwrap()
+                .contains("主の法則は C4 に決めてある")
+        );
+        for asked in [&asked, &fixed] {
+            let without = answer_text(asked, &motif.to_string()).snapshot;
+            assert_eq!(
+                composition_record(&without).state,
+                CompositionState::Fallback
+            );
+            let rounds = &composition_record(&without).rounds;
+            assert_eq!(rounds.len(), 2);
+            assert!(
+                rounds
+                    .iter()
+                    .all(|round| round.problems[0].place == "laws.C4")
+            );
+            assert_eq!(tag(&without), "write_description_ddl");
+            assert!(message(&without).get("composition").is_none());
+            let drawn = write(&without, GOOD).snapshot;
+            assert_eq!(drawn.action.as_ref().unwrap().tag, DRAW_IMAGE_REVIEW);
+        }
     }
 
     #[test]

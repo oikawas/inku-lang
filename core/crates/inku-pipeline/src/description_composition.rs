@@ -39,6 +39,10 @@ pub const MAX_THINGS: u64 = 64;
 /// The cards, which rebuild a thing's place and arrangement.
 pub(crate) const CARDS: [&str; 6] = ["C1", "C2", "C3", "C4", "C5", "C6"];
 
+/// C4's most repeats: a thing of one written sentence is one mark, and the card
+/// repeats it up to nine times (the laws stage's bound).
+const MOTIF_REPEATS: u64 = 9;
+
 /// The forms of a picture the composition theory names.
 pub const FORMS: [&str; 7] = [
     "one_corner",
@@ -976,6 +980,35 @@ pub(crate) fn check_composition_fixed(
             ));
         }
     }
+    if let Some(value) = answer.laws.get("C4") {
+        let repeats = value["repeats"].as_u64().unwrap_or_default();
+        let thing = value["thing"].as_u64().unwrap_or_default();
+        // An answer that lowers the repeats of a thing of twenty would draw nine.
+        let many = answer.thing(thing).is_some_and(|thing| {
+            writes_ten_or_more(&thing.quote)
+                || writes_ten_or_more(&thing.what)
+                || ten_or_more_around(description, &thing.quote)
+        });
+        if many || repeats > MOTIF_REPEATS {
+            let mut reason = if ja {
+                format!(
+                    "物 {thing} に C4 を使わない。C4 の回数は {MOTIF_REPEATS} までで、10 以上の数の物は描けない。回数を減らさず、その物はほかの法則で組む。"
+                )
+            } else {
+                format!(
+                    "Do not use C4 for thing {thing}. C4 repeats {MOTIF_REPEATS} times at most and cannot draw a thing of 10 or more. Do not lower the count; compose that thing by another law."
+                )
+            };
+            if fixed.main_law == Some("C4") {
+                reason.push_str(if ja {
+                    "主の法則は C4 に決めてあるので、C4 は 9 個までの別の物に使う。"
+                } else {
+                    " The main law is fixed to C4, so use C4 for another thing, of nine or fewer."
+                });
+            }
+            problems.push(problem("laws.C4", reason));
+        }
+    }
     if let Some(value) = answer.laws.get("B7")
         && value["thing"] == value["against"]
     {
@@ -994,6 +1027,123 @@ pub(crate) fn check_composition_fixed(
     } else {
         Err(problems)
     }
+}
+
+const COUNTERS: &str = "つ個枚本羽匹頭人輪台軒艘隻粒筋片点株束列段冊房の";
+const KANJI_NUMERALS: &str = "〇一二三四五六七八九十百千万";
+
+/// Whether the description writes a count of ten or more right beside the
+/// words an answer quotes from it: "二十枚の" or "twenty black" before them,
+/// or "が二十枚" after them.
+fn ten_or_more_around(description: &str, quote: &str) -> bool {
+    let Some(at) = (!quote.is_empty())
+        .then(|| description.find(quote))
+        .flatten()
+    else {
+        return false;
+    };
+    let stops = |c: char| "、。，．,.;:!?！？\n".contains(c);
+    let before = description[..at].rsplit(stops).next().unwrap_or_default();
+    let after = description[at + quote.len()..]
+        .split(stops)
+        .next()
+        .unwrap_or_default();
+    let counts = |c: char| c.is_numeric() || KANJI_NUMERALS.contains(c);
+    if before.is_ascii() {
+        let mut words: Vec<&str> = before.split_whitespace().rev().take(2).collect();
+        words.reverse();
+        if writes_ten_or_more(&words.join(" ")) {
+            return true;
+        }
+    } else {
+        // The number must be what leads to the quote, not another thing's.
+        let number = before
+            .trim_end_matches('の')
+            .trim_end_matches(|c: char| c != 'の' && COUNTERS.contains(c));
+        let start = number.trim_end_matches(counts).len();
+        if writes_ten_or_more(&before[start..]) {
+            return true;
+        }
+    }
+    let after = after.trim_start_matches(['が', 'を', 'は', 'も']);
+    let number = after.trim_start_matches(counts);
+    let end = after.len() - number.len() + number.chars().next().map_or(0, char::len_utf8);
+    end > 0 && !after.is_ascii() && after.starts_with(counts) && writes_ten_or_more(&after[..end])
+}
+
+/// Whether words write a count of ten or more ("二十枚の四角", "twenty squares"):
+/// a Japanese number with a counter after it, or in English words a number word
+/// or figure that no unit of measure follows.
+fn writes_ten_or_more(words: &str) -> bool {
+    const TEENS_AND_MORE: [&str; 23] = [
+        "ten",
+        "eleven",
+        "twelve",
+        "thirteen",
+        "fourteen",
+        "fifteen",
+        "sixteen",
+        "seventeen",
+        "eighteen",
+        "nineteen",
+        "twenty",
+        "thirty",
+        "forty",
+        "fifty",
+        "sixty",
+        "seventy",
+        "eighty",
+        "ninety",
+        "hundred",
+        "hundreds",
+        "thousand",
+        "thousands",
+        "dozen",
+    ];
+    const ONES: [&str; 9] = [
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    ];
+    const UNITS: [&str; 7] = [
+        "degree", "degrees", "percent", "year", "years", "hours", "minutes",
+    ];
+    let mut number = String::new();
+    for character in words.chars() {
+        let digit = match character {
+            '０'..='９' => {
+                char::from_u32(u32::from(character) - u32::from('０') + u32::from('0'))
+            }
+            '0'..='9' => Some(character),
+            '.' if !number.is_empty() => Some(character),
+            _ => KANJI_NUMERALS.contains(character).then_some(character),
+        };
+        if let Some(digit) = digit {
+            number.push(digit);
+            continue;
+        }
+        // "二三枚" is two or three; "0.25" is no count.
+        let large = number.contains(['十', '百', '千', '万'])
+            || (number.contains('〇') && number.chars().count() >= 2)
+            || number.parse::<u64>().is_ok_and(|value| value >= 10);
+        if large && COUNTERS.contains(character) {
+            return true;
+        }
+        number.clear();
+    }
+    if words.chars().any(|c| c >= '\u{3040}') {
+        return false;
+    }
+    let lower = words.to_lowercase();
+    let tokens: Vec<&str> = lower
+        .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '%')))
+        .map(|token| token.trim_end_matches('.'))
+        .filter(|token| !token.is_empty())
+        .collect();
+    tokens.iter().enumerate().any(|(at, token)| {
+        let large =
+            TEENS_AND_MORE.contains(token) || token.parse::<u64>().is_ok_and(|value| value >= 10);
+        let next = tokens[at + 1..].iter().find(|next| !ONES.contains(*next));
+        large && !next.is_some_and(|next| UNITS.contains(next))
+    })
 }
 
 // --- the targets the drawer is given -----------------------------------------------------------------
@@ -2257,8 +2407,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"Repeat one shape (the motif), changing its size, its turn, its mirror image and a staggered overlap in turn."#,
         ],
         [
-            r#"動機にする物、回数（記述が数を書いた物はその数。ほかは 3〜9）、変奏の列（拡大・縮小・回転・鏡映・ずらした重ねから 1〜4。順に繰り返し当てる）、道筋（横の列・斜め・黄金の渦）。"#,
-            r#"the motif's thing, the repeats (a thing whose count the description writes keeps it; another takes 3 to 9), the variations (1 to 4 of grow, shrink, rotate, mirror, echo, applied in turn and again), and the path (a horizontal row, a diagonal, the golden spiral)."#,
+            r#"動機にする物（記述が 10 以上の数を書いた物には選ばない）、回数（3〜9。記述が数を書いた物はその数）、変奏の列（拡大・縮小・回転・鏡映・ずらした重ねから 1〜4。順に繰り返し当てる）、道筋（横の列・斜め・黄金の渦）。"#,
+            r#"the motif's thing (never one whose count the description writes as 10 or more), the repeats (3 to 9; a thing whose count the description writes keeps it), the variations (1 to 4 of grow, shrink, rotate, mirror, echo, applied in turn and again), and the path (a horizontal row, a diagonal, the golden spiral)."#,
         ],
     ),
     (
@@ -2330,6 +2480,113 @@ mod tests {
         for value in cases {
             assert!(conform(&value, &schema, "answer").is_err());
             assert!(check(&value).is_err());
+        }
+    }
+
+    #[test]
+    fn a_motif_of_ten_repeats_or_more_is_refused() {
+        let check = |quote: &str,
+                     what: &str,
+                     repeats: u64,
+                     main_law: Option<&str>,
+                     language: ResolvedInstructionLanguage| {
+            let answer = json!({"thesis":"squares", "form":"unequal_triangle",
+                "things":[{"thing":1,"what":what,"role":"focal","kind":"cluster","quote":quote}],
+                "main_law":"C4", "laws":{"C4":{"thing":1,"repeats":repeats,"sequence":["shrink","rotate"],"path":"golden_spiral"}},
+                "reason":"squares"});
+            check_composition_fixed(
+                &answer.to_string(),
+                "Twenty squares, one inside another.",
+                None,
+                language,
+                crate::focused_flow::config().prompt_limits,
+                &[],
+                FixedComposition {
+                    main_law,
+                    ..FixedComposition::default()
+                },
+            )
+        };
+        for language in [
+            ResolvedInstructionLanguage::Ja,
+            ResolvedInstructionLanguage::En,
+        ] {
+            assert!(check("one", "squares", 9, None, language).is_ok());
+            for (quote, what, repeats) in [
+                ("twenty squares", "squares", 20),
+                // The count is not brought down to what C4 repeats.
+                ("twenty squares", "squares", 9),
+                ("squares", "squares", 9),
+                ("one", "二十枚の四角", 9),
+                // No count is written, but C4 repeats nine times at most.
+                ("one", "squares", 10),
+            ] {
+                let problems = check(quote, what, repeats, None, language).unwrap_err();
+                assert_eq!(problems.len(), 1);
+                assert_eq!(problems[0].place, "laws.C4");
+                let fixed = check(quote, what, repeats, Some("C4"), language).unwrap_err();
+                assert!(fixed[0].reason.starts_with(&problems[0].reason));
+                assert!(fixed[0].reason.len() > problems[0].reason.len());
+            }
+        }
+        let system = |language| composition_system(language, false);
+        assert!(
+            system(ResolvedInstructionLanguage::Ja)
+                .contains("動機にする物（記述が 10 以上の数を書いた物には選ばない）")
+        );
+        assert!(
+            system(ResolvedInstructionLanguage::En)
+                .contains("never one whose count the description writes as 10 or more")
+        );
+    }
+
+    #[test]
+    fn a_written_count_of_ten_or_more_is_read() {
+        for words in [
+            "二十枚の四角",
+            "百本の線",
+            "四角が十二個",
+            "20個の点",
+            "２０枚",
+            "twenty squares",
+            "Twenty-four birds",
+            "12 stars",
+            "a hundred cranes",
+        ] {
+            assert!(writes_ten_or_more(words), "{words}");
+        }
+        for words in [
+            "気球が七つ",
+            "三つの円",
+            "百合の花",
+            "30度傾いた四角",
+            "9個の点",
+            "seven balloons",
+            "a square turned forty-five degrees",
+            "a line of 0.25",
+            "a tent",
+            "8 spokes",
+        ] {
+            assert!(!writes_ten_or_more(words), "{words}");
+        }
+        for words in ["二三枚の葉", "0.25の幅", "a hundred-year-old pine"] {
+            assert!(!writes_ten_or_more(words), "{words}");
+        }
+        for (description, quote, expected) in [
+            ("白い地に二十枚の四角を置く。", "四角", true),
+            ("白い地に四角が二十枚、重なる。", "四角", true),
+            ("二十羽の鳥の上に、四角を置く。", "四角", false),
+            ("十二の鐘の塔。", "塔", false),
+            ("三枚の四角。", "四角", false),
+            ("Twenty black squares, one inside another.", "squares", true),
+            ("Twenty birds over the squares.", "squares", false),
+            ("Three squares, turned twenty degrees.", "squares", false),
+        ] {
+            assert_eq!(
+                ten_or_more_around(description, quote),
+                expected,
+                "{description}"
+            );
         }
     }
 

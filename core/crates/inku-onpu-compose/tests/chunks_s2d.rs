@@ -138,8 +138,8 @@ fn mismatch(material: &OnpuMaterial) -> Vec<&str> {
 
 /// The four ways (`ddl`, `no_title`, `ddl_mismatch`, `no_ddl`) of the
 /// twelve works' kind: w10's titles make its chunks; w01 has no title and is
-/// not compiled; w01 without its DDL; w10 with an instruction taken out of
-/// its Score no longer compiles to as many.
+/// not compiled; w01 without its DDL; w10 with an instruction more in its
+/// Score than its DDL compiles to.
 #[test]
 fn t_chk_1_the_four_ways() {
     let w10 = material(&serde_json::from_str(W10).unwrap());
@@ -158,15 +158,15 @@ fn t_chk_1_the_four_ways() {
     assert_eq!(no_ddl.chunk_source, "no_ddl");
     assert!(chunks(&no_ddl).iter().all(Option::is_none));
 
-    let mut fewer: Value = serde_json::from_str(W10).unwrap();
-    fewer["request"]["score"]["instructions"]
+    let mut more: Value = serde_json::from_str(W10).unwrap();
+    let instructions = more["request"]["score"]["instructions"]
         .as_array_mut()
-        .unwrap()
-        .pop();
-    let fewer = material(&fewer);
-    assert_eq!(fewer.chunk_source, "ddl_mismatch");
-    assert_eq!(chunks(&fewer), vec![None]);
-    assert_eq!(mismatch(&fewer), vec!["count"]);
+        .unwrap();
+    instructions.push(instructions[0].clone());
+    let more = material(&more);
+    assert_eq!(more.chunk_source, "ddl_mismatch");
+    assert_eq!(chunks(&more), vec![None, None, None]);
+    assert_eq!(mismatch(&more), vec!["count"]);
 }
 
 /// A sentence without a colour takes it from the work's palette: without the
@@ -252,6 +252,27 @@ fn t_chk_1_a_hole_is_checked_against_the_score() {
     assert_eq!(shuffled.chunk_source, "ddl_mismatch");
     assert_eq!(mismatch(&shuffled), vec!["hole"]);
     assert!(chunks(&shuffled).iter().all(Option::is_none));
+}
+
+/// Failure: a work drawn when the DDL left a sentence out lost every chunk
+/// once a later DDL read it. The saved instructions are met past the new one;
+/// a Score in another order has no chunks.
+#[test]
+fn t_chk_1_a_sentence_only_todays_ddl_reads_is_passed_over() {
+    let circle = "「月」\n黒い円を三つ並べる。\n";
+    let line = "「道」\n赤い線を二本引く。\n";
+    let square = "「家」\n青い四角を一つ置く。";
+    let ddl = format!("{circle}{line}{square}");
+    let mut score = drawn_score(&format!("{circle}{square}"), &[], &[], true);
+    assert_eq!(score.instructions.len(), 2);
+    let past = material(&work(&score, Some(&ddl), &[], &[]));
+    assert_eq!(past.chunk_source, "ddl");
+    assert_eq!(chunks(&past), vec![Some(0), Some(1)]);
+
+    score.instructions.swap(0, 1);
+    let swapped = material(&work(&score, Some(&ddl), &[], &[]));
+    assert_eq!(swapped.chunk_source, "ddl_mismatch");
+    assert_eq!(mismatch(&swapped), vec!["count"]);
 }
 
 /// The windows of each chunk's layers (instruction layers only).

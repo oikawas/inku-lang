@@ -3,14 +3,16 @@
 //! A chunk is a run of sentences under one title line of the DDL (DDL 27).
 //! The Score keeps no titles, so the DDL is compiled again, as the drawing
 //! compiled it: with the work's palette and canvas, and with its Macro
-//! definitions and locks. The chunks are used only when that compile gives
-//! the saved Score's instructions one to one:
+//! definitions and locks. The chunks are used only when the saved Score's
+//! instructions are met in that compile, one to one and in order:
 //!
 //! - `no_ddl`: the work has no DDL.
 //! - `no_title`: the DDL has no named title line; it is not compiled.
 //! - `ddl`: the compile has as many instructions as the Score, and where it
 //!   left something out (a hole), the instructions it made match the saved
-//!   ones in order, so the left-out sentence stands for none of them.
+//!   ones in order, so the left-out sentence stands for none of them. Or it
+//!   has more, because today's DDL reads a sentence the drawing left out: the
+//!   saved ones are then met in order among them.
 //! - `ddl_mismatch`: anything else; each instruction is its own part (R11).
 //!   The reason is kept in the material's diagnostics (`chunk_mismatch:…`).
 
@@ -185,11 +187,12 @@ pub fn work_chunks(input: &OnpuFromWorkInput) -> WorkChunks {
         input.hard_policy.clone(),
         input.operational_budget,
     );
-    let Some(names) =
-        inku_ddl::score_instruction_chunks(&result).filter(|names| names.len() == count)
-    else {
+    let Some(names) = inku_ddl::saved_instruction_chunks(&result, saved) else {
         return mismatch("count");
     };
+    let as_many = result
+        .score()
+        .is_some_and(|score| score.instructions.len() == count);
     // A hole: the compile left something out, or a sentence made no
     // instruction. The counts may then agree by chance (CHUNK-FINDINGS);
     // the chunks are used only when the instructions agree in order.
@@ -211,13 +214,13 @@ pub fn work_chunks(input: &OnpuFromWorkInput) -> WorkChunks {
         .collect();
     let hole = result.outcome() != ScoreLoweringOutcome::Complete
         || (0..sentences).any(|sentence| !covered.contains(&sentence));
-    if hole {
+    // Of a longer compile each saved instruction has been met already.
+    if hole && as_many {
         let agrees = result.score().is_some_and(|score| {
-            score.instructions.len() == count
-                && saved
-                    .iter()
-                    .zip(&score.instructions)
-                    .all(|(saved, compiled)| same_instruction(saved, compiled))
+            saved
+                .iter()
+                .zip(&score.instructions)
+                .all(|(saved, compiled)| same_instruction(saved, compiled))
         });
         if !agrees {
             return mismatch("hole");

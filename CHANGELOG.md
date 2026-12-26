@@ -10,7 +10,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - A work's music is now written around one melody. In the Standard exhibition, Listen, WAV export and the apps, the same work gives a different song from before (Onpu engine 14).
   - The path through the shapes gives a tune of two bars, which grows through an introduction, theme, middle part, return of the theme and close. Chords, bass, accompaniment and drums are placed to serve that melody. Before, a part for each shape was layered.
-  - There are eight ensembles, with new sounds such as choirs that carry the melody, an electric piano, synth basses, a great drum and a gong.
+  - There are nine ensembles, with new sounds such as choirs that carry the melody, an electric piano, synth basses, a great drum and a gong.
   - Waves and wind come where the melody rests.
   - In the new songs, the viewing styles Beat and Festival change the speed, the reverb and the levels of melody, accompaniment and strokes.
   - Each work still has its own scale, which is not replaced by a Western one. A work that yields no song is played by the earlier method.

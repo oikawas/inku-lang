@@ -16,9 +16,7 @@ use inku_ddl::{
     ResolvedInstructionLanguage, ScoreErrorPolicy, ScoreLoweringContext,
 };
 use inku_onpu::Onpu;
-use inku_onpu_compose::{
-    OnpuMaterial, onpu_from_material, onpu_material_from_work, read_input,
-};
+use inku_onpu_compose::{OnpuMaterial, onpu_from_material, onpu_material_from_work, read_input};
 use inku_score::{Color, Score};
 use serde_json::{Value, json};
 

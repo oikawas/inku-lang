@@ -7,6 +7,7 @@ import type { PaintResult } from '../run/current-work';
 import { snapshot } from './input';
 import { relief, type Motion, type Solid } from './relief';
 import { inherit, openRounds, voice } from './museumRounds';
+import { layTiles } from './museumTiles';
 import { chooseMovement, findHolds, makeStage, type Cycle, type Movement, type Piece } from './museumStage';
 import installation from './installation.json';
 import { samePerformanceEngine } from './protocol';
@@ -73,19 +74,18 @@ async function surface(scene: Scene, signal: AbortSignal) {
 			...mesh.appearance,mesh:mesh as Solid|null};
 	});
 	if(scene.presenceSvg) layers.unshift({source:-1,svg:scene.presenceSvg,bounds:[0,0,w,h],mesh:null});
-	const area = layers.reduce((sum,m)=>sum+m.bounds[2]*m.bounds[3],0);
-	const scale = Math.min(2048/Math.max(w,h), Math.sqrt(12_000_000/area));
+	if(layers.some(m=>!m.svg || !m.bounds.every(Number.isFinite))) throw Error('missing paint');
+	const tiles = layTiles(layers.map(m=>m.bounds), scene.canvas);
 	const sheets = [];
-	for (const mark of layers) {
+	for (const [i,mark] of layers.entries()) {
 		signal.throwIfAborted();
-		const [x,y,bw,bh] = mark.bounds;
-		if (!mark.svg || ![x,y,bw,bh].every(Number.isFinite)) throw Error('missing paint');
-		if (bw<=0 || bh<=0 || x>=w || y>=h || x+bw<=0 || y+bh<=0) continue;
+		const [x,y,bw,bh] = mark.bounds, laid = tiles[i];
+		if (!laid) continue;
 		const tile = document.createElement('canvas');
-		tile.width = Math.min(2048, Math.max(2, Math.ceil(bw*scale)));
-		tile.height = Math.min(2048, Math.max(2, Math.ceil(bh*scale)));
-		tile.getContext('2d')!.drawImage(await image(mark.svg),0,0,tile.width,tile.height);
-		sheets.push({tile, mesh:mark.mesh, source:mark.source, voices:[] as number[], x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h});
+		tile.width = laid.width;
+		tile.height = laid.height;
+		tile.getContext('2d')!.drawImage(await image(mark.svg),...laid.at);
+		sheets.push({tile, part:laid.part, mesh:mark.mesh, source:mark.source, voices:[] as number[], x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h});
 	}
 	if (!sheets.length) throw Error('empty relief');
 	return sheets;

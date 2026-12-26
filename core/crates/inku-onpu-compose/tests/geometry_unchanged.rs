@@ -5,6 +5,9 @@
 //! The digests were taken at `9e549b9bc` (before inku-render changed) from the
 //! 3D experiment's fixture `experiments/ddl-3d/fixtures/solids.json` and the
 //! twelve works of `tests/fixtures/works/`.
+//!
+//! `w08` was taken again when an isolated mark's document gained the band tile
+//! its brush fill points at (the gouache circle).
 
 use inku_render::geometry_export::{GeometryScene, export_geometry, export_geometry_marks};
 use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
@@ -149,7 +152,7 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w08",
-        "6e5900833ada0bb2470dcaad1fc665b3b2669e6e1bb1bb326024c2929004a117",
+        "834238084b51bdf13e4abf49001b20c86a387f392470bcd39b709ebc1cd77fef",
     ),
     (
         "w09",

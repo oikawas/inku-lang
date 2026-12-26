@@ -60,7 +60,7 @@ void main(){
 const fragment = (enhanced:boolean) => `#version 300 es
 precision highp float;
 uniform sampler2D paint;
-uniform vec4 pigment;
+uniform vec4 pigment, part;
 uniform bool solid;
 uniform float opacity;
 uniform vec2 wash;
@@ -69,8 +69,13 @@ in vec3 brush, eyeNormal;
 in float glow;
 out vec4 color;
 ${enhanced?illumination:''}
+// The tile holds the mark's part on the paper. Past it there is no paint.
+vec4 painted(vec2 p){
+	vec2 at=(p-part.xy)*part.zw;
+	return texture(paint,at)*step(0.,min(min(at.x,at.y),1.-max(at.x,at.y)));
+}
 void main(){
-	vec4 ink=texture(paint,brush.xy);
+	vec4 ink=painted(brush.xy);
 	if(!solid){
 		color=vec4(ink.rgb/max(ink.a,.0001),ink.a*opacity);
 		return;
@@ -79,7 +84,7 @@ void main(){
 	// Premultiplied mipmaps and the underlying pigment keep transparent
 	// filter margins from drawing dark fringes or opening cracks.
 	vec2 sideUV=.5+(brush.xy-.5)*.68+vec2(.21,-.23)*brush.z;
-	vec4 side=texture(paint,sideUV);
+	vec4 side=painted(sideUV);
 	ink=mix(ink,side,.52*smoothstep(.0,.45,abs(brush.z)));
 	vec3 base=ink.rgb+pigment.rgb*(1.-ink.a);
 	float coverage=clamp(ink.a/max(pigment.a,.001),0.,1.);
@@ -118,7 +123,8 @@ export type Solid = {
 	rim?:Float32Array;
 };
 /** `voices`: instructions without a mark of their own that this one answers for. */
-type Sheet = {tile:HTMLCanvasElement; mesh:Solid|null; source:number; voices?:number[]; x:number; y:number; w:number; h:number};
+/** `part`: the mark's own 0–1 coordinates to its tile's, (p - xy) * zw. */
+type Sheet = {tile:HTMLCanvasElement; part:number[]; mesh:Solid|null; source:number; voices?:number[]; x:number; y:number; w:number; h:number};
 export type Motion = (sources:number[]) => {
 	pose:(frame:number)=>Float32Array;
 	move:ReturnType<typeof movement>;
@@ -202,7 +208,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const voice=loc('voice'), opacity=loc('opacity');
 		const size=loc('size');
 		const pivot=loc('pivot'), solid=loc('solid'), pigment=loc('pigment');
-		const cut=loc('cut'), tip=loc('tip[0]'), wash=loc('wash'), bounds=loc('bounds');
+		const cut=loc('cut'), tip=loc('tip[0]'), wash=loc('wash'), bounds=loc('bounds'), part=loc('part');
 		gl.uniform2f(loc('paper'),w,h);
 		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
 		gl.depthFunc(gl.LEQUAL);
@@ -236,11 +242,11 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const {finishes}=motion;
 		const empty=new Float32Array(8);
 		const short=Math.min(w,h);
-		const layers=sheets.map(({tile,source,voices=[],x,y,w,h,mesh},i)=>{
+		const layers=sheets.map(({tile,part,source,voices=[],x,y,w,h,mesh},i)=>{
 			const texture=upload(tile);
 			tile.width=tile.height=0;
 			const index=sources.indexOf(source);
-			return {texture,source,voices,parts:[index,...voices.map(id=>sources.indexOf(id))],
+			return {texture,part,source,voices,parts:[index,...voices.map(id=>sources.indexOf(id))],
 				x,y,w,h,index,rim:mesh?.rim,finish:finishes[index]??empty,
 				stroke:mesh?strokeTip(mesh.positions,mesh.axis,mesh.indices):null,
 				fill:mesh?.filled && !mesh.axis?paintBounds(mesh.positions):null,
@@ -345,6 +351,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					const glow=(m.source===solo||m.voices.includes(solo)?power:0)*.65+open*m.pulse*.35+m.glow;
 					gl.bindTexture(gl.TEXTURE_2D,m.texture);
 					gl.uniform4f(rect,m.sx,m.sy,m.w,m.h);
+					gl.uniform4fv(part,m.part);
 					gl.uniform4f(voice,m.forward,m.scale,m.angle,glow);
 					gl.uniform1f(opacity,m.opacity);
 					gl.bindVertexArray(m.vao);
@@ -390,6 +397,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					gl.bindTexture(gl.TEXTURE_2D,flat);
 					gl.uniform4f(camera,0,0,0,0);
 					gl.uniform4f(rect,0,0,1,1);
+					gl.uniform4f(part,0,0,1,1);
 					gl.uniform4f(voice,0,1,0,0);
 					gl.uniform1f(opacity,1-open);
 					gl.drawArrays(gl.TRIANGLE_STRIP,0,4);

@@ -1,6 +1,9 @@
 //! The experiment owns its input and WASM boundary, not the host's saved work.
 
-use inku_render::{geometry_export::export_geometry, types::*};
+use inku_render::{
+    geometry_export::{export_geometry, export_geometry_beyond_paper},
+    types::*,
+};
 use inku_score::{HardResourcePolicy, OperationalResourceBudget, ResourceBudget, ResourceDemand};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -19,6 +22,20 @@ fn seed(value: Option<&Value>) -> Result<Option<Seed>, String> {
             .map(|n| Some(n as Seed))
             .ok_or("unsafe_numeric_seed_use_decimal_string".into()),
         _ => Err("invalid_seed".into()),
+    }
+}
+
+/// How far past the paper's edge to paint as well, in short sides of the paper.
+/// A viewer that wants it adds `beyond_paper` to the input it gives the worker;
+/// the shared snapshots of a saved work do not carry it.
+fn beyond_paper(value: Option<&Value>) -> Result<Option<f64>, String> {
+    match value {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => value
+            .as_f64()
+            .filter(|reach| *reach > 0.0 && *reach <= 4.0)
+            .map(Some)
+            .ok_or("invalid_beyond_paper".into()),
     }
 }
 
@@ -157,12 +174,11 @@ fn convert(input: &str) -> Result<Value, String> {
             budget,
         )
     };
-    let mut scene = export_geometry(
-        &request,
-        &hard,
-        OperationalResourceBudget(operational),
-        4096,
-    )?;
+    let allowed = OperationalResourceBudget(operational);
+    let mut scene = match beyond_paper(value.get("beyond_paper"))? {
+        None => export_geometry(&request, &hard, allowed, 4096),
+        Some(reach) => export_geometry_beyond_paper(&request, &hard, allowed, 4096, reach),
+    }?;
     let (chunks, chunk_source) = match value.get("ddl").and_then(Value::as_str) {
         None => (Value::Null, "no_ddl"),
         Some(ddl) => match score_chunks(
@@ -336,6 +352,30 @@ mod tests {
                 .iter()
                 .all(|m| m["sourceIndex"].as_u64().unwrap() < 11)
         );
+    }
+
+    // Failure: the paint past the paper's edge reaches a viewer that did not ask
+    // for it, or asking for it changes the paint inside the paper.
+    #[test]
+    fn beyond_paper_adds_paint_only_when_asked() {
+        let mut value: Value = serde_json::from_str(SOLIDS).unwrap();
+        value["score"]["instructions"][0]["center"] = json!([0.0, 0.25]);
+        let plain = convert(&value.to_string()).unwrap();
+        assert!(!plain.to_string().contains("beyondSvg"));
+        value["beyond_paper"] = json!(0.75);
+        let mut wide = convert(&value.to_string()).unwrap();
+        let marks = wide["scene"]["marks"].as_array_mut().unwrap();
+        let beyond = marks
+            .iter_mut()
+            .map(|mark| mark["appearance"].as_object_mut().unwrap().remove("beyondSvg"))
+            .collect::<Vec<_>>();
+        assert!(beyond[0].as_ref().unwrap().as_str().unwrap().starts_with("<svg"));
+        assert!(beyond.iter().any(Option::is_none));
+        assert_eq!(wide["scene"], plain["scene"]);
+        for bad in [json!(0), json!(-1), json!(5), json!("0.75"), json!(true)] {
+            value["beyond_paper"] = bad;
+            assert!(convert(&value.to_string()).is_err());
+        }
     }
 
     // Failure: invalid input or excessive demand becomes an empty success.

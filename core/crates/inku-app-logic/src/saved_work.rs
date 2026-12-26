@@ -1647,6 +1647,22 @@ fn render_request(request: &Map<String, Value>) -> Check<Value> {
 // ---------------------------------------------------------------------------
 // Work packs
 
+/// Apps older than `held` (2026-12-26) refuse a record with a state they do not
+/// know: in a pack, a thing the fit left where it stood is `off`, with `held`
+/// as its detail.
+fn held_as_off(record: &mut Value) {
+    let measures = record.pointer_mut("/composition/measures");
+    for measured in measures.and_then(Value::as_array_mut).into_iter().flatten() {
+        let fit = measured.get_mut("fit").and_then(Value::as_array_mut);
+        for measure in fit.into_iter().flatten() {
+            if measure["state"] == "held" {
+                measure["state"] = json!("off");
+                measure["detail"] = json!("held");
+            }
+        }
+    }
+}
+
 fn export_refinement(request: &Map<String, Value>) -> Check<Value> {
     let context = match read_bytes(request, "bytes") {
         Ok(context) => context,
@@ -1695,6 +1711,9 @@ fn export_refinement(request: &Map<String, Value>) -> Check<Value> {
                 && let Some(fields) = record[name].as_object_mut()
             {
                 fields.remove("stops");
+            }
+            if name == "description_ddl" {
+                held_as_off(&mut record[name]);
             }
         }
     }

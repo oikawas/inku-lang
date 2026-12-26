@@ -36,7 +36,7 @@ Japanese joins noun modifiers with `の` and uses accepted adjective forms for a
 | Color, tool, surface | `青いチョークの塗りの` | `四角` |
 | Sway, color, width | `小さく揺れる黒い細い` | `線` |
 
-Japanese accepts color adjectives `赤い`, `青い`, `白い`, and `黒い`. Colors also attach as nouns, including `灰の`, `黄の`, `橙の`, `紫の`, and `緑の`. Use the listed surface forms rather than inventing compound vocabulary.
+Japanese accepts color adjectives `赤い`, `青い`, `白い`, `黒い`, and `黄色い`. Colors also attach as nouns, including `灰の`, `黄の`, `橙の`, `紫の`, and `緑の`. Use the listed surface forms rather than inventing compound vocabulary.
 
 ### 1.3 A word list does not permit every combination
 
@@ -494,7 +494,11 @@ Line up five, alternating a group of a red circle and a blue line with a gray ar
 
 This has three circle-and-line groups and two arcs: five outer units, containing three circles, three lines, and two arcs. Group and plugin internals also contribute to resource demand.
 
-A group or an alternating row can take a single leading range as the region of the whole row, and a numeric size can be written before each member (DDL 40).
+A group, or shapes that alternate or repeat in order, can take a single leading position for the whole, and a numeric size can be written before each member (a range since DDL 40, a point and two points since DDL 42). They are read as in a sentence of one shape.
+
+- A range: the shapes stand in that region.
+- Two points: the shapes stand at equal steps from one end to the other. Use them with a line-up only; a sentence that places, scatters or tiles between two points is left out with its reason.
+- One point: a line-up runs horizontally with the point at its center, and placing puts every shape on the point.
 
 ```ddl-en
 Line up 10 in the range horizontal 0.9 to 1, vertical 0 to 1, alternating a diameter 0.02 black point and a diameter 0.1 white circle.
@@ -904,11 +908,13 @@ Computer fills layer five-color dithering and white scanlines on the same lattic
 
 Continuity describes a line or contour's breaks. Every primitive accepts these words, but a point remains one point; adding continuity does not turn it into a dotted row or supply a count. Stipple is a separate surface attribute.
 
+In Japanese, 点線, 破線 and 実線 in a sentence without a shape word are read as lines of that kind (DDL 42): 「点線を引く。」 is the same as 「点線の線を引く。」. Beside another shape, write 点線の線. English needs `line`, as in `a dotted line`.
+
 | Japanese | English | Meaning | Short usage |
 |---|---|---|---|
 | 実線 | `solid` | An unbroken line. Carries the reference's default annotation. | `実線の線を引く。` / `Draw a solid line.` |
 | 破線 | `dashed` | Short segments separated by gaps. | `破線の線を引く。` / `Draw a dashed line.` |
-| 点線 | `dotted` | A contour made of a run of dots. | `点線の円を置く。` / `Place a dotted circle.` |
+| 点線 | `dotted` | A line made of a run of dots. | `点線の線を引く。` / `Draw a dotted line.` |
 
 `solid` is a continuity word. The English surface word for 塗り is `flat`; do not use the internal Score value `solid` as the surface word in the instructions.
 
@@ -1005,7 +1011,7 @@ These are nine abstract colors, accepted by every primitive. The work's color ca
 | 橙 | `orange` | An orange tone. | `橙の楕円を置く。` / `Place an orange ellipse.` |
 | 紫 | `purple` | A purple tone. | `紫の三角を置く。` / `Place a purple triangle.` |
 
-Japanese also accepts the い forms of white, black, blue, and red, and the 色 form of all nine colors, such as 白い, 赤色, and 灰色. 黒の円 is also valid. A list of colors or tools alone does not imply alternation or cycling.
+Japanese also accepts the い forms of white, black, blue, and red, 黄色い for yellow (DDL 42), and the 色 form of all nine colors, such as 白い, 赤色, and 灰色. 黒の円 is also valid. A list of colors or tools alone does not imply alternation or cycling.
 
 ### 4.11. Movements — ゆらぎ
 

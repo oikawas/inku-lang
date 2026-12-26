@@ -217,7 +217,7 @@ flowchart TD
 | `blocked_conflict` | 意味の衝突がある | sealed projection で独立した残りだけを描画。補完対象にしない |
 | `blocked_diagnostic` | 整合性等の診断で止まる | sealed projection で描画できなければ停止 |
 
-曖昧な参照、候補の無い参照、複数候補は先頭・最近・末尾で推測せず、型付き問題として fail closed する。`canonical_ready` でない場合も、`execution_projection` が確立済みの局所単位を省略して独立した命令を届け、省略を上流診断に残す。描画単位の全省略と整合性不良は停止する。形の無い文（面・道具・揺らぎの語を形のように書いた文など）は、抱える穴が無ければ範囲つきの止める診断（`missing_entity_head` など）で名指して省く（DDL engine 71 以降。それまでは範囲の無い `missing_canonical_semantic_identity` で全体が止まった）。
+曖昧な参照、候補の無い参照、複数候補は先頭・最近・末尾で推測せず、型付き問題として fail closed する。`canonical_ready` でない場合も、`execution_projection` が確立済みの局所単位を省略して独立した命令を届け、省略を上流診断に残す。描画単位の全省略と整合性不良は停止する。形の無い文（面・道具・揺らぎの語を形のように書いた文など）は、その文の中に抱える穴・衝突・止める診断が無ければ、範囲つきの止める診断（`missing_entity_head` など）で一文に一度名指して省く（DDL engine 71 以降。89 からは、ほかの文に問題があっても名指す。それまでは範囲の無い `missing_canonical_semantic_identity` で全体が止まった）。
 
 ## 補完（旧 Stage 2）
 
@@ -297,7 +297,7 @@ LLM を呼ばない。`canonical_ready` の意味だけを入力とし（それ�
 | 14 | 補完 | 候補が有効 | 作者の承認待ち（互換ルートは 409） | `awaiting_patch_approval` |
 | 15 | 補完 | 失敗・辞退 | 保存済み DDL のまま作者の編集待ち | `needs_user_edit` |
 | 16 | lower | 一部が成立しない | 最小単位を省略して続行 | 下流診断、`complete_with_omissions` |
-| 16a | コンパイル | 形の無い文で、抱える穴が無い | その文だけを範囲つきで名指して省く | `missing_entity_head` など、`complete_with_omissions` |
+| 16a | コンパイル | 形の無い文で、その文の中に抱える穴・衝突・止める診断が無い | その文だけを範囲つきで名指して省く | `missing_entity_head` など、`complete_with_omissions` |
 | 17 | 資源 | 単独プリミティブの個数が上限超過 | 先頭から実行可能な最大数を届ける | 資源診断（要求数・実行数・理由） |
 | 18 | 資源 | 協調単位が上限超過 | 単位全体を省略 | 資源省略 |
 | 19 | lower | 描く内容が残らない | 停止 | `stopped`、`needs_user_edit` |

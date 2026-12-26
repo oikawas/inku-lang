@@ -459,7 +459,10 @@
 # 86: Saijiki v5. Preserve the vocabulary of locked Macro definitions.
 # 87: A color or tool phrase before a quoted position (`円を赤で「中心」（…）に`) keeps its color.
 # 88: Read the technical pen and omit incompatible appearances with diagnostics.
-DDL_ENGINE_VERSION = "88"
+# 89: Name each sentence without a shape once, whatever is wrong in the others.
+# Read `黄色い`, `点線を引く` as a dotted line, and a point or two points before a
+# group of shapes.
+DDL_ENGINE_VERSION = "89"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -560,4 +563,7 @@ DDL_ENGINE_VERSION = "88"
 # 39: The width of a crescent determines its height.
 # 40: A group accepts one leading range and a numeric size before each member.
 # 41: Add technical pen to the Saijiki v5 vocabulary.
-DDL_VERSION = "41"
+# 42: `黄色い` is a color word. `点線`, `破線` and `実線` name a line in a sentence
+# without a shape word. A leading point or two points, as well as a
+# range, places a group of shapes or shapes that alternate or repeat in order.
+DDL_VERSION = "42"

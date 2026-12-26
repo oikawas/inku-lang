@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-26 — The place of groups and alternating rows, dotted lines, and 黄色い
+
+Section 3.13 of the "DDL Grammar and Saijiki Reference" now says that a group, or shapes that alternate or repeat in order, can begin with one point or two points (DDL 42), and how a range, two points and one point are read. The continuity section explains how 点線を引く is read, and its example of a dotted circle, which is not drawn dotted, is now a dotted line. The color section adds 黄色い.
+
 ## 2026-12-26 — How the Web exhibition shows a work
 
 Added section 7.3, "View a work in the exhibition", to "Creating Images". It covers the three choices of `Show as` in `Viewing settings`, what happens during a change, and the effect on the backdrop and films.

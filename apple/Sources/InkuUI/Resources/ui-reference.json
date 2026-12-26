@@ -1,11 +1,11 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.673",
-  "build": "1765",
-  "buildDate": "2026-12-25T23:33:59.622Z",
+  "version": "v2.15.681",
+  "build": "1773",
+  "buildDate": "2026-12-26T09:09:25.517Z",
   "versions": {
-    "ddlSpec": "41",
-    "ddlEngine": "88",
+    "ddlSpec": "42",
+    "ddlEngine": "89",
     "renderEngine": "112"
   },
   "canvasMetadata": {
@@ -1303,6 +1303,10 @@
         "museumPlayingOriginal": "原画で演奏中",
         "museumPlayingStandard": "通常版で演奏中",
         "museumNextTime": "次に展示を開いた時から",
+        "museumView": "見せ方",
+        "museumViewAuto": "おまかせ",
+        "museumViewSolid": "立体",
+        "museumViewSpace": "絵の空間",
         "museumBackdrop": "背景",
         "museumBackdropAuto": "おまかせ",
         "museumBackdropWater": "揺らぐ水面",
@@ -3524,10 +3528,14 @@
         "museumStopped": "Playback stopped",
         "museumPreparing": "Preparing…",
         "museumSwitching": "Switching…",
-        "museumSwitchFailed": "Could not switch styles",
+        "museumSwitchFailed": "Could not switch",
         "museumPlayingOriginal": "Listening with the original",
         "museumPlayingStandard": "Playing standard score",
         "museumNextTime": "From the next time you enter",
+        "museumView": "Show as",
+        "museumViewAuto": "Automatic",
+        "museumViewSolid": "Solids",
+        "museumViewSpace": "Picture space",
         "museumBackdrop": "Backdrop",
         "museumBackdropAuto": "Automatic",
         "museumBackdropWater": "Rippling water",
@@ -5126,7 +5134,7 @@
     }
   },
   "source": {
-    "commit": "2c34d8523b09a54197c0c8f2534fe076c310fe3f",
+    "commit": "3b6acb94d64979b618b4955029365978779f67c5",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "9ec106688ae72cf9d630d1f468f11d8bcc79a2e8e96b61d996eb83eab7df71d3",
@@ -5134,13 +5142,13 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "69a242d64f10f7a83f68111da2e2ab1cba78989a37ada711f46258c99e51e5a2",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "097d8d235571e40d1d3d5c5006cd756d07632c132fc30c4c619772a01a1a54bf",
-      "web/BUILD_NUMBER": "0192cd4571274af74dcc912466a53d9bd4bed9552bffc081c0d7d90f947128da",
-      "server/src/inku_server/layer_versions.py": "064e530ca79e927da6caa8724f8846b205d339999242d2af624ee5be0102b736",
+      "web/APP_VERSION": "b85e91517b83e6015e63a4d0b7ff6302a5be19231a6cdaf95d4364b730efdca5",
+      "web/BUILD_NUMBER": "b6f2e4b3ef447d96379a99a26a5d7aab7007f01c484d233177831e20d4921ace",
+      "server/src/inku_server/layer_versions.py": "b346d8644466d6a4b454c0e74fcdea42f7bf650a079e5459013435afb09507a6",
       "core/crates/inku-render/src/lib.rs": "0b9d2c16ac47351f541d66bff3369dc73b88ab98303165b012c5fa1b4c225ce1",
-      "web/src/lib/i18n/ja.ts": "10797265c15f43e9341c03fe84c66b9f9ca026d84c834928d977313d1275c251",
-      "web/src/lib/i18n/types.ts": "5cb0540338ed7c3f7977d1420502ed24b02f0b93ea557dd7f2bb45bf303b210e",
-      "web/src/lib/i18n/en.ts": "33dcc664f65734a5d02c512d7750ee29f53464f5f0c8893270dc0b6aa263b615"
+      "web/src/lib/i18n/ja.ts": "d19dd9e2b8e3b805e5fb1ffce2ecd3451d4527bf0022beacd2fb53d5751463d9",
+      "web/src/lib/i18n/types.ts": "2374d893ea31356e2e6e2c04c4cbc3cfc43e2af15fe3fbc4de2bf0aef964f5da",
+      "web/src/lib/i18n/en.ts": "2a957461decae81311a0d7222b1c3b28cf9c3f7e2a080d64614b3124a6911f8d"
     },
     "tooltipKeys": [
       "tooltipAppRailHelp",

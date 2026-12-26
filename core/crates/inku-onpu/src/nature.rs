@@ -1,6 +1,7 @@
-//! The waves and the wind of a song: layers of notes for the noise voices
-//! `noise.wave.*` and `noise.wind.*`, made from the work's seed and from the
-//! places where the music opens for them.
+//! The nature of a song: the waves and the wind are layers of notes for the
+//! noise voices `noise.wave.*` and `noise.wind.*`, made from the work's seed
+//! and from the places where the music opens for them; a stream or a great
+//! river (`noise.stream`, `noise.river`) runs on all through.
 //!
 //! A wave is one event told by many sounds: the water rises, the crest
 //! falls (a low thump under a large one), the break runs along the shore
@@ -26,6 +27,8 @@ pub const RULE: &str = "ground.nature";
 pub enum Nature {
     Waves,
     Wind,
+    Stream,
+    River,
 }
 
 /// A place where the music opens (its chords and bass are cut): from `at`
@@ -50,9 +53,6 @@ const GUST_SPACING: (f64, f64) = (16.0, 30.0);
 const GUST_LEAST: f64 = 11.0;
 const MINIMUM_NOTE: u64 = 960;
 
-/// The master gain of a song the gains below are set for.
-const USUAL_MASTER: f64 = 0.4;
-
 /// Notes a second at and above which a song covers its waves, and at which
 /// it is thinnest; how much lower (1/100 dB) and how much further apart the
 /// waves are there.
@@ -73,36 +73,28 @@ pub fn thinness(onpu: &Onpu) -> f64 {
 
 /// The layers of `nature` over a loop of `length` samples (ids from
 /// [`FIRST_LAYER`]; at most [`MAX_NATURE_LAYERS`], and at most 16 notes
-/// sounding at once). `master_gain` is the song's own without them
-/// (`Loudness::master_gain`): every song comes out about as loud, so the
-/// nature is made as much louder as the song is turned down, and stands to
-/// each in the same measure. `thin` is the song's [`thinness`]: a thin song
-/// gets fewer and lower waves (the wind takes no notice of it).
+/// sounding at once). Every song comes out about as loud, so the gains are
+/// the same for each. `thin` is the song's [`thinness`]: a thin song gets
+/// fewer and lower waves (the others take no notice of it).
 #[must_use]
-pub fn place(
-    nature: Nature,
-    seed: u64,
-    length: u64,
-    peaks: &[Peak],
-    master_gain: f64,
-    thin: f64,
-) -> Vec<Layer> {
+pub fn place(nature: Nature, seed: u64, length: u64, peaks: &[Peak], thin: f64) -> Vec<Layer> {
     if length < u64::from(SAMPLE_RATE) * 4 {
         return Vec::new();
     }
     let mut layers = match nature {
         Nature::Waves => waves(seed, length, peaks, thin),
         Nature::Wind => wind(seed, length, peaks),
+        Nature::Stream => vec![running(seed, length, "noise.stream", [70, 450], 250, 4)],
+        Nature::River => vec![running(seed, length, "noise.river", [50, 700], 300, 3)],
     };
-    let even = 2000.0 * libm::log10(USUAL_MASTER / master_gain.max(1e-3));
     let drop = match nature {
         Nature::Waves => THIN_DROP * thin,
-        Nature::Wind => 0.0,
+        _ => 0.0,
     };
-    let even = libm::round(even.clamp(-1200.0, 800.0) - drop) as i16;
+    let drop = libm::round(drop) as i16;
     for (layer, id) in layers.iter_mut().zip(FIRST_LAYER..) {
         layer.id = id;
-        layer.gain_cdb = (layer.gain_cdb + even).min(0);
+        layer.gain_cdb = (layer.gain_cdb - drop).min(0);
         layer.events.sort_by_key(|event| (event.at, event.dur));
     }
     layers
@@ -299,6 +291,33 @@ fn bed(
         }),
         ..layer(voice, gain_cdb, 0, length)
     }
+}
+
+/// Water that runs on: a band swelling `least` to twice `least` times a loop.
+fn running(
+    seed: u64,
+    length: u64,
+    voice: &str,
+    band: [u16; 2],
+    depth_milli: u16,
+    least: u32,
+) -> Layer {
+    let mut draw = Draw::new(seed, 5, u64::MAX);
+    let least = f64::from(least);
+    let cycles = draw.between(least, 2.0 * least + 1.0) as u32;
+    let mut layer = bed(
+        voice,
+        GAIN_RUNNING,
+        band,
+        MotionTarget::Gain,
+        depth_milli,
+        cycles,
+        length,
+    );
+    if let Some(motion) = &mut layer.motion {
+        motion.phase_milli = draw.between(0.0, 1000.0) as u16 % 1000;
+    }
+    layer
 }
 
 fn waves(seed: u64, length: u64, peaks: &[Peak], thin: f64) -> Vec<Layer> {
@@ -531,6 +550,8 @@ const GAIN_BREAK: i16 = -1700;
 const GAIN_SPRAY: i16 = -2150;
 const GAIN_FOAM: i16 = -2200;
 const GAIN_WASH: i16 = -2400;
+/// A stream or a river, where the listeners of the trial heard it.
+const GAIN_RUNNING: i16 = -1950;
 const GAIN_AIR: i16 = -2450;
 const GAIN_FLOW: i16 = -2100;
 const GAIN_HUM: i16 = -1500;

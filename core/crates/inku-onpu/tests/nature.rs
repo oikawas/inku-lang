@@ -67,11 +67,11 @@ fn nature_keeps_to_its_places() {
         length: 4 * SECOND,
         strength_milli: 1000,
     });
-    for nature in [Nature::Waves, Nature::Wind] {
+    for nature in [Nature::Waves, Nature::Wind, Nature::Stream, Nature::River] {
         for seed in 0..40 {
-            let layers = place(nature, seed, length, &peaks, 0.4, 0.0);
-            assert_eq!(layers, place(nature, seed, length, &peaks, 0.4, 0.0));
-            assert_ne!(layers, place(nature, seed + 1000, length, &peaks, 0.4, 0.0));
+            let layers = place(nature, seed, length, &peaks, 0.0);
+            assert_eq!(layers, place(nature, seed, length, &peaks, 0.0));
+            assert_ne!(layers, place(nature, seed + 1000, length, &peaks, 0.0));
             assert!(layers.len() <= MAX_NATURE_LAYERS);
             for (layer, id) in layers.iter().zip(FIRST_LAYER..) {
                 assert_eq!(layer.id, id);
@@ -80,8 +80,7 @@ fn nature_keeps_to_its_places() {
         }
         // It sounds through the loop's end without a voice stolen.
         let mut onpu = score("keys.tine", 120, &[(0, SECOND, 0, 1)], Value::Null);
-        onpu.layers
-            .extend(place(nature, 3, length, &peaks, 0.4, 0.0));
+        onpu.layers.extend(place(nature, 3, length, &peaks, 0.0));
         let mut synth = Synth::new(&onpu).unwrap();
         let mut most = 0;
         for _ in 0..1200 {
@@ -95,7 +94,7 @@ fn nature_keeps_to_its_places() {
         let seam = play(&mut synth, 64);
         assert!(seam.iter().all(|sample| sample.abs() < 0.8));
     }
-    let waves = place(Nature::Waves, 9, length, &peaks, 0.4, 0.0);
+    let waves = place(Nature::Waves, 9, length, &peaks, 0.0);
     let hits: Vec<u64> = waves
         .iter()
         .filter(|layer| layer.voice_id == "noise.wave.thump")
@@ -103,14 +102,8 @@ fn nature_keeps_to_its_places() {
         .collect();
     // Every opening keeps its large wave, however few the others are.
     assert_eq!(hits, [20, 61, 97]);
-    // The nature stands to every song in the same measure.
-    let softer = place(Nature::Waves, 9, length, &peaks, 0.2, 0.0);
-    for (layer, other) in waves.iter().zip(&softer) {
-        assert_eq!(layer.gain_cdb + 602, other.gain_cdb);
-        assert_eq!(layer.events, other.events);
-    }
     // A thin song gets lower waves, and no more of them; its wind stays.
-    let thin = place(Nature::Waves, 9, length, &peaks, 0.4, 1.0);
+    let thin = place(Nature::Waves, 9, length, &peaks, 1.0);
     let count = |layers: &[inku_onpu::Layer]| {
         layers
             .iter()
@@ -122,8 +115,8 @@ fn nature_keeps_to_its_places() {
         assert_eq!(layer.gain_cdb - 450, other.gain_cdb);
     }
     assert_eq!(
-        place(Nature::Wind, 9, length, &peaks, 0.4, 0.0),
-        place(Nature::Wind, 9, length, &peaks, 0.4, 1.0)
+        place(Nature::Wind, 9, length, &peaks, 0.0),
+        place(Nature::Wind, 9, length, &peaks, 1.0)
     );
 }
 
@@ -145,7 +138,6 @@ fn percussion_and_nature_leave_the_music_as_loud() {
             length: 4 * SECOND,
             strength_milli: 1000,
         }],
-        0.4,
         0.0,
     ));
     let mut drum = score("drum.great", 24, &[(0, SECOND, 0, 1000)], Value::Null);

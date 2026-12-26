@@ -74,10 +74,11 @@ class ProviderAdmissionTransportTest {
         assertEquals(false, sent)
 
         // Over the budget, a request waits for an empty window and is sent (I-797).
+        val known = ModelResponse("", "m", promptTokens = 100)
         var now = 1_000_000L
         val waits = mutableListOf<Long>()
         val paced = ProviderAdmission({ now }, { waits += it; now += it })
-        paced.admit("gemini", "gemini", limits, 100, 120_000) { }
+        paced.admit("gemini", "gemini", limits, 100, 120_000) { known }
         paced.admit("gemini", "gemini", limits, 14401, 120_000) { sent = true }
         assertEquals(listOf(62_000L), waits)
         assertEquals(true, sent)
@@ -90,11 +91,11 @@ class ProviderAdmissionTransportTest {
         // A wait that does not fit its deadline gives its turn back.
         waits.clear()
         val leaving = ProviderAdmission({ now }, { waits += it; now += it })
-        leaving.admit("gemini", "gemini", limits, 100, 120_000) { }
+        leaving.admit("gemini", "gemini", limits, 100, 120_000) { known }
         assertThrows(ProviderRateLimitWaitException::class.java) {
             runBlocking { leaving.admit("gemini", "gemini", limits, 14401, 30_000) { } }
         }
-        leaving.admit("gemini", "gemini", limits, 100, 120_000) { }
+        leaving.admit("gemini", "gemini", limits, 100, 120_000) { known }
         assertEquals(emptyList<Long>(), waits)
     }
 

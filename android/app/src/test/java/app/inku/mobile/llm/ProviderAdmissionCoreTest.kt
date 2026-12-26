@@ -47,6 +47,9 @@ class ProviderAdmissionCoreTest {
                 val status = if (answer.optString("decision") == "wait") "wait:${answer.getDouble("seconds")}" else "ok"
                 assertEquals("step $index", step.getString("status"), status)
                 state = answer.getJSONObject("state")
+                // The host that stops waiting gives its turn back.
+                if (status != "ok") state = SharedProviderAdmission.call(JSONObject().put("action", "leave")
+                    .put("state", state).put("id", step.getString("id"))).getJSONObject("state")
             }
             val expected = JSONObject(step.getString("json"))
             assertEquals("state $index", canonical(expected), canonical(state))

@@ -839,6 +839,7 @@
 "モデルの応答が制限時間内に届きませんでした。" = "The model did not answer within the time limit.";
 "モデルサービスが要求を受け付けませんでした。" = "The model service rejected the request.";
 "モデルサービスの利用上限に達しました。" = "The model service usage limit was reached.";
+"入力が長く、モデルサービスの送信の枠に収まりませんでした。" = "The input was too long for the send budget of the model service.";
 "モデルの応答を読み取れませんでした。" = "Could not read the model response.";
 "描画を完了できませんでした。" = "Could not complete the performance.";
 "接続先のホストに接続できませんでした。" = "Could not connect to the provider host.";

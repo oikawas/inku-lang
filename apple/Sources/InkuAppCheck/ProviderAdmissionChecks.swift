@@ -33,7 +33,10 @@ func runProviderAdmissionChecks(casesURL: URL, sequenceURL: URL) throws {
         guard equalAdmissionJSON(result, row["expected"]) else { throw CheckFailure.message("Admission case \(row["name"].string ?? "?") failed: \(result.text)") }
         if result["state"].object != nil {
             try ProviderAdmission.apply(result["state"], to: &state)
-            guard state.importedLegacySources == [marker], equalAdmissionJSON(ProviderAdmission.state(state), result["state"]) else {
+            // This host keeps no turns: it sends for one person at a time.
+            var kept = result["state"].object ?? [:]
+            kept.removeValue(forKey: "turns")
+            guard state.importedLegacySources == [marker], equalAdmissionJSON(ProviderAdmission.state(state), .object(kept)) else {
                 throw CheckFailure.message("Admission state or legacy marker changed")
             }
         }

@@ -338,12 +338,10 @@ fn process(r: &Value) -> Result<Value, &'static str> {
         delay = delay.max(oldest + WINDOW - now);
     }
     if delay > 0.0 {
-        if alone || turns.iter().any(|turn| turn["alone"] == true) {
-            let turn = json!({"id":id, "until":now + delay + TURN_GRACE, "alone":alone});
-            match turns.get_mut(place) {
-                Some(kept) => *kept = turn,
-                None => turns.push(turn),
-            }
+        let turn = json!({"id":id, "until":now + delay + TURN_GRACE, "alone":alone});
+        match turns.get_mut(place) {
+            Some(kept) => *kept = turn,
+            None => turns.push(turn),
         }
         keep_turns(&mut state, turns);
         return Ok(json!({"decision":"wait", "seconds":delay, "state":state}));
@@ -628,6 +626,21 @@ mod tests {
             ]
         );
         assert!(state.get("turns").is_none());
+
+        // A small request already waiting goes before a long one that came later.
+        let full = ask(
+            &json!({"events":[],"day":"","daily":0,"not_before":0}),
+            0.0,
+            "full",
+            12000,
+        );
+        let small = ask(&full["state"], 2.0, "small", 3000);
+        let long = ask(&small["state"], 30.0, "long", 15000);
+        assert_eq!(long["seconds"], 37.0);
+        let sent = ask(&long["state"], 62.0, "small", 3000);
+        assert_eq!(sent["decision"], "admit");
+        let long = ask(&sent["state"], 67.0, "long", 15000);
+        assert_eq!(long["seconds"], 57.0);
     }
 
     #[test]

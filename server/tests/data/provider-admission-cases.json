@@ -207,7 +207,14 @@
           ],
           "day": "2026-10-01",
           "daily": 1,
-          "not_before": 0
+          "not_before": 0,
+          "turns": [
+            {
+              "alone": false,
+              "id": "fixture",
+              "until": 1790917257.0
+            }
+          ]
         }
       }
     },
@@ -250,7 +257,14 @@
           ],
           "day": "2026-10-01",
           "daily": 1,
-          "not_before": 0
+          "not_before": 0,
+          "turns": [
+            {
+              "alone": false,
+              "id": "fixture",
+              "until": 1790917255.0
+            }
+          ]
         }
       }
     },
@@ -281,7 +295,14 @@
           "events": [],
           "day": "2026-10-01",
           "daily": 1,
-          "not_before": 1790917290.0
+          "not_before": 1790917290.0,
+          "turns": [
+            {
+              "alone": false,
+              "id": "fixture",
+              "until": 1790917295.0
+            }
+          ]
         }
       }
     },

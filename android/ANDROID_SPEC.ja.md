@@ -57,7 +57,7 @@ LLM を一度も呼ばずに直接の指示書を描いた作品には、モデ�
 
 ## 2026-12-22 製図ペン
 
-Android は共有 core の製図ペンを同梱し、歳時記 v5 の画材一覧に「製図ペン」を表示する。DDL 41・DDL engine 88、Score 0.27.0、render engine 112、onpu engine 12 に対応する。保存済み作品の DDL や歳時記を移行・書き換えない。
+Android は共有 core の製図ペンを同梱し、歳時記 v5 の画材一覧に「製図ペン」を表示する。DDL 41・DDL engine 88、Score 0.27.0、render engine 113、onpu engine 13 に対応する。保存済み作品の DDL や歳時記を移行・書き換えない。
 
 ## 2026-12-16 位置の書き方
 

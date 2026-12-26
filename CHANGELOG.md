@@ -1231,7 +1231,7 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 - Fixed the layered colors law (kasane no irome), which could paint the color under a thing in the middle of the paper, away from the thing. The lower color now shows at the edge of a thing whose place is written in numbers too, and is shifted inward for a thing at the edge of the paper. This applies to new works; saved works do not change.
 
-- Fixed the area of the strong color law, which could shrink a thing that was already large enough and leave a gap at the edges of a sky or a ground as wide as the paper. The law now changes a size only to make a small thing larger.
+- The color law "area of the strong color" no longer resizes shapes. It gives the strong color only to a thing that is large enough as it is, and is not used in a picture of small things only. Before, it could enlarge a small thing over others, or shrink a sky as wide as the paper and leave a gap at its edges.
 
 - Fixed the checkerboard (ichimatsu) and scale (uroko) patterns.
   - They are drawn when one of the two colors is the same as the ground or near it, such as a black and white board on a white ground. Before, the pattern was not drawn when either color was near the ground. It is still not drawn when both are.

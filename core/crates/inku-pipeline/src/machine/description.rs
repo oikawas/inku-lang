@@ -3789,6 +3789,30 @@ mod tests {
         assert!(message.contains("層が2つ以上ある時"), "{message}");
     }
 
+    /// C9 as the main law, in a picture whose things are all too small for it,
+    /// is asked again; kept, the picture is drawn in its own colors.
+    #[test]
+    fn a_strong_color_no_layer_is_large_enough_for_ends_in_a_drawing() {
+        let state = reviewed(colored_config()).snapshot;
+        let message = prompt(&state)["message"].as_str().unwrap();
+        assert!(
+            message.contains("- C9: なし（この作品では当てられない）\n"),
+            "{message}"
+        );
+        let answer = json!({"main_law": "C9", "laws": {"C9": {"color": "red", "layer": 1,
+                            "area": "15-30", "others": "keep"}}, "reason": "影を赤くする。"});
+        let asked = colors_answer(&state, &answer);
+        assert!(event(&asked, "retry_scheduled").is_some());
+        let done = colors_answer(&asked.snapshot, &answer).snapshot;
+        assert_eq!(colors_record(&done).state, CompositionState::Fallback);
+        assert!(committed_source(&done).contains(SHADE));
+        // Another law answers in its place.
+        let answer = json!({"main_law": "D5", "laws": {"D5": {"hue": "red", "layer": 1}},
+                            "reason": "影を赤くする。"});
+        let drawn = colors_answer(&asked.snapshot, &answer).snapshot;
+        assert!(committed_source(&drawn).contains(&SHADE.replace('灰', "赤")));
+    }
+
     /// Colors that already fit the areas are kept as they are, neither asked
     /// again nor dropped; ones that do not are asked again with the reason.
     #[test]

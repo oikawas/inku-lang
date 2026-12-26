@@ -4381,11 +4381,11 @@ fn choice_line<'a>(state: &'a PipelineSnapshot, law: &str) -> &'a str {
         .unwrap_or_else(|| panic!("{law}: {message}"))
 }
 
-/// C9 fills the layer it enlarges, so a texture's fineness word (DDL 24),
+/// C9 fills the layer it colors, so a texture's fineness word (DDL 24),
 /// which only a named texture takes, goes with the texture.
 #[test]
 fn c9_fills_a_textured_layer_without_its_texture_words() {
-    let mut textured = plan_layer("place", "square", 1, "center", "small", "red");
+    let mut textured = plan_layer("place", "square", 1, "center", "very_large", "gray");
     textured["surface"] = json!("stipple");
     textured["fineness"] = json!("packed");
     let plan = json!({"ground": "paper", "background": "white", "plugins": [], "layers": [
@@ -4394,7 +4394,10 @@ fn c9_fills_a_textured_layer_without_its_texture_words() {
     ]});
     let asked = plan_answer_with(&colors_start(UNCOLORED_DESCRIPTION, None), &plan).snapshot;
     let c9 = choice_line(&asked, "C9");
-    assert!(c9.starts_with("- C9: layer and color: 1 → "), "{c9}");
+    assert!(
+        c9.starts_with("- C9: layer (area) and color: 1 (15-30"),
+        "{c9}"
+    );
     assert!(c9.contains("red"), "{c9}");
     let chosen = colors_answer(
         &asked,
@@ -4459,7 +4462,7 @@ fn the_colors_offer_no_color_to_a_layer_seen_in_none() {
 /// brushmarks and its fineness word go with the texture.
 #[test]
 fn c9_fills_a_brushmarks_layer_as_any_textured_layer() {
-    let mut textured = plan_layer("place", "square", 1, "center", "small", "red");
+    let mut textured = plan_layer("place", "square", 1, "center", "very_large", "gray");
     textured["surface"] = json!("brushmarks");
     textured["fineness"] = json!("packed");
     let plan = json!({"ground": "paper", "background": "white", "plugins": [], "layers": [

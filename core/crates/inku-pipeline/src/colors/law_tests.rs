@@ -148,38 +148,64 @@ fn strong(area: &str) -> Value {
 }
 
 #[test]
-fn a_strong_color_enlarges_a_small_layer_and_never_shrinks_one() {
-    // A sky as wide as the paper covers half of it: past the least of either
-    // range and past the cap of 0.92, it keeps its size and place.
+fn a_strong_color_takes_only_a_layer_already_large_enough() {
+    // A sky as wide as the paper covers half of it: it may take either range,
+    // past the upper end of both, and keeps its size and place.
     let sky = format!(
         "{EN_HEAD}Place one blue flat square width 1.0, height 0.5 at horizontal 0.5, vertical 0.25."
     );
     for area in ["15-30", "30-50"] {
         let after = painted_source(&sky, En, "C9", &strong(area)).unwrap();
         let line = after.lines().nth(2).unwrap();
-        assert!(
-            line.contains("red")
-                && line.contains("width 1.0, height 0.5")
-                && line.contains("horizontal 0.5, vertical 0.25"),
-            "{after}"
+        assert_eq!(
+            line,
+            "Place one red flat square width 1.0, height 0.5 at horizontal 0.5, vertical 0.25."
         );
     }
-    // A side of 0.45 covers 0.2: in the smaller range, under the larger one,
-    // whose target of 0.4 is a side of 0.632456.
+    // A side of 0.45 covers 0.2: it reaches the smaller range only.
     let square = format!(
         "{EN_HEAD}Place one blue flat square side length 0.45 at horizontal 0.5, vertical 0.5."
     );
     let kept = painted_source(&square, En, "C9", &strong("15-30")).unwrap();
-    assert!(kept.contains("0.45"), "{kept}");
-    let grown = painted_source(&square, En, "C9", &strong("30-50")).unwrap();
-    assert!(grown.contains("0.632456"), "{grown}");
-    // A thin band as wide as the paper covers too little, and its width leaves
-    // no room to grow: it is not made smaller.
-    let band = format!(
-        "{EN_HEAD}Place one blue flat square width 1.0, height 0.1 at horizontal 0.5, vertical 0.5."
+    assert!(
+        kept.ends_with(
+            "Place one red flat square side length 0.45 at horizontal 0.5, vertical 0.5."
+        )
     );
-    let kept = painted_source(&band, En, "C9", &strong("15-30")).unwrap();
-    assert!(kept.contains("width 1.0, height 0.1"), "{kept}");
+    assert!(painted_source(&square, En, "C9", &strong("30-50")).is_err());
+
+    // Beside a small circle, the sky alone is offered, with what it reaches.
+    let circle = "Place one blue flat circle diameter 0.2 at horizontal 0.5, vertical 0.8.";
+    let (both, _) = context(&format!("{sky}\n{circle}"), En);
+    assert_eq!(
+        both.c9_layers(),
+        std::collections::BTreeMap::from([(0, vec!["15-30", "30-50"])])
+    );
+    let (one, _) = context(&format!("{sky}\n{}", square.lines().last().unwrap()), En);
+    let areas = json!({"color": "red", "layer": 1, "area": "30-50", "others": "keep"});
+    let refused = apply_colors(
+        &json!({"main_law": "C9", "laws": {"C9": areas}, "reason": ""}),
+        &one,
+    )
+    .unwrap_err();
+    assert_eq!(refused.code, "c9_area");
+    assert!(refused.en.contains("make area 15-30,"), "{}", refused.en);
+
+    // A picture of small things only, or of a thin band, cannot take C9.
+    for small in [
+        circle,
+        "Place one blue flat square width 1.0, height 0.1 at horizontal 0.5, vertical 0.5.",
+    ] {
+        let source = format!("{EN_HEAD}{small}");
+        let (context, _) = context(&source, En);
+        assert!(!context.offered().contains(&"C9"));
+        assert!(
+            context
+                .message("a quiet scene", En)
+                .contains("- C9: none (this work cannot take it)\n")
+        );
+        assert!(painted_source(&source, En, "C9", &strong("15-30")).is_err());
+    }
 }
 
 #[test]
@@ -203,7 +229,7 @@ fn the_rows_of_a_board_keep_their_colors() {
         row("0.125 to 0.25", "white and black"),
         row("0.25 to 0.375", "black and white"),
     ];
-    let circle = "Place one blue flat circle diameter 0.3 at horizontal 0.3, vertical 0.7.";
+    let circle = "Place one blue flat circle diameter 0.5 at horizontal 0.3, vertical 0.7.";
     let square = "Place one green flat square side length 0.2 at horizontal 0.7, vertical 0.7.";
     let source = format!("{EN_HEAD}{}\n{circle}\n{square}", rows.join("\n"));
     let (context, _) = context(&source, En);

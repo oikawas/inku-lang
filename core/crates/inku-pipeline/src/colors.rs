@@ -14,9 +14,9 @@
 //! already holds in the picture is not offered as the main law (F2). Where the
 //! tool chooses colors, it takes the combination that recolors the main layer
 //! first, and among those the one of the highest harmony (F3). The ground
-//! stays as it is (V1), so C8 takes no ground and C9 only enlarges the main
-//! layer. The lightness laws (B19, D7) and whether a layer is seen are checked
-//! with the drawn difference from the ground, which the core estimates from
+//! stays as it is (V1), so C8 takes no ground and C9 only fills a layer that is
+//! large as it is. The lightness laws (B19, D7) and whether a layer is seen are
+//! checked with the drawn difference from the ground, which the core estimates from
 //! the renderer's SVG ([`crate::appearance`]); the prototype checked B19 and D7
 //! with the table's lightness. A plugin sentence prints no color, so its layer
 //! keeps its own.
@@ -100,15 +100,12 @@ const ACHROMATIC: f64 = 0.035;
 /// C7: the offsets of a kasane's lower colors, in canvas fractions.
 const KASANE_SMALL: f64 = 0.008;
 const KASANE_MEDIUM: f64 = 0.016;
-/// C9: the main layer's target areas and the largest size it may take; the
-/// other layers' lightness from the ground under which they turn neutral.
-const C9_SMALL: f64 = 0.22;
-const C9_LARGE: f64 = 0.40;
-const C9_CAP: f64 = 0.92;
+/// C9: the ranges of the canvas its layer may take, with the least of each. A
+/// layer is offered the ranges its area reaches as it is.
+const C9_AREAS: [(&str, f64); 2] = [("15-30", 0.15), ("30-50", 0.30)];
+/// C9: the other layers' lightness from the ground under which they turn
+/// neutral.
 const C9_NEUTRAL: f64 = 0.25;
-/// C9: the least of each range: a layer this large keeps its size.
-const C9_SMALL_LEAST: f64 = 0.15;
-const C9_LARGE_LEAST: f64 = 0.30;
 /// The tool tries every combination of the colors of the layers it decides up
 /// to this many, and decides them one by one past it.
 const SEARCH_LIMIT: usize = 20_000;
@@ -1788,6 +1785,27 @@ impl ColorsContext {
     }
 }
 
+/// The area of the marks at these positions in short-edge units squared, as
+/// the prototype counted it: a closed shape its width by its height by its
+/// shape's factor, a line a hundredth of its length, a point a little.
+fn marks_area(score: &Score, positions: &[usize], units: laws::Units) -> f64 {
+    positions
+        .iter()
+        .map(|position| {
+            let instruction = &score.instructions[*position];
+            let (hx, hy) = laws::extent(instruction, units);
+            let one = match area_factor(instruction.primitive) {
+                Some(factor) => factor * (2.0 * hx) * (2.0 * hy),
+                None if laws::is_line(instruction.primitive) => {
+                    laws::py_max(2.0 * hx, 2.0 * hy) * 0.01
+                }
+                None => 0.0001,
+            };
+            f64::from(count_of(instruction)) * one
+        })
+        .sum()
+}
+
 /// An instruction drawn in one color: its colors in turn are dropped.
 fn paint_instruction(instruction: &mut Instruction, color: Color) {
     instruction.color = color;
@@ -2006,12 +2024,12 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
             name: ["強い色の面積", "Area of the strong color"],
             family: CARD,
             law: [
-                "最も強い色に、画面の大きな面積を与える（選んだ層を大きくして、その色で塗る）。",
-                "The strongest color takes a large area of the canvas (the chosen layer is enlarged and filled with it).",
+                "最も強い色に、画面の大きな面積を与える（今のままで十分に大きい層を、その色で塗る。大きさは変えない）。",
+                "The strongest color takes a large area of the canvas (a layer already large enough is filled with it; no size changes).",
             ],
             choose: [
-                "強い色（表の chroma の高い色から）、大きくする層（layer。閉じた形の層）、面積の目安、ほかの層の色（無彩に寄せる・そのまま）。",
-                "The strong color (among the table's most vivid), the layer to enlarge (layer: a layer of closed shapes), the area it takes, and the other layers' colors (turn them neutral, or keep them).",
+                "強い色（表の chroma の高い色から）、塗る層（layer。閉じた形の、本文に示した層）、その層が今占める面積（area。本文に示した範囲）、ほかの層の色（無彩に寄せる・そのまま）。",
+                "The strong color (among the table's most vivid), the layer to fill (layer: a layer of closed shapes the message offers), the area it covers now (area: a range the message gives it), and the other layers' colors (turn them neutral, or keep them).",
             ],
             example: Some(both(
                 r#"{"color":"red","layer":0,"area":"30-50","others":"neutral"}"#,
@@ -2291,8 +2309,8 @@ struct ColorChoices {
     colorable_two: bool,
     /// C7's layers.
     kasane: Option<Value>,
-    /// C9's colors and layers.
-    c9: Option<(Value, Value)>,
+    /// C9's colors, layers and areas.
+    c9: Option<(Value, Value, Value)>,
     /// D1's and D5's hues and layers.
     hued: [Option<(Value, Value)>; 2],
     /// D7's levels.
@@ -2314,7 +2332,11 @@ impl ColorChoices {
             colorable: open_layer(),
             colorable_two: true,
             kasane: Some(open_layer()),
-            c9: Some((color_enum(), open_layer())),
+            c9: Some((
+                color_enum(),
+                open_layer(),
+                json!({"type": "string", "enum": C9_AREAS.map(|(area, _)| area)}),
+            )),
             hued: [
                 Some((wheel_enum(), open_layer())),
                 Some((wheel_enum(), open_layer())),
@@ -2414,13 +2436,13 @@ fn law_shape(law: &str, choices: &ColorChoices) -> Option<Value> {
             "required": ["chord", "assignments"]
         }),
         "C9" => {
-            let (colors, layers) = choices.c9.clone()?;
+            let (colors, layers, areas) = choices.c9.clone()?;
             json!({
                 "type": "object",
                 "properties": {
                     "color": colors,
                     "layer": layers,
-                    "area": {"type": "string", "enum": ["15-30", "30-50"]},
+                    "area": areas,
                     "others": {"type": "string", "enum": ["neutral", "keep"]}
                 },
                 "required": ["color", "layer", "area", "others"]
@@ -2536,11 +2558,14 @@ impl ColorsContext {
             )
         });
         // The ground stays (V1), so C9's strong color takes a layer: a closed
-        // shape the stage may recolor and move.
-        let c9 = some_layers(&self.c9_layers()).map(|layers| {
+        // shape the stage may recolor, as large as a range asks.
+        let c9 = self.c9_layers();
+        let c9 = some_layers(&c9.keys().copied().collect::<Vec<_>>()).map(|layers| {
+            let areas: BTreeSet<&str> = c9.values().flatten().copied().collect();
             (
                 json!({"type": "string", "enum": self.vivid.iter().map(|color| color.as_str()).collect::<Vec<_>>()}),
                 layers,
+                json!({"type": "string", "enum": areas}),
             )
         });
         let pairs: Vec<String> = self.pairs.iter().map(|(a, b)| format!("{a}-{b}")).collect();
@@ -2622,13 +2647,27 @@ impl ColorsContext {
         choices
     }
 
-    /// The layers C9 may enlarge: closed shapes the stage may recolor and move.
-    fn c9_layers(&self) -> Vec<usize> {
+    /// The layers C9 may fill, with the ranges each reaches: closed shapes the
+    /// stage may recolor, but the canvas filled whole, whose area as it is is
+    /// the least of a range or more. The tool resizes nothing (2026-12-26;
+    /// before, it enlarged a smaller layer).
+    fn c9_layers(&self) -> BTreeMap<usize, Vec<&'static str>> {
+        let canvas = self.units.x * self.units.y;
+        let positions = laws::layers(&self.score);
         self.colorable
             .iter()
             .copied()
             .filter(|layer| {
                 self.movable(*layer) && self.first_primitive(*layer).and_then(area_factor).is_some()
+            })
+            .filter_map(|layer| {
+                let area = marks_area(&self.score, positions.get(&layer)?, self.units);
+                let reached: Vec<&'static str> = C9_AREAS
+                    .iter()
+                    .filter(|(_, least)| area >= least * canvas)
+                    .map(|(name, _)| *name)
+                    .collect();
+                (!reached.is_empty()).then_some((layer, reached))
             })
             .collect()
     }
@@ -2915,7 +2954,7 @@ impl ColorsContext {
                     let pairs: Vec<String> = self
                         .c9_layers()
                         .into_iter()
-                        .filter_map(|layer| {
+                        .filter_map(|(layer, areas)| {
                             let seen = self.seen_colors(layer);
                             let colors: Vec<&str> = self
                                 .vivid
@@ -2923,7 +2962,9 @@ impl ColorsContext {
                                 .map(|color| color.as_str())
                                 .filter(|color| seen.contains(color))
                                 .collect();
-                            (!colors.is_empty()).then(|| format!("{layer} → {}", colors.join(", ")))
+                            (!colors.is_empty()).then(|| {
+                                format!("{layer} ({}) → {}", areas.join(", "), colors.join(", "))
+                            })
                         })
                         .collect();
                     if pairs.is_empty() {
@@ -2932,9 +2973,9 @@ impl ColorsContext {
                         format!(
                             "{}{}",
                             if ja {
-                                "layer と color: "
+                                "layer (area) と color: "
                             } else {
-                                "layer and color: "
+                                "layer (area) and color: "
                             },
                             pairs.join(between)
                         )
@@ -3942,9 +3983,7 @@ struct Painted {
     cycles: BTreeMap<usize, (Vec<Color>, bool)>,
     fades: BTreeMap<usize, FadeDirection>,
     handled: BTreeSet<usize>,
-    resized: BTreeSet<usize>,
     filled: BTreeSet<usize>,
-    moved: BTreeSet<usize>,
     /// The colors a kasane lays under a layer, from the lowest.
     kasane: BTreeMap<usize, Vec<Color>>,
 }
@@ -4045,9 +4084,7 @@ impl<'a> Painting<'a> {
                 cycles: BTreeMap::new(),
                 fades: BTreeMap::new(),
                 handled: BTreeSet::new(),
-                resized: BTreeSet::new(),
                 filled: BTreeSet::new(),
-                moved: BTreeSet::new(),
                 kasane: BTreeMap::new(),
             },
             tool_assigned: BTreeSet::new(),
@@ -4123,9 +4160,7 @@ impl<'a> Painting<'a> {
     /// drawn again. A faded layer is not: the estimate reads a layer's marks
     /// by one opacity, which a fade's faintest marks would set.
     fn reshaped(&self, layer: usize) -> bool {
-        self.out.handled.contains(&layer)
-            || self.out.resized.contains(&layer)
-            || self.out.filled.contains(&layer)
+        self.out.handled.contains(&layer) || self.out.filled.contains(&layer)
     }
 
     /// Draw the Score as painted so far, for the layers it reshaped.
@@ -4476,26 +4511,9 @@ impl<'a> Painting<'a> {
         Ok(())
     }
 
-    /// The area of a layer's marks in short-edge units squared, as the
-    /// prototype counted it: a closed shape its width by its height by its
-    /// shape's factor, a line a hundredth of its length, a point a little.
+    /// The area of a layer's marks.
     fn area(&self, layer: usize) -> f64 {
-        let units = self.context.units;
-        self.positions(layer)
-            .into_iter()
-            .map(|position| {
-                let instruction = &self.out.score.instructions[position];
-                let (hx, hy) = laws::extent(instruction, units);
-                let one = match area_factor(instruction.primitive) {
-                    Some(factor) => factor * (2.0 * hx) * (2.0 * hy),
-                    None if laws::is_line(instruction.primitive) => {
-                        laws::py_max(2.0 * hx, 2.0 * hy) * 0.01
-                    }
-                    None => 0.0001,
-                };
-                f64::from(count_of(instruction)) * one
-            })
-            .sum()
+        marks_area(&self.out.score, &self.positions(layer), self.context.units)
     }
 
     /// The neutral farthest from the ground in lightness.
@@ -4516,86 +4534,28 @@ impl<'a> Painting<'a> {
         let Some(color) = color_of(&value["color"]) else {
             return Ok(());
         };
-        let units = self.context.units;
         let main = layer_number(&value["layer"]);
-        let positions = self.positions(main);
-        let Some(first) = positions.first() else {
+        let chosen = value["area"].as_str().unwrap_or_default();
+        let areas = self.context.c9_layers().remove(&main).unwrap_or_default();
+        if !areas.contains(&chosen) {
+            let areas = areas.join(", ");
             return Err(refusal(
-                "no_main",
-                format!("C9: layer {main} が無い"),
-                format!("C9: there is no layer {main}"),
-            ));
-        };
-        let primitive = self.out.score.instructions[*first].primitive;
-        let Some(_) = area_factor(primitive) else {
-            return Err(refusal(
-                "not_closed",
-                format!("C9: layer {main} は {} で塗れない", primitive.as_str()),
+                "c9_area",
                 format!(
-                    "C9: layer {main} is a {} and cannot be filled",
-                    primitive.as_str()
+                    "C9: layer {main} の今の面積は範囲 {chosen} に届かない。大きさは変えないので、area は {areas} にするか、ほかの層か法則にする"
+                ),
+                format!(
+                    "C9: layer {main} as it is does not reach the range {chosen}; no size changes, so make area {areas}, or take another layer or law"
                 ),
             ));
-        };
-        let (least, target) = if value["area"] == "15-30" {
-            (C9_SMALL_LEAST, C9_SMALL)
-        } else {
-            (C9_LARGE_LEAST, C9_LARGE)
-        };
-        let area = self.area(main);
-        let canvas = units.x * units.y;
-        let wanted = if area > 0.0 {
-            (target * canvas / area).sqrt()
-        } else {
-            1.0
-        };
-        let largest = positions
-            .iter()
-            .map(|position| {
-                2.0 * laws::largest_extent(&self.out.score.instructions[*position], units)
-            })
-            .fold(0.0, f64::max);
-        // A layer as large as the chosen range keeps its size, and no layer shrinks.
-        let factor = if area >= least * canvas {
-            1.0
-        } else if largest > 0.0 {
-            wanted.min(C9_CAP / largest).max(1.0)
-        } else {
-            wanted
-        };
-        for position in &positions {
-            let instruction = &mut self.out.score.instructions[*position];
+        }
+        for position in self.positions(main) {
+            let instruction = &mut self.out.score.instructions[position];
             paint_instruction(instruction, color);
             instruction.filled = true;
-            #[allow(clippy::float_cmp)]
-            if factor == 1.0 {
-                continue;
-            }
-            laws::scale_geometry(instruction, factor);
-            if let Some(region) = laws::anchor_region(instruction) {
-                #[allow(clippy::float_cmp)]
-                if region[0] == region[2] {
-                    let half = laws::largest_extent(instruction, units);
-                    let (hx, hy) = (half / units.x, half / units.y);
-                    let x = laws::clamp_between(region[0], hx, 1.0 - hx);
-                    let y = laws::clamp_between(region[1], hy, 1.0 - hy);
-                    #[allow(clippy::float_cmp)]
-                    if x != region[0] || y != region[1] {
-                        laws::set_point_region(instruction, x, y);
-                        self.out.moved.insert(main);
-                    }
-                }
-            }
         }
         self.out.cycles.remove(&main);
         self.out.filled.insert(main);
-        #[allow(clippy::float_cmp)]
-        if factor != 1.0 {
-            self.out.resized.insert(main);
-        }
-        if area < least * canvas && factor < wanted {
-            self.note("c9_capped", Some(main), Some(color));
-        }
         let ground = self.context.paint(self.ground()).lightness;
         let neutral = self.neutral_for_ground();
         let neutralize = value["others"] == "neutral";
@@ -6021,19 +5981,8 @@ fn print_colors(context: &ColorsContext, painted: &Painted) -> Option<ColorsPrin
                 }
             }
         }
-        if painted.resized.contains(&layer) {
-            numeric.size = Some(laws::numeric_size(top, units)?);
-            edited.proportion = None;
-        }
         if painted.filled.contains(&layer) && !before_mark.filled {
             edited.set_untextured_surface("flat");
-        }
-        let mut range = printed.ranges[k].clone();
-        if painted.moved.contains(&layer) {
-            numeric.place = Some(NumericPlace::Point {
-                at: laws::center_of(top),
-            });
-            range = None;
         }
         // A kasane's lower colors, printed first so that they are drawn under it.
         for copy in copies {
@@ -6059,7 +6008,7 @@ fn print_colors(context: &ColorsContext, painted: &Painted) -> Option<ColorsPrin
         }
         out.changed.insert(out.printed.plan.layers.len());
         out.printed.plan.layers.push(edited);
-        out.printed.ranges.push(range);
+        out.printed.ranges.push(printed.ranges[k].clone());
         out.printed.joints.push(printed.joints[k].clone());
         out.printed.numeric.push(Some(numeric));
         out.from.push(k);

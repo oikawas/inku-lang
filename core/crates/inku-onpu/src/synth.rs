@@ -44,7 +44,9 @@ use crate::dsp::{
     PRESENCE_DIP_CUT, PRESENCE_DIP_HZ, PRESENCE_DIP_Q, SAMPLE_RATE_HZ, Svf, SvfCoefficients,
     TapeDelayLine, flush, reverb_time_s, sin_cycles, soft_limit,
 };
-use crate::loudness::{APART_GAIN, NoteSpan, PEAK_CEILING, master_gain, note_energy, peak_bound};
+use crate::loudness::{
+    APART_GAIN, NoteSpan, PEAK_CEILING, SONG_SHARE, master_gain, note_energy, peak_bound,
+};
 use crate::rng::SplitMix64;
 use crate::types::{
     Layer, MAX_EVENTS, MAX_LAYERS, MotionShape, MotionTarget, ONPU_ENGINE_VERSION, ONPU_SCHEMA,
@@ -610,6 +612,13 @@ pub struct Synth {
     faded_out: bool,
 }
 
+/// Is this Onpu a song: does a layer have [`SONG_RULE`]?
+fn is_song(onpu: &Onpu) -> bool {
+    onpu.layers
+        .iter()
+        .any(|layer| layer.origin.rule == SONG_RULE)
+}
+
 impl Synth {
     /// Read an Onpu. Refuses another schema, another engine version or another
     /// voices table (an old Web cache), and an Onpu outside its limits. A song
@@ -636,11 +645,12 @@ impl Synth {
                 message: "the Onpu was made with another voices table".into(),
             });
         }
-        let song = onpu
-            .layers
-            .iter()
-            .any(|layer| layer.origin.rule == SONG_RULE);
-        Self::with_voices(onpu, if song { song_voices() } else { voices_asset() })
+        let table = if is_song(onpu) {
+            song_voices()
+        } else {
+            voices_asset()
+        };
+        Self::with_voices(onpu, table)
     }
 
     /// Read an Onpu against a given voices table (no version check): the
@@ -1068,15 +1078,17 @@ impl Synth {
         if !dry_bound.is_finite() || !estimated_rms.is_finite() || !estimated_peak.is_finite() {
             return Err(invalid("loudness bound"));
         }
+        let gain = if estimated_rms == 0.0 && voices_table.iter().any(|voice| voice.apart) {
+            APART_GAIN.min(PEAK_CEILING / estimated_peak.max(1e-9))
+        } else {
+            master_gain(estimated_rms, estimated_peak)
+        };
+        let share = if is_song(onpu) { SONG_SHARE } else { 1.0 };
         let loudness = Loudness {
             dry_bound,
             estimated_rms,
             estimated_peak,
-            master_gain: if estimated_rms == 0.0 && voices_table.iter().any(|voice| voice.apart) {
-                APART_GAIN.min(PEAK_CEILING / estimated_peak.max(1e-9)) as f32
-            } else {
-                master_gain(estimated_rms, estimated_peak) as f32
-            },
+            master_gain: (gain * share) as f32,
         };
 
         let choir_used = layers.iter().zip(&onpu.layers).any(|(layer, of)| {

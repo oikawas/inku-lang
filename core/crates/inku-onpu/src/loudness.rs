@@ -155,6 +155,13 @@ fn smooth_attack_power(from: f64, to: f64, attack: f64) -> f64 {
 /// in one.
 pub const APART_GAIN: f64 = 0.4;
 
+/// A song's share of its master gain (−1.1 dB). Its drums and its nature are
+/// left out of the estimate and add about that much: with this a song comes
+/// out as loud as another Onpu, and the tops of its drums stay under the
+/// soft limiter (the highest of 205 songs without it: 0.985; the limiter
+/// begins at 0.88).
+pub const SONG_SHARE: f64 = 0.88;
+
 /// The master gain for an estimated RMS and an estimated peak (both before
 /// the gain): the target RMS, but no more than puts the estimated peak at
 /// [`PEAK_CEILING`], and at most [`MASTER_GAIN_MAX`].

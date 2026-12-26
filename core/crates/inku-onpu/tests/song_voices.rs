@@ -91,7 +91,8 @@ fn the_earlier_voices_have_not_changed() {
             scores.push(score(&voice.id, 4, &[], procedural));
         }
         let mut played = 0;
-        for onpu in scores {
+        for mut onpu in scores {
+            onpu.layers[0].origin.rule = "trial".into();
             // A Shepard voice takes no notes and some noises no ground.
             let Ok(mut synth) = Synth::with_voices(&onpu, voices_asset()) else {
                 continue;
@@ -132,7 +133,7 @@ fn only_a_song_plays_with_the_tuned_voices() {
     let pcm = |mut synth: Synth| play(&mut synth, SECOND);
     let table_pcm = |onpu: &Onpu, table| pcm(Synth::with_voices(onpu, table).unwrap());
     assert!(pcm(Synth::new(&song).unwrap()) == table_pcm(&song, table));
-    assert!(pcm(Synth::new(&other).unwrap()) == table_pcm(&song, shared));
+    assert!(pcm(Synth::new(&other).unwrap()) == table_pcm(&other, shared));
 }
 
 /// A sung note is let go quickly when the next one follows and slowly at the

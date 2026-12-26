@@ -2650,13 +2650,15 @@ layer ran), `stage1`, `score`, and `done`. It also sends `attempt` whenever a
 model-call attempt begins and once the last one has ended; its
 `provider_attempt` holds `action`, `attempt`, and `max_attempts`, and is null
 at the end. While nothing settles it still sends `wait`, with the elapsed time
-only, every 10 seconds: a proxy drops a silent body (the Web's Node proxy after
-300 seconds), and a reader's leaving is noticed only when a line is written.
+only, every 10 seconds: a proxy in front may drop a silent body, and a reader's
+leaving is noticed only when a line is written.
 The run of a reader that has left (a stop, a closed page) is cancelled.
 The plain `/api/paint`, `/api/interpret`, and `/api/compose` ask every second
 while they wait whether their reader is still there, and cancel the run of one
 that has gone (answering 499). The Web's proxy aborts its API request once the
-browser's connection closes.
+browser's connection closes. It sets no limit on how long it waits for an answer
+(2026-12-26; Node's `fetch` gave up after 300 seconds without one, so a
+`/api/paint`, which answers only when the work is drawn, ended in HTTP 500).
 `stage1` can expose normalized DDL and diagnostic metadata before drawing
 completes; `done` carries the normal response. "Change the placement" and "Paint
 from DDL" resume from saved DDL without calling the sends that write the

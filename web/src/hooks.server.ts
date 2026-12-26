@@ -1,8 +1,8 @@
 import { env } from '$env/dynamic/private';
 import type { Handle } from '@sveltejs/kit';
 
-import { headersForDecodedBody } from '$lib/proxyResponse';
 import { readerSignal, type NodeRequest } from '$lib/proxyReader';
+import { proxyRequest } from '$lib/proxyRequest';
 
 const apiBaseUrl = (env.INKU_API_BASE_URL ?? '').replace(/\/+$/, '');
 
@@ -18,15 +18,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 		const reader = readerSignal(event.request.signal, (event.platform as { req?: NodeRequest } | undefined)?.req);
 		let upstream: Response;
 		try {
-			upstream = await fetch(target, {
+			upstream = await proxyRequest(target, {
 				method: event.request.method,
 				headers,
-				body: event.request.method === 'GET' || event.request.method === 'HEAD'
-					? undefined
-					: event.request.body,
-				duplex: 'half',
+				body: event.request.method === 'GET' || event.request.method === 'HEAD' ? null : event.request.body,
 				signal: reader.signal
-			} as RequestInit);
+			});
 		} catch (error) {
 			reader.release();
 			// Nobody is left to read an answer.
@@ -38,7 +35,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return new Response(body, {
 			status: upstream.status,
 			statusText: upstream.statusText,
-			headers: headersForDecodedBody(upstream.headers)
+			headers: upstream.headers
 		});
 	}
 

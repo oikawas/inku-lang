@@ -114,17 +114,18 @@ export function assignRoles(marks:RoleMark[],looks:Look[],rows:Set<number>):Part
 
 export type Shown='solid'|'space';
 /** Which way of showing suits a work: solids, unless they would break a picture
- * that has a place or a large body to keep. */
+ * that has a place, a large body or a large faint face to keep. */
 export function suitedView(parts:Part[],width:number):Shown {
-	if(!parts.some(p=>p.role==='place' || p.role==='mass')) return 'solid';
+	const large=(p:Part)=>p.front>=.2;
+	if(!parts.some(p=>p.role==='place' || p.role==='mass' ||
+		(p.role==='sheet' && p.filled && !p.stroke && large(p)))) return 'solid';
 	const broken=parts.some(p=>{
 		if(p.kind==='laid') return true;
 		if(!p.primitive || p.stroke) return false;
-		const large=p.front>=.2;
 		return (
 			// A broad face turns into a ball or a block.
-			(large && p.size[2]/width>=.1) ||
-			(large && p.filled && p.primitive==='square') ||
+			(large(p) && p.size[2]/width>=.1) ||
+			(large(p) && p.filled && p.primitive==='square') ||
 			// Only the frame is left of a painted face.
 			(!p.filled && p.primitive!=='line' && p.cover>=.1 && p.front<.25*p.cover) ||
 			// The gaps in a loose painting close up.

@@ -61,3 +61,14 @@ test('a work with a place or a large body is shown as a space once solids would 
 	assert.equal(suitedView(lone,1),'solid','no place and no large body to keep');
 	assert.equal(suitedView(roles([mark([.2,.2,.6,.6],{line:true}),place]),1),'solid','lines do not count');
 });
+
+test('a large faint face is worth keeping by itself, an unfilled round is not',()=>{
+	const alone=(...of:Parameters<typeof mark>)=>{
+		const parts=roles([mark(...of)]);
+		assert.equal(parts[0].role,'sheet');
+		return suitedView(parts,1);
+	};
+	assert.equal(alone([.2,.2,.8,.6],{paint:.4}),'space');
+	assert.equal(alone([.2,.2,.6,.6],{paint:.4}),'solid','not large enough');
+	assert.equal(alone([.2,.2,.8,.8],{primitive:'circle',filled:false,look:{front:.3}}),'solid');
+});

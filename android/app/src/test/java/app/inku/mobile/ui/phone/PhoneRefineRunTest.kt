@@ -67,7 +67,7 @@ class PhoneRefineRunTest {
                     """{"thesis":"紫の妹を左上に置く。","form":"$form","things":[{"thing":1,"what":"妹","role":"focal","kind":"cluster","quote":"妹"},{"thing":2,"what":"紫の影","role":"accent","kind":"cluster","quote":"紫"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"point_ul"}]}},"reason":"妹を画の中心にする。"}"""
                 }
                 "write_description_ddl" -> """{"sentences":[{"thing":0,"text":"背景を白で埋める。"},{"thing":1,"text":"画面の横0.381966、縦0.381966の位置に、直径0.3の紫の塗りの円を1個置く。"},{"thing":2,"text":"画面の横0.6、縦0.6の位置に、幅0.2、高さ0.15の青の薄い塗りの三角を1個置く。"}],"figures":[]}"""
-                "choose_colors" -> """{"main_law":"C9","laws":{"C9":{"color":"yellow","layer":1,"area":"15-30","others":"keep"}},"reason":"影を黄にする。"}"""
+                "choose_colors" -> """{"main_law":"C8","laws":{"C8":{"chord":"complement","assignments":[{"layer":1,"color":"yellow"}]}},"reason":"影を黄にする。"}"""
                 "generate_normalized_ddl" -> """{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"""
                 "generate_sketch" -> """{"sketch":"紫の衣の人が野に立つ。"}"""
                 else -> error("unexpected ${request.pipelineAction}")

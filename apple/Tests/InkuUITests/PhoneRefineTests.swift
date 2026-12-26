@@ -344,7 +344,7 @@ actor RefineFixture: ProviderTransport {
             response = #"{"sentences":[{"thing":0,"text":"背景を白で埋める。"},{"thing":1,"text":"画面の横0.381966、縦0.381966の位置に、直径0.3の紫の塗りの円を1個置く。"},{"thing":2,"text":"画面の横0.6、縦0.6の位置に、幅0.2、高さ0.15の青の薄い塗りの三角を1個置く。"}],"figures":[]}"#
         case "choose_colors":
             result = "colors_chosen"
-            response = #"{"main_law":"C9","laws":{"C9":{"color":"red","layer":1,"area":"15-30","others":"keep"}},"reason":"影を赤くする。"}"#
+            response = #"{"main_law":"C8","laws":{"C8":{"chord":"complement","assignments":[{"layer":1,"color":"yellow"}]}},"reason":"影を黄にする。"}"#
         case "complete_visible_ddl_holes":
             result = "visible_ddl_hole_patch_generated"
             let holes = try ExactJSON(data: Data(message.utf8))["selected_holes"].array ?? []

@@ -512,14 +512,7 @@ pub enum Engine {
         /// The level of the oscillators beside the middle one: low in a
         /// bass, so that their beating never takes its fundamental away.
         sides: f32,
-        /// The level of a square in phase with each saw (0 for none).
-        pulse: f32,
-        /// A second low pass, and the sweep's share a soft note loses.
-        steep: bool,
-        accent: f64,
-        /// The output's rounding (0 for none), and the frequency the wide
-        /// voice's sides stay above.
-        round: f32,
+        /// The frequency a wide voice's sides stay above (0 for all).
         centre_hz: f64,
         /// The low-pass's largest output for an input in [-1, 1], at any
         /// cutoff of its sweep.
@@ -1060,12 +1053,6 @@ pub struct PreparedVoice {
     pub width_bound: f64,
 }
 
-/// The Q of a steep voice's second low pass, the most it adds to a peak, and a
-/// rounded filter's usual top over its bound.
-pub const STEEP_Q: f64 = 1.0;
-const STEEP_L1: f64 = 1.4;
-const ROUND_PEAK: f64 = 0.55;
-
 /// S6e: whether a method can sound wide (its parts fall in two groups).
 #[must_use]
 pub fn widens(engine: &Engine) -> bool {
@@ -1139,8 +1126,6 @@ impl PreparedVoice {
                 drive,
                 noise,
                 rosin_boost,
-                steep,
-                round,
                 ..
             } => {
                 // The drive's tanh holds its input within 1/tanh(drive).
@@ -1149,12 +1134,7 @@ impl PreparedVoice {
                 } else {
                     BLEP_PEAK + f64::from(noise * rosin_boost) * pink_l1()
                 };
-                let rounded = if *round > 0.0 {
-                    (input * l1).min(1.0 / f64::from(*round))
-                } else {
-                    input * l1
-                };
-                if *steep { rounded * STEEP_L1 } else { rounded }
+                input * l1
             }
             Engine::Formant {
                 l1,
@@ -1213,9 +1193,8 @@ impl PreparedVoice {
                 drive,
                 noise,
                 rosin_boost,
-                round,
                 ..
-            } if *drive <= 1.0 && *round == 0.0 => {
+            } if *drive <= 1.0 => {
                 (BLEP_PEAK + f64::from(noise * rosin_boost) * pink_typical()) * l1
             }
             Engine::Formant {
@@ -1240,8 +1219,6 @@ impl PreparedVoice {
                 };
                 crowd * BLEP_PEAK * (l1 + f64::from(*chest)) + f64::from(*breath) * breath_typical
             }
-            // The rounding and the second filter never reach their bounds at once.
-            Engine::Subtractive { round, .. } if *round > 0.0 => ROUND_PEAK * self.mono_peak(),
             // A drum's modes never meet at their tops, and the slap is noise.
             Engine::Modal { strike, tap, .. } if self.apart => {
                 let [slap, tap] =
@@ -1504,9 +1481,7 @@ impl PreparedVoice {
                 shimmer: int("shimmer_milli") as f64 / 1000.0,
             },
             VoiceAlgorithm::Subtractive => {
-                let q = 0.6
-                    + 0.6 * int("resonance_milli") as f64 / 1000.0
-                    + int("ring_milli") as f64 / 1000.0;
+                let q = 0.6 + 0.6 * int("resonance_milli") as f64 / 1000.0;
                 let cutoff_hz = int("cutoff_hz") as f64;
                 let sweep_octaves = int("sweep_cents_x100") as f64 / 120_000.0;
                 // Include the darkest touch and the open sweep, sampling
@@ -1553,10 +1528,6 @@ impl PreparedVoice {
                         0 => 1.0,
                         milli => milli as f32 / 1000.0,
                     },
-                    pulse: int("pulse_milli") as f32 / 1000.0,
-                    steep: int("steep") > 0,
-                    accent: int("accent_milli") as f64 / 1000.0,
-                    round: int("round_milli") as f32 / 1000.0,
                     centre_hz: int("centre_hz") as f64,
                     l1,
                 }

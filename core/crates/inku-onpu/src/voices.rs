@@ -221,16 +221,6 @@ impl VoiceAlgorithm {
                 ("onset_ms", Integer(0, 30)),
                 ("portamento_ms", Integer(0, 2000)),
                 ("sides_milli", Integer(0, 1000)),
-                // A square from the same phase as each saw, at this level.
-                ("pulse_milli", Integer(0, 1000)),
-                // The filter's Q beyond the resonance's own (it whistles).
-                ("ring_milli", Integer(0, 6000)),
-                // A second low pass after the first (24 dB an octave).
-                ("steep", Integer(0, 1)),
-                // How far a soft note keeps the filter's sweep shut.
-                ("accent_milli", Integer(0, 1000)),
-                // The filter's output rounded, so its whistle never spikes.
-                ("round_milli", Integer(0, 4000)),
                 // A wide voice's sides keep above this: its low core stays
                 // in the middle.
                 ("centre_hz", Integer(0, 2000)),

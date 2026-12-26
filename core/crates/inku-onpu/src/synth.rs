@@ -57,8 +57,8 @@ pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
     BREATH_HIGH_SHARE, BREATH_PULSE_MOST, Bubbles, CHEST_HZ, CLOSED_SHARE, CLOSED_VOWEL, CRASH_CAP,
     CRASH_HIT_DECAY, CRASH_SMOOTH_POLE, Churn, Engine, Envelope, EnvelopeSamples, FmPiano, Lead,
-    MAX_PARTIALS, MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, STEEP_Q, SWARM_BANDS,
-    SYMPATHETIC_HZ, SYMPATHETIC_LINE, SYMPATHETIC_LOSS, Stage, Swarm, SwarmState, Swells, TRACK_HZ,
+    MAX_PARTIALS, MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, SWARM_BANDS, SYMPATHETIC_HZ,
+    SYMPATHETIC_LINE, SYMPATHETIC_LOSS, Stage, Swarm, SwarmState, Swells, TRACK_HZ,
     VOICE_CEILING_HZ, colored_band_l1, colored_band_typical, decay_factor, formant_bands,
     formants_between, halves_power, karplus_period, karplus_smoothing, mallet_samples,
     oscillator_groups, raise_formants, singer_band, sympathetic_match, vowel_weight,
@@ -2337,16 +2337,12 @@ impl Synth {
             }
             Engine::Subtractive {
                 square,
-                pulse,
                 drive,
                 cutoff_hz,
                 q,
                 sweep_octaves,
                 sweep_s,
                 rosin_boost,
-                steep,
-                accent,
-                round,
                 centre_hz,
                 ..
             } => {
@@ -2371,11 +2367,8 @@ impl Synth {
                     noise *= 1.0 + (rosin_boost - 1.0) * libm::exp(-since / tau) as f32;
                 }
                 let cutoff_hz = cutoff_hz * touch_cutoff(voice.touch) * voice.cutoff_scale;
-                // A soft note opens the filter less far.
-                let struck = f64::from((voice.touch - ACCENT_LEAST) / (1.0 - ACCENT_LEAST));
-                let sweep_octaves = sweep_octaves * (1.0 - accent * (1.0 - struck.clamp(0.0, 1.0)));
                 let bright = 0.5 * f64::from(values.bright[0] + values.bright[1]);
-                if sweep_octaves > 0.0 {
+                if *sweep_octaves > 0.0 {
                     // The cutoff opens over the attack and closes again
                     // (the middle of the block, from the note's start).
                     let attack = f64::from(self.voices_table[prepared_voice].envelope.attack);
@@ -2393,12 +2386,6 @@ impl Synth {
                 } else if values.bright[0] != 1.0 || values.bright[1] != 1.0 {
                     voice.lowpass = SvfCoefficients::new(cutoff_hz * bright.max(0.05), *q);
                 }
-                let (steep, round) = (*steep, *round);
-                let second = if steep {
-                    voice.lowpass.damped(STEEP_Q)
-                } else {
-                    voice.lowpass
-                };
                 let core = if *centre_hz > 0.0 {
                     (1.0 - libm::exp(-TAU * centre_hz / SAMPLE_RATE_HZ)) as f32
                 } else {
@@ -2423,8 +2410,6 @@ impl Synth {
                             let increment = increments[oscillator];
                             let wave = if *square {
                                 square_wave(phase, increment)
-                            } else if *pulse > 0.0 {
-                                saw_and_square(phase, increment, *pulse)
                             } else {
                                 saw(phase, increment)
                             };
@@ -2465,12 +2450,8 @@ impl Synth {
                             a += hiss;
                             b += hiss;
                         }
-                        let mut a = voice.filters[0].low(&voice.lowpass, a);
-                        let mut b = voice.filters[1].low(&voice.lowpass, b);
-                        if steep {
-                            a = voice.side_filters[0].low(&second, a);
-                            b = voice.side_filters[1].low(&second, b);
-                        }
+                        let a = voice.filters[0].low(&voice.lowpass, a);
+                        let b = voice.filters[1].low(&voice.lowpass, b);
                         buffer[frame] = a + b;
                         side[frame] = a - b;
                     }
@@ -2482,8 +2463,6 @@ impl Synth {
                             let increment = increments[oscillator];
                             let wave = if *square {
                                 square_wave(phase, increment)
-                            } else if *pulse > 0.0 {
-                                saw_and_square(phase, increment, *pulse)
                             } else {
                                 saw(phase, increment)
                             };
@@ -2508,12 +2487,6 @@ impl Synth {
                             x = libm::tanhf(drive * x) * drive_norm;
                         }
                         *sample = voice.filters[0].low(&voice.lowpass, x);
-                        if round > 0.0 {
-                            *sample = libm::tanhf(round * *sample) / round;
-                        }
-                        if steep {
-                            *sample = voice.filters[1].low(&second, *sample);
-                        }
                     }
                 }
             }
@@ -3667,12 +3640,6 @@ fn saw(t: f32, dt: f32) -> f32 {
     2.0 * t - 1.0 - blep(t, dt)
 }
 
-/// A saw and a square from one phase, their fundamentals adding, within ±1.
-#[inline]
-fn saw_and_square(t: f32, dt: f32, pulse: f32) -> f32 {
-    (saw(t, dt) - pulse * square_wave(t, dt)) / (1.0 + pulse)
-}
-
 /// Evaluate four independent formant oscillators. The divisions are needed
 /// only when a phase is near a wrap. Each corrected lane uses the same
 /// arithmetic as `blep`.
@@ -4065,9 +4032,6 @@ fn prepare_layer(
         notches,
     })
 }
-
-/// The touch at and under which an accented filter stays shut.
-const ACCENT_LEAST: f32 = 0.7;
 
 /// A voice's shares of the choir's hall and doubling.
 fn choir_sends(engine: &Engine) -> [f32; 2] {

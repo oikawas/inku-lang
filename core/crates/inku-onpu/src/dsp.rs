@@ -83,20 +83,6 @@ impl SvfCoefficients {
         }
     }
 
-    /// The same cutoff with another Q.
-    #[must_use]
-    pub fn damped(&self, q: f64) -> Self {
-        let g = f64::from(self.a2) / f64::from(self.a1);
-        let k = 1.0 / q;
-        let a1 = 1.0 / (1.0 + g * (g + k));
-        Self {
-            a1: a1 as f32,
-            a2: (g * a1) as f32,
-            a3: (g * g * a1) as f32,
-            k: k as f32,
-        }
-    }
-
     /// The band `[low, high]` Hz as a centre and a Q.
     #[must_use]
     pub fn band(low_hz: f64, high_hz: f64) -> Self {

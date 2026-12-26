@@ -19,6 +19,7 @@ fn hex(text: &str) -> String {
     // direction (2026-12-19), which is never set here.
     let text = text
         .replace(", process: None", "")
+        .replace(", boards: {}", "")
         .replace(", free_line_direction: None", "")
         .replace(
             ", limits: ScoreLimits { max_instructions: 64, max_marks: 400 }",

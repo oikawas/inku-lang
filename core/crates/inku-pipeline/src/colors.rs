@@ -884,6 +884,9 @@ pub struct ColorsContext {
     stated: BTreeMap<usize, String>,
     stated_ground: Option<String>,
     plugins: BTreeSet<usize>,
+    /// The layers that are the rows of one board, whose colors alternate
+    /// across them.
+    boards: BTreeSet<usize>,
     summaries: Vec<laws::LayerSummary>,
     object_labels: BTreeMap<usize, (String, String)>,
     object_sources: BTreeMap<usize, Color>,
@@ -1254,6 +1257,7 @@ impl ColorsContext {
             .filter(|(layer, _)| found.contains(layer))
             .map(|(layer, law)| (*layer, law.clone()))
             .collect();
+        let boards = board_rows(&score);
         // The layers whose color the laws stage decided may be recolored as
         // long as its laws still hold (the author's answer, 2026-10-20).
         let colorable: Vec<usize> = found
@@ -1262,10 +1266,13 @@ impl ColorsContext {
             .filter(|layer| {
                 !stated.contains_key(layer)
                     && !plugins.contains(layer)
+                    && !boards.contains(layer)
                     && (!objects.contains(layer) || object_colorable.contains(layer))
             })
             .collect();
-        let (now, by_color) = drawings(&painter, &score, &colorable, &object_sources)?;
+        let (mut now, mut by_color) = drawings(&painter, &score, &colorable, &object_sources)?;
+        see_boards(&boards, &score, &paints, std::slice::from_mut(&mut now));
+        see_boards(&boards, &score, &paints, &mut by_color);
         let by = |layer: usize| summaries.iter().find(|summary| summary.layer == layer);
         let movable = |layer: &usize| {
             by(*layer).is_some_and(|summary| !matches!(summary.arranged, Some("plugin" | "fill")))
@@ -1312,6 +1319,7 @@ impl ColorsContext {
             stated,
             stated_ground,
             plugins,
+            boards,
             summaries,
             object_labels,
             object_sources,
@@ -1346,8 +1354,15 @@ impl ColorsContext {
         // not cloned first only to be replaced.
         let mut score = self.score.clone();
         score.background = ground;
-        let (now, by_color) =
+        let (mut now, mut by_color) =
             drawings(&self.painter, &score, &self.colorable, &self.object_sources)?;
+        see_boards(
+            &self.boards,
+            &score,
+            &self.paints,
+            std::slice::from_mut(&mut now),
+        );
+        see_boards(&self.boards, &score, &self.paints, &mut by_color);
         let mut context = Self {
             score,
             printed: self.printed.clone(),
@@ -1357,6 +1372,7 @@ impl ColorsContext {
             stated: self.stated.clone(),
             stated_ground: self.stated_ground.clone(),
             plugins: self.plugins.clone(),
+            boards: self.boards.clone(),
             summaries: self.summaries.clone(),
             object_labels: self.object_labels.clone(),
             object_sources: self.object_sources.clone(),
@@ -2180,6 +2196,12 @@ const FIXED_LAYER_HEAD: [&str; 2] = [
     "## The layers whose color cannot change (stated colors, scene words)",
 ];
 
+/// Written under the head only when the work has a board.
+const BOARD_NOTE: [&str; 2] = [
+    "reason が board の層は、二色を交互に敷いた一枚の盤の行。",
+    "The layers whose reason is board are the rows of one board of two colors in turn.",
+];
+
 const FIXED_LAYER_COLUMNS: &str = "layer | shape | color | area | contrast | chroma | reason";
 
 const FACTS_NOTE: [&str; 2] = [
@@ -2726,10 +2748,12 @@ impl ColorsContext {
             );
             let color = if object.is_some() { "" } else { summary.color };
             if !colorable {
-                // Not colorable: a stated color, a scene word or an object
-                // word without a color (`ColorsContext::build`).
+                // Not colorable: a stated color, a row of a board, a scene word
+                // or an object word without a color (`ColorsContext::build`).
                 let reason = if line.stated.is_some() {
                     "stated"
+                } else if self.boards.contains(&layer) {
+                    "board"
                 } else {
                     "plugin"
                 };
@@ -2766,6 +2790,9 @@ impl ColorsContext {
         if !fixed_rows.is_empty() {
             rows.push(String::new());
             rows.push(FIXED_LAYER_HEAD[at].to_owned());
+            if !self.boards.is_empty() {
+                rows.push(BOARD_NOTE[at].to_owned());
+            }
             rows.push(FIXED_LAYER_COLUMNS.to_owned());
             rows.extend(fixed_rows);
         }
@@ -3517,12 +3544,80 @@ fn named(answer: &Answer) -> BTreeMap<usize, &'static str> {
     out
 }
 
+/// The layers that are the rows of one board: two or more in order, each one
+/// row of the same tiles in two colors in turn, laid under the one before and
+/// beginning with the other color. A color given to one row would break the
+/// alternation of the board, so the stage recolors none.
+fn board_rows(score: &Score) -> BTreeSet<usize> {
+    let layers = laws::layers(score);
+    let row = |layer: usize| -> Option<(&Instruction, [f64; 4], [Color; 2])> {
+        let [position] = layers.get(&layer)?.as_slice() else {
+            return None;
+        };
+        let instruction = &score.instructions[*position];
+        let one_row = matches!(
+            laws::recipe(instruction),
+            Some(inku_score::ResolvedPlacementRecipe::Grid { rows: 1, .. })
+        );
+        let cycle = instruction.arrangement.as_ref()?.color_cycle.as_slice();
+        let [a, b] = cycle else { return None };
+        one_row.then_some((instruction, laws::anchor_region(instruction)?, [*a, *b]))
+    };
+    let mut found = BTreeSet::new();
+    for layer in layers.keys().copied() {
+        let (Some((above, over, [a, b])), Some((below, under, cycle))) =
+            (row(layer), row(layer + 1))
+        else {
+            continue;
+        };
+        let near = |x: f64, y: f64| (x - y).abs() < 1e-5;
+        if cycle == [b, a]
+            && above.primitive == below.primitive
+            && above.size == below.size
+            && count_of(above) == count_of(below)
+            && near(over[0], under[0])
+            && near(over[2], under[2])
+            && near(over[3], under[1])
+        {
+            found.extend([layer, layer + 1]);
+        }
+    }
+    found
+}
+
+/// The estimate reads one color a layer, the median of its ink; a row of a
+/// board is as far from the ground as the farther of its two colors, so that
+/// it is seen while one of them is.
+fn see_boards(boards: &BTreeSet<usize>, score: &Score, paints: &[Paint], drawings: &mut [Drawing]) {
+    let ground = paints[index_of(score.background)].lightness;
+    let layers = laws::layers(score);
+    for layer in boards {
+        let positions = layers.get(layer).map_or(&[][..], Vec::as_slice);
+        let contrast = layer_colors(score, positions)
+            .into_iter()
+            .filter_map(color_named)
+            .map(|color| (paints[index_of(color)].lightness - ground).abs())
+            .fold(0.0, f64::max);
+        for drawing in &mut *drawings {
+            if let Some(look) = drawing.looks.get_mut(layer) {
+                look.contrast = contrast;
+            }
+        }
+    }
+}
+
 /// Why a layer's color is kept, in both languages.
 fn kept_because(context: &ColorsContext, layer: usize) -> Option<(String, String)> {
     if let Some(word) = context.stated.get(&layer) {
         return Some((
             format!("記述が言った色（「{word}」）"),
             format!("in a color the description states (“{word}”)"),
+        ));
+    }
+    if context.boards.contains(&layer) {
+        return Some((
+            "二色の盤の行".to_owned(),
+            "a row of a board of two colors".to_owned(),
         ));
     }
     context.plugins.contains(&layer).then(|| {

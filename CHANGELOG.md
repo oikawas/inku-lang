@@ -1231,6 +1231,9 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 - Fixed the checkerboard (ichimatsu) and scale (uroko) patterns.
   - They are drawn when one of the two colors is the same as the ground or near it, such as a black and white board on a white ground. Before, the pattern was not drawn when either color was near the ground. It is still not drawn when both are.
   - A pattern of an even number of columns no longer loses one: a board of eight columns is drawn with eight.
+  - The color laws never recolor single rows of such a board, so its two colors keep alternating.
+
+- **In words** no longer chooses the motif and variation law, which repeats one shape up to nine times, for a thing the description counts as ten or more, such as "twenty squares". When it did, only one of the things could be drawn.
 
 ## v2.15.681 (2026-12-26 / Build 1773)
 

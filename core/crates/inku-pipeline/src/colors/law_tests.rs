@@ -5,7 +5,9 @@ use inku_ddl::ResolvedInstructionLanguage::{self, En, Ja};
 use serde_json::{Value, json};
 
 use super::{ColorsContext, ColorsInput, LawsHandoff, apply_colors};
-use crate::description_colors::{apply_colors_with_definitions, drawn_layers, plan_of};
+use crate::description_colors::{
+    DescribedPlan, apply_colors_with_definitions, drawn_layers, plan_of,
+};
 
 const JA_HEAD: &str = "画面比1:1。\n背景を白で埋める。\n";
 const EN_HEAD: &str = "Aspect ratio 1:1.\nFill the background with white.\n";
@@ -19,13 +21,8 @@ fn compiled(source: &str, language: ResolvedInstructionLanguage) -> inku_score::
         .unwrap()
 }
 
-/// The source the colors print for one law's answer, or the refusal's code.
-fn painted_source(
-    source: &str,
-    language: ResolvedInstructionLanguage,
-    law: &str,
-    value: &Value,
-) -> Result<String, String> {
+/// The colors' context of a written DDL, and its plan.
+fn context(source: &str, language: ResolvedInstructionLanguage) -> (ColorsContext, DescribedPlan) {
     let config = crate::focused_flow::config();
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/data/laws-port-v1.json")).unwrap();
@@ -48,14 +45,34 @@ fn painted_source(
         limits: crate::laws::ScoreLimits::of(&config.compiler),
     })
     .unwrap();
-    let answer = json!({"main_law": law, "laws": {law: value}, "reason": ""});
-    let chosen = apply_colors(&answer, &context).map_err(|refusal| refusal.code.to_owned())?;
+    (context, plan)
+}
+
+/// The source the colors print for an answer, or the refusal's code.
+fn answered(
+    source: &str,
+    language: ResolvedInstructionLanguage,
+    answer: &Value,
+) -> Result<String, String> {
+    let (context, plan) = context(source, language);
+    let chosen = apply_colors(answer, &context).map_err(|refusal| refusal.code.to_owned())?;
     let (after, _) = apply_colors_with_definitions(source, &plan, &chosen, language, &[]);
     assert!(
         chosen.compiled_as_chosen(&drawn_layers(&compiled(&after, language)).0),
         "{after}"
     );
     Ok(after)
+}
+
+/// The same for an answer of one law.
+fn painted_source(
+    source: &str,
+    language: ResolvedInstructionLanguage,
+    law: &str,
+    value: &Value,
+) -> Result<String, String> {
+    let answer = json!({"main_law": law, "laws": {law: value}, "reason": ""});
+    answered(source, language, &answer)
 }
 
 fn kasane(naka: &str, offset: &str) -> Value {
@@ -172,4 +189,50 @@ fn a_board_with_one_color_in_the_ground_keeps_its_alternation() {
     let source = format!("{EN_HEAD}{circle}\n{tiles}");
     let after = painted_source(&source, En, "C7", &kasane("none", "small")).unwrap();
     assert_eq!(after.lines().last(), Some(tiles), "{after}");
+}
+
+#[test]
+fn the_rows_of_a_board_keep_their_colors() {
+    let row = |y: &str, colors: &str| {
+        format!(
+            "Tile 8 flat squares side length 0.125 in the range horizontal 0 to 1, vertical {y}, alternating {colors}."
+        )
+    };
+    let rows = [
+        row("0 to 0.125", "black and white"),
+        row("0.125 to 0.25", "white and black"),
+        row("0.25 to 0.375", "black and white"),
+    ];
+    let circle = "Place one blue flat circle diameter 0.3 at horizontal 0.3, vertical 0.7.";
+    let square = "Place one green flat square side length 0.2 at horizontal 0.7, vertical 0.7.";
+    let source = format!("{EN_HEAD}{}\n{circle}\n{square}", rows.join("\n"));
+    let (context, _) = context(&source, En);
+    assert_eq!(
+        context.boards.iter().copied().collect::<Vec<_>>(),
+        [0, 1, 2]
+    );
+    assert_eq!(context.colorable, [3, 4]);
+
+    // A color given to a row is refused; the colors the tool chooses for the
+    // other layers leave the rows as they are, on their ground and on black.
+    let one_row = json!({"main_law": "C9", "laws": {"C9": {"color": "red", "layer": 1,
+        "area": "15-30", "others": "keep"}}, "reason": ""});
+    assert!(answered(&source, En, &one_row).is_err());
+    for ground in ["white", "black"] {
+        let strong = json!({"main_law": "C9", "ground": ground, "laws": {"C9": {"color": "red",
+            "layer": 3, "area": "15-30", "others": "neutral"}}, "reason": ""});
+        let after = answered(&source, En, &strong).unwrap();
+        for row in &rows {
+            assert!(after.contains(row.as_str()), "{after}");
+        }
+    }
+
+    // Rows of tiles that do not meet, or that begin alike, are no board.
+    let apart = format!(
+        "{EN_HEAD}{}\n{}\n{}",
+        row("0 to 0.125", "black and red"),
+        row("0.5 to 0.625", "red and black"),
+        row("0.625 to 0.75", "red and black")
+    );
+    assert!(super::board_rows(&compiled(&apart, En)).is_empty());
 }

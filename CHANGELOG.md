@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- In **Exhibit** on the Web, works whose shapes had come out in clearly different colors or strength, such as those saved with an older version, now match the saved picture. This applies to every **Show as** choice and to films saved from it. The paint of other works does not change.
+- In **Exhibit** on the Web, some works saved with an older version had shapes much paler than their picture. These shapes now come close to its strength and colors, in every **Show as** choice and in films saved from it. Only shapes that looked clearly different change.
   - **Automatic** also shows works with a large, faintly painted face in **Picture space** when they would break as solids.
 
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.

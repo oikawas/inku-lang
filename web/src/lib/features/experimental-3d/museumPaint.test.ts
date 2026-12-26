@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apart, blocks, carriedSvg, carry, reveal, shiftOf, tally, whenFar } from './museumPaint';
+import { apart, blocks, carriedSvg, carry, count, coverage, shiftOf, tally, whenFar, withoutTone } from './museumPaint';
 import { pacer } from './museumPause';
 import { tileOnPaper } from './museumTiles';
 
@@ -13,26 +13,70 @@ const laid=(mark:Uint8ClampedArray,under:Uint8ClampedArray)=>mark.map((_,i)=>{
 });
 const close=(a:Uint8ClampedArray,b:Uint8ClampedArray,by=1)=>a.forEach((v,i)=>assert.ok(Math.abs(v-b[i])<=by,`${i}: ${v} ${b[i]}`));
 
-test('a mark too faint gets the colour of the picture, and as much more where it is hidden',()=>{
-	const under=pixels(...Array(4).fill([20,18,16,255]) as Colour[]);
-	const goal=laid(pixels(...Array(4).fill([10,110,60,100]) as Colour[]),under);
-	const mark=pixels(...Array(4).fill([0,100,50,50]) as Colour[]), seen=[1,1,0,0], sum=tally();
-	reveal(mark,goal,under,seen,sum);
-	assert.equal(sum.seen,2);
-	close(laid(mark,under).slice(0,8),goal.slice(0,8));
-	assert.deepEqual([...mark.slice(8,12)],[0,100,50,50],'hidden paint waits');
-	carry(mark,seen,shiftOf(sum)!);
-	close(mark.slice(8,12),mark.slice(0,4),2);
+const even=(...colour:Colour)=>pixels(...Array(16).fill(colour) as Colour[]);
+/** What is counted of a mark where all of it is seen. */
+const counted=(mark:Uint8ClampedArray,under:Uint8ClampedArray,goal:Uint8ClampedArray)=>{
+	const sum=tally(), now=laid(mark,under);
+	for(let j=0;j<mark.length;j+=4) count(sum,j,mark,under,now,goal);
+	return sum;
+};
+
+test('a mark too faint gets the strength and colour of the picture',()=>{
+	const under=even(20,18,16,255), mark=even(0,100,50,50);
+	for(const saved of [even(0,100,50,100),even(60,140,20,50)]){
+		const goal=laid(saved,under), shift=shiftOf(counted(mark,under,goal),16)!, made=mark.slice();
+		carry(made,shift);
+		close(laid(made,under),goal,2);
+	}
+	assert.ok(Math.abs(shiftOf(counted(mark,under,laid(even(0,100,50,100),under)),16)!.gain-2)<.05,'more of the same paint');
+	const clear=even(0,0,0,0);
+	carry(clear,{gain:3,move:[9,9,9]});
+	assert.deepEqual(clear,even(0,0,0,0));
 });
 
-test('paint is never thinned, clear paint is left clear, and an unseen mark teaches nothing',()=>{
-	const under=pixels([200,200,200,255],[200,200,200,255]);
-	const mark=pixels([0,0,0,255],[0,0,0,0]), sum=tally();
-	reveal(mark,under,under,[1,1],sum);
-	assert.deepEqual([...mark],[200,200,200,255,0,0,0,0]);
-	assert.equal(shiftOf(tally()),undefined);
-	carry(mark,[0,0],{gain:3,move:[9,9,9]});
-	assert.equal(mark[7],0);
+test('a mark is left alone when it is as in the picture, or a few steps from it',()=>{
+	const under=even(200,200,200,255), mark=even(30,60,90,120);
+	assert.equal(shiftOf(counted(mark,under,laid(mark,under)),16),undefined);
+	assert.equal(shiftOf(counted(mark,under,laid(even(36,66,84,120),under)),16),undefined);
+});
+
+test('a mark of which too little is seen is not judged',()=>{
+	const under=even(200,200,200,255), sum=counted(even(0,0,0,255),under,under);
+	assert.equal(shiftOf(sum,16*7),null);
+	assert.ok(shiftOf(sum,16*6));
+});
+
+test('a mark is seen where it fills the paper, away from what lies on it',()=>{
+	const at=coverage(40,20), lay=(i:number,from:number,to:number)=>{
+		for(let y=0;y<20;y++) for(let x=from;x<to;x++) at.add(i,x,y);
+	};
+	lay(0,0,40);
+	lay(1,20,23);
+	const seen=(i:number)=>Array.from({length:10},(_,c)=>at.shows(i,4*c,8)?1:0).join('');
+	assert.equal(seen(0),'0111000110');
+	assert.equal(seen(1),'0000000000','a line does not fill a cell');
+	lay(2,22,40);
+	assert.equal(seen(2),'0000001110');
+});
+
+test('a line half a pixel aside keeps its paint',()=>{
+	const width=24, all=width*12, line=(ink:(x:number)=>number)=>pixels(...Array.from({length:all},(_,i):Colour=>[240,240,240,ink(i%width)]));
+	const under=pixels(...Array(all).fill([20,20,20,255]) as Colour[]);
+	// Ten pixels wide, and the same moved to the right by half of one.
+	const mark=line(x=>x>=4 && x<14?255:0), goal=laid(line(x=>x===4 || x===14?128:x>4 && x<14?255:0),under), now=laid(mark,under);
+	const at=coverage(width,12), sum=tally();
+	for(let i=0;i<all;i++) if(mark[4*i+3]) at.add(0,i%width,Math.floor(i/width));
+	for(let i=0;i<all;i++) if(at.shows(0,i%width,Math.floor(i/width))) count(sum,4*i,mark,under,now,goal);
+	assert.equal(sum.count,16);
+	assert.equal(shiftOf(sum,100),undefined);
+});
+
+test('the tone over a print is no difference of its marks',()=>{
+	const tone='<rect id="layer_15_plate_tone" x="0" y="0" width="9" height="9" fill="#111111" opacity="0.05"/>', open=tone.replace('/>',' filter="url(#touch)"> </rect>');
+	const picture=(inner:string)=>`<svg><g id="inku_artboard"><g id="inku_fitted_frame"><g id="layer_10_content"><rect id="a"/>${inner}</g></g><g id="layer_20_presence"/></g></svg>`;
+	assert.equal(withoutTone(picture(tone)),picture(''));
+	assert.equal(withoutTone(picture(open)),picture(''));
+	assert.equal(withoutTone(picture('')),picture(''));
 });
 
 test('lines a little aside are no difference, a paler fill is',()=>{

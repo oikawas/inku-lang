@@ -13,6 +13,12 @@ export type Shift={gain:number;move:number[]};
 const CLOSE=2;
 /** Blocks compared along the longer side. */
 const CELLS=64;
+/** Differences in the paint of a mark up to this, in 0–255, are left alone. */
+const SLIGHT=12;
+/** A mark is judged by what is seen of it when that is more than this share. */
+const SHARE=.15;
+/** The size of the cells in which marks lie side by side or over each other. */
+const NEAR=4;
 /** Fainter paint than this does not count as lying over another mark. */
 const FAINT=10;
 
@@ -50,39 +56,59 @@ export function apart(a:Pixels,b:Pixels){
 	return 4*sum/a.length;
 }
 
-/** What was changed where a mark is seen: pixels, strength before and after, colour. */
-export type Tally={seen:number;before:number;after:number;move:number[]};
-export const tally=():Tally=>({seen:0,before:0,after:0,move:[0,0,0]});
+/** Where each mark is seen by itself, for marks added in the order they lie. */
+export function coverage(width:number,height:number){
+	const across=Math.ceil(width/NEAR)+2, over=new Int32Array(across*(Math.ceil(height/NEAR)+2)).fill(-1);
+	const filled=new Uint8Array(over.length);
+	const cellOf=(x:number,y:number)=>(Math.floor(y/NEAR)+1)*across+Math.floor(x/NEAR)+1;
+	return {
+		add(i:number,x:number,y:number){
+			const cell=cellOf(x,y);
+			if(over[cell]!==i) filled[cell]=0;
+			over[cell]=i;
+			filled[cell]++;
+		},
+		/** Whether the mark fills the cell and lies on top in all those around it.
+		 * Its edges and thin lines, which a little shift changes, never do. */
+		shows(i:number,x:number,y:number){
+			const cell=cellOf(x,y);
+			if(filled[cell]<NEAR*NEAR) return false;
+			for(const row of [-across,0,across]) for(const side of [-1,0,1]) if(over[cell+row+side]!==i) return false;
+			return true;
+		}
+	};
+}
 
-/** Give a mark, where it is seen, the strength and colour that turn what lies
- * `under` it into the `goal`. It never gets fainter. */
-export function reveal(mark:Pixels,goal:Pixels,under:Pixels,seen:ArrayLike<number>,sum:Tally){
-	for(let i=0,j=0;j<mark.length;i++,j+=4){
-		if(!seen[i]) continue;
-		const before=mark[j+3]/255;
-		let after=before;
-		for(let c=0;c<3;c++){
-			const to=goal[j+c], from=under[j+c];
-			after=Math.max(after,to>from?(to-from)/(255-from):to<from?(from-to)/from:0);
-		}
-		sum.seen++; sum.before+=before; sum.after+=after;
-		if(!after) continue;
-		for(let c=0;c<3;c++){
-			const value=Math.min(255,Math.max(0,under[j+c]+(goal[j+c]-under[j+c])/after));
-			sum.move[c]+=(value-mark[j+c])*after;
-			mark[j+c]=value;
-		}
-		mark[j+3]=after*255;
+/** Sums over the paper where a mark is seen: how much of it is painted, and the
+ * colours under it, with it as painted today, and in the saved picture. */
+export type Tally={count:number;cover:number;under:number[];now:number[];goal:number[]};
+export const tally=():Tally=>({count:0,cover:0,under:[0,0,0],now:[0,0,0],goal:[0,0,0]});
+
+export function count(sum:Tally,j:number,mark:Pixels,under:Pixels,now:Pixels,goal:Pixels){
+	sum.count++;
+	sum.cover+=mark[j+3]/255;
+	for(let c=0;c<3;c++){
+		sum.under[c]+=under[j+c];
+		sum.now[c]+=now[j+c];
+		sum.goal[c]+=goal[j+c];
 	}
 }
 
-export function shiftOf({before,after,move}:Tally):Shift|undefined {
-	return before>0 && after>0?{gain:Math.min(3,after/before),move:move.map(v=>v/after)}:undefined;
+/** The strength and colour that bring a mark to the saved picture on average, or
+ * nothing when it is there but for a few steps. It never gets fainter. Null when
+ * too little of its `painted` pixels is seen to tell. */
+export function shiftOf({count,cover,under,now,goal}:Tally,painted:number):Shift|undefined|null {
+	if(count<=SHARE*painted) return null;
+	const off=goal.map((v,c)=>v-now[c]);
+	if(Math.max(...off.map(Math.abs))<=SLIGHT*cover) return undefined;
+	const own=now.map((v,c)=>v-under[c]), dot=(a:number[])=>a.reduce((sum,v,c)=>sum+v*own[c],0);
+	const gain=Math.min(3,Math.max(1,dot(own)?1+dot(off)/dot(own):1));
+	return {gain,move:off.map((v,c)=>(v-(gain-1)*own[c])/(gain*cover))};
 }
 
-/** Where a mark is hidden, it differs as much as where it is seen. */
-export function carry(mark:Pixels,seen:ArrayLike<number>,{gain,move}:Shift){
-	for(let i=0,j=0;j<mark.length;i++,j+=4) if(!seen[i] && mark[j+3]){
+/** Paint with its shift, which holds where the mark is hidden as well. */
+export function carry(mark:Pixels,{gain,move}:Shift){
+	for(let j=0;j<mark.length;j+=4) if(mark[j+3]){
 		mark[j+3]*=gain;
 		for(let c=0;c<3;c++) mark[j+c]+=move[c];
 	}
@@ -98,6 +124,11 @@ export async function whenFar<T>(measure:()=>Promise<number>,repaint:()=>Promise
 		return null;
 	}
 }
+
+/** The picture without the thin tone a print has over all of it, which no mark
+ * and no paper is painted with here. */
+export const withoutTone=(svg:string)=>
+	svg.replace(/<rect\b[^>]*\sid="layer_15_plate_tone"[^>]*?(\/>|>\s*<\/rect>)/,'');
 
 /** The same shift for paint that is still a drawing. */
 export function carriedSvg(svg:string,{gain,move}:Shift){
@@ -152,15 +183,14 @@ export async function measureApart(original:Picture,paper:Paper,sheets:Sheet[],c
 	return apart(small[0],small[1]);
 }
 
-/** Pixels worked on between two pauses, and the size of a cell in which a
- * thing keeps the ground around it from being read. */
-const STRIP=1<<17, NEAR=4;
+/** Pixels worked on between two pauses. */
+const STRIP=1<<17;
 
-/** New tiles whose paint, laid in order, gives the saved picture. Marks that are
- * `ground` are not read close to the things on them, whose edges would stay. */
-export async function matchPaint(original:Picture,paper:Paper,sheets:Sheet[],ground:boolean[],[cw,ch]:readonly number[],settled:Settled,pause:Pause){
+/** Tiles that, laid in order, come close to the saved picture. Those of marks
+ * that do already, or that are hardly seen, are returned as they are. */
+export async function matchPaint(original:Picture,paper:Paper,sheets:Sheet[],[cw,ch]:readonly number[],settled:Settled,pause:Pause){
 	const W=density(sheets,[cw,ch]), H=Math.max(2,Math.round(W*ch/cw));
-	const goal=surfaceCanvas(W,H), under=surfaceCanvas(W,H), strip=surfaceCanvas(1);
+	const [goal,under,now,mark]=[0,1,2,3].map(()=>surfaceCanvas(W,H));
 	const quick=document.createElement('canvas');
 	quick.width=W; quick.height=H;
 	quick.getContext('2d')!.drawImage(original,0,0,W,H);
@@ -169,71 +199,74 @@ export async function matchPaint(original:Picture,paper:Paper,sheets:Sheet[],gro
 	await pause();
 	layPaper(under,paper);
 	await pause();
-	const top=new Int32Array(W*H).fill(-1), cells=Math.ceil(W/NEAR)+2, near=new Uint8Array(cells*(Math.ceil(H/NEAR)+2));
-	const cellOf=(p:number)=>(Math.floor(Math.floor(p/W)/NEAR)+1)*cells+Math.floor(p%W/NEAR)+1;
-	/** The rows of a tile, a few at a time, with the pixel of the paper under each. */
-	async function rows(sheet:Sheet,visit:(from:number,to:number,paperOf:(x:number,y:number)=>number)=>void){
-		const at=tileFrame(sheet), {width,height}=sheet.tile, step=Math.max(1,Math.floor(STRIP/width));
-		const column=Int32Array.from({length:width},(_,x)=>{
-			const X=Math.floor((at.left+(x+.5)/width*at.width)*W);
-			return X>=0 && X<W?X:-1;
-		});
-		for(let from=0;from<height;from+=step){
-			visit(from,Math.min(height,from+step),(x,y)=>{
-				const Y=Math.floor((at.top+(y+.5)/height*at.height)*H);
-				return column[x]<0 || Y<0 || Y>=H?-1:Y*W+column[x];
-			});
+	const lay=(pen:CanvasRenderingContext2D,{tile,...sheet}:Sheet)=>{
+		const at=tileFrame(sheet);
+		pen.drawImage(tile,at.left*W,at.top*H,at.width*W,at.height*H);
+	};
+	const marks=coverage(W,H);
+	/** The part of the paper a tile covers, a few rows at a time. */
+	async function rows(sheet:Sheet,visit:(x:number,y:number,width:number,height:number)=>void){
+		const at=tileFrame(sheet), within=(v:number,size:number)=>Math.min(size,Math.max(0,v));
+		const left=within(Math.floor(at.left*W),W), width=within(Math.ceil((at.left+at.width)*W),W)-left;
+		const top=within(Math.floor(at.top*H),H), end=within(Math.ceil((at.top+at.height)*H),H);
+		if(!width) return;
+		const step=Math.ceil(STRIP/width);
+		for(let y=top;y<end;y+=step){
+			visit(left,y,width,Math.min(step,end-y));
 			await pause();
 		}
 	}
-	const paints:ImageData[]=[];
+	const alone=async(sheet:Sheet)=>{
+		await rows(sheet,(...box)=>mark.clearRect(...box));
+		lay(mark,sheet);
+	};
+	const painted:number[]=[];
 	for(const [i,sheet] of sheets.entries()){
-		const {width,height}=sheet.tile, pen=surfaceCanvas(width,height);
-		pen.drawImage(sheet.tile,0,0);
-		const paint=paints[i]=pen.getImageData(0,0,width,height);
-		await rows(sheet,(from,to,paperOf)=>{
-			for(let y=from;y<to;y++) for(let x=0;x<width;x++){
-				if(paint.data[4*(y*width+x)+3]<=FAINT) continue;
-				const p=paperOf(x,y);
-				if(p<0) continue;
-				top[p]=i;
-				if(!ground[i]) near[cellOf(p)]=1;
+		painted[i]=0;
+		await alone(sheet);
+		await rows(sheet,(left,top,width,height)=>{
+			const {data}=mark.getImageData(left,top,width,height);
+			for(let y=0,j=3;y<height;y++) for(let x=0;x<width;x++,j+=4) if(data[j]>FAINT){
+				marks.add(i,left+x,top+y);
+				painted[i]++;
 			}
 		});
 	}
-	const beside=(p:number)=>{
-		const cell=cellOf(p);
-		for(const row of [-cells,0,cells]) if(near[cell+row-1] || near[cell+row] || near[cell+row+1]) return true;
-		return false;
+	/** Another tile with the shift, for the paint of `sheet`. */
+	const shifted=async({tile}:Sheet,shift:Shift)=>{
+		const {width,height}=tile, pen=surfaceCanvas(width,height), step=Math.ceil(STRIP/width);
+		pen.drawImage(tile,0,0);
+		for(let y=0;y<height;y+=step){
+			const strip=pen.getImageData(0,y,width,Math.min(step,height-y));
+			carry(strip.data,shift);
+			pen.putImageData(strip,0,y);
+			await pause();
+		}
+		return pen.canvas;
 	};
-	const learned=new Map<number,{shift:Shift;seen:number}>(), tiles:HTMLCanvasElement[]=[], shifts:(Shift|undefined)[]=[];
+	const tiles=sheets.map(s=>s.tile), shifts:(Shift|undefined)[]=[], unknown:number[]=[];
+	const learned=new Map<number,{shift?:Shift;seen:number}>();
 	for(const [i,sheet] of sheets.entries()){
-		const paint=paints[i], {width,height}=paint, at=tileFrame(sheet), sum=tally(), seen=new Uint8Array(width*height);
-		delete paints[i];
-		await rows(sheet,(from,to,paperOf)=>{
-			let any=false;
-			for(let y=from;y<to;y++) for(let x=0;x<width;x++){
-				const p=paperOf(x,y);
-				if(p>=0 && top[p]===i && !(ground[i] && beside(p))) any=!!(seen[y*width+x]=1);
-			}
-			if(!any) return;
-			const high=to-from, [a,b]=[goal,under].map(({canvas})=>{
-				strip.canvas.width=width; strip.canvas.height=high;
-				strip.drawImage(canvas,at.left*W,(at.top+from/height*at.height)*H,at.width*W,high/height*at.height*H,0,0,width,high);
-				return strip.getImageData(0,0,width,high).data;
-			});
-			reveal(paint.data.subarray(4*from*width,4*to*width),a,b,seen.subarray(from*width,to*width),sum);
+		const sum=tally();
+		await alone(sheet);
+		await rows(sheet,(...box)=>now.drawImage(under.canvas,...box,...box));
+		lay(now,sheet);
+		await rows(sheet,(left,top,width,height)=>{
+			const [a,b,c,d]=[mark,under,now,goal].map(pen=>pen.getImageData(left,top,width,height).data);
+			for(let y=0,j=0;y<height;y++) for(let x=0;x<width;x++,j+=4)
+				if(marks.shows(i,left+x,top+y)) count(sum,j,a,b,c,d);
 		});
-		const known=learned.get(sheet.source), enough=sum.seen>(ground[i]?Math.max(8,.15*width*height):8);
-		const own=enough?shiftOf(sum):undefined, shift=shifts[i]=own ?? known?.shift;
-		if(own && sum.seen>(known?.seen ?? 0)) learned.set(sheet.source,{shift:own,seen:sum.seen});
-		if(shift) await rows(sheet,(from,to)=>
-			carry(paint.data.subarray(4*from*width,4*to*width),seen.subarray(from*width,to*width),shift));
-		const pen=surfaceCanvas(width,height);
-		pen.putImageData(paint,0,0);
-		under.drawImage(pen.canvas,at.left*W,at.top*H,at.width*W,at.height*H);
-		tiles.push(pen.canvas);
+		const found=shiftOf(sum,painted[i]), shift=shifts[i]=found ?? undefined;
+		if(found===null) unknown.push(i);
+		else if(sum.count>(learned.get(sheet.source)?.seen ?? 0)) learned.set(sheet.source,{shift,seen:sum.count});
+		if(shift) tiles[i]=await shifted(sheet,shift);
+		lay(under,{...sheet,tile:tiles[i]});
 		await pause();
+	}
+	// A mark hardly seen differs as much as another of the same instruction.
+	for(const i of unknown){
+		const shift=shifts[i]=learned.get(sheets[i].source)?.shift;
+		if(shift) tiles[i]=await shifted(sheets[i],shift);
 	}
 	return {tiles,shifts};
 }

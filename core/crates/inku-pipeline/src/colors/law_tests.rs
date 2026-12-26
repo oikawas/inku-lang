@@ -125,3 +125,42 @@ fn a_kasane_at_the_papers_edge_is_shifted_inward() {
     assert_eq!(lines.len(), 2);
     assert!(lines[0].contains("縦0.984"), "{lines:?}");
 }
+
+fn strong(area: &str) -> Value {
+    json!({"color": "red", "layer": 0, "area": area, "others": "keep"})
+}
+
+#[test]
+fn a_strong_color_enlarges_a_small_layer_and_never_shrinks_one() {
+    // A sky as wide as the paper covers half of it: past the least of either
+    // range and past the cap of 0.92, it keeps its size and place.
+    let sky = format!(
+        "{EN_HEAD}Place one blue flat square width 1.0, height 0.5 at horizontal 0.5, vertical 0.25."
+    );
+    for area in ["15-30", "30-50"] {
+        let after = painted_source(&sky, En, "C9", &strong(area)).unwrap();
+        let line = after.lines().nth(2).unwrap();
+        assert!(
+            line.contains("red")
+                && line.contains("width 1.0, height 0.5")
+                && line.contains("horizontal 0.5, vertical 0.25"),
+            "{after}"
+        );
+    }
+    // A side of 0.45 covers 0.2: in the smaller range, under the larger one,
+    // whose target of 0.4 is a side of 0.632456.
+    let square = format!(
+        "{EN_HEAD}Place one blue flat square side length 0.45 at horizontal 0.5, vertical 0.5."
+    );
+    let kept = painted_source(&square, En, "C9", &strong("15-30")).unwrap();
+    assert!(kept.contains("0.45"), "{kept}");
+    let grown = painted_source(&square, En, "C9", &strong("30-50")).unwrap();
+    assert!(grown.contains("0.632456"), "{grown}");
+    // A thin band as wide as the paper covers too little, and its width leaves
+    // no room to grow: it is not made smaller.
+    let band = format!(
+        "{EN_HEAD}Place one blue flat square width 1.0, height 0.1 at horizontal 0.5, vertical 0.5."
+    );
+    let kept = painted_source(&band, En, "C9", &strong("15-30")).unwrap();
+    assert!(kept.contains("width 1.0, height 0.1"), "{kept}");
+}

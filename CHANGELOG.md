@@ -1226,6 +1226,8 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 - Fixed the layered colors law (kasane no irome), which could paint the color under a thing in the middle of the paper, away from the thing. The lower color now shows at the edge of a thing whose place is written in numbers too, and is shifted inward for a thing at the edge of the paper. This applies to new works; saved works do not change.
 
+- Fixed the area of the strong color law, which could shrink a thing that was already large enough and leave a gap at the edges of a sky or a ground as wide as the paper. The law now changes a size only to make a small thing larger.
+
 ## v2.15.681 (2026-12-26 / Build 1773)
 
 - Fixed Gemini paintings with long instructions losing their review. A single input over about 80% of the TPM set for the model service (about 13,000 with the first value of 16,000) was refused without being sent.

@@ -106,6 +106,9 @@ const C9_SMALL: f64 = 0.22;
 const C9_LARGE: f64 = 0.40;
 const C9_CAP: f64 = 0.92;
 const C9_NEUTRAL: f64 = 0.25;
+/// C9: the least of each range: a layer this large keeps its size.
+const C9_SMALL_LEAST: f64 = 0.15;
+const C9_LARGE_LEAST: f64 = 0.30;
 /// B18: the scale is kept between 1/φ² and φ².
 const PHI_SQUARED: f64 = 2.618_033_988_749_895;
 /// The tool tries every combination of the colors of the layers it decides up
@@ -4437,10 +4440,10 @@ impl<'a> Painting<'a> {
                 ),
             ));
         };
-        let target = if value["area"] == "15-30" {
-            C9_SMALL
+        let (least, target) = if value["area"] == "15-30" {
+            (C9_SMALL_LEAST, C9_SMALL)
         } else {
-            C9_LARGE
+            (C9_LARGE_LEAST, C9_LARGE)
         };
         let area = self.area(main);
         let canvas = units.x * units.y;
@@ -4455,8 +4458,11 @@ impl<'a> Painting<'a> {
                 2.0 * laws::largest_extent(&self.out.score.instructions[*position], units)
             })
             .fold(0.0, f64::max);
-        let factor = if largest > 0.0 {
-            wanted.min(C9_CAP / largest)
+        // A layer as large as the chosen range keeps its size, and no layer shrinks.
+        let factor = if area >= least * canvas {
+            1.0
+        } else if largest > 0.0 {
+            wanted.min(C9_CAP / largest).max(1.0)
         } else {
             wanted
         };
@@ -4464,6 +4470,10 @@ impl<'a> Painting<'a> {
             let instruction = &mut self.out.score.instructions[*position];
             paint_instruction(instruction, color);
             instruction.filled = true;
+            #[allow(clippy::float_cmp)]
+            if factor == 1.0 {
+                continue;
+            }
             laws::scale_geometry(instruction, factor);
             if let Some(region) = laws::anchor_region(instruction) {
                 #[allow(clippy::float_cmp)]
@@ -4486,7 +4496,7 @@ impl<'a> Painting<'a> {
         if factor != 1.0 {
             self.out.resized.insert(main);
         }
-        if factor < wanted {
+        if area < least * canvas && factor < wanted {
             self.note("c9_capped", Some(main), Some(color));
         }
         let ground = self.context.paint(self.ground()).lightness;

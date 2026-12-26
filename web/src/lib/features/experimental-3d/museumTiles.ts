@@ -41,3 +41,11 @@ export function layTiles(bounds:number[][], [w,h]:number[]):(Tile|null)[] {
 export function tileFrame({x,y,w,h,part}:{x:number;y:number;w:number;h:number;part:number[]}){
 	return {left:x-w/2+part[0]*w, top:y-h/2+part[1]*h, width:w/part[2], height:h/part[3]};
 }
+
+/** The pixels of a tile that lie on the paper, without the clear ones around. */
+export function tileOnPaper(width:number,height:number,{left,top,width:w,height:h}:ReturnType<typeof tileFrame>){
+	const from=(start:number,length:number,pixels:number)=>Math.max(0,Math.round(-start/length*pixels));
+	const to=(start:number,length:number,pixels:number)=>Math.min(pixels,Math.round((1-start)/length*pixels));
+	const x=from(left,w,width), y=from(top,h,height);
+	return [x,y,to(left,w,width)-x,to(top,h,height)-y] as const;
+}

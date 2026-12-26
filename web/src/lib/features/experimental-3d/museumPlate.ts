@@ -6,7 +6,7 @@ import type { Pause } from './museumPause';
 import { surfaceCanvas } from './museumMeasure';
 import { GRID, type Part } from './museumRoles';
 import { threadLight } from './museumSky';
-import { tileFrame } from './museumTiles';
+import { tileFrame, tileOnPaper } from './museumTiles';
 
 /** How much is painted past each side of the paper, in widths of the paper. */
 export const PAST=.75;
@@ -14,7 +14,8 @@ export const PAST=.75;
 const REACH=.6;
 const SIZE=1536;
 
-type Paint={svg:string;bounds:number[];beyondSvg?:string};
+/** `matched`: the tile was brought to the saved picture, and `svg` was not. */
+type Paint={svg:string;bounds:number[];beyondSvg?:string;matched?:boolean};
 type Sheet={tile:HTMLCanvasElement;part:number[];x:number;y:number;w:number;h:number;paint?:Paint;mesh:{positions:Float32Array}|null};
 type Decode=(svg:string)=>Promise<HTMLImageElement>;
 
@@ -212,7 +213,11 @@ export async function wholeTile(sheet:Sheet,[cw,ch]:readonly number[],decode:Dec
 	pen.rect(-x0,-y0,kx,ky);
 	pen.clip();
 	pen.clearRect(-x0,-y0,kx,ky);
-	put(await decode(paint.svg));
+	if(paint.matched){
+		const [sx,sy,sw,sh]=tileOnPaper(tile.width,tile.height,at);
+		pen.drawImage(tile,sx,sy,sw,sh,(at.left+sx/tile.width*at.width)*kx-x0,(at.top+sy/tile.height*at.height)*ky-y0,
+			sw/tile.width*at.width*kx,sh/tile.height*at.height*ky);
+	}else put(await decode(paint.svg));
 	return {tile:canvas,x:(x0+x1)/2/kx,y:(y0+y1)/2/ky,w:(x1-x0)/kx,h:(y1-y0)/ky,part:[0,0,1,1]};
 }
 

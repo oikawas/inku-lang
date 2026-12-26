@@ -172,8 +172,9 @@ export type Solid = {
 	rim?:Float32Array;
 };
 /** `voices`: instructions without a mark of their own that this one answers for. */
-/** `part`: the mark's own 0–1 coordinates to its tile's, (p - xy) * zw. */
-type Sheet = {tile:HTMLCanvasElement; part:number[]; mesh:Solid|null; source:number; voices?:number[]; x:number; y:number; w:number; h:number};
+/** `part`: the mark's own 0–1 coordinates to its tile's, (p - xy) * zw.
+ * `gain`: how much stronger the paint was made, which a translucent body follows. */
+type Sheet = {tile:HTMLCanvasElement; part:number[]; mesh:Solid|null; source:number; voices?:number[]; gain?:number; x:number; y:number; w:number; h:number};
 export type Motion = (sources:number[]) => {
 	pose:(frame:number)=>Float32Array;
 	move:ReturnType<typeof movement>;
@@ -324,7 +325,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		const {finishes}=motion;
 		const empty=new Float32Array(8);
 		const short=Math.min(w,h);
-		const layer=({tile,part,source,voices=[],x,y,w:width,h:height,mesh}:Sheet,i:number)=>{
+		const layer=({tile,part,source,voices=[],gain=1,x,y,w:width,h:height,mesh}:Sheet,i:number)=>{
 			const own=space?.parts[i], stand=space?.stands[i], place=own?.role==='place', card=!mesh || !!stand?.card;
 			const texture=place?null:upload(tile);
 			tile.width=tile.height=0;
@@ -338,7 +339,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 				depth:mesh?mesh.layerZ/short:0,
 				vao:mesh && !card && !place?geometry(mesh):null, indexed:!!mesh?.indices,
 				count:mesh && !card?(mesh.indices?.length??mesh.positions.length/3):4,
-				color:mesh?rgb(mesh.color):ground, alpha:mesh?.opacity??1,
+				color:mesh?rgb(mesh.color):ground, alpha:Math.min(1,(mesh?.opacity??1)*gain),
 				order:i, sx:0, sy:0, forward:0, near:0, energy:0,
 				yaw:0,pitch:0,lamp:0,thin:stand?.thin??1,turn:undefined as Turn|undefined,
 				amount:0,end:null as ReturnType<NonNullable<ReturnType<typeof strokeTip>>>|null,

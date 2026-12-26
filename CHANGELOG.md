@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In **Exhibit** on the Web, works whose shapes had come out in clearly different colors or strength, such as those saved with an older version, now match the saved picture. This applies to every **Show as** choice and to films saved from it. Other works do not change.
+
 - **Exhibit** on the Web now has **Show as**. Landscapes and similar works keep the space of their picture. Films saved from it look the same. Saved works and the regular **Listen** do not change.
   - Choose **Automatic**, **Solids** or **Picture space** at the top of **Viewing settings**. It starts with **Automatic**, which selects **Picture space** for works that would break as solids.
   - In **Picture space**, sky, sea and land spread out at the back, mountains become low relief, and rings and faint paint stay as painted. Moons and small things remain solid.

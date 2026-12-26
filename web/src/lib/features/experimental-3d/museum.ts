@@ -13,6 +13,7 @@ import { measurer } from './museumMeasure';
 import { assignRoles, suitedView, type Look } from './museumRoles';
 import { groupMarks, layoutOf, standMarks, type Instruction } from './museumGroups';
 import { beyondPaper, layPlate, paperOnly, tint, wholeTile } from './museumPlate';
+import { carriedSvg, matchPaint, measureApart, whenFar, type Paper } from './museumPaint';
 import { showAs, type View } from './museumView';
 import { canvasAspectOptions } from '$lib/plugins/system/canvas-aspect';
 import { chooseMovement, findHolds, makeStage, type Cycle, type Movement, type Piece } from './museumStage';
@@ -210,8 +211,9 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 type Sheets=Awaited<ReturnType<typeof surface>>;
 type Judged={sheets:Sheets;parts:ReturnType<typeof assignRoles>;layout:ReturnType<typeof layoutOf>};
 
-async function judge(gl:WebGL2RenderingContext,scene:Scene,score:PaintResult['score'],pause:Pause):Promise<Judged> {
-	const sheets=await surface(scene,pause), measure=measurer(scene.canvas), looks:Look[]=[];
+async function judge(gl:WebGL2RenderingContext,scene:Scene,score:PaintResult['score'],pause:Pause,sheets?:Sheets):Promise<Judged> {
+	sheets??=await surface(scene,pause);
+	const measure=measurer(scene.canvas), looks:Look[]=[];
 	await painted(gl,pause);
 	for(const sheet of sheets){
 		looks.push(measure(sheet));
@@ -229,14 +231,45 @@ export async function suits(canvas:HTMLCanvasElement,work:PaintResult,scene:Scen
 	return shown;
 }
 
+async function paperOf(svg:string,color:string):Promise<Paper> {
+	const paper=paperOnly(svg);
+	return {image:paper?await image(paper):null,color};
+}
+
+// When the marks as painted today are far from the saved picture, return them
+// with its strength and colours.
+async function matched(gl:WebGL2RenderingContext,original:HTMLImageElement,ready:Promise<Paper>|Paper,scene:Scene,
+	sheets:Sheets,places:()=>Promise<ReturnType<typeof assignRoles>>,pause:Pause):Promise<Sheets|null> {
+	const settled=async(canvas:HTMLCanvasElement)=>{
+		// Canvases are painted apart from the graphics, which wait only for what they use.
+		const texture=gl.createTexture();
+		gl.bindTexture(gl.TEXTURE_2D,texture);
+		gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+		await painted(gl,pause);
+		gl.deleteTexture(texture);
+	};
+	return whenFar(async()=>{
+		const paper=await ready;
+		await pause();
+		return measureApart(original,paper,sheets,scene.canvas,settled,pause);
+	},async()=>{
+		const ground=(await places()).map(part=>part.role==='place');
+		const {tiles,shifts}=await matchPaint(original,await ready,sheets,ground,scene.canvas,settled,pause);
+		for(const {tile} of sheets) tile.width=tile.height=0;
+		return sheets.map((sheet,i)=>{
+			const {beyondSvg}=sheet.paint as {beyondSvg?:string}, shift=shifts[i];
+			return {...sheet,tile:tiles[i],gain:shift?.gain,paint:{...sheet.paint,matched:true,
+				beyondSvg:beyondSvg && shift?carriedSvg(beyondSvg,shift):beyondSvg}};
+		});
+	},pause);
+}
+
 // The picture as a space: its places become one painting, and the rest stands
 // in front of it in groups.
-async function spaceOf({sheets,parts,layout}:Judged,scene:Scene,svg:string,pause:Pause) {
+async function spaceOf({sheets,parts,layout}:Judged,scene:Scene,paper:Paper,pause:Pause) {
 	const stands=standMarks(parts,groupMarks(parts,layout),Math.min(...scene.canvas));
 	await pause();
-	const paper=paperOnly(svg);
-	await pause();
-	const plate=await layPlate(paper?await image(paper):null,scene.background,sheets,parts,scene.canvas,image,pause);
+	const plate=await layPlate(paper.image,scene.background,sheets,parts,scene.canvas,image,pause);
 	const placed=[];
 	for(const [i,sheet] of sheets.entries()){
 		await pause();
@@ -278,16 +311,26 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 		// Its tiles are used up from here on, also when this fails.
 		const known=judged;
 		judged=undefined;
-		let sheets=known?.sheets, space:Space|undefined;
+		let sheets:Sheets, space:Space|undefined;
 		const broad:Broad={kind:null,pieces:[],short:Math.min(...scene.canvas)};
-		if(shown==='space') ({sheets,space}=await spaceOf(known ?? await judge(gl,scene,work.score,pause),scene,work.svg,pause));
-		else {
+		if(shown==='space'){
+			const paper=await paperOf(work.svg,scene.background);
+			const found=known ?? await judge(gl,scene,work.score,pause);
+			const saved=await matched(gl,original,paper,scene,found.sheets,async()=>found.parts,pause);
+			({sheets,space}=await spaceOf(saved?{...found,sheets:saved}:found,scene,paper,pause));
+		}else {
+			const all=known?.sheets ?? await surface(scene,pause);
+			const saved=await matched(gl,original,paperOf(work.svg,scene.background),scene,all,
+				async()=>(known ?? await judge(gl,scene,work.score,pause,all)).parts,pause);
 			// The composer has already heard the scene as drawn. Reshape a copy.
-			const {meshes,folded}=openRounds(scene.meshes,scene.canvas);
-			if(sheets && !folded.length){
-				const opened=new Map<Solid|null,Solid>(scene.meshes.map((mesh,i)=>[mesh,meshes[i]]));
-				for(const sheet of sheets) sheet.mesh=opened.get(sheet.mesh) ?? null;
-			}else sheets=await surface({...scene,meshes}, pause);
+			const {meshes,opened,folded}=openRounds(scene.meshes,scene.canvas);
+			// Tiles are finer when fewer marks share the room for them.
+			if(folded.length && !saved) sheets=await surface({...scene,meshes},pause);
+			else sheets=(saved ?? all).flatMap(sheet=>{
+				if(!sheet.mesh) return [sheet];
+				const mesh=opened.get(sheet.mesh);
+				return mesh?[{...sheet,mesh}]:[];
+			});
 			inherit(sheets,folded);
 			broad.kind=chooseMovement(sheets,work.score.instructions as Instruction[]);
 			broad.pieces=sheets.map(({source,mesh,w,h})=>({source,mesh,w,h}));

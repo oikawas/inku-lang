@@ -131,7 +131,7 @@ export function openRounds<T extends Mark>(meshes:T[],canvas:readonly number[]){
 	for(const mesh of meshes) if(!discs.has(mesh))
 		shown.set(mesh,hollow(mesh)?hollowRound(mesh,form,short) as T:mesh);
 	const folded=[...discs].map(([disc,onto]):Folded=>({voice:voice(disc),onto:shown.get(onto)!}));
-	return {meshes:[...shown.values()],folded};
+	return {meshes:[...shown.values()],opened:shown as ReadonlyMap<object,T>,folded};
 }
 
 /** Hand the voice of a missing disc to the round over it, but only when no

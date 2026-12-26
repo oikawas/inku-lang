@@ -58,13 +58,13 @@ impl From<RegionError> for ClipError {
 }
 
 #[derive(Clone)]
-struct Style {
-    fill: String,
-    stroke: String,
-    fill_opacity: String,
-    stroke_opacity: String,
-    evenodd: bool,
-    pen: Stroke,
+pub(crate) struct Style {
+    pub(crate) fill: String,
+    pub(crate) stroke: String,
+    pub(crate) fill_opacity: String,
+    pub(crate) stroke_opacity: String,
+    pub(crate) evenodd: bool,
+    pub(crate) pen: Stroke,
 }
 impl Default for Style {
     fn default() -> Self {
@@ -79,7 +79,7 @@ impl Default for Style {
     }
 }
 impl Style {
-    fn inherit(&self, element: &Element) -> Result<Self, ClipError> {
+    pub(crate) fn inherit(&self, element: &Element) -> Result<Self, ClipError> {
         let mut result = self.clone();
         for (key, value) in element.attributes() {
             match key.as_str() {
@@ -867,7 +867,7 @@ fn validate_attributes(element: &Element) -> Result<(), ClipError> {
     }
     Ok(())
 }
-fn shape_path(element: &Element, tolerance: f64) -> Result<BezPath, ClipError> {
+pub(crate) fn shape_path(element: &Element, tolerance: f64) -> Result<BezPath, ClipError> {
     let value = |key, default: Option<f64>| -> Result<f64, ClipError> {
         element
             .attribute(key)
@@ -1047,7 +1047,7 @@ fn path_controls_inside(region: &PreparedRegion, path: &BezPath) -> Result<bool,
     }
     Ok(true)
 }
-fn flatten(
+pub(crate) fn flatten(
     path: &BezPath,
     tolerance: f64,
     remaining: &mut ClipLimits,
@@ -1248,7 +1248,7 @@ fn convex_region(contour: &[Point]) -> bool {
 /// left of each edge. Only adds, subtracts, multiplies and divides: the same
 /// bits on every host. An outline left with fewer than three distinct points,
 /// or with all of them on one line, paints nothing and is dropped.
-fn clip_convex(
+pub(crate) fn clip_convex(
     region: &[Point],
     contours: &[Vec<Point>],
     limits: &mut ClipLimits,

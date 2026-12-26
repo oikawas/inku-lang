@@ -1226,6 +1226,8 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 - Exhibit again keeps the shapes of each phrase together in a work whose instructions contain a line that earlier versions did not draw. Since v2.15.682, the shapes of such a work could move one by one.
 
+- Dotted and dashed lines drawn with the pen, pencil, brushes, watercolor, oil paint and the other hand tools are now broken lines of the tool itself. Until now a thin dotted line was laid beside a solid hand-drawn one, so they looked solid. The dots and gaps follow the thickness of the line. Lines of the technical pen and the digital tool do not change. Saved pictures stay as they are, and drawing them again uses the new way.
+
 ## v2.15.682 (2026-12-26 / Build 1774)
 
 - Works painted **In words** and **With a plan** come out better. This applies to new works; saved ones do not change.

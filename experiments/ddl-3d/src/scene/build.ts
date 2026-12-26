@@ -91,10 +91,11 @@ function tube(points: Vector3[], radius: number, closed = false, sides = 6): Buf
 }
 
 /** A painted path gets a ring at least every 0.02 of its length (at most 64
- * per piece), so its tube can bend with the brush. */
-function ringed(points: XY[]): XY[] {
+ * per piece), so its tube can bend with the brush. A `dash` has rings inside
+ * it as well, since its two ends stand on the edge of the paint. */
+function ringed(points: XY[], dash = false): XY[] {
   const length = points.slice(1).reduce((sum, p, i) => sum + distance(p, points[i]), 0);
-  const spacing = Math.max(0.02, length / 64), out: XY[] = [points[0]];
+  const spacing = Math.max(dash ? Math.min(0.02, length / 2.5) : 0.02, length / 64), out: XY[] = [points[0]];
   for (let i = 1; i < points.length; i++) {
     const from = points[i - 1], to = points[i], steps = Math.floor(distance(from, to) / spacing);
     for (let k = 1; k <= steps; k++) {
@@ -186,6 +187,27 @@ export const BOARD = 0.02;
 function extent(points: XY[]): XY {
   return [Math.max(...points.map(p => p[0])) - Math.min(...points.map(p => p[0])),
     Math.max(...points.map(p => p[1])) - Math.min(...points.map(p => p[1]))];
+}
+
+/** The pieces of a path that lie under its painted dashes. */
+export function spannedPaths(points: XY[], spans: [number, number][]): XY[][] {
+  if (spans.length > 8192 || spans.some(([from, to], i) => !(from >= 0 && to <= 1 && to > from) || (i > 0 && from < spans[i - 1][1]))) throw new Error('invalid_dash');
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
+  const total = lengths[lengths.length - 1];
+  if (!(total > EPS)) return [points];
+  let index = 1;
+  const at = (length: number): XY => {
+    while (index < points.length - 1 && lengths[index] < length) index++;
+    const t = Math.min(1, Math.max(0, (length - lengths[index - 1]) / Math.max(EPS, lengths[index] - lengths[index - 1])));
+    const [from, to] = [points[index - 1], points[index]];
+    return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+  };
+  return spans.map(([from, to]) => {
+    const start = at(from * total), first = index, end = at(to * total);
+    const between = points.slice(first, index).filter((_, i) => lengths[first + i] > from * total + EPS && lengths[first + i] < to * total - EPS);
+    return [start, ...between, end];
+  }).filter(path => distance(path[0], path[path.length - 1]) > EPS || path.length > 2);
 }
 
 function pyramid(points: XY[]): BufferGeometry {
@@ -307,6 +329,8 @@ function localGeometry(mark: GeometryMark, roundCount: number, canvas: XY): Buff
   }
   const points = clean(shape.points, shape.kind === 'contour');
   if (shape.kind === 'path') {
+    // A hand-drawn stroke is cut where its paint is.
+    if (mark.dashSpans?.length) return combine(spannedPaths(points, mark.dashSpans).map(path => tube(ringed(path, true).map(p => new Vector3(...p, 0)), width / 2)));
     return combine(dashedPaths(points, mark.dash).map(path => tube((mark.appearance ? ringed(path) : path).map(p => new Vector3(...p, 0)), width / 2)));
   }
   // A smooth cloud's solid has no edge sharp enough to outline; trace the contour itself.

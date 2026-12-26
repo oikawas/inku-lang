@@ -47,3 +47,34 @@ test('a line without paint, or a solid, has no ring axes', () => {
   assert.equal(packet.meshes[0].axis, undefined);
   assert.equal(packet.meshes[1].axis, undefined);
 });
+
+// Failure (render engine 114): the paint of a dotted hand-drawn line carries
+// its own gaps, and a tube cut at other places showed neither.
+test('a hand-drawn broken line is cut where its paint is, and follows it', () => {
+  const spans: [number, number][] = Array.from({ length: 20 }, (_, i) => [i / 19.5, (i + 0.5) / 19.5]);
+  const input: PreparedScene = { ok: true, inputDigest: '', schemaDigest: '', mappingVersion: '', engineVersion: 1,
+    scene: { canvas: [1, 1], background: '#ffffff', ground: false, diagnostics: [], recoveries: [], marks: [{
+      sourceIndex: 0, performedIndex: 0, instanceIndex: 0, primitive: 'line',
+      shape: { kind: 'path', points: [[0.1, 0.5], [0.4, 0.5], [0.9, 0.5]] }, transform: [1, 0, 0, 1, 0, 0],
+      color: '#333333', width: 0.002, filled: false, opacity: 1, dash: [], dashSpans: spans, weight: 'pen', clips: [],
+      appearance: { svg: '<svg/>', bounds: [0, 0.4, 1, 0.2], center: [0.5, 0.5] },
+    }] } };
+  const mesh = buildScene(input).meshes[0];
+  const xs = Array.from({ length: mesh.positions.length / 3 }, (_, i) => mesh.positions[i * 3] + 0.5);
+  for (const x of xs) {
+    const share = (x - 0.1) / 0.8;
+    assert.ok(spans.some(([from, to]) => share >= from - 1e-6 && share <= to + 1e-6), `a vertex in a gap at ${share}`);
+  }
+  // The dashes are painted 0.008 below the line; nothing is painted between them.
+  const width = 1000, height = 200, data = new Uint8ClampedArray(width * height * 4);
+  for (let py = 0; py < height; py++) if (Math.abs(0.4 + (py + 0.5) / height * 0.2 - 0.508) <= 0.003) {
+    for (let px = 0; px < width; px++) {
+      const share = ((px + 0.5) / width - 0.1) / 0.8;
+      if (spans.some(([from, to]) => share > from + 0.003 && share < to - 0.003)) data[(py * width + px) * 4 + 3] = 255;
+    }
+  }
+  const geometry = unpackMesh(mesh), positions = geometry.getAttribute('position');
+  followStroke(positions, mesh.axis!, data, width, height, [0, 0.4, 1, 0.2], [1, 1]);
+  for (let i = 0; i < positions.count; i++) assert.ok(Math.abs(positions.getY(i) + 0.008) < 0.0045, `y ${positions.getY(i)}`);
+  geometry.dispose();
+});

@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use inku_score::math::DetFloat;
 
+use crate::broken_line::{self, Dashes};
 use crate::determinism::{needs_contour_variation, needs_path_variation};
 use crate::flat_brush::{FlatBandRequest, FlatHold, flat_band, flat_band_element, sweeps_flat};
 use crate::geometry::{
@@ -680,8 +681,14 @@ pub(crate) fn hand_line(
     };
     // Only the computer rounds onto a lattice; its cells follow the path drawn.
     let step = grid_step(instruction.weight, context.canvas);
+    // The path a hand was asked to follow and the one it drew, for a broken line.
+    let broken = broken_line::cuts(instruction);
+    let (mut intended, mut performed) = (Vec::new(), Vec::new());
     let (outline, event_count, band, cells) = if let Some(centerline) = centerline {
         let mut centerline = resample_line(&centerline, sample_count);
+        if broken {
+            intended.clone_from(&centerline);
+        }
         let varied = synthesize_stroke_by(
             StrokeRequest {
                 start,
@@ -698,6 +705,12 @@ pub(crate) fn hand_line(
         );
         if !has_connected_centerline && instruction.weight != Weight::Computer {
             add_line_hand(&mut centerline, &varied.samples, start, end);
+        }
+        if broken {
+            performed.clone_from(&varied.samples);
+            for (sample, point) in performed.iter_mut().zip(&centerline) {
+                sample.point = *point;
+            }
         }
         let event_count = stroke_event_count(instruction.weight, seed, sample_count);
         let band = if flat {
@@ -765,6 +778,19 @@ pub(crate) fn hand_line(
         } else {
             Vec::new()
         };
+        if broken {
+            intended = stroke
+                .samples
+                .iter()
+                .map(|sample| {
+                    Point::new(
+                        start.x + (end.x - start.x) * sample.t,
+                        start.y + (end.y - start.y) * sample.t,
+                    )
+                })
+                .collect();
+            performed = stroke.samples;
+        }
         (stroke.outline, stroke.event_count, band, cells)
     };
     let mut group = Element::new("g").attr(
@@ -831,7 +857,19 @@ pub(crate) fn hand_line(
             }
         }
     }
-    if instruction.style != LineStyle::Solid {
+    if broken {
+        if let Some(dashes) = Dashes::along(
+            instruction,
+            &performed,
+            &intended,
+            style.width,
+            context.canvas.unit(),
+            false,
+        ) {
+            group = dashes.cut(group);
+        }
+    } else if instruction.style != LineStyle::Solid {
+        // The computer's cells are laid over a thin broken line.
         let mut line_style = style.clone();
         line_style.width = (context.canvas.unit() / 1000.0 * 0.45).max(style.width * 0.42);
         group.push(apply_style(
@@ -852,6 +890,8 @@ pub(crate) fn hand_line(
     }
 }
 
+/// The stroke of a hand tool along `centerline`: an open one or the edge of a
+/// closed shape. A broken style keeps it between its dashes only.
 pub(crate) fn hand_contour(
     instruction: &Instruction,
     centerline: &[Point],
@@ -880,6 +920,31 @@ pub(crate) fn hand_contour(
         },
         hand,
     );
+    let drawn = hand_contour_of(instruction, style, context, closed, &stroke);
+    if !broken_line::cuts(instruction) {
+        return drawn;
+    }
+    match Dashes::along(
+        instruction,
+        &stroke.samples,
+        centerline,
+        style.width,
+        context.canvas.unit(),
+        closed,
+    ) {
+        Some(dashes) => dashes.cut(drawn),
+        None => drawn,
+    }
+}
+
+/// The paint of one performed contour stroke.
+fn hand_contour_of(
+    instruction: &Instruction,
+    style: &MarkStyle,
+    context: MarkContext<'_>,
+    closed: bool,
+    stroke: &ContourStrokeResult,
+) -> Element {
     if !closed && sweeps_flat(instruction) {
         let points = stroke
             .samples
@@ -940,7 +1005,7 @@ pub(crate) fn hand_contour(
     }
     if instruction.weight == Weight::OilPaint {
         let mut result = oil_paint_stroke(
-            contour_stroke_path(&stroke),
+            contour_stroke_path(stroke),
             &stroke.left,
             &stroke.right,
             if closed && style.fill && crate::accepted_fills::solid_fill(instruction) {
@@ -994,7 +1059,7 @@ pub(crate) fn hand_contour(
                 } else {
                     group.push(
                         Element::new("path")
-                            .attr("d", contour_stroke_path(&stroke))
+                            .attr("d", contour_stroke_path(stroke))
                             .attr("fill", &style.color)
                             .attr("fill-opacity", format_number(style.stroke_opacity))
                             .attr("fill-rule", if closed { "evenodd" } else { "nonzero" })

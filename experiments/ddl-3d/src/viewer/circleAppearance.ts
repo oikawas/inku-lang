@@ -235,8 +235,8 @@ export function followStroke(positions: { count: number; getX(i: number): number
     if (!ring) { ring = { cx, cy, nx: -axis[i * 4 + 3], ny: axis[i * 4 + 2], radius: 0, shift: 0, half: 0 }; rings.set(key, ring); }
     ring.radius = Math.max(ring.radius, Math.abs((positions.getX(i) - cx) * ring.nx + (positions.getY(i) - cy) * ring.ny));
   }
-  const list = [...rings.values()];
-  for (const ring of list) {
+  const list = [...rings.values()], bare: number[] = [];
+  for (const [index, ring] of list.entries()) {
     const reach = Math.max(4 * ring.radius, 16 * texel, 0.015);
     let sum = 0, moment = 0, low = Infinity, high = -Infinity, peak = 0;
     const samples: [number, number][] = [];
@@ -244,9 +244,25 @@ export function followStroke(positions: { count: number; getX(i: number): number
       const a = alphaAt(ring.cx + ring.nx * s, ring.cy + ring.ny * s);
       samples.push([s, a]); sum += a; moment += a * s; peak = Math.max(peak, a);
     }
-    if (sum < 1e-6) { ring.half = ring.radius; continue; }
+    if (sum < 1e-6) { ring.half = ring.radius; bare.push(index); continue; }
     for (const [s, a] of samples) if (a >= peak / 4) { low = Math.min(low, s); high = Math.max(high, s); }
     ring.shift = moment / sum; ring.half = Math.max(ring.radius, (high - low) / 2 + texel / 2);
+  }
+  // A ring with no paint across it (the end of a dash, a gap the paper's tooth
+  // left) follows the painted rings on its two sides.
+  const isBare = new Set(bare);
+  for (let first = 0, before = -1; first < list.length && bare.length < list.length; first++) {
+    if (!isBare.has(first)) { before = first; continue; }
+    let next = first;
+    while (next < list.length && isBare.has(next)) next++;
+    const from = list[before < 0 ? next : before], to = list[next < list.length ? next : before];
+    const span = Math.hypot(to.cx - from.cx, to.cy - from.cy);
+    for (; first < next; first++) {
+      const ring = list[first], t = span > 0 ? Math.min(1, Math.hypot(ring.cx - from.cx, ring.cy - from.cy) / span) : 0;
+      ring.shift = from.shift + (to.shift - from.shift) * t;
+      ring.half = from.half + (to.half - from.half) * t;
+    }
+    before = next;
   }
   // A light smoothing along the line keeps the tube from kinking at every ring.
   const shift = list.map((_, i) => (list[Math.max(0, i - 1)].shift + 2 * list[i].shift + list[Math.min(list.length - 1, i + 1)].shift) / 4);

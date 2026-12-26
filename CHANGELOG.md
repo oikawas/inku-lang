@@ -8,6 +8,14 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- A work's music is now written around one melody. In the Standard exhibition, Listen, WAV export and the apps, the same work gives a different song from before (Onpu engine 14).
+  - The path through the shapes gives a tune of two bars, which grows through an introduction, theme, middle part, return of the theme and close. Chords, bass, accompaniment and drums are placed to serve that melody. Before, a part for each shape was layered.
+  - There are eight ensembles, with new sounds such as choirs that carry the melody, an electric piano, synth basses, a great drum and a gong.
+  - Waves and wind come where the melody rests.
+  - In the new songs, the viewing styles Beat and Festival change the speed, the reverb and the levels of melody, accompaniment and strokes.
+  - Each work still has its own scale, which is not replaced by a Western one. A work that yields no song is played by the earlier method.
+  - The songs of Chamber and Compose from the painting do not change. Saved works are not rewritten. The parts under the DDL's title lines are now kept even when the DDL has a line that only the present DDL reads.
+
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.

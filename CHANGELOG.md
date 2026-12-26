@@ -8,18 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- **Exhibit** on the Web now has **Show as**. Landscapes and similar works keep the space of their picture. Films saved from it look the same. Saved works and the regular **Listen** do not change.
-  - Choose **Automatic**, **Solids** or **Picture space** at the top of **Viewing settings**. It starts with **Automatic**, which selects **Picture space** for works that would break as solids.
-  - In **Picture space**, sky, sea and land spread out at the back, mountains become low relief, and rings and faint paint stay as painted. Moons and small things remain solid.
-  - You can change it while the music plays. The music and the scene go on while the next one is prepared. This browser remembers the choice for each work.
-  - When you choose a **Backdrop** in **Picture space**, only the bands of sky, sea and land in the picture stand in front of it.
-
-- In **Exhibit** on the Web and in the 3D view on the Mac and iPad, the paint on the solids now matches the 2D picture. Saved works and the 2D picture do not change.
-  - Gouache and brush fills show their bands, and media such as watercolor mix with the work's other colors.
-  - The paint of a free line takes the same course around earlier shapes as in 2D.
-  - The paint of technical pen shapes no longer carries a hand tremor.
-  - In Exhibit, works with arcs or rings that reach far outside the paper are no longer blurred. Films saved from it do the same.
-
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.
@@ -1235,6 +1223,20 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.676 (2026-12-26 / Build 1768)
+
+- **Exhibit** on the Web now has **Show as**. Landscapes and similar works keep the space of their picture. Films saved from it look the same. Saved works and the regular **Listen** do not change.
+  - Choose **Automatic**, **Solids** or **Picture space** at the top of **Viewing settings**. It starts with **Automatic**, which selects **Picture space** for works that would break as solids.
+  - In **Picture space**, sky, sea and land spread out at the back, mountains become low relief, and rings and faint paint stay as painted. Moons and small things remain solid.
+  - You can change it while the music plays. The music and the scene go on while the next one is prepared. This browser remembers the choice for each work.
+  - When you choose a **Backdrop** in **Picture space**, only the bands of sky, sea and land in the picture stand in front of it.
+
+- In **Exhibit** on the Web and in the 3D view on the Mac and iPad, the paint on the solids now matches the 2D picture. Saved works and the 2D picture do not change.
+  - Gouache and brush fills show their bands, and media such as watercolor mix with the work's other colors.
+  - The paint of a free line takes the same course around earlier shapes as in 2D.
+  - The paint of technical pen shapes no longer carries a hand tremor.
+  - In Exhibit, works with arcs or rings that reach far outside the paper are no longer blurred. Films saved from it do the same.
 
 ## v2.15.675 (2026-12-26 / Build 1767)
 

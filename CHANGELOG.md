@@ -1226,6 +1226,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.678 (2026-12-26 / Build 1770)
+
+- **Server.** With inku running in containers, `inku-cli paint` and its batch no longer fail with HTTP 500 when a drawing takes longer than five minutes. Calls such as `/api/paint` made through the web port were cut off when no answer had come for 300 seconds. The web server's proxy now sets no limit on how long it waits for an answer. Painting in the web app was not affected.
+
 ## v2.15.677 (2026-12-26 / Build 1769)
 
 - In **Exhibit** on the Web, some works saved with an older version had shapes much paler than their picture. These shapes now come close to its strength and colors, in every **Show as** choice and in films saved from it. Only shapes that looked clearly different change.

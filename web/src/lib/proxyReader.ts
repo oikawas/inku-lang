@@ -1,6 +1,6 @@
 // The signal that ends a proxied API request once its reader has gone.
 //
-// `hooks.server.ts` forwards /api/* to the API with `fetch`. A reader that
+// `hooks.server.ts` forwards /api/* to the API with `proxyRequest`. A reader that
 // stops (the model comparison's stop, a closed page) must reach the API, or
 // the run it asked for goes on through every model retry: the API cancels a
 // run whose request has gone, but only a closed upstream connection tells it

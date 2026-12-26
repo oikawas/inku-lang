@@ -19,10 +19,10 @@ from .persistence.schema import HistoryRow
 
 _logger = logging.getLogger(__name__)
 _POLL_SECONDS = 0.25
-# While nothing settles, the stream still writes a line this often. The web
-# server's proxy (Node's fetch) drops a body silent for 300 s, as long as one
-# Stage 1 attempt may take; and a reader that has left is noticed only when a
-# line is written, so this also bounds how long its run goes on.
+# While nothing settles, the stream still writes a line this often. A
+# proxy in front may drop a body that stays silent, and one Stage 1 attempt may
+# take 300 s; and a reader that has left is noticed only when a line is
+# written, so this also bounds how long its run goes on.
 _WAIT_EVENT_SECONDS = 10.0
 # How often a plain request's wait asks whether its caller is still there.
 _READER_CHECK_SECONDS = 1.0

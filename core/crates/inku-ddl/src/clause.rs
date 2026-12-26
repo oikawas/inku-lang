@@ -3,10 +3,11 @@
 use std::fmt;
 
 use crate::{
-    CanonicalRelationIdentity, CanvasRatioDeclaration, CoreModifierTerm, CoreRoleTerm,
-    DdlTitleLine, ExactDecimal, GeometryKeyword, NeutralDiagnostic, NeutralToken, NeutralTokenKind,
-    NormalizedDdlDocument, RemainingRoleTerm, SourceSpan, UnattachedExactNumber,
-    compose_core_roles, compose_remaining_roles, parse_neutral_lexemes,
+    CanonicalRelationIdentity, CanvasRatioDeclaration, CoreModifierTerm, CoreRoleKind,
+    CoreRoleTerm, DdlTitleLine, ExactDecimal, GeometryKeyword, NeutralDiagnostic, NeutralToken,
+    NeutralTokenKind, NormalizedDdlDocument, RemainingRoleKind, RemainingRoleTerm,
+    ResolvedInstructionLanguage, SourceSpan, UnattachedExactNumber, compose_core_roles,
+    compose_remaining_roles, parse_neutral_lexemes,
 };
 
 /// Stable identity for the clause-stream foundation.
@@ -339,6 +340,12 @@ pub fn parse_clause_stream(
         clause.atoms.push(atom);
     }
     clauses.retain(|clause| !clause.atoms.is_empty());
+    if document.language() == ResolvedInstructionLanguage::Ja {
+        delivery_conservation_count += clauses
+            .iter_mut()
+            .map(|clause| read_line_style_nouns(source, clause))
+            .sum::<usize>();
+    }
 
     Ok(ClauseStream {
         clauses,
@@ -347,6 +354,61 @@ pub fn parse_clause_stream(
         canvas_ratio_declaration,
         title_lines,
     })
+}
+
+/// Reads 点線, 破線 and 実線 written as the thing drawn (「点線を引く」) as the
+/// line style and its line (「点線の線を引く」), in a sentence that names no shape
+/// (DDL 42). The lexeme stays one word; its 線 becomes the shape's atom here.
+/// Returns the number of the lines read.
+fn read_line_style_nouns(source: &str, clause: &mut ClauseSegment) -> usize {
+    const LINE: &str = "線";
+    let names_shape = clause.atoms.iter().any(
+        |atom| matches!(atom, ClauseAtom::CoreRole(term) if term.role == CoreRoleKind::Primitive),
+    );
+    if names_shape {
+        return 0;
+    }
+    let atoms = std::mem::take(&mut clause.atoms);
+    let count = atoms.len();
+    for mut atom in atoms {
+        let line = match &mut atom {
+            ClauseAtom::RemainingRole(term)
+                if term.role == RemainingRoleKind::Continuity
+                    && source[term.span.start_byte..term.span.end_byte].ends_with(LINE)
+                    && is_noun_before(&source[term.span.end_byte..clause.span.end_byte]) =>
+            {
+                let end_byte = term.span.end_byte;
+                term.span.end_byte -= LINE.len();
+                Some(CoreRoleTerm {
+                    shape_constraint: None,
+                    role: CoreRoleKind::Primitive,
+                    asset_id: term.asset_id.clone(),
+                    category_key: "katachi".to_owned(),
+                    canonical_surface_ja: LINE.to_owned(),
+                    span: SourceSpan {
+                        start_byte: term.span.end_byte,
+                        end_byte,
+                    },
+                })
+            }
+            _ => None,
+        };
+        clause.atoms.push(atom);
+        clause.atoms.extend(line.map(ClauseAtom::CoreRole));
+    }
+    clause.atoms.len() - count
+}
+
+/// Whether the Japanese word before `rest`, the rest of its sentence, stands as
+/// a noun: at the sentence's end, or before a particle or a count.
+fn is_noun_before(rest: &str) -> bool {
+    let rest = rest.trim_start();
+    rest.is_empty()
+        || rest.starts_with(['を', 'が', 'は', 'も', 'と'])
+        || rest.starts_with(|character: char| {
+            matches!(character, '0'..='9' | '０'..='９')
+                || "一二三四五六七八九十".contains(character)
+        })
 }
 
 /// Finds the first clause fragment that is a whole canvas ratio declaration,

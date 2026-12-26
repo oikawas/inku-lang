@@ -261,3 +261,55 @@ def test_independent_workers_cannot_both_take_the_last_daily_request(tmp_path):
     assert sum(value is not None for value in results) == 1
     for engine in engines:
         engine.dispose()
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_a_request_over_the_budget_waits_and_is_sent_by_itself(tmp_path, monkeypatch, refused):
+    """I-797: it used to be refused unsent, four times, and the drawing lost its review."""
+    monkeypatch.setattr("inku_server.pipeline_provider.provider_for_model", lambda *args, **kwargs: ("gemini", "m"))
+    monkeypatch.setattr("inku_server.pipeline_provider.connection_for", lambda *args: {
+        "id": "gemini", "kind": "gemini", "base_url": "https://provider.invalid",
+        "api_key": "fixture-only", "requires_api_key": True,
+        "rate_limits": {"rpm": 30, "tpm": 16_000, "rpd": 100},
+    })
+    engine = create_engine(f"sqlite:///{tmp_path / 'alone.db'}")
+    AppSettingRow.__table__.create(engine)
+    now, waits, sends, counts = [1000.0], [], [], [5000]
+
+    async def wait(seconds):
+        waits.append(seconds)
+        now[0] += seconds
+
+    async def request(value):
+        if value.url.path.endswith(":countTokens"):
+            return httpx.Response(200, json={"totalTokens": counts[0]})
+        sends.append(now[0])
+        if refused and counts[0] > 14_400:
+            return httpx.Response(429, json={"error": {"status": "RESOURCE_EXHAUSTED"}})
+        return httpx.Response(200, json={
+            "usageMetadata": {"promptTokenCount": counts[0]},
+            "candidates": [{"content": {"parts": [{"functionCall": {
+                "name": "submit_pipeline_response", "args": {"normalized_ddl": "x"}}}]}}],
+        })
+
+    def send():
+        provider = SingleAttemptProvider(ProviderOptions({}, "gemini:m", "gemini:m", 2048, 8192),
+                                         transport=httpx.MockTransport(request),
+                                         rate_budget=ProviderRateBudget(engine, clock=lambda: now[0], sleep=wait))
+        return provider({"tag": "generate_normalized_ddl",
+                         "identity": {"action_id": "a", "attempt": 1, "request_digest": "b"}, "timeout_ms": "120000",
+                         "payload": {"prompt": {"system": "s", "message": "m", "action_name": "generate_normalized_ddl",
+                                                "response_schema": {"type": "object", "properties": {}}}}})
+
+    assert send()["tag"] == "normalized_ddl_generated"
+    now[0] += 10
+    counts[0] = 15_000
+    result = send()
+    assert waits == [52.0] and sends == [1000.0, 1062.0]
+    if refused:
+        assert (result["tag"], result["failure"], result["http_status"]) == ("provider_failed", "input_over_budget", 429)
+    else:
+        assert result["tag"] == "normalized_ddl_generated"
+    with engine.connect() as connection:
+        assert "turn" not in json.loads(connection.execute(select(AppSettingRow.value)).scalar_one())
+    engine.dispose()

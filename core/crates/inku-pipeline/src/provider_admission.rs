@@ -6,6 +6,8 @@ use std::sync::OnceLock;
 use std::time::UNIX_EPOCH;
 
 const WINDOW: f64 = 62.0;
+/// How long after its expected turn a request over the budget keeps that turn.
+const TURN_GRACE: f64 = 5.0;
 const TZIF: &[u8] = include_bytes!("../data/los_angeles.tzif");
 
 fn day(now: f64, kind: &str) -> Result<String, &'static str> {
@@ -189,8 +191,10 @@ fn process(r: &Value) -> Result<Value, &'static str> {
     if action == "preflight" {
         let tpm = limit(&r["limits"]["tpm"])?;
         let input = uint(&r["input_tokens"])?;
+        // A request over the budget is sent by itself (I-797, 2026-12-26), and
+        // the host names a refusal of it apart from one that may pass.
         return Ok(if tpm != 0 && input > tpm {
-            json!({"decision":"reject", "reason":"request exceeds the configured input-token budget"})
+            json!({"decision":"continue", "alone":true})
         } else {
             json!({"decision":"continue"})
         });
@@ -238,11 +242,11 @@ fn process(r: &Value) -> Result<Value, &'static str> {
     let tpm = limit(&r["limits"]["tpm"])?;
     let rpd = uint(&r["limits"]["rpd"])?;
     let input = uint(&r["input_tokens"])?;
-    if tpm != 0 && input > tpm {
-        return Ok(
-            json!({"decision":"reject", "reason":"request exceeds the configured input-token budget"}),
-        );
-    }
+    // The budget paces the sends; it is not the provider's own limit. No wait
+    // makes room for a request over it, so it goes once nothing else counts in
+    // the window, and the provider decides (I-797, 2026-12-26).
+    let alone = tpm != 0 && input > tpm;
+    let id = r["id"].as_str().ok_or("invalid_request")?;
     let current_day = day(now, r["kind"].as_str().unwrap_or(""))?;
     let mut events = Vec::new();
     for event in state["events"].as_array().ok_or("corrupt_state")? {
@@ -267,14 +271,35 @@ fn process(r: &Value) -> Result<Value, &'static str> {
         );
     }
     let mut delay = (num(&state["not_before"])? - now).max(0.0);
+    // The turn a request over the budget is waiting for: without it, smaller
+    // requests would keep filling the window before it empties.
+    let turn = match state.get("turn").filter(|turn| !turn.is_null()) {
+        Some(turn) => {
+            let until = num(&turn["until"])?;
+            let holder = turn["id"].as_str().ok_or("corrupt_state")?;
+            (until > now).then(|| (holder == id, until))
+        }
+        None => None,
+    };
+    let others_turn = turn.filter(|(own, _)| !own).map(|(_, until)| until);
+    if others_turn.is_none()
+        && let Some(state) = state.as_object_mut()
+    {
+        state.remove("turn");
+    }
+    if let Some(until) = others_turn {
+        delay = delay.max(until - now);
+    }
     let events = state["events"].as_array().ok_or("corrupt_state")?;
     let mut total = input;
     for event in events {
-        total = total
-            .checked_add(uint(&event["tokens"])?)
-            .ok_or("corrupt_state")?;
+        let tokens = uint(&event["tokens"])?;
+        total = total.checked_add(tokens).ok_or("corrupt_state")?;
+        if alone && tokens > 0 {
+            delay = delay.max(num(&event["at"])? + WINDOW - now);
+        }
     }
-    if (rpm != 0 && events.len() as u64 >= rpm) || (tpm != 0 && total > tpm) {
+    if (rpm != 0 && events.len() as u64 >= rpm) || (tpm != 0 && !alone && total > tpm) {
         let oldest = events
             .iter()
             .map(|event| num(&event["at"]))
@@ -285,10 +310,12 @@ fn process(r: &Value) -> Result<Value, &'static str> {
         delay = delay.max(oldest + WINDOW - now);
     }
     if delay > 0.0 {
+        if alone && others_turn.is_none() {
+            state["turn"] = json!({"id":id, "until":now + delay + TURN_GRACE});
+        }
         return Ok(json!({"decision":"wait", "seconds":delay, "state":state}));
     }
     let daily = daily.checked_add(1).ok_or("corrupt_state")?;
-    let id = r["id"].as_str().ok_or("invalid_request")?;
     state["events"]
         .as_array_mut()
         .ok_or("corrupt_state")?
@@ -478,6 +505,64 @@ mod tests {
             assert_eq!(actual, case["expected"], "{}", case["name"]);
         }
     }
+    fn ask(state: &Value, now: f64, id: &str, input: u64) -> Value {
+        let request = json!({"action":"admit", "kind":"gemini", "now":now, "id":id, "input_tokens":input,
+            "limits":{"rpm":30,"tpm":16000,"rpd":100}, "state":state});
+        serde_json::from_slice(&provider_admission_json(
+            &serde_json::to_vec(&request).unwrap(),
+        ))
+        .unwrap()
+    }
+
+    /// I-797: a request over the budget waits for an empty window, keeps its
+    /// turn from smaller requests, and is sent by itself.
+    #[test]
+    fn a_request_over_the_budget_is_sent_by_itself_in_its_turn() {
+        let empty = json!({"events":[],"day":"","daily":0,"not_before":0});
+        let start = 1_790_917_200.0;
+        let first = ask(&empty, start, "a", 5000);
+        let second = ask(&first["state"], start + 10.0, "b", 5000);
+        assert_eq!(second["decision"], "admit");
+
+        // The last send, not the oldest, has to leave the window.
+        let waits = ask(&second["state"], start + 20.0, "long", 15000);
+        assert_eq!(
+            (&waits["decision"], &waits["seconds"]),
+            (&json!("wait"), &json!(52.0))
+        );
+        // A small request that would fit waits for the long one's turn.
+        let small = ask(&waits["state"], start + 63.0, "c", 100);
+        assert_eq!(
+            (&small["decision"], &small["seconds"]),
+            (&json!("wait"), &json!(14.0))
+        );
+        let sent = ask(&small["state"], start + 72.0, "long", 15000);
+        assert_eq!(sent["decision"], "admit");
+        assert!(sent["state"].get("turn").is_none());
+        // It fills the window by itself.
+        let after = ask(&sent["state"], start + 77.0, "c", 100);
+        assert_eq!(
+            (&after["decision"], &after["seconds"]),
+            (&json!("wait"), &json!(57.0))
+        );
+
+        // A turn nobody took passes on.
+        let left = ask(&waits["state"], start + 78.0, "c", 100);
+        assert_eq!(left["decision"], "admit");
+        assert!(left["state"].get("turn").is_none());
+    }
+
+    #[test]
+    fn preflight_marks_a_request_over_the_budget() {
+        for (input, answer) in [
+            (14400, json!({"decision":"continue"})),
+            (14401, json!({"decision":"continue","alone":true})),
+        ] {
+            let request = json!({"action":"preflight","limits":{"tpm":16000},"input_tokens":input});
+            assert_eq!(process(&request).unwrap(), answer);
+        }
+    }
+
     #[test]
     fn effective_limits_need_no_clock_and_do_not_overflow() {
         let request = json!({"action":"limits","limits":{"rpm":1,"tpm":u64::MAX}});

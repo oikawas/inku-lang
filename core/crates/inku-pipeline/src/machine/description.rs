@@ -157,6 +157,7 @@ impl PipelineSnapshot {
             before_review: None,
             drawing: None,
             dropped: Vec::new(),
+            stops: Vec::new(),
             composition: match composition {
                 CompositionRequest::Off => None,
                 CompositionRequest::On {
@@ -1572,6 +1573,52 @@ mod tests {
         let output = failed(&state);
         assert!(event(&output, "description_review_fallback").is_some());
         assert_eq!(committed_source(&output.snapshot), declared(GOOD));
+        assert_eq!(
+            json!(output.snapshot.description_ddl.as_ref().unwrap().stops),
+            json!([{"stage":"review_description_ddl","reason":"transport_timeout"}])
+        );
+    }
+
+    /// I-797: a request over the input budget the provider refused is not
+    /// sent again, and the work keeps why its review is missing.
+    #[test]
+    fn a_review_over_the_input_budget_is_not_sent_again() {
+        let refused = |state: &PipelineSnapshot| {
+            let identity = state.action.as_ref().unwrap().identity.clone();
+            reply(
+                state,
+                EffectResult::ProviderFailed {
+                    identity,
+                    failure: ProviderFailure::InputOverBudget,
+                    elapsed_ms: DecimalU64::new(1),
+                    http_status: Some(429),
+                    http_message: None,
+                    read: None,
+                },
+            )
+        };
+        let state = start(true, SketchRequest::Off).snapshot;
+        let state = write(&state, GOOD).snapshot;
+        let state = reply(&state, drawn(&state)).snapshot;
+        let output = refused(&state);
+        assert!(event(&output, "retry_scheduled").is_none());
+        assert_eq!(committed_source(&output.snapshot), declared(GOOD));
+        assert_eq!(
+            json!(output.snapshot.description_ddl.as_ref().unwrap().stops),
+            json!([{"stage":"review_description_ddl","reason":"input_over_budget"}])
+        );
+        // The same for the request that gives the compiler's findings back.
+        let state = write(
+            &start(false, SketchRequest::Off).snapshot,
+            &format!("{GOOD}\n{UNREAD}"),
+        )
+        .snapshot;
+        assert_eq!(tag(&state), "write_description_ddl");
+        let output = refused(&state);
+        assert_eq!(
+            json!(output.snapshot.description_ddl.as_ref().unwrap().stops),
+            json!([{"stage":"write_description_ddl","asked_again":true,"reason":"input_over_budget"}])
+        );
     }
 
     #[test]

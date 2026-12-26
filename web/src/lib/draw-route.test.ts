@@ -21,6 +21,7 @@ import {
 	drawRouteOf,
 	drawSwitchLabel,
 	readingStateNote,
+	reviewStateNote,
 	sketchModeForRoute,
 } from './draw-route.ts';
 import { paintStageLabel, runningStageLabel } from './paintStream.ts';
@@ -111,7 +112,7 @@ test('the last measure is counted and the pairs that did not fit are named', () 
 	// The hand the writer draws is not measured, so it is not a pair that missed.
 	assert.deepEqual(summary.misses, [{ law: 'C1', thing: '3', state: 'off' }]);
 	assert.equal(compositionStateNote({ state: 'fallback', fallback: 'transport_timeout' }, true),
-		'構図と法則を決められず、構図と法則なしで書いた（transport_timeout）');
+		'構図と法則を決められず、構図と法則なしで書いた（モデルの答えが時間内に返らなかった）');
 	assert.equal(compositionFormLabel('one_corner', true), '一角');
 	assert.equal(compositionFormLabel('a_new_form', true), 'a_new_form');
 });
@@ -212,6 +213,16 @@ test('a read-and-draw run that stops says why, with the failure of its own reque
 	assert.equal(pipelineAttentionText('description_ddl_failed', limited, ja),
 		`${ja.pipelineNeedsAttention} ${ja.pipelineAttentionReason('description_ddl_failed')}（モデルの出力が上限の長さに達し、答えを書き終えられませんでした。4回試しました）`);
 	assert.ok(pipelineAttentionText('description_ddl_failed', { ...limited, failure: 'malformed_payload' }, en).includes('length limit'));
+});
+
+test('a missing review says why, and one nobody asked for does not', () => {
+	const stage = 'review_description_ddl';
+	assert.equal(reviewStateNote({ rounds: [{ stage: 'write_description_ddl' }] }, true), '見比べなし');
+	assert.equal(reviewStateNote({ rounds: [{ stage }], stops: [{ stage, asked_again: true, reason: 'transport_timeout' }] }, true), '描いた画を見て一度直した');
+	assert.match(reviewStateNote({ stops: [{ stage, reason: 'input_over_budget' }] }, true), /^見比べられなかった（.*TPM.*ほかのモデルを選ぶ）$/);
+	assert.match(reviewStateNote({ stops: [{ stage: 'review_image_ddl', reason: 'undrawn' }] }, false), /^Could not be reviewed \(its drawing/);
+	assert.equal(reviewStateNote({ stops: [{ stage, reason: 'something_new' }] }, false), 'Could not be reviewed (something_new)');
+	for (const strings of [ja, en]) assert.match(strings.pipelineFailureCause('input_over_budget', 1), /TPM/);
 });
 
 test('the reading says what it did and what its anchor check dropped', () => {

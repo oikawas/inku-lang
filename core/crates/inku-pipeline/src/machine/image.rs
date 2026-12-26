@@ -92,6 +92,7 @@ impl PipelineSnapshot {
             before_review: None,
             drawing: None,
             dropped: Vec::new(),
+            stops: Vec::new(),
         });
         match catalog_prompt {
             Some(prompt) => self.begin_llm(prompt, None, Vec::new(), events),

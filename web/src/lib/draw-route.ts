@@ -157,13 +157,27 @@ const COLORS_CHANGE_LABELS: Record<string, [string, string]> = {
 
 export const compositionColorsChangeLabel = (how: unknown, isJapanese: boolean) => labelOf(COLORS_CHANGE_LABELS, how, isJapanese);
 
+/** Why a request brought no answer, in words. */
+const STOP_REASONS: Record<string, [string, string]> = {
+	input_over_budget: ['入力がモデル設定の TPM を超え、提供元にも断られた。契約の枠を確かめるか、ほかのモデルを選ぶ', "the input is over the TPM set for the model service, and the provider refused it too; check your plan's limit or choose another model"],
+	rate_limited: ['提供元の制限か、モデル設定の RPM・TPM・RPD の枠で送れなかった', "the provider's limit, or the RPM, TPM or RPD set for the model service, stopped it"],
+	transport_timeout: ['モデルの答えが時間内に返らなかった', 'the model did not answer in time'],
+	transport_unavailable: ['モデルに接続できなかった', 'the model could not be reached'],
+	provider_rejected: ['提供元が要求を断った', 'the provider refused the request'],
+	malformed_payload: ['モデルの答えを読めなかった', "the model's answer could not be read"],
+	schema_violation: ['モデルの答えが決まった形でなかった', "the model's answer was not in the expected form"],
+	semantic_violation: ['モデルの答えを描画に使えなかった', "the model's answer could not be used"],
+	undrawn: ['見比べる画を描けなかった', 'its drawing could not be made'],
+	prompt: ['頼む文を作れなかった', 'the request could not be made'],
+};
+
 /** A fallback's reason in words where it has some: the core names an answer
  * cut at the output limit (2026-11-27), and colors with nothing to choose
  * because the description states every layer's color (2026-12-07). */
 function fallbackReason(reason: string | null | undefined, isJapanese: boolean): string {
 	if (reason === 'output_limit_reached') return isJapanese ? 'モデルの出力が上限の長さに達した' : "the model's output reached its length limit";
 	if (reason === 'nothing_to_choose') return isJapanese ? '記述が全ての色を言うので、塗り替えない' : 'the description names every color, so nothing is recolored';
-	return reason ?? '';
+	return labelOf(STOP_REASONS, reason, isJapanese);
 }
 
 export function compositionColorsStateNote(record: CompositionColorsRecord, isJapanese: boolean): string {
@@ -251,6 +265,7 @@ export type DescriptionDdlRecord = {
 	drawing?: Record<string, unknown> | null;
 	/** Lines left out because each alone stopped the whole work. */
 	dropped?: string[];
+	stops?: WrittenDdlStop[];
 	/** The composition and laws, when the run was drawn with them. */
 	composition?: CompositionRecord | null;
 	[key: string]: unknown;
@@ -267,6 +282,22 @@ export type DescriptionDdlRound = {
 	figures?: { who?: string; what?: string }[];
 	[key: string]: unknown;
 };
+
+/** A request the work went on without, as the core keeps it (I-797). */
+export type WrittenDdlStop = { stage?: string; asked_again?: boolean; reason?: string };
+
+export const stopReason = (stop: WrittenDdlStop, isJapanese: boolean): string => fallbackReason(stop.reason, isJapanese);
+
+/** Whether the written DDL was corrected beside its drawing, and why not when
+ * the review was asked for and brought no answer. */
+export function reviewStateNote(record: { rounds?: { stage?: string }[]; stops?: WrittenDdlStop[] } | null | undefined, isJapanese: boolean): string {
+	const reviews = (item: { stage?: string }) => item.stage === 'review_description_ddl' || item.stage === 'review_image_ddl';
+	if (record?.rounds?.some(reviews)) return isJapanese ? '描いた画を見て一度直した' : 'Corrected once beside its drawing';
+	const stop = record?.stops?.find(reviews);
+	if (!stop) return isJapanese ? '見比べなし' : 'Not reviewed';
+	const reason = stopReason(stop, isJapanese);
+	return isJapanese ? `見比べられなかった（${reason}）` : `Could not be reviewed (${reason})`;
+}
 
 export function readingStateNote(state: unknown, isJapanese: boolean): string {
 	if (state === 'read') return isJapanese ? '記述を読み、その読みで書いた' : 'The description was read, and written from the reading';

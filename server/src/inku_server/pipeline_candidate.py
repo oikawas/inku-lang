@@ -26,6 +26,7 @@ _PIPELINE_FAILURES = {
     "transport_unavailable",
     "transport_timeout",
     "rate_limited",
+    "input_over_budget",
     "provider_rejected",
     "malformed_payload",
     "schema_violation",

@@ -104,13 +104,13 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         let afterSum = try await state(firstDB, sumProvider.id)
         XCTAssertEqual(afterSum, beforeSum)
 
-        // Real transport admission rejects a one-request TPM oversize before HTTP.
+        // A one-request TPM oversize is sent by itself; the provider decides (I-797).
         let tiny = Self.provider("tiny", limits: .init(tokensPerMinute: 1))
         let tinyHTTP = RateCheckHTTP(database: firstDB, providerID: tiny.id, mode: .ordinary)
         let tinyTransport = URLSessionProviderTransport(http: tinyHTTP, database: firstDB, environment: clock.environment)
         let oversized = try ExactJSON(data: await tinyTransport.perform(action: Self.action("tiny"), models: Self.models(tiny.id), providers: [tiny], credentials: RateCheckCredentials(), onBytes: { _ in }))
-        XCTAssertEqual(oversized["failure"].string, "rate_limited")
-        let tinyCount = await tinyHTTP.generations; XCTAssertEqual(tinyCount, 0)
+        XCTAssertEqual(oversized["tag"].string, "composition_read")
+        let tinyCount = await tinyHTTP.generations; XCTAssertEqual(tinyCount, 1)
 
         let countedProvider = Self.provider("gemini-count", kind: .gemini, limits: .init(tokensPerMinute: 1_000))
         let countedHTTP = RateCheckHTTP(database: firstDB, providerID: countedProvider.id, mode: .gemini)

@@ -18,7 +18,7 @@ from .persistence.schema import AppSettingRow
 
 
 class RateLimitUnavailable(Exception):
-    """Admission cannot fit this attempt or this provider's input/day budget."""
+    """This provider's daily budget is spent, or its input cannot be counted."""
 
 
 class RateAccountingUnavailable(Exception):
@@ -62,6 +62,14 @@ def estimate_input_tokens(kind: str, tpm: int, body_bytes: int, count_response=_
     return answer["input_tokens"]
 
 
+def over_input_budget(limits: dict, input_tokens: int) -> bool:
+    """Whether the request is over the paced budget, so it is sent by itself (I-797)."""
+    preflight = _core("preflight", limits=limits, input_tokens=input_tokens)
+    if preflight["decision"] == "reject":
+        raise RateLimitUnavailable(preflight["reason"])
+    return preflight.get("alone", False)
+
+
 def _replace_state(state, result):
     # Preserve the insertion order used by the existing compact DB encoding.
     old_events = {event["id"]: event for event in state["events"]}
@@ -75,8 +83,11 @@ def _replace_state(state, result):
             ordered = {key: event[key] for key in ("id", "at", "tokens")}
         events.append(ordered)
     new["events"] = events
-    for key in state:
-        state[key] = new[key]
+    for key in list(state):
+        if key in new:
+            state[key] = new[key]
+        else:
+            del state[key]
     for key in new:
         if key not in state:
             state[key] = new[key]
@@ -115,9 +126,7 @@ class ProviderRateBudget:
 
     async def reserve(self, provider: str, kind: str, limits: dict, input_tokens: int) -> str:
         token = uuid.uuid4().hex
-        preflight = _core("preflight", limits=limits, input_tokens=input_tokens)
-        if preflight["decision"] == "reject":
-            raise RateLimitUnavailable(preflight["reason"])
+        over_input_budget(limits, input_tokens)
         while True:
             now = self.clock()
 

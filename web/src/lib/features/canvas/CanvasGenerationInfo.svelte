@@ -19,7 +19,7 @@
 	import {
 		compositionColorsChangeLabel, compositionColorsChanges, compositionColorsStateNote,
 		compositionFormLabel, compositionKindLabel, compositionMeasureLabel, compositionMeasureSummary, compositionRoleLabel,
-		compositionStateNote, drawRouteLabel, droppedReadingLines, figureWhoLabel, readingStateNote, type DescriptionDdlRecord
+		compositionStateNote, drawRouteLabel, droppedReadingLines, figureWhoLabel, readingStateNote, reviewStateNote, stopReason, type DescriptionDdlRecord, type WrittenDdlStop
 	} from '$lib/draw-route';
 	import type { SvgWeight } from '$lib/svgWeight';
 	import { loadSystemPrompts, type SystemPromptsState } from './system-prompts';
@@ -217,7 +217,6 @@
 	const catalogReadingInfo = $derived(catalogReading ? catalogReadingDetails(catalogReading, isJapanese) : null);
 	const detailPluginOffers = $derived(statusHistoryItem?.plugin_offers ?? result?.plugin_offers ?? null);
 	const detailReadDropped = $derived(droppedReadingLines(detailReadRecord, isJapanese));
-	const detailReadReviewed = $derived(!!detailReadRecord?.rounds?.some((round) => round.stage === 'review_description_ddl'));
 	// The composition and laws (2026-10-26): what was decided, how the last
 	// measure came out, and which thing each sentence draws.
 	const detailComposition = $derived(detailReadRecord?.composition ?? null);
@@ -354,6 +353,9 @@
 					<section class="detail-group">
 						<h4>{t().imageTab} · {t().imageProvenanceLabel}</h4>
 						<p class="detail-note">{detailImageProvenance || '-'}</p>
+						{#each (detailImageRecord.stops ?? []) as WrittenDdlStop[] as stop, index (index)}
+							<p class="detail-note">{stop.stage === 'review_image_ddl' ? t().runStageImageReview : t().runStageImageWriting}{stop.asked_again ? (isJapanese ? '（聞き直し）' : ' (asked again)') : ''} · {isJapanese ? `答えなし（${stopReason(stop, true)}）` : `no answer (${stopReason(stop, false)})`}</p>
+						{/each}
 					</section>
 				{/if}
 				<section class="detail-group">
@@ -407,7 +409,7 @@
 						<dl>
 							{@render term(isJapanese ? '描き方' : 'Drawing', t().provenanceHintDrawRoute)}<dd>{drawRouteLabel('read_and_draw', isJapanese)}</dd>
 							{@render term(isJapanese ? '読み' : 'Reading', t().provenanceHintReading)}<dd>{readingStateNote(detailReadRecord.reading_state, isJapanese)}</dd>
-							{@render term(isJapanese ? '見比べ' : 'Review', t().provenanceHintReadReview)}<dd>{detailReadReviewed ? (isJapanese ? '描いた画を見て一度直した' : 'Corrected once beside its drawing') : (isJapanese ? '見比べなし' : 'Not reviewed')}</dd>
+							{@render term(isJapanese ? '見比べ' : 'Review', t().provenanceHintReadReview)}<dd>{reviewStateNote(detailReadRecord, isJapanese)}</dd>
 							{#if detailReadRecord.source_labels?.length}
 								{@render term(isJapanese ? '札' : 'Labels', t().provenanceHintReadLabels)}<dd>{detailReadRecord.source_labels.join(' / ')}</dd>
 							{/if}
@@ -421,10 +423,10 @@
 								{#each detailReadDropped as line, index (index)}<li>{line}</li>{/each}
 							</ul>
 						{/if}
-						{#if detailReadRecord.rounds?.length}
+						{#if detailReadRecord.rounds?.length || detailReadRecord.stops?.length}
 							<p class="detail-note">{isJapanese ? '回の記録' : 'Rounds'}</p>
 							<ol class="detail-read-list">
-								{#each detailReadRecord.rounds as round, index (index)}
+								{#each detailReadRecord.rounds ?? [] as round, index (index)}
 									<li>
 										{readRoundLabel(round.stage)}{round.asked_again ? (isJapanese ? '（聞き直し）' : ' (asked again)') : ''}
 										· {isJapanese ? `指示 ${round.instructions ?? 0}・直す行 ${round.problems ?? 0}` : `${round.instructions ?? 0} ${noun(round.instructions ?? 0, 'instruction')}, ${round.problems ?? 0} ${noun(round.problems ?? 0, 'line')} to fix`}
@@ -432,6 +434,9 @@
 											· {round.figures.map((figure) => `${figureWhoLabel(figure.who, isJapanese)}: ${figure.what ?? ''}`).join(isJapanese ? '、' : ', ')}
 										{/if}
 									</li>
+								{/each}
+								{#each detailReadRecord.stops ?? [] as stop, index (index)}
+									<li>{readRoundLabel(stop.stage)}{stop.asked_again ? (isJapanese ? '（聞き直し）' : ' (asked again)') : ''} · {isJapanese ? `答えなし（${stopReason(stop, true)}）` : `no answer (${stopReason(stop, false)})`}</li>
 								{/each}
 							</ol>
 						{/if}

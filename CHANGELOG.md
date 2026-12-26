@@ -8,6 +8,12 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed Gemini paintings with long instructions losing their review. A single input over the TPM set for the model service (16,000 at first) was refused without being sent.
+  - Such a request is now sent by itself, about a minute after the previous one. Paintings with long instructions may take that much longer.
+  - When the provider refuses it too, the same request is not repeated.
+  - The work information says why a review or a repeated request is missing. Works painted before this version have no record of the reason.
+  - The Android, Mac, iPad and iPhone apps will send such requests this way from their next versions.
+
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.

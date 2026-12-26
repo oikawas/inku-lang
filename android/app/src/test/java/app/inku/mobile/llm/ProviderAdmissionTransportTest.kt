@@ -59,7 +59,7 @@ class ProviderAdmissionTransportTest {
         assertEquals(75, response.promptTokens)
     }
 
-    @Test fun limitsRejectOversizeAndCorruptStateWithoutSending() = runBlocking {
+    @Test fun oversizeIsSentByItselfAndCorruptStateIsNotSent() = runBlocking {
         val limits = catalogRequest("rate_limits", JSONObject().put("provider", "gemini")).getJSONObject("rate_limits")
         val effective = SharedProviderAdmission.call(JSONObject().put("action", "limits").put("limits", limits))
         assertEquals(27, effective.getInt("rpm"))
@@ -68,13 +68,19 @@ class ProviderAdmissionTransportTest {
         var sent = false
         val transitions = ProviderRateTransitions { _, _ -> JSONObject().put("error", "corrupt_state") }
         val admission = ProviderAdmission(transitions)
-        assertThrows(ProviderBudgetRejectedException::class.java) {
-            runBlocking { admission.admit("gemini", "gemini", limits, 14401, 30_000) { sent = true } }
-        }
         assertThrows(ProviderRateStateException::class.java) {
             runBlocking { admission.admit("gemini", "gemini", limits, 1, 30_000) { sent = true } }
         }
         assertEquals(false, sent)
+
+        // Over the budget, a request waits for an empty window and is sent (I-797).
+        var now = 1_000_000L
+        val waits = mutableListOf<Long>()
+        val paced = ProviderAdmission({ now }, { waits += it; now += it })
+        paced.admit("gemini", "gemini", limits, 100, 120_000) { }
+        paced.admit("gemini", "gemini", limits, 14401, 120_000) { sent = true }
+        assertEquals(listOf(62_000L), waits)
+        assertEquals(true, sent)
     }
 
     @Test fun geminiCountPreservesJsonTypesForTheCore() = runBlocking {

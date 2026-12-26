@@ -134,6 +134,9 @@ pub enum ProviderFailure {
     TransportUnavailable,
     TransportTimeout,
     RateLimited,
+    /// The provider refused a request over the configured input budget, sent
+    /// by itself (I-797, 2026-12-26).
+    InputOverBudget,
     ProviderRejected,
     MalformedPayload,
     SchemaViolation,
@@ -169,7 +172,9 @@ impl RetryPolicy {
     ) -> Option<u32> {
         if matches!(
             failure,
-            ProviderFailure::ProviderRejected | ProviderFailure::SemanticViolation
+            ProviderFailure::ProviderRejected
+                | ProviderFailure::InputOverBudget
+                | ProviderFailure::SemanticViolation
         ) {
             return None;
         }

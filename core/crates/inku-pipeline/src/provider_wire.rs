@@ -2429,6 +2429,7 @@ fn answer_as(request: &Value, action: &str) -> Result<Value, Refusal> {
                         "transport_unavailable",
                         "transport_timeout",
                         "rate_limited",
+                        "input_over_budget",
                         "provider_rejected",
                         "malformed_payload",
                         "schema_violation",
@@ -2457,6 +2458,19 @@ fn answer_as(request: &Value, action: &str) -> Result<Value, Refusal> {
                         .ok_or_else(|| Refusal::invalid("body must be a string"))?;
                     if (200..300).contains(&status) {
                         return Err(Refusal::invalid("http failure status must not be 2xx"));
+                    }
+                    // A request over the configured budget, sent by itself, and
+                    // refused all the same: sending it again does not help.
+                    let alone = match get(event, "alone") {
+                        None => false,
+                        Some(Value::Bool(alone)) => *alone,
+                        _ => return Err(Refusal::invalid("alone must be a boolean")),
+                    };
+                    if alone && status == 429 {
+                        return Ok(object(vec![
+                            ("outcome", string("failure")),
+                            ("failure", string("input_over_budget")),
+                        ]));
                     }
                     let response = read_response(format, status, body, false);
                     return Ok(object(vec![

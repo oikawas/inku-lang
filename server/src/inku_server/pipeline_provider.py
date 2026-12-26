@@ -21,7 +21,7 @@ from .model_settings import chatgpt_routing_context, chatgpt_routing_error, conn
 from .provider_limits import provider_slot
 from . import provider_wire
 from .provider_observation import ProviderObservationError, ProviderObservationStore
-from .provider_rate_limits import ProviderRateBudget, RateAccountingUnavailable, RateLimitUnavailable, estimate_input_tokens, retry_after_seconds
+from .provider_rate_limits import ProviderRateBudget, RateAccountingUnavailable, RateLimitUnavailable, estimate_input_tokens, over_input_budget, retry_after_seconds
 from .chatgpt_store import ChatGPTError
 
 _logger = logging.getLogger(__name__)
@@ -237,7 +237,7 @@ class SingleAttemptProvider:
             # An image send's refusal may echo the image, so only text sends carry one.
             http_message = None if action["tag"] in provider_wire.IMAGE_EFFECTS else http_failure_message(self._failure_body, self._secrets)
             failure = provider_wire.classify_attempt_failure({"kind": "http", "status": status,
-                "format": self._response_format, "body": self._failure_body})["failure"]
+                "format": self._response_format, "body": self._failure_body, "alone": self._sent_alone})["failure"]
             # The pipeline records only the failure class; this line is where the
             # provider's own reason survives (a 400 for a field, a 403 for access).
             _logger.warning("provider_http_error %s", json.dumps({
@@ -332,6 +332,7 @@ class SingleAttemptProvider:
         reservation = None
         input_used = None
         refused_raw = b""
+        self._sent_alone = False
         try:
             async with asyncio.timeout(timeout):
                 async with httpx.AsyncClient(timeout=timeout, transport=self.transport, follow_redirects=False) as client:
@@ -356,6 +357,7 @@ class SingleAttemptProvider:
                         self.failure_detail = "rate_limit_wait"
                         reservation = await budget.reserve(str(connection["id"]), kind, limits, input_tokens)
                         self.failure_detail = None
+                        self._sent_alone = over_input_budget(limits, input_tokens)
                     async with client.stream("POST", url, headers=headers, content=body_bytes) as result:
                         response_status = result.status_code
                     # Preserve legacy behavior when capture is disabled: a

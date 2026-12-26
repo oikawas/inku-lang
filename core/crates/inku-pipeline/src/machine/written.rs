@@ -12,8 +12,8 @@ use serde_json::json;
 
 use super::{
     CommitReason, DescriptionDdlRecord, ImageDdlRecord, PipelinePhase, PipelineRenderCanvas,
-    PipelineRenderOptions, PipelineSnapshot, VisibleDocument, WrittenDdlRound, message_names,
-    proposal,
+    PipelineRenderOptions, PipelineSnapshot, VisibleDocument, WrittenDdlRound, WrittenDdlStop,
+    message_names, proposal,
 };
 use crate::core_boundary::{
     SerializableClipPolicy, compile_committed, render_delivery, render_delivery_with_svg_limit,
@@ -75,6 +75,14 @@ impl Written {
         }
     }
 
+    /// The stage that reviews the written DDL beside its drawing.
+    fn review(self) -> LlmStage {
+        match self {
+            Self::Image => LlmStage::ReviewImageDdl,
+            Self::Description => LlmStage::ReviewDescriptionDdl,
+        }
+    }
+
     /// Whether `stage` writes the DDL (the other stage reviews it).
     fn writes(stage: LlmStage) -> bool {
         matches!(
@@ -90,6 +98,7 @@ trait WrittenRecord {
     fn before_review(&mut self) -> &mut Option<String>;
     fn drawing(&mut self) -> &mut Option<PromptImage>;
     fn dropped(&mut self) -> &mut Vec<String>;
+    fn stops(&mut self) -> &mut Vec<WrittenDdlStop>;
 }
 
 impl WrittenRecord for ImageDdlRecord {
@@ -105,6 +114,9 @@ impl WrittenRecord for ImageDdlRecord {
     fn dropped(&mut self) -> &mut Vec<String> {
         &mut self.dropped
     }
+    fn stops(&mut self) -> &mut Vec<WrittenDdlStop> {
+        &mut self.stops
+    }
 }
 
 impl WrittenRecord for DescriptionDdlRecord {
@@ -119,6 +131,9 @@ impl WrittenRecord for DescriptionDdlRecord {
     }
     fn dropped(&mut self) -> &mut Vec<String> {
         &mut self.dropped
+    }
+    fn stops(&mut self) -> &mut Vec<WrittenDdlStop> {
+        &mut self.stops
     }
 }
 
@@ -861,6 +876,7 @@ impl PipelineSnapshot {
                     &format!("{}_review_skipped", written.prefix()),
                     json!({"reason": "prompt"}),
                 )?;
+                self.record_stop(written.review(), "prompt")?;
                 self.image_fallback = None;
                 self.commit_written(written, document, events)
             }
@@ -886,6 +902,7 @@ impl PipelineSnapshot {
             &format!("{}_review_skipped", written.prefix()),
             json!({"reason": "undrawn"}),
         )?;
+        self.record_stop(written.review(), "undrawn")?;
         self.commit_written(written, document, events)
     }
 
@@ -904,6 +921,11 @@ impl PipelineSnapshot {
         if let Some(detail) = detail {
             payload["detail"] = json!(detail);
         }
+        let reason = match detail {
+            Some(detail) => detail.to_owned(),
+            None => json!(failure).as_str().unwrap_or_default().to_owned(),
+        };
+        self.record_stop(stage, &reason)?;
         if Written::writes(stage) {
             match self.image_fallback.take() {
                 Some(document) => {
@@ -925,6 +947,19 @@ impl PipelineSnapshot {
             self.event(events, &format!("{prefix}_review_fallback"), payload)?;
             self.commit_written(written, document, events)
         }
+    }
+
+    /// Keep in the work's record why a request brought no answer. A stage that
+    /// has answered once was asked again.
+    fn record_stop(&mut self, stage: LlmStage, reason: &str) -> Result<(), ProtocolError> {
+        let record = self.written_record()?;
+        let asked_again = record.rounds().iter().any(|round| round.stage == stage);
+        record.stops().push(WrittenDdlStop {
+            stage,
+            asked_again,
+            reason: reason.to_owned(),
+        });
+        Ok(())
     }
 
     /// Commit the DDL a run is left with; a composed description's work

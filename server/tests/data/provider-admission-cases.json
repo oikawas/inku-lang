@@ -111,8 +111,19 @@
         "id": "fixture"
       },
       "expected": {
-        "decision": "reject",
-        "reason": "request exceeds the configured input-token budget"
+        "decision": "admit",
+        "state": {
+          "events": [
+            {
+              "id": "fixture",
+              "at": 1790917200.0,
+              "tokens": 14401
+            }
+          ],
+          "day": "2026-10-01",
+          "daily": 1,
+          "not_before": 0
+        }
       }
     },
     {

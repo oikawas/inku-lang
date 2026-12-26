@@ -18,7 +18,7 @@ from contextlib import ExitStack
 import httpx
 
 from .chatgpt_auth import access_token, auth_policy, read_limited, run_flow
-from .chatgpt_runtime import check_session, guarded, session_checker
+from .chatgpt_runtime import check_session, guarded, past_usage_limit, session_checker
 from .chatgpt_store import ChatGPTError, CredentialStore
 from .chatgpt_models import offered as model_offered, publication
 from . import provider_wire
@@ -40,6 +40,8 @@ FAILURE_ACTIONS = frozenset(_CONSTANTS["failure_actions"])
 # refinement candidates are both 4. OpenAI's documents name no limit; they ask
 # only that token refreshes are serialized, which the core's `refresh` lock does.
 SENDS_AT_ONCE = 4
+# How long a model list may take, refresh and wait together.
+CATALOG_SECONDS = 15
 
 
 class ResponseFailure(ChatGPTError):
@@ -155,7 +157,7 @@ async def catalog(owner: str, profile_id: str, generation: int, deadline: float,
     try:
         listed = await run_flow("catalog", {"profile_id": profile_id, "generation": generation, "force": force,
                                             "deadline": time.time() + (deadline - time.monotonic())},
-                                owner, store=CredentialStore(), check=check,
+                                owner, store=CredentialStore(), check=past_usage_limit(check),
                                 on_wire_busy=use_saved_catalog if _admission else None)
     except _AdmissionCatalogAvailable as saved:
         return publication(saved.profile, saved.models)["models"]
@@ -177,15 +179,7 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
     built = (provider_wire.chatgpt_request(model, prompt, limit, images=images) if image_effect else None)
     check = session_checker(owner, profile_id, generation, cancel, validate=check_session)
 
-    def check_sent(*, force=False):
-        # A usage limit another send met pauses new requests. One already sent
-        # is let finish: its answer may still come, and is worth keeping.
-        try:
-            check(force=force)
-        except ChatGPTError as error:
-            if error.code != "chatgpt_quota":
-                raise
-
+    check_sent = past_usage_limit(check)
     store = CredentialStore()
     with ExitStack() as stack:
         wait_started = time.monotonic()
@@ -203,7 +197,9 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
             # Pipeline attempts start their budget when they get their place among the sends.
             deadline = wait_finished + int(action["timeout_ms"]) / 1000
         try:
-            models = await catalog(owner, profile_id, generation, deadline, cancel)
+            # The sends that wait for one refresh of the list must not all spend
+            # their time on it when it hangs.
+            models = await catalog(owner, profile_id, generation, min(deadline, time.monotonic() + CATALOG_SECONDS), cancel)
             if not model_offered(models, model, purpose):
                 raise ChatGPTError("chatgpt_model_not_offered")
             token = await access_token(owner, profile_id, generation, deadline, cancel)
@@ -231,7 +227,8 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
                 if transport is not None:
                     client_options["transport"] = transport
                 async with httpx.AsyncClient(**client_options) as client:
-                    check()
+                    # The last look before it goes; from here a usage limit no longer stops it.
+                    check(force=True)
                     # Where it goes, its headers and the error limit are the shared core's (step 4, 2026-11-14).
                     stream = client.stream(built["method"], built["url"], content=built["body"].encode("utf-8"),
                                            headers=provider_wire.headers(built, token),
@@ -308,7 +305,7 @@ def offered(owner: str, model: str, *, profile_id: str | None = None, generation
     try:
         if profile_id is None or generation is None:
             profile_id, generation = pin(owner)
-        models = asyncio.run(catalog(owner, profile_id, generation, time.monotonic() + 15, _admission=True))
+        models = asyncio.run(catalog(owner, profile_id, generation, time.monotonic() + CATALOG_SECONDS, _admission=True))
         return model_offered(models, model, purpose)
     except (TimeoutError, httpx.TimeoutException):
         # Unable to check is not evidence that a model is absent. Preserve

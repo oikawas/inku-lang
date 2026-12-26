@@ -10,7 +10,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - **Server.** Up to four requests now go to Sign in with ChatGPT models at once. They went one at a time before, so drawings started side by side waited for each other. Refinement options, and several drawings started together, now wait less.
   - A single drawing, and the Web's batch, which draws one line at a time, are as fast as before.
-  - When the usage limit is reached, drawings not yet sent stop, and those already sent continue to the end.
+  - When the usage limit is reached, no new request is sent. Requests already sent still receive their answer, but their drawing stops at its next request.
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.

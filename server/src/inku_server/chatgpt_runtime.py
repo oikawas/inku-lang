@@ -198,6 +198,21 @@ def session_checker(owner: str, profile_id: str, generation: int, cancel: thread
     return check
 
 
+def past_usage_limit(check):
+    """`check`, for what is already out: a usage limit another request met does not stop it.
+
+    A request sent may still be answered, and a token refresh sent has spent the
+    old refresh token, so its answer must be kept. Everything else stops both.
+    """
+    def checked(**options):
+        try:
+            return check(**options)
+        except ChatGPTError as error:
+            if error.code != "chatgpt_quota":
+                raise
+    return checked
+
+
 async def guarded(awaitable, check, deadline: float):
     """Abort a blocked HTTP operation when its trusted runtime changes."""
     task = asyncio.ensure_future(awaitable)

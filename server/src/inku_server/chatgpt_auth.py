@@ -29,7 +29,7 @@ import httpx
 import jwt
 
 from . import chatgpt_runtime
-from .chatgpt_runtime import check_owner, check_session, guarded
+from .chatgpt_runtime import check_owner, check_session, guarded, past_usage_limit
 from .chatgpt_store import ChatGPTError, CredentialStore
 from .verified_model_catalog import sign_in, sign_in_service
 
@@ -371,7 +371,7 @@ async def access_token(owner: str, profile_id: str, generation: int, deadline: f
     check()
     return (await run_flow("access", {"profile_id": profile_id, "generation": generation,
                                       "deadline": time.time() + (deadline - time.monotonic())},
-                           owner, check=check))["access_token"]
+                           owner, check=past_usage_limit(check)))["access_token"]
 
 
 async def sign_out(owner: str, profile_id: str) -> dict:

@@ -177,6 +177,49 @@ def test_a_usage_limit_stops_new_requests_and_lets_those_already_sent_finish(iso
         assert earlier.result(timeout=5) == arguments
 
 
+@pytest.mark.parametrize("seconds", [0, 1.2], ids=["at-once", "after-a-second"])
+@pytest.mark.parametrize("list_due", [False, True], ids=["token-due", "list-and-token-due"])
+def test_a_usage_limit_met_during_a_token_refresh_keeps_the_new_tokens_and_the_pause(isolated, monkeypatch, list_due, seconds):
+    from inku_server.chatgpt_provider import pause_quota, request
+
+    value = profile(published_models=["model"], expires_at=time.time() + 30, catalog={
+        "expires_at": time.time() + (-1 if list_due else 300), "models": [{"id": "model"}]})
+    seed(isolated, value)
+
+    async def refresh(asked):
+        assert asked.url.path.endswith("/oauth/token")
+        # Another request, already sent, meets the limit once the old refresh token is spent.
+        await asyncio.to_thread(pause_quota, "owner", value["id"], 1, time.monotonic() + 5)
+        assert isolated.profile("owner")["state"] == "quota"
+        await asyncio.sleep(seconds)
+        return httpx.Response(200, json={"token_type": "Bearer", "expires_in": 3600,
+                                         "access_token": "rotated", "refresh_token": "rotated-refresh"})
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: real_client(**{"transport": httpx.MockTransport(refresh), **kwargs}))
+    with pytest.raises(ChatGPTError, match="chatgpt_quota"):
+        asyncio.run(request("owner", value["id"], 1, "model", SEND, time.monotonic() + 10, 4096,
+                            transport=httpx.MockTransport(lambda _: pytest.fail("a request after the usage limit"))))
+    kept = isolated.profile("owner")
+    assert (kept["state"], kept["access_token"], kept["refresh_token"]) == ("quota", "rotated", "rotated-refresh")
+    assert "catalog" not in kept
+
+
+def test_a_usage_limit_met_just_before_a_request_goes_stops_it(isolated):
+    from inku_server.chatgpt_provider import pause_quota, request
+
+    value = profile(published_models=["model"], catalog={"expires_at": time.time() + 300, "models": [{"id": "model"}]})
+    seed(isolated, value)
+
+    def limit_met(_thinking):
+        with ThreadPoolExecutor(1) as other:
+            other.submit(pause_quota, "owner", value["id"], 1, time.monotonic() + 5).result(timeout=5)
+
+    with pytest.raises(ChatGPTError, match="chatgpt_quota"):
+        asyncio.run(request("owner", value["id"], 1, "model", SEND, time.monotonic() + 10, 4096, on_thinking_sent=limit_met,
+                            transport=httpx.MockTransport(lambda _: pytest.fail("a request after the usage limit"))))
+
+
 @pytest.mark.parametrize("case, status, code", [
     ("missing-cache", 503, "chatgpt_transport_unavailable"),
     ("transport", 503, "chatgpt_transport_unavailable"),

@@ -1236,6 +1236,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## macOS 1.2.193 (2026-12-26)
+
+The Server reference is v2.15.673 / Build 1765. Since macOS 1.2.1 this release adds Examples, prepared descriptions to start from; moving things in the picture of a saved work; and Listen, which plays the music score made from a work and exports it as WAV. The screens follow the current Web: settings are in four groups, and the export menu and the library's controls are rearranged. The app asks before opening another work or quitting while something is unfinished or unsaved. The saijiki moves to v5, places, sizes, counts and rotations can be written as numbers, and the technical pen is added. Deleting a connection service also removes its API key from Keychain unless another service uses it. A Score from a newer version is drawn with a notice instead of being refused. Works with many painted shapes appear sooner. The work database migrates up to v20 after a verified backup, moving the instructions of saved works to saijiki v5 (saved pictures, Scores, seeds and drafts are unchanged). The shared drawing engine is render engine 112 and the music engine is 12. macOS 15 or later is required. The individual changes are under "Unreleased" and in the sections from v2.15.574 on.
+
 ## v2.15.674 (2026-12-26 / Build 1766)
 
 - **Exhibit** on the Web shows unfilled circles in a new way and moves the work as a whole. Films saved from it do the same. Saved works and ordinary listening do not change.

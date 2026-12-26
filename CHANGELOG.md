@@ -8,9 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- **Server.** Up to four requests now go to Sign in with ChatGPT models at once. They went one at a time before, so drawings started side by side waited for each other. Refinement options, and several drawings started together, now wait less.
-  - A single drawing, and the Web's batch, which draws one line at a time, are as fast as before.
-  - When the usage limit is reached, no new request is sent. Requests already sent still receive their answer, but their drawing stops at its next request.
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.
@@ -1226,6 +1223,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.675 (2026-12-26 / Build 1767)
+
+- **Server.** Up to four requests now go to Sign in with ChatGPT models at once. They went one at a time before, so drawings started side by side waited for each other. Refinement options, and several drawings started together, now wait less.
+  - A single drawing, and the Web's batch, which draws one line at a time, are as fast as before.
+  - When the usage limit is reached, no new request is sent. Requests already sent still receive their answer, but their drawing stops at its next request.
 
 ## macOS 1.2.193 (2026-12-26)
 

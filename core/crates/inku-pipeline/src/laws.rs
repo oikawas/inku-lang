@@ -335,6 +335,17 @@ pub(crate) fn anchor_region(instruction: &Instruction) -> Option<[f64; 4]> {
     }
 }
 
+/// The region of the anchor, a numeric point as a region of no width.
+pub(crate) fn placed_region(instruction: &Instruction) -> Option<[f64; 4]> {
+    match resolved(instruction).map(|resolved| &resolved.anchor) {
+        Some(
+            ResolvedPlacementAnchor::Numeric { point }
+            | ResolvedPlacementAnchor::GeneratedNumeric { point },
+        ) => Some([point.x, point.y, point.x, point.y]),
+        _ => anchor_region(instruction),
+    }
+}
+
 fn region_or_center(instruction: &Instruction) -> [f64; 4] {
     anchor_region(instruction).unwrap_or([0.5; 4])
 }

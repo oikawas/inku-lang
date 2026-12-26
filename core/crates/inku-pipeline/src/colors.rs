@@ -4582,8 +4582,14 @@ impl<'a> Painting<'a> {
                 .iter()
                 .map(|(color, d)| {
                     let mut clone = top.clone();
-                    if let Some(region) = laws::anchor_region(&clone) {
-                        let moved = [region[0] + d, region[1] + d, region[2] + d, region[3] + d];
+                    if let Some(region) = laws::placed_region(&clone) {
+                        let [dx, dy] = kasane_shift(region, *d, offset);
+                        let moved = [
+                            region[0] + dx,
+                            region[1] + dy,
+                            region[2] + dx,
+                            region[3] + dy,
+                        ];
                         clone.at = Some(inku_score::AtRegion { region: moved });
                         if let Some(resolved) = laws::resolved_mut(&mut clone) {
                             resolved.anchor =
@@ -5737,6 +5743,26 @@ pub struct ColorsPrint {
     pub changed: BTreeSet<usize>,
 }
 
+/// How far a kasane's lower copy moves from the mark it lies under: right and
+/// down, and on a side where the widest shift (`offset`) would leave the paper,
+/// inward. A region with no room either way keeps that side; one with no room
+/// on both sides moves off the paper, and the answer is refused.
+fn kasane_shift(region: [f64; 4], d: f64, offset: f64) -> [f64; 2] {
+    let toward = |low: f64, high: f64| {
+        if high + offset <= 1.0 {
+            Some(d)
+        } else if low - offset >= 0.0 {
+            Some(-d)
+        } else {
+            None
+        }
+    };
+    match (toward(region[0], region[2]), toward(region[1], region[3])) {
+        (None, None) => [d, d],
+        (x, y) => [x.unwrap_or(0.0), y.unwrap_or(0.0)],
+    }
+}
+
 /// The place a kasane's lower copy is printed at, and the action it takes.
 fn copy_place(
     copy: &Instruction,
@@ -6173,6 +6199,9 @@ pub fn reprinted_record(
     }
     out
 }
+
+#[cfg(test)]
+mod law_tests;
 
 #[cfg(test)]
 mod regrounded_tests;

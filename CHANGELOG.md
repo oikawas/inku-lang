@@ -1224,6 +1224,8 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+- Fixed the layered colors law (kasane no irome), which could paint the color under a thing in the middle of the paper, away from the thing. The lower color now shows at the edge of a thing whose place is written in numbers too, and is shifted inward for a thing at the edge of the paper. This applies to new works; saved works do not change.
+
 ## v2.15.681 (2026-12-26 / Build 1773)
 
 - Fixed Gemini paintings with long instructions losing their review. A single input over about 80% of the TPM set for the model service (about 13,000 with the first value of 16,000) was refused without being sent.

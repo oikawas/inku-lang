@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer as createSocketServer, type AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
@@ -154,9 +154,71 @@ test('an API that is not there, and one that hangs up, are errors', async (t) =>
 
 test("a move the API names by its own address is given by path, another's is left", async (t) => {
 	const base = await api(t, (request, response) => {
-		const to = request.url === '/a/' ? `http://${request.headers.host}/a?x=1` : 'https://chatgpt.com/settings';
+		// Behind an https page the API writes its own address as https too.
+		const to = request.url === '/a/' ? `https://${request.headers.host}/a?x=1` : 'https://chatgpt.com/settings';
 		response.writeHead(307, { location: to }).end();
 	});
 	assert.equal((await proxyRequest(new URL('/a/', base), asked())).headers.get('location'), '/a?x=1');
 	assert.equal((await proxyRequest(new URL('/b', base), asked())).headers.get('location'), 'https://chatgpt.com/settings');
+});
+
+test('an answer given before the upload is read reaches the reader, whose upload is not destroyed', async (t) => {
+	// As uvicorn does for a body over the limit: it answers, and closes at once when asked to.
+	const base = await api(t, (request, response) => {
+		if (request.headers.connection !== 'keep-alive') response.on('finish', () => request.socket.resetAndDestroy());
+		response.writeHead(413, { 'content-type': 'application/json' }).end('{"detail":"too large"}');
+	});
+	let left = 40;
+	let cancelled = false;
+	const body = new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			await new Promise((resolve) => setImmediate(resolve));
+			if (left-- > 0) controller.enqueue(new Uint8Array(256 * 1024));
+			else controller.close();
+		},
+		cancel() {
+			cancelled = true;
+		}
+	});
+	const answer = await proxyRequest(base, asked({ method: 'POST', body }));
+	assert.deepEqual([answer.status, await answer.text()], [413, '{"detail":"too large"}']);
+	while (left >= 0) await new Promise((resolve) => setTimeout(resolve, 5));
+	assert.equal(cancelled, false);
+});
+
+test('an upload to an API that is not there is an error, and the upload is not destroyed', async () => {
+	let cancelled = false;
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			for (let part = 0; part < 8; part++) controller.enqueue(new Uint8Array(256 * 1024));
+			controller.close();
+		},
+		cancel() {
+			cancelled = true;
+		}
+	});
+	await assert.rejects(proxyRequest(new URL('http://127.0.0.1:1/'), asked({ method: 'POST', body })));
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(cancelled, false);
+});
+
+test('a body without a length arrives whole, for a DELETE too', async (t) => {
+	const base = await api(t, async (request, response) => void response.end(await read(request)));
+	for (const method of ['POST', 'DELETE']) {
+		const answer = await proxyRequest(base, asked({ method, body: new Response('{"ids":[1]}').body }));
+		assert.equal(await answer.text(), '{"ids":[1]}');
+	}
+});
+
+test('an answer that is not one is an error, not the end of the process', async (t) => {
+	for (const start of ['HTTP/1.1 700 Odd', 'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x']) {
+		const server = createSocketServer((socket) => {
+			socket.on('error', () => {});
+			socket.once('data', () => socket.write(`${start}\r\n\r\n`));
+		});
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+		t.after(() => server.close());
+		await assert.rejects(proxyRequest(new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}`), asked()));
+	}
 });

@@ -210,8 +210,8 @@ def test_a_reader_that_leaves_cancels_the_run(monkeypatch) -> None:
 
 
 def test_a_long_wait_still_writes_lines(monkeypatch) -> None:
-    # A proxy drops a body that stays silent (Node's fetch after 300 s, one
-    # Stage 1 attempt's limit), and a reader that left went unnoticed until
+    # A proxy in front may drop a body that stays silent (one Stage 1 attempt
+    # may take 300 s), and a reader that left went unnoticed until
     # the next line.
     monkeypatch.setattr(pipeline_compat, "_WAIT_EVENT_SECONDS", 0)
     service = _Service([

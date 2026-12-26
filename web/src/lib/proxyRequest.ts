@@ -39,6 +39,7 @@ type NodeAnswer = {
 	statusMessage?: string;
 	rawHeaders: string[];
 	resume(): void;
+	on(event: 'end', listener: () => void): unknown;
 };
 
 export type ProxiedRequest = {
@@ -48,44 +49,90 @@ export type ProxiedRequest = {
 	signal: AbortSignal;
 };
 
-export function proxyRequest(target: URL, { method, headers, body, signal }: ProxiedRequest): Promise<Response> {
+function headersToSend(headers: Headers, hasBody: boolean): Headers {
 	const sent = new Headers(headers);
 	for (const name of ONE_CONNECTION_ONLY) sent.delete(name);
-	// A length without its body would leave the API waiting for the rest.
-	if (!body) sent.delete('content-length');
+	// A length without its body would leave the API waiting for the rest, and a
+	// body without a length needs its end marked (Node does so only for some methods).
+	if (!hasBody) sent.delete('content-length');
+	else if (!sent.has('content-length')) sent.set('transfer-encoding', 'chunked');
+	// Asked to close, the API closes right behind an answer it gave without
+	// reading the whole upload (413, 503), and the reset takes the answer with it.
+	sent.set('connection', 'keep-alive');
+	return sent;
+}
+
+function answerToReader(answer: NodeAnswer, method: string, target: URL): Response {
+	const headers = new Headers();
+	for (let index = 0; index < answer.rawHeaders.length; index += 2) {
+		headers.append(answer.rawHeaders[index], answer.rawHeaders[index + 1]);
+	}
+	for (const name of ONE_CONNECTION_ONLY) headers.delete(name);
+	// The API names itself by the address the proxy knows; the reader has only the proxy's.
+	const moved = headers.get('location');
+	if (moved && URL.canParse(moved)) {
+		const to = new URL(moved);
+		if (to.host === target.host) headers.set('location', to.pathname + to.search + to.hash);
+	}
+	const status = answer.statusCode ?? 502;
+	const empty = method === 'HEAD' || WITHOUT_A_BODY.has(status);
+	const response = new Response(empty ? null : (Readable.toWeb(answer) as ReadableStream<Uint8Array>), {
+		status,
+		statusText: answer.statusMessage,
+		headers
+	});
+	if (empty) answer.resume();
+	return response;
+}
+
+export function proxyRequest(target: URL, { method, headers, body, signal }: ProxiedRequest): Promise<Response> {
 	const send = target.protocol === 'https:' ? httpsRequest : httpRequest;
 	return new Promise((resolve, reject) => {
-		// A connection of its own: a kept one may be closed by the API just as
-		// the next request goes out on it, and a POST cannot be sent twice.
-		const upstream = send(target, { method, headers: Object.fromEntries(sent), agent: false, signal });
+		// A connection of its own (`agent: false` ends it with the answer): a kept
+		// one may be closed by the API just as the next request goes out on it,
+		// and a POST cannot be sent twice.
+		const upstream = send(target, {
+			method,
+			headers: Object.fromEntries(headersToSend(headers, body !== null)),
+			agent: false,
+			signal
+		});
+		// With no limit on the wait, this is what notices an API host that is gone.
+		upstream.setSocketKeepAlive(true, 60_000);
 		upstream.on('error', reject);
+		upstream.on('upgrade', (_answer: NodeAnswer, socket: { destroy(): void }) => {
+			socket.destroy();
+			reject(new Error('the API switched protocols'));
+		});
 		upstream.on('response', (answer: NodeAnswer) => {
-			const received = new Headers();
-			for (let index = 0; index < answer.rawHeaders.length; index += 2) {
-				received.append(answer.rawHeaders[index], answer.rawHeaders[index + 1]);
+			// Thrown from a listener, a status or a header `Response` refuses would end the process.
+			try {
+				resolve(answerToReader(answer, method, target));
+			} catch (error) {
+				upstream.destroy();
+				reject(error);
 			}
-			for (const name of ONE_CONNECTION_ONLY) received.delete(name);
-			// The API names itself by the address the proxy knows; the reader has only the proxy's.
-			const moved = received.get('location');
-			if (moved?.startsWith(target.origin + '/')) received.set('location', moved.slice(target.origin.length));
-			const status = answer.statusCode ?? 502;
-			const empty = method === 'HEAD' || WITHOUT_A_BODY.has(status);
-			if (empty) answer.resume();
-			resolve(
-				new Response(empty ? null : (Readable.toWeb(answer) as ReadableStream<Uint8Array>), {
-					status,
-					statusText: answer.statusMessage,
-					headers: received
-				})
-			);
 		});
 		if (!body) {
 			upstream.end();
 			return;
 		}
-		const reading = Readable.fromWeb(body);
-		reading.on('error', (error: Error) => upstream.destroy(error));
-		upstream.on('error', () => reading.destroy());
-		reading.pipe(upstream);
+		const upload = Readable.fromWeb(body);
+		// What is left of an upload nobody takes is read and dropped. Destroying
+		// it would close the reader's own connection, and the answer with it.
+		const dropTheRest = () => {
+			upload.unpipe(upstream);
+			upload.resume();
+		};
+		upload.on('error', (error: Error) => upstream.destroy(error));
+		upstream.on('error', dropTheRest);
+		upstream.on('response', (answer: NodeAnswer) => {
+			answer.on('end', () => {
+				if (upstream.writableFinished) return;
+				dropTheRest();
+				upstream.destroy();
+			});
+		});
+		upload.pipe(upstream);
 	});
 }

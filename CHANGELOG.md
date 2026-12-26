@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- **Server.** `inku-cli paint` and its batch no longer fail with HTTP 500 when a drawing takes longer than five minutes. Calls such as `/api/paint` made through the web port were cut off when no answer had come for 300 seconds. The web server's proxy now sets no limit on how long it waits for an answer. Painting in the web app was not affected.
+- **Server.** With inku running in containers, `inku-cli paint` and its batch no longer fail with HTTP 500 when a drawing takes longer than five minutes. Calls such as `/api/paint` made through the web port were cut off when no answer had come for 300 seconds. The web server's proxy now sets no limit on how long it waits for an answer. Painting in the web app was not affected.
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.

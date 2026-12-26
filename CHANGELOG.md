@@ -1224,6 +1224,8 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.683 (2026-12-26 / Build 1775)
+
 - Exhibit again keeps the shapes of each phrase together in a work whose instructions contain a line that earlier versions did not draw. Since v2.15.682, the shapes of such a work could move one by one.
 
 - Dotted and dashed lines drawn with the pen, pencil, brushes, watercolor, oil paint and the other hand tools are now broken lines of the tool itself. Until now a thin dotted line was laid beside a solid hand-drawn one, so they looked solid. The dots and gaps follow the thickness of the line. Lines of the technical pen and the digital tool do not change. Saved pictures stay as they are, and drawing them again uses the new way.

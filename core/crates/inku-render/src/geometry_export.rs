@@ -7,6 +7,7 @@ use crate::affine::AffineTransform;
 use crate::arrangement::{ArrangedCopy, ArrangementRequest, expand_arrangement};
 use crate::checked_performance::resolve_checked_performance_with_resources_and_omissions;
 use crate::cloudform::{CloudformRequest, generate_cloudform_contour, sample_closed_catmull_rom};
+use crate::effects::MarkEffects;
 use crate::free_line::Obstacle;
 use crate::geometry::{
     crescent_contour_points, open_line_with_variation, point_to_pixels, polygon_points,
@@ -14,7 +15,7 @@ use crate::geometry::{
 };
 use crate::mark_geometry::MarkGeometry;
 use crate::marks::{MarkContext, free_line_centerline, free_line_obstacle, mark_style, style_dash};
-use crate::performance::PerformanceRequest;
+use crate::performance::{PerformanceRequest, PerformedInstruction};
 use crate::planning::instruction_anchor_on_canvas;
 use crate::support::{DEFAULT_SUPPORT, support_for_ground};
 use crate::types::*;
@@ -79,9 +80,28 @@ enum MarkPaint<'a> {
     Instruction {
         line_centerline: Option<&'a [Point]>,
         obstacles: &'a [Obstacle],
+        /// Whether the mark takes its own ink spread. The arcs of a closed pair
+        /// whose interior has the spread do not, as in 2D.
+        spread: bool,
     },
-    /// The interior of a closed arc pair, already painted.
-    Ready(crate::svg::Element),
+    /// The interior of a closed arc pair, already painted, and the tool of the
+    /// pair's first arc: the flat renderer draws the interior with that arc.
+    PairFill {
+        fill: crate::svg::Element,
+        leader: Weight,
+    },
+}
+
+impl MarkPaint<'_> {
+    /// Whether the hand's touch moves the paint. As in 2D, it leaves whatever
+    /// is drawn with a technical pen alone.
+    fn is_touched(&self, instruction: &Instruction) -> bool {
+        let tool = match self {
+            Self::Instruction { .. } => instruction.weight,
+            Self::PairFill { leader, .. } => *leader,
+        };
+        tool != Weight::TechnicalPen
+    }
 }
 
 /// `canvas` on paper that reaches `reach` pixels further on each side.
@@ -193,11 +213,12 @@ fn mark_appearance(
         let (id, seed) = crate::fills::solid_mottle_filter_id(instruction, context);
         document.push_definition(crate::fills::solid_mottle_filter(&id, seed));
     }
+    let touched = paint.is_touched(instruction);
     let fill_definitions = match paint {
         MarkPaint::Instruction { .. } => {
             crate::accepted_fills::definitions(instruction, geometry, context)
         }
-        MarkPaint::Ready(_) => {
+        MarkPaint::PairFill { .. } => {
             crate::accepted_fills::closed_contour_definitions(instruction, geometry, context)
         }
     };
@@ -215,36 +236,38 @@ fn mark_appearance(
             }
         }
     }
-    let overridden = matches!(paint, MarkPaint::Ready(_));
     let mut mark = match paint {
-        MarkPaint::Ready(mark) => mark,
+        MarkPaint::PairFill { fill, .. } => fill,
         MarkPaint::Instruction {
             line_centerline,
             obstacles,
-        } => crate::marks::render_instruction_with_line_centerline(
-            instruction,
-            geometry,
-            context,
-            line_centerline,
-            obstacles,
-        ),
-    };
-    if !overridden
-        && let Some(surface) = crate::surfaces::render_surface(instruction, geometry, context)
-    {
-        let mut group = Element::new("g");
-        group.push(mark);
-        group.push(surface.group);
-        mark = group;
-        for definition in surface.definitions {
-            document.push_definition_once(definition);
+            spread,
+        } => {
+            let mut mark = crate::marks::render_instruction_with_line_centerline(
+                instruction,
+                geometry,
+                context,
+                line_centerline,
+                obstacles,
+            );
+            if let Some(surface) = crate::surfaces::render_surface(instruction, geometry, context) {
+                let mut group = Element::new("g");
+                group.push(mark);
+                group.push(surface.group);
+                mark = group;
+                for definition in surface.definitions {
+                    document.push_definition_once(definition);
+                }
+            }
+            if spread {
+                let held = document.reference_definitions();
+                mark = crate::ink_spread::wrap(mark, instruction, context, &[held.as_slice()]);
+            }
+            mark
         }
-    }
-    if !overridden {
-        let held = document.reference_definitions();
-        mark = crate::ink_spread::wrap(mark, instruction, context, &[held.as_slice()]);
-    }
-    if context.use_filters
+    };
+    if touched
+        && context.use_filters
         && let Some(seed) = context.render_seed
     {
         let (id, mut filter) = crate::materials::performance_touch_filter(seed, context.canvas);
@@ -577,8 +600,8 @@ pub fn export_geometry_beyond_paper(
 /// transforms, colours and recoveries, with every `appearance` left `None`.
 ///
 /// For readers of the drawn positions only (the Onpu material): an isolated
-/// SVG per mark costs about 24 µs and 5 KB, and past about 3,200 marks the
-/// 16 MiB appearance budget fails the whole scene. The other limits are the
+/// SVG per mark costs about 24 µs and 5 KB, about 10 KB for a gouache fill, and
+/// past about 1,660 of those the 16 MiB appearance budget fails the whole scene. The other limits are the
 /// same as [`export_geometry`]'s.
 pub fn export_geometry_marks(
     request: &RenderRequest,
@@ -640,6 +663,21 @@ impl PaintBytes {
 
     fn fits(&self) -> bool {
         self.paper.saturating_add(self.beyond) <= TOTAL_SVG_BYTES
+    }
+
+    /// Past the total limit every mark goes without the paint past the paper,
+    /// so that no part of the picture stops at the edge while the rest goes on.
+    fn keep_within_limit(&mut self, marks: &mut [GeometryMark]) {
+        if self.fits() {
+            return;
+        }
+        self.omitted = true;
+        for mark in marks {
+            let pair = mark.pair_fill.as_mut().and_then(|f| f.appearance.as_mut());
+            for appearance in mark.appearance.iter_mut().chain(pair) {
+                appearance.beyond_svg = None;
+            }
+        }
     }
 }
 
@@ -829,6 +867,40 @@ fn export_scene(
                 .collect(),
         )
     });
+    let context_of = |instruction: &Instruction,
+                      performed: &PerformedInstruction,
+                      mark_index: usize,
+                      effects: MarkEffects| MarkContext {
+        canvas,
+        clip_canvas: None,
+        color_map: &colors,
+        work_assignment: &assignment,
+        render_seed: request.options.render_seed,
+        instruction_seed_override: Some(performed.seed_override.unwrap_or_else(|| {
+            crate::determinism::instruction_seed(instruction, request.options.render_seed)
+        })),
+        instruction_index: performed.instruction_index,
+        mark_index,
+        wild: request.options.wild,
+        use_filters: false,
+        profile: SvgProfile::Editable,
+        support,
+        geometry_transform: performed.transform.in_pixels(unit),
+        oil_fill_pass_limit: 0,
+        effects,
+    };
+    // Geometry requests use Editable, but an isolated raster is the normal
+    // on-screen painter, including its material filters.
+    fn displayed(context: MarkContext<'_>, oil_fill_pass_limit: usize) -> MarkContext<'_> {
+        MarkContext {
+            profile: SvgProfile::Display,
+            use_filters: true,
+            oil_fill_pass_limit,
+            ..context
+        }
+    }
+    // The arcs of a closed pair whose interior carries the ink spread.
+    let mut pair_spread_marks = std::collections::BTreeSet::new();
     for (performed_index, (instruction, performed)) in ordered {
         if instruction.process.is_some() {
             scene.diagnostics.push(format!(
@@ -860,28 +932,36 @@ fn export_scene(
         if scene.marks.len().saturating_add(copies.len()) > maximum_marks {
             return Err("object_budget_exceeded".into());
         }
+        if with_appearance
+            && copies.len() == 1
+            && let Some(follower_index) = performed.closed_arc_pair_follower
+            && let Some(follower) = plan.score.instructions.get(follower_index)
+            && let Some(follower_performed) = plan.performed.get(follower_index)
+            && follower.ink_spread.is_some()
+            && follower.arrangement.is_none()
+            && follower.mode_ == instruction.mode_
+            && follower_performed.fill_scope_index == performed.fill_scope_index
+            && crate::marks::render_closed_arc_pair_fill(
+                instruction,
+                displayed(
+                    context_of(instruction, performed, 0, performed.effects),
+                    oil_fill_pass_limit,
+                ),
+                follower,
+                displayed(
+                    context_of(follower, follower_performed, 0, follower_performed.effects),
+                    oil_fill_pass_limit,
+                ),
+            )
+            .map_err(|e| e.to_string())?
+            .is_some()
+        {
+            pair_spread_marks.extend([performed_index, follower_index]);
+        }
         for (instance_index, copy) in copies.iter().enumerate() {
             let instruction = &copy.instruction;
             let geometry = MarkGeometry::of(instruction).map_err(|e| e.to_string())?;
-            let context = MarkContext {
-                canvas,
-                clip_canvas: None,
-                color_map: &colors,
-                work_assignment: &assignment,
-                render_seed: request.options.render_seed,
-                instruction_seed_override: Some(performed.seed_override.unwrap_or_else(|| {
-                    crate::determinism::instruction_seed(instruction, request.options.render_seed)
-                })),
-                instruction_index: performed.instruction_index,
-                mark_index: instance_index,
-                wild: request.options.wild,
-                use_filters: false,
-                profile: SvgProfile::Editable,
-                support,
-                geometry_transform: performed.transform.in_pixels(unit),
-                oil_fill_pass_limit: 0,
-                effects: copy.effects,
-            };
+            let context = context_of(instruction, performed, instance_index, copy.effects);
             if instruction.primitive == Primitive::Arc && instruction.arc_form.is_none() {
                 arc_appearances.insert(
                     (performed_index, instance_index),
@@ -1044,19 +1124,13 @@ fn export_scene(
                 return Err("geometry_budget_exceeded".into());
             }
             let appearance = if with_appearance {
-                // Geometry requests use Editable, but this isolated raster is
-                // the normal on-screen painter, including its material filters.
-                let profile = SvgProfile::Display;
                 Some(paint_bytes.paint(canvas, reach, |canvas| {
                     mark_appearance(
                         instruction,
                         geometry,
                         MarkContext {
                             canvas,
-                            profile,
-                            use_filters: matches!(profile, SvgProfile::Display | SvgProfile::Live),
-                            oil_fill_pass_limit,
-                            ..context
+                            ..displayed(context, oil_fill_pass_limit)
                         },
                         transform,
                         &clips,
@@ -1064,6 +1138,7 @@ fn export_scene(
                         MarkPaint::Instruction {
                             line_centerline: performed.line_centerline.as_deref(),
                             obstacles: &obstacles,
+                            spread: !pair_spread_marks.contains(&performed_index),
                         },
                     )
                 })?)
@@ -1175,10 +1250,7 @@ fn export_scene(
             let paint = |canvas| {
                 let display = |context| MarkContext {
                     canvas,
-                    profile: SvgProfile::Display,
-                    use_filters: true,
-                    oil_fill_pass_limit,
-                    ..context
+                    ..displayed(context, oil_fill_pass_limit)
                 };
                 crate::marks::render_closed_arc_pair_fill(
                     first_instruction,
@@ -1199,7 +1271,10 @@ fn export_scene(
                         transform,
                         &scene.marks[first_index].clips,
                         None,
-                        MarkPaint::Ready(fill),
+                        MarkPaint::PairFill {
+                            fill,
+                            leader: first_instruction.weight,
+                        },
                     )
                 })?);
             }
@@ -1218,15 +1293,7 @@ fn export_scene(
     if scene.marks.is_empty() && !scene.ground && scene.presence_svg.is_none() {
         return Err("no_drawable_content".into());
     }
-    if !paint_bytes.fits() {
-        paint_bytes.omitted = true;
-        for mark in &mut scene.marks {
-            let pair = mark.pair_fill.as_mut().and_then(|f| f.appearance.as_mut());
-            for appearance in mark.appearance.iter_mut().chain(pair) {
-                appearance.beyond_svg = None;
-            }
-        }
-    }
+    paint_bytes.keep_within_limit(&mut scene.marks);
     if paint_bytes.omitted {
         scene.diagnostics.push("beyond_paper_omitted".into());
     }
@@ -1292,6 +1359,7 @@ mod tests {
     const OWN_PAINT: MarkPaint<'static> = MarkPaint::Instruction {
         line_centerline: None,
         obstacles: &[],
+        spread: true,
     };
 
     // Failure: outlined rounds receive extra latitude/longitude bands in 3D.
@@ -1665,23 +1733,222 @@ mod tests {
             .collect()
     }
 
-    // Failure: an isolated brush fill points at a band tile (or, inside a closed
-    // arc pair, at a mask) that its document lacks, and loses its streaks.
-    #[test]
-    fn isolated_fills_define_everything_they_point_at() {
-        let arc = |center: [f64; 2], start: f64, end: f64| {
-            serde_json::json!({
-                "primitive": "arc", "center": center, "radius": 0.0833, "angle_start": start,
-                "angle_end": end, "color": "green", "weight": "brush_thick",
+    /// The whole element whose opening tag starts at `start`.
+    fn element_at(svg: &str, start: usize) -> &str {
+        let mut depth = 0;
+        for (at, _) in svg[start..].match_indices('<') {
+            let end = start + at + svg[start + at..].find('>').unwrap() + 1;
+            let tag = &svg[start + at..end];
+            if tag.starts_with("</") {
+                depth -= 1;
+            } else if !tag.ends_with("/>") {
+                depth += 1;
+            }
+            if depth == 0 {
+                return &svg[start..end];
+            }
+        }
+        panic!("an element without an end");
+    }
+
+    /// The definition `id` names. The touch's region is left out: an isolated
+    /// mark narrows it to its own bounds.
+    fn definition(svg: &str, id: &str) -> String {
+        let named = svg
+            .find(&format!(" id=\"{id}\""))
+            .unwrap_or_else(|| panic!("no definition {id}"));
+        let element = element_at(svg, svg[..named].rfind('<').unwrap());
+        if !id.starts_with("performance_touch_") {
+            return element.into();
+        }
+        let (tag, rest) = element.split_once('>').unwrap();
+        let tag = tag
+            .split(' ')
+            .filter(|part| {
+                !["x=", "y=", "width=", "height="]
+                    .iter()
+                    .any(|name| part.starts_with(name))
             })
+            .collect::<Vec<_>>()
+            .join(" ");
+        format!("{tag}>{rest}")
+    }
+
+    /// Whether the element at `at` lies inside one that the hand's touch moves.
+    fn is_touched_at(svg: &str, at: usize) -> bool {
+        let mut open = Vec::new();
+        for tag in svg[..at].split('<').skip(1) {
+            if tag.starts_with('/') {
+                open.pop();
+            } else if tag.contains('>') && !tag.starts_with('?') && !tag.contains("/>") {
+                open.push(tag);
+            }
+        }
+        open.iter()
+            .any(|tag| tag.contains("filter=\"url(#performance_touch_"))
+    }
+
+    /// Every painted mark and pair interior is an element of the 2D picture,
+    /// touched or not as there, and all it points at is defined as there.
+    fn assert_paint_is_in_the_flat_picture(
+        name: &str,
+        (request, hard, budget): (RenderRequest, HardResourcePolicy, OperationalResourceBudget),
+    ) -> GeometryScene {
+        let scene = export_geometry(&request, &hard, budget, 16).unwrap();
+        let mut request = request;
+        request.options.svg_profile = SvgProfile::Display;
+        let flat = crate::render::render_with_resources(
+            request,
+            &hard,
+            budget,
+            crate::render::CompatFillClipPolicy {
+                tolerance_pixels: 0.1,
+                limits: crate::compat_clip::ClipLimits {
+                    max_nodes: 1000,
+                    max_path_elements: 10_000,
+                    max_flattened_points: 10_000,
+                    max_work: 100_000,
+                    max_output_vertices: 10_000,
+                },
+            },
+        )
+        .unwrap()
+        .svg;
+        for (index, mark) in scene.marks.iter().enumerate() {
+            let pair = mark.pair_fill.as_ref().and_then(|f| f.appearance.as_ref());
+            for (part, appearance) in [("mark", mark.appearance.as_ref()), ("interior", pair)] {
+                let Some(svg) = appearance.map(|a| a.svg.as_str()) else {
+                    continue;
+                };
+                let label = format!("{name}: {part} {index}");
+                let body = svg.rfind("clip-path=\"url(#appearance-canvas)\"").unwrap();
+                let mut at = body + svg[body..].find('<').unwrap();
+                let mut references = Vec::new();
+                if svg[at..].starts_with("<g filter=\"url(#performance_touch_") {
+                    let id = svg[at..].split(['#', ')']).nth(1).unwrap();
+                    references.push(id.to_owned());
+                    at += 1 + svg[at + 1..].find('<').unwrap();
+                }
+                let element = element_at(svg, at);
+                let place = flat
+                    .find(element)
+                    .unwrap_or_else(|| panic!("{label} is not in 2D: {element}"));
+                assert_eq!(
+                    !references.is_empty(),
+                    is_touched_at(&flat, place),
+                    "{label}"
+                );
+                let pointed = |svg: &str| {
+                    ["url(#", "href=\"#"]
+                        .iter()
+                        .flat_map(|reference| svg.split(reference).skip(1))
+                        .map(|rest| rest.split([')', '"']).next().unwrap().to_owned())
+                        .collect::<Vec<_>>()
+                };
+                references.extend(pointed(element));
+                let mut seen = std::collections::BTreeSet::new();
+                while let Some(id) = references.pop() {
+                    if seen.insert(id.clone()) {
+                        let own = definition(svg, &id);
+                        assert_eq!(own, definition(&flat, &id), "{label}: {id}");
+                        references.extend(pointed(&own));
+                    }
+                }
+            }
+        }
+        scene
+    }
+
+    /// Two arcs that close a lens over `center`, each with its own tool.
+    fn closed_pair(center: [f64; 2], tools: [&str; 2], spread: bool) -> [serde_json::Value; 2] {
+        let arc = |side: f64, weight: &str| {
+            let mut arc = serde_json::json!({
+                "primitive": "arc", "center": [center[0], center[1] + 0.03 * side],
+                "radius": 0.0833, "angle_start": 143.13 * side, "angle_end": 36.87 * side,
+                "color": "green", "weight": weight,
+            });
+            if spread {
+                arc["ink_spread"] = "bleed".into();
+            }
+            arc
         };
-        let mut follower = arc([0.5, 0.53], 143.13, 36.87);
+        let mut follower = arc(1.0, tools[1]);
         follower["filled"] = true.into();
         follower["relation"] = serde_json::json!({
             "type": "touching", "target_instruction_index": 0,
             "position_authority": "named_movable",
             "touching_constraints": {"dimensions_fixed": true, "direction_fixed": false},
         });
+        [arc(-1.0, tools[0]), follower]
+    }
+
+    // Failure: a mark's paint in 3D is not the paint 2D gives it: another
+    // colour mix, course, spread or tremor, or a definition it lacks.
+    #[test]
+    fn isolated_paint_is_the_paint_of_the_flat_picture() {
+        let square = |weight: &str| {
+            serde_json::json!({
+                "primitive": "square", "position": [0.1, 0.1], "size": [0.2, 0.2],
+                "color": "red", "filled": true, "weight": weight,
+            })
+        };
+        let free_line = |weight: &str| {
+            serde_json::json!({
+                "primitive": "free_line", "from": [0.05, 0.2], "to": [0.9, 0.25],
+                "color": "blue", "weight": weight,
+            })
+        };
+        let wash = serde_json::json!({
+            "primitive": "circle", "center": [0.7, 0.7], "radius": 0.15,
+            "color": "blue", "filled": true, "weight": "watercolor", "ink_spread": "bleed",
+        });
+        let pair = |tools, spread| {
+            let [leader, follower] = closed_pair([0.5, 0.5], tools, spread);
+            serde_json::json!([leader, follower, square("chalk")])
+        };
+        for (name, instructions) in [
+            (
+                "technical pen",
+                serde_json::json!([square("technical_pen"), free_line("technical_pen")]),
+            ),
+            (
+                "technical pen among others",
+                serde_json::json!([square("chalk"), free_line("technical_pen"), wash]),
+            ),
+            (
+                "gouache",
+                serde_json::json!([square("gouache"), square("brush_thick")]),
+            ),
+            ("watercolour", serde_json::json!([square("chalk"), wash])),
+            (
+                "free line",
+                serde_json::json!([square("pen"), free_line("brush_thin"), wash]),
+            ),
+            ("pair", pair(["brush_thick"; 2], false)),
+            ("spread pair", pair(["brush_thick"; 2], true)),
+            ("spread oil pair", pair(["oil_paint"; 2], true)),
+            ("technical pen pair", pair(["technical_pen"; 2], true)),
+            ("technical pen first", pair(["technical_pen", "pen"], true)),
+            ("technical pen second", pair(["pen", "technical_pen"], true)),
+        ] {
+            let scene =
+                assert_paint_is_in_the_flat_picture(name, scene_request(instructions, "0.24.0"));
+            assert_eq!(
+                name.contains("pair") || name.contains("first") || name.contains("second"),
+                scene.marks[0]
+                    .pair_fill
+                    .as_ref()
+                    .is_some_and(|f| f.appearance.is_some()),
+                "{name}"
+            );
+        }
+    }
+
+    // Failure: an isolated brush fill points at a band tile (or, inside a closed
+    // arc pair, at a mask) that its document lacks, and loses its streaks.
+    #[test]
+    fn isolated_fills_define_everything_they_point_at() {
+        let [leader, follower] = closed_pair([0.5, 0.5], ["brush_thick"; 2], false);
         let square = |weight: &str| {
             serde_json::json!({
                 "primitive": "square", "position": [0.1, 0.1], "size": [0.2, 0.2],
@@ -1690,7 +1957,7 @@ mod tests {
         };
         let scene = process_scene(
             serde_json::json!([
-                arc([0.5, 0.47], -143.13, -36.87),
+                leader,
                 follower,
                 square("gouache"),
                 square("brush_thin"),
@@ -1811,6 +2078,85 @@ mod tests {
         for svg in beyond.iter().flatten() {
             assert!(svg.contains(r#"width="2500" height="2500" x="-750" y="-750""#));
             assert!(dangling(svg).is_empty());
+        }
+    }
+
+    // Failure: a work held in a frame, or the interior of a closed pair, has no
+    // paint past the paper, or has it at another distance.
+    #[test]
+    fn paint_beyond_the_paper_reaches_pairs_and_framed_works() {
+        for framed in [false, true] {
+            let (mut request, hard, budget) = scene_request(
+                serde_json::json!(closed_pair([0.0, 0.5], ["brush_thick"; 2], true)),
+                "0.24.0",
+            );
+            if framed {
+                request.score.canvas = serde_json::from_value(serde_json::json!({
+                    "aspect": "square", "fit": "contain",
+                    "declared_ratio": {"width_units": 16, "height_units": 9},
+                }))
+                .unwrap();
+            }
+            let plain = export_geometry(&request, &hard, budget, 16).unwrap();
+            let mut wide = export_geometry_beyond_paper(&request, &hard, budget, 16, 0.75).unwrap();
+            // The rectangle a mark's paint is cut to.
+            let crop = |svg: &str| {
+                let crop = definition(svg, "appearance-canvas");
+                ["x", "y", "width", "height"].map(|name| {
+                    crop.split_once(&format!(" {name}=\""))
+                        .map_or(0.0, |(_, value)| {
+                            value.split('"').next().unwrap().parse::<f64>().unwrap()
+                        })
+                })
+            };
+            let mut painted = 0;
+            for mark in &mut wide.marks {
+                let pair = mark.pair_fill.as_mut().and_then(|f| f.appearance.as_mut());
+                for appearance in mark.appearance.iter_mut().chain(pair) {
+                    let beyond = appearance.beyond_svg.take().expect("it crosses the edge");
+                    let [x, y, width, height] = crop(&appearance.svg);
+                    assert_eq!(
+                        crop(&beyond),
+                        [x - 750.0, y - 750.0, width + 1500.0, height + 1500.0],
+                        "framed {framed}"
+                    );
+                    assert!(dangling(&beyond).is_empty());
+                    painted += 1;
+                }
+            }
+            assert_eq!(painted, 3);
+            assert_eq!(
+                serde_json::to_value(&wide).unwrap(),
+                serde_json::to_value(&plain).unwrap()
+            );
+        }
+    }
+
+    // Failure: past the total limit some marks, or the interiors of pairs, keep
+    // the paint past the paper and the rest stop at the edge.
+    #[test]
+    fn paint_beyond_the_paper_is_dropped_from_every_mark_and_pair_at_once() {
+        let (request, hard, budget) = scene_request(
+            serde_json::json!(closed_pair([0.0, 0.5], ["pen"; 2], false)),
+            "0.24.0",
+        );
+        let scene = export_geometry_beyond_paper(&request, &hard, budget, 16, 0.75).unwrap();
+        let count = |marks: &[GeometryMark]| {
+            serde_json::to_string(marks)
+                .unwrap()
+                .matches("beyondSvg")
+                .count()
+        };
+        for (beyond, kept) in [(TOTAL_SVG_BYTES - 1, 3), (TOTAL_SVG_BYTES, 0)] {
+            let mut marks = scene.marks.clone();
+            let mut bytes = PaintBytes {
+                paper: 1,
+                beyond,
+                omitted: false,
+            };
+            bytes.keep_within_limit(&mut marks);
+            assert_eq!((count(&marks), bytes.omitted), (kept, kept == 0));
+            assert!(marks.iter().all(|mark| mark.appearance.is_some()));
         }
     }
 

@@ -11,6 +11,7 @@ This file records changes chronologically. If a historical note conflicts with t
 - In **Exhibit** on the Web and in the 3D view on the Mac and iPad, the paint on the solids now matches the 2D picture. Saved works and the 2D picture do not change.
   - Gouache and brush fills show their bands, and media such as watercolor mix with the work's other colors.
   - The paint of a free line takes the same course around earlier shapes as in 2D.
+  - The paint of technical pen shapes no longer carries a hand tremor.
   - In Exhibit, works with arcs or rings that reach far outside the paper are no longer blurred. Films saved from it do the same.
 
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.

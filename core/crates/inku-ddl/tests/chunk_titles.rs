@@ -190,3 +190,30 @@ fn each_score_instruction_names_its_chunk() {
         ]
     );
 }
+
+/// Failure: a work drawn before DDL 42, whose DDL has a sentence only today's
+/// DDL reads, loses its chunks, and the exhibition moves its marks one by one.
+/// The saved instructions are met past the one the drawing left out; a Score
+/// of other instructions, or of more than the DDL gives, has no chunks.
+#[test]
+fn a_saved_score_keeps_its_chunks_past_a_sentence_read_only_today() {
+    let circle = "「月」\n画面の横0.5、縦0.3の位置に、直径0.2の黄の塗りの円を1個置く。\n";
+    let line = "「道」\n画面の横0.1、縦0.6から横0.9、縦0.6まで、灰のペンの太い実線を1本引く。\n";
+    let square = "「家」\n画面の横0.5、縦0.8の位置に、幅0.2、高さ0.2の赤の塗りの四角を1個置く。";
+    let ja = ResolvedInstructionLanguage::Ja;
+    let today = compile(&format!("{circle}{line}{square}"), ja);
+    assert_eq!(today.score().unwrap().instructions.len(), 3);
+    let drawn = compile(&format!("{circle}{square}"), ja);
+    let mut saved = drawn.score().unwrap().instructions.clone();
+    let names = |saved: &[_]| inku_ddl::saved_instruction_chunks(&today, saved);
+    let named = |list: &[&str]| Some(list.iter().map(|name| Some((*name).into())).collect());
+    assert_eq!(names(&saved), named(&["月", "家"]));
+
+    saved.swap(0, 1);
+    assert_eq!(names(&saved), None);
+
+    let mut whole = today.score().unwrap().instructions.clone();
+    assert_eq!(names(&whole), named(&["月", "道", "家"]));
+    whole.push(whole[0].clone());
+    assert_eq!(names(&whole), None);
+}

@@ -2227,24 +2227,24 @@ mod tests {
         // the message, the schema and the record did not.
         let expected = [
             [
-                "44b2ca6ac661d0af817fa6e1fe5d92c445772eeb57ef4bd3119ff797a86d3705",
+                "0a0698d010f5b1db4367f3ab8888d4ee3eee674e0169dac92781d41682d220b7",
                 "98b75c87f921452e3c2e5ae22e0a49e4d3b31a876f67744c1bd016d7d75789af",
-                "aab3d1c255198a3c5e3e1dd69b3447ad81ef9b816b465d18d0c93ed37289df27",
+                "c1f429b2e0a9a5c2704d2c8c3ab8529f139aaaea43416a23f9f90d9612468a8b",
             ],
             [
-                "710ac06ff9ff31e1caa51e3047c3901f8b5b62c2e89a5d01e930df3b12603ede",
+                "f72ff52a31edce3a75cf826520e97366bad186923f0f770b4be764e3defab5b4",
                 "50b52d6b19f33a7f20ce1a119eb67744bbcaddc80f9b3d9d76277c3aae319afc",
-                "15dcb13a4c4540dc5eaf4cca4bb307395c93bc33113f6eb63960a17650958169",
+                "3fd6dee11879b114b0bc521d96c51dba5e5b8b38a78db7f6f7b19d3dbd3d4f94",
             ],
             [
-                "261d04dc75bd7496e87a847cc49718f7a562cce0c16da70bf51493e07527d8b1",
+                "857664a8fcd34313c114c3bcb3c87db92dc39c07c7d7bbe01e263d8f6ad1b4bb",
                 "8c698e36a4323515d5f4f70227a8c7c5f84fc404d30efd0e60c5f31a970cc2a5",
-                "52157aba2312ad32bd8479478846a7e51e69ddb336b51868d76dd07e1778f710",
+                "93387f041df6910ca826f3e34f027c28184a275f498934cf6db53436df653009",
             ],
             [
-                "7aaf374ea80111ee3f201b4fd5115bf6655d54d4549d6d5cb0de6d9d1a5e691e",
+                "e2e202fbf01234688da99253ef426c85d50814bfa0dd1b7be3bad4fa4568958b",
                 "332401119613fd6bd84bf793aea2eb9cd53f598bcfbc964ab46f556cafce8feb",
-                "8d6ba90103dcb6b265a10e1f5c7a16e19d9b87dcac716a333a38212e2f253943",
+                "4d7bb9bb14b1c59b3695f1c000c7350b09cd9a11ba146a5ab53dc98b0ebd9399",
             ],
         ];
         let mut index = 0;

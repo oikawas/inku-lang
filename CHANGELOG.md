@@ -10,6 +10,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Works painted **In words** and **With a plan** come out better. This applies to new works; saved ones do not change.
   - In words: when fitting a thing to a law of composition would part shapes that touch, or lay shapes over others they stood clear of, the thing stays where it was written. A head and its body, or a balloon and its basket, come apart less often. **Refit to the law** in the instruction editor follows the same rule.
+  - The law of symmetry no longer moves two shapes that are already symmetric, or that both stand on the axis.
   - The color law "contrast of extension" no longer resizes shapes. It chooses colors that fit their sizes: lighter colors on smaller shapes, darker ones on larger.
 
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.

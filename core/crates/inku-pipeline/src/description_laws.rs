@@ -1108,6 +1108,20 @@ fn translate_thing(doc: &mut ThingDocument, thing: u64, dx: f64, dy: f64) -> Fit
     }
 }
 
+/// Whether a thing's two parts are symmetric about the axis (`k` 0 the
+/// vertical one, 1 the horizontal one) where they stand: as far from it on
+/// either side, or both on it.
+fn mirrored(centers: &[[f64; 2]], k: usize, units: [f64; 2]) -> bool {
+    let [a, b] = centers else {
+        return false;
+    };
+    let pair = (a[k] + b[k] - 1.0).abs() * units[k] < 0.04
+        && (a[1 - k] - b[1 - k]).abs() * units[1 - k] < 0.04;
+    pair || centers
+        .iter()
+        .all(|c| (c[k] - 0.5).abs() * units[k] < OK_PLACE)
+}
+
 fn move_parts(doc: &mut ThingDocument, moves: &[(Vec<usize>, f64, f64)]) -> Fit {
     for (part, dx, dy) in moves {
         if !doc.move_by(part, *dx, *dy, 1.0, [0.0, 0.0]) {
@@ -1368,6 +1382,10 @@ fn measure_mode(
                         .filter_map(|part| m.doc.box_of(part).map(center))
                         .collect();
                     let k = usize::from(axis != "vertical");
+                    if mirrored(&cs, k, m.doc.units) {
+                        m.record("B8", thing, Some(0.0), "place", MeasureState::Ok, "");
+                        continue;
+                    }
                     let mut order = [0, 1];
                     order.sort_by(|a, z| cs[*a][k].total_cmp(&cs[*z][k]));
                     let mean = f64::midpoint(cs[0][1 - k], cs[1][1 - k]);
@@ -2672,6 +2690,36 @@ mod tests {
         let mut doc = placed(&row);
         assert_eq!(measure(&mut doc, &b9, true)[0].state, MeasureState::Fitted);
         assert!((doc.numbers(1).values[0] - 0.5).abs() < 1e-6);
+    }
+
+    /// Two parts symmetric about B8's axis, or both on it, stand as they are;
+    /// two that are neither go to 0.382 and 0.618.
+    #[test]
+    fn a_symmetric_pair_is_not_moved() {
+        for (axis, a, b, state) in [
+            ("vertical", (0.3, 0.5), (0.7, 0.5), MeasureState::Ok),
+            ("horizontal", (0.5, 0.3), (0.5, 0.7), MeasureState::Ok),
+            ("vertical", (0.5, 0.25), (0.51, 0.7), MeasureState::Ok),
+            ("horizontal", (0.25, 0.5), (0.7, 0.51), MeasureState::Ok),
+            ("vertical", (0.3, 0.5), (0.6, 0.5), MeasureState::Fitted),
+            ("vertical", (0.35, 0.45), (0.65, 0.55), MeasureState::Fitted),
+        ] {
+            let b8 = two_things("B8", json!({"targets":[{"thing":1,"axis":axis}]}));
+            let (a, b) = (disc(a.0, a.1, 0.1), disc(b.0, b.1, 0.1));
+            let lines = [(1, a.as_str()), (1, b.as_str())];
+            let mut doc = placed(&lines);
+            assert_eq!(
+                measure(&mut doc, &b8, true)[0].state,
+                state,
+                "{axis} {a} {b}"
+            );
+            if state == MeasureState::Ok {
+                assert_eq!(doc.lines, placed(&lines).lines);
+            } else {
+                assert!((doc.numbers(0).values[0] - GOLDEN.0).abs() < 1e-6);
+                assert!((doc.numbers(1).values[0] - GOLDEN.1).abs() < 1e-6);
+            }
+        }
     }
 
     #[test]

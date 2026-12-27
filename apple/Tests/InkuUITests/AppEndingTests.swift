@@ -89,7 +89,10 @@ import XCTest
                        InkuConfirmation(heading: "書きかけを捨てて終了しますか？", message: "記述・作品名の書きかけは、まだ保存していません。",
                                         runLabel: "捨てて終了", destructive: true, stayLabel: "書き続ける"))
         let options = display.endingQuestion(EndingLoss(candidates: true))
-        XCTAssertEqual([options.message, options.stayLabel], ["推敲の候補は、まだ保存していません。", "このまま続ける"])
+        XCTAssertEqual([options.heading, options.message, options.stayLabel],
+                       ["推敲の候補を捨てて終了しますか？", "推敲の候補は、まだ保存していません。", "このまま続ける"])
+        XCTAssertEqual(display.endingQuestion(EndingLoss(writing: [.description], candidates: true)).heading,
+                       "書きかけを捨てて終了しますか？")
         XCTAssertEqual(display.endingQuestion(EndingLoss(writing: [.moved])),
                        InkuConfirmation(heading: "動かした物を捨てて終了しますか？", message: "動かした物は、まだ残していません。",
                                         runLabel: "捨てて終了", destructive: true, stayLabel: "動かし続ける"))
@@ -98,11 +101,12 @@ import XCTest
         XCTAssertEqual(written.message, "記述の書きかけは、まだ保存していません。\n動かした物は、まだ残していません。")
         let saving = display.endingQuestion(EndingLoss(saving: true))
         XCTAssertEqual([saving.heading, saving.message, saving.stayLabel],
-                       ["動かした物を捨てて終了しますか？", "動かした物を、まだ残し終えていません。", "このまま続ける"])
+                       ["動かした物を捨てて終了しますか？", "動かした物を保存している途中です。", "このまま続ける"])
         let both = display.endingQuestion(EndingLoss(writing: [.description, .moved], candidates: true, saving: true))
         XCTAssertEqual(both.message.split(separator: "\n").count, 4); XCTAssertEqual(both.stayLabel, "このまま続ける")
         display.preferences.language = "en"
         XCTAssertEqual(display.endingQuestion(EndingLoss(writing: [.description])).heading, "Discard your changes and quit?")
+        XCTAssertEqual(display.endingQuestion(EndingLoss(candidates: true)).heading, "Discard the refinement options and quit?")
     }
 
     func testOneWayOutAsksOnce() {

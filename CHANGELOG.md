@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On the iPad, a short, quick pull now moves a thing in a picture. Before, it could be taken back when the finger was lifted, and nothing moved.
 - When you move the things in a picture, a straight line that the hand drew with a wide sway can now be held anywhere on the line you see. Before, some could be held only near the straight path between their ends. Pictures and saved works do not change.
 - In the Mac and iPad apps, when only refinement options are unsaved, the question before quitting now reads “Discard the refinement options and quit?” instead of “Discard your changes and quit?”
 - In the Mac, iPad and iPhone apps, English messages now use the singular for a count of one: “Exported 1 file.” instead of “Exported 1 files.” This covers the messages for exports, the trash, candidates, the demo and similar.

@@ -342,9 +342,10 @@ struct ArtworkCanvas: View {
                   case .ended: activeCompositionThing?.wrappedValue = nil
                   }
               }
+              // Only on the phone: a short pull counts as a tap too, and would be taken from the finger that moves a thing.
               .simultaneousGesture(SpatialTapGesture().onEnded { value in
-                  if phone { activeCompositionThing?.wrappedValue = thing(at: value.location, size: size, box: box) }
-              })
+                  activeCompositionThing?.wrappedValue = thing(at: value.location, size: size, box: box)
+              }, including: phone ? .all : .subviews)
               .onChange(of: GrabShown(workID: grab?.workID, shown: picture.error != nil || picture.imageSVG == svg && !picture.loading), initial: true) { _, now in
                   if now.shown { grab?.session.pictureShown(workID: now.workID) }
               }

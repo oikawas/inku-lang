@@ -89,9 +89,11 @@ extension AppModel {
         let writes = loss.writing.contains { $0 != .moved }, moves = loss.writing.contains(.moved)
         var lines = loss.writing.isEmpty ? [] : [leaveWritingMessage(loss.writing)]
         if loss.candidates { lines.append(label("推敲の候補は、まだ保存していません。", "The refinement options are not saved yet.")) }
-        if loss.saving { lines.append(label("動かした物を、まだ残し終えていません。", "The things you moved are still being saved.")) }
+        if loss.saving { lines.append(label("動かした物を保存している途中です。", "The things you moved are still being saved.")) }
         let onlyMoves = !writes && !loss.candidates
+        let onlyCandidates = loss.candidates && loss.writing.isEmpty && !loss.saving
         return InkuConfirmation(heading: onlyMoves ? label("動かした物を捨てて終了しますか？", "Discard the moves and quit?")
+                                    : onlyCandidates ? label("推敲の候補を捨てて終了しますか？", "Discard the refinement options and quit?")
                                     : label("書きかけを捨てて終了しますか？", "Discard your changes and quit?"),
                                 message: lines.joined(separator: "\n"), runLabel: label("捨てて終了", "Discard and quit"), destructive: true,
                                 stayLabel: writes && !moves ? webCopy("leaveWritingStay", "書き続ける")

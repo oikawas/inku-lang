@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In the Mac, iPad and iPhone apps, English messages now use the singular for a count of one: “Exported 1 file.” instead of “Exported 1 files.” This covers the messages for exports, the trash, candidates, the demo and similar.
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
   - On the Mac and iPad, the button is to the left of **New** in the description. Choosing a text starts a new work, as **New** does. With unsaved writing, you are asked first.
   - On the iPhone, it is to the left of the camera in the **Create** window.

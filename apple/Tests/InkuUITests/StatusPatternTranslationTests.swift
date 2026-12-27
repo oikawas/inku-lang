@@ -83,4 +83,30 @@ final class StatusPatternTranslationTests: XCTestCase {
         ]
         XCTAssertEqual(samples.map { InkuLocalization.message($0, language: "en") }, expected)
     }
+
+    func testStatusPatternsCountOneInTheSingular() {
+        let expected = [
+            "1個のモデルを取得しました。": "Loaded 1 model.",
+            "1作品を表示しました。次の生成まで1秒": "Displayed 1 work. Next generation in 1 second.",
+            "1作品を表示しました。次の生成まで42秒": "Displayed 1 work. Next generation in 42 seconds.",
+            "42作品を表示しました。次の生成まで1秒": "Displayed 42 works. Next generation in 1 second.",
+            "1作品を表示しました。": "Displayed 1 work.",
+            "1 世代の推敲を完了しました。作品の選択は利用者が行います。":
+                "Completed 1 generation of refinement. You choose the works to use.",
+            "1件の候補を用意しました。保存する候補を選択してください。":
+                "Prepared 1 candidate. Choose which candidates to save.",
+            "保存を停止しました。保存済み 1件は履歴と系譜に残ります。":
+                "Saving stopped. 1 saved work remains in history and lineage.",
+            "選択した1件を保存しました。": "Saved 1 selected work.",
+            "1作品を描画・エンコードしています…": "Rendering and encoding 1 work…",
+            "1ファイルを書き出しました。": "Exported 1 file.",
+            "1 件をごみ箱へ移しました": "Moved 1 work to Trash",
+            "1 件を戻しました": "Restored 1 work",
+            "1 件を完全に削除しました": "Permanently deleted 1 work",
+        ]
+        for (status, english) in expected {
+            XCTAssertEqual(InkuLocalization.message(status, language: "en"), english)
+            XCTAssertEqual(InkuLocalization.message(status, language: "ja"), status)
+        }
+    }
 }

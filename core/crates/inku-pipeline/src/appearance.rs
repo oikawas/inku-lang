@@ -32,7 +32,7 @@ use crate::laws::{layer_of, round3};
 
 /// The clip limits the Server draws with (its default manifest). The editable
 /// SVG clips no fill by them; the renderer takes them with a resource policy.
-const CLIP: CompatFillClipPolicy = CompatFillClipPolicy {
+pub(crate) const CLIP: CompatFillClipPolicy = CompatFillClipPolicy {
     tolerance_pixels: 0.1,
     limits: ClipLimits {
         max_nodes: 50_000,

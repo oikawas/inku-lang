@@ -612,6 +612,38 @@ fn add_line_hand(centerline: &mut [Point], samples: &[StrokeSample], start: Poin
     }
 }
 
+/// Where the hand drew a line, for a reader of the drawn line rather than the
+/// one the hand was asked to follow.
+#[cfg(feature = "geometry-export")]
+pub(crate) mod drawn_line {
+    use std::cell::RefCell;
+
+    use crate::types::Point;
+
+    thread_local! {
+        /// The first line a hand has drawn since [`recorded`] began.
+        static DRAWN: RefCell<Option<Vec<Point>>> = const { RefCell::new(None) };
+    }
+
+    /// Draw one mark, and give the middle of its hand-drawn line in pixels.
+    /// Empty when no hand drew one.
+    pub(crate) fn recorded(draw: impl FnOnce()) -> Vec<Point> {
+        DRAWN.with(|drawn| *drawn.borrow_mut() = Some(Vec::new()));
+        draw();
+        DRAWN
+            .with(|drawn| drawn.borrow_mut().take())
+            .unwrap_or_default()
+    }
+
+    pub(super) fn record(points: impl Iterator<Item = Point>) {
+        DRAWN.with(|drawn| {
+            if let Some(line) = drawn.borrow_mut().as_mut().filter(|line| line.is_empty()) {
+                line.extend(points);
+            }
+        });
+    }
+}
+
 pub(crate) fn hand_line(
     instruction: &Instruction,
     start: Point,
@@ -706,6 +738,8 @@ pub(crate) fn hand_line(
         if !has_connected_centerline && instruction.weight != Weight::Computer {
             add_line_hand(&mut centerline, &varied.samples, start, end);
         }
+        #[cfg(feature = "geometry-export")]
+        drawn_line::record(centerline.iter().copied());
         if broken {
             performed.clone_from(&varied.samples);
             for (sample, point) in performed.iter_mut().zip(&centerline) {
@@ -758,6 +792,8 @@ pub(crate) fn hand_line(
             },
             hand,
         );
+        #[cfg(feature = "geometry-export")]
+        drawn_line::record(stroke.samples.iter().map(|sample| sample.point));
         let band = if flat {
             let points = stroke
                 .samples

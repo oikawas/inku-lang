@@ -14,7 +14,11 @@ use crate::geometry::{
     size_to_pixels,
 };
 use crate::mark_geometry::MarkGeometry;
-use crate::marks::{MarkContext, free_line_centerline, free_line_obstacle, mark_style, style_dash};
+use crate::mark_paths::drawn_line;
+use crate::marks::{
+    MarkContext, free_line_centerline, free_line_obstacle, mark_style,
+    render_instruction_with_line_centerline, style_dash,
+};
 use crate::performance::{PerformanceRequest, PerformedInstruction};
 use crate::planning::instruction_anchor_on_canvas;
 use crate::support::{DEFAULT_SUPPORT, support_for_ground};
@@ -107,6 +111,8 @@ impl GeometryAppearance {
 
 /// Paint limits: one mark's SVG, and all the marks' together. An object's
 /// drawing is many marks, so it has only the second, after the other marks.
+/// More points than this in all the shapes and clips are not given out.
+const MAXIMUM_POINTS: usize = 524_288;
 const MARK_SVG_BYTES: usize = 2 * 1024 * 1024;
 const TOTAL_SVG_BYTES: usize = 16 * 1024 * 1024;
 
@@ -873,10 +879,27 @@ pub fn export_geometry_marks(
     export_scene(request, hard, budget, maximum_marks, Painting::None)
 }
 
+/// [`export_geometry_marks`] with each straight line where the hand drew it: it
+/// can sway from the line the Score asks for by a tenth of the paper. The other
+/// shapes stay within a hundredth, and are the same.
+///
+/// For a reader of what is under a finger. The other readers keep to the asked
+/// line, as does a line that would pass the limit of points.
+pub fn export_geometry_drawn_marks(
+    request: &RenderRequest,
+    hard: &HardResourcePolicy,
+    budget: OperationalResourceBudget,
+    maximum_marks: usize,
+) -> Result<GeometryScene, String> {
+    export_scene(request, hard, budget, maximum_marks, Painting::DrawnLines)
+}
+
 /// How much of each mark [`export_scene`] paints.
 #[derive(Clone, Copy)]
 enum Painting {
     None,
+    /// None, with the straight lines where the hand drew them.
+    DrawnLines,
     Paper,
     Beyond(f64),
 }
@@ -981,7 +1004,7 @@ fn export_scene(
     maximum_marks: usize,
     painting: Painting,
 ) -> Result<GeometryScene, String> {
-    let with_appearance = !matches!(painting, Painting::None);
+    let with_appearance = matches!(painting, Painting::Paper | Painting::Beyond(_));
     let paper = request.options.canvas;
     let paper_unit = paper.unit();
     if !paper_unit.is_finite() || paper_unit <= 0.0 {
@@ -992,7 +1015,7 @@ fn export_scene(
     let unit = canvas.unit();
     let reach = match painting {
         Painting::Beyond(reach) => Some(reach * paper_unit),
-        Painting::None | Painting::Paper => None,
+        Painting::None | Painting::DrawnLines | Painting::Paper => None,
     };
     request
         .score
@@ -1304,7 +1327,7 @@ fn export_scene(
             );
             let mut transform = performed.transform.compose(rotation);
             let points = |p: Vec<Point>| p.into_iter().map(|p| xy(p, unit)).collect::<Vec<_>>();
-            let shape = match geometry {
+            let mut shape = match geometry {
                 MarkGeometry::Circle { center, radius } => GeometryShape::Round {
                     center: xy(point_to_pixels(center, canvas), unit),
                     radii: [radius, radius],
@@ -1435,12 +1458,43 @@ fn export_scene(
                 GeometryShape::Contour { points } | GeometryShape::Path { points } => points.len(),
             };
             point_count += clips.iter().map(Vec::len).sum::<usize>();
-            if point_count > 524_288 {
+            if point_count > MAXIMUM_POINTS {
                 return Err("geometry_budget_exceeded".into());
             }
             let is_object = objects
                 .templates
                 .contains_key(&performed.original_instruction_index);
+            if matches!(painting, Painting::DrawnLines)
+                && !is_object
+                && matches!(geometry, MarkGeometry::Line { .. })
+            {
+                // Only the line is read: the plainest paint will do.
+                let context = MarkContext {
+                    profile: SvgProfile::Compat,
+                    ..context
+                };
+                let connected = performed.line_centerline.as_deref();
+                let line = drawn_line::recorded(|| {
+                    render_instruction_with_line_centerline(
+                        instruction,
+                        geometry,
+                        context,
+                        connected,
+                        &obstacles,
+                    );
+                });
+                if line.len() > 1 && point_count + line.len() <= MAXIMUM_POINTS {
+                    point_count += line.len();
+                    // The painter turns a line that stands alone after the hand
+                    // has drawn it; the others are drawn where they stand.
+                    if !context.geometry_transform.is_identity() {
+                        transform = AffineTransform::identity();
+                    }
+                    shape = GeometryShape::Path {
+                        points: points(line),
+                    };
+                }
+            }
             let mut dash_spans = Vec::new();
             let appearance = if with_appearance && is_object {
                 boxed_obstacles.get_or_insert_with(|| obstacles.clone());

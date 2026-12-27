@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use inku_ddl::ddl_title_name;
-use inku_render::geometry_export::{GeometryMark, GeometryShape, export_geometry_marks};
+use inku_render::geometry_export::{GeometryMark, GeometryShape, export_geometry_drawn_marks};
 use inku_render::types::RenderRequest;
 use inku_score::math::DetFloat;
 use inku_score::{
@@ -698,7 +698,7 @@ pub(super) fn grab_map(request: GrabMapRequest) -> Result<Value, Refusal> {
                     .map(|(index, _)| index),
             )
             .collect();
-        let scene = export_geometry_marks(
+        let scene = export_geometry_drawn_marks(
             &RenderRequest { score, options },
             &request.render.hard_policy,
             request.render.operational_budget,
@@ -878,6 +878,81 @@ pub(super) mod tests {
         assert_eq!(answer["picked"], 1);
         // It takes nothing along.
         assert_eq!(answer["units"][1]["together"]["lines"], json!([1]));
+    }
+
+    #[test]
+    fn a_line_is_held_where_the_hand_drew_it() {
+        let config = config();
+        for line in [
+            "画面の横0.5、縦0.5の位置に、回転0度の青の太いガッシュの破線の長さ0.8の線を1本置く。",
+            "画面の横0.5、縦0.5の位置に、回転30度の青の太いガッシュの長さ0.8の線を1本置く。",
+        ] {
+            let ddl = format!("画面比1:1。\n{line}");
+            let score = drawn(&config, &ddl);
+            let render = render_input(&config, &score);
+            let input: RenderInput = serde_json::from_value(render.clone()).unwrap();
+            let request = RenderRequest {
+                score: read_score(&score).unwrap().0,
+                options: serde_json::from_value(input.request.options).unwrap(),
+            };
+            // The painted dashes and strokes, turned as the painter turns them.
+            let svg = inku_render::render::render_with_resources(
+                request,
+                &input.hard_policy,
+                input.operational_budget,
+                crate::appearance::CLIP,
+            )
+            .unwrap()
+            .svg;
+            let turn = svg.split("rotate(").nth(1).map(|rest| {
+                let numbers = rest[..rest.find(')').unwrap()].split(' ');
+                let numbers: Vec<f64> = numbers.map(|word| word.parse().unwrap()).collect();
+                [numbers[0].to_radians(), numbers[1], numbers[2]]
+            });
+            let painted: Vec<[f64; 2]> = svg
+                .split(" d=\"M ")
+                .skip(1)
+                .flat_map(|path| path[..path.find('"').unwrap()].split(['M', 'L']))
+                .filter_map(|point| {
+                    let mut numbers = point.trim().trim_end_matches(" Z").split(' ');
+                    let x = numbers.next()?.parse::<f64>().ok()?;
+                    Some([x, numbers.next()?.parse::<f64>().ok()?])
+                })
+                .map(|[x, y]| match turn {
+                    Some([turn, cx, cy]) => {
+                        let (sin, cos) = (turn.dsin(), turn.dcos());
+                        let (x, y) = (x - cx, y - cy);
+                        [
+                            (cx + x * cos - y * sin) / 1000.0,
+                            (cy + x * sin + y * cos) / 1000.0,
+                        ]
+                    }
+                    None => [x / 1000.0, y / 1000.0],
+                })
+                .collect();
+            let angle = turn.map_or(0.0, |turn| turn[0]);
+            let away =
+                |at: &[f64; 2]| ((at[1] - 0.5) * angle.dcos() - (at[0] - 0.5) * angle.dsin()).abs();
+            let farthest = painted
+                .iter()
+                .max_by(|a, b| away(a).total_cmp(&away(b)))
+                .unwrap();
+            assert!(away(farthest) > 0.03, "{line}: {}", away(farthest));
+            let picked = |point: [f64; 2]| {
+                ask(&json!({"action": "grab_map", "config": config, "ddl": ddl,
+                    "render": render, "point": point, "reach": 0.02}))["picked"]
+                    .clone()
+            };
+            assert_eq!(picked(*farthest), 1, "{line}");
+            // The same way off the asked line on its other side: bare paper.
+            let across = [-angle.dsin(), angle.dcos()];
+            let side = (farthest[1] - 0.5) * across[1] + (farthest[0] - 0.5) * across[0];
+            let bare = [
+                farthest[0] - 2.0 * side * across[0],
+                farthest[1] - 2.0 * side * across[1],
+            ];
+            assert_eq!(picked(bare), Value::Null, "{line}");
+        }
     }
 
     #[test]

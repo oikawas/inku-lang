@@ -8,13 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- A work's music is now written around one melody. In the Standard exhibition, Listen, WAV export and the apps, the same work gives a different song from before (Onpu engine 14).
-  - The path through the shapes gives a tune of two bars, which grows through an introduction, theme, middle part, return of the theme and close. Chords, bass, accompaniment and drums are placed to serve that melody. Before, a part for each shape was layered.
-  - There are nine ensembles, with new sounds such as choirs that carry the melody, an electric piano, synth basses, a great drum and a gong.
-  - Waves and wind come where the melody rests.
-  - In the new songs, the viewing styles Beat and Festival change the speed, the reverb and the levels of melody, accompaniment and strokes.
-  - Each work still has its own scale, which is not replaced by a Western one. A work that yields no song is played by the earlier method.
-  - The songs of Chamber and Compose from the painting do not change. Saved works are not rewritten. The parts under the DDL's title lines are now kept even when the DDL has a line that only the present DDL reads.
 - In the Mac and iPad apps, when only refinement options are unsaved, the question before quitting now reads “Discard the refinement options and quit?” instead of “Discard your changes and quit?”
 - In the Mac, iPad and iPhone apps, English messages now use the singular for a count of one: “Exported 1 file.” instead of “Exported 1 files.” This covers the messages for exports, the trash, candidates, the demo and similar.
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
@@ -1232,6 +1225,16 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.684 (2026-12-27 / Build 1776)
+
+- A work's music is now written around one melody. In the Standard exhibition, Listen, WAV export and the apps, the same work gives a different song from before (Onpu engine 14).
+  - The path through the shapes gives a tune of two bars, which grows through an introduction, theme, middle part, return of the theme and close. Chords, bass, accompaniment and drums are placed to serve that melody. Before, a part for each shape was layered.
+  - There are nine ensembles, with new sounds such as choirs that carry the melody, an electric piano, synth basses, a great drum and a gong.
+  - Waves and wind come where the melody rests.
+  - In the new songs, the viewing styles Beat and Festival change the speed, the reverb and the levels of melody, accompaniment and strokes.
+  - Each work still has its own scale, which is not replaced by a Western one. A work that yields no song is played by the earlier method.
+  - The songs of Chamber and Compose from the painting do not change. Saved works are not rewritten. The parts under the DDL's title lines are now kept even when the DDL has a line that only the present DDL reads.
 
 ## v2.15.683 (2026-12-26 / Build 1775)
 

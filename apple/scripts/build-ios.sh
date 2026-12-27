@@ -183,17 +183,13 @@ if [[ "$PHYSICAL" == true ]]; then
     # The installed app's works and settings are copied aside first: installing can migrate its database at the
     # next start, and the app starts right after the install (ios-app plan step 6).
     # An app that has not stored anything yet (it never got past its first screen) has no Application Support.
-    # The listings are read whole first: `devicectl … | grep -q` fails under pipefail when grep stops reading early.
-    installed="$(xcrun devicectl device info apps --device "$PHYSICAL_UDID" --bundle-id "$BUNDLE_ID" 2>/dev/null || true)"
-    library=''
-    if grep -q "$BUNDLE_ID" <<< "$installed"; then
-        library="$(xcrun devicectl device info files --device "$PHYSICAL_UDID" --domain-type appDataContainer \
-            --domain-identifier "$BUNDLE_ID" --subdirectory Library --no-recurse 2>/dev/null || true)"
-    fi
+    # A device whose data cannot be read is not installed to: the copy would be missing (2026-12-27).
+    app_data="$(python3 "$APPLE/scripts/device_backups.py" app-data "$PHYSICAL_UDID" "$BUNDLE_ID")" \
+        || { printf 'Nothing was installed on %s.\n' "$PHYSICAL_UDID" >&2; exit 1; }
     # The author's rule (2026-11-15): one copy a day for each device, and at most two kept (device_backups.py).
     DEVICE_BACKUPS="$BACKUP_ROOT/$PHYSICAL_UDID"
-    if ! grep -q '^Application Support ' <<< "$library"; then
-        :
+    if [[ "$app_data" != stored ]]; then
+        printf 'Not copied: %s has nothing to copy (%s).\n' "$PHYSICAL_UDID" "$app_data"
     elif today_copy="$(python3 "$APPLE/scripts/device_backups.py" taken-today "$DEVICE_BACKUPS")"; then
         printf 'Not copied: %s already has a copy taken today (%s).\n' "$PHYSICAL_UDID" "$today_copy"
     else

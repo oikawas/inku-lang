@@ -2,10 +2,16 @@
 
 This page shows the screen with the UI mode set to {{ui:web:uiModeFull}}. Press the {{ui:web:uiModeLabel}} button (the icon with bars) in the rail on the left and choose {{ui:web:uiModeFull}}. Leave every drawing setting at its default.
 
-{{include:shared/first-subject}}
+For your first work, try this sentence.
+
+```text
+Half a lemon on a round blue plate, cut side up: a yellow wheel with white spokes.
+```
+
+A short line is enough. Write what you want to see, in plain words. The same sentence gives a different picture each time you paint it.
 
 1. In the input panel, press {{ui:web:clearInputBtn}} to the right of {{ui:web:inputSectionLabel}}. The previous work and description are cleared.
-2. Type the sentence above into the {{ui:web:inputSectionLabel}} box. You can also choose a text from {{ui:web:examplesTitle}}, to the left of {{ui:web:clearInputBtn}}; it becomes the description of a new work.
+2. Type the sentence above into the {{ui:web:inputSectionLabel}} box. You can also choose it from {{ui:web:examplesTitle}}, to the left of {{ui:web:clearInputBtn}}, where it is one of the texts. The text you choose becomes the description of a new work.
 3. Press {{ui:web:submitBtn}}.
 
 {{capture:first-work-input}}
@@ -19,7 +25,7 @@ While it paints, the progress shows. When it is done, the work appears in the {{
 
 ### Adjust placement
 
-For {{ui:web:drawDefaultsRead}}, choose {{ui:web:drawDefaultsPlacement}} only in {{ui:web:drawDefaultsTitle}}. Choose {{ui:web:placementWords}} (default) or {{ui:web:placementNumbers}} separately for descriptions and description batches. A child drawn from the input panel uses the current tab’s setting.
+For {{ui:web:drawDefaultsRead}}, choose {{ui:web:drawDefaultsPlacement}} only in {{ui:web:settingsNavDrawDefaults}}. Choose {{ui:web:placementWords}} (default) or {{ui:web:placementNumbers}} separately for descriptions and description batches. A child drawn from the input panel uses the current tab’s setting.
 
 Click underlined words to open their numbers. Drawing places only phrases marked {{ui:web:placementWordsTag}} or {{ui:web:placementEmpty}}. Turn on {{ui:web:placementShow}} and drag a cross, frame or line. Dashed marks show recorded positions and solid marks show current positions. For a numeric rotation on one object with a definite center, drag the handle at the tip of the short line from the center to change the angle.
 
@@ -33,7 +39,7 @@ Click {{ui:web:placementMoved}} and then {{ui:web:placementBind}} to keep its cu
 
 See the picture across the whole screen with music. It plays sound.
 
-1. In the {{ui:web:tabCanvas}} tab, press the {{ui:web:museumRoom}} button (the easel icon) at the bottom right of the work.
+1. In the {{ui:web:tabCanvas}} tab, press the {{ui:web:museumLaunch}} button (the easel icon) at the bottom right of the work.
 2. Press {{ui:web:museumOptions}} to choose {{ui:web:museumView}}. It starts with {{ui:web:museumViewAuto}}, which selects the one that suits the work. {{ui:web:museumViewSolid}} turns the shapes into solids that move. {{ui:web:museumViewSpace}} spreads sky, sea and land at the back, with things standing in them.
 3. Press {{ui:web:museumExit}} to return.
 

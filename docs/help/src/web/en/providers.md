@@ -36,10 +36,13 @@ Then enter the key in inku on the Web.
 
 ### Choose the model to paint with
 
-Once connected, choose the model on the painting screen.
+Once connected, choose the drawing model in the settings. It starts with {{ui:"gpt-6.2-sol"}} on ChatGPT. To paint with an API key, change it to a model of the service whose key you entered.
 
-1. In the input panel, under {{ui:web:nextWorkConditions}}, press {{ui:web:editButton}} on the {{ui:web:modelButton}} row.
-2. In the {{ui:web:modelSelectButton}} window, press the model to use.
-3. Press {{ui:web:colorCatalogConfirm}}.
+1. Press {{ui:web:settingsButton}} in the rail on the left.
+2. In the list on the left of the settings, under {{ui:web:settingsCategoryMaking}}, press {{ui:web:settingsNavDrawDefaults}}.
+3. Under {{ui:web:drawDefaultsDescribe}}, press {{ui:web:editButton}} on the {{ui:web:drawDefaultsModel}} row.
+4. In the window that opens, press the model to use, then press {{ui:web:colorCatalogConfirm}}. Pressing the chosen model again also confirms it and closes the window.
+
+The model you choose is saved right away and is used from the next time you press {{ui:web:clearInputBtn}}.
 
 {{capture:model-select}}

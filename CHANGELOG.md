@@ -9,7 +9,6 @@ This file records changes chronologically. If a historical note conflicts with t
 ## Unreleased
 
 - On the iPad, a short, quick pull now moves a thing in a picture. Before, it could be taken back when the finger was lifted, and nothing moved.
-- When you move the things in a picture, a straight line that the hand drew with a wide sway can now be held anywhere on the line you see. Before, some could be held only near the straight path between their ends. Pictures and saved works do not change.
 - In the Mac and iPad apps, when only refinement options are unsaved, the question before quitting now reads “Discard the refinement options and quit?” instead of “Discard your changes and quit?”
 - In the Mac, iPad and iPhone apps, English messages now use the singular for a count of one: “Exported 1 file.” instead of “Exported 1 files.” This covers the messages for exports, the trash, candidates, the demo and similar.
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
@@ -1227,6 +1226,11 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.685 (2026-12-29 / Build 1777)
+
+- Updated the Web help pictures and instructions, and brought the Web sections of the manuals in line with the current screens.
+- When you move the things in a picture, a straight line that the hand drew with a wide sway can now be held anywhere on the line you see. Before, some could be held only near the straight path between their ends. Pictures and saved works do not change.
 
 ## v2.15.684 (2026-12-27 / Build 1776)
 

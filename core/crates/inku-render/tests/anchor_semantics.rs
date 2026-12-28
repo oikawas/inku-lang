@@ -834,6 +834,67 @@ fn closed_arc_pair_fill_requires_solid_and_a_successful_checked_touching() {
     );
 }
 
+/// The media that own their marks lay their own face in the pair, as in a circle.
+#[test]
+fn a_closed_arc_pair_is_filled_with_every_weight() {
+    for &weight in inku_score::Weight::ALL {
+        let face = match weight.as_str() {
+            "watercolor" => Some("media-watercolor-wash"),
+            "oil_pastel" => Some("proto-oil-pastel-face"),
+            "painting_knife" => Some("proto-knife-face"),
+            "etching" => Some("proto-etching-face"),
+            _ => None,
+        };
+        let mut input = score(
+            r#"{"version":"0.12.0","instructions":[
+          {"primitive":"arc","center":[0.5,0.47],"radius":0.0833,
+           "angle_start":-143.13,"angle_end":-36.87,"color":"green"},
+          {"primitive":"arc","center":[0.5,0.53],"radius":0.0833,
+           "angle_start":143.13,"angle_end":36.87,"color":"green","filled":true,
+           "relation":{"type":"touching","target_instruction_index":0,
+                       "position_authority":"named_movable",
+                       "touching_constraints":{"dimensions_fixed":true,"direction_fixed":false}}}
+        ]}"#,
+        );
+        for instruction in &mut input.instructions {
+            instruction.weight = weight;
+        }
+        for svg_profile in [
+            SvgProfile::Display,
+            SvgProfile::Editable,
+            SvgProfile::Compat,
+        ] {
+            let svg = render(RenderRequest {
+                score: input.clone(),
+                options: RenderOptions {
+                    resolved_color_map: Default::default(),
+                    catalog_id: None,
+                    canvas: CanvasSize::new(1000.0, 1000.0),
+                    canvas_aspect_id: "square".to_owned(),
+                    svg_profile,
+                    render_seed: Some(71),
+                    composition_seed: Some(71),
+                    wild: false,
+                    error_policy: ScoreErrorPolicy::Stop,
+                },
+            })
+            .unwrap()
+            .svg;
+            let name = format!("{} {svg_profile:?}", weight.as_str());
+            assert!(svg.contains("closed-arc-pair-fill-v1"), "{name}");
+            if let Some(face) = face {
+                // Compat uses no filter and no clip: the hand-stroked face.
+                let face = if svg_profile == SvgProfile::Compat {
+                    "fill-underlay-v1"
+                } else {
+                    face
+                };
+                assert!(svg.contains(face), "{name}: {face}");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_named_anchor_on_a_non_square_canvas_is_measured_on_the_short_side_like_a_numeric_one() {
     let canvas = CanvasSize::new(1200.0, 800.0);

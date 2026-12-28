@@ -177,13 +177,15 @@ fn count(svg: &str, needle: &str) -> usize {
 
 // The closed arc pair's ink spread.
 
-fn closed_arc_pair() -> Vec<Value> {
+fn closed_arc_pair(weight: &str) -> Vec<Value> {
     vec![
         json!({"primitive": "arc", "center": [0.5, 0.47], "radius": 0.0833,
                "angle_start": -143.13, "angle_end": -36.87, "color": "green",
+               "weight": weight,
                "ink_spread": "bleed"}),
         json!({"primitive": "arc", "center": [0.5, 0.53], "radius": 0.0833,
                "angle_start": 143.13, "angle_end": 36.87, "color": "green",
+               "weight": weight,
                "filled": true, "ink_spread": "bleed",
                "relation": {"type": "touching", "target_instruction_index": 0,
                             "position_authority": "named_movable",
@@ -196,19 +198,31 @@ fn closed_arc_pair() -> Vec<Value> {
 /// the two arcs are not spread again.
 #[test]
 fn a_body_spreads_a_closed_arc_pair_once() {
-    for profile in [SvgProfile::Display, SvgProfile::Editable, SvgProfile::Live] {
-        let pair = closed_arc_pair();
-        let placed = svg(&outside(&[], &pair), profile);
-        let boxed = svg(&inside(&[], &pair), profile);
-        assert!(placed.contains("closed-arc-pair-fill-v1"), "{profile:?}");
-        assert!(boxed.contains("closed-arc-pair-fill-v1"), "{profile:?}");
-        for needle in ["class=\"ink-spread-v1\"", "result=\"inkSpreadOuter\""] {
-            assert_eq!(count(&placed, needle), 1, "{profile:?} outside {needle}");
-            assert_eq!(
-                count(&boxed, needle),
-                count(&placed, needle),
-                "{profile:?} body {needle}"
+    for weight in ["pen", "watercolor"] {
+        for profile in [SvgProfile::Display, SvgProfile::Editable, SvgProfile::Live] {
+            let pair = closed_arc_pair(weight);
+            let placed = svg(&outside(&[], &pair), profile);
+            let boxed = svg(&inside(&[], &pair), profile);
+            assert!(
+                placed.contains("closed-arc-pair-fill-v1"),
+                "{weight} {profile:?}"
             );
+            assert!(
+                boxed.contains("closed-arc-pair-fill-v1"),
+                "{weight} {profile:?}"
+            );
+            for needle in ["class=\"ink-spread-v1\"", "result=\"inkSpreadOuter\""] {
+                assert_eq!(
+                    count(&placed, needle),
+                    1,
+                    "{weight} {profile:?} outside {needle}"
+                );
+                assert_eq!(
+                    count(&boxed, needle),
+                    count(&placed, needle),
+                    "{weight} {profile:?} body {needle}"
+                );
+            }
         }
     }
 }

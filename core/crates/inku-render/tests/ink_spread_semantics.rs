@@ -60,24 +60,28 @@ fn ink_spread_reaches_open_and_closed_marks_and_coexists_with_other_effects() {
 
 #[test]
 fn closed_arc_pair_gets_one_outer_spread_and_absent_field_adds_nothing() {
-    let spread = render_svg(
-        r#"{"version":"0.12.0","instructions":[
+    for weight in ["pen", "watercolor"] {
+        let spread = render_svg(
+            &r#"{"version":"0.12.0","instructions":[
           {"primitive":"arc","center":[0.5,0.47],"radius":0.0833,
-           "angle_start":-143.13,"angle_end":-36.87,"color":"green","ink_spread":"bleed"},
+           "angle_start":-143.13,"angle_end":-36.87,"color":"green",
+           "weight":"WEIGHT","ink_spread":"bleed"},
           {"primitive":"arc","center":[0.5,0.53],"radius":0.0833,
            "angle_start":143.13,"angle_end":36.87,"color":"green",
-           "filled":true,"ink_spread":"bleed",
+           "weight":"WEIGHT","filled":true,"ink_spread":"bleed",
            "relation":{"type":"touching","target_instruction_index":0,
                        "position_authority":"named_movable",
                        "touching_constraints":{"dimensions_fixed":true,
                                                 "direction_fixed":false}}}
-        ]}"#,
-    );
-    assert!(spread.contains("class=\"closed-arc-pair-fill-v1\""));
-    assert_eq!(spread.matches("class=\"ink-spread-v1\"").count(), 1);
-    // The pair fill's own filter is defined elsewhere, and still bounds it.
-    let [x, y, width, height] = first_filter_region(&spread);
-    assert!(x > -12.0 && y > -12.0 && x + width < 1012.0 && y + height < 1012.0);
+        ]}"#
+            .replace("WEIGHT", weight),
+        );
+        assert!(spread.contains("class=\"closed-arc-pair-fill-v1\""));
+        assert_eq!(spread.matches("class=\"ink-spread-v1\"").count(), 1);
+        // The pair fill's own filter is defined elsewhere, and still bounds it.
+        let [x, y, width, height] = first_filter_region(&spread);
+        assert!(x > -12.0 && y > -12.0 && x + width < 1012.0 && y + height < 1012.0);
+    }
 
     let legacy = render_svg(
         r#"{"instructions":[{"primitive":"line","from":[0.1,0.5],

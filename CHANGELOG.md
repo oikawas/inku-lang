@@ -8,6 +8,11 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed drawing defaults that switched to the old ones (Gemma 4 on NVIDIA, a fixed color catalog) when any unrelated setting was saved. Saving the text size, the caption display or an open or closed section now leaves a new user's defaults in place (ChatGPT Sol 6.2, the color catalog chosen from the description). Users already switched to the old defaults get the new ones, unless they have saved a drawing or Vision model, the color catalog or Drawing defaults. For users who have saved one of those, nothing changes.
+- Fixed the stroke limit of works drawn from a saved one, and a label in the image settings.
+  - On the Web, drawing a work's edited instructions now uses the stroke limit recorded with that work, and keeps the limit when none is recorded. Until now it used the setting of the input tab. **Change the composition and laws**, moving a thing to a place in **Change the placement**, and **Reposition** on a phrase of the instructions follow the work's record too. Until now those three kept the limit even for a work drawn with it lifted.
+  - The Server's request behind **Reposition** (`POST /api/pipeline/history/{history_id}/reposition`) takes `wild`, which lifts the stroke limit. Left out, the work is drawn with the limit, as before.
+  - The setting that puts the Exif in the source note no longer lists the lens, on the Web, Android, iPhone, iPad and Mac. The lens name is never put there, so the label now says what happens. What goes into the note does not change.
 - On the iPad, a short, quick pull now moves a thing in a picture. Before, it could be taken back when the finger was lifted, and nothing moved.
 - In the Mac and iPad apps, when only refinement options are unsaved, the question before quitting now reads “Discard the refinement options and quit?” instead of “Discard your changes and quit?”
 - In the Mac, iPad and iPhone apps, English messages now use the singular for a count of one: “Exported 1 file.” instead of “Exported 1 files.” This covers the messages for exports, the trash, candidates, the demo and similar.

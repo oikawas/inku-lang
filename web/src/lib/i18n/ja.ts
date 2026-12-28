@@ -24,7 +24,7 @@ export const ja: LangPack = {
 	imageProvenanceExposure: '露出',
 	settingsImageProvenanceDescription: '画像を選ぶと、来歴の欄に次の内容が入ります。入った文は描く前に書き換えられます。来歴の欄に自分で文を書いてあるときは、その文を残します。',
 	settingsImageProvenanceFileName: '来歴にファイル名を入れる',
-	settingsImageProvenanceExif: '来歴にExifを入れる（撮影日時・カメラ・レンズ・露出）',
+	settingsImageProvenanceExif: '来歴にExifを入れる（撮影日時・カメラ・露出）',
 	settingsImageProvenanceExifNote: '撮影した位置（GPS）は入れません。来歴は作品と一緒に保存され、共有した相手にも見えます。',
 	imageChooseButton: '画像を選ぶ',
 	imageVisionUnavailableShort: '画像に使えません',

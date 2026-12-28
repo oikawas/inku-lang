@@ -30,7 +30,7 @@ export const en: LangPack = {
 	imageProvenanceExposure: 'Exposure',
 	settingsImageProvenanceDescription: 'Choosing a picture fills the source note with the following. You can edit the note before painting. A note you have typed yourself is kept.',
 	settingsImageProvenanceFileName: 'Put the file name in the source note',
-	settingsImageProvenanceExif: 'Put the Exif in the source note (time taken, camera, lens, exposure)',
+	settingsImageProvenanceExif: 'Put the Exif in the source note (time taken, camera, exposure)',
 	settingsImageProvenanceExifNote: 'The location (GPS) is never included. The source note is saved with the work and is visible to anyone the work is shared with.',
 	imageChooseButton: 'Choose picture',
 	imageVisionUnavailableShort: 'Not available for pictures',

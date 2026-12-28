@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
+import ts from 'typescript';
 
 import type { BatchFailureReport } from '../batch/failure-report.svelte.ts';
 import type { WorkStateDeps } from './state.svelte.ts';
@@ -208,6 +209,53 @@ for (const wild of [false, true]) {
 		const options = requests[0].options as Record<string, unknown>;
 		assert.equal(options.wild, wild);
 		assert.equal(options.lineage_parent_node_id, undefined);
+	});
+}
+
+// The instruction dialog draws an edit through the page's own function, so that
+// function runs here over the real work state, up to the request it sends.
+async function pageDrawLineageDdlEdit(work: ReturnType<typeof createWorkState>) {
+	const page = readFileSync(new URL('../../../routes/+page.svelte', import.meta.url), 'utf8');
+	const start = page.indexOf('<script lang="ts">') + '<script lang="ts">'.length;
+	const ast = ts.createSourceFile('page.ts', page.slice(start, page.indexOf('</script>', start)), ts.ScriptTarget.Latest, true);
+	const functions = ['recordedWild', 'drawLineageDdlEdit'].map((name) => {
+		const fn = ast.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === name);
+		assert.ok(fn, `no ${name}`);
+		return fn.getText(ast);
+	});
+	const code = ts.transpileModule(`export function setup(work, wildOverride, colorCatalogOverride) {
+		const leaveMoved = async () => true, lineageCanvasAspectId = () => 'square', lineageCatalogId = () => 'default';
+		const readDeclaredCanvasRatio = async () => null, resolveInstructionLang = () => 'ja', instructionLangOf = () => 'ja', getLang = () => 'ja';
+		const apiFetch = null, describeApiError = null, ddlDialogInitial = '', dialogPlacements = {}, showNewLineageChild = async () => {};
+		${functions.join('\n')}
+		return drawLineageDdlEdit;
+	}`, { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext } }).outputText;
+	const { setup } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+	const { wildOverride } = await import('../wild/render.ts');
+	const { colorCatalogOverride } = await import('../color-catalog/render.ts');
+	return setup(work, wildOverride, colorCatalogOverride) as (node: unknown, ddl: string) => Promise<boolean>;
+}
+
+for (const [recorded, tab, expected] of [
+	['on', 'off', true], ['off', 'on', false], [null, 'on', false],
+] as const) {
+	test(`edited instructions of a saved work use its recorded stroke limit: recorded=${recorded} tab=${tab}`, async () => {
+		const requests: Array<Record<string, unknown>> = [];
+		const work = imageWork(async (path, init) => {
+			assert.equal(path, '/api/pipeline/history/saved/fork');
+			requests.push(JSON.parse(String(init?.body)));
+			return Response.json({ detail: 'captured before provider' }, { status: 400 });
+		});
+		work.inputMode = 'single';
+		work.drawOptions.wild = tab;
+		const draw = await pageDrawLineageDdlEdit(work);
+		await assert.rejects(draw({ id: 'parent-node', history: { id: 'saved', input: '', at: 1, svg: '<svg/>', score: { instructions: [] },
+			ddl: '円を置く。', pipeline_variation_id: 'parent-variation', draw_options: recorded && { wild: recorded } } }, '四角を置く。'));
+		assert.equal(requests.length, 1);
+		const options = requests[0].options as Record<string, unknown>;
+		assert.equal(options.wild, expected);
+		assert.equal(options.derivation_kind, 'ddl_edit');
+		assert.equal(options.lineage_parent_node_id, 'parent-node');
 	});
 }
 

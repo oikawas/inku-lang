@@ -205,7 +205,7 @@ test('T-237 every refinement passes through the gate before it draws', () => {
 	assert.equal(REFINEMENTS.length, 6, 'the census no longer counts six refinements');
 	for (const opening of ['async function drawLineageDescriptionEdit(', 'async function drawLineageDdlEdit(']) {
 		const start = PAGE.indexOf(opening);
-		const action = PAGE.slice(start, start + 1800);
+		const action = PAGE.slice(start, PAGE.indexOf('\n}\n', start));
 		const authority = action.indexOf('await work.selectHistoryAuthority(parentId, parent.pipeline_variation_id, signal)');
 		const draw = action.indexOf(opening.includes('Description') ? 'await work.keepWriting(() => work.authorDescription(' : 'await work.keepWriting(() => work.authorDdl(');
 		const reopen = action.indexOf('await showNewLineageChild(');

@@ -550,10 +550,31 @@ test('reposition uses the saved work, reports progress and cancels its own run',
 		command:async(v:PipelineView,cmd:unknown)=>{calls.push([v.execution_id,cmd]);return view({phase:{tag:'cancelled'}});}
 	};
 	const controller=new PipelineController(api as never,()=>({}),()=>{},async()=>{await controller.cancel();},v=>seen.push(v));
-	await controller.reposition('work','text',2,'reader','signed');
-	assert.deepEqual(calls,[['work','text',[2],'reader','signed'],['execution-1',{tag:'cancel'}]]);
+	await controller.reposition('work','text',2,'reader','signed',true);
+	assert.deepEqual(calls,[['work','text',[2],'reader','signed',true],['execution-1',{tag:'cancel'}]]);
 	assert.equal(seen[0].busy,true);
 });
+for (const [recorded, wild] of [['on', true], ['off', false], [null, false]] as const) {
+	test(`placing phrases again sends the work's recorded stroke limit: ${recorded}`, async () => {
+		const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+		const page = read('../../../routes/+page.svelte');
+		// The page's own function reads the record; the editor hands its answer to the request.
+		const recordedWild = page.match(/function recordedWild\([^\n]*\{\n([^}]*)\}/)?.[1];
+		assert.ok(recordedWild);
+		const answer = new Function('item', recordedWild)({ draw_options: recorded && { wild: recorded } }) as boolean;
+		assert.match(page, /repositionWild=\{recordedWild\(statusHistoryItem\?\.draw_options \? statusHistoryItem : work\.result\)\}/);
+		assert.match(read('../../components/DdlViewer.svelte'), /<DdlEditor[^>]*\{repositionWild\}/);
+		assert.match(read('../../components/DdlEditor.svelte'), /controller\.reposition\(historyId,source,index,placementModel,placements\.draft,repositionWild\)/);
+		const bodies: Array<Record<string, unknown>> = [];
+		const api = new PipelineApi(async (path, init) => {
+			assert.equal(path, '/api/pipeline/history/work/reposition');
+			bodies.push(JSON.parse(String(init?.body)));
+			return Response.json(view({ phase: { tag: 'failed', reason: 'placement_failed' } }));
+		});
+		await new PipelineController(api, () => ({}), () => {}).reposition('work', 'text', 2, 'reader', undefined, answer);
+		assert.deepEqual(bodies, [{ interactive: true, source: 'text', indices: [2], stage1_model: 'reader', wild }]);
+	});
+}
 test('reposition returns a rejected attempt without rendering a child', async()=>{
 	const result=view({phase:{tag:'failed',reason:'placement_failed'}});
 	const controller=new PipelineController({reposition:async()=>result} as never,()=>({}),()=>{});

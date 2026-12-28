@@ -230,6 +230,29 @@ def test_reposition_child(tmp_path, monkeypatch):
             assert saved.history.source == child["ddl"]
             assert pipeline_product.provider_stage_record("place_words") == "placement"
             assert "0.41" not in calls[0]["payload"]["prompt"]["message"]
+            # The stroke limit is the request's own: a work drawn with it lifted
+            # does not hand that on, and the request can name it.
+            drawn_with = []
+            render_with_context = service.render_with_context
+
+            def seen(*args):
+                render = render_with_context(*args)
+                drawn_with.append(render["options"]["wild"])
+                return render
+
+            monkeypatch.setattr(service, "render_with_context", seen)
+            lifted = pipeline_compat._settled("author", service.start(
+                "author", "direct_ddl", source, options={"save_history": True, "save_artifacts": False,
+                "count_generation": False, "instruction_lang": "ja", "stage1_model": "fixture-model", "wild": True}),
+                perform=True)["result"]
+            path = f"/api/pipeline/history/{lifted['history_id']}/reposition"
+            for asked, expected in [({}, False), ({"wild": None}, False), ({"wild": False}, False), ({"wild": True}, True)]:
+                drawn_with.clear()
+                response = client.post(path, headers={"x-owner": "author"}, json={"indices": [0], **asked})
+                assert response.status_code == 200, response.text[:500]
+                saved = db.get_items("author", [response.json()["history_id"]])[0]
+                assert (drawn_with, saved["render_wild"], saved["draw_options"]["wild"]) == (
+                    [expected], expected, "on" if expected else "off"), asked
     finally:
         pipeline_runtime.shutdown()
         engine.dispose()

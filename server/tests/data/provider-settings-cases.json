@@ -5962,13 +5962,13 @@
             "canvas_aspect": "image",
             "catalog": {
               "id": "default",
-              "mode": "fixed"
+              "mode": "auto"
             },
             "composition": "off",
             "kotei": "off",
             "placement": "words",
             "models": {
-              "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
+              "vision": "chatgpt:gpt-6.2-sol"
             },
             "route": "read_and_draw",
             "sketch": "off",
@@ -5978,14 +5978,14 @@
             "canvas_aspect": "square",
             "catalog": {
               "id": "default",
-              "mode": "fixed"
+              "mode": "auto"
             },
             "composition": "on",
             "kotei": "off",
             "placement": "words",
             "models": {
-              "stage1": "nvidia:google/gemma-4-31b-it",
-              "stage2": "nvidia:google/gemma-4-31b-it"
+              "stage1": "chatgpt:gpt-6.2-sol",
+              "stage2": "chatgpt:gpt-6.2-sol"
             },
             "route": "read_and_draw",
             "sketch": "on",
@@ -5995,14 +5995,14 @@
             "canvas_aspect": "square",
             "catalog": {
               "id": "default",
-              "mode": "fixed"
+              "mode": "auto"
             },
             "composition": "on",
             "kotei": "off",
             "placement": "words",
             "models": {
-              "stage1": "nvidia:google/gemma-4-31b-it",
-              "stage2": "nvidia:google/gemma-4-31b-it"
+              "stage1": "chatgpt:gpt-6.2-sol",
+              "stage2": "chatgpt:gpt-6.2-sol"
             },
             "route": "read_and_draw",
             "sketch": "on",
@@ -6012,13 +6012,13 @@
             "canvas_aspect": "image",
             "catalog": {
               "id": "default",
-              "mode": "fixed"
+              "mode": "auto"
             },
             "composition": "off",
             "kotei": "off",
             "placement": "words",
             "models": {
-              "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
+              "vision": "chatgpt:gpt-6.2-sol"
             },
             "route": "read_and_draw",
             "sketch": "off",
@@ -6258,13 +6258,13 @@
             "canvas_aspect": "image",
             "catalog": {
               "id": "default",
-              "mode": "fixed"
+              "mode": "auto"
             },
             "composition": "off",
             "kotei": "off",
             "placement": "words",
             "models": {
-              "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
+              "vision": "chatgpt:gpt-6.2-sol"
             },
             "route": "read_and_draw",
             "sketch": "off",
@@ -6274,14 +6274,14 @@
             "canvas_aspect": "square",
             "catalog": {
               "id": "default",
-              "mode": "fixed"
+              "mode": "auto"
             },
             "composition": "on",
             "kotei": "off",
             "placement": "words",
             "models": {
-              "stage1": "nvidia:google/gemma-4-31b-it",
-              "stage2": "nvidia:google/gemma-4-31b-it"
+              "stage1": "chatgpt:gpt-6.2-sol",
+              "stage2": "chatgpt:gpt-6.2-sol"
             },
             "route": "read_and_draw",
             "sketch": "on",
@@ -6291,14 +6291,14 @@
             "canvas_aspect": "square",
             "catalog": {
               "id": "default",
-              "mode": "fixed"
+              "mode": "auto"
             },
             "composition": "on",
             "kotei": "off",
             "placement": "words",
             "models": {
-              "stage1": "nvidia:google/gemma-4-31b-it",
-              "stage2": "nvidia:google/gemma-4-31b-it"
+              "stage1": "chatgpt:gpt-6.2-sol",
+              "stage2": "chatgpt:gpt-6.2-sol"
             },
             "route": "read_and_draw",
             "sketch": "on",
@@ -6308,13 +6308,13 @@
             "canvas_aspect": "image",
             "catalog": {
               "id": "default",
-              "mode": "fixed"
+              "mode": "auto"
             },
             "composition": "off",
             "kotei": "off",
             "placement": "words",
             "models": {
-              "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
+              "vision": "chatgpt:gpt-6.2-sol"
             },
             "route": "read_and_draw",
             "sketch": "off",

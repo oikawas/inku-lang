@@ -581,7 +581,7 @@ fn user_defaults() -> Value {
 
 /// Legacy model and catalog keys that a stored settings object keeps only
 /// when the user (or an older build) saved them.
-const LEGACY_DRAW_KEYS: &[&str] = &[
+pub(crate) const LEGACY_DRAW_KEYS: &[&str] = &[
     "stage1_provider",
     "stage1_model",
     "stage2_provider",
@@ -778,7 +778,7 @@ fn update_user(
             object.remove(key);
         }
     }
-    if stored.get("draw_defaults").is_none() {
+    if !stored["draw_defaults"].is_object() {
         object.remove("draw_defaults");
     }
     clean

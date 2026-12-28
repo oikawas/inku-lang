@@ -1,5 +1,5 @@
 //! Shared interpretation of saved draw options and per-tab defaults.
-use crate::model_catalog::{draw_option_providers, qualify_ref, split_ref};
+use crate::model_catalog::{LEGACY_DRAW_KEYS, draw_option_providers, qualify_ref, split_ref};
 use serde_json::{Map, Value, json};
 use std::sync::OnceLock;
 
@@ -32,9 +32,9 @@ pub const CATALOG_MODES: [&str; 3] = ["fixed", "auto", "random"];
 /// saved work's record, never an option.
 pub const OPTION_CATALOG_MODES: [&str; 2] = ["auto", "fixed"];
 
-/// The first drawing options a new user gets. The release decides them: the
-/// release procedure shows this file to the author and records the version
-/// it was reviewed for (`scripts/release-defaults.py`).
+/// The first drawing options of a user who saved no drawing setting. The
+/// release decides them: the release procedure shows this file to the author
+/// and records the version it was reviewed for (`scripts/release-defaults.py`).
 const RELEASE_DEFAULTS: &str = include_str!("../data/release-defaults.json");
 
 /// The release file as shipped: `schema`, `reviewed_for_version` and `tabs`.
@@ -47,9 +47,9 @@ pub fn release_defaults() -> &'static Value {
 
 const LEGACY_DRAW_DEFAULTS: &str = include_str!("../data/legacy-draw-defaults.json");
 
-/// The per-tab defaults of v2.15.454, the base for a user who saved any
-/// setting. Author 12-08: existing users stay as they were; a new release
-/// default applies only to new users.
+/// The per-tab defaults of v2.15.454, the base for a user who saved a drawing
+/// setting (`saved_draw_settings`). Author 12-08: those users stay as they
+/// were; a new release default applies only to the others.
 /// A20 exception (author 12-16): both bases start placement at words.
 #[must_use]
 pub fn legacy_draw_defaults() -> Value {
@@ -60,19 +60,24 @@ pub fn legacy_draw_defaults() -> Value {
         .clone()
 }
 
-/// A user with no saved settings at all: the only user the release's
-/// defaults apply to.
-fn new_user(user: &Value) -> bool {
-    user.is_null() || user.as_object().is_some_and(serde_json::Map::is_empty)
+/// Whether `user`, the stored settings before normalization, holds a drawing
+/// setting: a drawing or Vision model, the color catalog, or the per-tab
+/// defaults. A blank or null value is not one. Other settings (text size,
+/// captions, the okugaki model) do not count (author 12-29).
+fn saved_draw_settings(user: &Value) -> bool {
+    LEGACY_DRAW_KEYS
+        .iter()
+        .any(|key| text(&user[*key]).is_some())
+        || user["draw_defaults"].is_object()
 }
 
-/// The base defaults for `user`: the release's for a new user, otherwise
-/// the fixed legacy ones.
+/// The base defaults for `user`: the fixed legacy ones for a user who saved a
+/// drawing setting, otherwise the release's.
 fn base_draw_defaults(user: &Value) -> Value {
-    if new_user(user) {
-        release_draw_defaults()
-    } else {
+    if saved_draw_settings(user) {
         legacy_draw_defaults()
+    } else {
+        release_draw_defaults()
     }
 }
 
@@ -186,7 +191,8 @@ pub fn options_of_work(record: &Value) -> Value {
 /// image tab's vision model.
 #[must_use]
 pub fn release_legacy_settings() -> Value {
-    // Author 12-08: existing users stay as they were, so the fill comes from the fixed legacy defaults.
+    // Author 12-08: users who saved a drawing setting stay as they were, so
+    // the fill comes from the fixed legacy defaults.
     let tabs = legacy_draw_defaults();
     let providers = draw_option_providers(&Value::Null, &Value::Null);
     let split = |reference: &str| {
@@ -232,11 +238,11 @@ fn chosen_model(user: &Value, image: bool, providers: &Value) -> Option<String> 
     (reference != fill).then_some(reference)
 }
 
-/// Build defaults from the release, with the model and color catalog a user
-/// saved themselves in the legacy settings laid over it. `user` is the stored
-/// settings before normalization, so a value the normalizer filled in is not
-/// taken for the user's choice. `host_providers` are the host's own providers
-/// (see `draw_option_providers`); `Value::Null` when it has none to add.
+/// Build defaults from the user's base (`base_draw_defaults`), with the model
+/// and color catalog a user saved themselves in the legacy settings laid over
+/// it. `user` is the stored settings before normalization, so a value the
+/// normalizer filled in is not taken for the user's choice. `host_providers`
+/// are the host's own providers (see `draw_option_providers`); `Value::Null` when it has none to add.
 #[must_use]
 pub fn default_draw_defaults(user: &Value, host_providers: &Value) -> Value {
     let mut tabs = base_draw_defaults(user);
@@ -723,29 +729,123 @@ mod tests {
         assert_eq!(d["image"]["models"], json!({"vision":"nvidia:vision"}));
     }
 
-    /// A legacy user who saved one unrelated setting keeps the v2.15.454
-    /// defaults: nvidia models and the fixed default catalog.
+    /// Author 12-29: only a saved drawing setting keeps the old defaults. Any
+    /// other saved setting leaves the release's defaults in effect.
     #[test]
-    fn a_legacy_user_with_one_saved_setting_keeps_the_old_defaults() {
-        let normalized = call(json!({"action":"normalize_user",
-            "settings":{"composition_open":true},"color_ids":["default"]}));
-        let d = &normalized["settings"]["draw_defaults"];
-        assert_eq!(*d, legacy_draw_defaults());
-        assert_eq!(
-            d["describe"]["models"]["stage1"],
-            "nvidia:google/gemma-4-31b-it"
-        );
-        assert_eq!(
-            d["image"]["models"]["vision"],
-            "nvidia:meta/llama-3.2-90b-vision-instruct"
-        );
-        for &tab in TABS {
+    fn saving_an_unrelated_setting_keeps_the_release_defaults() {
+        let ids = json!(["default", "ink"]);
+        let release = release_draw_defaults();
+        for (key, value) in [
+            ("okugaki_provider", json!("openai")),
+            ("okugaki_model", json!("gpt-4")),
+            ("model_inspection_selected_models", json!(["a"])),
+            ("instruction_caption_visible", json!(false)),
+            ("instruction_caption_writing_mode", json!("vertical")),
+            ("instruction_caption_position", json!("right")),
+            ("ui_text_size", json!(2)),
+            ("sketch_open", json!(false)),
+            ("generation_info_follows_selection", json!(false)),
+            ("generation_info_token_detail", json!(true)),
+            ("composition_open", json!(true)),
+            ("auto_title", json!(true)),
+        ] {
+            let mut patch = json!({});
+            patch[key] = value.clone();
+            let stored = call(
+                json!({"action":"update_user","settings":{},"patch":patch,"color_ids":ids}),
+            )["settings"]
+                .clone();
+            assert_eq!(stored[key], value, "{key}");
+            let read = call(json!({"action":"normalize_user","settings":stored,"color_ids":ids}));
+            assert_eq!(read["settings"]["draw_defaults"], release, "{key}");
+            // A first, partial save of the drawing defaults is filled from the release.
+            let saved = call(
+                json!({"action":"update_user","settings":stored,"color_ids":ids,
+                "patch":{"draw_defaults":{"describe":{"wild":"on"}}}}),
+            )["settings"]
+                .clone();
+            let mut expected = release.clone();
+            expected["describe"]["wild"] = json!("on");
+            assert_eq!(saved["draw_defaults"], expected, "{key}");
+            let read = call(json!({"action":"normalize_user","settings":saved,"color_ids":ids}));
+            assert_eq!(read["settings"]["draw_defaults"], expected, "{key}");
+        }
+    }
+
+    /// A blank or null drawing setting is the same as none.
+    #[test]
+    fn a_blank_drawing_setting_is_not_a_saved_one() {
+        for key in LEGACY_DRAW_KEYS.iter().chain(&["draw_defaults"]) {
+            for blank in [json!(""), json!("  "), Value::Null] {
+                let mut user = json!({"ui_text_size":2});
+                user[*key] = blank;
+                assert_eq!(
+                    default_draw_defaults(&user, &Value::Null),
+                    release_draw_defaults(),
+                    "{user}"
+                );
+            }
+        }
+    }
+
+    /// Each saved drawing setting keeps the v2.15.454 defaults for the rest,
+    /// also after another setting is saved.
+    #[test]
+    fn a_saved_drawing_setting_keeps_the_old_defaults() {
+        let ids = json!(["default", "ink"]);
+        for (key, value) in [
+            ("stage1_provider", "nvidia"),
+            ("stage1_model", "google/gemma-4-31b-it"),
+            ("stage2_provider", "nvidia"),
+            ("stage2_model", "google/gemma-4-31b-it"),
+            ("vision_provider", "nvidia"),
+            ("vision_model", "meta/llama-3.2-90b-vision-instruct"),
+            ("color_catalog_id", "default"),
+        ] {
+            let mut user = json!({});
+            user[key] = json!(value);
             assert_eq!(
-                d[tab]["catalog"],
-                json!({"id":"default","mode":"fixed"}),
-                "{tab}"
+                default_draw_defaults(&user, &Value::Null),
+                legacy_draw_defaults(),
+                "{key}"
             );
         }
+        for patch in [
+            json!({"stage1_provider":"openai","stage1_model":"chosen"}),
+            json!({"vision_provider":"openai","vision_model":"seen"}),
+            json!({"color_catalog_id":"ink"}),
+        ] {
+            let mut expected = legacy_draw_defaults();
+            for &tab in TABS {
+                if patch.get("color_catalog_id").is_some() {
+                    expected[tab]["catalog"] = json!({"id":"ink","mode":"fixed"});
+                } else if image_tab(tab) && patch.get("vision_model").is_some() {
+                    expected[tab]["models"] = json!({"vision":"openai:seen"});
+                } else if !image_tab(tab) && patch.get("stage1_model").is_some() {
+                    expected[tab]["models"] =
+                        json!({"stage1":"openai:chosen","stage2":"openai:chosen"});
+                }
+            }
+            let mut stored = json!({});
+            for step in [&patch, &json!({"ui_text_size":2})] {
+                stored = call(
+                    json!({"action":"update_user","settings":stored,"patch":step,"color_ids":ids}),
+                )["settings"]
+                    .clone();
+                let read =
+                    call(json!({"action":"normalize_user","settings":stored,"color_ids":ids}));
+                assert_eq!(read["settings"]["draw_defaults"], expected, "{stored}");
+            }
+        }
+        // Saved drawing defaults stay as saved; what they lack is read as before.
+        let mut partial = legacy_draw_defaults();
+        partial["describe"]
+            .as_object_mut()
+            .unwrap()
+            .remove("models");
+        let read = call(json!({"action":"normalize_user","color_ids":ids,
+            "settings":{"ui_text_size":2,"draw_defaults":partial}}));
+        assert_eq!(read["settings"]["draw_defaults"], legacy_draw_defaults());
     }
 
     #[test]

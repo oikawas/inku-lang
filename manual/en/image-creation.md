@@ -38,7 +38,7 @@ The vocabulary used in the UI is as follows.
 2. Enter your user name and password.
 3. Press `Sign in`.
 
-The left app rail provides settings, profile, theme, UI display language, the tooltip toggle, and sign-out controls. The tooltip toggle also covers the windows, such as the settings, the Library and the refinements. The rail can be expanded or collapsed. Its logo remains visible in Simple UI and opens About inku.
+The left app rail provides settings, profile, theme, UI display language, the tooltip toggle, and sign-out controls. The tooltip toggle also covers the windows, such as the settings, the Library and the refinements. The rail can be expanded or collapsed. Its logo remains visible in Simple UI and opens About inku-lang.
 
 The rail's `Help` opens, in a new tab and in the display language, the guide from installation to the first work, refining and the share card (the same pages as the [Help](https://oikawas.github.io/inku-lang/help/)). `Help` in the About inku-lang window opens the same page.
 
@@ -64,7 +64,7 @@ Before drawing, a notice appears if the chosen model is unavailable or its conne
 
 ### Changing your own password
 
-1. Press your user name in the left app rail and choose `Profile`.
+1. Press the person icon in the left app rail and choose `Profile`. When the rail is expanded, your user name appears beside the icon.
 2. Fill in both `Current password` and `New password`. **One without the other changes nothing** (leave both empty when you only mean to correct the email address).
 3. Press `Save`.
 
@@ -76,7 +76,7 @@ The new password must be at least eight characters. **It does not change unless 
 
 1. Open the `Describe` tab.
 2. Write a short sentence in the description area, or choose one from `Examples`. Choosing starts a new work, as `New` does, with the text in the box. Painting does not start.
-3. Under `Conditions for the next work`, set `Model`, `Color catalog`, `Sketch from life`, `Lift the stroke limit`, and `Canvas` if needed. They start from `Drawing defaults` in `Settings` (§18); `New` clears the input and returns to them.
+3. Under `Conditions for the next work`, set `Model`, `Color catalog`, `Drawing`, `Steps` (`Sketch from life` and `Composition, laws, colors`), and `Canvas` if needed. They start from `Drawing defaults` in `Settings` (§18); `New` clears the input and returns to them.
 4. Press `Paint`.
 5. Confirm that the performance appears in the `Work` tab and is saved to history.
 
@@ -98,7 +98,7 @@ A blue chalk line undulates loosely
 Place three small red circles in the upper right of a white margin
 ```
 
-Below the input field, at the right, the description's length is shown, and the name of a verse form only when the description is close to one. Japanese is counted in sounds: close to haiku or senryū (5-7-5), katauta (5-7-7), dodoitsu (7-7-7-5), tanka (5-7-5-7-7), sedōka (5-7-7-5-7-7), bussokuseki-ka (5-7-5-7-7-7) or chōka (5-7 at least three times, closed by 7), it reads as in `Sounds 17/17 (haiku or senryū)`; the sounds cannot tell haiku from senryū, so both are named. Set out in phrases (line breaks, spaces, 、), a description is judged by them: each phrase and the total within two sounds of the form's (extra or missing sounds). Written as one run, the total decides, within two sounds, and 38 names both sedōka and bussokuseki-ka. Near no form, only the count is shown, as in `Sounds 52`. The Server counts the sounds by looking up each kanji's reading in a dictionary, so a classical or poetic reading, or a word it does not know, can be counted differently from the way it is read aloud; a character it cannot read adds `about`. For the moment before the count comes back, characters are shown. English is counted in lines, as in `Lines 3/3 (haiku)`: one line is no form; 2 lines a couplet; 3 lines a haiku at 17 syllables or fewer and a tercet above; 4 a quatrain; 5 a cinquain when the lines are near 2-4-6-8-2 syllables; 14, 19 and 39 lines (one either way) a sonnet, villanelle and sestina. The Server counts syllables with a pronouncing dictionary (CMUdict). All are guides, not limits. The work-editing menu's `Change the description` shows the same meter. An administrator can switch the Japanese and the English judgement off separately in Settings > `Other (server)`; a language switched off shows only its character or line count.
+Below the input field, at the right, the description's length is shown, and the name of a verse form only when the description is close to one. Japanese is counted in sounds: close to haiku or senryū (5-7-5), katauta (5-7-7), dodoitsu (7-7-7-5), tanka (5-7-5-7-7), sedōka (5-7-7-5-7-7), bussokuseki-ka (5-7-5-7-7-7) or chōka (5-7 at least three times, closed by 7), it reads as in `Sounds 17/17 (haiku or senryū)`; the sounds cannot tell haiku from senryū, so both are named. Set out in phrases (line breaks, spaces, 、), a description is judged by them: each phrase and the total within two sounds of the form's (extra or missing sounds). Written as one run, the total decides, within two sounds, and 38 names both sedōka and bussokuseki-ka. Near no form, only the count is shown, as in `Sounds 52`. The Server counts the sounds by looking up each kanji's reading in a dictionary, so a classical or poetic reading, or a word it does not know, can be counted differently from the way it is read aloud; a character it cannot read adds `about`. For the moment before the count comes back, characters are shown. English is counted in lines, as in `Lines 3/3 (haiku)`: one line is no form; 2 lines a couplet; 3 lines a haiku at 17 syllables or fewer and a tercet above; 4 a quatrain; 5 a cinquain when the lines are near 2-4-6-8-2 syllables; 14, 19 and 39 lines (one either way) a sonnet, villanelle and sestina. The Server counts syllables with a pronouncing dictionary (CMUdict). All are guides, not limits. The work-editing menu's `Change the description` shows the same meter. An administrator can switch the Japanese and the English judgement off separately in Settings > `Other (server)` (shown only when `Display mode` is `Detailed`); a language switched off shows only its character or line count.
 
 ## 3. Write a Description
 
@@ -120,14 +120,16 @@ Place three small red circles in the upper right.
 |---|---|
 | Shape | circle, ellipse, triangle, square, line, arc, free line, point, cloudform, polygon, semicircle, crescent |
 | Color | white, black, blue, red, green, gray, yellow, orange, purple |
-| Motion | place, arrange, fill, scatter, draw, tile |
+| Motion | place, line-up, fill, scatter, draw, tile |
+| Order | alternating, in order |
 | Touch | silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, digital, technical pen |
 | Continuity | solid, dashed, dotted |
 | Surfaces | empty, flat, sweep, brushmarks (on a closed shape), grain, stipple, hatch, crosshatch, mezzotint |
 | Handling | dense, moderate, faint, bleeding |
 | Texture | fine-grained, coarse-grained, packed, sparse, underpainted (on the texture of a closed shape) |
 | Thickness | very thin, thin, thick, very thick |
-| Grounds | paper, washi, ink-wash ground, charcoal ground, canvas, drawing paper, mezzotint |
+| Processes | scraped, reserved, restated |
+| Grounds | paper, washi, ink wash ground, charcoal ground, canvas, drawing paper, mezzotint, aspect ratio |
 | Sway | narrowly, broadly, loosely, tightly, swaying, undulating |
 
 The table lists Saijiki words (13 categories). Places (top, center, bottom right and the like) and sizes (small, large and the like) can be written in a description as free sentences, but they are not Saijiki words. When drawing, a place becomes a numeric range and a quoted position phrase (words with numbers attached, such as `at "top" (horizontal 0 to 1, vertical 0 to 1/3)`), and a size becomes numbers such as a radius, a diameter, or a width and height.
@@ -171,9 +173,9 @@ When drawing with a plan, the underdrawing gives the words and numbers for place
 |---|---|
 | Drawing | `In words` (the default, which starts with the sketch lit) or `With a plan`. In words, the model writes the instructions itself and corrects them once beside the drawing. With a plan, the model fills the fields of a fixed plan and the program writes the instructions from it |
 | Steps | The chips `Sketch from life` and `Composition, laws, colors`. A press lights one (passed); another press turns it off. Their names and hints are the same on both drawings. The colors come with the composition and laws and cannot be left out alone. With a plan always passes all three, so that chip stays lit with a lock |
-| Flow | The steps the current choices pass, in their order, on one line, such as `Description › Sketch › Composition and laws › Writing › Review › Colors › Picture`. A step a chip added is colored |
+| Flow | The steps the current choices pass, in their order, on one line, such as `Description › Sketch from life › Composition and laws › Writing › Review › Colors › Picture`. A step a chip added is colored |
 
-With a plan passes the sketch (when lit), the plan, then the composition reading, the laws stage and the color stage. The rest of this section is about In words. With `In words`, the model reads the description from the speaker's eye, writes what that eye sees as instructions, and corrects them once beside their drawing before the work is made. When writing and correcting, the model is given what mark each texture word in the Saijiki makes, and writes one tool word (pen, watercolor, gouache, chalk and so on) in each sentence that draws a shape (from 2026-11-04; a sentence drawn with a pen also says `pen`). The composition reading, the laws stage and the color stage of With a plan are not passed through. The work stays a description's work and can be drawn again from its description or an edited reading. Editing it in the DDL tab holds its description, as it does for any work.
+With a plan passes the sketch (when lit), the plan, then the composition reading, the laws stage and the color stage. The rest of this section is about In words. With `In words`, the model reads the description from the speaker's eye, writes what that eye sees as instructions, and corrects them once beside their drawing before the work is made. When writing and correcting, the model is given what mark each texture word in the Saijiki makes, and writes one tool word (pen, watercolor, gouache, chalk and so on) in each sentence that draws a shape (from 2026-11-04; a sentence drawn with a pen also says `pen`). The composition reading, the laws stage and the color stage of With a plan are not passed through. The work stays a description's work and can be drawn again from its description or an edited reading. Editing it in the instructions box or the `Instruction editor` holds its description, as it does for any work.
 
 | Sketch | Meaning with `In words` |
 |---|---|
@@ -258,7 +260,7 @@ The instructions box on the Describe tab also lets you edit the whole text direc
 
 If you changed the description, the instructions box or an image's source note and then open another work, press `New`, or choose a text from `Examples`, you are asked whether to discard your changes. Batch descriptions and a chosen picture that has not been drawn count too. You are also asked before starting a drawing that replaces the writing, such as one from `New instructions`, the demo, or a batch started or resumed, and before picking from `Batch description history`. `Keep writing` leaves the work and your text as they were. Closing the `Change the description` window asks in the same way. Closing the instruction editor also offers `Save a draft and close`. If you move the displayed work to the trash, unsaved writing stays in its box. Drawing it makes a new work, not a child of the old one. Signing out asks too. Signing out stops the drawings running under that login, and their works are not saved. A drawing already in its last step finishes and is saved. Drawings running under your logins in other browsers or on other devices go on, except those that use `Sign in with ChatGPT`. If signing out does not reach the server, the sign-in screen says so. This browser is then still signed in, so press `Sign out again`. If you reload the page or close the tab with unsaved writing, your browser asks you to confirm.
 
-There are two entrances to the instruction dialog. Both use the same dialog and editor. The text shows line numbers, syntax color, line and character counts. The dialog does not offer the painting model or `Lift the stroke limit`. The painting model comes from the next work's conditions on the left (the current input tab), so choose it there before opening the dialog. Editing the instructions of a work draws with `Lift the stroke limit` as recorded on that work (off when nothing is recorded); `New instructions` uses the value in the next work's conditions. While painting, the text, Saijiki, condition changes and close control are unavailable. A failed or stopped painting keeps the text.
+There are two entrances to the instruction dialog. Both use the same dialog and editor. The text shows line numbers, syntax color, line and character counts. The dialog does not offer the painting model or `Lift the stroke limit`. The painting model comes from the next work's conditions on the left (the current input tab), so choose it there before opening the dialog. Editing the instructions of a work draws with `Lift the stroke limit` as recorded on that work (off when nothing is recorded); `New instructions` uses the value in `Drawing defaults`. While painting, the text, Saijiki, condition changes and close control are unavailable. A failed or stopped painting keeps the text.
 
 | Action | Contents |
 |---|---|
@@ -316,7 +318,7 @@ Turn on **Show placements** to see crosses for points, frames for ranges and lin
 - For an untagged phrase, click its words or mark and open Refine. This menu also offers actions for all phrases. Check the model and progress or stop a run here. **Reposition** asks the model to read the selected phrase or all phrases again and creates a child work. **reference moved** never triggers this automatically.
 - **fitted by a law** marks a position set by a law. When **off the law** appears, **Refit to the law** restores the target without sending a request to the model. This action is hidden when the saved composition cannot identify the object.
 
-## 7. Choose Model, Color Catalog, Sketch, Stroke Limit, and Canvas
+## 7. Choose Model, Color Catalog, Drawing and Steps, and Canvas
 
 `Conditions for the next work` on the Describe tab apply to the next painting. The input tabs are `Describe`, `Image`, and `Batch`. Batch shows the same kind of choices as its own `Drawing conditions for the next batch`. See §15 for the Image tab's conditions. Describe, Image, the description batch and the picture folder each keep their own conditions. Where they start, and what `New` returns to, is set under `Settings` → `Drawing defaults` (§18). What you choose here is the input tab's current choice and is not saved as a setting.
 
@@ -324,13 +326,13 @@ Turn on **Show placements** to see crosses for points, frames for ranges and lin
 |---|---|
 | Model | The drawing model used for every stage that writes the instructions and for completion |
 | Color catalog | The catalog that maps abstract color names such as `red`, `blue`, and `gray` onto actual colors |
-| Sketch from life | Whether the sketch from life runs, described in §4 |
-| Lift the stroke limit | Removes the stroke limit |
+| Drawing | `In words` or `With a plan`, described in §4 |
+| Steps | Whether `Sketch from life` and `Composition, laws, colors` run, described in §4 |
 | Canvas | The aspect ratio |
 
 The drawing model is used for every stage that writes the instructions and for completion. Models measured separately for writing the instructions and for completion are ordered by the lower of the two ratings. The model for Vision, which reads images, is chosen separately. The Image tab (§15) paints with this Vision model.
 
-In the color catalog window, pressing the selected catalog again or `Done` confirms it. The × and a press outside cancel and restore the choice from before the window opened. In the model window, pressing the selected model again also confirms it.
+In the color catalog window, pressing the selected catalog again or `Done` confirms it. `Cancel`, the × and a press outside cancel and restore the choice from before the window opened. In the model window, pressing the selected model again also confirms it.
 
 The color catalog list includes `From the description`. Choose it and the server reads each description and picks a catalog for every painting. When it cannot read the description, the painting uses `inku Default`. On the Image tab the same choice reads `Choose from image automatically`, and the model reads the image to choose the catalog. A work painted with `inku Default` because the automatic choice failed shows its color catalog in `Conditions of the displayed work` as `inku Default (auto failed, default)`, and the color catalog row of its generation info reads `inku Default — automatic selection from the description failed, so the default was used` (`inku Default — automatic selection from the image failed, so the default was used` for a work drawn from a picture). A work whose automatic choice picked `inku Default` does not show it.
 
@@ -360,21 +362,13 @@ Coordinates stay normalized to 0.0–1.0 whatever the canvas. **A mark's size is
 
 **From DDL 26 an instruction set begins with the declaration of the paper's ratio it was drawn for** (`Aspect ratio 16:9.` and the like; Japanese `画面比16:9。`). Only a new instruction set gets one: one drawn from a description and one newly written in DDL. Editing an instruction set or redrawing a saved work adds none. The declaration records the ratio the composition was laid out in and does not bind the paper. See [DDL reference 3.27](ddl-reference.md#327-aspect-ratio-declare-the-ratio-the-ddl-was-laid-out-in) for how it is written.
 
-**Drawn on a paper of another ratio than its declaration, the app asks before drawing**: from `Draw` in the DDL tab, from an instruction edit, and from a new DDL. `Fit it in` places the composition, keeping its ratio, in a frame in the middle of the paper, and the ground and background fill the margins; marks reaching out of the frame are drawn to the paper's edges. `Draw to this paper` spreads it to the paper's ratio as before. Cancelling draws nothing. An older work without a declaration is taken to have the ratio of the paper it was drawn on, and a work with no such record is not asked about. A work fitted without an edit is drawn from its saved Score in the frame and kept in the lineage as a `Fit` child.
+**Drawn on a paper of another ratio than its declaration, the app asks before drawing**: from `Paint from instructions` in the instructions box, from the `Instruction editor`, and from `New instructions`. `Fit it in` places the composition, keeping its ratio, in a frame in the middle of the paper, and the ground and background fill the margins; marks reaching out of the frame are drawn to the paper's edges. `Draw to this paper` spreads it to the paper's ratio as before. Cancelling draws nothing. An older work without a declaration is taken to have the ratio of the paper it was drawn on, and a work with no such record is not asked about. A work fitted without an edit is drawn from its saved Score in the frame and kept in the lineage as a `Fit` child.
 
-The conditions of the displayed work and the conditions for the next work are separate. `Conditions of the displayed work` (above the canvas, on the row of the Work and Lineage tabs) records how the work on screen was painted, in the top-to-bottom order of the next work's conditions on the left: canvas, model, color catalog, drawing, sketch, `Composition, laws and colors` (one item) and stroke limit, then size and creation time. Each value reads by itself, such as `No sketch from life`, `With composition` or `Stroke limit` (`No stroke limit` means it was lifted). The lineage generation stands under the heading. A condition the work did not record (a work from before that record) reads `N/A`. A work whose automatic color catalog choice failed shows its catalog as `inku Default (auto failed, default)`. A work drawn from a picture shows no drawing, sketch or composition row. The Android app has the same strip above the canvas from 2026-12-07 (the work's first row keeps only the star, the hash, 2D/3D and full screen; the drawing route is on the strip). While a drawing runs, the strip keeps showing the previous work whose picture stays on the canvas, and switches to the new work when it is done. Right after, until the new work's lineage generation is read, the lineage reads `…`.
+The conditions of the displayed work and the conditions for the next work are separate. `Conditions of the displayed work` (above the canvas, on the row of the Work and Lineage tabs) records how the work on screen was painted, in the top-to-bottom order of the next work's conditions on the left: canvas, model, color catalog, drawing, sketch, `Composition, laws and colors` (one item) and stroke limit, then size and creation time. For an `In words` work that recorded how its positions were written, `Placed in words` or `Placed in numbers` follows the composition. Each value reads by itself, such as `No sketch from life`, `With composition` or `Stroke limit` (`No stroke limit` means it was lifted). The lineage generation stands under the heading. A condition the work did not record (a work from before that record) reads `N/A`. A work whose automatic color catalog choice failed shows its catalog as `inku Default (auto failed, default)`. A work drawn from a picture shows no drawing, sketch or composition row. While a drawing runs, the strip keeps showing the previous work whose picture stays on the canvas, and switches to the new work when it is done. Right after, until the new work's lineage generation is read, the lineage reads `…`.
 
-`Conditions for the next work` controls what comes next. Opening a work copies its record into the conditions of the tab it opens in (Describe or Image). An on/off choice the work did not record (sketch, composition, stroke limit) becomes off; any other (drawing, color catalog, canvas, model) becomes that tab's default. Opening a work while a description batch runs leaves the batch's conditions alone.
+`Conditions for the next work` controls what comes next. Opening a work copies its recorded drawing, sketch, composition, color catalog, canvas and model into the conditions of the tab it opens in (Describe or Image). Where the work has no record, the sketch and composition become off, and the drawing, color catalog, canvas and model become that tab's default. `Lift the stroke limit`, the process words and the position notation are never taken from the work's record; they are always that tab's default (`Lift the stroke limit` and the process words are off when the default has no value). The stroke limit recorded on the work is shown on the condition strip. Opening a work while a description batch runs leaves the batch's conditions alone.
 
-### 7.1 3D view (experiment)
-
-The `3D` button on the canvas switches the displayed work to the 3D view (its label is `2D / 3D view`). While it is switched on, the button reads `2D`, and pressing it returns to the 2D picture. Double-clicking the 3D view, or double-tapping it on a touch screen, also returns to 2D, and so does `Return to 2D`.
-
-While the 3D view is prepared it shows `Preparing 3D…`. A work that cannot be shown says `3D is unavailable for this work. You can continue in 2D.`, with `Retry`, `Return to 2D` and `Details` (the reason).
-
-The 3D view opens in `Solids`. In the viewer's `View` option, `Glass` shows each layer of the work as a glass sheet, and `Solids` shows the forms. This browser keeps the last view you used, so the next 3D view opens in it, across works and page reloads. The viewer's `Save PNG` saves the picture as it is on screen. `Save GLB` saves the forms with plain materials that carry the picture's colours, without the viewer's shading.
-
-### 7.2 Listen to the Onpu
+### 7.1 Listen to the Onpu
 
 On the Web, choose “Onpu (looping WAV)” under “More” in a saved work's export menu to save one turn. The 48 kHz, 24-bit stereo file carries a loop marker. Changing works cancels the export.
 
@@ -393,9 +387,17 @@ On the Web, choose “Onpu (looping WAV)” under “More” in a saved work's e
   - `This browser cannot play sound.`: open it in a browser that can play sound.
 - In developer mode, use the “10 seconds before the seam” icon to jump near the end of the loop, or the “Advance 10 seconds” icon to move forward from the current position. The current and total loop time stay visible while paused.
 
-### 7.3 View a work in the exhibition
+### 7.2 View a work in the exhibition
 
 For a saved work, the exhibition button (an easel) at the lower right shows the picture across the whole screen with music. It plays sound. `Exit` or Esc returns to the previous screen. The saved work does not change.
+
+The bar at the bottom of the screen has these controls.
+
+| Control | What it does |
+|---|---|
+| `Pause` / `Resume` | Stops the music and the moving scene, and goes on from where they stopped |
+| `Original` | Shows the saved picture over the upper right. Press again to hide it |
+| `Title and description` | Shows the title and description over the picture. Press again to hide them. A work with neither has no such button |
 
 `Show as` in `Viewing settings` chooses how the work appears.
 
@@ -410,15 +412,24 @@ For a saved work, the exhibition button (an easel) at the lower right shows the 
 - When you choose a `Backdrop` in `Picture space`, only the bands of sky, sea and land in the picture stand in front of it.
 - `Save video` exports the work as `Show as` has it at that moment. It cannot be pressed during a change.
 
+`Viewing settings` also has these items. The same items are under `Exhibit` in `Settings`, and this browser remembers what you choose.
+
+| Item | Choices | When it takes effect |
+|---|---|---|
+| `Backdrop` | `Automatic` (the default), `Rippling water`, `Passing mist`, `Starlit night`, `Crimson silk`, `Dappled green`, `Solid color` | At once |
+| `Viewing style` | `Quiet` (the default), `Beat`, `Festival` | Changes while the music plays |
+| `Music` | `Standard` (the default), `Chamber`, `Compose from the painting` | The next time you open the exhibition |
+| `Show title and description at the start` | On (the default), off | The next time you open the exhibition |
+
 ## 8. Refine
 
-A refinement changes exactly one element at a time, chosen from the work-editing menu (`Refine` on the Work tab, or `…` on each work in the Lineage tab). The menu runs lightest first in three groups: `Color and texture`, `Form and instructions`, and `Redraw from the description`. The items that always call the LLM carry an `LLM` mark (they take time and tokens).
+A refinement changes exactly one element at a time, chosen from the work-editing menu (`Refine` on the Work tab, or `…` on each work in the Lineage tab). The menu runs lightest first in three groups: `Color and texture`, `Form and instructions`, and `Redraw from the description`. The items that always call the LLM carry an `LLM` mark (they take time and tokens). For a work whose instructions have placement phrases, `Refine` on the Work tab also shows a `Placement phrases (all)` group at the top (“Check placement phrases” in section 6).
 
 | Element | What changes | Cost |
 |---|---|---|
 | Change the placement | In a work drawn in words whose instructions have a group of things, chooses one of the nine places of the thing. Other works choose the ranges written in numbers again | Fast (choosing ranges calls no LLM; existing completion only runs when the instructions still have gaps) |
 
-In `Change the placement` you may choose `Make one option` or `Make four options`. The options are painted with the painting model in the next work's conditions on the left (the current input tab), and with `Lift the stroke limit` as recorded on the work (off when nothing is recorded).
+In `Change the placement`, for a work that does not open the places for a thing, you may choose `Make one option` or `Make four options`. The options are painted with the painting model in the next work's conditions on the left (the current input tab), and with `Lift the stroke limit` as recorded on the work (off when nothing is recorded).
 
 The windows of `Change the description`, `Redraw with or without sketch from life` and `Change the composition and laws`, which carry the `LLM` mark, show a `Model` row (from 2026-11-15). It starts at the painting model in the next work's conditions on the left (the model the draw button uses). A model chosen again with `Edit` is used only for that window's drawing; the model in the next work's conditions and the model settings do not change. Opening the window again returns it to the next work's model. In `Change the composition and laws`, `Have the AI propose other theses` also asks this model for the theses (before, the model that drew the parent was used). `Change the model` still chooses the models to compare.
 
@@ -529,7 +540,7 @@ The `Derived by` row in the lineage `Details` and in the provenance names the th
 
 ## 9. Change the Model
 
-Choose `Change the model` from the work-editing menu (`Refine` on the Work tab, or `…` on each work in the Lineage tab) and a dialog of its own opens. Pick the models from those laid out across the top and press `Paint with the chosen models`: each chosen model redraws the work from its description, and the options are laid out side by side. Each chosen model runs every stage that writes the instructions and completion; no stage is held to a fixed model. The color catalog and the canvas are the target work's. So is the way it is drawn (`In words` or `With a plan`, and whether the sketch from life and `Composition, laws and colors` are passed), not the input panel's current values. A saved option becomes the child as the run that drew it, so the child keeps its composition record. Generations are counted per option drawn, including options that are not saved.
+Choose `Change the model` from the work-editing menu (`Refine` on the Work tab, or `…` on each work in the Lineage tab) and a dialog of its own opens. Pick the models from those laid out across the top and press `Paint with the chosen models`: each chosen model redraws the work from its description, and the options are laid out side by side. A `Lift the stroke limit` switch also stands at the top; it starts at the value recorded on the target work (off when nothing is recorded). Each chosen model runs every stage that writes the instructions and completion; no stage is held to a fixed model. The color catalog and the canvas are the target work's. So is the way it is drawn (`In words` or `With a plan`, and whether the sketch from life and `Composition, laws and colors` are passed), not the input panel's current values. A saved option becomes the child as the run that drew it, so the child keeps its composition record. Generations are counted per option drawn, including options that are not saved.
 
 At most four models can be chosen. A model used by the target work cannot be chosen; when an old work used different models for its two stages, neither can be chosen. Old works' records remain unchanged.
 
@@ -545,12 +556,15 @@ Open the provenance drawer at the bottom of the work tab to see the record of th
 
 | Section | Main contents |
 |---|---|
+| Comment on the work | A comment on the work. You can write and save it here |
 | Sketch | The sketch record and the paper grain (**the record of the work on screen**, not the setting for the next painting) |
+| In words | The reading, the review, the rounds, the instructions before the review and the like (only for works drawn `In words`; §4) |
+| Composition and laws | The composition and laws decided, the last measure, the colors and the like (only for works with that record; §4) |
 | Writing the instructions | instructions model, instructions language, requested language, interpretation fallback and Score fallback records |
 | Performance | completion model, completion language, focus, Variation (retired) and its seed (old works only), composition seed, render seed, seed text, Lift the stroke limit, the color words this work was drawn in, the color catalog, the canvas and its ratio, and **three rows for how heavy the drawing is** (`SVG size` / `SVG objects` / `SVG points`) |
 | Identity | work ID (UUID), render hash, description hash, DDL version, DDL engine version, the work's Score version, Render engine version, Build |
-| Origin | generation, derivation, batch run ID and line number, comment, UI language |
-| Run | elapsed time, token counts, and `Output limit`: the number of sends whose answer was cut at the model's output limit, and the number sent again with less thinking. Shown only for works with a cut stage |
+| Origin | generation, derivation, batch run ID and line number |
+| Run | creation date, elapsed time, tokens (in / out, and for each stage), `Output limit` (shown only for works with a cut stage: the number of sends whose answer was cut at the model's output limit, and the number sent again with less thinking), and UI language |
 
 The `Offered plugins` row records the words offered to AI in this work's run, their reasons, and words omitted by the limit. A run drawn directly from instructions has no such row.
 
@@ -582,12 +596,12 @@ The tab's title reads `Lineage 5-3`: the deepest generation in the lineage you c
 
 - Parentage is never inferred from visual similarity, an identical description, or timing alone.
 - Intermediate refinement works also appear in ordinary history.
-- From a lineage card you can comment, star, mark to refine, and move to trash.
+- On a lineage card you can star the work and mark it to refine. Write a comment in the card's `Details`. To move works to the trash, check their cards and press the trash button in the header.
 - Double-click a lineage card to show that work large in the Work tab.
 - You may also select a work from the lineage and repaint it from its description or instructions.
 - A work painted from an image starts a lineage. A child drawn from its edited instructions, or from `Instructions before review` (§15), is an instruction-edit child and, like color and composition children, keeps the source note.
 - `Vertical` / `Horizontal` in the header's `View` group lays the lineage out either way, and `Map` shows the whole tree at once (zoom 40–140% with − / ＋; `Close map` returns).
-- A card with children carries `▸ N children`, which opens or closes the branch (not shown inside the map). `Details` on a card opens a dialog with the description, how it was derived, the AI move, the comment and the colophon.
+- A card with children carries `▸ N children`, which opens or closes the branch (not shown inside the map). `Details` on a card opens a dialog where you read the description, the models, seeds and versions, how it was derived and the AI move, and write the comment.
 - Check cards (`Check for bulk actions`) to use `Export` and the bulk move-to-trash button under `Selected: N works`. `Export` under `Displayed work` and `Export` under `Origin to displayed: N works` are separate targets from the checked set (§14).
 - `Start a new origin` does not rewrite the saved lineage. It releases the link to the displayed work and returns to the Work tab, so the next work you paint starts a new origin instead of becoming a child of the current one.
 
@@ -621,7 +635,7 @@ Combine `Thumbnails` with `By lineage` to show lineages with at least two works 
 
 Each lineage initially shows 200 works. `Show more` adds 200 at a time.
 
-`By description` puts the works of the same description in one group. A leading number (`#1 `, `1. `, `01 ` and the like) and a bracketed note (`[Kinkai Wakashū…]` and the like) make no difference; `(AI)` does. Inside a group the works stand in columns by form, oldest first, and the works without a composition record stand in the last column, `No composition record`. A child that shows its parent's composition stands in its parent's column, marked like `Touches child`. Each card shows its main law's name. Works drawn from a picture are left out. In `Thumbnails`, only descriptions drawn two or more times are listed, plus the selected work's. No shares or ranks are shown.
+`By description` puts the works of the same description in one group. A leading number (`#1 `, `1. `, `01 ` and the like) and a bracketed note (`[Kinkai Wakashū…]` and the like) make no difference; `(AI)` does. `Order` chooses how the works stand inside a group. With `Composition` (the default) they stand in columns by form, oldest first, and the works without a composition record stand in the last column, `No composition record`. A child that shows its parent's composition stands in its parent's column, marked like `Touches child`. With `Model` they stand in columns by drawing model (most works first), and with `Timeline` newest first, without columns. Each card shows its main law's name. Works drawn from a picture are left out. In `Thumbnails`, only descriptions drawn two or more times are listed, plus the selected work's. No shares or ranks are shown.
 
 **What is printed under each thumbnail is chosen under `Display` in `Settings`** (`Facts under the history thumbnails`). Choose **up to three** of generation, model, engine version and file size; **choose none and the strip shows only the pictures**. A fourth choice is refused rather than allowed to evict an existing one, and the limit is shown. **File size is the size the server reports for the stored work.**
 
@@ -683,7 +697,7 @@ Choose the download folder under `Settings` → `Export` → `Save location` →
 
 ### 14.1 Contact Sheets
 
-Works selected in Library are laid out on a single PNG. `Review contact sheet` and `AI contact sheet` appear in the `Export` menu only when several checked works are its target.
+Works from Library or Lineage are laid out on a single PNG. `Review contact sheet` and `AI contact sheet` appear in the `Export` menu when its target is two or more works (checked works, or `Origin to displayed` in Lineage).
 
 | Kind | Contents |
 |---|---|
@@ -692,7 +706,7 @@ Works selected in Library are laid out on a single PNG. `Review contact sheet` a
 
 ### 14.2 Shareable Card
 
-A work is exported as a single card. The drawing keeps its own shape and fills a card 1080 wide, with a thin margin on every side, and the headnote and the seal are set in a band under it. The card is as tall as the drawing's shape and the headnote's lines need. A work with no headnote becomes a card of the drawing and the seal.
+A work is exported as a single card. The drawing keeps its own shape and fills a card 1080 wide, with a thin margin on every side, and the headnote and the seal are set in a band under it. The settings can add the title, the date and the model. The card is as tall as the drawing's shape and the lines of the headnote (and of the title, when included) need. A work with no headnote becomes a card without one.
 
 There are two doors.
 
@@ -701,13 +715,16 @@ There are two doors.
 | `Share card` inside `Export`, at the bottom of the Work tab | the displayed work | exports one sheet immediately |
 | `Share card` inside `Export` in the Library or Lineage | the one work shown in the menu | available when the selection or preview targets one work |
 
-Both follow the same seal setting. A work that has not been saved yet has no card, so the button on the canvas cannot be pressed.
+Both follow the same settings under `Settings` → `Export` → `Share card`. A work that has not been saved yet has no card, so the button on the canvas cannot be pressed.
 
 **In the simple UI — and in any custom UI without `refinement, comparison, export, and work actions` — the work's export control becomes a card-only button.** One press exports the card with no menu in between. SVG and PNG belong to that group and are not offered, but the card stays: it is how a work goes to someone else.
 
 | Setting | Choices |
 |---|---|
 | Seal | On (default) or off |
+| `Include title` | On or off (default). The title goes above the headnote |
+| `Include date` | On or off (default). The date goes in the bottom line |
+| `Include model` | On or off (default). The model goes in the bottom line |
 
 The server composes the card and bakes it with a bundled font, so the characters are the same whatever fonts the viewing machine happens to have. The drawing is nested as SVG rather than pasted as pixels, so the sheet stays vector until the single rasterization at the end. A long headnote makes the card taller, and anything past six lines is cut with `…`. The drawing is set no taller than three times its width; a narrower one keeps room at its sides.
 
@@ -740,14 +757,14 @@ All the frames of one export together may hold up to 150 million pixels (from 20
 
 ### 14.4 Copy to the Clipboard
 
-`Copy to clipboard` on the Work tab's canvas copies the displayed work as an image. Under `Settings` → `Export` → `Clipboard`, choose `Format` (`Picture only` / `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in this browser. `Card` uses the seal set under `Share card` in `Export` and can copy saved works only. A notice appears when the browser does not allow image copying over a non-https connection.
+`Copy to clipboard` on the Work tab's canvas copies the displayed work as an image. Under `Settings` → `Export` → `Clipboard`, choose `Format` (`Picture only` / `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in this browser. `Card` uses the settings under `Share card` in `Export` (seal, title, date and model) and can copy saved works only. A notice appears when the browser does not allow image copying over a non-https connection.
 
 ## 15. Paint from an Image
 
 On the `Image` tab you paint from an image file instead of a description (v2.15.241). A Vision model reads the image and writes instructions directly, and those instructions are painted. As with `In words`, it writes one tool word in each sentence that draws a shape (from 2026-11-04). The sketch, fill the plan, composition reading, laws stage and color stage are not used.
 
 1. Open the `Image` tab (to the right of `Describe` among the input tabs).
-2. If you like, write the image's source or a note in `Source note`. It is saved with the work and is not used for painting. Choosing an image fills the source note with the file name and the shooting facts from the photo's Exif (time taken, camera, exposure and focal length). The location (GPS) is never included. You can edit the note before painting, and a note you have typed yourself is kept. What goes in is chosen in `Settings` under `Image`, with the `Put the file name in the source note` and `Put the Exif in the source note` checkboxes (both on by default, kept in this browser).
+2. If you like, write the image's source or a note in `Source note`. It is saved with the work and is not used for painting. Choosing an image fills the source note with the file name and the shooting facts from the photo's Exif (time taken, camera, exposure and focal length). The location (GPS) is never included. You can edit the note before painting, and a note you have typed yourself is kept. What goes in is chosen in the `Image` box under `Drawing defaults` in `Settings`, with the `Put the file name in the source note` and `Put the Exif in the source note` checkboxes (both on by default, kept in this browser).
 3. Choose an image with `Choose picture`. Once it is read, a thumbnail appears with the file name and the original size in pixels (width × height). A GIF uses its first frame, and a photograph's orientation (EXIF) is applied.
 4. Under `Conditions for the next work`, choose `Model`, `Color catalog`, and `Canvas`.
 5. Press `Paint`.
@@ -787,7 +804,7 @@ The performance of the corrected instructions appears in the work tab and is sav
 
 1. Open the `Batch` tab.
 2. Enter one description per line.
-3. Press `Paint`.
+3. Press `Paint batch`.
 
 While it runs, the current line, progress, elapsed time, token counts, and the instructions in flight are shown. Tiles above progress show the line count, time since the batch started, and average time for successful works. The average appears after the first success and excludes failed and interrupted works. The tiles also show `Est. left` (minutes) and `Est. end` (local time), estimated from the average time per work. Under the stop button, `Can resume from here` appears. When the drawing model cannot be used, the reason is shown and the batch does not start. Each work's elapsed time is also shown; the batch clock starts again on resumption. Failed lines can be inspected in the report, and successful works are saved to history. Each work records the batch run ID and the line number.
 
@@ -836,7 +853,7 @@ Open it from `Settings` in the app rail. The pages are in four groups: `Viewing`
 | Group | Pages and contents |
 |---|---|
 | Viewing | `Display` (text size, caption position, UI mode, facts under history thumbnails, mascot, and related controls) and `Exhibit` (the backdrop, viewing style and music of the exhibition, and whether the title and description show at the start) |
-| Making | `Drawing defaults` (also what goes into an image's source note, under `Picture`, and the retry count, under `Batch: descriptions`), `Examples`, `Demo`, and `Export` (six tabs: `Save location`, `PNG`, `Animation`, `Share card`, `Watermark`, and `Clipboard`) |
+| Making | `Drawing defaults` (also what goes into an image's source note, under `Image`, and the retry count, under `Batch: descriptions`), `Examples`, `Demo`, and `Export` (six tabs: `Save location`, `PNG`, `Animation`, `Share card`, `Watermark`, and `Clipboard`) |
 | Connections and administration | Administrators manage shared `Models`, `Users`, `DB settings`, and `Log retention`. Leaders can also manage users within their scope. Where Sign in with ChatGPT is enabled, members can open `ChatGPT` and their own `Models` settings. Administrators' `Detailed` mode also shows `Other (server)` and `Limits` |
 | Extensions and details | `Detailed` shows `Plugins` and `Unread words` |
 
@@ -844,7 +861,7 @@ Open it from `Settings` in the app rail. The pages are in four groups: `Viewing`
 
 `Drawing defaults` sets, per input tab (Describe, Image, the description batch and the picture folder), the drawing, sketch, composition and laws, stroke limit, color catalog, canvas and model that appear at first. On the Web, each change is saved immediately (your own setting, except for the two below, which stay in this browser; Image and the picture folder have no drawing, sketch, composition or stroke-limit fields). When saving fails, `Could not save defaults.` appears under the fields of that tab, with `Save again` under it. In Describe and the description batch, New restores the defaults. Choosing another picture or folder keeps the current conditions. Opening a work also uses these for the drawing, color catalog, canvas and model the work did not record. Until you save them once, they are the shipped defaults with the drawing model, image-reading model and color catalog you chose yourself in an earlier version laid over them.
 
-The `Picture` box also chooses what goes into the source note when you choose an image (its file name and the Exif shooting details). The `Batch: descriptions` box also sets `Retry rounds` for lines that fail (§16). As the note beside them says, these two are kept in this browser, not in the account.
+The `Image` box also chooses what goes into the source note when you choose an image (its file name and the Exif shooting details). The `Batch: descriptions` box also sets `Retry rounds` for lines that fail (§16). As the note beside them says, these two are kept in this browser, not in the account.
 
 The `ChatGPT` page (titled `Sign in with ChatGPT`) shows one connection with one action for its state. Ending it is `Sign out`, confirmed with `Sign out` again (`Keep` cancels). Publish models in your personal `Models` settings.
 
@@ -856,7 +873,7 @@ Choose `Position notation` only here. For `In words`, select `Words and coordina
 
 On the Web, a successful save shows no notice; a failed one is shown just below the fields for the tab you changed, as described above.
 
-To choose one drawing model for both stages, open `Model selection` from the making screen's conditions and select it. The model chosen there is the input tab's current choice and is not saved as a setting. Choose the image-reading model separately from the Image tab when needed. When opened from Settings, use the `LLM` and `Vision` tabs. Ordinary model selection omits providers with no candidates. If a normal provider's selected model disappears, selection moves to the first available candidate, or keeps the original ID if none exists. Sign in with ChatGPT does not switch to another model automatically and explains why it is unavailable. The generic pickers in Demo and the Instruction editor instead show empty-list guidance and mark an absent selected ID `Not in the list`.
+To choose one drawing model for both stages, open `Model selection` from the making screen's conditions and select it. The model chosen there is the input tab's current choice and is not saved as a setting. Choose the image-reading model separately from the Image tab when needed. Model selection lists only the models for the purpose it was opened for (drawing, or reading images). A model chosen with `Edit` under `Drawing defaults` in `Settings` is saved as that input tab's default. Ordinary model selection omits providers with no candidates. If a normal provider's selected model disappears, selection moves to the first available candidate, or keeps the original ID if none exists. Sign in with ChatGPT does not switch to another model automatically and explains why it is unavailable. The generic pickers in Demo and the colophon instead show empty-list guidance and mark an absent selected ID `Not in the list`.
 
 Each drawing-model button shows the model ID and its `Fast & cheap` and `Drawing quality` stars (both in three tiers). A model without measurements shows `N/A`, and an `End of life` model cannot be chosen. Ordinary drawing-model selection uses the lower available rating for instruction writing and completion, or the LLM rating for an end-to-end measurement. Generic pickers show the rating for their purpose. A group heading says `API key not set` when its connection requires a key and none is set.
 
@@ -911,13 +928,13 @@ Flags you omit fall back to the server defaults. In the Web UI the Description t
 | The picture is monotonous | Add one of touch, sway, composition, or color. Or try `Change the placement` |
 | The lines are too tidy | Light `Lift the stroke limit` |
 | Too many elements | State the count explicitly, as in `three lines` or `twelve` |
-| A stated count is reduced | Check the literal ceiling under `Limits` in the settings |
+| A stated count is reduced | Check `Marks per work`, `Marks per instruction`, `Instructions per work`, and `Ceiling on resolved counts` under `Limits` in the settings |
 | Painting is slow | If the running indicator says `Retrying (try 2/4)`, an earlier attempt timed out or its answer could not be used. Wait on the provider's queue, or choose a lighter model |
 | An error is returned | Shorten the description and split it into one instruction per sentence. If the reason's parenthesis says the model did not answer within the time limit, the model is not answering in time |
 | The reason's parenthesis says the model's output reached its length limit before the answer was finished | The answer was cut at the output limit. The cut stage is sent again automatically with less thinking. Shorten the description and draw again |
 | "Cannot reach the server" | The API is stopped or restarting. The page reopens by itself once it answers; if this lasts, check the server |
 | Painting is refused | The concurrency ceiling has been reached. Wait a moment |
-| A comparison result is lost | Adopt or star the compared option to keep it in history |
+| A comparison result is lost | Choose the options to keep with `Pick this option` or `+`, then press `Save the chosen ones and close` |
 | The refinement dialog does not close | Options are unsaved. Choose `Save the chosen ones and close` or `Discard all and close` |
 | `Paint` cannot be pressed on the Image tab | The image is still being read, or no Vision model is chosen. Choose one through `Edit` beside `Model` |
 | `The image is no longer available. …` appears | The server no longer holds the image (fifteen minutes passed, the page was reloaded, and the like). Choose the file again and paint |

@@ -1332,16 +1332,29 @@ def _resolve_history_hash(items: list[dict[str, Any]], ref: str) -> dict[str, An
         raise CliError(f"history hash is ambiguous: {ref}. candidates: {candidates}. Use more digits.")
     return matches[0]
 
+def _search_history(client: ApiClient, term: str, **filters: bool) -> list[dict[str, Any]]:
+    """The works the server finds for one hash or work id, without the pictures.
+
+    The search also looks inside the works' text, so the caller still applies
+    its own match. An empty term would list everything, and the server refuses
+    one over 200 characters; neither can name a work.
+    """
+    if not term or len(term) > 200:
+        return []
+    return _fetch_all_history(client, query=term, canvas_search=True, include_svg=False, **filters)
+
+def _fetch_history_item_by_hash(client: ApiClient, ref: str, **filters: bool) -> dict[str, Any]:
+    term = ref.strip().lower().removeprefix("#").strip()
+    return _resolve_history_hash(_search_history(client, term, **filters), ref)
+
 _WORK_ID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 def _fetch_history_item_by_id(client: ApiClient, ref: str, *, include_svg: bool = True) -> dict[str, Any]:
     """One work, named by its UUID or by the UUID's first characters.
 
     The UUID is the work's own name: unlike the render hash, two saved works
-    never share it and it is never rewritten. There is no endpoint for one
-    work, so the listing is asked for a page of one with `anchor_id`, which
-    moves that page onto the work. A prefix is first resolved against the
-    whole listing, sent without the pictures.
+    never share it and it is never rewritten. A prefix is first resolved
+    against the works the server finds for it.
     """
     needle = ref.strip().lower()
     if not needle:
@@ -1350,7 +1363,7 @@ def _fetch_history_item_by_id(client: ApiClient, ref: str, *, include_svg: bool 
         work_id = needle
     else:
         matches = [
-            item for item in _fetch_all_history(client, include_svg=False)
+            item for item in _search_history(client, needle)
             if str(item.get("id") or "").lower().startswith(needle)
         ]
         exact = [item for item in matches if str(item.get("id") or "").lower() == needle]
@@ -1365,10 +1378,23 @@ def _fetch_history_item_by_id(client: ApiClient, ref: str, *, include_svg: bool 
             )
             raise CliError(f"work id is ambiguous: {ref}. candidates: {candidates}. Use more characters.")
         work_id = str(matches[0]["id"]).lower()
+    item, _ = _fetch_anchored_history_item(client, work_id, include_svg=include_svg)
+    if item is None:
+        raise CliError(f"work id not found: {ref}")
+    return item
+
+def _fetch_anchored_history_item(
+    client: ApiClient, work_id: str, *, include_svg: bool, **filters: bool,
+) -> tuple[dict[str, Any] | None, int]:
+    """One work by its full id, and its position in the listing.
+
+    There is no endpoint for one work, so the listing is asked for a page of
+    one with `anchor_id`, which moves that page onto the work.
+    """
     data, _ = client.request(
         "GET",
         "/api/history",
-        query={"anchor_id": work_id, "limit": 1, "include_svg": None if include_svg else False},
+        query={"anchor_id": work_id, "limit": 1, "include_svg": None if include_svg else False, **filters},
     )
     page = data.get("items")
     if not isinstance(page, list):
@@ -1376,9 +1402,40 @@ def _fetch_history_item_by_id(client: ApiClient, ref: str, *, include_svg: bool 
     # An anchor that is not found leaves the page at the newest work, so the
     # id is checked rather than the first item trusted.
     for item in page:
-        if isinstance(item, dict) and str(item.get("id") or "").lower() == work_id:
-            return item
-    raise CliError(f"work id not found: {ref}")
+        if isinstance(item, dict) and str(item.get("id") or "").lower() == work_id.lower():
+            return item, int(data.get("offset") or 0)
+    return None, 0
+
+def _fetch_history_range(client: ApiClient, from_hash: str, to_hash: str, **filters: bool) -> list[dict[str, Any]]:
+    """The works from one hash to another, both included, in the listing's order.
+
+    Pages are read by position, and a work saved or removed meanwhile moves the
+    positions. So each page begins with the last work already read, and the last
+    page has to end on the other end; otherwise the range is read again.
+    """
+    ends = [str(_fetch_history_item_by_hash(client, ref, **filters)["id"]) for ref in (from_hash, to_hash)]
+    for _attempt in range(3):
+        located = [_fetch_anchored_history_item(client, end, include_svg=False, **filters) for end in ends]
+        (first, offset), (last, last_offset) = sorted(located, key=lambda entry: entry[1])
+        if first is None or last is None:
+            continue
+        items = [first]
+        while offset < last_offset:
+            data, _ = client.request(
+                "GET",
+                "/api/history",
+                query={"offset": offset, "limit": min(100, last_offset - offset + 1), "include_svg": False, **filters},
+            )
+            page = data.get("items")
+            if not isinstance(page, list):
+                raise CliError("server returned invalid history list")
+            if len(page) < 2 or page[0]["id"] != items[-1]["id"]:
+                break
+            items.extend(page[1:])
+            offset += len(page) - 1
+        if items[-1]["id"] == last["id"]:
+            return items
+    raise CliError("history changed while the range was being read; run the command again")
 
 def _select_history_items(
     items: list[dict[str, Any]],
@@ -1388,28 +1445,12 @@ def _select_history_items(
     to_hash: str | None,
 ) -> list[dict[str, Any]]:
     selected: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    if from_hash or to_hash:
-        if not from_hash or not to_hash:
-            raise CliError("--from and --to must be used together")
-        start = _resolve_history_hash(items, from_hash)
-        end = _resolve_history_hash(items, to_hash)
-        start_index = items.index(start)
-        end_index = items.index(end)
+    if from_hash and to_hash:
+        start_index = items.index(_resolve_history_hash(items, from_hash))
+        end_index = items.index(_resolve_history_hash(items, to_hash))
         lo, hi = sorted((start_index, end_index))
-        for item in items[lo:hi + 1]:
-            item_id = str(item.get("id") or "")
-            if item_id and item_id not in seen:
-                selected.append(item)
-                seen.add(item_id)
-    for ref in hashes:
-        item = _resolve_history_hash(items, ref)
-        item_id = str(item.get("id") or "")
-        if item_id and item_id not in seen:
-            selected.append(item)
-            seen.add(item_id)
-    if not selected:
-        raise CliError("no history hashes were specified")
+        selected.extend(items[lo:hi + 1])
+    selected.extend(_resolve_history_hash(items, ref) for ref in hashes)
     return selected
 
 def _fetch_all_history(
@@ -1419,6 +1460,7 @@ def _fetch_all_history(
     for_revision: bool = False,
     for_share: bool = False,
     query: str | None = None,
+    canvas_search: bool = False,
     include_svg: bool = True,
 ) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
@@ -1433,6 +1475,7 @@ def _fetch_all_history(
                 "offset": offset,
                 "limit": limit,
                 "q": query,
+                "canvas_search": True if canvas_search else None,
                 "starred": starred,
                 "for_revision": for_revision,
                 "for_share": for_share,
@@ -4223,21 +4266,29 @@ def command_unread_words(args: argparse.Namespace) -> int:
 def command_history_export(args: argparse.Namespace) -> int:
     config = load_config()
     client = _configured_client(args, config)
+    if bool(args.from_hash) != bool(args.to_hash):
+        raise CliError("--from and --to must be used together")
+    hashes = args.hashes or []
+    if not hashes and not args.from_hash:
+        raise CliError("no history hashes were specified")
+    filters = {"starred": args.starred, "for_revision": args.for_revision, "for_share": args.for_share}
     # The hashes are matched without the pictures; only the chosen works are
     # then read whole, one by one, because the contact sheet needs their SVG.
-    items = _fetch_all_history(
-        client, starred=args.starred, for_revision=args.for_revision,
-        for_share=args.for_share, query=args.query, include_svg=False,
-    )
-    selected = [
-        _fetch_history_item_by_id(client, str(item["id"]))
-        for item in _select_history_items(
-            items,
-            hashes=args.hashes or [],
+    if args.query:
+        # The server takes one search term, so with --query the filtered
+        # listing is read and the hashes are matched here.
+        chosen = _select_history_items(
+            _fetch_all_history(client, query=args.query, include_svg=False, **filters),
+            hashes=hashes,
             from_hash=args.from_hash,
             to_hash=args.to_hash,
         )
-    ]
+    else:
+        chosen = _fetch_history_range(client, args.from_hash, args.to_hash, **filters) if args.from_hash else []
+        chosen += [_fetch_history_item_by_hash(client, ref, **filters) for ref in hashes]
+    # A work named twice is exported once, where it first appeared.
+    work_ids = dict.fromkeys(str(item["id"]) for item in chosen)
+    selected = [_fetch_history_item_by_id(client, work_id) for work_id in work_ids]
     summary = _write_history_export(
         selected,
         out_dir=Path(args.out_dir),
@@ -4256,9 +4307,11 @@ def command_export_card(args: argparse.Namespace) -> int:
     """
     config = load_config()
     client = _configured_client(args, config)
-    # Only the work's id goes to the server, so the listing needs no pictures.
-    items = _fetch_all_history(client, include_svg=False)
-    item = _resolve_history_hash(items, args.hash)
+    # Only the work's id goes to the server, so no picture is read here.
+    if _WORK_ID_RE.fullmatch(args.work.strip().lower()):
+        item = _fetch_history_item_by_id(client, args.work, include_svg=False)
+    else:
+        item = _fetch_history_item_by_hash(client, args.work)
     payload = {
         "id": item["id"],
         "seal": not args.no_seal,
@@ -6185,7 +6238,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="write one work as a shareable card: the picture in its own shape, with the headnote and seal under it",
     )
     _add_common_server_args(export_card)
-    export_card.add_argument("hash", help="history hash suffix of the work (4 or more characters recommended; a shorter one is refused when it is ambiguous)")
+    export_card.add_argument("work", metavar="HASH_OR_UUID", help="history hash suffix of the work (4 or more characters recommended; a shorter one is refused when it is ambiguous), or its full UUID")
     export_card.add_argument(
         "--out",
         "-o",

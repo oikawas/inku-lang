@@ -209,6 +209,7 @@ the PNG:
 ```sh
 inku-cli export-card F3DE --out cli/out/cards/
 inku-cli export-card F3DE --out one-sheet.png --no-seal --include-title --include-date
+inku-cli export-card 0190a1b2-3c4d-4e5f-8a6b-7c8d9e0f1a2b --out cli/out/cards/
 ```
 
 The sheet is 1080 wide and as tall as the picture's own shape and the headnote
@@ -226,7 +227,9 @@ same work becomes the same sheet from the CLI, the web export, and any other
 machine. A work whose headnote is empty still produces a card; the picture simply
 takes the room the text would have used.
 
-Hash suffixes resolve the same way as `history-export`.
+Name the work by a hash suffix, which resolves the same way as in
+`history-export`, or by its full UUID. The first characters of a UUID are not
+accepted here, because they look like a hash suffix.
 
 ## Adjust the render limits
 
@@ -1519,12 +1522,12 @@ usage: inku-cli export-card [-h] [--base-url BASE_URL]
                             [--watermark-include-work-id]
                             [--watermark-include-created-at]
                             [--watermark-include-export-kind]
-                            hash
+                            HASH_OR_UUID
 
 positional arguments:
-  hash                  history hash suffix of the work (4 or more characters
+  HASH_OR_UUID          history hash suffix of the work (4 or more characters
                         recommended; a shorter one is refused when it is
-                        ambiguous)
+                        ambiguous), or its full UUID
 
 options:
   -h, --help            show this help message and exit

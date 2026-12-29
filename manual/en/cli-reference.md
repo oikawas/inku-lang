@@ -295,7 +295,7 @@ somebody else's.
 | Flag | Contents |
 |---|---|
 | `ddl-export WORK_ID --output` / `-o` | Output file; without `-o` the JSON goes to standard output. The `inku.ddl-export.v2` JSON contains the work's DDL and definitions and notes selected by saved locks |
-| `export-card HASH --out` / `-o` | The destination PNG path. A path ending in `/`, or an existing directory, receives the file as `inku-card-<the work's short hash>.png`. Any other path is written as the PNG file itself. Required. The sheet is 1080 wide and as tall as the drawing's shape and the headnote need |
+| `export-card HASH_OR_UUID --out` / `-o` | The destination PNG path. A path ending in `/`, or an existing directory, receives the file as `inku-card-<the work's short hash>.png`. Any other path is written as the PNG file itself. Required. The sheet is 1080 wide and as tall as the drawing's shape and the headnote need |
 | `export-card --no-seal` | Leave off the small `inku` mark printed on the sheet. By default it is printed |
 | `export-card --include-title` / `--include-date` / `--include-model` | Add the work's title (above the headnote), its date, or the model name (in the footer). Each is left out by default |
 | Watermark flags of `export-card` and `history png` | `--no-watermark` (omit the digital watermark metadata), `--watermark-visible` (also draw a subtle signature in a corner of the picture), `--watermark-author NAME` (an author name for the watermark), `--watermark-include-work-id`, `--watermark-include-created-at`, `--watermark-include-export-kind` (put the work ID, the saved time, or the export kind in the watermark; each is left out by default) |
@@ -303,11 +303,11 @@ somebody else's.
 | `workpack plan FILE` | Preview import counts and titles without saving works |
 | `workpack import FILE` | Import works from a pack without an interactive confirmation |
 
-`HASH` is the last four or more characters of the work's history hash.
+`HASH_OR_UUID` is the last four or more characters of the work's history hash, or the work's full UUID. The first characters of a UUID are not accepted.
 
     uv run inku-cli ddl-export WORK_ID -o work.ddl.json
     uv run inku-cli paint --input-mode ddl --file work.ddl.json
-    uv run inku-cli export-card HASH -o ./cards/
+    uv run inku-cli export-card HASH_OR_UUID -o ./cards/
     uv run inku-cli workpack export WORK_ID -o ./packs/
     uv run inku-cli workpack plan work.inkupack
     uv run inku-cli workpack import work.inkupack

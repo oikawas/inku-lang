@@ -296,7 +296,7 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 | 旗 | 内容 |
 |---|---|
 | `ddl-export WORK_ID --output` / `-o` | 書き出し先。省略すると標準出力へ出ます。出力は `inku.ddl-export.v2` で、作品の DDL と保存した lock が選ぶ定義・note を含みます |
-| `export-card HASH --out` / `-o` | 保存先のPNGパス。末尾が `/` のパス、または既存のディレクトリを指定すると、その中に `inku-card-<作品の短いhash>.png` の名前で書きます。それ以外のパスは、そのままPNGファイルとして書きます。必須です。紙は幅1080で、高さは絵の形と詞書で決まります |
+| `export-card HASH_OR_UUID --out` / `-o` | 保存先のPNGパス。末尾が `/` のパス、または既存のディレクトリを指定すると、その中に `inku-card-<作品の短いhash>.png` の名前で書きます。それ以外のパスは、そのままPNGファイルとして書きます。必須です。紙は幅1080で、高さは絵の形と詞書で決まります |
 | `export-card --no-seal` | 紙に小さく入る `inku` の印を入れません。省略時は入ります |
 | `export-card --include-title` / `--include-date` / `--include-model` | 題（詞書の上）、日付、モデル名（紙の下の欄）を入れます。どれも省略時は入りません |
 | `export-card` と `history png` の透かしの旗 | `--no-watermark`（電子透かしのメタデータを付けない）、`--watermark-visible`（画の隅に控えめな署名も描く）、`--watermark-author NAME`（署名に入れる作者名）、`--watermark-include-work-id`・`--watermark-include-created-at`・`--watermark-include-export-kind`（作品ID・保存日時・書き出しの種類を透かしに入れる。どれも省略時は入りません） |
@@ -304,11 +304,11 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 | `workpack plan FILE` | パックの取り込み件数や題を表示する。作品は保存しない |
 | `workpack import FILE` | パックの作品を取り込む。確認画面は出さない |
 
-`HASH` は履歴のhashの下位4文字以上です。
+`HASH_OR_UUID` は、履歴のhashの下位4文字以上か、作品のUUIDの全体です。UUIDの先頭だけでは指定できません。
 
     uv run inku-cli ddl-export WORK_ID -o work.ddl.json
     uv run inku-cli paint --input-mode ddl --file work.ddl.json
-    uv run inku-cli export-card HASH -o ./cards/
+    uv run inku-cli export-card HASH_OR_UUID -o ./cards/
     uv run inku-cli workpack export WORK_ID -o ./packs/
     uv run inku-cli workpack plan work.inkupack
     uv run inku-cli workpack import work.inkupack

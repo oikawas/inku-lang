@@ -584,12 +584,29 @@ struct Displacement {
     /// How far the filter moves a pixel per unit of the map's channel, in
     /// canvas units.
     k: f64,
+    /// Whether the noise is raised to the middle of the channel; see `centred`.
+    centred: bool,
 }
 
 impl Displacement {
     /// The PNG's look of the scale `scale`: `k = scale * scale`.
     fn of_scale(scale: f64) -> Self {
-        Self { k: scale * scale }
+        Self {
+            k: scale * scale,
+            centred: false,
+        }
+    }
+
+    /// The same displacement without its drift. The noise laid on black
+    /// averages a quarter of the channel, not a half, so the map also carries
+    /// the whole mark right and down by `k / 4`; a quarter added to the noise
+    /// leaves the wobble alone. Done in the filter's own axes, it holds in a
+    /// turned group too, where the raster keeps those of the page.
+    fn centred(self) -> Self {
+        Self {
+            centred: true,
+            ..self
+        }
     }
 
     /// How far it can move a pixel, in canvas units.
@@ -600,19 +617,22 @@ impl Displacement {
     /// `input` moved by the noise `noise`, made opaque first.
     fn primitives(self, input: &str, noise: &str, result: &str) -> [Element; 3] {
         let (ground, map) = (format!("{noise}-ground"), format!("{noise}-map"));
+        let mut opaque = Element::new("feComposite")
+            .attr("in", noise)
+            .attr("in2", &ground)
+            .attr("operator", "arithmetic")
+            .attr("k1", "0")
+            .attr("k2", "1")
+            .attr("k3", "1");
+        if self.centred {
+            opaque.set_attr("k4", "0.25");
+        }
         [
             Element::new("feFlood")
                 .attr("flood-color", "#000000")
                 .attr("flood-opacity", "1")
                 .attr("result", &ground),
-            Element::new("feComposite")
-                .attr("in", noise)
-                .attr("in2", &ground)
-                .attr("operator", "arithmetic")
-                .attr("k1", "0")
-                .attr("k2", "1")
-                .attr("k3", "1")
-                .attr("result", &map),
+            opaque.attr("result", &map),
             Element::new("feDisplacementMap")
                 .attr("in", input)
                 .attr("in2", &map)
@@ -1819,7 +1839,7 @@ fn watercolor_fill(
     // The edge's wobble, with the look of the Server's PNG (`Displacement`).
     // Everything in the group is kept inside the shape; the wobble moves it by
     // the displacement's reach at most.
-    let shake = Displacement::of_scale(size * 0.03);
+    let shake = Displacement::of_scale(size * 0.03).centred();
     let mut wobble_filter = filter(&wobble, Region::around(contour, shake.reach(), unit));
     wobble_filter.push(turbulence(
         1.0 / (size * 0.12),

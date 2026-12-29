@@ -2,6 +2,7 @@
 
 use sha2::{Digest, Sha256};
 
+use crate::determinism::turbulence_seed;
 use crate::element_bounds::element_bounds;
 use crate::marks::{MarkContext, mark_style};
 use crate::svg::{Element, format_number};
@@ -128,7 +129,7 @@ fn filter(
                 ),
             )
             .attr("numOctaves", "2")
-            .attr("seed", seed.to_string())
+            .attr("seed", turbulence_seed(seed).to_string())
             .attr("result", "inkSpreadNoise"),
     );
     filter.push(

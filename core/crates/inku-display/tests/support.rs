@@ -239,10 +239,10 @@ fn the_current_core_draws_the_public_ddl_inside_the_table() {
             "no public work writes {case}: {written:?}"
         );
     }
-    assert!(
-        totals.href > 0 && totals.ellipse > 0 && totals.seed > 0,
-        "{totals:?}"
-    );
+    assert!(totals.href > 0 && totals.ellipse > 0, "{totals:?}");
+    // Render engine 116 writes only seeds every renderer reads exactly, so the seed
+    // rewrite is left for pictures saved before it (`compat/seed.svg`).
+    assert_eq!(totals.seed, 0, "{totals:?}");
 }
 
 /// The ground under every material, drawn by the current core over `p00` (its first

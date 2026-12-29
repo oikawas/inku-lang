@@ -3,6 +3,7 @@
 use inku_score::math::DetFloat;
 use sha2::{Digest, Sha256};
 
+use crate::determinism::turbulence_seed;
 use crate::geometry::{point_to_pixels, size_to_pixels};
 use crate::mark_geometry::MarkGeometry;
 use crate::mark_paths::{grid_step, polygon_path};
@@ -76,11 +77,13 @@ fn identifier(context: MarkContext<'_>) -> String {
 }
 
 fn seed(base: u32, context: MarkContext<'_>) -> u32 {
-    base.wrapping_add((context.render_seed.unwrap_or(0) as u32).wrapping_sub(666_010))
+    let seed = base
+        .wrapping_add((context.render_seed.unwrap_or(0) as u32).wrapping_sub(666_010))
         .wrapping_add((context.instruction_index as u32).wrapping_mul(101))
         .wrapping_add((context.mark_index as u32).wrapping_mul(211))
         // Take 0 adds nothing, so every mark without a later take keeps its seed.
-        .wrapping_add(u32::from(context.effects.take).wrapping_mul(7_919))
+        .wrapping_add(u32::from(context.effects.take).wrapping_mul(7_919));
+    turbulence_seed(seed)
 }
 
 pub(crate) fn prepare_style(instruction: &Instruction, style: &mut MarkStyle) {
@@ -436,7 +439,7 @@ fn chalk_filter(instruction: &Instruction, context: MarkContext<'_>) -> Element 
             .attr("type", "fractalNoise")
             .attr("baseFrequency", format_number(CHALK_TOOTH_FREQUENCY / unit))
             .attr("numOctaves", "2")
-            .attr("seed", tooth_seed.to_string())
+            .attr("seed", turbulence_seed(tooth_seed).to_string())
             .attr("result", "tooth"),
     );
     // Weigh the fields as alpha-only images: feComposite's arithmetic works on

@@ -134,6 +134,15 @@ pub fn hash01(index: i64, seed: Seed, salt: &str) -> f64 {
     f64::from(value) / f64::from(u32::MAX)
 }
 
+/// A `feTurbulence` seed every renderer reads exactly (render engine 116). They
+/// read the seed as an `f32`, which holds whole numbers only up to 2^24: beyond
+/// it near seeds, such as two marks', became one, and past 2^31 all of them did,
+/// so different marks and works had one grain. A smaller seed stays as it is.
+#[must_use]
+pub(crate) const fn turbulence_seed(seed: u32) -> u32 {
+    seed % (1 << 24)
+}
+
 /// Smoothly interpolate deterministic lattice values around `x`.
 #[must_use]
 pub fn value_noise_1d(x: f64, seed: Seed) -> f64 {

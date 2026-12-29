@@ -132,6 +132,11 @@ internal data class RangeDisplaySpan(
 )
 internal data class RangeDisplay(val text: String, val spans: List<RangeDisplaySpan>)
 
+internal fun RangeDisplaySpan.tap(source: String, current: DdlRangeEdit?, offset: Int): DdlRangeEdit? {
+    if (current?.range?.start != range.start) return DdlRangeEdit.open(source, range)
+    return if (offset in start until nameEnd) null else current
+}
+
 internal fun displayDdlRanges(source: String, table: CompositionRangeTable, expandedStart: Int? = null,
     ranges: List<DdlNamedRange> = ddlNamedRanges(source, table, allQuotes = true)): RangeDisplay {
     val spans = mutableListOf<RangeDisplaySpan>()

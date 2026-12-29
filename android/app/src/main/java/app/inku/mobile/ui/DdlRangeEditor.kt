@@ -3,8 +3,8 @@ package app.inku.mobile.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +36,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import app.inku.mobile.ui.theme.Dimens
 import app.inku.mobile.ui.theme.LocalInkuColors
@@ -46,6 +47,9 @@ import app.inku.mobile.ui.theme.PillInkOnDark
 import app.inku.mobile.ui.theme.PillInkOnLight
 import app.inku.mobile.ui.theme.TypeScale
 import androidx.compose.ui.text.style.TextDecoration
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
 internal data class PluginEditorCall(val start: Int, val end: Int, val text: String, val status: String, val suggestion: String?, val candidates: List<String>)
@@ -93,7 +97,6 @@ internal fun DdlRangeEditor(
     val focusRequester = remember { FocusRequester() }
     val bringIntoView = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-    val interaction = remember { MutableInteractionSource() }
     val scroll = rememberScrollState()
     var getLayout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
     val snapshot = DdlEditorSnapshot(state.text.toString(), state.selection, state.composition, focused, !readOnly)
@@ -156,47 +159,50 @@ internal fun DdlRangeEditor(
         }
     }
 
-    // Observe the field's own press interactions; do not intercept selection drags or IME gestures.
-    LaunchedEffect(state, interaction) {
-        var pressedTag: Int? = null
-        var pressed: Pair<String, DdlNamedRange?>? = null
-        interaction.interactions.collect { event ->
-            when (event) {
-                is PressInteraction.Press -> {
-                    pressedTag = null
-                    val layout = getLayout?.invoke()
-                    val point = event.pressPosition + Offset(0f, scroll.value.toFloat())
-                    val label = layout?.let { result ->
-                        if (point.y < 0 || point.y >= result.size.height) null else {
-                            val offset = result.getOffsetForPosition(point)
-                            pressedTag = currentProjection.tags.firstOrNull { tag ->
-                                val start = currentProjection.displayOffset(tag.offset)
-                                offset in start until start + tag.text.length
-                            }?.markIndex
-                            currentProjection.labels.firstOrNull { candidate ->
-                                candidate.end <= result.layoutInput.text.length &&
-                                    offset in candidate.start until candidate.end &&
-                                    result.getBoundingBox(offset).let { box -> point.x in box.left..box.right && point.y in box.top..box.bottom }
-                            }
-                        }
-                    }
-                    pressed = currentProjection.source to label?.range
+    // Observe before BasicTextField moves the caret. Leave the gesture to the field
+    // so its drag, long press and double tap selections still work.
+    val taps = Modifier.pointerInput(state) {
+        var previousUp: PointerInputChange? = null
+        var pendingTap: Job? = null
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            pendingTap?.cancel()
+            val doubleTap = previousUp?.let {
+                down.uptimeMillis - it.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
+                    (down.position - it.position).getDistance() <= viewConfiguration.touchSlop * 2
+            } == true
+            previousUp = null
+            if (doubleTap || state.composition != null) return@awaitEachGesture
+            val view = currentProjection
+            val point = down.position + Offset(0f, scroll.value.toFloat())
+            val offset = getLayout?.invoke()?.ddlCharacterAt(point)
+            val badge = view.tags.firstOrNull { tag ->
+                val start = view.displayOffset(tag.offset)
+                offset != null && offset in start until start + tag.text.length
+            }?.markIndex
+            val range = view.labels.firstOrNull { offset != null && offset in it.start until it.end }?.range
+            val wasOpen = currentFocused && range?.contains(state.selection) == true
+            var change: PointerInputChange
+            do {
+                change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: return@awaitEachGesture
+                if (change.id != down.id || (change.position - down.position).getDistance() > viewConfiguration.touchSlop ||
+                    change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
+            } while (change.pressed)
+            previousUp = change
+            val timeout = viewConfiguration.doubleTapTimeoutMillis
+            pendingTap = scope.launch {
+                yield()
+                if (wasOpen) {
+                    val caret = state.selection
+                    delay(timeout)
+                    if (!currentFocused || state.selection != caret) return@launch
                 }
-                is PressInteraction.Release -> {
-                    val tap = pressed
-                    pressed = null
-                    yield()
-                    if (tap != null && state.composition == null && state.text.toString() == tap.first) {
-                        val range = tap.second
-                        val badge = pressedTag
-                        if (badge != null) badgeTap(badge)
-                        else if (range != null) {
-                            focusRequester.requestFocus()
-                            state.edit { selection = TextRange(range.end - range.numbers.length + 1) }
-                        } else if (currentProjection.labels.none { it.range.contains(state.selection) }) wordTap()
-                    }
-                }
-                is PressInteraction.Cancel -> pressed = null
+                if (state.composition != null || state.text.toString() != view.source || !state.selection.collapsed) return@launch
+                if (badge != null) badgeTap(badge)
+                else if (range != null) {
+                    focusRequester.requestFocus()
+                    state.edit { selection = range.tapSelection(wasOpen) }
+                } else if (currentProjection.labels.none { it.range.contains(state.selection) }) wordTap()
             }
         }
     }
@@ -208,7 +214,7 @@ internal fun DdlRangeEditor(
         BasicTextField(
             state = state,
             readOnly = readOnly,
-            modifier = Modifier.fillMaxSize().testTag("ddl-range-input").focusRequester(focusRequester)
+            modifier = Modifier.fillMaxSize().testTag("ddl-range-input").focusRequester(focusRequester).then(taps)
                 .onFocusChanged {
                     onFocusChanged(it.isFocused)
                     if (it.isFocused) scope.launchImeBringIntoViewGuard(bringIntoView)
@@ -241,7 +247,6 @@ internal fun DdlRangeEditor(
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             outputTransformation = output,
             onTextLayout = { getLayout = it },
-            interactionSource = interaction,
             lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1),
             scrollState = scroll,
         )

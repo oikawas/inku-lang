@@ -2153,6 +2153,7 @@ export const ja: LangPack = {
 	leaveWritingInstructions: '指示書',
 	leaveWritingBatch: 'バッチの記述',
 	leaveWritingPicture: '選んだ画像',
+	leaveWritingBatchFile: '選んだテキストファイル',
 	leaveWritingFolder: '選んだフォルダの画像',
 	leaveWritingUndrawn: (names) => `${names.join('・')}は、まだ描いていません。`,
 	leaveWritingGoes: '続けると、書きかけは消えます。',

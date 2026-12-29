@@ -7,6 +7,7 @@ import { loadedSettingsDefaults } from '../../settings-defaults.ts';
 import { batchLines, codePointCount, normalizeBatchLineBreaks, trimBatchWhitespace } from './batch-lines.ts';
 import { BatchLeaseError, readBatchPlan, startBatchLease, type BatchLeaseRecord } from './lease.ts';
 import { t } from '../../i18n/index.svelte.ts';
+import type { BatchWritingField } from '../work/unfinished-writing.ts';
 import { readBatchTextFile, type BatchTextFile } from './text-file.ts';
 import { dismissBatchRun, isBatchRunDismissed } from './dismissed-runs.ts';
 import { dropFailedLine, planRetryRound } from './retry.ts';
@@ -127,8 +128,7 @@ export type BatchRunOptions<TResult extends BatchLineResult> = {
 
 export type ResumeInterruptedOptions = {
 	blocked: () => boolean;
-	confirmReplaceFile?: () => Promise<boolean>;
-	confirmReplaceBox?: () => Promise<boolean>;
+	confirmReplaceSource?: (lost: readonly BatchWritingField[]) => Promise<boolean>;
 	applyConditions: (conditions: BatchRunConditions) => void | Promise<void>;
 	run: (lines: NumberedLine[]) => Promise<void>;
 };
@@ -219,6 +219,14 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	get boxTooLong(): boolean {
 		const limit = loadedSettingsDefaults()?.limits.web_batch?.box_text;
 		return limit !== undefined && codePointCount(normalizeBatchLineBreaks(this.input)) > limit;
+	}
+
+	get undrawnTextFile(): BatchTextFile | null {
+		return this.textFileStarted ? null : this.textFile;
+	}
+
+	writingLostByRemovingTextFile(): BatchWritingField[] {
+		return this.undrawnTextFile ? ['batchFile'] : [];
 	}
 
 	async selectTextFile(file: File): Promise<void> {
@@ -580,17 +588,17 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 
 	private async restoreRunSource(snapshot: InterruptedBatchSnapshot<TWork>, options: ResumeInterruptedOptions): Promise<boolean> {
 		const account = this.accountEpoch;
-		if (this.textFile && (!snapshot.file || this.textFile.prompt !== snapshot.file.prompt ||
-			this.textFile.filename !== snapshot.file.filename)) {
-			if (options.confirmReplaceFile && !(await options.confirmReplaceFile())) return false;
-		}
-		if (!snapshot.file && this.unsavedInput && this.input !== snapshot.prompt &&
-			options.confirmReplaceBox && !(await options.confirmReplaceBox())) return false;
+		const file = this.textFile;
+		const sameFile = file && snapshot.file && file.prompt === snapshot.file.prompt &&
+			file.filename === snapshot.file.filename;
+		const lost: BatchWritingField[] = [];
+		if (!snapshot.file && this.unsavedInput && this.input !== snapshot.prompt) lost.push('batch');
+		if (!sameFile) lost.push(...this.writingLostByRemovingTextFile());
+		if (lost.length && options.confirmReplaceSource && !(await options.confirmReplaceSource(lost))) return false;
 		if (account !== this.accountEpoch || options.blocked()) return false;
 		if (snapshot.file) {
-			if (this.textFile?.prompt !== snapshot.file.prompt || this.textFile?.filename !== snapshot.file.filename) {
-				this.textFile = snapshot.file;
-			}
+			if (!sameFile) this.textFile = snapshot.file;
+			this.textFileStarted = true;
 		} else {
 			this.removeTextFile();
 			this.input = snapshot.prompt;

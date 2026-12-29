@@ -1904,6 +1904,7 @@ export interface LangPack {
 	leaveWritingSignOutRun: string;
 	leaveWritingBatch: string;
 	leaveWritingPicture: string;
+	leaveWritingBatchFile: string;
 	leaveWritingFolder: string;
 	leaveWritingUndrawn: (names: string[]) => string;
 	leaveWritingGoes: string;

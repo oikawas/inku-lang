@@ -2161,6 +2161,7 @@ export const en: LangPack = {
 	leaveWritingInstructions: 'Instructions',
 	leaveWritingBatch: 'Batch descriptions',
 	leaveWritingPicture: 'the chosen picture',
+	leaveWritingBatchFile: 'the chosen text file',
 	leaveWritingFolder: 'the pictures of the chosen folder',
 	leaveWritingUndrawn: (names) => `Not drawn yet: ${names.join(', ')}.`,
 	leaveWritingGoes: 'If you go on, this writing is discarded.',

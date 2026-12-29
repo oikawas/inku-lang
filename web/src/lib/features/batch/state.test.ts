@@ -1075,3 +1075,50 @@ test('box validation counts the normalized request and allows input if limits ar
 	state.input = state.input.slice(0, -1);
 	assert.equal(state.boxTooLong, false);
 });
+
+test('resume and retry ask once for exactly the draft and undrawn file they replace', async () => {
+	const file = { filename: 'picked.txt', prompt: 'picked', encoding: 'UTF-8' as const,
+		characters: 6, lines: [{ line: 1, input: 'picked' }] };
+	const conditions = { stage1Model: null, stage2Model: null, catalogId: null, catalogMode: null,
+		sketchGrain: null, canvasAspectId: null };
+	for (const retry of [false, true]) {
+		for (const example of [
+			{ source: 'file', selected: file, started: false, filename: 'saved.txt', lost: ['batchFile'] },
+			{ source: 'file', selected: file, started: true, filename: 'saved.txt', lost: [] },
+			{ source: 'file', selected: file, started: false, filename: 'picked.txt', lost: [] },
+			{ source: 'box', selected: null, started: false, filename: null, lost: ['batch'] },
+			{ source: 'box', selected: file, started: false, filename: null, lost: ['batch', 'batchFile'] },
+			{ source: 'box', selected: file, started: true, filename: null, lost: ['batch'] },
+		]) {
+			const prompt = example.filename === 'picked.txt' ? file.prompt : 'saved';
+			const record = { run_id: 'source-confirmation', kind: 'web', total: 1, completed: 0,
+				state: 'interrupted', source: example.source, filename: example.filename, conditions };
+			const state = new BatchState({
+				apiFetch: async (path) => jsonResponse(path === '/api/pipeline/batches'
+					? { batches: [record] } : path.startsWith('/api/history') ? { items: [] } : { ...record, prompt }),
+				signedIn: () => true, paintable: Boolean, setFailureReport: () => {},
+				getFailureReport: () => ({
+					success: 0, total: 1, failures: [{ line: 1, input: prompt, message: 'failed' }],
+					retry: { runId: record.run_id, conditions, failedLines: [1], pendingLines: [1] },
+				}),
+			});
+			state.input = 'handwritten draft';
+			state.textFile = example.selected;
+			state.textFileStarted = example.started;
+			await state.refreshResume();
+			const asked: string[][] = [];
+			let ran = false;
+			const options = {
+				blocked: () => false, applyConditions: () => {},
+				confirmReplaceSource: async (lost: readonly string[]) => { asked.push([...lost]); return false; },
+				run: async () => { ran = true; },
+			};
+			if (retry) await state.retryFailed(options);
+			else await state.resumeInterrupted(options);
+			assert.deepEqual(asked, example.lost.length ? [example.lost] : []);
+			assert.equal(ran, !example.lost.length);
+			assert.equal(state.input, 'handwritten draft');
+			if (example.lost.length) assert.equal(state.textFile, example.selected);
+		}
+	}
+});

@@ -2,8 +2,25 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { askBeforeUnload, leaveUnasked } from './page-leave.ts';
+import { leaveWritingMessage } from './unfinished-writing.ts';
+import { ja } from '../../i18n/ja.ts';
+import { en } from '../../i18n/en.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('picking and removing use the file-only check; signing out uses all unfinished fields', () => {
+	const page = read('../../../routes/+page.svelte');
+	for (const fn of ['chooseBatchTextFile', 'removeBatchTextFile']) {
+		const code = page.slice(page.indexOf(`async function ${fn}`)).split('\n\t}')[0];
+		assert.match(code, /confirmReplaceBatchSource\(batch\.writingLostByRemovingTextFile\(\)\)/);
+	}
+	const signOut = page.slice(page.indexOf('async function signOut')).split('\n\t}')[0];
+	assert.match(signOut, /work\.unfinishedWriting/);
+	assert.match(signOut, /askToLeave\(lost, 'sign-out'\)/);
+	assert.equal(leaveWritingMessage(['batchFile'], en), 'Not drawn yet: the chosen text file.');
+	assert.equal(leaveWritingMessage(['batch', 'batchFile'], ja),
+		'バッチの記述の書きかけは、まだ保存していません。\n選んだテキストファイルは、まだ描いていません。');
+});
 
 function unload(holds: boolean): boolean {
 	let asked = false;

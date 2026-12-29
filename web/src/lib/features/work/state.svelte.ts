@@ -150,6 +150,13 @@ export function createWorkState(deps: WorkStateDeps) {
 			? qualifiedModelRef(deps.models.stage1Provider(), deps.models.stage1Model())
 			: qualifiedModelRef(deps.models.stage2Provider(), deps.models.stage2Model()));
 	}
+	function drawingConditionModelName(): string {
+		const first = modelDisplayName(tabModelRef('stage1'));
+		const second = modelDisplayName(tabModelRef('stage2'));
+		const labels = t();
+		return first === second ? first
+			: `${labels.drawOptionsStage1Short} ${first}${labels.code === 'ja' ? ' ／ ' : ' / '}${labels.drawOptionsStage2Short} ${second}`;
+	}
 	/** The catalog choice of the tab on screen, as a catalog override reads it. */
 	function tabCatalogSelection(options: DrawOptions = currentOptions()): string {
 		const catalog = options.catalog;
@@ -302,10 +309,10 @@ export function createWorkState(deps: WorkStateDeps) {
 			instructions: { text: ddl === imageBeforeReviewDdl() ? null : ddl, settled: ddlGeneratedBaseline, drawing: reloading, unsaved: unsavedDdl !== null && ddl === unsavedDdl },
 			sourceNote: { text: imageProvenance, settled: settledProvenance, drawing: imageRunActive && (sentBoxes === null || imageProvenance === sentBoxes.provenance) },
 			batch: {
-				text: (sent ? batch.inputToKeep : batch.unsavedInput)
-					?? (batch.textFile && !batch.textFileStarted ? batch.textFile.filename : null),
+				text: (sent ? batch.inputToKeep : batch.unsavedInput) ?? null,
 				settled: null, drawing: batch.running && !batch.textFile,
 			},
+			batchFile: { text: batch.undrawnTextFile?.filename ?? null, settled: null },
 			picture: { text: imageFile && !imageDrawn ? imageFile.name : null, settled: null, drawing: imageRunActive },
 			folder: { text: imageFolder.pending.length > 0 ? imageFolder.folderName || '/' : null, settled: null, drawing: imageFolder.running },
 			title: deps.titleWriting?.(),
@@ -1283,11 +1290,9 @@ export function createWorkState(deps: WorkStateDeps) {
 			};
 			const limit = loadedSettingsDefaults()?.limits.web_batch?.confirm_works;
 			if (file && needsFileBatchConfirmation(file, limit)) {
-				const reference = drawChoices.batch_text.models.stage1
-					?? qualifiedModelRef(deps.models.stage1Provider(), deps.models.stage1Model());
 				deps.requestConfirmation({
 					heading: t().batchFileConfirmHeading,
-					message: t().batchFileConfirm(file.lines.length, modelDisplayName(reference, deps.models.available(), deps.models.stage1Provider())),
+					message: t().batchFileConfirm(file.lines.length, drawingConditionModelName()),
 					runLabel: t().batchFileDraw, cancelLabel: t().batchFileCancel, run: start,
 				});
 			} else start();
@@ -1728,8 +1733,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	 *  asks only when the author's unsaved writing would go. */
 	function clearInput() {
 		if (inputMode === 'batch' && imageFolder.source !== 'image' && batch.textFile) {
-			if (!batch.textFileStarted) afterLeavingWriting(['batch'], clearInputNow);
-			else clearInputNow();
+			afterLeavingWriting(batch.writingLostByRemovingTextFile(), clearInputNow);
 			return;
 		}
 		if (inputMode === 'batch' && imageFolder.source !== 'image' && (batch.resume || batch.interrupted)) {
@@ -1782,7 +1786,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			sourceNote: has('sourceNote') || has('picture') ? { text: imageProvenance, settled: settledProvenance, typed: imageProvenanceTyped } : null,
 			picture: imageFile && (has('sourceNote') || has('picture')) ? { file: imageFile, drawn: imageDrawn } : null,
 			folder: has('folder') ? [...imageFolder.pictures] : null,
-			batch: has('batch') ? deps.batch.input : null,
+			batch: has('batch') || batch.textFile ? batch.input : null,
 			batchFile: batch.textFile,
 			batchFileStarted: batch.textFileStarted,
 			choices: JSON.stringify(drawChoices) === JSON.stringify(settledChoices) ? null
@@ -1955,6 +1959,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		set imageCanvasAspectId(value) { if (currentOptions().canvas_aspect !== value) invalidateWorkOptions(); currentOptions().canvas_aspect = value; },
 		get drawOptions() { return currentOptions(); },
 		tabModelRef,
+		drawingConditionModelName,
 		tabCatalogSelection,
 		get batchTextOptions() { return drawChoices.batch_text; },
 		get drawDefaults() { return drawDefaults; },

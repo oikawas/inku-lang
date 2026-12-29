@@ -834,6 +834,53 @@ test('New asks once about unsaved writing, and staying keeps everything', () => 
 	assert.equal(both.ddl, null);
 });
 
+test('file removal and New risk only an undrawn file; leaving and expiry track both inputs', () => {
+	const asked: Parameters<WorkStateDeps['requestConfirmation']>[0][] = [];
+	const batch = new BatchState({
+		apiFetch: async () => { throw new Error('no request expected'); },
+		signedIn: () => true, paintable: Boolean, setFailureReport: () => {},
+	});
+	const work = imageWork(async () => { throw new Error('no request expected'); }, {
+		batch: batch as unknown as WorkStateDeps['batch'],
+		requestConfirmation: (confirmation) => { asked.push(confirmation); },
+	});
+	work.inputMode = 'batch';
+	const file = { filename: 'picked.txt', prompt: 'file line', encoding: 'UTF-8' as const,
+		characters: 9, lines: [{ line: 1, input: 'file line' }] };
+	batch.textFile = file;
+	batch.input = 'box draft';
+	assert.deepEqual(batch.writingLostByRemovingTextFile(), ['batchFile']);
+	assert.deepEqual(work.unfinishedWriting, ['batch', 'batchFile']);
+	const kept = work.writingToKeep();
+	assert.equal(kept.batch, 'box draft');
+	assert.equal(kept.batchFile, file);
+	work.clearInput();
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].message, '選んだテキストファイルは、まだ描いていません。');
+	asked[0].run();
+	assert.equal(batch.textFile, null);
+	assert.equal(batch.input, 'box draft');
+
+	work.putWritingBack(kept, true);
+	assert.equal(batch.textFile, file);
+	assert.deepEqual(work.unfinishedWriting, ['batch', 'batchFile']);
+	batch.textFileStarted = true;
+	assert.deepEqual(batch.writingLostByRemovingTextFile(), []);
+	assert.deepEqual(work.unfinishedWriting, ['batch']);
+	work.clearInput();
+	assert.equal(asked.length, 1);
+	assert.equal(batch.textFile, null);
+	assert.equal(batch.input, 'box draft');
+});
+
+test('next drawing conditions use the display name of the qualified model', () => {
+	const work = imageWork(async () => { throw new Error('no request expected'); });
+	work.inputMode = 'batch';
+	work.batchTextOptions.models.stage1 = 'chatgpt:model';
+	work.batchTextOptions.models.stage2 = 'chatgpt:model';
+	assert.equal(work.drawingConditionModelName(), 'SIWC / model');
+});
+
 test('a trashed work leaves unfinished writing in its box, and the next drawing from it is a new work', async () => {
 	const requests: { path: string; body: Record<string, unknown> }[] = [];
 	const work = imageWork(async (path, init) => {

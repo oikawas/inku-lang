@@ -7,13 +7,14 @@
 
 import type { LangPack } from '../../i18n/types.ts';
 
-/** `batch` is the batch tab's text; `picture` and `folder` are a chosen picture
- *  and a picked folder that have not been drawn yet. `title` is the title being
+/** `batch` is the batch tab's draft. `batchFile`, `picture` and `folder` are
+ *  selected inputs that have not been drawn yet. `title` is the title being
  *  typed for a work: no step inside the page loses it, only leaving the page does.
  *  `moved` is what was moved in the picture and is not kept: it goes with the picture.
  *  `examples` is the settings' unsaved example descriptions, which only a sign-out loses. */
-export type WritingField = 'description' | 'instructions' | 'sourceNote' | 'batch' | 'picture' | 'folder' | 'title' | 'moved' | 'examples';
-const WRITING_FIELDS = ['description', 'instructions', 'sourceNote', 'batch', 'picture', 'folder', 'title', 'moved'] as const;
+export type BatchWritingField = 'batch' | 'batchFile';
+export type WritingField = 'description' | 'instructions' | 'sourceNote' | BatchWritingField | 'picture' | 'folder' | 'title' | 'moved' | 'examples';
+const WRITING_FIELDS = ['description', 'instructions', 'sourceNote', 'batch', 'batchFile', 'picture', 'folder', 'title', 'moved'] as const;
 
 /** One box: its text, and the text the page put there (or saved) last. */
 export type WritingBox = {
@@ -29,7 +30,9 @@ export type WritingBox = {
 export function leaveWritingMessage(lost: readonly WritingField[], labels: LangPack): string {
 	const texts: Partial<Record<WritingField, string>> = { description: labels.inputSectionLabel, instructions: labels.leaveWritingInstructions,
 		sourceNote: labels.imageProvenanceLabel, batch: labels.leaveWritingBatch, title: labels.workTitleLabel, examples: labels.examplesTitle };
-	const chosen: Partial<Record<WritingField, string>> = { picture: labels.leaveWritingPicture, folder: labels.leaveWritingFolder };
+	const chosen: Partial<Record<WritingField, string>> = {
+		batchFile: labels.leaveWritingBatchFile, picture: labels.leaveWritingPicture, folder: labels.leaveWritingFolder,
+	};
 	const named = (from: Partial<Record<WritingField, string>>) => lost.flatMap((field) => from[field] ?? []);
 	const written = named(texts), undrawn = named(chosen);
 	return [

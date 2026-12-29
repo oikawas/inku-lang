@@ -735,12 +735,12 @@
 		work.startRun('batch', () => { void run(); });
 	}
 
-	const confirmReplaceBatchSource = () => askToLeave(['batch'], 'replace');
+	const confirmReplaceBatchSource = (lost: readonly WritingField[]) => askToLeave(lost, 'replace');
 
 	async function chooseBatchTextFile(file: File): Promise<void> {
 		const owner = session.currentUser?.id;
 		if (!owner || batch.running || batch.resuming) return;
-		if (batch.textFile && !batch.textFileStarted && !(await confirmReplaceBatchSource())) return;
+		if (!(await confirmReplaceBatchSource(batch.writingLostByRemovingTextFile()))) return;
 		if (session.currentUser?.id !== owner || batch.running || batch.resuming) return;
 		work.error = null;
 		try {
@@ -762,7 +762,7 @@
 
 	async function removeBatchTextFile(): Promise<void> {
 		const file = batch.textFile;
-		if (file && !batch.textFileStarted && !(await confirmReplaceBatchSource())) return;
+		if (!(await confirmReplaceBatchSource(batch.writingLostByRemovingTextFile()))) return;
 		if (batch.textFile === file && !batch.running && !batch.resuming) {
 			batch.removeTextFile();
 			work.error = null;
@@ -774,8 +774,7 @@
 			await batch.resumeInterrupted({
 				blocked: () => work.loading || work.reloading || refinementSession.gridBusy,
 				applyConditions: applyBatchRunConditions,
-				confirmReplaceFile: confirmReplaceBatchSource,
-				confirmReplaceBox: confirmReplaceBatchSource,
+				confirmReplaceSource: confirmReplaceBatchSource,
 				run: (lines) => work.submit({ resumeLines: lines }),
 			});
 		} catch (e) {
@@ -788,8 +787,7 @@
 			await batch.retryFailed({
 				blocked: () => work.loading || work.reloading || refinementSession.gridBusy || demoRunning,
 				applyConditions: applyBatchRunConditions,
-				confirmReplaceFile: confirmReplaceBatchSource,
-				confirmReplaceBox: confirmReplaceBatchSource,
+				confirmReplaceSource: confirmReplaceBatchSource,
 				run: (lines) => work.submit({ retryFailedLines: lines }),
 			});
 		} catch (e) {
@@ -2887,8 +2885,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	const statusStage2ModelOnly = $derived(work.displayedHistoryItem
 		? (work.displayedHistoryItem.stage2_model ? modelShortName(work.displayedHistoryItem.stage2_model) : '-')
 		: (work.result?.stage2_model ? modelShortName(work.result.stage2_model) : '-'));
-	const nextStage1Model = $derived(statusModelName(work.tabModelRef('stage1')));
-	const nextStage2Model = $derived(statusModelName(work.tabModelRef('stage2')));
 	const nextCatalogName = $derived(work.drawOptions.catalog.mode === 'auto' ? (work.inputMode === 'image' ? t().imageCatalogAuto : t().colorCatalogAuto) : (catalogById(colorCatalogs, work.drawOptions.catalog.id)?.name ?? work.drawOptions.catalog.id));
 	// The catalog a work was drawn with, named as it stands today. Two things
 	// the bare name cannot say are said here instead of being papered over: an
@@ -3434,8 +3430,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						runTokensOut={work.activeRunTokensOut}
 						runAttempt={work.activeRunAttempt}
 						runProgress={work.activeRunProgress}
-						{nextStage1Model}
-						{nextStage2Model}
+						nextDrawingModelName={work.drawingConditionModelName()}
 						{nextCatalogName}
 						onToggleCanvasAspectMenu={() => (canvasAspectMenuOpen = !canvasAspectMenuOpen)}
 						onSelectCanvasAspect={selectCanvasAspect}

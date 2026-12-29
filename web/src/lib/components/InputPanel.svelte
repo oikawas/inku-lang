@@ -128,8 +128,7 @@
 		/** The composition and laws inside read and draw. Chosen per draw, like the route. */
 		compositionMode: CompositionMode;
 		onSelectCompositionMode: (mode: CompositionMode) => void;
-		nextStage1Model: string;
-		nextStage2Model: string;
+		nextDrawingModelName: string;
 		nextCatalogName: string;
 		onToggleCanvasAspectMenu: () => void;
 		onSelectCanvasAspect: (id: CanvasAspectId) => void | Promise<void>;
@@ -217,8 +216,7 @@
 		onSelectDrawRoute,
 		compositionMode,
 		onSelectCompositionMode,
-		nextStage1Model,
-		nextStage2Model,
+		nextDrawingModelName,
 		nextCatalogName,
 		onToggleCanvasAspectMenu,
 		onSelectCanvasAspect,
@@ -261,9 +259,7 @@
 
 	// The batch tab paints pictures with the picture tab's settings.
 	const pictureConditions = $derived(inputMode === 'image' || (inputMode === 'batch' && imageFolder.source === 'image'));
-	const conditionModelName = $derived(pictureConditions ? visionModelName
-		: nextStage1Model === nextStage2Model ? nextStage1Model
-		: `${t().drawOptionsStage1Short} ${nextStage1Model}${isJapanese ? ' ／ ' : ' / '}${t().drawOptionsStage2Short} ${nextStage2Model}`);
+	const conditionModelName = $derived(pictureConditions ? visionModelName : nextDrawingModelName);
 
 	const TAB_ICON = { single: 'tab-describe', image: 'tab-image', batch: 'tab-batch' } as const;
 	const tabItems = $derived([

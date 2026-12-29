@@ -26,6 +26,11 @@ class Tag extends WidgetType {
 		return el;
 	}
 }
+export function placementOpen(state: EditorState, p: Placement) {
+	return state.field(rangeEditorState).focused &&
+		state.selection.ranges.some(r => r.to > p.span.utf16_start && r.from < p.span.utf16_end);
+}
+
 function tags(state: EditorState, data?: PlacementTags) {
 	const ranges: Range<Decoration>[] = [];
 	const rows = data?.source === state.doc.toString() ? data.rows : [];
@@ -39,10 +44,7 @@ function tags(state: EditorState, data?: PlacementTags) {
 				attributes: { 'data-placement': String(p.index) }
 			}).range(a, b)
 		);
-		const editing =
-			state.field(rangeEditorState).focused &&
-			state.selection.ranges.some((r) => r.to > p.span.utf16_start && r.from < end);
-		if (p.quoted && !editing && p.fold_from != null && p.fold_from < end) ranges.push(Decoration.replace({}).range(p.fold_from, end));
+		if (p.quoted && !placementOpen(state, p) && p.fold_from != null && p.fold_from < end) ranges.push(Decoration.replace({}).range(p.fold_from, end));
 		if (data)
 			for (const label of placementLabels(p, data.strings)) {
 				const action=tagAction(label,data.strings);

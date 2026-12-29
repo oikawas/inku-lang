@@ -4,7 +4,7 @@ import type {Placement} from './placement-states.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
-import { history, redo, undo } from '@codemirror/commands';
+import { history, redo, undo, undoDepth } from '@codemirror/commands';
 import { CompletionContext } from '@codemirror/autocomplete';
 import { readFileSync } from 'node:fs';
 import { type CoreRange } from '../../composition-ranges.ts';
@@ -407,5 +407,90 @@ test('placement spans fold points and segments and keep quoted vocabulary plain'
 		assert.equal(state.field(placementField).decorations.size, 3);
 		state = state.update({changes:{from:3,insert:'星'}}).state;
 		assert.equal(state.field(placementField).decorations.size,0);
+	}
+});
+
+function phraseEditor(initial: EditorState, tick = () => {}) {
+	let state = initial;
+	const view = {
+		get state() { return state; }, composing: false, hasFocus: true, focus() {},
+		dispatch(tr: import('@codemirror/state').Transaction) { state = tr.state; }
+	} as unknown as import('@codemirror/view').EditorView;
+	const handlers = ddlControls.phraseMouseHandlers(() => {});
+	return (dataset: { ddlRange?: string; placement?: string }, pos: number, modifiers: MouseEventInit = {}) => {
+		const target = { dataset, closest(selector: string) {
+			return (selector === '[data-ddl-range]' ? dataset.ddlRange : dataset.placement) != null ? this : null;
+		} };
+		const event = { target, button: 0, detail: 1, clientX: 10, clientY: 10, ...modifiers, preventDefault() {} } as unknown as MouseEvent;
+		if (!handlers.mousedown(event, view)) {
+			// CodeMirror's default single click places the caret inside the words.
+			state = state.update({ selection: { anchor: pos }, effects: rangeFocusChanged.of(true) }).state;
+		}
+		handlers.click(event, view);
+		tick();
+		return state;
+	};
+}
+
+test('pressing the same range name folds and reopens it without editing', () => {
+	const name = { ddlRange: String(row.span.utf16_start) };
+	for (const disabled of [false, true]) {
+		const click = phraseEditor(editor(source, disabled));
+		const pos = row.name_span.utf16_start + 1;
+		assert.equal(hidden(click(name, pos)).length, 0);
+		const closed = click(name, pos);
+		assert.equal(closed.selection.main.head, row.span.utf16_end);
+		assert.equal(hidden(closed).length, 2);
+		assert.equal(closed.doc.toString(), source);
+		assert.equal(undoDepth(closed), 0);
+		assert.equal(hidden(click(name, pos)).length, 0);
+	}
+});
+
+test('pressing a different range opens only the new one', () => {
+	const doc = '右下（横2/3〜1、縦2/3〜1）と左上（横0〜1/3、縦0〜1/3）。';
+	const rows = [fixture(doc, '', '右下', '横2/3〜1、縦2/3〜1'), { ...fixture(doc, '', '左上', '横0〜1/3、縦0〜1/3'), index: 1 }];
+	const click = phraseEditor(editor(doc, false, rows));
+	assert.equal(click({ ddlRange: '0' }, 1).field(rangeEditorState).active?.index, 0);
+	const next = click({ ddlRange: String(rows[1].span.utf16_start) }, rows[1].name_span.utf16_start + 1);
+	assert.equal(next.field(rangeEditorState).active?.index, 1);
+	assert.deepEqual(hidden(next), [[rows[0].name_span.utf16_end, rows[0].span.utf16_end]]);
+});
+
+test('pressing a name after a numeric edit follows once', () => {
+	const changed = changeBody(open(editor()), '横0〜1/3、縦0〜1/3');
+	const closed = phraseEditor(changed)({ ddlRange: String(row.span.utf16_start) }, row.name_span.utf16_start + 1);
+	assert.equal(closed.selection.main.head, changed.field(rangeEditorState).active!.end);
+	assert.equal(closed.field(rangeEditorState).follow?.openedPhrase, openedPhrase);
+	assert.equal(closed.update({effects:rangeFocusChanged.of(false)}).state.field(rangeEditorState).follow, undefined);
+});
+
+test('quoted phrases open, fold, reopen and switch to another phrase', context => {
+	context.mock.timers.enable({ apis: ['setTimeout'] });
+	const doc = '「左側」（1）と「右側」（2）。';
+	const rows = [0, 8].map((start,index) => ({
+		index, quoted: true, span: { utf16_start: start, utf16_end: start + 7 },
+		words_span: { utf16_start: start + 1, utf16_end: start + 3 },
+		fold_from: start + 4, state: 'placed', flags: []
+	} as Placement));
+	for (const disabled of [false,true]) {
+		const click = phraseEditor(editor(doc, disabled).update({
+			effects: [placementChanged.of({source: doc, rows, strings: ja, active: -1}), rangeFocusChanged.of(false)],
+			selection: {anchor: 2}
+		}).state, () => context.mock.timers.tick(350));
+		const first = { placement: '0' };
+		assert.equal(click(first, 2).field(placementField).decorations.size, 3);
+		const closed = click(first, 2);
+		assert.equal(closed.selection.main.head, 7);
+		assert.equal(closed.field(placementField).decorations.size, 4);
+		assert.equal(closed.doc.toString(), doc);
+		assert.equal(undoDepth(closed), 0);
+		assert.equal(click(first, 2).field(placementField).decorations.size, 3);
+		for (const modifier of [{ shiftKey: true }, { detail: 2 }, { button: 2 }]) {
+			assert.equal(click(first, 2, modifier).selection.main.head, 2);
+		}
+		const next = click({ placement: '1' }, 10);
+		assert.equal(next.selection.main.head, 10);
+		assert.equal(next.field(placementField).decorations.size, 3);
 	}
 });

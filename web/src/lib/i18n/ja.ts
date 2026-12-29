@@ -752,7 +752,7 @@ export const ja: LangPack = {
 	ddlEditorInstructions: '指示書',
 	ddlEditorArtwork: '編集中の作品',
 	ddlEditorNoArtwork: '描画後に作品が表示されます',
-	ddlEditorRangeHint: '下線の名前を押すか、カーソルを入れると数を編集できます。範囲から離れると名前が数に合わせて変わります。',
+	ddlEditorRangeHint: '下線の名前を押すか、カーソルを入れると数を編集できます。同じ名前をもう一度押すと数を畳めます。範囲から離れると名前が数に合わせて変わります。',
 	ddlEditorVocabulary: '歳時記の語彙',
 	ddlEditorSyntaxGuideToggle: '簡易ガイド',
 	ddlEditorStatus: (lines, chars) => `${lines} 行・${chars} 文字`,

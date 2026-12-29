@@ -1,4 +1,4 @@
-import {placementChanged,placementField,type PlacementTags} from './placement-tags';
+import { placementChanged, placementField, placementOpen, type PlacementTags } from './placement-tags';
 import { Compartment, EditorSelection, EditorState, Facet, StateField, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { Decoration, EditorView, drawSelection, hoverTooltip, keymap, lineNumbers, placeholder, type DecorationSet } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands';
@@ -256,6 +256,70 @@ export function rangeFocusHandlers(live: () => boolean, onFocus: () => void = ()
 	};
 }
 
+export function phraseMouseHandlers(selectPlacement: (index: number) => void) {
+	// CodeMirror moves the caret on mousedown. Remember only the press that
+	// started inside an already open quote, leaving word selection to the editor.
+	let press: { x: number; y: number; index: number; end: number } | undefined;
+	let pending: ReturnType<typeof setTimeout> | undefined;
+	const plain = (event: MouseEvent) => event.button === 0 && event.detail === 1 &&
+		!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+	const moved = (event: MouseEvent) => press && (event.clientX !== press.x || event.clientY !== press.y);
+	const composing = (view: EditorView) => view.composing || view.state.field(rangeEditorState).composing;
+	return {
+		mousedown(event: MouseEvent, editor: EditorView) {
+			clearTimeout(pending);
+			press = undefined;
+			const target = event.target as Element | null;
+			const hit = target?.closest<HTMLElement>('[data-placement]');
+			const label = target?.closest<HTMLElement>('[data-ddl-range]');
+			const index = Number(hit?.dataset.placement);
+			if (hit) selectPlacement(index);
+			if (composing(editor)) return false;
+			const { state } = editor;
+			if (label) {
+				const start = Number(label.dataset.ddlRange);
+				const { active } = state.field(rangeEditorState);
+				const close = editor.hasFocus && active?.start === start && plain(event);
+				if (!close && state.readOnly) return false;
+				const tr = close
+					? state.update({ selection: EditorSelection.cursor(active.end) })
+					: openRangeAt(state, start);
+				if (!tr) return false;
+				event.preventDefault();
+				editor.dispatch(tr);
+				editor.focus();
+				return true;
+			}
+			if (hit && editor.hasFocus && plain(event)) {
+				const row = state.field(placementField).rows.find(p => p.index === index);
+				if (row?.quoted && row.fold_from != null && row.fold_from < row.span.utf16_end && placementOpen(state, row)) {
+					press = { x: event.clientX, y: event.clientY, index, end: row.span.utf16_end };
+				}
+			}
+			return false;
+		},
+		mousemove(event: MouseEvent) {
+			if (moved(event)) press = undefined;
+		},
+		click(event: MouseEvent, editor: EditorView) {
+			const down = press;
+			if (!down || moved(event) || !plain(event) || composing(editor)) return;
+			press = undefined;
+			const { doc, selection } = editor.state;
+			if (!selection.main.empty) return;
+			// A second press cancels this before the words can move under a double click.
+			pending = setTimeout(() => {
+				const { state } = editor;
+				if (!editor.hasFocus || composing(editor) || state.doc !== doc || state.selection !== selection) return;
+				const row = state.field(placementField).rows.find(p => p.index === down.index);
+				if (row?.span.utf16_end === down.end && placementOpen(state, row)) {
+					editor.dispatch(state.update({ selection: EditorSelection.cursor(down.end) }));
+				}
+			}, 300);
+		}
+	};
+}
+
 export function createDdlEditor(parent: HTMLElement, value: string, initial: DdlEditorOptions): DdlEditorControl {
 	let options = initial;
 	let previewVersion = 0;
@@ -308,6 +372,7 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 		next?.addEventListener('compositionstart', beginComposition);
 		next?.addEventListener('compositionend', endComposition);
 	}
+	const phrases = phraseMouseHandlers(index => options.onPlacement?.(index, true));
 	view = new EditorView({ parent, state: EditorState.create({ doc: value,
 		selection: initial.cursorAtEnd ? EditorSelection.cursor(value.length) : undefined,
 		extensions: [
@@ -326,16 +391,9 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 		}),
 		autocompletion({ override: [ddlCompletions(() => options)] }),
 		EditorView.domEventHandlers({
-			mousedown(event, editor) {
-				const hit=event.target instanceof Element?event.target.closest<HTMLElement>('[data-placement]'):null;
-				if(hit) options.onPlacement?.(Number(hit.dataset.placement),true);
-				const label = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ddl-range]') : null;
-				if (!label || options.disabled) return false;
-				const tr = openRangeAt(editor.state, Number(label.dataset.ddlRange));
-				if (!tr) return false;
-				event.preventDefault(); editor.dispatch(tr); editor.focus(); return true;
-			},
+			...phrases,
 			mousemove(event, editor) {
+				phrases.mousemove(event);
 				const hit=event.target instanceof Element?event.target.closest<HTMLElement>('[data-placement]'):null;
 				options.onPlacement?.(hit?Number(hit.dataset.placement):-1,false);
 				const label = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ddl-range]') : null;

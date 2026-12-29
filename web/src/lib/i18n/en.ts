@@ -758,7 +758,7 @@ export const en: LangPack = {
 	ddlEditorInstructions: 'Instructions',
 	ddlEditorArtwork: 'The work being edited',
 	ddlEditorNoArtwork: 'The work appears after drawing',
-	ddlEditorRangeHint: 'Click an underlined name or move the caret into it to edit its numbers. The name follows the numbers when you leave the range.',
+	ddlEditorRangeHint: 'Click an underlined name or move the caret into it to edit its numbers. Click the same name again to hide the numbers. The name follows the numbers when you leave the range.',
 	ddlEditorVocabulary: 'Saijiki vocabulary',
 	ddlEditorSyntaxGuideToggle: 'Quick guide',
 	ddlEditorStatus: (lines, chars) => `${lines} ${noun(lines, 'line')} · ${chars} ${noun(chars, 'character')}`,

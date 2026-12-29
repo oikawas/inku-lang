@@ -47,8 +47,6 @@ import app.inku.mobile.ui.theme.PillInkOnDark
 import app.inku.mobile.ui.theme.PillInkOnLight
 import app.inku.mobile.ui.theme.TypeScale
 import androidx.compose.ui.text.style.TextDecoration
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
@@ -163,16 +161,14 @@ internal fun DdlRangeEditor(
     // so its drag, long press and double tap selections still work.
     val taps = Modifier.pointerInput(state) {
         var previousUp: PointerInputChange? = null
-        var pendingTap: Job? = null
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            pendingTap?.cancel()
             val doubleTap = previousUp?.let {
                 down.uptimeMillis - it.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
                     (down.position - it.position).getDistance() <= viewConfiguration.touchSlop * 2
             } == true
             previousUp = null
-            if (doubleTap || state.composition != null) return@awaitEachGesture
+            if (state.composition != null) return@awaitEachGesture
             val view = currentProjection
             val point = down.position + Offset(0f, scroll.value.toFloat())
             val offset = getLayout?.invoke()?.ddlCharacterAt(point)
@@ -188,16 +184,21 @@ internal fun DdlRangeEditor(
                 if (change.id != down.id || (change.position - down.position).getDistance() > viewConfiguration.touchSlop ||
                     change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
             } while (change.pressed)
-            previousUp = change
-            val timeout = viewConfiguration.doubleTapTimeoutMillis
-            pendingTap = scope.launch {
+            if (!doubleTap) previousUp = change
+            scope.launch {
+                // Let the field finish handling this up event before placing the caret.
                 yield()
-                if (wasOpen) {
-                    val caret = state.selection
-                    delay(timeout)
-                    if (!currentFocused || state.selection != caret) return@launch
+                if (state.composition != null || state.text.toString() != view.source) return@launch
+                if (doubleTap) {
+                    // A word selected across a folded suffix can include the hidden
+                    // coordinates and the next particle when mapped back to raw text.
+                    if (range != null && !wasOpen && range.foldable && !range.quoted) {
+                        val selected = range.selectedWord(view.source, state.selection)
+                        if (selected != state.selection) state.edit { selection = selected }
+                    }
+                    return@launch
                 }
-                if (state.composition != null || state.text.toString() != view.source || !state.selection.collapsed) return@launch
+                if (!state.selection.collapsed) return@launch
                 if (badge != null) badgeTap(badge)
                 else if (range != null) {
                     focusRequester.requestFocus()

@@ -44,6 +44,16 @@ class DdlRangeEditorTest {
         }
     }
 
+    @Test fun doubleTapExcludesCoordinatesMappedFromTheFoldedWordBoundary() {
+        val range = ddlNamedRanges(phrases, table, allQuotes = true).last()
+        val start = phrases.indexOf("右下")
+        val word = TextRange(start, start + 2)
+        assertEquals(word, range.selectedWord(phrases, TextRange(start, range.end + 1)))
+        assertEquals(word, range.selectedWord(phrases, word))
+        val outside = TextRange(range.end, phrases.length)
+        assertEquals(outside, range.selectedWord(phrases, outside))
+    }
+
     @Test fun tappingEditedNameFollowsNumbersOnce() {
         val source = "右下（横2/3〜1、縦2/3〜1）に、円。"
         val session = DdlRangeEditorSession(table)

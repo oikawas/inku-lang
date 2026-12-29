@@ -136,7 +136,7 @@ internal fun RangeDdlText(
             modifier = Modifier.fillMaxWidth()
                 .pointerInput(display, enabled, editState) {
                     if (!enabled) return@pointerInput
-                    fun tap(position: Offset) {
+                    detectTapGestures(onLongPress = {}, onTap = { position ->
                         onTextTap()
                         val offset = layout?.ddlCharacterAt(position)
                         val span = offset?.let { at(it) }
@@ -151,22 +151,7 @@ internal fun RangeDdlText(
                                 show(next?.lastValidBounds)
                             }
                         }
-                    }
-                    // Two quick taps on different words still select the second phrase.
-                    var firstPress: Offset? = null
-                    detectTapGestures(
-                        onPress = { if (firstPress == null) firstPress = it },
-                        onLongPress = { firstPress = null },
-                        onDoubleTap = { position ->
-                            val first = firstPress
-                            firstPress = null
-                            if (first != null && (position - first).getDistance() > viewConfiguration.touchSlop * 2) tap(position)
-                        },
-                        onTap = {
-                            firstPress = null
-                            tap(it)
-                        },
-                    )
+                    })
                 }
                 .pointerInput(display) {
                     awaitPointerEventScope {

@@ -1988,6 +1988,97 @@ mod tests {
     }
 
     #[test]
+    fn sentence_costs_are_only_offered_to_writers_and_reviewers() {
+        use crate::plugin_offer::{offer_line, primary_name, with_plugin_offer};
+        use crate::prompts::{LlmStage, MacroPromptEntry};
+        let palette = palette();
+        for package in [
+            include_str!("../../inku-ddl/assets/nature-leaves-v2/package.json"),
+            include_str!("../../../../docs/plugins/water-nihonga/package.json"),
+            include_str!("../../../../docs/plugins/sky-nihonga/package.json"),
+            include_str!("../../../../docs/plugins/akikusa-nihonga/package.json"),
+        ] {
+            let asset: Value = serde_json::from_str(package).unwrap();
+            for word in asset["words"].as_array().unwrap() {
+                let definition =
+                    inku_ddl::MacroDefinition::from_json(&word["definition"].to_string()).unwrap();
+                let name = primary_name(&definition, ResolvedInstructionLanguage::Ja);
+                let expected = match name.as_str() {
+                    "｛落葉｝" => Some((
+                        "1枚で文 2 つ分、数を書かなければ最大 24",
+                        "2 sentences per item, up to 24",
+                    )),
+                    "｛紅葉｝" => Some(("文 15 つ分", "15 sentences")),
+                    "｛青葉｝" => Some((
+                        "文 1 つ分に加え、1枚で文 2 つ分",
+                        "1 fixed plus 2 sentences per item",
+                    )),
+                    "｛若葉｝" => Some(("最大 12", "up to 12")),
+                    "｛下草｝" | "｛枯草｝" => Some(("最大 20", "up to 20")),
+                    _ => None,
+                };
+                for (language, key) in [
+                    (ResolvedInstructionLanguage::Ja, "note_ja"),
+                    (ResolvedInstructionLanguage::En, "note_en"),
+                ] {
+                    let description = primary_name(&definition, language);
+                    let entry = MacroPromptEntry {
+                        definition: &definition,
+                        identity: &definition.identity(),
+                        localized_summary: word[key].as_str().unwrap(),
+                    };
+                    let context = DescriptionDdlContext {
+                        description: &description,
+                        reading: None,
+                        canvas: CanvasRatio::reduced(3, 4).unwrap(),
+                        palette: &palette,
+                        limits: ImageDdlLimits::of(&a4_compiler()),
+                        kotei: false,
+                        placement_words: false,
+                    };
+                    let mut base =
+                        build_description_ddl_prompt(&context, language, limits()).unwrap();
+                    for stage in [
+                        LlmStage::WriteDescriptionDdl,
+                        LlmStage::ReviewDescriptionDdl,
+                        LlmStage::ComposeDescription,
+                    ] {
+                        base.stage = stage;
+                        let (empty, _) =
+                            with_plugin_offer(base.clone(), "xyz", None, &[entry], limits())
+                                .unwrap();
+                        assert_eq!(
+                            serde_json::to_vec(&base).unwrap(),
+                            serde_json::to_vec(&empty).unwrap()
+                        );
+                        let (prompt, _) =
+                            with_plugin_offer(base.clone(), &description, None, &[entry], limits())
+                                .unwrap();
+                        let msg: Value = serde_json::from_str(&prompt.message).unwrap();
+                        let line = msg["plugins"][0].as_str().unwrap();
+                        if stage == LlmStage::WriteDescriptionDdl {
+                            eprintln!("WRITER {line}");
+                        }
+                        let note = &prompt.system[base.system.len()..];
+                        if stage != LlmStage::ComposeDescription
+                            && let Some((ja, en)) = expected
+                        {
+                            assert!(
+                                line.contains(if key == "note_ja" { ja } else { en }),
+                                "{line}"
+                            );
+                            assert!(note.contains("max_sentences"));
+                        } else {
+                            assert_eq!(line, offer_line(&entry, language));
+                            assert_eq!(note, crate::plugin_offer::rule(language));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn named_words_are_added_to_a_writing_request_without_changing_its_prefix() {
         let asset: Value = serde_json::from_str(include_str!(
             "../../inku-ddl/tests/fixtures/nature-leaves-2.1-v1.json"
@@ -2030,7 +2121,8 @@ mod tests {
             .unwrap();
             assert_eq!(offer.offered.len(), 1);
             assert!(prompt.system.starts_with(&baseline.system));
-            assert!(prompt.system.ends_with(crate::plugin_offer::rule(language)));
+            assert!(prompt.system.contains(crate::plugin_offer::rule(language)));
+            assert!(prompt.system[baseline.system.len()..].contains("max_sentences"));
             let added = prompt.system.len() + prompt.message.len()
                 - baseline.system.len()
                 - baseline.message.len();
@@ -2505,11 +2597,7 @@ mod tests {
                     limits(),
                 )
                 .unwrap();
-                assert!(
-                    offered
-                        .system
-                        .ends_with(crate::plugin_offer::rule(language))
-                );
+                assert!(offered.system.contains(crate::plugin_offer::rule(language)));
                 assert_eq!(front("plugin", &offered), write.system);
             }
             let image_context = crate::image_ddl::ImageDdlContext {

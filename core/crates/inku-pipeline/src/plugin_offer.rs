@@ -101,6 +101,81 @@ fn scene_color_note(definition: &MacroDefinition, language: ResolvedInstructionL
 /// A short presentation, derived from the definition and the first sentence
 /// of the host's localized summary, without exposing the definition body.
 pub fn offer_line(entry: &MacroPromptEntry<'_>, language: ResolvedInstructionLanguage) -> String {
+    line_with_budget(entry, language, "")
+}
+
+fn sentence_cost(
+    definition: &MacroDefinition,
+    language: ResolvedInstructionLanguage,
+) -> Option<String> {
+    if definition
+        .plugin_v2
+        .as_ref()
+        .is_some_and(|v| v.kind == "object")
+    {
+        return None;
+    }
+    let omitted = definition.scene_instruction_bound(None)?;
+    if omitted < 10 {
+        return None;
+    }
+    let ja = language == ResolvedInstructionLanguage::Ja;
+    let Some(count) = definition
+        .parameters
+        .iter()
+        .find_map(|(_, p)| p.count_parameter())
+    else {
+        return Some(if ja {
+            format!("、文 {omitted} つ分")
+        } else {
+            format!("; {omitted} sentences")
+        });
+    };
+    let base = definition.scene_instruction_bound(Some(0))?;
+    let per = definition
+        .scene_instruction_bound(Some(1))?
+        .checked_sub(base)?;
+    let maximum = definition.scene_instruction_bound(Some(count.maximum.try_into().ok()?))?;
+    if maximum == base {
+        return Some(if ja {
+            format!("、文 {base} つ分")
+        } else {
+            format!("; {base} sentences")
+        });
+    }
+    // A count nested in another repeat of the same count need not be linear.
+    if per.checked_mul(count.maximum as u64)?.checked_add(base)? != maximum {
+        return Some(if ja {
+            format!("、最大で文 {maximum} つ分、数を書かなければ最大 {omitted}")
+        } else {
+            format!("; up to {maximum} sentences, up to {omitted} without a count")
+        });
+    }
+    Some(if ja {
+        let fixed = if base == 0 {
+            String::new()
+        } else {
+            format!("文 {base} つ分に加え、")
+        };
+        format!(
+            "、{fixed}1{}で文 {per} つ分、数を書かなければ最大 {omitted}",
+            count.counter.japanese()
+        )
+    } else {
+        let fixed = if base == 0 {
+            String::new()
+        } else {
+            format!("{base} fixed plus ")
+        };
+        format!("; {fixed}{per} sentences per item, up to {omitted} without a count")
+    })
+}
+
+fn line_with_budget(
+    entry: &MacroPromptEntry<'_>,
+    language: ResolvedInstructionLanguage,
+    budget: &str,
+) -> String {
     let definition = entry.definition;
     let summary = entry.localized_summary.trim();
     let end = match language {
@@ -158,22 +233,22 @@ pub fn offer_line(entry: &MacroPromptEntry<'_>, language: ResolvedInstructionLan
             if colorable { "color, " } else { "" }
         ),
         (ResolvedInstructionLanguage::Ja, false, Some(count)) => format!(
-            "情景の語（{colors}数は「{}」で {}〜{}）",
+            "情景の語（{colors}数は「{}」で {}〜{}{budget}）",
             count.counter.japanese(),
             count.minimum,
             count.maximum
         ),
         (ResolvedInstructionLanguage::En, false, Some(count)) => {
             format!(
-                "scene word ({colors}count {}–{})",
+                "scene word ({colors}count {}–{}{budget})",
                 count.minimum, count.maximum
             )
         }
         (ResolvedInstructionLanguage::Ja, false, None) => {
-            format!("情景の語（{colors}数を書くと区画に並べる）")
+            format!("情景の語（{colors}数を書くと区画に並べる{budget}）")
         }
         (ResolvedInstructionLanguage::En, false, None) => {
-            format!("scene word ({colors}a count lays copies in cells)")
+            format!("scene word ({colors}a count lays copies in cells{budget})")
         }
     };
     let appearance: Vec<_> = definition
@@ -378,14 +453,35 @@ pub fn with_plugin_offer(
         .collect();
     let mut message: serde_json::Value =
         serde_json::from_str(&prompt.message).map_err(|_| PromptError::Serialization)?;
-    message["plugins"] = serde_json::json!(
-        entries
-            .iter()
-            .map(|entry| offer_line(entry, prompt.instruction_language))
-            .collect::<Vec<_>>()
+    let language = prompt.instruction_language;
+    let writing = matches!(
+        prompt.stage,
+        crate::prompts::LlmStage::WriteDescriptionDdl
+            | crate::prompts::LlmStage::ReviewDescriptionDdl
     );
+    let mut has_cost = false;
+    let mut lines = Vec::with_capacity(entries.len());
+    for entry in &entries {
+        if writing && let Some(cost) = sentence_cost(entry.definition, language) {
+            has_cost = true;
+            lines.push(line_with_budget(entry, language, &cost));
+        } else {
+            lines.push(offer_line(entry, language));
+        }
+    }
+    message["plugins"] = serde_json::json!(lines);
     prompt.message = serde_json::to_string(&message).map_err(|_| PromptError::Serialization)?;
     prompt.system.push_str(rule(prompt.instruction_language));
+    if has_cost {
+        prompt.system.push_str(match language {
+            ResolvedInstructionLanguage::Ja => {
+                "行の「文 n つ分」は、max_sentences にその数で数える。"
+            }
+            ResolvedInstructionLanguage::En => {
+                " Count a line's \"n sentences\" toward max_sentences."
+            }
+        });
+    }
     prompt.macro_catalog_digest = Some(project_macro_catalog(&entries, limits)?.1);
     let schema =
         serde_json::to_string(&prompt.response_schema).map_err(|_| PromptError::Serialization)?;

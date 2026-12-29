@@ -509,6 +509,72 @@ pub struct MacroDefinition {
 }
 
 impl MacroDefinition {
+    /// Upper bound on emitted instructions for a written count, or the
+    /// largest omitted count. A count on an emit still costs one instruction.
+    pub fn scene_instruction_bound(&self, count: Option<u64>) -> Option<u64> {
+        fn bound(
+            def: &MacroDefinition,
+            body: &[Statement],
+            counts: &BTreeMap<String, u64>,
+            active: &mut Vec<String>,
+        ) -> Option<u64> {
+            let number = |expr: &Expression| match expr {
+                Expression::Parameter { name } => counts.get(name).copied(),
+                Expression::Integer { value } => u64::try_from(*value).ok(),
+                _ => None,
+            };
+            let mut total = 0u64;
+            for statement in body {
+                let cost = match statement {
+                    Statement::Emit { .. } => 1,
+                    Statement::Anchor { .. } | Statement::Relation { .. } => 0,
+                    Statement::Use {
+                        component,
+                        arguments,
+                    } => {
+                        if active.contains(component) {
+                            return None;
+                        }
+                        let part = def.components.get(component)?;
+                        let args = arguments
+                            .iter()
+                            .filter_map(|(name, expr)| Some((name.clone(), number(expr)?)))
+                            .collect();
+                        active.push(component.clone());
+                        let n = bound(def, &part.body, &args, active)?;
+                        active.pop();
+                        n
+                    }
+                    Statement::Group { body }
+                    | Statement::Transform { body, .. }
+                    | Statement::Vary { body, .. } => bound(def, body, counts, active)?,
+                    Statement::Repeat {
+                        count,
+                        maximum,
+                        body,
+                        ..
+                    } => {
+                        let times = number(count).unwrap_or(*maximum).min(*maximum);
+                        times.checked_mul(bound(def, body, counts, active)?)?
+                    }
+                };
+                total = total.checked_add(cost)?;
+            }
+            Some(total)
+        }
+        let mut counts = BTreeMap::new();
+        for (name, schema) in self.parameters.iter() {
+            if let Some(param) = schema.count_parameter() {
+                let n = match count {
+                    Some(n) => n,
+                    None => u64::try_from(*param.omitted.iter().max()?).ok()?,
+                };
+                counts.insert(name.clone(), n);
+            }
+        }
+        bound(self, &self.body, &counts, &mut Vec::new())
+    }
+
     /// Colors of reachable marks, in first-use order. A missing color
     /// selects black or white against the ground. No emit means no colors.
     pub fn scene_colors(&self) -> (Vec<String>, bool) {

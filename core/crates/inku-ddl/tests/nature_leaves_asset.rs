@@ -806,6 +806,8 @@ fn every_bundled_word_expands_without_omission_at_many_placement_seeds() {
             identity.qualified_name(),
             execution.downstream_diagnostics()
         );
+        let bound = definition.scene_instruction_bound(None).unwrap();
+        assert!(execution.score().unwrap().instructions.len() as u64 <= bound);
     });
 }
 

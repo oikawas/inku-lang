@@ -280,7 +280,7 @@ def test_vertical_saved_work_uses_even_rounding(people):
     response = _onpu(headers, item)
     assert response.status_code == 200, response.text
     answer = response.json()
-    assert answer["engine_version"] == 14
+    assert answer["engine_version"] == 15
     assert answer["seed"] == "14315741823210067899"
     provenance = answer["provenance"]
     assert provenance["render_engine_version"] == "114"
@@ -288,4 +288,4 @@ def test_vertical_saved_work_uses_even_rounding(people):
     assert provenance["material_digest"] == "a41b63574e34c0d13c0cc773e299dbf159444129186ada03446179bd2ff65c0d"
     data = json.dumps(answer, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     digest = hashlib.sha256(b"inku.onpu.v1\0" + len(data).to_bytes(8, "big") + data).hexdigest()
-    assert digest == "69bdb299eaec9949914a0699cecf2826702da55b28cce190bf872616de4a7de4"
+    assert digest == "ed45b94c2002078833628a80a27b39bc2ef47cddd4c5f35227ca6d731e784c36"

@@ -44,8 +44,8 @@ def test_vertical_saved_work_uses_even_rounding():
     fixture = json.loads((WORKS / "w12_english_arcs.json").read_bytes())
     fixture["request"]["options"]["canvas"]["width"] = 562
     answer = _answer(json.dumps(fixture).encode())
-    assert answer["engine_version"] == 14
+    assert answer["engine_version"] == 15
     assert answer["seed"] == "14315741823210067899"
     data = json.dumps(answer, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     digest = hashlib.sha256(b"inku.onpu.v1\0" + len(data).to_bytes(8, "big") + data).hexdigest()
-    assert digest == "69bdb299eaec9949914a0699cecf2826702da55b28cce190bf872616de4a7de4"
+    assert digest == "ed45b94c2002078833628a80a27b39bc2ef47cddd4c5f35227ca6d731e784c36"

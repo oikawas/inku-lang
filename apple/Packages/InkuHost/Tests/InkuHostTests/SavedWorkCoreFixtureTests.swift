@@ -43,7 +43,7 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         let data = InkuCore.onpuFromWork(request.data)
         let onpu = try ExactJSON(data: data)
         XCTAssertEqual(onpu["seed"].string, "14315741823210067899")
-        XCTAssertEqual(onpu["engine_version"], .integer(14))
+        XCTAssertEqual(onpu["engine_version"], .integer(15))
         XCTAssertEqual(onpu["provenance"]["render_engine_version"].string, "114")
         XCTAssertEqual(onpu["provenance"]["mapping_asset_sha256"].string, "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4")
         XCTAssertEqual(onpu["provenance"]["material_digest"].string, "a41b63574e34c0d13c0cc773e299dbf159444129186ada03446179bd2ff65c0d")
@@ -54,7 +54,7 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         withUnsafeBytes(of: UInt64(json.count).bigEndian) { hash.update(bufferPointer: $0) }
         hash.update(data: json)
         XCTAssertEqual(hash.finalize().map { String(format: "%02x", $0) }.joined(),
-                       "69bdb299eaec9949914a0699cecf2826702da55b28cce190bf872616de4a7de4")
+                       "ed45b94c2002078833628a80a27b39bc2ef47cddd4c5f35227ca6d731e784c36")
     }
 
     func testSharedSavedWorkFixtures() throws {

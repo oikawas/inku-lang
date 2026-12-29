@@ -40,9 +40,10 @@ fn hash(svg: &str) -> u64 {
 fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
     // FNV-1a of the unmarked SVG rendered by the engine-101 base, seed 431. The etching's
     // hash moved at engine 111 and only by the drypoint's texture filter, which no mark
-    // refers to and the SVG no longer carries.
+    // refers to and the SVG no longer carries. The watercolour's moved when its wash was
+    // brought back onto its shape: one attribute (`k4`) of the wobble's map.
     for (weight, expected) in [
-        ("watercolor", 6665294091976000007),
+        ("watercolor", 17611908072699680508),
         ("oil_pastel", 7949877720939916216),
         ("painting_knife", 6131614728404689312),
         ("etching", 13096086933348698276),

@@ -246,10 +246,15 @@ fn oil_accepted_intensities_preserve_pigment_and_shape_without_compat_clipping()
             elements(faint, "path", class)
         );
     }
-    assert_eq!(
-        elements(normal, "g", "oil-paint-fill-v1"),
-        elements(faint, "g", "oil-paint-fill-v1")
-    );
+    // A faint fill thins its body too, so the paper shows through the whole face.
+    for (svg, expected) in [(normal, 1.0), (dense, 1.0), (faint, 0.55)] {
+        let fills = elements(svg, "g", "oil-paint-fill-v1");
+        assert_eq!(fills.len(), 2);
+        for fill in fills {
+            let opacity = attr(fill, "opacity").parse::<f64>().unwrap();
+            assert!((opacity - expected).abs() < 0.00001, "{opacity}");
+        }
+    }
     assert_eq!(
         elements(normal, "g", "oil-intensity-width-field-v1"),
         elements(dense, "g", "oil-intensity-width-field-v1")

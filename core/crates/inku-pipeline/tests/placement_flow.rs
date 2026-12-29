@@ -343,7 +343,12 @@ fn retry_then_fallback() {
             json!([]),
             "empty_range",
         ),
-        ("point", json!([0.4, 0.4]), json!([1]), "schema_violation"),
+        (
+            "point",
+            json!([0.4, 0.4]),
+            json!([1]),
+            "reference_not_placed",
+        ),
     ] {
         let s = start(SOURCE, None, None);
         let bad = json!({"id":1,"kind":kind,"numbers":numbers,"refs":refs});
@@ -1108,4 +1113,146 @@ fn migration_only_sends_once_and_does_not_disable_explicit_placement() {
     );
     assert!(draw(true, None).action.is_none());
     assert_eq!(draw(true, Some(vec![0])).action.unwrap().tag, "place_words");
+}
+
+/// A paper sentence, a ground sentence, a circle and a square: sentences 1 to 4.
+const TITLED_JA: &str = "画面比1:1。\n紙。\n背景を白で埋める。\n\n「大きな青い円」\n「紙の中央」（横0.5、縦0.5）に、直径0.28の青の製図ペンの塗りの円を1個置く。\n\n「小さな赤い四角」\n「円の右下」（横0.666667、縦0.666667）に、幅0.10696、高さ0.10696の赤の製図ペンの塗りの四角を1個置く。";
+const TITLED_EN: &str = "Aspect ratio 1:1.\nPaper.\nFill the background with white.\n\n\"Large blue circle\"\nplace one blue circle with diameter 0.28 at \"the middle of the paper\" (horizontal 0.5, vertical 0.5).\n\n\"Small red square\"\nplace one red square at \"the lower right of the circle\" (horizontal 0.666667, vertical 0.666667).";
+
+fn titled(ja: bool, selection: Option<Vec<usize>>) -> PipelineSnapshot {
+    let mut c = config();
+    let mut source = TITLED_EN.to_owned();
+    if ja {
+        c.language = inku_ddl::ResolvedInstructionLanguage::Ja;
+        source = TITLED_JA.to_owned();
+    }
+    if selection.is_none() {
+        for (written, empty) in [
+            ("（横0.5、縦0.5）", "（）"),
+            ("（横0.666667、縦0.666667）", "（）"),
+            ("(horizontal 0.5, vertical 0.5)", "()"),
+            ("(horizontal 0.666667, vertical 0.666667)", "()"),
+        ] {
+            source = source.replace(written, empty);
+        }
+    }
+    begin(c, &source, selection, None).snapshot
+}
+
+#[test]
+fn references_to_sentences_without_a_position_are_left_out() {
+    for (ja, selection) in [
+        (true, Some(vec![])),
+        (true, None),
+        (false, Some(vec![])),
+        (false, None),
+    ] {
+        for (at, first, second, kept) in [
+            (0.68, json!([1]), json!([3]), 1),
+            (0.66, json!([]), json!([2]), 0),
+            (0.7, json!([1, 2]), json!([1, 3, 2]), 1),
+        ] {
+            let s = titled(ja, selection.clone());
+            assert_eq!(message(&s)["targets"].as_array().unwrap().len(), 2);
+            let a = answers(
+                &s,
+                json!([
+                    {"id":1,"kind":"point","numbers":[0.5,0.5],"refs":first},
+                    {"id":2,"kind":"point","numbers":[at,at],"refs":second}
+                ]),
+            );
+            assert_eq!(
+                a.action.as_ref().map(|x| x.tag.as_str()),
+                Some("commit_visible_normalized_ddl"),
+                "ja={ja} selection={selection:?} refs={first}/{second}: {:?}",
+                a.phase
+            );
+            let done = commit(&a);
+            assert!(matches!(done.phase, PipelinePhase::ScoreReady));
+            let source = done.document.unwrap().source;
+            assert_eq!(source.matches(&at.to_string()).count(), 2, "{source}");
+            let record = done.placement_record.unwrap();
+            let rows = record["placements"].as_array().unwrap();
+            assert_eq!(rows.len(), 2);
+            assert_eq!(rows[0]["refs"], json!([]));
+            let refs = rows[1]["refs"].as_array().unwrap();
+            assert_eq!(refs.len(), kept, "{record}");
+            assert!(refs.iter().all(|r| r["sentence"] == rows[0]["sentence"]));
+        }
+    }
+}
+
+#[test]
+fn references_to_unsettled_sentences_are_still_refused() {
+    let refused = |s: &PipelineSnapshot, rows: Value, ids: &[u64]| {
+        let a = answers(s, rows);
+        let codes = ids
+            .iter()
+            .map(|id| json!({"id":id,"code":"reference_not_placed"}))
+            .collect::<Vec<_>>();
+        assert_eq!(message(&a)["placement_feedback"], json!(codes));
+        a
+    };
+    let row =
+        |id: u64, refs: Value| json!({"id":id,"kind":"point","numbers":[0.4,0.4],"refs":refs});
+    for selection in [Some(vec![]), None] {
+        let s = titled(true, selection);
+        // Its own sentence, a later target, and numbers that name no sentence.
+        for bad in [3, 4, 0, 5, 99] {
+            refused(
+                &s,
+                json!([row(1, json!([1, bad])), row(2, json!([]))]),
+                &[1],
+            );
+        }
+        // A target refused in the same answer takes its dependents with it.
+        let a = refused(&s, json!([row(1, json!([4])), row(2, json!([3]))]), &[1, 2]);
+        let accepted = answers(&a, json!([row(1, json!([1])), row(2, json!([3]))]));
+        assert_eq!(
+            accepted.action.unwrap().tag,
+            "commit_visible_normalized_ddl"
+        );
+        // A target the model gave up on has no position either.
+        refused(
+            &s,
+            json!([{"id":1,"unplaceable":"no_place"}, row(2, json!([3]))]),
+            &[2],
+        );
+    }
+    // An unplaced phrase outside the selection.
+    let source = format!("{}\n{SOURCE}", SOURCE.replace("above", "below"));
+    let s = start(&source, Some(vec![1]), None);
+    refused(&s, json!([row(1, json!([1]))]), &[1]);
+    // A malformed reference is a malformed answer, not a missing position.
+    let a = answers(&s, json!([row(1, json!(["1"]))]));
+    assert_eq!(
+        message(&a)["placement_feedback"][0]["code"],
+        "schema_violation"
+    );
+}
+
+#[test]
+fn references_to_unmeasured_sentences_keep_only_what_a_record_can_follow() {
+    // A plugin word is not measured, so the request does not list it, but a
+    // written phrase and its numbers are in the text the model reads.
+    let written = "place one {young leaves} at \"the left\" (horizontal 0.2, vertical 0.5).";
+    let bare = "place one {young leaves} at the left.";
+    for (sentence, kept) in [(written, 1), (bare, 0)] {
+        let source = format!("{sentence}\n{SOURCE}");
+        let index = usize::from(kept == 1);
+        let s = start(&source, Some(vec![index]), None);
+        assert_eq!(message(&s)["placed"], json!([]));
+        let done = commit(&answer(
+            &s,
+            json!({"id":1,"kind":"point","numbers":[0.4,0.5],"refs":[1]}),
+        ));
+        let record = done.placement_record.unwrap();
+        let row = record["placements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["by"] == "placer")
+            .unwrap();
+        assert_eq!(row["refs"].as_array().unwrap().len(), kept, "{record}");
+    }
 }

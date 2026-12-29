@@ -16,6 +16,7 @@ from inku_server.pipeline_candidate import (
     _hole_completion_checks,
     _pipeline_failures,
     _pipeline_fallbacks,
+    _placement_refusals,
     _sync_hole_completion_check,
 )
 
@@ -561,6 +562,17 @@ def test_reading_fallback_is_logged_once_without_provider_text(caplog):
         "execution_id": "execution-1", "variation_id": "variation-1",
     }
     assert "PRIVATE" not in caplog.text
+
+
+def test_placement_refusals_name_only_targets_and_reasons():
+    state = {"placing": {"indices": [0, 2], "feedback": []}}
+    feedback = [{"id": 1, "code": "reference_not_placed", "words": "PRIVATE WORDS"},
+                {"id": 2, "code": "PRIVATE ANSWER"}, "PRIVATE ROW"]
+    events = [{"tag": "words_placed", "payload": {"count": 1}},
+              {"tag": "placement_fallback", "payload": {"feedback": feedback, "answer": "PRIVATE ANSWER"}}]
+    assert _placement_refusals(state, {"events": events}) == [
+        {"refused": [{"id": 1, "code": "reference_not_placed"}], "targets": 2}]
+    assert _placement_refusals(None, {"events": events[:1]}) == []
 
 
 def test_colors_with_nothing_to_choose_keep_their_reason_in_the_log():

@@ -228,11 +228,47 @@ fn prompt(message: Value, lang: inku_ddl::ResolvedInstructionLanguage) -> LlmPro
     )
 }
 
+/// The sentences an answer may name in `refs`, by what each one gives it.
+struct Referable {
+    /// Every sentence of the instructions, numbered from one.
+    sentences: usize,
+    /// Sentences whose phrase still has no accepted position.
+    waiting: BTreeSet<usize>,
+    /// Sentences with a position the model could rely on.
+    placed: BTreeSet<usize>,
+    /// Sentences the record can describe, so that it notices when they move.
+    recordable: BTreeSet<usize>,
+}
+
+impl Referable {
+    fn settle(&mut self, sentence: usize) {
+        self.waiting.remove(&sentence);
+        self.placed.insert(sentence);
+    }
+
+    /// Keep the references a record can follow. Paper, ground and other
+    /// sentences without a position are no dependency, so only they are left out.
+    fn keep(&self, refs: &Value) -> Result<Vec<usize>, &'static str> {
+        let mut kept = vec![];
+        for r in refs.as_array().ok_or("schema_violation")? {
+            let r = r.as_u64().ok_or("schema_violation")? as usize;
+            if self.placed.contains(&r) {
+                kept.push(r);
+            } else if !(1..=self.sentences).contains(&r) || self.waiting.contains(&r) {
+                return Err("reference_not_placed");
+            } else if self.recordable.contains(&r) {
+                kept.push(r);
+            }
+        }
+        Ok(kept)
+    }
+}
+
 fn validate(
     row: &Value,
     target: &Value,
-    available: &BTreeSet<usize>,
-) -> Result<Vec<String>, &'static str> {
+    referable: &Referable,
+) -> Result<(Vec<String>, Vec<usize>), &'static str> {
     let bad = "schema_violation";
     let kind = row["kind"].as_str().ok_or(bad)?;
     if row.as_object().is_none_or(|o| o.len() != 4) {
@@ -244,11 +280,7 @@ fn validate(
     {
         return Err("kind_not_allowed");
     }
-    for r in row["refs"].as_array().ok_or(bad)? {
-        if !available.contains(&(r.as_u64().ok_or(bad)? as usize)) {
-            return Err(bad);
-        }
-    }
+    let refs = referable.keep(&row["refs"])?;
     let mut n = row["numbers"]
         .as_array()
         .ok_or(bad)?
@@ -283,7 +315,7 @@ fn validate(
         *x = s.parse().map_err(|_| bad)?;
     }
     check(&n)?;
-    Ok(text)
+    Ok((text, refs))
 }
 
 fn replace(
@@ -499,9 +531,8 @@ impl PipelineSnapshot {
         .map_err(|_| invalid)?;
         let targets = msg["targets"].as_array().ok_or(invalid)?;
         let mut pending = self.placing.take().ok_or(invalid)?;
-        let phrases = self
-            .placement_set(&self.document.as_ref().ok_or(invalid)?.document()?)
-            .phrases;
+        let doc = self.document.as_ref().ok_or(invalid)?.document()?;
+        let phrases = self.placement_set(&doc).phrases;
         let answer: Value = serde_json::from_str(answer).unwrap_or_default();
         let rows = answer["placements"]
             .as_array()
@@ -514,18 +545,33 @@ impl PipelineSnapshot {
         let mut source = self.placed_source(&pending).ok_or(invalid)?;
         let mut rejected = vec![];
         let mut feedback = vec![];
-        let mut available = msg["placed"]
-            .as_array()
-            .ok_or(invalid)?
-            .iter()
-            .filter_map(|s| s["sentence"].as_u64().map(|i| i as usize))
-            .collect::<BTreeSet<_>>();
+        let mut referable = Referable {
+            sentences: parse_clause_stream(&doc)
+                .map_err(|_| invalid)?
+                .clauses
+                .len(),
+            waiting: phrases
+                .iter()
+                .enumerate()
+                .filter(|(i, p)| p.kind == "unplaced" || pending.indices.contains(i))
+                .map(|(_, p)| p.sentence_number)
+                .collect(),
+            placed: msg["placed"]
+                .as_array()
+                .ok_or(invalid)?
+                .iter()
+                .filter_map(|s| s["sentence"].as_u64().map(|i| i as usize))
+                .collect(),
+            recordable: crate::placement::references(&doc, &phrases)
+                .into_keys()
+                .collect(),
+        };
         for (j, &i) in pending.indices.clone().iter().enumerate() {
             let id = j + 1;
             let sentence = phrases.get(i).ok_or(invalid)?.sentence_number;
             let Some(target) = targets.iter().find(|t| t["id"] == id) else {
                 if pending.accepted.iter().any(|r| r["id"] == id) {
-                    available.insert(sentence);
+                    referable.settle(sentence);
                 }
                 continue;
             };
@@ -537,15 +583,15 @@ impl PipelineSnapshot {
                 {
                     continue;
                 }
-                [r] if !extra => validate(r, target, &available).and_then(|text| {
+                [r] if !extra => validate(r, target, &referable).and_then(|(text, refs)| {
                     pending
                         .accepted
-                        .push(json!({"id":id,"kind":r["kind"],"refs":r["refs"],"text":text}));
+                        .push(json!({"id":id,"kind":r["kind"],"refs":refs,"text":text}));
                     if let Some(new) = self.placed_source(&pending)
                         && self.safe_placement(&source, &new)
                     {
                         source = new;
-                        available.insert(sentence);
+                        referable.settle(sentence);
                         return Ok(());
                     }
                     pending.accepted.pop();

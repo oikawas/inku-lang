@@ -243,6 +243,25 @@ def _pipeline_fallbacks(state: dict | None, envelope: dict, result: dict) -> lis
     return projected
 
 
+def _placement_refusals(state: dict | None, result: dict) -> list[dict]:
+    """Which placement targets were refused and why, without any text."""
+    targets = len(((state or {}).get("placing") or {}).get("indices") or [])
+    projected = []
+    for event in result.get("events") or []:
+        if not isinstance(event, dict) or event.get("tag") != "placement_fallback":
+            continue
+        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
+        refused = []
+        for row in payload.get("feedback") or []:
+            if not isinstance(row, dict):
+                continue
+            target, code = _nonnegative_int(row.get("id")), _safe_compiler_failure_detail(row.get("code"))
+            if target is not None and code is not None:
+                refused.append({"id": target, "code": code})
+        projected.append({"refused": refused, "targets": targets})
+    return projected
+
+
 class PipelineBinding:
     """Use the shared authoring boundary packaged in the shipped native wheel."""
 
@@ -712,6 +731,10 @@ class CandidateExecution:
                 "execution_id": next_snapshot["execution_id"],
                 "variation_id": next_snapshot["variation_id"],
                 **diagnostic,
+            }, sort_keys=True, separators=(",", ":")))
+        for refusal in _placement_refusals(state, result):
+            _logger.warning("placement_refused %s", json.dumps({
+                "execution_id": next_snapshot["execution_id"], **refusal,
             }, sort_keys=True, separators=(",", ":")))
         for transition, diagnostic in _pipeline_failures(state, envelope, result):
             existing = self.context.get("provider_failure")

@@ -142,7 +142,7 @@ def test_editor_reads_owned_migration_budget_for_history_and_execution(monkeypat
         service.close()
 
 
-def test_reposition_child(tmp_path, monkeypatch):
+def test_reposition_child(tmp_path, monkeypatch, caplog):
     import json
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
@@ -161,6 +161,7 @@ def test_reposition_child(tmp_path, monkeypatch):
         connection.execute(UserAccountRow.__table__.insert().values(
             id="author", username="author", email="author@example.test", password_hash="unused", role="user", at=1))
     calls = []
+    refs = []
 
     class Script:
         def __init__(self, *args, **kwargs):
@@ -175,7 +176,7 @@ def test_reposition_child(tmp_path, monkeypatch):
                         "response": json.dumps({"ddl": place + "に、赤い円を1個置く。", "figures": []})}
             assert action["tag"] == "place_words"
             return {"tag": "words_placed", "identity": action["identity"], "elapsed_ms": "1",
-                    "response": json.dumps({"placements": [{"id": 1, "kind": "point", "numbers": [0.3, 0.6], "refs": []}]})}
+                    "response": json.dumps({"placements": [{"id": 1, "kind": "point", "numbers": [0.3, 0.6], "refs": refs}]})}
 
     monkeypatch.setattr(pipeline_product, "SingleAttemptProvider", Script)
     pipeline_runtime.shutdown()
@@ -230,6 +231,29 @@ def test_reposition_child(tmp_path, monkeypatch):
             assert saved.history.source == child["ddl"]
             assert pipeline_product.provider_stage_record("place_words") == "placement"
             assert "0.41" not in calls[0]["payload"]["prompt"]["message"]
+            # A reference to the target's own sentence is refused twice, and the
+            # log says why without the instructions or the answer.
+            refs.append(1)
+            calls.clear()
+            caplog.clear()
+            with caplog.at_level("INFO"):
+                refused = client.post(path, headers={"x-owner": "author"}, json={"indices": [0]})
+            assert refused.status_code != 200 or not refused.json().get("history_id")
+            assert [call["tag"] for call in calls] == ["place_words", "place_words"]
+            lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("placement_refused ")]
+            assert len(lines) == 1
+            logged = json.loads(lines[0].removeprefix("placement_refused "))
+            assert logged.pop("execution_id")
+            assert logged == {"refused": [{"id": 1, "code": "reference_not_placed"}], "targets": 1}
+            assert "赤い円" not in caplog.text and "「左」" not in caplog.text and "0.41" not in caplog.text
+            # A reference to a sentence without a position does not refuse it.
+            grounded = pipeline_compat._settled("author", service.start(
+                "author", "direct_ddl", "背景を白で埋める。\n「左」（）に、赤い円を1個置く。",
+                options={"save_history": False, "save_artifacts": False, "count_generation": False,
+                         "instruction_lang": "ja", "stage1_model": "fixture-model"}),
+                perform=True)["result"]
+            assert "横0.3、縦0.6" in grounded["ddl"]
+            refs.clear()
             # The stroke limit is the request's own: a work drawn with it lifted
             # does not hand that on, and the request can name it.
             drawn_with = []

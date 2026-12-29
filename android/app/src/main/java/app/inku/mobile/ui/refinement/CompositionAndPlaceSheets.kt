@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.data.db.drawnWild
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
 import app.inku.mobile.ui.i18n.LocalStrings
@@ -159,6 +160,8 @@ internal fun CompositionFormSheet(
     val formChoices = remember { compositionFormChoices(app.inku.mobile.pipeline.NativePipelineBridge.compositionNames()) }
     var selectedForm by remember(item.id) { mutableStateOf<String?>(null) }
     var selectedMainLaw by remember(item.id) { mutableStateOf<String?>(null) }
+    // The switch starts from the work's record and is this window's alone.
+    var wild by remember(item.id) { mutableStateOf(item.drawnWild) }
 
     ModalBottomSheet(onDismissRequest = viewModel::closeCompositionFormSheet) {
         Column(
@@ -250,14 +253,14 @@ internal fun CompositionFormSheet(
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(strings.wildToggle, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 Switch(
-                    checked = state.renderWild,
-                    onCheckedChange = viewModel::setRenderWild,
+                    checked = wild,
+                    onCheckedChange = { wild = it },
                     enabled = !state.isRunning,
                 )
             }
 
             Button(
-                onClick = { viewModel.redrawWithCompositionForm(item, selectedForm, selectedMainLaw) },
+                onClick = { viewModel.redrawWithCompositionForm(item, selectedForm, selectedMainLaw, wild) },
                 enabled = !state.isRunning && (selectedForm != null || selectedMainLaw != null),
                 shape = RoundedCornerShape(Dimens.radiusPill),
                 modifier = Modifier.fillMaxWidth(),

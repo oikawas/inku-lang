@@ -420,6 +420,8 @@ data class InkuUiState(
     val canvasPanY: Float = 0f,
     val canvasPresentationMode: Boolean = false,
     val renderWild: Boolean = false,
+    /** The field's own [renderWild] while a stopped run of a saved work shows that run's (`withRunWild`). */
+    val ownRenderWild: Boolean? = null,
     val drawRoute: DrawRoute = DrawRoute.ReadAndDraw,
     val descriptionComposition: Boolean = false,
     val sketchMode: SketchMode = SketchMode.On,
@@ -1006,7 +1008,7 @@ class InkuViewModel @JvmOverloads constructor(
         if (localState.value.isDrawing || localState.value.historyAuthorityLoading) return
         val abandoned = localState.value.pipelineView
         val oldJob = drawingJob
-        localState.value = localState.value.copy(
+        localState.value = localState.value.withOwnWild().copy(
             pipelineView = null,
             descriptionForkRequested = true,
             selectedCanvasAspect = CanvasAspects.newSelectionOrDefault(localState.value.selectedCanvasAspect),
@@ -1033,7 +1035,10 @@ class InkuViewModel @JvmOverloads constructor(
                     JSONObject(item.renderMetadataJson).optString("pipeline_execution_id") == view.executionId
                 }.getOrDefault(false)
             }).takeUnless { view.phaseReason == "svg_output_too_large" }
-        localState.value = localState.value.copy(
+        localState.value = localState.value.withRunWild(
+            options?.optBoolean("wild"),
+            ofWork = context.optJSONObject("result_options")?.isNull("parent_history_id") == false,
+        ).copy(
             tab = AppTab.Compose,
             composeMode = ComposeMode.Write,
             // The answer is asked for on the studio; a full screen opened over
@@ -1052,7 +1057,6 @@ class InkuViewModel @JvmOverloads constructor(
             // before then with two resumes on its Stage 1 model.
             selectedModelId = view.models?.let { drawingModelOf(it.stage1ModelId, it.stage2ModelId) } ?: localState.value.selectedModelId,
             selectedStage2ModelId = view.models?.let { drawingModelOf(it.stage1ModelId, it.stage2ModelId) } ?: localState.value.selectedStage2ModelId,
-            renderWild = options?.optBoolean("wild") ?: localState.value.renderWild,
             drawRoute = if (options?.optString("route") == "read_and_draw") DrawRoute.ReadAndDraw else DrawRoute.Stages,
             descriptionComposition = options?.optString("composition") == "on",
             prompt = view.description ?: localState.value.prompt,
@@ -1721,6 +1725,7 @@ class InkuViewModel @JvmOverloads constructor(
             sketchMode = describeDefaults.sketchMode,
             descriptionComposition = describeDefaults.descriptionComposition,
             renderWild = describeDefaults.renderWild,
+            ownRenderWild = null,
             selectedCatalogId = CatalogSelection.normalizedSelectionId(describeDefaults.catalogId),
             selectedModelId = nextModelId,
             selectedStage2ModelId = nextModelId,
@@ -2363,7 +2368,8 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
-    fun redrawWithCompositionForm(item: HistoryItemEntity, form: String?, mainLaw: String?) {
+    /** [wild] is the window's stroke-limit switch, for this drawing only. */
+    fun redrawWithCompositionForm(item: HistoryItemEntity, form: String?, mainLaw: String?, wild: Boolean) {
         if (state.value.isRunning) return
         val current = state.value
         val sourceText = sourceTextOf(item)
@@ -2406,7 +2412,7 @@ class InkuViewModel @JvmOverloads constructor(
                         sourceText = sourceText,
                         sketch = SketchInput(requested = current.sketchMode == SketchMode.On),
                         parentHistoryId = item.id,
-                        renderWild = current.renderWild,
+                        renderWild = wild,
                         readAndDraw = true,
                         placement = current.drawDefaults.describe.placement,
                         descriptionComposition = true,
@@ -2441,18 +2447,19 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
-    fun redrawWorkSketch(item: HistoryItemEntity, mode: SketchMode) {
+    /** [wild] is the window's stroke-limit switch, for this drawing only. */
+    fun redrawWorkSketch(item: HistoryItemEntity, mode: SketchMode, wild: Boolean) {
         if (state.value.isRunning) return
         enterWorkContext(item)
         closeWorkSketch()
-        redrawSketch(item, mode)
+        redrawSketch(item, mode, wild)
     }
 
-    fun redrawWorkSketchText(item: HistoryItemEntity, text: String) {
+    fun redrawWorkSketchText(item: HistoryItemEntity, text: String, wild: Boolean) {
         if (state.value.isRunning) return
         enterWorkContext(item)
         closeWorkSketch()
-        redrawSketchText(item, text)
+        redrawSketchText(item, text, wild)
     }
 
     fun finishDescriptionEditing() {
@@ -2464,7 +2471,7 @@ class InkuViewModel @JvmOverloads constructor(
         val source = authoringReturnState ?: return
         closeRefinement()
         lineageJob?.cancel()
-        localState.value = localState.value.restoreAuthoring(source).copy(workActionsTarget = null, workSketchTarget = null)
+        localState.value = localState.value.withOwnWild().restoreAuthoring(source).copy(workActionsTarget = null, workSketchTarget = null)
         authoringReturnState = null
         if (source.tab == AppTab.Lineage) refreshLineage()
     }
@@ -2846,7 +2853,7 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     fun setRenderWild(wild: Boolean) {
-        localState.value = localState.value.copy(renderWild = wild)
+        localState.value = localState.value.copy(renderWild = wild, ownRenderWild = null)
         persistSetting(SETTING_KEY_RENDER_WILD, JSONObject().put("enabled", wild).toString())
     }
 
@@ -2997,6 +3004,7 @@ class InkuViewModel @JvmOverloads constructor(
             sketchMode = describeDefaults.sketchMode,
             descriptionComposition = describeDefaults.descriptionComposition,
             renderWild = describeDefaults.renderWild,
+            ownRenderWild = null,
             selectedCatalogId = CatalogSelection.normalizedSelectionId(describeDefaults.catalogId),
             selectedCanvasAspect = CanvasAspects.newSelectionOrDefault(describeDefaults.canvasAspect),
             selectedModelId = nextModelId,
@@ -3120,17 +3128,17 @@ class InkuViewModel @JvmOverloads constructor(
     fun selectHistory(item: HistoryItemEntity) = applyHistorySelection(item, AppTab.Compose)
 
     /** Redraw this lineage work with an explicit 写生 choice and a new child edge. */
-    fun redrawSketch(item: HistoryItemEntity, mode: SketchMode) {
-        startSketchRedraw(item, mode, null)
+    fun redrawSketch(item: HistoryItemEntity, mode: SketchMode, wild: Boolean = item.drawnWild) {
+        startSketchRedraw(item, mode, null, wild)
     }
 
     /** The author's corrected prose is supplied directly, without another 写生 call. */
-    fun redrawSketchText(item: HistoryItemEntity, text: String) {
+    fun redrawSketchText(item: HistoryItemEntity, text: String, wild: Boolean = item.drawnWild) {
         val supplied = text.trim().takeIf { it.isNotEmpty() } ?: return
-        startSketchRedraw(item, SketchMode.On, supplied)
+        startSketchRedraw(item, SketchMode.On, supplied, wild)
     }
 
-    private fun startSketchRedraw(item: HistoryItemEntity, mode: SketchMode, suppliedText: String?) {
+    private fun startSketchRedraw(item: HistoryItemEntity, mode: SketchMode, suppliedText: String?, wild: Boolean) {
         val description = sourceTextOf(item)
         if (item.lineageNodeId.isNullOrEmpty() || !hasDescription(item.sourceText ?: item.originalInput)) return
         val before = state.value
@@ -3153,7 +3161,7 @@ class InkuViewModel @JvmOverloads constructor(
             localState.value = current.copy(message = message)
             return
         }
-        runSubmit(current, sketchRedraw = true, suppliedSketchText = suppliedText)
+        runSubmit(current, sketchRedraw = true, suppliedSketchText = suppliedText, wild = wild)
     }
 
     /**
@@ -3208,7 +3216,7 @@ class InkuViewModel @JvmOverloads constructor(
     ) {
         val abandoned = localState.value.pipelineView
         val oldJob = drawingJob
-        localState.value = update(localState.value).copy(
+        localState.value = update(localState.value.withOwnWild()).copy(
             placementDraft = null,
             selectedHistory = item,
             pendingDescriptionParent = null,
@@ -3289,7 +3297,7 @@ class InkuViewModel @JvmOverloads constructor(
      * client invented.
      */
     fun detachLineage() {
-        localState.value = localState.value.copy(
+        localState.value = localState.value.withOwnWild().copy(
             selectedHistory = null,
             pendingDescriptionParent = null,
             sketchMode = Sketches.DEFAULT_MODE,
@@ -3602,8 +3610,9 @@ class InkuViewModel @JvmOverloads constructor(
             )
         }
 
+    /** [wild] is the field's switch unless a window of a saved work gives its own. */
     private fun runSubmit(current: InkuUiState, cameraProvenance: CameraInputProvenance? = null, sketchRedraw: Boolean = false,
-                          suppliedSketchText: String? = null) {
+                          suppliedSketchText: String? = null, wild: Boolean = current.renderWild) {
         if (current.replayBusy || current.replaySaving) return
         if (current.descriptionLocked && !current.historyAuthorityLoading) {
             // Said rather than ignored: the button looks the same either way.
@@ -3707,7 +3716,7 @@ class InkuViewModel @JvmOverloads constructor(
                         sketch = sketchInput,
                         parentHistoryId = descriptionParent?.id,
                         inputProvenance = cameraProvenance,
-                        renderWild = current.renderWild,
+                        renderWild = wild,
                         readAndDraw = current.drawRoute == DrawRoute.ReadAndDraw && !app.inku.mobile.llm.isLocalVisionModel(stage1ModelId),
                         descriptionComposition = current.descriptionComposition,
                         // The process words (P9): a new work sends the describe
@@ -4255,7 +4264,7 @@ class InkuViewModel @JvmOverloads constructor(
             }
             stoppedDraft = view to cancelJob
         }
-        localState.value = localState.value.copy(
+        localState.value = (if (cancelled != null) localState.value.withOwnWild() else localState.value).copy(
             isDrawing = false, demoWaitingSeconds = null, batchCanRetry = false, message = strings().statusStopped,
             // The run is cancelled, so its proposal and its 承認・辞退 can no
             // longer be answered; left on screen they only failed when pressed.
@@ -5290,7 +5299,7 @@ class InkuViewModel @JvmOverloads constructor(
                 if (!repository.deleteHistoryPermanently(id, requireTrashed = true)) return@forEach
                 val current = localState.value
                 if (current.selectedHistory?.id == id || current.pendingDescriptionParent?.id == id) {
-                    localState.value = current.copy(
+                    localState.value = current.withOwnWild().copy(
                         selectedHistory = null,
                         pendingDescriptionParent = null,
                         lineageDetached = true,
@@ -5372,7 +5381,7 @@ class InkuViewModel @JvmOverloads constructor(
             if (!repository.deleteHistoryPermanently(id, requireTrashed = true)) return@launch
             val current = localState.value
             localState.value = if (current.selectedHistory?.id == id || current.pendingDescriptionParent?.id == id) {
-                current.copy(
+                current.withOwnWild().copy(
                     selectedHistory = null,
                     pendingDescriptionParent = null,
                     lineageDetached = true,

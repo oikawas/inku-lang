@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.data.db.drawnWild
 import app.inku.mobile.data.db.renderingCatalogId
 import app.inku.mobile.data.model.ColorCatalogs
 import app.inku.mobile.data.refinement.RefinementElement
@@ -346,6 +347,8 @@ internal fun WorkSketchBottomSheet(
     val isEn = LocalUiLanguage.current.isEnglish
     val strings = LocalStrings.current
     var draft by remember(item.id) { mutableStateOf(item.sketchText.orEmpty()) }
+    // The switch starts from the work's record and is this window's alone.
+    var wild by remember(item.id) { mutableStateOf(item.drawnWild) }
     var modelMenuOpen by remember { mutableStateOf(false) }
     val publishedModels = remember(state.providerSettings) {
         publishedModelIds(state.providerSettings)
@@ -440,8 +443,8 @@ internal fun WorkSketchBottomSheet(
                             modifier = Modifier.weight(1f),
                         )
                         Switch(
-                            checked = state.renderWild,
-                            onCheckedChange = viewModel::setRenderWild,
+                            checked = wild,
+                            onCheckedChange = { wild = it },
                             enabled = !state.isRunning,
                         )
                     }
@@ -457,7 +460,7 @@ internal fun WorkSketchBottomSheet(
                     minLines = 3,
                 )
                 Button(
-                    onClick = { viewModel.redrawWorkSketchText(item, draft) },
+                    onClick = { viewModel.redrawWorkSketchText(item, draft, wild) },
                     enabled = draft.isNotBlank() && !state.isRunning,
                     shape = RoundedCornerShape(Dimens.radiusPill),
                     modifier = Modifier.fillMaxWidth(),
@@ -468,7 +471,7 @@ internal fun WorkSketchBottomSheet(
 
             Sketches.MODES.forEach { mode ->
                 OutlinedButton(
-                    onClick = { viewModel.redrawWorkSketch(item, mode) },
+                    onClick = { viewModel.redrawWorkSketch(item, mode, wild) },
                     enabled = !state.isRunning,
                     shape = RoundedCornerShape(Dimens.radiusCard),
                     modifier = Modifier.fillMaxWidth(),

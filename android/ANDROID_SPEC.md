@@ -1323,9 +1323,10 @@ Implemented:
   premultiplied RGBA8 pixels with width, height, and stride. Android performs only the
   mechanical conversion to Bitmap backing-byte order.
   The vendored `feTurbulence` shares coordinate and interpolation calculations across RGBA
-  and stores the four channels' gradients contiguously. Random values, per-channel operation
-  order, rounding, and output resolution are preserved. The patch and upgrade procedure are
-  documented in `core/vendor/resvg/INKU_PATCHES.md`.
+  and stores the four channels' gradients contiguously. This speedup preserves random values,
+  per-channel operation order, rounding, and output resolution. Where the noise is read, and the
+  pixel grid of a filter in a turned or skewed group, follow the screens (Skia and Chrome). The
+  patches and upgrade procedure are documented in `core/vendor/resvg/INKU_PATCHES.md`.
 - Main and refinement previews use `AndroidDisplayRenderer` (shared Skia); history thumbnails
   and PNG export use `RustArtworkRasterizer`. Display cache keys include the SVG content hash,
   API version, dimensions, rotation and window, avoiding redraws for ordinary recomposition.

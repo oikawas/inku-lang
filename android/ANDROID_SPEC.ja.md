@@ -1278,7 +1278,8 @@ Rust authoring pipelineとraster presentationを導入済みである。以下�
 - `inku-svg-raster`は`core/Cargo.toml`で固定した`resvg`（0.50.0、`core/vendor/resvg/`に同梱）を使い、保存済み／現行SVGを明示的な
   premultiplied RGBA8、width、height、strideへ変換する。Android側はNDKのRGBA_8888 Bitmapへstrideに従って直接コピーする。
   同梱版の`feTurbulence`はRGBAに共通する座標・補間の計算をまとめ、4色の勾配を連続した領域に置く。
-  乱数・色ごとの演算順・丸め・出力解像度は維持する。差分と更新手順は`core/vendor/resvg/INKU_PATCHES.md`に記す。
+  この高速化は乱数・色ごとの演算順・丸め・出力解像度を変えない。
+  雑音を読む位置と、回した組・斜めに歪めた組のfilterの升目は、画面（Skia・Chrome）に合わせてある。差分と更新手順は`core/vendor/resvg/INKU_PATCHES.md`に記す。
 - main previewとrefinement previewは`AndroidDisplayRenderer`（共有Skia）を使い、履歴thumbnailとPNG exportは`RustArtworkRasterizer`を使う。
   display cache keyはSVG内容のhash、API版、寸法、回転、窓を含み、通常recompositionで再描画しない。
 - Rust render/raster native処理はbackground dispatcherで実行する。Skia表示の対応外だけ既存resvgへ戻す。

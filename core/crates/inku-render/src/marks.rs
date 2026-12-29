@@ -449,6 +449,25 @@ pub(crate) fn style_dash(style: LineStyle, weight: Weight, scale: f64) -> Option
 /// the mark's arrangement gives it cap the tool's opacity; see `effects`.
 /// Carve marks ignore the color and scrape to their depth's tone.
 pub(crate) fn mark_style(instruction: &Instruction, context: MarkContext<'_>) -> MarkStyle {
+    mark_style_of(instruction, context, Face::Own)
+}
+
+/// Whose flat face a style paints: the mark's own closed shape, or the one a
+/// pair of arcs encloses, which is as closed as a circle's.
+#[derive(Clone, Copy)]
+enum Face {
+    Own,
+    ClosedPair,
+}
+
+/// Whether a flat fill applies the stated intensity itself, by its tool's own
+/// table. Compat draws the media that own their marks as a plain face, which
+/// has none.
+fn fill_takes_intensity(weight: Weight, profile: SvgProfile) -> bool {
+    !(crate::media::owns(weight) && profile == SvgProfile::Compat)
+}
+
+fn mark_style_of(instruction: &Instruction, context: MarkContext<'_>, face: Face) -> MarkStyle {
     let fill = instruction.filled
         || instruction
             .surface
@@ -469,9 +488,27 @@ pub(crate) fn mark_style(instruction: &Instruction, context: MarkContext<'_>) ->
     if let Some(band) = band_opacity(instruction) {
         stroke_opacity = (stroke_opacity * band * 1_000_000.0).round() / 1_000_000.0;
     }
-    if instruction.surface_intensity != SurfaceIntensity::Normal
-        && !instruction.is_closed_solid_fill()
-    {
+    let flat = match face {
+        Face::Own => instruction.is_closed_solid_fill(),
+        Face::ClosedPair => instruction.surface.as_ref().is_none_or(|surface| {
+            matches!(
+                surface.texture,
+                SurfaceTexture::None | SurfaceTexture::Solid
+            )
+        }),
+    };
+    if flat && fill_takes_intensity(instruction.weight, context.profile) {
+        // An oil fill's passes thin only themselves, over its opaque body: the
+        // whole face takes the faint factor, and its edge keeps its own.
+        if instruction.weight == Weight::OilPaint
+            && instruction.surface_intensity == SurfaceIntensity::Faint
+        {
+            fill_opacity = Some(scaled_opacity(
+                fill_opacity.unwrap_or(stroke_opacity),
+                intensity_factor(SurfaceIntensity::Faint),
+            ));
+        }
+    } else if instruction.surface_intensity != SurfaceIntensity::Normal {
         let factor = intensity_factor(instruction.surface_intensity);
         stroke_opacity = scaled_opacity(stroke_opacity, factor);
         fill_opacity = fill_opacity.map(|opacity| scaled_opacity(opacity, factor));
@@ -880,7 +917,7 @@ pub(crate) fn render_closed_arc_pair_fill(
     };
     let mut contour = first_points;
     contour.extend(follower_boundary.into_iter().skip(1));
-    let mut style = mark_style(follower, follower_context);
+    let mut style = mark_style_of(follower, follower_context, Face::ClosedPair);
     accepted_fills::prepare_closed_contour_style(follower, &mut style);
     // Oil paint and the media that own their marks lay their own face.
     let fill = if follower.weight == Weight::OilPaint || crate::media::owns(follower.weight) {

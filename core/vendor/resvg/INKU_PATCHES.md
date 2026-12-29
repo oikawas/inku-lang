@@ -9,12 +9,12 @@ standalone lockfile are omitted; `core/Cargo.lock` pins dependencies.
 The README's chart links point to the upstream commit because the published
 crate does not include those images.
 
-There is one local patch. It is the turbulence patch below; the displacement
-patch that the vendored 0.48.1 carried (2026-10-31) is gone: it backported upstream's
-fix #1157 ("`feDisplacementMap` no longer applies `scale` twice", and the map
-is read with non-premultiplied colors), which resvg 0.50.0 contains. Upstream
-0.50.0's `src/filter/displacement_map.rs` and `apply_displacement_map` are the
-patched 0.48.1's byte for byte, so its pixels are unchanged. resvg 0.48.1
+There are two local patches. They are the turbulence patch and the mask layer
+patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
+gone: it backported upstream's fix #1157 ("`feDisplacementMap` no longer applies
+`scale` twice", and the map is read with non-premultiplied colors), which resvg
+0.50.0 contains. Upstream 0.50.0's `src/filter/displacement_map.rs` and
+`apply_displacement_map` are the patched 0.48.1's byte for byte, so its pixels are unchanged. resvg 0.48.1
 multiplied the `scale` attribute in twice and read the map premultiplied, so
 with scale `s` it moved a pixel by `s * s` times the premultiplied channel
 where Chrome and Skia move it by `s` times the plain channel: a scale of 8
@@ -67,15 +67,52 @@ warm means of 4589.636 ms with 0.48.1+inku.2 and 4594.368 ms with
 iterations: the update neither slowed nor changed this fixture. Those times
 are not comparable with the ones above.
 
+The mask layer patch (2026-12-29, I-782) is confined to `src/render.rs` and
+`src/mask.rs`, besides the `clip_layers` field that the other constructors of
+`Context` set to false. Upstream draws a group with opacity, a blend mode, a
+clip or a mask into a layer as large as the group's content, bounded only by
+five times the canvas on each axis. A faint gouache or brush fill writes, for
+each mark, a mask whose group covers nine times the sheet's area, so a 20 px dot
+filled a 3000 by 3000 layer that was then masked down to the dot. While a mask's
+content is drawn, `render_group` now cuts such a layer to the pixmap it is drawn
+onto. The cut is made in whole pixels, and nothing outside that pixmap was ever
+visible. It is not applied:
+
+- outside a mask: a trial that cut every group without a filter moved 25 of
+  the saved works below by more than 8 levels, one by 151;
+- to a group with a filter on it or below it (its masks and SVG images
+  included), nor to the groups below a filter: a filter reads pixels outside the
+  target, and its region is bounded relative to its layer's origin.
+
+The flag reaches a mask's mask, a group's mask and a pattern inside a mask: each
+layer is cut to the pixmap that receives it. A clip path draws its
+children without these layers, and an SVG image or `feImage` starts with the flag off.
+
+A cut layer has another origin, so the same point has other f32 coordinates in
+it, and tiny-skia chops a curve at the edge of the layer. Straight edges and
+upright patterns in the tests are identical to upstream; a turned pattern's
+bicubic samples round differently in a few pixels, and a curved edge can gain or
+lose antialiasing samples (26 levels at most in the test; inku writes only
+rectangles into these groups). Keeping upstream's left and top edges and cutting
+only the right and bottom ones brought every differing work below back to zero,
+but left the layers large: 18.4 s against 0.7 s for the work with 100 faint
+brush groups, at a load average of 44. Of 205 saved works drawn 1000 px high, 189 stayed identical, and the others changed by
+at most 2 levels in at most 38 pixels. Their parsing and rasterizing took 371 s
+in all before and 210 s after, and that work 32.2 s before and 0.4 s after (one run each, macOS, load average 5 to 24 before and 7
+to 9 after). `mask_layer_size` in `inku-svg-raster` checks the size of the
+layers, not a time.
+
 `inku-svg-raster` keeps the published resvg 0.50.0 as a test-only dependency.
 Its `raster_equivalence` integration test compares every pixel with that
 independent upstream renderer at preview resolution, including a full region
 above the parallel threshold, stitched turbulence below that threshold, and
-the zero-octave boundary. The fixtures are drawn as they are, displacement
-included, since upstream's displacement is the vendored one; a separate test
+the zero-octave boundary. A second test compares groups inside masks: nested,
+turned, masked, clipped and filtered ones, and an SVG image. The fixtures are
+drawn as they are, displacement included, since upstream's displacement is the
+vendored one; a separate test
 pins the displacement to the specification's amount, which the media of
 Saijiki v3 rely on. When updating resvg, compare the
-upstream algorithm and re-evaluate this patch instead of silently carrying it
+upstream algorithm and re-evaluate these patches instead of silently carrying them
 onto a different implementation.
 
 On Linux, run the focused comparison with
@@ -101,6 +138,6 @@ wheel (`inku_render.svg_to_png`). The CLI records
 `inku_render.raster_identity_json()` beside its PNGs; the Server writes it
 only to its startup log, and its saved PNGs and thumbnails carry no record of
 the rasterizer. The identity is this crate's version and `inku.N`, N being the count of local
-patches above (`0.50.0+inku.1`). A new version or a new patch changes
+patches above (`0.50.0+inku.2`). A new version or a new patch changes
 `RASTER_IDENTITY` in `inku-render-python/src/lib.rs` in the same commit; its
 test reads this file and the vendored `Cargo.toml`.

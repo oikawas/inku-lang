@@ -244,7 +244,16 @@ fn only_an_id_that_repeats_takes_a_suffix() {
 
 #[test]
 fn words_with_leaves_write_every_id_once() {
-    for weight in ["pen", "oil_paint", "computer", "brush_thick"] {
+    for weight in [
+        "pen",
+        "oil_paint",
+        "computer",
+        "brush_thick",
+        "watercolor",
+        "oil_pastel",
+        "painting_knife",
+        "etching",
+    ] {
         // The second leaf of the first word performs at the numbers of the first
         // leaf of the second word.
         let mut body = leaf(0, 0.25, weight).to_vec();

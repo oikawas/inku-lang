@@ -5,6 +5,9 @@ use crate::OptionLog;
 
 pub struct Context {
     pub max_bbox: tiny_skia::IntRect,
+    /// inku: cut a group's layer to the pixmap it is drawn onto. Set only while
+    /// a mask's content is drawn (INKU_PATCHES.md).
+    pub clip_layers: bool,
 }
 
 pub fn render_nodes(
@@ -76,8 +79,18 @@ fn render_group(
     let inv_rest = rest.invert()?;
 
     let max_bbox = ctx.max_bbox.to_rect().transform(inv_rest)?.round_out()?;
-    let (layer, ibbox) =
-        render_layer(group, &Context { max_bbox }, inv_rest.pre_concat(transform))?;
+    // A filter reads pixels outside the target and depends on its layer's origin,
+    // so a group with a filter on it, above it or below it keeps upstream's layer.
+    let target = if ctx.clip_layers && !has_filter(group) {
+        tiny_skia::IntRect::from_xywh(0, 0, pixmap.width(), pixmap.height())
+    } else {
+        None
+    };
+    let ctx = Context {
+        max_bbox,
+        clip_layers: ctx.clip_layers && group.filters().is_empty(),
+    };
+    let (layer, ibbox) = render_layer(group, &ctx, inv_rest.pre_concat(transform), target)?;
 
     let paint = tiny_skia::Paint {
         shader: tiny_skia::Pattern::new(
@@ -97,11 +110,34 @@ fn render_group(
     Some(())
 }
 
+/// Whether drawing the group applies a filter, its masks included. An SVG image
+/// counts as one: its filter regions are bounded by the size of the pixmap.
+/// Patterns do not: a tile is drawn apart from the layer.
+fn has_filter(group: &usvg::Group) -> bool {
+    let mut mask = group.mask();
+    while let Some(m) = mask {
+        if has_filter(m.root()) {
+            return true;
+        }
+        mask = m.mask();
+    }
+
+    !group.filters().is_empty()
+        || group.children().iter().any(|node| match node {
+            usvg::Node::Group(group) => has_filter(group),
+            usvg::Node::Text(text) => has_filter(text.flattened()),
+            usvg::Node::Image(image) => matches!(image.kind(), usvg::ImageKind::SVG(_)),
+            usvg::Node::Path(_) => false,
+        })
+}
+
 /// Renders an isolated group into a new layer, returning it and its position.
+/// With a `target` the layer covers no more than that rectangle.
 fn render_layer(
     group: &usvg::Group,
     ctx: &Context,
     transform: tiny_skia::Transform,
+    target: Option<tiny_skia::IntRect>,
 ) -> Option<(tiny_skia::Pixmap, tiny_skia::IntRect)> {
     let bbox = group.layer_bounding_box()?.transform(transform)?;
 
@@ -133,6 +169,10 @@ fn render_layer(
     // This is required to prevent huge layers.
     if group.filters().is_empty() {
         ibbox = crate::geom::fit_to_rect(ibbox, ctx.max_bbox)?;
+    }
+
+    if let Some(target) = target {
+        ibbox = crate::geom::fit_to_rect(ibbox, target)?;
     }
 
     let shift_ts = {

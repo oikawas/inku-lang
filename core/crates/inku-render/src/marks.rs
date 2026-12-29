@@ -882,7 +882,8 @@ pub(crate) fn render_closed_arc_pair_fill(
     contour.extend(follower_boundary.into_iter().skip(1));
     let mut style = mark_style(follower, follower_context);
     accepted_fills::prepare_closed_contour_style(follower, &mut style);
-    let fill = if follower.weight == Weight::OilPaint {
+    // Oil paint and the media that own their marks lay their own face.
+    let fill = if follower.weight == Weight::OilPaint || crate::media::owns(follower.weight) {
         render_interior_fill(follower, &contour, &style, follower_context)
     } else {
         accepted_fills::closed_contour_interior(follower, &contour, &style, follower_context)

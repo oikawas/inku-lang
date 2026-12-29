@@ -56,7 +56,96 @@ fn optimized_turbulence_preserves_upstream_images() {
             if selected.as_deref().is_some_and(|selected| selected != name) {
                 continue;
             }
-            scope.spawn(move || compare(name, svg, side));
+            scope.spawn(move || compare(name, svg, side, 0));
+        }
+    });
+}
+
+/// The layers of the groups inside a mask are cut to the mask's pixmap
+/// (INKU_PATCHES.md). Every content reaches over nine times the sheet, as a
+/// brush fill's mask does. A cut layer has another whole-pixel origin, so f32
+/// rounds its coordinates otherwise, and tiny-skia chops a curve at the layer's
+/// edge: the curve and the turned pattern have a bound, the rest stay upstream's
+/// to the bit.
+#[test]
+fn layers_cut_inside_a_mask_preserve_upstream_images() {
+    const DEFS: &str = r##"
+<pattern id="p" patternUnits="userSpaceOnUse" width="16" height="16"><rect width="8" height="16" fill="#fff"/><g opacity="0.5"><rect x="8" width="8" height="8" fill="#fff"/></g></pattern>
+<pattern id="turned" href="#p" patternTransform="rotate(31.7) scale(1.13)"/>
+<clipPath id="c"><rect x="50" y="56.25" width="50" height="40.5"/></clipPath>
+<filter id="f" filterUnits="userSpaceOnUse" x="-200" y="-200" width="600" height="600"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="3"/></filter>
+<mask id="inner" maskUnits="userSpaceOnUse" x="-200" y="-200" width="600" height="600"><g opacity="0.75"><rect x="-200" y="-200" width="600" height="600" fill="#fff"/><rect x="60" y="60" width="30" height="24.5"/></g></mask>"##;
+    const FIELD: &str = r#"<rect x="-200" y="-200" width="600" height="600" fill="url(#p)"/><rect x="60.25" y="61.5" width="33.5" height="30.25" fill="white"/>"#;
+    let cases = [
+        (
+            "mask-group",
+            "",
+            format!(r#"<g opacity="0.55">{FIELD}</g>"#),
+        ),
+        (
+            "mask-curve",
+            "",
+            format!(
+                r#"<g opacity="0.55">{FIELD}<circle cx="72.5" cy="81.25" r="33.5" fill="black"/></g>"#
+            ),
+        ),
+        (
+            "mask-turned-pattern",
+            "",
+            r#"<g opacity="0.55"><rect x="-200" y="-200" width="600" height="600" fill="url(#turned)"/></g>"#
+                .to_owned(),
+        ),
+        (
+            "svg-image-in-a-mask",
+            "",
+            r##"<g opacity="0.55"><rect x="-200" y="-200" width="600" height="600" fill="#888"/><image x="-200" y="-200" width="600" height="600" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='9'/%3E%3C/filter%3E%3Crect x='250' y='255' width='30' height='40' fill='white' filter='url(%23b)'/%3E%3C/svg%3E"/></g>"##
+                .to_owned(),
+        ),
+        (
+            "mask-nested-groups",
+            "",
+            format!(
+                r#"<g opacity="0.9"><g opacity="0.55" transform="translate(5 -7)">{FIELD}</g></g>"#
+            ),
+        ),
+        (
+            "mask-turned-group",
+            "",
+            format!(r#"<g opacity="0.55" transform="rotate(90 80 80) scale(1.5)">{FIELD}</g>"#),
+        ),
+        (
+            "mask-on-a-mask",
+            r#" mask="url(#inner)""#,
+            format!(r#"<g opacity="0.55">{FIELD}</g>"#),
+        ),
+        (
+            "masked-and-clipped-group-in-a-mask",
+            "",
+            format!(r#"<g opacity="0.55" mask="url(#inner)" clip-path="url(#c)">{FIELD}</g>"#),
+        ),
+        (
+            "filters-in-a-mask",
+            "",
+            format!(
+                r#"<g opacity="0.9"><g filter="url(#f)"><g opacity="0.55">{FIELD}</g></g></g><g opacity="0.5" filter="url(#f)">{FIELD}</g>"#
+            ),
+        ),
+    ];
+    std::thread::scope(|scope| {
+        for (name, mask, content) in &cases {
+            scope.spawn(move || {
+                let svg = format!(
+                    r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><defs>{DEFS}<mask id="m" maskUnits="userSpaceOnUse" x="-200" y="-200" width="600" height="600"{mask}>{content}</mask></defs><rect width="200" height="200" fill="#eee"/><rect x="40" y="50" width="70" height="64" fill="#246" mask="url(#m)"/><g transform="translate(90 100)"><circle cx="60" cy="50" r="40" fill="#a33" mask="url(#m)"/></g></svg>"##
+                );
+                let levels = match *name {
+                    // Two of the 16 samples of an antialiased pixel.
+                    "mask-curve" => 32,
+                    "mask-turned-pattern" => 2,
+                    _ => 0,
+                };
+                compare(name, &svg, 200, levels);
+                compare(name, &svg, 400, levels);
+            });
         }
     });
 }
@@ -93,7 +182,8 @@ fn displacement_moves_as_the_specification_reads_it() {
     }
 }
 
-fn compare(name: &str, svg: &str, side: u32) {
+/// No channel of any pixel may differ from upstream's by more than `levels`.
+fn compare(name: &str, svg: &str, side: u32, levels: u8) {
     let started = Instant::now();
     let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).expect("upstream parse");
     let intrinsic = tree.size();
@@ -130,15 +220,22 @@ fn compare(name: &str, svg: &str, side: u32) {
         .zip(expected.data().as_chunks::<4>().0)
         .filter(|(a, b)| a != b)
         .count();
+    let largest_change = actual
+        .pixels
+        .iter()
+        .zip(expected.data())
+        .map(|(a, b)| a.abs_diff(*b))
+        .max()
+        .unwrap_or(0);
     let digest: String = Sha256::digest(&actual.pixels)
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
     println!(
-        "{name}: {width}x{height} upstream_ms={upstream_ms:.3} optimized_ms={optimized_ms:.3} changed_pixels={changed_pixels} sha256={digest}"
+        "{name}: {width}x{height} upstream_ms={upstream_ms:.3} optimized_ms={optimized_ms:.3} changed_pixels={changed_pixels} largest_change={largest_change} sha256={digest}"
     );
-    assert_eq!(
-        changed_pixels, 0,
-        "{name}: output changed from resvg 0.50.0"
+    assert!(
+        largest_change <= levels,
+        "{name}: output changed from resvg 0.50.0 by {largest_change} in {changed_pixels} pixels"
     );
 }

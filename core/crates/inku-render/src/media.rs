@@ -600,8 +600,8 @@ impl Displacement {
     /// The same displacement without its drift. The noise laid on black
     /// averages a quarter of the channel, not a half, so the map also carries
     /// the whole mark right and down by `k / 4`; a quarter added to the noise
-    /// leaves the wobble alone. Done in the filter's own axes, it holds in a
-    /// turned group too, where the raster keeps those of the page.
+    /// leaves the wobble alone. Done inside the filter, it moves no element
+    /// and needs no wider region.
     fn centred(self) -> Self {
         Self {
             centred: true,

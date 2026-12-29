@@ -89,7 +89,7 @@ fn pair(weight: &str, intensity: &str) -> Value {
 }
 
 /// The displacement that frays a wash's edge carried it right and down by the
-/// square of its size, on the page's axes even when the shape was turned.
+/// square of its size, along the shape's own axes when it was turned.
 #[test]
 fn a_wash_lies_on_its_shape() {
     let square = |turn: f64| {

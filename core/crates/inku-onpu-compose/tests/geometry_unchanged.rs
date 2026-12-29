@@ -8,6 +8,9 @@
 //!
 //! `w08` was taken again when an isolated mark's document gained the band tile
 //! its brush fill points at (the gouache circle).
+//!
+//! `w02` was taken again at render engine 115: the watercolor circle's
+//! appearance centres its edge noise (`k4="0.25"`), and nothing else differs.
 
 use inku_render::geometry_export::{GeometryScene, export_geometry, export_geometry_marks};
 use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
@@ -128,7 +131,7 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w02",
-        "2ebdd2cc81dd317c55aa222d71d059c8a0a7d44221bc3a323bc93c7b54cc0db5",
+        "0e147e0f6ccdb63343d4ad1e6f5a3dc5d5d1ee10349b508b3bea11e2c9b7f0d8",
     ),
     (
         "w03",

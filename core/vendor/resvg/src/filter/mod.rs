@@ -1015,9 +1015,13 @@ fn apply_turbulence(
         return Ok(Image::from_image(pixmap, cs));
     }
 
+    // inku: read the noise where Skia (Chrome and the apps' screens) reads it:
+    // at the pixel's centre, half a user unit further. See INKU_PATCHES.md.
+    let offset = |scale: f32| 0.5 + 0.5 * scale as f64;
+
     turbulence::apply(
-        region.x() as f64 - ts.tx as f64,
-        region.y() as f64 - ts.ty as f64,
+        region.x() as f64 - ts.tx as f64 + offset(sx),
+        region.y() as f64 - ts.ty as f64 + offset(sy),
         sx as f64,
         sy as f64,
         fe.base_frequency_x().get() as f64,

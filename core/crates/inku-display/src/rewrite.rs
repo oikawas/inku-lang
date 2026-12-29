@@ -201,20 +201,10 @@ pub(crate) fn plain_number(value: &str) -> Option<f64> {
         .filter(|number| number.is_finite())
 }
 
-/// Blink's reading of a non-negative integer (`svg_parser_utilities.cc`): the digits
-/// are added as `f32` from the last one, `integer += multiplier * digit; multiplier *= 10`.
+/// The integer Blink reads from the seed's digits.
 fn blink_seed(value: &str) -> Result<String, Unsupported> {
-    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(Unsupported::new("seed", value));
-    }
-    let (mut integer, mut multiplier) = (0f32, 1f32);
-    for digit in value.bytes().rev() {
-        integer += multiplier * f32::from(digit - b'0');
-        multiplier *= 10.0;
-    }
-    if !integer.is_finite() {
-        return Err(Unsupported::new("seed", value));
-    }
+    let integer =
+        inku_svg_raster::blink_integer(value).ok_or_else(|| Unsupported::new("seed", value))?;
     // Every f32 integer is exact in f64, and Skia parses the decimal back to the same f32.
     Ok(format!("{:.0}", f64::from(integer)))
 }

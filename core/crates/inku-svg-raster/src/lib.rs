@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
@@ -205,6 +206,56 @@ fn unsized_default() -> usvg::Size {
     usvg::Size::from_wh(100.0, 100.0).expect("a positive size")
 }
 
+/// Blink's reading of a non-negative integer (`svg_parser_utilities.cc`): the
+/// digits are added as `f32` from the last one, `integer += multiplier * digit;
+/// multiplier *= 10`. From 2^24 it can be another float than the correctly
+/// rounded one resvg and Skia parse, and another seed draws other noise.
+#[must_use]
+pub fn blink_integer(digits: &str) -> Option<f32> {
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let (mut integer, mut multiplier) = (0f32, 1f32);
+    for digit in digits.bytes().rev() {
+        integer += multiplier * f32::from(digit - b'0');
+        multiplier *= 10.0;
+    }
+    integer.is_finite().then_some(integer)
+}
+
+/// The SVG with each large integer `feTurbulence` seed written as the seed the
+/// screens draw (I-725), for a resvg that is about to parse it: Blink's reading,
+/// held at the largest seed Skia keeps. resvg would saturate at `i32::MAX`
+/// instead, which is other noise. A seed below 2^24 is read alike everywhere.
+#[must_use]
+pub fn screen_noise_seeds(svg: &str) -> Cow<'_, str> {
+    /// Skia's `SK_MaxS32FitsInFloat`.
+    const LARGEST: f32 = 2_147_483_520.0;
+    const SEED: &str = " seed=\"";
+    let mut output = String::new();
+    let mut copied = 0;
+    for (tag, _) in svg.match_indices("<feTurbulence") {
+        let element = &svg[tag..];
+        let element = &element[..element.find('>').unwrap_or(element.len())];
+        let Some(value) = element.find(SEED).map(|at| at + SEED.len()) else {
+            continue;
+        };
+        let digits = &element[value..];
+        let digits = &digits[..digits.find('"').unwrap_or(0)];
+        let Some(seed) = blink_integer(digits).filter(|seed| *seed >= 16_777_216.0) else {
+            continue;
+        };
+        output.push_str(&svg[copied..tag + value]);
+        output.push_str(&format!("{:.0}", seed.min(LARGEST)));
+        copied = tag + value + digits.len();
+    }
+    if copied == 0 {
+        return Cow::Borrowed(svg);
+    }
+    output.push_str(&svg[copied..]);
+    Cow::Owned(output)
+}
+
 /// Prepare an SVG using only fonts supplied by the host.
 pub fn prepare_scene_with_fonts(
     svg: &str,
@@ -212,7 +263,7 @@ pub fn prepare_scene_with_fonts(
 ) -> Result<PreparedScene, RasterError> {
     validate_svg(svg)?;
     let tree = usvg::Tree::from_str(
-        svg,
+        &screen_noise_seeds(svg),
         &svg_options(Arc::clone(&fonts.fontdb), unsized_default()),
     )
     .map_err(|error| RasterError::Parse(error.to_string()))?;
@@ -246,7 +297,7 @@ fn validate_svg(svg: &str) -> Result<(), RasterError> {
 fn parse_tree(svg: &str) -> Result<usvg::Tree, RasterError> {
     validate_svg(svg)?;
     usvg::Tree::from_str(
-        svg,
+        &screen_noise_seeds(svg),
         &svg_options(Arc::new(usvg::fontdb::Database::new()), unsized_default()),
     )
     .map_err(|error| RasterError::Parse(error.to_string()))
@@ -628,6 +679,27 @@ mod tests {
                 output.stride as usize * output.height as usize
             );
         }
+    }
+
+    #[test]
+    fn a_large_noise_seed_is_the_one_the_screens_draw() {
+        let noise = |seed: &str| format!(r#"<svg><feTurbulence seed="{seed}" result="n"/></svg>"#);
+        for (seed, drawn) in [
+            ("4294312311", "2147483520"),
+            ("2147483647", "2147483520"),
+            ("253038826", "253038816"),
+        ] {
+            assert_eq!(screen_noise_seeds(&noise(seed)), noise(drawn), "{seed}");
+        }
+        for same in ["0", "16777215", "-17", "1.5", "", "x"] {
+            assert!(
+                matches!(screen_noise_seeds(&noise(same)), Cow::Borrowed(_)),
+                "{same}"
+            );
+        }
+        // Another element's seed, and a noise without one, stay.
+        let other = r#"<svg><g seed="4294312311"/><feTurbulence/><a seed="4294312311"/></svg>"#;
+        assert_eq!(screen_noise_seeds(other), other);
     }
 
     #[test]

@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The grain of pencil, chalk, watercolor and other tools in an exported PNG or a thumbnail is now the same as on the screen. Saved works export this way too; the works themselves do not change.
 - `inku-cli export-card` now finishes quickly even with a long history, and takes a work's full UUID as well as the end of its hash. `history-export` with hashes or a range (`--from`, `--to`), and commands such as `history show` given the first characters of a UUID, no longer read the whole history either. With `--query`, `history-export` still reads the filtered list.
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
 - On Android, iPhone, iPad and Mac, the setting that puts Exif in the source note no longer lists the lens. What goes into the note does not change.

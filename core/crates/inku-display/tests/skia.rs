@@ -107,6 +107,44 @@ fn public_works_match_chrome() {
     assert_eq!(compared.len(), 4);
 }
 
+/// I-725. The PNG's noise (resvg) is the screen's: the same place in the noise at
+/// every scale, and the same seed however large.
+#[test]
+fn the_raster_reads_noise_where_the_screen_does() {
+    for seed in ["11", "253038826", "2507964452"] {
+        for side in [130, 200, 400] {
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><filter id="f" filterUnits="userSpaceOnUse" x="20" y="40" width="160" height="120" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.42 0.56" numOctaves="2" seed="{seed}"/><feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1"/></filter><rect width="200" height="200" filter="url(#f)"/></svg>"##
+            );
+            let screen = over_white(&whole(&svg, side, side));
+            let raster = over_white(
+                &inku_svg_raster::rasterize(
+                    &svg,
+                    RasterOptions {
+                        target_width: Some(side as u32),
+                        target_height: Some(side as u32),
+                    },
+                )
+                .unwrap(),
+            );
+            // The two round the noise's bytes differently; another place in the
+            // noise, or another seed, moves most pixels by more than 32 levels.
+            let changes: Vec<f64> = screen
+                .iter()
+                .zip(&raster)
+                .map(|(a, b)| [0, 1, 2].map(|i| (a[i] - b[i]).abs()))
+                .map(|change| change.into_iter().fold(0.0, f64::max))
+                .collect();
+            let largest = changes.iter().copied().fold(0.0, f64::max);
+            let beyond = changes.iter().filter(|change| **change > 4.0).count();
+            assert!(
+                largest <= 12.0 && beyond * 100 < changes.len(),
+                "seed {seed}, {side} px: {beyond} pixels beyond 4 levels, {largest} at most"
+            );
+        }
+    }
+}
+
 /// C2. Each small SVG needs its rewrite: Skia matches Chrome with it and not without.
 #[test]
 fn each_rewrite_is_needed_to_match_chrome() {

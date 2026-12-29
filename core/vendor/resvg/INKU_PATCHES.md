@@ -9,8 +9,8 @@ standalone lockfile are omitted; `core/Cargo.lock` pins dependencies.
 The README's chart links point to the upstream commit because the published
 crate does not include those images.
 
-There are three local patches. They are the turbulence patch, the mask layer
-patch and the clipped blur patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
+There are four local patches. They are the turbulence patch, the mask layer
+patch, the clipped blur patch and the noise position patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
 gone: it backported upstream's fix #1157 ("`feDisplacementMap` no longer applies
 `scale` twice", and the map is read with non-premultiplied colors), which resvg
 0.50.0 contains. Upstream 0.50.0's `src/filter/displacement_map.rs` and
@@ -135,9 +135,25 @@ Parsing and rasterizing these 21 at 1000 px took 156 s before and 9 s after, and
 the work with 283 fills 53.1 s before and 0.5 s after (one run each, five at a
 time, macOS, load average 7 to 8). `mask_layer_size` checks the size of this layer too.
 
+The noise position patch (2026-12-29, I-725) is confined to `apply_turbulence` in
+`src/filter/mod.rs`. Upstream reads the noise at the pixel's corner. Skia, which
+draws the screens (Chrome and the apps), reads it at the pixel's centre and half
+a unit of noise space further (`SkRasterPipeline`'s perlin noise stage), so the two
+were `0.5 + 0.5 * scale` pixels apart on each axis: one pixel at scale 1. A coarse
+noise hides that, and a grain near a pixel's size was another grain. The patch adds
+that offset. Against Skia at 130, 200 and 400 px of a 200-unit noise, 98% of the
+pixels are then within 2 levels and none is beyond 12, which is rounding.
+
+The seed is not a patch of this crate. `inku_svg_raster::screen_noise_seeds` writes
+each `feTurbulence` seed of 2^24 or more as the one the screens draw before resvg
+parses the SVG: Blink reads the digits into another float than the correctly rounded
+one, and Skia holds a seed past 32 bits at 2147483520 where resvg holds it at
+2147483647. Every caller that parses an SVG for a PNG passes through it.
+
 `inku-svg-raster` keeps the published resvg 0.50.0 as a test-only dependency.
 Its `raster_equivalence` integration test compares every pixel with that
-independent upstream renderer at preview resolution, including a full region
+independent upstream renderer, with upstream's noise moved by the one pixel of the
+noise position patch, including a full region
 above the parallel threshold, stitched turbulence below that threshold, and
 the zero-octave boundary. A second test compares groups inside masks: nested,
 turned, masked, clipped and filtered ones, and an SVG image. A third compares
@@ -156,7 +172,7 @@ On Linux, run the focused comparison with
 five-case default and an unknown name fails. The macOS worker-policy check
 selected only `parallel-full-region` and found zero changed pixels against
 upstream. From the product checkout, reproduce that check and the fixed
-pencil-only measurement with:
+pencil-only measurement (its digests above predate the noise position patch) with:
 
 ```sh
 INKU_RASTER_EQUIVALENCE_CASE=parallel-full-region scripts/rust-toolchain.sh test --release --locked --offline -p inku-svg-raster --test raster_equivalence optimized_turbulence_preserves_upstream_images -- --exact --nocapture
@@ -173,6 +189,6 @@ wheel (`inku_render.svg_to_png`). The CLI records
 `inku_render.raster_identity_json()` beside its PNGs; the Server writes it
 only to its startup log, and its saved PNGs and thumbnails carry no record of
 the rasterizer. The identity is this crate's version and `inku.N`, N being the count of local
-patches above (`0.50.0+inku.3`). A new version or a new patch changes
+patches above (`0.50.0+inku.4`). A new version or a new patch changes
 `RASTER_IDENTITY` in `inku-render-python/src/lib.rs` in the same commit; its
 test reads this file and the vendored `Cargo.toml`.

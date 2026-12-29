@@ -2862,8 +2862,9 @@ PNG's displacement was `scale` times the screen's (Chrome, Skia). It also cuts t
 groups inside a mask to the area the mask lands on, except where a filter is involved
 (since `0.50.0+inku.2`), which speeds up the PNG of a work with many faint gouache or brush fills,
 and cuts the layer of a plain blur in a clipped group to the clip and the blur's reach
-(`0.50.0+inku.3`), which speeds up the PNG of a work with many digital (`computer`) fills; the SVG and the Render
-Engine version do not change.
+(`0.50.0+inku.3`), which speeds up the PNG of a work with many digital (`computer`) fills. Since
+`0.50.0+inku.4` it reads `feTurbulence` at the same place and with the same seed as the screens, so the
+grain of a PNG is the grain on the screen. The SVG and the Render Engine version do not change.
 
 The settings for reading an SVG (default font Liberation Serif at size 16, dpi 0, no languages, an empty style sheet) live in one place, `inku_svg_raster::svg_options`, and the Server's and CLI's PNG and the apps' rasters all use it (2026-11-07, the author's choice). They matter only for text an SVG leaves unstyled; the Server's PNG does not change.
 

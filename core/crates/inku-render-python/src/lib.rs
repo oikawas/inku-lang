@@ -907,8 +907,8 @@ fn png_of(
         usvg::Size::from_wh(default_size.0, default_size.1)
             .ok_or_else(|| "invalid size".to_owned())?,
     );
-    let tree =
-        usvg::Tree::from_str(svg, &options).map_err(|error| format!("invalid SVG: {error}"))?;
+    let tree = usvg::Tree::from_str(&inku_svg_raster::screen_noise_seeds(svg), &options)
+        .map_err(|error| format!("invalid SVG: {error}"))?;
     let size = fit
         .fit_to_size(tree.size().to_int_size())
         .ok_or_else(|| "target size is zero".to_owned())?;
@@ -954,7 +954,7 @@ fn svg_to_png<'py>(
 /// count of inku patches on it (`core/vendor/resvg/INKU_PATCHES.md`). Another
 /// resvg draws other pixels from the same SVG, so a host records this beside
 /// the PNGs it makes (the Server's and the CLI's `rasterizer_info`).
-const RASTER_IDENTITY: (&str, &str) = ("resvg", "0.50.0+inku.3");
+const RASTER_IDENTITY: (&str, &str) = ("resvg", "0.50.0+inku.4");
 
 /// `{"backend": "resvg", "version": "<vendored version>+inku.<patches>"}`.
 #[pyfunction]
@@ -1147,14 +1147,14 @@ mod tests {
             .find_map(|line| line.strip_prefix("version = \""))
             .and_then(|rest| rest.strip_suffix('"'))
             .expect("the vendored resvg names its version");
-        assert_eq!(super::RASTER_IDENTITY.1, format!("{version}+inku.3"));
+        assert_eq!(super::RASTER_IDENTITY.1, format!("{version}+inku.4"));
         let patches = include_str!("../../../vendor/resvg/INKU_PATCHES.md");
-        assert!(patches.contains("There are three local patches."));
+        assert!(patches.contains("There are four local patches."));
         let identity: serde_json::Value =
             serde_json::from_str(&super::raster_identity_json().unwrap()).unwrap();
         assert_eq!(
             identity,
-            serde_json::json!({"backend": "resvg", "version": "0.50.0+inku.3"})
+            serde_json::json!({"backend": "resvg", "version": "0.50.0+inku.4"})
         );
     }
 }

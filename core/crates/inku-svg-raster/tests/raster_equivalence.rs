@@ -7,35 +7,29 @@ use inku_svg_raster::{RasterOptions, rasterize};
 use resvg_upstream::{tiny_skia, usvg};
 use sha2::{Digest, Sha256};
 
+/// The optimized noise is upstream's to the bit, one pixel further along both
+/// axes: at scale 1 the position patch (INKU_PATCHES.md) reads it there. The
+/// upstream picture has the same content moved by that pixel under a moved view.
 #[test]
 fn optimized_turbulence_preserves_upstream_images() {
     let cases = [
         (
-            "filtered-pencil",
-            include_str!(
-                "../../../../server/reference/render-engine-41/C-filter-display-pencil.svg"
-            ),
-            1080,
-        ),
-        (
-            "silver-shoal",
-            include_str!("../../../../docs/assets/gallery/armistice-morning-silver-shoal.svg"),
-            1080,
-        ),
-        (
             "parallel-full-region",
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="320" height="256"><defs><filter id="n" x="0" y="0" width="320" height="256" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency="0.07 0.11" numOctaves="3" seed="11"/></filter></defs><rect width="320" height="256" filter="url(#n)"/></svg>"#,
-            320,
+            (320, 256),
+            (0.0, 0.0),
+            r#"type="fractalNoise" baseFrequency="0.07 0.11" numOctaves="3" seed="11""#,
         ),
         (
             "stitched-negative-seed",
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="37" height="29"><defs><filter id="n" x="-13.5" y="7.25" width="37" height="29" filterUnits="userSpaceOnUse"><feTurbulence type="turbulence" baseFrequency="0.13 0.09" numOctaves="3" seed="-17" stitchTiles="stitch"/></filter></defs><rect width="37" height="29" filter="url(#n)"/></svg>"#,
-            43,
+            (37, 29),
+            (-13.5, 7.25),
+            r#"type="turbulence" baseFrequency="0.13 0.09" numOctaves="3" seed="-17" stitchTiles="stitch""#,
         ),
         (
             "zero-octaves",
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="7" height="5"><defs><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0" numOctaves="0" seed="0"/></filter></defs><rect width="7" height="5" filter="url(#n)"/></svg>"#,
-            7,
+            (7, 5),
+            (0.0, 0.0),
+            r#"type="fractalNoise" baseFrequency="0" numOctaves="0" seed="0""#,
         ),
     ];
 
@@ -46,19 +40,23 @@ fn optimized_turbulence_preserves_upstream_images() {
     });
     if let Some(selected) = selected.as_deref() {
         assert!(
-            cases.iter().any(|(name, _, _)| *name == selected),
+            cases.iter().any(|(name, ..)| *name == selected),
             "unknown INKU_RASTER_EQUIVALENCE_CASE: {selected}"
         );
     }
-    // Each image is drawn and compared on its own thread.
-    std::thread::scope(|scope| {
-        for (name, svg, side) in cases {
-            if selected.as_deref().is_some_and(|selected| selected != name) {
-                continue;
-            }
-            scope.spawn(move || compare(name, svg, side, 0));
+    for (name, (width, height), (x, y), noise) in cases {
+        if selected.as_deref().is_some_and(|selected| selected != name) {
+            continue;
         }
-    });
+        let svg = |by: f64| {
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{by} {by} {width} {height}"><defs><filter id="n" x="{}" y="{}" width="{width}" height="{height}" filterUnits="userSpaceOnUse"><feTurbulence {noise}/></filter></defs><rect x="{by}" y="{by}" width="{width}" height="{height}" filter="url(#n)"/></svg>"##,
+                x + by,
+                y + by
+            )
+        };
+        compare_with(name, &svg(0.0), &svg(1.0), width, 0);
+    }
 }
 
 /// The layers of the groups inside a mask are cut to the mask's pixmap
@@ -66,14 +64,15 @@ fn optimized_turbulence_preserves_upstream_images() {
 /// brush fill's mask does. A cut layer has another whole-pixel origin, so f32
 /// rounds its coordinates otherwise, and tiny-skia chops a curve at the layer's
 /// edge: the curve and the turned pattern have a bound, the rest stay upstream's
-/// to the bit.
+/// to the bit. The displacement map here and in the next test is a blurred patch
+/// at a fixed place, since our noise is read elsewhere than upstream's.
 #[test]
 fn layers_cut_inside_a_mask_preserve_upstream_images() {
     const DEFS: &str = r##"
 <pattern id="p" patternUnits="userSpaceOnUse" width="16" height="16"><rect width="8" height="16" fill="#fff"/><g opacity="0.5"><rect x="8" width="8" height="8" fill="#fff"/></g></pattern>
 <pattern id="turned" href="#p" patternTransform="rotate(31.7) scale(1.13)"/>
 <clipPath id="c"><rect x="50" y="56.25" width="50" height="40.5"/></clipPath>
-<filter id="f" filterUnits="userSpaceOnUse" x="-200" y="-200" width="600" height="600"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="f" filterUnits="userSpaceOnUse" x="-200" y="-200" width="600" height="600"><feFlood flood-color="#f40" x="70" y="60" width="40" height="30"/><feGaussianBlur stdDeviation="6" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="3"/></filter>
 <mask id="inner" maskUnits="userSpaceOnUse" x="-200" y="-200" width="600" height="600"><g opacity="0.75"><rect x="-200" y="-200" width="600" height="600" fill="#fff"/><rect x="60" y="60" width="30" height="24.5"/></g></mask>"##;
     const FIELD: &str = r#"<rect x="-200" y="-200" width="600" height="600" fill="url(#p)"/><rect x="60.25" y="61.5" width="33.5" height="30.25" fill="white"/>"#;
     let cases = [
@@ -164,7 +163,7 @@ fn blurs_cut_inside_a_clip_preserve_upstream_images() {
 <filter id="flat" x="-2%" y="-2%" width="104%" height="104%"><feGaussianBlur stdDeviation="2 0"/></filter>
 <filter id="two" x="-2%" y="-2%" width="104%" height="104%"><feGaussianBlur stdDeviation="2"/><feOffset dx="3" dy="2"/></filter>
 <filter id="alpha" x="-2%" y="-2%" width="104%" height="104%"><feGaussianBlur in="SourceAlpha" stdDeviation="2"/></filter>
-<filter id="noise" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="noise" x="-2%" y="-2%" width="104%" height="104%"><feFlood flood-color="#f40" x="70" y="60" width="40" height="30"/><feGaussianBlur stdDeviation="6" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G"/></filter>
 <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#999"/></mask>
 <clipPath id="half"><rect width="93.5" height="200"/></clipPath>
 <clipPath id="c"><path d="M62 47h54v18h-54zM80 65h54v36h-54z"/></clipPath>
@@ -289,8 +288,13 @@ fn displacement_moves_as_the_specification_reads_it() {
 
 /// No channel of any pixel may differ from upstream's by more than `levels`.
 fn compare(name: &str, svg: &str, side: u32, levels: u8) {
+    compare_with(name, svg, svg, side, levels);
+}
+
+/// The same for `svg` drawn here and `upstream` drawn by the published resvg.
+fn compare_with(name: &str, svg: &str, upstream: &str, side: u32, levels: u8) {
     let started = Instant::now();
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).expect("upstream parse");
+    let tree = usvg::Tree::from_str(upstream, &usvg::Options::default()).expect("upstream parse");
     let intrinsic = tree.size();
     let scale = (f64::from(side) / f64::from(intrinsic.width()))
         .min(f64::from(side) / f64::from(intrinsic.height()));

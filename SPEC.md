@@ -158,7 +158,7 @@ The core vocabulary consists of thirteen Saijiki categories plus relations. The 
 | relations | あいだ | mirrored |
 | colors | いろ | white, black, blue, red, green, gray, yellow, orange, purple |
 
-Saijiki v5 has 83 words (DDL 42, DDL engine 89, Render 115). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
+Saijiki v5 has 83 words (DDL 42, DDL engine 89, Render 116). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
 
 Only a crescent arc accepts a width alone (for example, “crescent arc width 0.36”). Its height equals the width divided by the reference aspect ratio.
 
@@ -2865,6 +2865,8 @@ and cuts the layer of a plain blur in a clipped group to the clip and the blur's
 (`0.50.0+inku.3`), which speeds up the PNG of a work with many digital (`computer`) fills. Since
 `0.50.0+inku.4` it reads `feTurbulence` at the same place and with the same seed as the screens, so the
 grain of a PNG is the grain on the screen. The SVG and the Render Engine version do not change.
+The renderer writes `feTurbulence` seeds below 2^24 (render engine 116): browsers, Skia and resvg read a
+seed as an `f32`, so larger seeds near each other become one, and past 2^31 all of them do.
 
 The settings for reading an SVG (default font Liberation Serif at size 16, dpi 0, no languages, an empty style sheet) live in one place, `inku_svg_raster::svg_options`, and the Server's and CLI's PNG and the apps' rasters all use it (2026-11-07, the author's choice). They matter only for text an SVG leaves unstyled; the Server's PNG does not change.
 

@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `115` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `116` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `13` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `89` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `42` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,16 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 116 — Every mark and every work has its own grain
+
+The grain of fills and ink spreads comes from noise (`feTurbulence`) with a seed of its own for each mark and work. The seeds were spread over all 32 bits, but browsers, Skia and resvg read a seed as an `f32`. That holds whole numbers exactly only up to 2^24: beyond it, near seeds become one, and past 2^31 all of them do. Marks and works that should differ could therefore share one grain.
+
+Engine 116 takes the remainder of the seed by 2^24, so a seed below 2^24 stays as it was. It covers fills of pencil, silverpoint, pen, crayon and chalk, the burr of a drypoint fill, and ink spreads.
+
+What stays: shapes, places, colors, how coarse and dark the grain is, the random draws, and the filter ids.
+
+200 saved works were drawn again with engines 115 and 116. 72 change, and only in the digits of their large seeds; the display SVG of the other 128 is byte-identical. The music does not change. The PNG's grain, now the screen's (resvg `0.50.0+inku.4`), leaves the SVG as it is and is not part of this version.
 
 ## engine 115 — Where a wash lies, the fill of an arc pair, and faint and dense fills
 

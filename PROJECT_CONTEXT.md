@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- Render 116 — The grain of fills and ink spreads differs from mark to mark and from work to work. Noise seeds are written below 2^24, where every renderer reads them exactly.
 - Render 115 — A watercolor fill lies on its stated shape. A shape closed by two arcs is filled with every tool. Faint or dense handling applies to a flat fill once, and a faint oil face lets the paper show through.
 - Render 114 — A dotted, dashed or dash-dot line of a hand tool is its own stroke cut along its length, with no thin geometric line added.
 - DDL 42 / DDL engine 89 / Render 113 — Read `黄色い` as a color word, 点線, 破線 and 実線 as lines of that kind in a sentence without a shape word, and a leading point or two points as the place of a whole group, alternation or repetition. Name each sentence without a shape once, whatever is wrong in the others.

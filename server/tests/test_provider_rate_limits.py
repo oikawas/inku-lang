@@ -332,7 +332,8 @@ def test_a_cancelled_wait_gives_its_turn_back(tmp_path):
             waits.append(seconds)
             now[0] += seconds
 
-        clock = lambda: now[0]
+        def clock():
+            return now[0]
         await ProviderRateBudget(engine, clock=clock, sleep=count).reserve("p", "gemini", limits, 3000)
         long = asyncio.create_task(ProviderRateBudget(engine, clock=clock, sleep=hold).reserve("p", "gemini", limits, 15_000))
         await waiting.wait()

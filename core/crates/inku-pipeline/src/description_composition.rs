@@ -320,7 +320,12 @@ pub(crate) fn build_description_composition_prompt_fixed(
     }
     if let Some(main_law) = fixed.main_law {
         let old = rule_line(&system, "3. ");
-        system = system.replacen(&old, RULE_3_FIXED[at], 1);
+        let mut rule = RULE_3_FIXED[at].to_owned();
+        if main_law == "C4" {
+            rule.push('\n');
+            rule.push_str(FIXED_MOTIF[at]);
+        }
+        system = system.replacen(&old, &rule, 1);
         let old = rule_line(&system, "9. ");
         let reason = if fixed.form.is_some() {
             RULE_9_BOTH_FIXED[at]
@@ -2211,6 +2216,21 @@ In sentences, put the DDL one sentence per item, in drawing order, each with the
 
 /// The review's section for a composed work, after the review's own: the
 /// prototype's, and how a card's thing is shown.
+pub(crate) const FIXED_MOTIF: [&str; 2] = [
+    r#"C4 の条件に合う物が無い時は、条件に一番近い物を動機にする（記述が 10 以上の数を書いた物は動機にしない）。"#,
+    r#"When no thing meets C4's conditions, take the one closest to them as the motif (never one whose count the description writes as 10 or more)."#,
+];
+
+pub(crate) const UNARRANGED: [&str; 2] = [
+    r#"ただし、本文の unarranged は、道具が並べられなかったカードの物の番号である。画には、書いた文のまま出ている。その物には、決まり 28 と 29 のカードの決まり、targets の「1 文で書く」「1〜2 文で書く」「道具がその文から」、上の「1 文のまま直す」を当てない。繰り返しも含めて、並びの全部を、max_sentences の内で文に書く。数・範囲・色・文様は targets の言うとおりにする。C4 の物は、数・置き場・大きさを記述の言うとおりにする。道具は並べ直さない。"#,
+    r#"However, the message's unarranged gives the numbers of card things the tool could not arrange; the drawing shows them just as their sentences were written. For those things, do not apply the card rules in rules 28 and 29, the targets' "in one sentence", "in one or two sentences", "the tool makes" and "the tool draws the degrees", or "Correct a card's thing as one sentence" above. Write the whole arrangement yourself, its repeats too, within max_sentences. Keep the counts, extents, colors, and patterns the targets give; for a C4 thing, follow the description's counts, places, and sizes. The tool will not arrange it again."#,
+];
+
+pub(crate) const REVIEW_MOTIF: [&str; 2] = [
+    r#"ただし、C4 の物で、道具の作った並びが記述の言う置き場・大きさと合わない時は、その物を、同じ番号のまま、並びの全部を 2 文以上で書く。その時、道具は並べ直さない。上から塗って隠さない。"#,
+    r#"However, when the arrangement the tool made for the C4 thing does not match the places or sizes the description gives, write that thing's whole arrangement yourself, under its own number, in two or more sentences; the tool then leaves it alone. Do not paint over it."#,
+];
+
 pub(crate) const REVIEW_MORE: [&str; 2] = [
     r#"
 
@@ -2411,8 +2431,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"Repeat one shape (the motif), changing its size, its turn, its mirror image and a staggered overlap in turn."#,
         ],
         [
-            r#"動機にする物（記述が 10 以上の数を書いた物には選ばない）、回数（3〜9。記述が数を書いた物はその数）、変奏の列（拡大・縮小・回転・鏡映・ずらした重ねから 1〜4。順に繰り返し当てる）、道筋（横の列・斜め・黄金の渦）。"#,
-            r#"the motif's thing (never one whose count the description writes as 10 or more), the repeats (3 to 9; a thing whose count the description writes keeps it), the variations (1 to 4 of grow, shrink, rotate, mirror, echo, applied in turn and again), and the path (a horizontal row, a diagonal, the golden spiral)."#,
+            r#"動機にする物（一つの形で描ける物だけ。道具が置き場と大きさを決め直すので、記述が 10 以上の数を書いた物、入れ子の物、置き場か大きさを一つずつ言う物、ほかの物の角・辺・中に合わせて置く物には選ばない）、回数（3〜9。記述が数を書いた物はその数）、変奏の列（拡大・縮小・回転・鏡映・ずらした重ねから 1〜4。順に繰り返し当てる）、道筋（横の列・斜め・黄金の渦）。"#,
+            r#"the motif's thing (only one drawn as a single shape; the tool sets the places and sizes anew, so never one whose count the description writes as 10 or more, a nested one, one whose places or sizes the description gives one by one, or one that must meet the corners, edges, or insides of other things), the repeats (3 to 9; a thing whose count the description writes keeps it), the variations (1 to 4 of grow, shrink, rotate, mirror, echo, applied in turn and again), and the path (a horizontal row, a diagonal, the golden spiral)."#,
         ],
     ),
     (
@@ -2536,7 +2556,7 @@ mod tests {
         let system = |language| composition_system(language, false);
         assert!(
             system(ResolvedInstructionLanguage::Ja)
-                .contains("動機にする物（記述が 10 以上の数を書いた物には選ばない）")
+                .contains("動機にする物（一つの形で描ける物だけ。")
         );
         assert!(
             system(ResolvedInstructionLanguage::En)

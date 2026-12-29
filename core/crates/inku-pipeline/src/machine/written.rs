@@ -516,6 +516,11 @@ impl PipelineSnapshot {
             &self.config.definitions,
             card_locks.as_deref(),
             &compile,
+            if stage == LlmStage::ReviewDescriptionDdl {
+                &composition.cards
+            } else {
+                &[]
+            },
         );
         if cards.iter().any(|card| card.built) {
             let before = problems_of(joined(&current));

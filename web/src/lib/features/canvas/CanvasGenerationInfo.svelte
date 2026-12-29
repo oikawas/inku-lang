@@ -17,7 +17,7 @@
 	// Laws by name, their codes after them (2026-11-13: the codes stay only here, in the details).
 	import { colorLawNameWithCode, lawNameWithCode } from '$lib/features/composition-record/composition-names';
 	import {
-		compositionColorsChangeLabel, compositionColorsChanges, compositionColorsStateNote,
+		cardMotif, cardReason, compositionColorsChangeLabel, compositionColorsChanges, compositionColorsStateNote,
 		compositionFormLabel, compositionKindLabel, compositionMeasureLabel, compositionMeasureSummary, compositionRoleLabel,
 		compositionStateNote, drawRouteLabel, droppedReadingLines, figureWhoLabel, readingStateNote, reviewStateNote, stopNote, type DescriptionDdlRecord, type WrittenDdlStop
 	} from '$lib/draw-route';
@@ -492,7 +492,8 @@
 							<p class="detail-note">{isJapanese ? 'カード' : 'Cards'}</p>
 							<ul class="detail-read-list">
 								{#each detailComposition.cards as card, index (index)}
-									<li>{card.law ? lawNameWithCode(card.law, isJapanese) : ''} · {card.built ? (isJapanese ? '作った' : 'built') : `${isJapanese ? '作らなかった' : 'not built'}${card.reason ? inParens(card.reason) : ''}`}{card.motif ? ` · ${card.motif}` : ''}</li>
+									{@const motif = cardMotif(card.motif)}
+									<li>{card.law ? lawNameWithCode(card.law, isJapanese) : ''} · {card.built ? (isJapanese ? '作った' : 'built') : `${isJapanese ? '作らなかった' : 'not built'}${card.reason ? inParens(cardReason(card.reason, isJapanese)) : ''}`}{motif ? ` · ${motif}` : ''}</li>
 								{/each}
 							</ul>
 						{/if}

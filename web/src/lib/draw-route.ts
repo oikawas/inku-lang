@@ -112,6 +112,14 @@ export function compositionOption(route: DrawRoute, mode: CompositionMode): { co
 	return route === 'read_and_draw' ? { composition: mode } : {};
 }
 
+export function cardMotif(motif: string | { thing: number; text: string }[] | undefined): string {
+	return Array.isArray(motif) ? motif.map(line => line.text).join(' ') : motif ?? '';
+}
+
+export function cardReason(reason: string, isJapanese: boolean): string {
+	return reason === 'rewritten_in_review' ? (isJapanese ? '見直しで描き手が書き直した' : 'rewritten in review') : reason;
+}
+
 /** The composition and laws as the core records them (SPEC 12.6.7). */
 export type CompositionRecord = {
 	state?: 'pending' | 'used' | 'fallback';
@@ -132,7 +140,7 @@ export type CompositionRecord = {
 		after?: { law?: string; thing?: number | number[] | null; deviation?: number | null; unit?: string; state?: string; detail?: string }[];
 		[key: string]: unknown;
 	}[];
-	cards?: { law?: string; things?: number[]; motif?: string; built?: boolean; reason?: string | null }[];
+	cards?: { law?: string; things?: number[]; motif?: string | { thing: number; text: string }[]; built?: boolean; reason?: string | null }[];
 	things?: number[];
 	colors?: CompositionColorsRecord | null;
 	[key: string]: unknown;

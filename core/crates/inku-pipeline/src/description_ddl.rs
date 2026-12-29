@@ -649,6 +649,45 @@ pub fn build_composed_description_ddl_review_prompt(
     Ok(hash_prompt(prompt, &schema_text))
 }
 
+pub(crate) fn with_review_cards(
+    mut prompt: LlmPrompt,
+    cards: &[crate::description_laws::CardRecord],
+    fixed_law: Option<&str>,
+    language: ResolvedInstructionLanguage,
+    limits: PromptLimits,
+) -> Result<LlmPrompt, PromptError> {
+    let numbers: Vec<_> = cards
+        .iter()
+        .filter(|c| c.unarranged())
+        .flat_map(|c| &c.things)
+        .collect();
+    let motif = fixed_law != Some("C4") && cards.iter().any(|c| c.built && c.law == "C4");
+    if numbers.is_empty() && !motif {
+        return Ok(prompt);
+    }
+    let at = composition_index(language);
+    if !numbers.is_empty() {
+        let mut message: Value =
+            serde_json::from_str(&prompt.message).map_err(|_| PromptError::Serialization)?;
+        message["unarranged"] = json!(numbers);
+        prompt.message = message.to_string();
+        require_within(
+            "description_message",
+            prompt.message.len(),
+            limits.max_source_bytes,
+        )?;
+        prompt.system.push('\n');
+        prompt.system.push_str(composition::UNARRANGED[at]);
+    }
+    if motif {
+        prompt.system.push('\n');
+        prompt.system.push_str(composition::REVIEW_MOTIF[at]);
+    }
+    let schema =
+        serde_json::to_string(&prompt.response_schema).map_err(|_| PromptError::Serialization)?;
+    Ok(hash_prompt(prompt, &schema))
+}
+
 /// Ask a composed run's writing or review once more: the compiler's findings
 /// (`problems`, which may be none, with their unread words as
 /// [`with_description_ddl_feedback`] names them) and the things the tool
@@ -2128,6 +2167,60 @@ mod tests {
                 - baseline.message.len();
             eprintln!("writing {language:?} one plugin added bytes: {added}");
             assert!(added <= 1000);
+        }
+    }
+
+    #[test]
+    fn review_card_exceptions_are_independent_and_other_prompts_keep_their_bytes() {
+        use crate::description_laws::CardRecord;
+        let card = |law: &str, reason: &str, things| CardRecord {
+            law: law.into(),
+            things,
+            built: reason.is_empty(),
+            reason: reason.into(),
+            motif: vec![],
+        };
+        for (name, base) in stage_prompts(false) {
+            if !name.starts_with("composed/") || !name.ends_with("/review") {
+                continue;
+            }
+            let lang = if base.system.contains("構図と法則を見る") {
+                ResolvedInstructionLanguage::Ja
+            } else {
+                ResolvedInstructionLanguage::En
+            };
+            let at = composition_index(lang);
+            let run = |cards: &[CardRecord], fixed| {
+                with_review_cards(base.clone(), cards, fixed, lang, limits()).unwrap()
+            };
+            for cards in [
+                vec![],
+                vec![card("C1", "unchanged", vec![1, 2])],
+                vec![card("C3", "", vec![2, 3])],
+            ] {
+                let p = run(&cards, None);
+                assert_eq!(
+                    (&p.system, &p.message, &p.prompt_digest),
+                    (&base.system, &base.message, &base.prompt_digest)
+                );
+            }
+            for law in ["C1", "C3"] {
+                let cards = [card(law, "compile", vec![2, 3]), card("C4", "", vec![1])];
+                for fixed in [None, Some("C4")] {
+                    let p = run(&cards, fixed);
+                    assert!(p.system.contains(composition::UNARRANGED[at]));
+                    assert_eq!(
+                        p.system.contains(composition::REVIEW_MOTIF[at]),
+                        fixed.is_none()
+                    );
+                    let mut msg: Value = serde_json::from_str(&p.message).unwrap();
+                    assert_eq!(
+                        msg.as_object_mut().unwrap().remove("unarranged"),
+                        Some(json!([2, 3]))
+                    );
+                    assert_eq!(msg, serde_json::from_str::<Value>(&base.message).unwrap());
+                }
+            }
         }
     }
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+	cardMotif, cardReason,
 	DEFAULT_COMPOSITION_MODE,
 	DEFAULT_DRAW_ROUTE,
 	DRAW_ROUTES,
@@ -25,6 +26,14 @@ import {
 	stopNote,
 	sketchModeForRoute,
 } from './draw-route.ts';
+
+test('card motifs show the sentences and the review reason in both languages', () => {
+	assert.equal(cardMotif([{ thing: 2, text: '赤。' }, { thing: 1, text: '青。' }]), '赤。 青。');
+	assert.equal(cardMotif('Old.'), 'Old.');
+	assert.equal(cardReason('rewritten_in_review', true), '見直しで描き手が書き直した');
+	assert.equal(cardReason('rewritten_in_review', false), 'rewritten in review');
+	assert.equal(cardReason('compile', false), 'compile');
+});
 import { paintStageLabel, runningStageLabel } from './paintStream.ts';
 import { pipelineAttentionText } from './features/pipeline/attention.ts';
 import { ja } from './i18n/ja.ts';

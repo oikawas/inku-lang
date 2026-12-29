@@ -608,7 +608,7 @@ The current runtime's `plugin_storage["canvas-aspect"]`, `canvas_aspect` request
 
 The two description routes offer up to eight words by default, in order: words braced by the author, words in the DDL under review, then names appearing in the description. Both languages' primary and other names are matched. Only the first summary sentence, at most 100 characters, is shown; definition bodies are not sent. The run records the reasons and words omitted by the limit.
 
-A scene word’s line lists the colors its marks use. Marks without a specified color use black or white according to the ground. Words with a color parameter or no marks list no fixed colors. The prompt asks for shape words when the description specifies another color or a position or size relative to another thing. Words explicitly written in braces always take precedence.
+A scene word’s line lists the colors its marks use. Marks without a specified color use black or white according to the ground. Words with a color parameter or no marks list no fixed colors. The prompt asks for shape words when the description specifies a color missing from the line, a place touching another thing, or a size compared with another thing. Words explicitly written in braces always take precedence.
 
 Writing and review show how many sentences a scene word uses toward `max_sentences` if it can use at least 10 sentences with the count omitted. The upper bound sums marks inside components and uses the maximum number of repetitions. For words whose cost varies with count, the line gives the maximum without a count and the cost per item plus any fixed cost with a count. If the cost per item varies, the line gives the maximum with a count instead.
 

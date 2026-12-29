@@ -289,6 +289,7 @@ class RepositionBody(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     indices: list[int] = Field(default_factory=list, max_length=10000, description="Zero-based phrase indices, empty for all.")
     stage1_model: str | None = Field(default=None, description="Model to place the selected phrases.")
+    wild: bool | None = Field(default=None, description="Unleash the stroke performance (removes the amplitude ceiling). Omitted or null means off, also when the saved work was drawn wild.")
 
 
 class PlacementStatesBody(BaseModel):
@@ -1745,6 +1746,8 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
             options["placement_draft"] = body.placement_draft
         if body.stage1_model:
             options["stage1_model"] = body.stage1_model
+        if body.wild is not None:
+            options["wild"] = body.wild
         view = service.start(
             owner, "direct_ddl", body.source if body.source is not None else work["source"], parent=parent, source_work=work,
             options=options, reposition=body.indices,

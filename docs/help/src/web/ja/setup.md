@@ -48,6 +48,12 @@ docker compose up -d
 
 ブラウザで [http://localhost:5173](http://localhost:5173) を開く。ログインの画面は出ず、そのまま制作の画面になる。
 
+画面は、初めは日本語で開く。英語にするときは、次のようにする。
+
+1. 左のレールで、{{ui:web:uiModeLabel}}のボタン（横棒のアイコン）を押す。
+2. {{ui:web:uiModeFull}}を選ぶ。レールに{{ui:"JA"}}と{{ui:"EN"}}のボタンが出る。
+3. {{ui:"EN"}}を押す。
+
 {{capture:home}}
 
 ### 止める・新しい版にする

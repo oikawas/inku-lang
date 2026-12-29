@@ -1120,7 +1120,7 @@ object InkuStringsEn : InkuStrings {
     override val imageProvenanceLabel = "Source note"
     override val settingsImageProvenanceDescription = "Choosing a picture fills the source note with the following. You can edit the note before painting. A note you have typed yourself is kept."
     override val settingsImageProvenanceFileName = "Put the file name in the source note"
-    override val settingsImageProvenanceExif = "Put the Exif in the source note (time taken, camera, lens, exposure)"
+    override val settingsImageProvenanceExif = "Put the Exif in the source note (time taken, camera, exposure)"
     override val settingsImageProvenanceExifNote = "The location (GPS) is never included. The source note is saved with the work and is visible to anyone the work is shared with."
     override val imageProvenanceFileName = "File name"
     override val settingsPluginsTitle = "Plugins"

@@ -2037,9 +2037,12 @@ async function drawLineageDdlEdit(node: LineageNode, editedDdl: string, signal?:
 		lineageParentNodeId: node.id,
 		derivationKind: 'ddl_edit',
 		derivationMetadata: { edited_from_history_id: parentId },
-		// The model and the stroke limit are the input panel's for its tab, which
-		// the run takes when nothing overrides them (2026-11-06, the author).
-		renderOverrides: colorCatalogOverride(lineageCatalogId(node)),
+		// The model is the input panel's for its tab; the stroke limit is the
+		// work's recorded one, off when unrecorded (2026-11-19, the author).
+		renderOverrides: {
+			...colorCatalogOverride(lineageCatalogId(node)),
+			...wildOverride(recordedWild(parent))
+		},
 	}, signal, dialogPlacements.draft), carried ? ['instructions'] : []);
 	await showNewLineageChild(view.result?.history_id, view.result?.lineage_node_id);
 	return true;
@@ -3524,6 +3527,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
                                 {placements}
                                 historyId={canvasHistoryId ?? undefined}
                                 placementModel={work.tabModelRef('stage1')} modelLabel={work.stage1ModelLabel}
+								repositionWild={recordedWild(statusHistoryItem?.draw_options ? statusHistoryItem : work.result)}
 								onReposition={async(id,node)=>{await showNewLineageChild(id,node);outputTab='canvas';}}
 								{apiFetch}
 								workKey={placementWorkKey}

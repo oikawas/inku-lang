@@ -255,8 +255,8 @@ export class PipelineApi {
 		}, signal);
 	}
 
-	reposition(historyId: string, source: string, indices: number[], stage1_model?: string, placement_draft?: string) {
-		return this.request<PipelineView>(`/history/${encodeURIComponent(historyId)}/reposition`, { interactive:true, source, indices, stage1_model, placement_draft });
+	reposition(historyId: string, source: string, indices: number[], stage1_model?: string, placement_draft?: string, wild?: boolean) {
+		return this.request<PipelineView>(`/history/${encodeURIComponent(historyId)}/reposition`, { interactive:true, source, indices, stage1_model, placement_draft, wild });
 	}
 
 	forkHistory(historyId: string, kind: VariationKind, text: string, options: PipelineOptions, signal?: AbortSignal) {

@@ -30,7 +30,7 @@
 		/** The language the DDL is read in; it names the heading. Omitted = `label`. */
 		lang?: ResolvedInstructionLang | null;
 		placements?: Placements;
-        historyId?:string; placementModel?:string; modelLabel?:string; onReposition?:(id:string,node:string)=>Promise<void>;
+        historyId?:string; placementModel?:string; modelLabel?:string; repositionWild?:boolean; onReposition?:(id:string,node:string)=>Promise<void>;
         completionWork?: CompletionRangeWork | null;
 		apiFetch?: ApiFetch;
 		workKey?: unknown;
@@ -44,7 +44,7 @@
 		onLineHover?: ((line: number | null) => void) | null;
 	};
 
-	let { ddl, savedDdl = null, onConfirmDiscard, label, newAction, onEdit = null, editDisabled = false, onPaint = null, paintDisabled = false, runStatus = null, lang = null, placements, historyId,placementModel,modelLabel,onReposition,completionWork = null, apiFetch, workKey = null, onDdlChange = null, onRangePreview = null, pluginEntries = [], previewForWord, previewForPlugin, activeLines = [], onLineHover = null }: Props = $props();
+	let { ddl, savedDdl = null, onConfirmDiscard, label, newAction, onEdit = null, editDisabled = false, onPaint = null, paintDisabled = false, runStatus = null, lang = null, placements, historyId,placementModel,modelLabel,repositionWild,onReposition,completionWork = null, apiFetch, workKey = null, onDdlChange = null, onRangePreview = null, pluginEntries = [], previewForWord, previewForPlugin, activeLines = [], onLineHover = null }: Props = $props();
 	let editor = $state<DdlEditor | null>(null);
 	let rangeStatus = $state<RangeEditorStatus>({ preview: null, invalid: false, composing: false });
 
@@ -102,7 +102,7 @@
 				isJapanese={t().code === 'ja'}
 				disabled={readOnly}
 				compact
-				{completionWork} {placements} {historyId} {placementModel} {modelLabel} {onReposition}
+				{completionWork} {placements} {historyId} {placementModel} {modelLabel} {repositionWild} {onReposition}
 				{apiFetch}
 				{pluginEntries}
 				{previewForWord}

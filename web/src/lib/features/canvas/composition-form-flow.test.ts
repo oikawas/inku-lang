@@ -19,7 +19,7 @@ host.window = globalThis;
 const { RefinementSessionState } = await import('./refinement-session.svelte.ts');
 const { createRefinementCoordinator } = await import('./refinement-coordinator.svelte.ts');
 
-function refinementFixture() {
+function refinementFixture(recordedWild = false) {
 	const calls: Array<{ path: string; body: Record<string, unknown> }> = [];
 	let sequence = 0;
 	const state: { arrangement: 'ok' | 'fail' | 'stop' } = { arrangement: 'ok' };
@@ -42,6 +42,7 @@ function refinementFixture() {
 			data = { svg: `<svg id="${body.index}"/>`, score: { instructions: [] }, render_color_catalog_id: 'default' };
 		}
 		else if (path === '/api/pipeline/history/parent') data = { variation_id: 'vp', revision: '1' };
+		else if (path === '/api/history/parent/chunk-place') data = { ddl: 'moved line', place: { title: 'line', at: 'center' } };
 		else if (path === '/api/composition/theses') data = { theses: ['one', 'two', 'three', 'four'], prompt_digest: 'digest' };
 		else if (path === '/api/pipeline/history/parent/fork') data = view(++sequence);
 		else if (path.endsWith('/commands')) data = view(Number(path.match(/e(\d+)/)?.[1]), true);
@@ -63,7 +64,7 @@ function refinementFixture() {
 		apiFetch, apiError: async () => new Error('request failed'), work, session,
 		history: { syncToItem: async () => {} }, models: { stage1: () => 'm', stage2: () => 'm', label: identity, shortLabel: identity },
 		catalog: { defaultId: () => 'default', effectiveId: () => 'default', available: () => [], name: () => 'default' },
-		render: { canvasAspectId: () => 'square', wild: () => false, layoutWild: () => false, fanoutLimit: () => 4 },
+		render: { canvasAspectId: () => 'square', wild: () => recordedWild, layoutWild: () => recordedWild, fanoutLimit: () => 4 },
 		workOnCanvas: () => work.displayedHistoryItem,
 		seeds: { composition: () => 1 }, lineageParentId: () => 'node', ensureVisibleLineageParentId: async () => 'node',
 		pushHistory: async () => { throw new Error('must save execution'); }, resetTargetScopedState: () => {},
@@ -123,6 +124,17 @@ test('four composition-form forks retain the parent settings and only selected e
 	}
 	assert.equal(calls.filter((call) => call.path.endsWith('/fork')).length, 8);
 });
+
+for (const recorded of [true, false]) {
+	test(`composition changes and moved things use the work's recorded stroke limit (${recorded})`, async () => {
+		const { coordinator, calls } = refinementFixture(recorded);
+		await coordinator.generateCompositionCandidates({ kind: 'form', form: 'bands' }, 1, 'selected:model');
+		assert.equal(await coordinator.generatePlaceCandidate('line', 'center', 'line → center'), null);
+		const forks = calls.filter(({ path }) => path.endsWith('/fork')).map(({ body }) => body.options as Record<string, unknown>);
+		assert.deepEqual(forks.map((options) => [options.derivation_kind, options.wild]),
+			[['composition_form_change', recorded], ['layout_change', recorded]]);
+	});
+}
 
 test('step 2: a main-law change names the law and keeps the parent\'s form', async () => {
 	const { compositionChangeOptions } = await import('./composition-form.ts');

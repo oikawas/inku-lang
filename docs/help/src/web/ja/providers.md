@@ -36,10 +36,13 @@ ChatGPT のプランで描くには、セットアップの「[ChatGPT で描く
 
 ### 描くモデルを選ぶ
 
-接続を済ませたら、制作の画面で描くモデルを選ぶ。
+接続を済ませたら、描くモデルを設定で選ぶ。初めは ChatGPT の{{ui:"gpt-6.2-sol"}}になっている。API キーで描くときは、鍵を入れたサービスのモデルに替える。
 
-1. 入力の欄の{{ui:web:nextWorkConditions}}にある{{ui:web:modelButton}}の行で、{{ui:web:editButton}}を押す。
-2. 開いた{{ui:web:modelSelectButton}}の窓で、使うモデルを押して選ぶ。
-3. {{ui:web:colorCatalogConfirm}}を押す。
+1. 左のレールの{{ui:web:settingsButton}}を押す。
+2. 設定の左の並びの{{ui:web:settingsCategoryMaking}}にある{{ui:web:settingsNavDrawDefaults}}を押す。
+3. {{ui:web:drawDefaultsDescribe}}の{{ui:web:drawDefaultsModel}}の行で、{{ui:web:editButton}}を押す。
+4. 開いた窓で、使うモデルを押して選び、{{ui:web:colorCatalogConfirm}}を押す。選んであるモデルをもう一度押しても、決まって窓が閉じる。
+
+選んだモデルはすぐ保存され、次に{{ui:web:clearInputBtn}}を押したときから使う。
 
 {{capture:model-select}}

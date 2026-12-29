@@ -24,7 +24,7 @@
 1. 絵の左下の{{ui:web:grabMoveThing}}（掴む手のボタン）を押す。{{ui:web:workActionRefine}}のメニューの{{ui:web:grabMoveThing}}からも始められる。
 2. 物を引いて、置きたい所で離す。影などの重なる物を残して動かすときは、絵の下の{{ui:web:grabOnlyThis}}を押す。初めは{{ui:web:grabWithOverlaps}}である。
 3. 続けて別の物も動かせる。1 枚で 32 回までで、同じ物を続けて動かす間は 1 回と数える。
-4. {{ui:web:grabKeep}}を押すと、同じ系列の新しい 1 枚になる。{{ui:web:grabCancel}}を押すと、元の絵に戻る。
+4. {{ui:web:grabKeep}}を押すと、同じ系列の新しい 1 枚になる。{{ui:web:grabCancel}}を押すと、元の絵に戻る。物を動かした後は確かめの窓が出るので、{{ui:web:grabLeaveRun}}を押す。
 
 {{ui:web:grabChooseFromList}}を押すと、絵に触れずに、物と 9 つの置き場を選んで動かせる。キーボードだけでも使える。
 

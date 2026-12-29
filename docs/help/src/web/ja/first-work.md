@@ -2,10 +2,16 @@
 
 このページは、UI モードを{{ui:web:uiModeFull}}にした画面で説明する。左のレールの{{ui:web:uiModeLabel}}のボタン（横棒のアイコン）を押し、{{ui:web:uiModeFull}}を選ぶ。描画の設定は、どれも変えずに既定のまま描く。
 
-{{include:shared/first-subject}}
+初めの 1 枚は、次の文で描いてみる。
+
+```text
+真っ赤な紙の上に、白い折り鶴が一羽。影だけが、黒い三角である。
+```
+
+記述は短い文でよい。描きたいものを、見たままの言葉で書く。同じ文でも、描くたびに違う絵になる。
 
 1. 入力の欄の{{ui:web:inputSectionLabel}}の右にある{{ui:web:clearInputBtn}}を押す。前の作品と記述が空になる。
-2. {{ui:web:inputSectionLabel}}の欄に、上の文を入れる。{{ui:web:clearInputBtn}}の左の{{ui:web:examplesTitle}}から文を選んでもよい。選ぶと、新しい作品の記述に入る。
+2. {{ui:web:inputSectionLabel}}の欄に、上の文を入れる。{{ui:web:clearInputBtn}}の左の{{ui:web:examplesTitle}}から選んでもよい。上の文も、その中にある。選ぶと、新しい作品の記述に入る。
 3. {{ui:web:submitBtn}}を押す。
 
 {{capture:first-work-input}}
@@ -19,7 +25,7 @@
 
 ### 位置と向きを直す
 
-{{ui:web:drawDefaultsRead}}の{{ui:web:drawDefaultsPlacement}}は、設定の{{ui:web:drawDefaultsTitle}}だけで選ぶ。記述と記述のバッチに、それぞれ{{ui:web:placementWords}}（初期値）か{{ui:web:placementNumbers}}を選べる。入力欄から子を描くときも今のタブの設定を使う。
+{{ui:web:drawDefaultsRead}}の{{ui:web:drawDefaultsPlacement}}は、設定の{{ui:web:settingsNavDrawDefaults}}だけで選ぶ。記述と記述のバッチに、それぞれ{{ui:web:placementWords}}（初期値）か{{ui:web:placementNumbers}}を選べる。入力欄から子を描くときも今のタブの設定を使う。
 
 指示書の点線の下線を押すと数字が開く。{{ui:web:placementWordsTag}}と{{ui:web:placementEmpty}}の句だけを描くときに置く。{{ui:web:placementShow}}を点け、十字・枠・線を掴んで動かす。破線は控え、実線は今の位置を示す。回転の度を書いた文で、物が一つで中心が決まるときは、中心から短い線が伸びる。先の取っ手を回すと度が変わる。
 
@@ -33,7 +39,7 @@
 
 絵を画面いっぱいに出し、曲と一緒に見る。音が鳴る。
 
-1. {{ui:web:tabCanvas}}のタブで、作品の右下の{{ui:web:museumRoom}}のボタン（イーゼルのアイコン）を押す。
+1. {{ui:web:tabCanvas}}のタブで、作品の右下の{{ui:web:museumLaunch}}のボタン（イーゼルのアイコン）を押す。
 2. {{ui:web:museumOptions}}を押すと、{{ui:web:museumView}}を選べる。初めは{{ui:web:museumViewAuto}}で、作品に合う方になる。{{ui:web:museumViewSolid}}は、描いた形が立体になって動く。{{ui:web:museumViewSpace}}は、空や海や地面が後ろに広がり、その中に物が立つ。
 3. {{ui:web:museumExit}}を押すと、元の画面に戻る。
 

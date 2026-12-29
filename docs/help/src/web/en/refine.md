@@ -24,7 +24,7 @@ In your own saved work you can drag the things in the picture. The original does
 1. Press {{ui:web:grabMoveThing}} (the button with a hand) at the lower left of the picture. You can also start with {{ui:web:grabMoveThing}} in the {{ui:web:workActionRefine}} menu.
 2. Drag a thing and let go where you want it. To leave what overlaps it, such as a shadow, press {{ui:web:grabOnlyThis}} under the picture. It starts with {{ui:web:grabWithOverlaps}}.
 3. Go on to move other things. One work takes up to 32 moves; moving the same thing again and again counts as one.
-4. Press {{ui:web:grabKeep}} to save one new work in the same series, or {{ui:web:grabCancel}} to return to the saved picture.
+4. Press {{ui:web:grabKeep}} to save one new work in the same series, or {{ui:web:grabCancel}} to return to the saved picture. If you have moved something, a window asks first; press {{ui:web:grabLeaveRun}}.
 
 {{ui:web:grabChooseFromList}} moves a thing to one of nine places without touching the picture. It works with the keyboard alone.
 

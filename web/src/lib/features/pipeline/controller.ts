@@ -190,8 +190,8 @@ export class PipelineController {
 		});
 	}
 
-	async reposition(historyId:string, source:string, index:number, model?:string, draft?:string) {
-		return this.run(()=>this.api.reposition(historyId,source,index<0?[]:[index],model,draft));
+	async reposition(historyId:string, source:string, index:number, model?:string, draft?:string, wild?:boolean) {
+		return this.run(()=>this.api.reposition(historyId,source,index<0?[]:[index],model,draft,wild));
 	}
 
 	async fromImage(imageId: string, provenance: string, canvasFormatId: string, override: PipelineOptions = {}, signal?: AbortSignal): Promise<PipelineView> {

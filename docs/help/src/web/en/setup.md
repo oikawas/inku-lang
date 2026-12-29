@@ -48,6 +48,12 @@ The first start takes a while, because it downloads the images.
 
 Open [http://localhost:5173](http://localhost:5173) in your browser. There is no login screen; the painting screen opens directly.
 
+The screen opens in Japanese at first. To change it to English:
+
+1. In the rail on the left, press the {{ui:"UIモード"}} (UI mode) button, the icon with bars.
+2. Choose {{ui:"フルUI"}} (Full UI). The {{ui:"JA"}} and {{ui:"EN"}} buttons appear in the rail.
+3. Press {{ui:"EN"}}.
+
 {{capture:home}}
 
 ### Stop and update

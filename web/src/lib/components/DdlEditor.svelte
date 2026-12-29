@@ -24,6 +24,8 @@
         historyId?:string;
 		placementModel?:string;
 		modelLabel?:string;
+		/** The stroke limit a child placed again is drawn with: the work's recorded one (2026-11-19, the author). */
+		repositionWild?:boolean;
         onReposition?:(id:string,node:string)=>Promise<void>;
         value?: string;
 		isJapanese: boolean;
@@ -43,7 +45,7 @@
 	};
 
 	let {
-		placements = new Placements(),historyId,placementModel,modelLabel,onReposition,
+		placements = new Placements(),historyId,placementModel,modelLabel,repositionWild,onReposition,
         value = $bindable(''),
 		isJapanese,
 		disabled = false,
@@ -192,7 +194,7 @@
 				sending=true;
 				stopped=false;
 				controller=new PipelineController(new PipelineApi(apiFetch),()=>({}),v=>{run=v;});
-				const view=await controller.reposition(historyId,source,index,placementModel,placements.draft);
+				const view=await controller.reposition(historyId,source,index,placementModel,placements.draft,repositionWild);
 				if (stopped || !alive || source!==value || work!==placementWork) return;
 				const child=view.result;
 				if (child?.history_id && child.lineage_node_id) await onReposition(child.history_id,child.lineage_node_id);

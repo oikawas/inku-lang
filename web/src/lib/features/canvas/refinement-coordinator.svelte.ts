@@ -56,7 +56,7 @@ export type RefinementCoordinatorDeps = {
 	render: {
 		canvasAspectId: () => CanvasAspectId;
 		wild: () => boolean;
-		/** The layout options' stroke limit: the input panel's for its tab (2026-11-06, the author). */
+		/** The layout options' stroke limit: the work's recorded one, off when unrecorded (2026-11-19, the author). */
 		layoutWild: () => boolean;
 		fanoutLimit: () => number;
 	};
@@ -712,6 +712,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 						stage1_model: stage1, stage2_model: model,
 						catalog_id: refinementCatalogId(), catalog_mode: 'fixed', canvas_aspect: refinementCanvasAspectId(),
 						...(parent.render_seed != null ? { render_seed: parent.render_seed } : {}),
+						wild: deps.render.wild(),
 						save_history: false, save_artifacts: false, count_generation: true,
 						lineage_parent_node_id: parentNode, derivation_kind: 'composition_form_change',
 						derivation_metadata: metadata,
@@ -802,6 +803,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 					const view = await pipeline.fromDdl(ddl, {
 						catalog_id: refinementCatalogId(), catalog_mode: 'fixed', canvas_aspect: refinementCanvasAspectId(),
 						...(work.result?.render_seed != null ? { render_seed: work.result.render_seed } : {}),
+						wild: deps.render.layoutWild(),
 						save_history: false, save_artifacts: false, count_generation: false,
 						lineage_parent_node_id: parentNode, derivation_kind: 'layout_change', derivation_metadata: metadata,
 					}, controller.signal);

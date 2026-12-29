@@ -121,10 +121,10 @@ pub fn with_composition_plugins(
     }
     let instruction = match prompt.instruction_language {
         ResolvedInstructionLanguage::Ja => {
-            "\n\n記述の物が plugins の語なら物の word にその書き名を書く。物の語には置く・並べる・大きさ・相手の法則だけを当て、カード（C1〜C6）と手（B21）を当てない。情景の語には法則を当てない。"
+            "\n\n記述の物に plugins の語を使うなら物の word にその書き名を書く。物の語には置く・並べる・大きさ・相手の法則だけを当て、カード（C1〜C6）と手（B21）を当てない。情景の語には法則を当てない。"
         }
         ResolvedInstructionLanguage::En => {
-            "\n\nWhen a thing in the description is a word in plugins, put its written name in the thing's word. Give object words only placement, row, size, or partner laws, not cards (C1–C6) or handling (B21). Give scene words no laws."
+            "\n\nWhen you use a word in plugins for a thing, put its written name in the thing's word. Give object words only placement, row, size, or partner laws, not cards (C1–C6) or handling (B21). Give scene words no laws."
         }
     };
     let rule = crate::plugin_offer::rule(prompt.instruction_language);

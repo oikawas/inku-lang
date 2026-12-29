@@ -276,6 +276,8 @@ Canvasのcanonical ownerはshared coreの`inku.canvas-format-registry.v1`であ�
 
 記述から描く二つの道では、記述に括弧で書かれた語、見直すDDL中の語、記述中に名が現れる語の順に選び、既定8語まで提示する。名は日英の主の名と別名を照らす。要約は最初の一文を100字まで示し、定義本体は送らない。上限で落とした語と選択理由は実行の記録に残す。
 
+情景の語の行には、定義の絵で使う色を示す。色を省いた絵には地色に応じて黒か白を使う。色を引数で受ける語や絵を持たない語には固定色を示さない。記述が行にない色やほかの物に対する位置・大きさを指定したときは形の語で描くよう頼む。記述に括弧で書かれた語は必ず使う。
+
 語彙pluginはコア語彙の組み合わせに名前を付けるdata-only macroである。Visible invocationは`｛若葉｝`のような括弧の名とし、旧`Namespace.Heading`は移行の関数だけが読む。definition version / canonical digest、document / compiler identity、source / generated provenanceはsidecar lockへ保存する。作者へDDL metadataとして書かせない。呼び出しの位置・寸法とその引数は §18.1 の測る数で読む。定義 JSON の十進リテラルと次元のない引数は従来のままとする。
 
 全domainはversioned `inku.macro-definition.v1`または`inku.macro-definition.v2`を使う。Tree / human / water等のdomain固有grammar、plugin別parser、plugin codeは作らない。Compilerはvisible invocationをlock解決し、closed typed parameterをbindingした後、attested composition seedとcaller-owned finite boundsでLLMなしにsemantic nodeへlate expansionし、通常のtyped loweringへ合流させる。Rendererはpluginを理解せず、後続の通常Scoreだけを受け取る。Description pathでは選んだ語の名、短い説明と受ける語を渡し、MacroDefinition本文やexpanded DDLは渡さない。Direct DDLのunknown / ambiguous qualified termをhidden LLM fallbackで補わない。その文だけを省略して描き切り、理由を作者に示す（§4.12）。
@@ -1471,7 +1473,7 @@ action `shift` は、`lines` の文を `to`（`{"dx","dy"}`、または `place` 
 
 作品の定義と lock を使って物の語の数の位置・範囲・大きさを四角と同じく測る。数の位置が無い情景の語は測りの対象外とする。
 
-書く回と見直しの回にも §4.5 の語を提示し、見直しでは現在のDDLの語も選ぶ。読みと構図の頼みには追加しない。
+構図・書く回・見直しの回に §4.5 の語を提示し、見直しでは現在のDDLの語も選ぶ。読みの頼みには追加しない。
 
 記述の実行は、今の流れ（型を埋める工程から配色まで）の代わりに「読んで描く」で描ける（`AuthoringInput::Description`と`generate_from_description`の欄`route: read_and_draw`。既定は`stages`で、今の流れのbytesは変わらない。試作evocation-20261025のB2を製品にした）。読み手が記述を、言葉の少なさの向こうに浮かび上がるものまで、語り手（記述を見て語る者）の目から読む。描き手がその目に映る景を、compilerが読む文法で可視DDLとして直接書き、描いた画を見て一度直す。作品計画・構図・法則・配色のstageは通らない（構図と法則を使う実行は、hostが選ぶとき、確定の前に配色の回を通る。下の「構図と法則の後の配色」の項）。hostの設定が`description_ddl`（`DescriptionDdlConfig`。欄`review`。描くモデルが画像を読むときにhostがtrueにする。欄`colors`は下の項）を持つときだけ行える（無ければ`invalid_policy`）。読みの予算は写生の予算（無ければカタログの予算）、書く回と見比べの回は`image_retry`（無ければ型を埋める工程の予算`stage1_retry`）を使う。
 

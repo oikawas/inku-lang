@@ -39,8 +39,8 @@ pub struct OfferRecord {
     pub offer: PluginOffer,
 }
 
-pub const PLUGIN_RULE_JA: &str = "\n\n# プラグインの語\nplugins の語だけを使う。記述の物そのものなら使い、合成語の前の語が景を言う時も含む（川舟の川）。色名・たとえ・時など別の意味なら使わない。物の語は形の語（円・四角など）の代わりに書き、その語の行に挙がった語だけを添える。情景の語は数以外を添えず、数は記述にある時だけ（例：｛若葉｝。）。描く物を他の形で重ねない。";
-pub const PLUGIN_RULE_EN: &str = "\n\n# Plugin words\nUse only the words in plugins. Use a word when the description means its thing itself, including a compound's first word when it names the scene (river in river-boat); do not use it for another meaning (a color, simile, or time). An object word replaces a shape word (circle, square, ...) and takes only the words its line lists. A scene word takes only a count, and only when stated (e.g. {young leaves}.). Do not draw its subject again with other shapes.";
+pub const PLUGIN_RULE_JA: &str = "\n\n# プラグインの語\nplugins の語だけを使う。記述の物そのものなら使い、合成語の前の語が景を言う時も含む（川舟の川）。色名・たとえ・時など別の意味なら使わない。物の語は形の語（円・四角など）の代わりに書き、その語の行に挙がった語だけを添える。情景の語は色・置き場・大きさが決まった絵で、添えるのは記述にある数だけ（例：｛若葉｝。）。記述が行に無い色や、ほかの物に対する場所・大きさを言う物には使わず、形の語で描く。記述が括弧で書いた語は必ず使う。描く物を他の形で重ねない。";
+pub const PLUGIN_RULE_EN: &str = "\n\n# Plugin words\nUse only the words in plugins. Use a word when the description means its thing itself, including a compound's first word when it names the scene (river in river-boat); do not use it for another meaning (a color, simile, or time). An object word replaces a shape word (circle, square, ...) and takes only the words its line lists. A scene word is a picture with fixed colors, place, and size; it takes only a count, and only when stated (e.g. {young leaves}.). If the description gives the thing a color not in the word's line, or a place or size relative to another thing, draw it with shape words instead. Always use a word the description writes in braces. Do not draw its subject again with other shapes.";
 
 pub fn rule(language: ResolvedInstructionLanguage) -> &'static str {
     match language {
@@ -58,6 +58,43 @@ pub fn primary_name(definition: &MacroDefinition, language: ResolvedInstructionL
         ResolvedInstructionLanguage::En => {
             format!("{{{}}}", en.first().unwrap_or(&definition.heading))
         }
+    }
+}
+
+fn scene_color_note(definition: &MacroDefinition, language: ResolvedInstructionLanguage) -> String {
+    let (mut ids, automatic) = definition.scene_colors();
+    // Name the chromatic colors before the neutrals, in both languages.
+    ids.sort_by_key(|id| matches!(id.as_str(), "gray" | "black" | "white"));
+    let ja = language == ResolvedInstructionLanguage::Ja;
+    let mut names = Vec::new();
+    for id in ids {
+        let word = inku_ddl::saijiki_asset()
+            .categories
+            .iter()
+            .filter(|c| c.key == "iro")
+            .flat_map(|c| &c.words)
+            .find(|w| w.id.as_ref() == Some(&id));
+        if let Some(word) = word {
+            names.push(if ja {
+                word.surface_ja.as_str()
+            } else {
+                word.surface_en.as_deref().unwrap_or(&word.surface_ja)
+            });
+        }
+    }
+    let mut list = names.join(if ja { "・" } else { ", " });
+    if automatic {
+        if !list.is_empty() {
+            list.push_str(if ja { "と、" } else { " and " });
+        }
+        list.push_str(if ja { "黒か白" } else { "black or white" });
+    }
+    if list.is_empty() {
+        list
+    } else if ja {
+        format!("色は{list}、")
+    } else {
+        format!("colors: {list}; ")
     }
 }
 
@@ -106,6 +143,11 @@ pub fn offer_line(entry: &MacroPromptEntry<'_>, language: ResolvedInstructionLan
         _ => "個",
     };
     let colorable = object && (definition.primary_literal_color().is_some() || definition.parameters.iter().any(|(_, schema)| matches!(schema, ParameterSchema::SemanticRef { category, .. } if category == "color")));
+    let colors = if object {
+        String::new()
+    } else {
+        scene_color_note(definition, language)
+    };
     let category = match (language, object, count) {
         (ResolvedInstructionLanguage::Ja, true, _) => format!(
             "物の語（{}数は「{counter}」・位置・動き・大きさ・傾き。数の寸法は一辺、または幅と高さ）",
@@ -116,19 +158,22 @@ pub fn offer_line(entry: &MacroPromptEntry<'_>, language: ResolvedInstructionLan
             if colorable { "color, " } else { "" }
         ),
         (ResolvedInstructionLanguage::Ja, false, Some(count)) => format!(
-            "情景の語（数は「{}」で {}〜{}）",
+            "情景の語（{colors}数は「{}」で {}〜{}）",
             count.counter.japanese(),
             count.minimum,
             count.maximum
         ),
         (ResolvedInstructionLanguage::En, false, Some(count)) => {
-            format!("scene word (count {}–{})", count.minimum, count.maximum)
+            format!(
+                "scene word ({colors}count {}–{})",
+                count.minimum, count.maximum
+            )
         }
         (ResolvedInstructionLanguage::Ja, false, None) => {
-            "情景の語（数を書くと区画に並べる）".to_owned()
+            format!("情景の語（{colors}数を書くと区画に並べる）")
         }
         (ResolvedInstructionLanguage::En, false, None) => {
-            "scene word (a count lays copies in cells)".to_owned()
+            format!("scene word ({colors}a count lays copies in cells)")
         }
     };
     let appearance: Vec<_> = definition
@@ -353,14 +398,95 @@ mod tests {
     use serde_json::Value;
 
     #[test]
+    fn scene_offers_describe_the_colors_of_bundled_and_example_words() {
+        use ResolvedInstructionLanguage::{En, Ja};
+        let mut seen = 0;
+        for text in [
+            include_str!("../../inku-ddl/assets/nature-leaves-v2/package.json"),
+            include_str!("../../../../docs/plugins/water-nihonga/package.json"),
+            include_str!("../../../../docs/plugins/sky-nihonga/package.json"),
+            include_str!("../../../../docs/plugins/akikusa-nihonga/package.json"),
+        ] {
+            let package: Value = serde_json::from_str(text).unwrap();
+            for word in package["words"].as_array().unwrap() {
+                let definition =
+                    MacroDefinition::from_json(&word["definition"].to_string()).unwrap();
+                let identity = definition.identity();
+                let line = |language, key: &str| {
+                    offer_line(
+                        &MacroPromptEntry {
+                            definition: &definition,
+                            identity: &identity,
+                            localized_summary: word[key].as_str().unwrap(),
+                        },
+                        language,
+                    )
+                };
+                let ja = line(Ja, "note_ja");
+                let en = line(En, "note_en");
+                eprintln!("OFFER {ja}\nOFFER {en}");
+                if primary_name(&definition, Ja) == "｛葦｝" {
+                    assert!(ja.contains("物の語（数"));
+                    assert!(en.contains("object word (count"));
+                    seen += 1;
+                    continue;
+                }
+                let (j, e) = match primary_name(&definition, Ja).as_str() {
+                    "｛落葉｝" => ("赤・灰", "red, gray"),
+                    "｛枯葉｝" => ("黄・灰", "yellow, gray"),
+                    "｛海｝" => ("青と、黒か白", "blue and black or white"),
+                    "｛すすき｝" => ("黒か白", "black or white"),
+                    _ => ("", ""),
+                };
+                assert!(ja.contains(&format!("色は{j}")), "{ja}");
+                assert!(en.contains(&format!("colors: {e}")), "{en}");
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, 19);
+    }
+
+    #[test]
+    fn no_fixed_colors_for_empty_color_parameter_or_object_words() {
+        let asset: Value = serde_json::from_str(include_str!(
+            "../../inku-ddl/assets/nature-leaves-v2/package.json"
+        ))
+        .unwrap();
+        let mut d =
+            MacroDefinition::from_json(&asset["words"][0]["definition"].to_string()).unwrap();
+        let line = |definition: &MacroDefinition| {
+            offer_line(
+                &MacroPromptEntry {
+                    definition,
+                    identity: &definition.identity(),
+                    localized_summary: "Leaf.",
+                },
+                ResolvedInstructionLanguage::En,
+            )
+        };
+        d.plugin_v2.as_mut().unwrap().kind = "object".into();
+        assert!(line(&d).contains("object word (color, count"));
+        assert!(!line(&d).contains("colors:"));
+        d.plugin_v2.as_mut().unwrap().kind = "scene".into();
+        d.parameters =
+            serde_json::from_str(r#"{"paint":{"type":"semantic_ref","category":"color"}}"#)
+                .unwrap();
+        assert!(line(&d).ends_with("[color]"));
+        assert!(!line(&d).contains("colors:"));
+        d.parameters = serde_json::from_str("{}").unwrap();
+        d.body.clear();
+        assert!(!line(&d).contains("colors:"));
+    }
+
+    #[test]
     fn plugin_rules_include_compound_scene_words_in_both_languages() {
         assert_eq!(
             PLUGIN_RULE_JA,
-            "\n\n# プラグインの語\nplugins の語だけを使う。記述の物そのものなら使い、合成語の前の語が景を言う時も含む（川舟の川）。色名・たとえ・時など別の意味なら使わない。物の語は形の語（円・四角など）の代わりに書き、その語の行に挙がった語だけを添える。情景の語は数以外を添えず、数は記述にある時だけ（例：｛若葉｝。）。描く物を他の形で重ねない。"
+            "\n\n# プラグインの語\nplugins の語だけを使う。記述の物そのものなら使い、合成語の前の語が景を言う時も含む（川舟の川）。色名・たとえ・時など別の意味なら使わない。物の語は形の語（円・四角など）の代わりに書き、その語の行に挙がった語だけを添える。情景の語は色・置き場・大きさが決まった絵で、添えるのは記述にある数だけ（例：｛若葉｝。）。記述が行に無い色や、ほかの物に対する場所・大きさを言う物には使わず、形の語で描く。記述が括弧で書いた語は必ず使う。描く物を他の形で重ねない。"
         );
         assert_eq!(
             PLUGIN_RULE_EN,
-            "\n\n# Plugin words\nUse only the words in plugins. Use a word when the description means its thing itself, including a compound's first word when it names the scene (river in river-boat); do not use it for another meaning (a color, simile, or time). An object word replaces a shape word (circle, square, ...) and takes only the words its line lists. A scene word takes only a count, and only when stated (e.g. {young leaves}.). Do not draw its subject again with other shapes."
+            "\n\n# Plugin words\nUse only the words in plugins. Use a word when the description means its thing itself, including a compound's first word when it names the scene (river in river-boat); do not use it for another meaning (a color, simile, or time). An object word replaces a shape word (circle, square, ...) and takes only the words its line lists. A scene word is a picture with fixed colors, place, and size; it takes only a count, and only when stated (e.g. {young leaves}.). If the description gives the thing a color not in the word's line, or a place or size relative to another thing, draw it with shape words instead. Always use a word the description writes in braces. Do not draw its subject again with other shapes."
         );
     }
 

@@ -509,6 +509,101 @@ pub struct MacroDefinition {
 }
 
 impl MacroDefinition {
+    /// Colors of reachable marks, in first-use order. A missing color
+    /// selects black or white against the ground. No emit means no colors.
+    pub fn scene_colors(&self) -> (Vec<String>, bool) {
+        type Bindings = BTreeMap<String, Vec<String>>;
+        fn colors(expr: &Expression, args: &Bindings, locals: &Bindings) -> Vec<String> {
+            match expr {
+                Expression::SemanticRef { category, id } if category == "color" => vec![id.clone()],
+                Expression::Parameter { name } => args.get(name).cloned().unwrap_or_default(),
+                Expression::Local { name } => locals.get(name).cloned().unwrap_or_default(),
+                Expression::Cycle { items, .. } | Expression::List { items } => items
+                    .iter()
+                    .flat_map(|item| colors(item, args, locals))
+                    .collect(),
+                _ => Vec::new(),
+            }
+        }
+        fn visit(
+            def: &MacroDefinition,
+            body: &[Statement],
+            args: &Bindings,
+            locals: &Bindings,
+            active: &mut Vec<String>,
+            result: &mut (Vec<String>, bool),
+        ) {
+            for statement in body {
+                match statement {
+                    Statement::Emit { fields, .. } => {
+                        if let Some(expr) = fields.get("color") {
+                            for id in colors(expr, args, locals) {
+                                if !result.0.contains(&id) {
+                                    result.0.push(id);
+                                }
+                            }
+                        } else {
+                            result.1 = true;
+                        }
+                    }
+                    Statement::Use {
+                        component,
+                        arguments,
+                    } => {
+                        if !active.contains(component)
+                            && let Some(part) = def.components.get(component)
+                        {
+                            let bound = arguments
+                                .iter()
+                                .map(|(name, expr)| (name.clone(), colors(expr, args, locals)))
+                                .collect();
+                            active.push(component.clone());
+                            visit(def, &part.body, &bound, &Bindings::new(), active, result);
+                            active.pop();
+                        }
+                    }
+                    Statement::Vary {
+                        binding,
+                        choices,
+                        body,
+                        ..
+                    } => {
+                        let mut nested = locals.clone();
+                        nested.insert(
+                            binding.clone(),
+                            choices
+                                .iter()
+                                .flatten()
+                                .flat_map(|expr| colors(expr, args, locals))
+                                .collect(),
+                        );
+                        visit(def, body, args, &nested, active, result);
+                    }
+                    Statement::Group { body }
+                    | Statement::Transform { body, .. }
+                    | Statement::Repeat { body, .. } => {
+                        visit(def, body, args, locals, active, result)
+                    }
+                    Statement::Anchor { .. } | Statement::Relation { .. } => {}
+                }
+            }
+        }
+        let mut result = (Vec::new(), false);
+        if !self.parameters.iter().any(
+            |(_, p)| matches!(p, ParameterSchema::SemanticRef {category,..} if category=="color"),
+        ) {
+            visit(
+                self,
+                &self.body,
+                &Bindings::new(),
+                &Bindings::new(),
+                &mut Vec::new(),
+                &mut result,
+            );
+        }
+        result
+    }
+
     /// The most frequent literal color in reachable body emits; ties go to the
     /// first emit. A repeat counts its written body once, not its iterations.
     pub fn primary_literal_color(&self) -> Option<String> {

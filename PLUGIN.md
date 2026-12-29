@@ -18,6 +18,8 @@ Plugins are **data-only vocabulary macros** with no executable code. Every defin
 
 ### Choosing Between an Object and a Scene
 
+A scene word’s line lists the colors its marks use. Marks without a specified color use black or white according to the ground. Words with a color parameter or no marks list no fixed colors.
+
 | Aspect | Object (`kind: "object"`) | Scene (`kind: "scene"`) |
 |---|---|---|
 | Typical use | Stars, stones, birds, flowers, boats—motifs placed at arbitrary positions, counts, and sizes | Streams, sea, rain, young leaves, starry skies—full-canvas or self-arranged scenes |

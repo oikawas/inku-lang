@@ -7,6 +7,7 @@ import { loadedSettingsDefaults } from '../../settings-defaults.ts';
 import { batchLines, codePointCount, normalizeBatchLineBreaks, trimBatchWhitespace } from './batch-lines.ts';
 import { BatchLeaseError, readBatchPlan, startBatchLease, type BatchLeaseRecord } from './lease.ts';
 import { t } from '../../i18n/index.svelte.ts';
+import { readBatchTextFile, type BatchTextFile } from './text-file.ts';
 import { dismissBatchRun, isBatchRunDismissed } from './dismissed-runs.ts';
 import { dropFailedLine, planRetryRound } from './retry.ts';
 import {
@@ -82,6 +83,7 @@ export type BatchResumeCandidate<TWork extends BatchWork = BatchWork> = {
 
 type InterruptedBatchSnapshot<TWork extends BatchWork> = {
 	prompt: string;
+	file?: BatchTextFile;
 	lines: NumberedLine[];
 	pending: NumberedLine[];
 	completed: NumberedLine[];
@@ -125,6 +127,8 @@ export type BatchRunOptions<TResult extends BatchLineResult> = {
 
 export type ResumeInterruptedOptions = {
 	blocked: () => boolean;
+	confirmReplaceFile?: () => Promise<boolean>;
+	confirmReplaceBox?: () => Promise<boolean>;
 	applyConditions: (conditions: BatchRunConditions) => void | Promise<void>;
 	run: (lines: NumberedLine[]) => Promise<void>;
 };
@@ -145,6 +149,10 @@ const comparable = (text: string): string => trimBatchWhitespace(text).replace(/
 export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork extends BatchWork = BatchWork> {
 	input = $state('');
 	promptHistory = $state<string[]>([]);
+	textFile = $state.raw<BatchTextFile | null>(null);
+	textFileStarted = $state(false);
+	private fileSelection = 0;
+	private activeLines = new Map<number, string>();
 	resume = $state<BatchResumeCandidate<TWork> | null>(null);
 	running = $state(false);
 	startedAt = $state(0);
@@ -213,11 +221,33 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		return limit !== undefined && codePointCount(normalizeBatchLineBreaks(this.input)) > limit;
 	}
 
+	async selectTextFile(file: File): Promise<void> {
+		const limits = loadedSettingsDefaults()?.limits.web_batch;
+		if (!limits) throw new Error(t().batchFileLimitsUnavailable);
+		const selection = ++this.fileSelection;
+		try {
+			const selected = await readBatchTextFile(file, limits, this.deps.paintable);
+			if (selection !== this.fileSelection || this.running || this.resuming || !this.deps.signedIn()) return;
+			this.textFile = selected;
+			this.textFileStarted = false;
+		} catch (error) {
+			if (selection === this.fileSelection) throw error;
+		}
+	}
+
+	removeTextFile(): void {
+		this.fileSelection++;
+		this.textFile = null;
+		this.textFileStarted = false;
+	}
+
 	/** The box's text when it exists nowhere else: neither among the past batches
 	 *  nor as the text of a run that can go on. */
 	get unsavedInput(): string | null {
 		const text = comparable(this.input);
-		const elsewhere = [...this.promptHistory, this.lastSnapshot?.prompt, this.resume?.prompt];
+		const elsewhere = [...this.promptHistory,
+			this.lastSnapshot?.file ? undefined : this.lastSnapshot?.prompt,
+			this.resumeFilename ? undefined : this.resume?.prompt];
 		return text && !elsewhere.some((other) => other !== undefined && comparable(other) === text) ? text : null;
 	}
 
@@ -232,11 +262,12 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	}
 
 	get nonEmpty(): number {
-		return numberedBatchLines(this.input, this.deps.paintable).length;
+		return this.textFile?.lines.length ?? numberedBatchLines(this.input, this.deps.paintable).length;
 	}
 
 	get runningLineText(): string {
-		return this.activeLine === null ? '' : (this.lines[this.activeLine - 1] ?? '');
+		if (this.activeLine === null) return '';
+		return (this.running ? this.activeLines.get(this.activeLine) : this.lines[this.activeLine - 1]) ?? '';
 	}
 
 	get canResume(): boolean {
@@ -288,11 +319,17 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		this.clearPromptHistory();
 		this.interrupted = false;
 		this.input = '';
+		this.removeTextFile();
+		this.activeLines.clear();
 		this.sketchText = null;
 		this.latestResult = null;
 		this.latestDdl = null;
 		this.latestThinking = null;
 		this.latestPrompt = '';
+	}
+
+	get resumeFilename(): string | null {
+		return this.resume?.record?.filename ?? (this.resume?.source === 'session' ? this.interruptedSnapshot?.file?.filename ?? null : null);
 	}
 
 	clearInput(): void {
@@ -301,7 +338,8 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		this.resume = null;
 		this.interrupted = false;
 		this.interruptedSnapshot = null;
-		this.input = '';
+		if (this.textFile) this.removeTextFile();
+		else this.input = '';
 		this.failures = [];
 		this.lastSnapshot = null;
 		this.activeLine = null;
@@ -378,7 +416,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 						const record = data.batches.find((item) => item.kind === 'web');
 						if (record) {
 							const lines = record.prompt === undefined ? [] : numberedBatchLines(record.prompt, this.deps.paintable);
-							this.resume = !isBatchRunDismissed(record.run_id) && (record.state === 'interrupted' || record.state === 'lease_expired' || record.state === 'finished_with_failures')
+							this.resume = !isBatchRunDismissed(record.run_id) && (record.state === 'interrupted' || record.state === 'lease_expired' || record.state === 'finished_with_failures' || (record.source === 'file' && record.state === 'stopped'))
 								? { prompt: record.prompt ?? '', lines, record, runId: record.run_id, work: null,
 									conditions: record.conditions, pending: null, source: 'history',
 									...(record.state === 'finished_with_failures' ? { reason: 'failed' as const, failureCount: record.total - record.completed } : {}) }
@@ -458,6 +496,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 				snapshot = {
 					prompt,
 					lines,
+					file: this.fileFromPlan(record, prompt, lines),
 					pending: remaining,
 					completed: lines.filter((line) => !remaining.some((item) => item.line === line.line)),
 					runId: candidate.runId ?? (this.deps.createRunId ?? defaultRunId)(),
@@ -470,9 +509,9 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 				this.resume = null;
 				return;
 			}
+			if (!(await this.restoreRunSource(snapshot, options))) return;
 			await options.applyConditions(snapshot.conditions);
 			// Refill the whole prompt: the pending plan keeps the original numbers.
-			this.input = snapshot.prompt;
 			this.resume = null;
 			const run = options.run(snapshot.pending);
 			await run;
@@ -509,6 +548,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 			const pending = context ? lines.filter((line) => context.pendingLines.includes(line.line)) : selected;
 			snapshot = {
 				prompt, lines, pending,
+				file: this.fileFromPlan(record ?? undefined, prompt, lines),
 				completed: lines.filter((line) => !pending.some((item) => item.line === line.line)),
 				runId: context?.runId ?? this.resume?.runId ?? (this.deps.createRunId ?? defaultRunId)(),
 				conditions: context?.conditions ?? this.resume?.conditions ?? this.emptyConditions(),
@@ -519,9 +559,9 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		}
 		this.resuming = true;
 		try {
+			if (!(await this.restoreRunSource(snapshot, options))) return;
 			this.lastSnapshot = snapshot;
 			this.failures = failures;
-			this.input = snapshot.prompt;
 			if (restoreConditions) {
 				await options.applyConditions(snapshot.conditions);
 			}
@@ -529,6 +569,33 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		} finally {
 			this.resuming = false;
 		}
+	}
+
+	private fileFromPlan(record: BatchLeaseRecord | undefined, prompt: string, lines: NumberedLine[]): BatchTextFile | undefined {
+		return record?.source === 'file' ? {
+			filename: record.filename ?? '', encoding: null, prompt,
+			characters: record.characters ?? codePointCount(prompt), lines,
+		} : undefined;
+	}
+
+	private async restoreRunSource(snapshot: InterruptedBatchSnapshot<TWork>, options: ResumeInterruptedOptions): Promise<boolean> {
+		const account = this.accountEpoch;
+		if (this.textFile && (!snapshot.file || this.textFile.prompt !== snapshot.file.prompt ||
+			this.textFile.filename !== snapshot.file.filename)) {
+			if (options.confirmReplaceFile && !(await options.confirmReplaceFile())) return false;
+		}
+		if (!snapshot.file && this.unsavedInput && this.input !== snapshot.prompt &&
+			options.confirmReplaceBox && !(await options.confirmReplaceBox())) return false;
+		if (account !== this.accountEpoch || options.blocked()) return false;
+		if (snapshot.file) {
+			if (this.textFile?.prompt !== snapshot.file.prompt || this.textFile?.filename !== snapshot.file.filename) {
+				this.textFile = snapshot.file;
+			}
+		} else {
+			this.removeTextFile();
+			this.input = snapshot.prompt;
+		}
+		return true;
 	}
 
 	async run(options: BatchRunOptions<TResult>): Promise<void> {
@@ -554,11 +621,15 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		this.resetForRun();
 		if (retrying) this.failures = previousFailures;
 
-		const lines = numberedBatchLines(this.input, this.deps.paintable);
+		const file = resumingSnapshot ? resumingSnapshot.file : this.textFile ?? undefined;
+		const prompt = file?.prompt ?? normalizeBatchLineBreaks(this.input);
+		const lines = resumingSnapshot?.lines ?? file?.lines ?? numberedBatchLines(prompt, this.deps.paintable);
+		this.activeLines = new Map(lines.map(({ line, input }) => [line, input]));
 		const paintLines = options.retryFailedLines ?? options.resumeLines ?? lines;
 		const lineTotal = paintLines.length;
 		const snapshot = resumingSnapshot ?? {
-			prompt: this.input,
+			prompt,
+			file,
 			lines,
 			pending: [...paintLines],
 			completed: [],
@@ -692,7 +763,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 				this.failures.length > 0
 					? { success: retrying ? snapshot.completed.length : this.success,
 						total: retrying ? snapshot.lines.length : lineTotal, failures: this.failures,
-						retry: { ...(!lease ? { prompt: snapshot.prompt } : {}), runId: snapshot.runId, conditions: snapshot.conditions,
+						retry: { runId: snapshot.runId, conditions: snapshot.conditions,
 							failedLines: this.failures.map((failure) => failure.line),
 							pendingLines: snapshot.pending.map((line) => line.line) } }
 					: null,
@@ -705,7 +776,9 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 					this.stopRequested = true;
 					this.interrupted = true;
 					abortController.abort();
-				});
+				}, 'web', snapshot.file ? { source: 'file', filename: snapshot.file.filename } : undefined);
+			if (snapshot.file && !lease) throw new Error(t().batchFileLimitsUnavailable);
+			if (snapshot.file && account === this.accountEpoch) this.textFileStarted = true;
 			for (let index = 0; index < paintLines.length; index += 1) {
 				if (!isCurrent()) { interrupted = true; this.interrupted = true; break; }
 				this.current = index + 1;

@@ -14,6 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.engine import Engine
 
 from ..batch_limits import FILE_LINE_LIMIT, FILE_TEXT_LIMIT, FILE_WORK_LIMIT, TEXT_LIMIT
+from ..description_labels import pipeline_description
+from ..description_whitespace import trim_description_whitespace
 from .schema import AppSettingRow
 
 LEASE_MS = 90_000
@@ -44,8 +46,14 @@ def _check_new_prompt(body: dict) -> None:
     prompt = re.sub(r"\r\n|[\r\u0085\u2028\u2029]", "\n", prompt)
     _check_limit("batch_text_too_long", len(prompt), FILE_TEXT_LIMIT)
     _check_limit("batch_too_many_works", body["total"], FILE_WORK_LIMIT)
-    for number, line in enumerate(prompt.split("\n"), 1):
+    lines = prompt.split("\n")
+    for number, line in enumerate(lines, 1):
         _check_limit("batch_line_too_long", len(line), FILE_LINE_LIMIT, number)
+    works = sum(bool(trim_description_whitespace(pipeline_description(text)))
+                for line in lines if (text := trim_description_whitespace(line)))
+    _check_limit("batch_too_many_works", works, FILE_WORK_LIMIT)
+    if works != body["total"]:
+        raise HTTPException(422, "batch_work_count_mismatch")
 
 
 def _summary(record: dict) -> dict:

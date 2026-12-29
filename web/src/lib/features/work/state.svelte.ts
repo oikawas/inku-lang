@@ -21,8 +21,10 @@ import { renderSettingsPayload } from '$lib/features/render-payload';
 import { runCurrentWork, type InstructionLang, type PaintOptions, type PaintResult, type Seed } from '$lib/features/run/current-work';
 import { autoTitleSettings } from '$lib/features/work-title/auto-title-settings.svelte';
 import { batchSettings } from '$lib/features/batch/settings.svelte';
+import { loadedSettingsDefaults } from '$lib/settings-defaults';
 import { wildOverride } from '$lib/features/wild/render';
 import type { NumberedLine } from '$lib/features/batch/resume';
+import { needsFileBatchConfirmation, type BatchTextFile } from '$lib/features/batch/text-file';
 import { getCanvasAspectOption, type CanvasAspectId } from '$lib/plugins/system/canvas-aspect';
 import { canvasRatioLabel, canvasRatioOfAspect, sameCanvasRatio, type CanvasRatio } from '$lib/canvas-ratio';
 import { readDeclaredCanvasRatio } from '$lib/canvas-ratio-api';
@@ -103,6 +105,8 @@ export type KeptWriting = {
 	picture: { file: File; drawn: boolean } | null;
 	folder: File[] | null;
 	batch: string | null;
+	batchFile?: BatchState<BatchPaintResult, Iteration>['textFile'];
+	batchFileStarted?: boolean;
 	/** The choices for the next drawing, per tab, as the author changed them and as the page had set them. */
 	choices: { chosen: DrawDefaults; settled: DrawDefaults } | null;
 	/** The paper chosen for a drawing from the opened work. */
@@ -297,7 +301,11 @@ export function createWorkState(deps: WorkStateDeps) {
 			description: { text: input, settled: settledInput, drawing: loading && activeRunMode === 'single' && !imageRunActive && (sentBoxes === null || input === sentBoxes.input) },
 			instructions: { text: ddl === imageBeforeReviewDdl() ? null : ddl, settled: ddlGeneratedBaseline, drawing: reloading, unsaved: unsavedDdl !== null && ddl === unsavedDdl },
 			sourceNote: { text: imageProvenance, settled: settledProvenance, drawing: imageRunActive && (sentBoxes === null || imageProvenance === sentBoxes.provenance) },
-			batch: { text: (sent ? deps.batch.inputToKeep : deps.batch.unsavedInput) ?? null, settled: null, drawing: deps.batch.running },
+			batch: {
+				text: (sent ? batch.inputToKeep : batch.unsavedInput)
+					?? (batch.textFile && !batch.textFileStarted ? batch.textFile.filename : null),
+				settled: null, drawing: batch.running && !batch.textFile,
+			},
 			picture: { text: imageFile && !imageDrawn ? imageFile.name : null, settled: null, drawing: imageRunActive },
 			folder: { text: imageFolder.pending.length > 0 ? imageFolder.folderName || '/' : null, settled: null, drawing: imageFolder.running },
 			title: deps.titleWriting?.(),
@@ -1263,8 +1271,26 @@ export function createWorkState(deps: WorkStateDeps) {
 	// ── Submit ──────────────────────────────────────────────
 	function requestSubmit() {
 		if (inputMode === 'batch') {
-			if (batch.boxTooLong) return;
-			startRun('batch', () => { void submit(); });
+			if (!canSubmit || (!batch.textFile && batch.boxTooLong)) return;
+			const file = batch.textFile;
+			const start = () => {
+				if (file !== batch.textFile || inputMode !== 'batch') return;
+				startRun('batch', () => {
+					if (file === batch.textFile && inputMode === 'batch' && (file || !batch.boxTooLong)) {
+						void submit({ expectedBatchFile: file });
+					}
+				});
+			};
+			const limit = loadedSettingsDefaults()?.limits.web_batch?.confirm_works;
+			if (file && needsFileBatchConfirmation(file, limit)) {
+				const reference = drawChoices.batch_text.models.stage1
+					?? qualifiedModelRef(deps.models.stage1Provider(), deps.models.stage1Model());
+				deps.requestConfirmation({
+					heading: t().batchFileConfirmHeading,
+					message: t().batchFileConfirm(file.lines.length, modelDisplayName(reference, deps.models.available(), deps.models.stage1Provider())),
+					runLabel: t().batchFileDraw, cancelLabel: t().batchFileCancel, run: start,
+				});
+			} else start();
 			return;
 		}
 		if (inputMode === 'single' && instructionsWouldGo() && !loading && !reloading) {
@@ -1280,9 +1306,10 @@ export function createWorkState(deps: WorkStateDeps) {
 	 * painted in place of the whole box, each keeping the number the prompt gave
 	 * it. Everything else about the run is unchanged.
 	 */
-	async function submit(options: { resumeLines?: NumberedLine[]; retryFailedLines?: NumberedLine[]; fork?: boolean; } = {}) {
+	async function submit(options: { resumeLines?: NumberedLine[]; retryFailedLines?: NumberedLine[]; fork?: boolean; expectedBatchFile?: BatchTextFile | null; } = {}) {
 		if (options.retryFailedLines && inputMode !== 'batch') return;
-		if (!canSubmit || loading || refinementSession.gridBusy || (batch.resuming && !options.resumeLines && !options.retryFailedLines)) return;
+		const continuing = inputMode === 'batch' && (options.resumeLines || options.retryFailedLines);
+		if ((!continuing && !canSubmit) || loading || refinementSession.gridBusy || (batch.resuming && !continuing)) return;
 		// Drawing a held work from its description happens only as the explicit fork.
 		if (inputMode === 'single' && descriptionLocked && !options.fork) return;
 		// Ask before resetTargetScopedState and before any intermediate save.
@@ -1297,6 +1324,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		}
 
 		// The lineage lookup may yield to a different drawing action.
+		if (options.expectedBatchFile !== undefined && (inputMode !== 'batch' || batch.textFile !== options.expectedBatchFile ||
+			(!options.expectedBatchFile && batch.boxTooLong))) return;
 		if (options.retryFailedLines && inputMode !== 'batch') return;
 		if (loading || reloading || refinementSession.gridBusy || (batch.resuming && !options.resumeLines && !options.retryFailedLines)) return;
 		if (inputMode === 'batch') {
@@ -1698,6 +1727,11 @@ export function createWorkState(deps: WorkStateDeps) {
 	 *  this browser, so that one asks first (author, 2026-11-05). Otherwise it
 	 *  asks only when the author's unsaved writing would go. */
 	function clearInput() {
+		if (inputMode === 'batch' && imageFolder.source !== 'image' && batch.textFile) {
+			if (!batch.textFileStarted) afterLeavingWriting(['batch'], clearInputNow);
+			else clearInputNow();
+			return;
+		}
 		if (inputMode === 'batch' && imageFolder.source !== 'image' && (batch.resume || batch.interrupted)) {
 			deps.requestConfirmation({ heading: t().clearInputBtn, message: t().batchClearResumeConfirm, runLabel: t().clearInputBtn,
 				destructive: true, run: clearInputNow });
@@ -1749,6 +1783,8 @@ export function createWorkState(deps: WorkStateDeps) {
 			picture: imageFile && (has('sourceNote') || has('picture')) ? { file: imageFile, drawn: imageDrawn } : null,
 			folder: has('folder') ? [...imageFolder.pictures] : null,
 			batch: has('batch') ? deps.batch.input : null,
+			batchFile: batch.textFile,
+			batchFileStarted: batch.textFileStarted,
 			choices: JSON.stringify(drawChoices) === JSON.stringify(settledChoices) ? null
 				: { chosen: copyDrawDefaults(drawChoices), settled: settledChoices },
 			paper: pendingCanvasAspectDerivation && { ...pendingCanvasAspectDerivation },
@@ -1789,6 +1825,10 @@ export function createWorkState(deps: WorkStateDeps) {
 			void refreshImageBatchResume();
 		}
 		if (kept.batch !== null) deps.batch.input = kept.batch;
+		if (kept.batchFile) {
+			batch.textFile = kept.batchFile;
+			batch.textFileStarted = kept.batchFileStarted ?? false;
+		}
 		if (kept.choices) {
 			// The opened work's own choices may still be on their way.
 			adoptSequence += 1;
@@ -1825,6 +1865,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		if (inputMode === 'single') input = settledInput = '';
 		if (inputMode === 'batch') {
 			if (imageFolder.source === 'image') imageFolder.clearInput();
+			else if (batch.textFile) batch.removeTextFile();
 			else batch.clearInput();
 		}
 		if (inputMode === 'image') clearImage();

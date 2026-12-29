@@ -1,9 +1,5 @@
 # inku — Drawing Description Language Specification
 
-Web description batches show the work and character counts and explain why a new batch over the limit cannot start.
-
-Web batches read the original descriptions from the server when resuming. The browser’s failure report keeps line numbers and short excerpts.
-
 **Current version authority:** `web/APP_VERSION` (§2.1)
 **Canonical source:** [SPEC.ja.md](SPEC.ja.md)
 
@@ -4869,6 +4865,8 @@ shows a mascot of its own.**
 
 ### Batch Drawing
 
+In Web **Batch** → **Descriptions**, the input shows work and character counts. The box allows 20,000 characters, including newlines and spaces. For longer batches, choose **Load text file** and select one `.txt` file in UTF-8 (with or without BOM) or Shift_JIS. Each line is one work. Blank lines and lines with only numbers or comments are skipped. The file limit is 10,000 works, 2,000,000 characters in total, and 20,000 characters per line. Above 100 works, confirm the count and model before drawing. You can resume a stopped file batch without selecting the original file again. **Remove file** returns to the draft in the box.
+
 During a Web description batch or image-folder batch, tiles above the current work's status show the progress count, elapsed batch time, and average time per completed work. The average appears only after the first success and excludes failures and interrupted works. Times use `minutes:seconds` or `hours:minutes:seconds`, restarting when a batch is resumed. The individual work's elapsed time starts with that work and keeps the same start when a disconnected request is sent again.
 
 Starting or resuming a batch clears the previous single-work execution from
@@ -4891,8 +4889,9 @@ works** in the failure report. It retries only failed lines, keeping their full
 descriptions, original line numbers, run ID, and starting conditions. Saved
 successes, aborted lines, and unattempted lines are excluded. Recovered lines
 leave the error list; remaining errors can be retried again, including after
-stopping a retry. New failure reports retain the full source and conditions for
-this action. An older report's shortened display text is never painted as a
+stopping a retry. New failure reports retain the run ID, line numbers, short
+excerpts, and conditions. The client reads the full source from the server's
+individual batch endpoint. An older report's shortened display text is never painted as a
 description; if the original text cannot be verified, the UI explains why retry
 is unavailable.
 

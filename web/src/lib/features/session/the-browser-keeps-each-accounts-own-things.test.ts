@@ -104,7 +104,8 @@ test('a batch cut by its session leaves the report of its own account, and touch
 	assert.equal(reports.report?.failures[0].input, 'ボブの行');
 	assert.equal(batch.interrupted, false);
 	reports.setOwner('alice');
-	assert.equal(reports.report?.retry?.prompt, '一行目\n二行目');
+	assert.equal(reports.report?.retry?.prompt, undefined);
+	assert.equal(reports.report?.failures[0].input, '一行目');
 	assert.deepEqual(reports.report?.retry?.pendingLines, [1, 2]);
 	reports.setOwner(null);
 });

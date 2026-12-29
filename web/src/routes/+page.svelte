@@ -87,6 +87,7 @@
 	import ExamplePicker from '$lib/features/examples/ExamplePicker.svelte';
 	import { newPngTemplate, patchExportTemplate, readExportTemplates, writeExportTemplates, type ExportTemplate } from '$lib/exportTemplates';
 	import { loadSettingsDefaults, loadedSettingsDefaults } from '$lib/settings-defaults';
+	import { BatchTextFileError } from '$lib/features/batch/text-file';
 	// Persisted settings: one feature, one file.  Adding a setting must not send
 	// every branch back into this file -- see lib/features/*/settings.svelte.ts.
 	import { colorCatalogSettings } from '$lib/features/color-catalog/settings.svelte';
@@ -731,7 +732,41 @@
 
 	/** Resuming and drawing the failed lines again put the run's own text back in the box. */
 	function continueBatch(run: () => Promise<void>): void {
-		work.startRun('batch-again', () => { void run(); });
+		work.startRun('batch', () => { void run(); });
+	}
+
+	const confirmReplaceBatchSource = () => askToLeave(['batch'], 'replace');
+
+	async function chooseBatchTextFile(file: File): Promise<void> {
+		const owner = session.currentUser?.id;
+		if (!owner || batch.running || batch.resuming) return;
+		if (batch.textFile && !batch.textFileStarted && !(await confirmReplaceBatchSource())) return;
+		if (session.currentUser?.id !== owner || batch.running || batch.resuming) return;
+		work.error = null;
+		try {
+			await batch.selectTextFile(file);
+		} catch (error) {
+			const copy = t();
+			if (!(error instanceof BatchTextFileError)) {
+				work.error = error instanceof Error ? error.message : copy.batchFileReadFailed;
+				return;
+			}
+			const { code, actual, limit, line } = error;
+			work.error = {
+				type: copy.batchFileType, encoding: copy.batchFileEncoding, empty: copy.batchFileEmpty,
+				bytes: copy.batchFileBytes(actual, limit), characters: copy.batchFileCharacters(actual, limit),
+				works: copy.batchFileWorks(actual, limit), line: copy.batchFileLine(actual, limit, line ?? 0),
+			}[code];
+		}
+	}
+
+	async function removeBatchTextFile(): Promise<void> {
+		const file = batch.textFile;
+		if (file && !batch.textFileStarted && !(await confirmReplaceBatchSource())) return;
+		if (batch.textFile === file && !batch.running && !batch.resuming) {
+			batch.removeTextFile();
+			work.error = null;
+		}
 	}
 
 	async function resumeInterruptedBatch() {
@@ -739,6 +774,8 @@
 			await batch.resumeInterrupted({
 				blocked: () => work.loading || work.reloading || refinementSession.gridBusy,
 				applyConditions: applyBatchRunConditions,
+				confirmReplaceFile: confirmReplaceBatchSource,
+				confirmReplaceBox: confirmReplaceBatchSource,
 				run: (lines) => work.submit({ resumeLines: lines }),
 			});
 		} catch (e) {
@@ -751,6 +788,8 @@
 			await batch.retryFailed({
 				blocked: () => work.loading || work.reloading || refinementSession.gridBusy || demoRunning,
 				applyConditions: applyBatchRunConditions,
+				confirmReplaceFile: confirmReplaceBatchSource,
+				confirmReplaceBox: confirmReplaceBatchSource,
 				run: (lines) => work.submit({ retryFailedLines: lines }),
 			});
 		} catch (e) {
@@ -1461,7 +1500,7 @@
 		const edit = ddlDialogOpen ? ddlDialogComponent?.editToKeep() ?? null : null;
 		const description = descriptionWindow.toKeep?.() ?? null;
 		const moved = grab.toKeep(), exampleTexts = examples.toKeep();
-		const written = writing.fields.length > 0 || !!edit || !!description || !!moved || !!exampleTexts;
+		const written = writing.fields.length > 0 || !!writing.batchFile || !!edit || !!description || !!moved || !!exampleTexts;
 		// The choices for the next drawing come back too, but are not called writing.
 		keptWriting.keep(userId, !written && !writing.choices ? null : {
 			writing, description, title: titleEdit.toKeep(), moved, examples: exampleTexts,
@@ -3338,6 +3377,10 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						onOpenImageModelSelection={() => openModelSelection(true, true, true)}
 						bind:input={work.input}
 						bind:batchInput={batch.input}
+						batchTextFile={batch.textFile}
+						batchResumeFilename={batch.resumeFilename}
+						onBatchFilePick={chooseBatchTextFile}
+						onBatchFileRemove={removeBatchTextFile}
 						lineNumbersText={batch.lineNumbersText}
 						batchNonEmpty={batch.nonEmpty}
 						{batchRunning}

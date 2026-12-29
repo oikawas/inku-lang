@@ -73,10 +73,22 @@ def test_activity_observes_running_batch_and_enforces_scope(tmp_path, monkeypatc
             assert status[0]["total"] == 2 and status[0]["state"] == "running"
             assert "prompt" not in status[0] and "lease" not in status[0]
             assert client.get("/api/pipeline/batches", headers={"X-Owner": "bob"}).json()["batches"] == []
+            assert client.get("/api/pipeline/batches/tracked", headers={"X-Owner": "bob"}).status_code == 404
+            assert client.get("/api/pipeline/batches/tracked", headers={"X-Owner": "alice"}).json()["prompt"] == "first\nsecond"
+            over = client.post("/api/pipeline/batches", headers={"X-Owner": "alice"}, json={
+                "run_id": "too-long", "kind": "web", "total": 1, "prompt": "🐈" * 20_001,
+            })
+            assert over.status_code == 422
+            assert over.json()["detail"] == {"code": "batch_text_too_long", "limit": 20_000, "actual": 20_001, "line": None}
+            assert "🐈" not in over.text
             heartbeat = client.post("/api/pipeline/batches/tracked/heartbeat", headers={"X-Owner": "alice"},
                                     json={"lease": lease, "completed": 1, "state": "running"})
             assert heartbeat.status_code == 200
             assert client.get("/api/pipeline/batches", headers={"X-Owner": "alice"}).json()["batches"][0]["completed"] == 1
+            exact = client.post("/api/pipeline/batches", headers={"X-Owner": "alice"}, json={
+                "run_id": "at-limit", "kind": "web", "total": 1, "prompt": "😀e\u0301\n\n" + " " * 19_995,
+            })
+            assert exact.status_code == 200
     finally:
         release.set()
         service.close()

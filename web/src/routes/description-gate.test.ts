@@ -69,7 +69,7 @@ test('the page gates on the cut text, not on the raw text', () => {
 test('the batch run paints the same lines the counter counted', () => {
 	// A counter and a runner that disagree would show "2 lines" and send 3, one
 	// of which the server now refuses with a 400.
-	assert.match(batchOwner, /const lines = numberedBatchLines\(this\.input, this\.deps\.paintable\)/);
+	assert.match(batchOwner, /file\?\.lines \?\? numberedBatchLines\(prompt, this\.deps\.paintable\)/);
 	assert.match(page, /paintable: \(text\) => !!trimBatchWhitespace\(pipelineDescription\(text\)\)/);
 });
 

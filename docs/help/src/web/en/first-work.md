@@ -1,9 +1,5 @@
 ## Paint your first work
 
-Web description batches show the work and character counts and explain why a new batch over the limit cannot start.
-
-Web batches read the original descriptions from the server when resuming. The browser’s failure report keeps line numbers and short excerpts.
-
 This page shows the screen with the UI mode set to {{ui:web:uiModeFull}}. Press the {{ui:web:uiModeLabel}} button (the icon with bars) in the rail on the left and choose {{ui:web:uiModeFull}}. Leave every drawing setting at its default.
 
 For your first work, try this sentence.
@@ -48,3 +44,6 @@ See the picture across the whole screen with music. It plays sound.
 3. Press {{ui:web:museumExit}} to return.
 
 {{ui:web:museumView}} can be changed while the music plays, and this browser remembers it for each work. The saved work does not change.
+### Batch descriptions
+
+In Web **Batch** → **Descriptions**, the input shows work and character counts. The box allows 20,000 characters, including newlines and spaces. For longer batches, choose **Load text file** and select one `.txt` file in UTF-8 (with or without BOM) or Shift_JIS. Each line is one work. Blank lines and lines with only numbers or comments are skipped. The file limit is 10,000 works, 2,000,000 characters in total, and 20,000 characters per line. Above 100 works, confirm the count and model before drawing. You can resume a stopped file batch without selecting the original file again. **Remove file** returns to the draft in the box.

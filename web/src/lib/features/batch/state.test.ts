@@ -972,3 +972,106 @@ test('the batch text counts as unsaved only when it is neither a past batch nor 
 	state.input = ' 月\r\n舟 \n';
 	assert.equal(state.unsavedInput, null, 'spaces and line breaks aside');
 });
+
+test('a near-limit file stops, resumes and retries without replacing the box draft', async (t) => {
+	const { readBatchTextFile } = await import('./text-file.ts');
+	const total = 9_999, id = 'large-file-test';
+	const prompt = Array(total).fill('鳥'.repeat(199)).join('\n');
+	const clock = performance.now();
+	const file = await readBatchTextFile(new File([prompt], 'flock.txt'), {
+		box_text: 20_000, file_text: 2_000_000, file_line: 20_000,
+		file_works: 10_000, file_bytes: 8_000_000, confirm_works: 100,
+	}, Boolean);
+	t.diagnostic(`read and validate: ${Math.round(performance.now() - clock)} ms`);
+	let report: BatchFailureReport | null = null;
+	let heartbeat = { state: 'stopped', completed: 0 };
+	let detailReads = 0, historyReads = 0;
+	const record = { run_id: id, kind: 'web', source: 'file', filename: file.filename,
+		characters: file.characters, total, conditions: {} };
+	const make = () => {
+		const state = new BatchState({
+			apiFetch: async (path, init) => {
+				if (path === '/api/pipeline/batches' && init?.method === 'POST') {
+					const body = JSON.parse(String(init.body));
+					assert.equal(body.prompt, prompt);
+					assert.equal(body.filename, file.filename);
+					return jsonResponse({ lease: 'lease' });
+				}
+				if (path === `/api/pipeline/batches/${id}/heartbeat`) {
+					heartbeat = JSON.parse(String(init?.body));
+					return jsonResponse({ ok: true });
+				}
+				if (path === '/api/pipeline/batches') return jsonResponse({ batches: [{ ...record, ...heartbeat }] });
+				if (path === `/api/pipeline/batches/${id}`) {
+					detailReads++;
+					return jsonResponse({ ...record, ...heartbeat, prompt });
+				}
+				if (path.startsWith('/api/history?')) {
+					historyReads++;
+					const offset = Number(new URLSearchParams(path.split('?')[1]).get('offset'));
+					const length = Math.max(0, Math.min(100, total - 1 - offset));
+					return jsonResponse({ items: Array.from({ length }, (_, i) => ({ batch_run_id: id, batch_line_number: offset + i + 1 })) });
+				}
+				throw new Error(`unexpected ${path}`);
+			},
+			signedIn: () => true, paintable: Boolean, createRunId: () => id,
+			getFailureReport: () => report, setFailureReport: (value) => { report = value; },
+		});
+		state.input = 'box draft';
+		return state;
+	};
+	const options = {
+		canvasAspectId: 'square' as const, maxRetries: 0, onLatestResult: () => {},
+		refreshAfterServerSave: async () => {}, refreshAfterRun: async () => {},
+	};
+	const initial = make();
+	initial.textFile = file;
+	await initial.run({ ...options, paintLine: async () => { initial.stop(); return result(1); } });
+	assert.equal(initial.input, 'box draft');
+	initial.forget();
+	assert.equal(initial.textFile, null);
+
+	heartbeat = { state: 'stopped', completed: total - 1 };
+	const resumed = make();
+	await resumed.refreshResume();
+	assert.equal(resumed.resumeInfo.total, total);
+	assert.equal(detailReads, 0);
+	const resumeStart = performance.now();
+	await resumed.resumeInterrupted({
+		blocked: () => false, applyConditions: () => {},
+		run: (resumeLines) => resumed.run({ ...options, resumeLines, paintLine: async (_text, paint) => {
+			assert.equal(paint.batchLineNumber, total);
+			throw new Error('fake failure');
+		} }),
+	});
+	t.diagnostic(`resume with ${historyReads} mocked history pages: ${Math.round(performance.now() - resumeStart)} ms`);
+	assert.equal(resumed.input, 'box draft');
+	assert.equal(resumed.textFile?.encoding, null);
+	assert.equal(detailReads, 1);
+	assert.equal(historyReads, 100);
+	assert.equal((report as BatchFailureReport | null)?.retry?.prompt, undefined);
+	assert.equal((report as BatchFailureReport | null)?.failures[0].line, total);
+
+	const retry = make();
+	await retry.retryFailed({
+		blocked: () => false, applyConditions: () => {},
+		run: (retryFailedLines) => retry.run({ ...options, retryFailedLines,
+			paintLine: async (_text, paint) => result(paint.batchLineNumber ?? 0) }),
+	});
+	assert.equal(retry.input, 'box draft');
+	assert.equal(detailReads, 2);
+	assert.equal(heartbeat.state, 'completed');
+});
+
+test('box validation counts the normalized request and allows input if limits are unavailable', async () => {
+	const { installSettingsDefaults } = await import('../../settings-defaults.ts');
+	const { state } = makeState();
+	state.input = '\r\n😀e\u0301\r\n' + ' '.repeat(19_996);
+	assert.equal(state.boxTooLong, false);
+	const limits = { box_text: 20_000, file_text: 2_000_000, file_line: 20_000,
+		file_works: 10_000, file_bytes: 8_000_000, confirm_works: 100 };
+	installSettingsDefaults({ limits: { web_batch: limits } } as Parameters<typeof installSettingsDefaults>[0]);
+	assert.equal(state.boxTooLong, true);
+	state.input = state.input.slice(0, -1);
+	assert.equal(state.boxTooLong, false);
+});

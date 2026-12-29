@@ -1,9 +1,5 @@
 # Creating Images
 
-Web description batches show the work and character counts and explain why a new batch over the limit cannot start.
-
-Web batches read the original descriptions from the server when resuming. The browser’s failure report keeps line numbers and short excerpts.
-
 The Web instructions in this guide use inku v2.15.628 (Build 1720) as their baseline. A description becomes visible instructions, passes through any needed completion and Rust compilation, and is performed from Score.
 
 Each route has the model pass these stages in order to make the instructions ([ ] marks a stage that a chip or setting decides):
@@ -805,6 +801,8 @@ The performance of the corrected instructions appears in the work tab and is sav
 **From the CLI.** The CLI paints from an image the same way with `inku-cli paint --image PATH` (the source note with `--provenance`, the Vision model with `--vision-model`). See "Drawing from an image (paint only)" in the [inku-cli Reference](cli-reference.md) for the flags.
 
 ## 16. Batch
+
+In Web **Batch** → **Descriptions**, the input shows work and character counts. The box allows 20,000 characters, including newlines and spaces. For longer batches, choose **Load text file** and select one `.txt` file in UTF-8 (with or without BOM) or Shift_JIS. Each line is one work. Blank lines and lines with only numbers or comments are skipped. The file limit is 10,000 works, 2,000,000 characters in total, and 20,000 characters per line. Above 100 works, confirm the count and model before drawing. You can resume a stopped file batch without selecting the original file again. **Remove file** returns to the draft in the box.
 
 1. Open the `Batch` tab.
 2. Enter one description per line.

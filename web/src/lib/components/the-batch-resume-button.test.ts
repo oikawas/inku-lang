@@ -57,7 +57,7 @@ test('T-65  the numbers on the works come from the prompt, not from the plan', (
 	assert.match(OWNER, /batchLineNumber: item\.line/);
 	// And the box is refilled with the whole batch, which is what those numbers
 	// number. The snapshot carries the candidate's prompt, or the session's.
-	assert.match(OWNER, /prompt: candidate\.prompt,/);
+	assert.match(OWNER, /readBatchPlan\(this\.deps\.apiFetch, record\.run_id\)\)\.prompt : candidate\.prompt/);
 	assert.match(OWNER, /this\.input = snapshot\.prompt;/);
 });
 

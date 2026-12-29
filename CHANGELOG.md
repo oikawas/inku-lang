@@ -11,6 +11,7 @@ This file records changes chronologically. If a historical note conflicts with t
 - Web description batches show the work and character counts and explain why a new batch over the limit cannot start.
 
 - Web batches read the original descriptions from the server when resuming. The browser’s failure report keeps line numbers and short excerpts.
+- Web description batches can load one work per line from a text file and resume without choosing the file again.
 
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
 - On Android, iPhone, iPad and Mac, the setting that puts Exif in the source note no longer lists the lens. What goes into the note does not change.

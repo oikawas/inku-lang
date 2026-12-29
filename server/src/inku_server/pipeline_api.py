@@ -1706,7 +1706,10 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         from .persistence.batch_runs import BatchRuns
         return {"batches": BatchRuns(current_service().store.engine).list(actor["id"], active_batch_ids(actor["id"]))}
 
-    @router.get("/batches/{run_id}", summary="Read one of the caller's client batch plans")
+    @router.get("/batches/{run_id}", summary="Read one of the caller's client batch plans", responses={
+        404: {"description": "The caller has no such batch."},
+        410: {"description": "The original prompt was removed."},
+    })
     def batch_detail(run_id: str = Path(max_length=200), actor: dict = Depends(actor_dependency)):
         """Read the recorded prompt and conditions. Returns 404 for a missing or other user's run and 410 if its prompt was removed."""
         from .persistence.batch_runs import BatchRuns
@@ -1723,8 +1726,8 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         from .persistence.batch_runs import BatchRuns
         owner = None if all_users else actor["id"]
         batches = BatchRuns(current_service().store.engine).list(owner, active_batch_ids(owner))
-        # The activity overview never needs descriptions or saved settings.
-        batches = [{key: value for key, value in batch.items() if key not in {"prompt", "conditions"}} for batch in batches]
+        # The activity overview only needs progress, including in the admin view.
+        batches = [{key: value for key, value in batch.items() if key not in {"filename", "conditions"}} for batch in batches]
         return {"scope": "all_users" if all_users else "current_user", "process_scope": "current_process",
                 "executions": current_service().activity(owner), "batches": batches,
                 "render_slots_active": _render_slots.active if all_users else None,

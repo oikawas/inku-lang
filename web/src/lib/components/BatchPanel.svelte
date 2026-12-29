@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { loadedSettingsDefaults } from '$lib/settings-defaults';
+	import { batchLimits } from '$lib/settings-defaults';
 	import { codePointCount } from '$lib/features/batch/batch-lines';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import { placeIn } from '$lib/place-in';
@@ -28,6 +28,10 @@
 	type Props = {
 		actionTarget?: HTMLElement | null;
 		batchInput: string;
+		batchTextFile?: import('$lib/features/batch/text-file').BatchTextFile | null;
+		batchResumeFilename?: string | null;
+		onBatchFilePick?: (file: File) => void;
+		onBatchFileRemove?: () => void;
 		lineNumbersText: string;
 		batchNonEmpty: number;
 		batchRunning: boolean;
@@ -95,6 +99,7 @@
 
 	let {
 		batchInput = $bindable(''),
+		batchTextFile, batchResumeFilename, onBatchFilePick, onBatchFileRemove,
 		lineNumbersText,
 		batchNonEmpty,
 		batchRunning,
@@ -148,15 +153,22 @@
 	}: Props = $props();
 
 	let batchTextareaEl = $state<HTMLTextAreaElement | null>(null);
+	let batchFileInput = $state<HTMLInputElement | null>(null);
 	let batchScrollTop = $state(0);
 	let batchScrollLeft = $state(0);
 	let selectedHistoryPrompt = $state('');
 	let historyMenuOpen = $state(false);
 	let historyMenuWrapEl = $state<HTMLDivElement | null>(null);
 	const displayLineNumbersText = $derived(displayBatchLineNumbers(batchInput, lineNumbersText, t().batchPlaceholder));
-	const characters = $derived(codePointCount(normalizeBatchLineBreaks(batchInput)));
-	const characterLimit = $derived(loadedSettingsDefaults()?.limits.web_batch?.box_text);
-	const tooLong = $derived(characterLimit !== undefined && characters > characterLimit);
+	const characters = $derived(batchTextFile?.characters ?? codePointCount(normalizeBatchLineBreaks(batchInput)));
+	const characterLimit = $derived(batchTextFile ? $batchLimits?.file_text : $batchLimits?.box_text);
+	const tooLong = $derived(!batchTextFile && characterLimit !== undefined && characters > characterLimit);
+	const preview = $derived.by(() => {
+		if (!batchTextFile || batchRunning) return null;
+		const lines = batchTextFile.prompt.split('\n');
+		const omitted = Math.max(0, lines.length - 203);
+		return { first: lines.slice(0, omitted ? 200 : 203), omitted, last: omitted ? lines.slice(-3) : [] };
+	});
 	function normalizePrompt(text: string): string {
 		return trimBatchWhitespace(text).replace(/\r\n/g, '\n');
 	}
@@ -199,7 +211,7 @@
 	}
 
 	function submitAndRemember() {
-		rememberCurrentPrompt();
+		if (!batchTextFile && !tooLong) rememberCurrentPrompt();
 		if (!batchResuming) void onSubmit();
 	}
 
@@ -231,6 +243,18 @@
 	<div class="batch-current">
 		<span class="batch-current-num">{batchActiveLine ?? '-'}</span>
 		<span class="batch-current-text">{batchRunningLineText}</span>
+	</div>
+{:else if batchTextFile && preview}
+	<p class="batch-info">{batchTextFile.filename}{batchTextFile.encoding ? ` · ${batchTextFile.encoding}` : ''}</p>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scrolling in the preview) -->
+	<div class="batch-file-preview" role="region" aria-label={t().batchFilePreview} tabindex="0">
+		{#each preview.first as line, index}
+			<div><span>{index + 1}</span>{line}</div>
+		{/each}
+		{#if preview.omitted}<div>{t().batchFileOmitted(preview.omitted)}</div>{/if}
+		{#each preview.last as line, index}
+			<div><span>{preview.first.length + preview.omitted + index + 1}</span>{line}</div>
+		{/each}
 	</div>
 {:else}
 	<div class="batch-wrap">
@@ -270,11 +294,21 @@
      新規作成 stands left of it (the author, 2026-10-27), the same ghost button
      the describe tab carries beside its heading. -->
 {#if !batchRunning}
+	<input type="file" accept=".txt,text/plain" hidden bind:this={batchFileInput} onchange={(event) => {
+		const input = event.currentTarget;
+		const file = input.files?.[0];
+		input.value = '';
+		if (file) onBatchFilePick?.(file);
+	}} />
 	<div class="batch-history" bind:this={historyMenuWrapEl}>
 		<Tooltip placement="top-right" text={t().tooltipInputClear}>
 			<button class="ghost-btn" onclick={onClearInput}>{t().clearInputBtn}</button>
 		</Tooltip>
-		{#if batchPromptHistory.length > 0}
+		<button type="button" class="ghost-btn" disabled={batchResuming} onclick={() => batchFileInput?.click()}>{t().batchFilePick}</button>
+		{#if batchTextFile}
+			<button type="button" class="ghost-btn" disabled={batchResuming} onclick={onBatchFileRemove}>{t().batchFileRemove}</button>
+		{/if}
+		{#if !batchTextFile && batchPromptHistory.length > 0}
 		<button
 			type="button"
 			class="batch-history-trigger"
@@ -304,7 +338,7 @@
 			</div>
 		{/if}
 		{/if}
-		<span class="batch-count" class:too-long={tooLong}>{t().batchCharacterCount(batchNonEmpty, characters, characterLimit)}</span>
+		<span class="batch-count" class:too-long={tooLong}>{t().batchCount(batchNonEmpty)}{t().batchCharacterCount(characters, characterLimit)}</span>
 	</div>
 	{#if tooLong && characterLimit !== undefined}<p class="error-text" role="status">{t().batchBoxTooLong(characters, characterLimit)}</p>{/if}
 {/if}
@@ -313,6 +347,7 @@
 	<section class="batch-resume-card" aria-label={batchResumeInfo?.reason === 'failed' ? t().batchFailedResumeTitle : t().batchResumeTitle}>
 		<div class="batch-resume-copy">
 			<strong>{batchResumeInfo?.reason === 'failed' ? t().batchFailedResumeTitle : t().batchResumeTitle}</strong>
+			{#if batchResumeFilename}<span>{batchResumeFilename}</span>{/if}
 			<p>
 				{#if batchResumeInfo?.reason === 'failed'}
 					{t().batchFailedResumeDescription(batchResumeInfo.total, batchResumeInfo.failureCount ?? 0)}
@@ -325,7 +360,7 @@
 			{#if batchResumeInfo?.pending !== null && batchResumeInfo?.pending !== undefined}
 				<span>{t().batchResumeCompleted(batchResumeInfo.total - batchResumeInfo.pending)}</span>
 			{/if}
-			<span>{batchResumeInfo?.reason === 'failed' ? t().batchFailedResumeRestores : t().batchResumeRestores}</span>
+			{#if !batchResumeFilename}<span>{batchResumeInfo?.reason === 'failed' ? t().batchFailedResumeRestores : t().batchResumeRestores}</span>{/if}
 		</div>
 		<button type="button" class="ghost-btn batch-resume-btn" onclick={onResumeBatch} disabled={actionDisabled || batchResuming}>
 			{batchResuming ? t().batchResumeScanning : batchResumeInfo?.reason === 'failed' ? t().batchFailedResumeBtn : t().batchResumeBtn}
@@ -424,6 +459,8 @@
 <style>
 	.batch-count { margin-left: auto; color: var(--fg2); font-size: var(--ui-font-size-12); white-space: nowrap; }
 	.batch-count.too-long { color: var(--danger); }
+	.batch-file-preview { max-height: 220px; overflow: auto; border: 1px solid var(--border2); border-radius: var(--r); padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+	.batch-file-preview span { display: inline-block; min-width: 4em; color: var(--fg3); font-variant-numeric: tabular-nums; }
 	/* Same shape as the label over the description box in InputPanel. */
 	.batch-label {
 		display: flex;

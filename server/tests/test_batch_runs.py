@@ -1,8 +1,9 @@
+import json
 import pytest
 import threading
 from types import SimpleNamespace
 from fastapi import HTTPException
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 
 from inku_server.persistence import batch_runs
 from inku_server.persistence.batch_runs import BatchRuns
@@ -33,6 +34,56 @@ def test_prompt_is_owner_scoped_and_recreated_after_old_prompt_cleanup(tmp_path)
         registry.detail("alice", "first")
     assert completed.value.status_code == 410
     engine.dispose()
+
+
+def test_legacy_batch_keeps_original_prompt_when_resumed_and_heartbeat_leaves_text_row_alone(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'legacy-batch.db'}")
+    settings = AppSettingRow.__table__
+    settings.create(engine)
+    registry = BatchRuns(engine)
+    plan = {"run_id": "legacy", "kind": "web", "total": 2, "prompt": "鳥\n雪", "conditions": {}}
+    key = batch_runs._key("alice", "legacy")
+    text_key = batch_runs._text_key("alice", "legacy")
+    with engine.begin() as connection:
+        legacy = {**plan, "state": "interrupted", "lease": "old", "updated_at": 1, "completed": 1}
+        connection.execute(settings.insert().values(key=key, value=json.dumps(legacy), at=1))
+        connection.exec_driver_sql(
+            "CREATE TRIGGER forbid_batch_text_update BEFORE UPDATE ON app_settings "
+            "WHEN old.key LIKE 'batch-text:%' BEGIN SELECT RAISE(ABORT, 'unexpected write'); END"
+        )
+    assert registry.detail("alice", "legacy")["prompt"] == plan["prompt"]
+    assert "prompt" not in registry.list("alice", set())[0]
+    lease = registry.start("alice", {**plan, "source": "file", "filename": "legacy.txt"}, set())["lease"]
+    assert registry.detail("alice", "legacy")["source"] == "box"
+    registry.require("alice", "legacy", lease)
+    registry.update("alice", "legacy", lease, 1, "running")
+    registry.update("alice", "legacy", lease, 1, "stopped")
+    registry.start("alice", plan, set())
+    with engine.connect() as connection:
+        assert connection.execute(select(settings.c.value).where(settings.c.key == text_key)).scalar_one() == plan["prompt"]
+    engine.dispose()
+
+
+def test_deleting_an_account_removes_its_batch_text():
+    import uuid
+    from inku_server import db
+
+    suffix = uuid.uuid4().hex[:8]
+    group = db.add_user_group(f"batch-{suffix}")
+    user = db.add_user(username=f"batch-{suffix}", email=f"batch-{suffix}@example.test",
+                       password="password-123", permission_groups=["users"], group_id=group["id"])
+    owner = user["id"]
+    registry = BatchRuns(db.engine)
+    try:
+        registry.start(owner, {"run_id": "run", "kind": "web", "total": 1, "prompt": "鳥", "conditions": {}}, set())
+        assert registry.detail(owner, "run")["prompt"] == "鳥"
+        db.delete_user(owner)
+        with db.engine.connect() as connection:
+            assert connection.execute(select(AppSettingRow.key).where(
+                AppSettingRow.key.startswith(batch_runs.batch_text_prefix(owner)))).first() is None
+    finally:
+        db.delete_user(owner)
+        db.delete_user_group(group["id"])
 
 
 def test_expired_batch_can_resume_only_after_active_draw_finishes_and_fences_old_client(tmp_path, monkeypatch):

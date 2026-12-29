@@ -60,6 +60,10 @@
 		onRunImageFolder: (fromStart: boolean) => void | Promise<void>;
 		input: string;
 		batchInput: string;
+		batchTextFile?: import('$lib/features/batch/text-file').BatchTextFile | null;
+		batchResumeFilename?: string | null;
+		onBatchFilePick?: (file: File) => void;
+		onBatchFileRemove?: () => void;
 		lineNumbersText: string;
 		batchNonEmpty: number;
 		batchRunning: boolean;
@@ -152,6 +156,7 @@
 		imageFolder, onRunImageFolder,
 		input = $bindable(''),
 		batchInput = $bindable(''),
+		batchTextFile, batchResumeFilename, onBatchFilePick, onBatchFileRemove,
 		lineNumbersText,
 		batchNonEmpty,
 		batchRunning,
@@ -488,6 +493,10 @@
 			{runAttempt}
 			{runProgress}
 			bind:batchInput
+			{batchTextFile}
+			{batchResumeFilename}
+			{onBatchFilePick}
+			{onBatchFileRemove}
 			{lineNumbersText}
 			{batchNonEmpty}
 			{batchRunning}

@@ -1,5 +1,6 @@
 import type { DemoSettings } from './demo';
 import type { ExportTemplate } from './exportTemplates';
+import { writable } from 'svelte/store';
 
 export type SettingsDefaults = {
 	export_templates: ExportTemplate[];
@@ -17,9 +18,12 @@ export type SettingsDefaults = {
 };
 
 let current: SettingsDefaults | null = null;
+const currentBatchLimits = writable<SettingsDefaults['limits']['web_batch']>(undefined);
+export const batchLimits = { subscribe: currentBatchLimits.subscribe };
 
 export function installSettingsDefaults(value: SettingsDefaults): void {
 	current = value;
+	currentBatchLimits.set(value.limits.web_batch);
 }
 
 export function settingsDefaults(): SettingsDefaults {

@@ -483,7 +483,7 @@ test('a batch drops the old single-work failure and retains its own line failure
 		success: 1, total: 2,
 		failures: [{ line: 2, input: 'failed line', message: 'schema_violation: 4 attempts' }]
 	});
-	assert.equal(report.retry?.prompt, 'drawn line\nfailed line');
+	assert.equal(report.retry?.prompt, undefined);
 	assert.equal(report.retry?.runId, 'batch-test');
 	assert.deepEqual(report.retry?.failedLines, [2]);
 	assert.deepEqual(report.retry?.pendingLines, [2]);

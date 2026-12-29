@@ -29,20 +29,23 @@ export class BatchLeaseError extends Error {
 /** A lease fences a resumed client against late heartbeats from an older one. */
 export async function startBatchLease(apiFetch: ApiFetch, runId: string, prompt: string,
 	conditions: BatchRunConditions | Record<string, unknown>, total: number, completed: () => number, lost: () => void,
-	kind: 'web' | 'image' = 'web'): Promise<{
+	kind: 'web' | 'image' = 'web', file?: { source: 'file'; filename: string }): Promise<{
 	lease: string;
 	refresh: () => Promise<void>;
 	finish: (state: 'completed' | 'stopped' | 'interrupted' | 'finished_with_failures') => Promise<void>;
 } | null> {
 	const response = await apiFetch('/api/pipeline/batches', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ run_id: runId, kind, prompt, conditions, total }) });
+		body: JSON.stringify({ run_id: runId, kind, prompt, conditions, total, ...file }) });
 	if (response.status === 404) return null; // Older Server, whose history-based resume remains available.
 	if (!response.ok) {
 		const error = t();
 		if (response.status === 413) throw new Error(error.batchBodyTooLarge);
 		const data = await response.json().catch(() => null);
 		const detail = data?.detail;
-		if (detail?.code === 'batch_text_too_long') throw new Error(error.batchBoxTooLong(detail.actual, detail.limit));
+		if (detail?.code === 'batch_text_too_long') throw new Error(file
+			? error.batchFileCharacters(detail.actual, detail.limit) : error.batchBoxTooLong(detail.actual, detail.limit));
+		if (detail?.code === 'batch_too_many_works') throw new Error(error.batchFileWorks(detail.actual, detail.limit));
+		if (detail?.code === 'batch_line_too_long') throw new Error(error.batchFileLine(detail.actual, detail.limit, detail.line));
 		throw new Error(error.batchRegistrationFailed(response.status));
 	}
 	const data = await response.json() as { lease?: unknown };

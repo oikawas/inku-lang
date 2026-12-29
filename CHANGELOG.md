@@ -1228,6 +1228,9 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.691 (2026-12-29 / Build 1783)
+
 - In exported cards and animations, in PNGs from the apps and `inku-cli`, and in newly made thumbnails, the grain and edges of areas turned at an angle now also match the screen. Saved works export this way too; the works themselves do not change.
 
 ## v2.15.690 (2026-12-29 / Build 1782)

@@ -229,7 +229,7 @@ fn t_det_2_frozen_materials_compose_to_the_golden_onpu_digests() {
             let material: OnpuMaterial = serde_json::from_str(text).unwrap();
             (*key, {
                 let score = onpu_from_material(&material).unwrap();
-                assert_eq!(score.engine_version, 14);
+                assert_eq!(score.engine_version, inku_onpu_compose::ONPU_ENGINE_VERSION);
                 onpu_digest(&score).unwrap()
             })
         })

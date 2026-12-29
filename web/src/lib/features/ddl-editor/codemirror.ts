@@ -260,14 +260,13 @@ export function phraseMouseHandlers(selectPlacement: (index: number) => void) {
 	// CodeMirror moves the caret on mousedown. Remember only the press that
 	// started inside an already open quote, leaving word selection to the editor.
 	let press: { x: number; y: number; index: number; end: number } | undefined;
-	let pending: ReturnType<typeof setTimeout> | undefined;
 	const plain = (event: MouseEvent) => event.button === 0 && event.detail === 1 &&
 		!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-	const moved = (event: MouseEvent) => press && (event.clientX !== press.x || event.clientY !== press.y);
+	const movedTooFar = (event: MouseEvent) => press &&
+		(Math.abs(event.clientX - press.x) > 4 || Math.abs(event.clientY - press.y) > 4);
 	const composing = (view: EditorView) => view.composing || view.state.field(rangeEditorState).composing;
 	return {
 		mousedown(event: MouseEvent, editor: EditorView) {
-			clearTimeout(pending);
 			press = undefined;
 			const target = event.target as Element | null;
 			const hit = target?.closest<HTMLElement>('[data-placement]');
@@ -299,23 +298,17 @@ export function phraseMouseHandlers(selectPlacement: (index: number) => void) {
 			return false;
 		},
 		mousemove(event: MouseEvent) {
-			if (moved(event)) press = undefined;
+			if (movedTooFar(event)) press = undefined;
 		},
 		click(event: MouseEvent, editor: EditorView) {
-			const down = press;
-			if (!down || moved(event) || !plain(event) || composing(editor)) return;
+			const down = movedTooFar(event) ? undefined : press;
 			press = undefined;
-			const { doc, selection } = editor.state;
-			if (!selection.main.empty) return;
-			// A second press cancels this before the words can move under a double click.
-			pending = setTimeout(() => {
-				const { state } = editor;
-				if (!editor.hasFocus || composing(editor) || state.doc !== doc || state.selection !== selection) return;
-				const row = state.field(placementField).rows.find(p => p.index === down.index);
-				if (row?.span.utf16_end === down.end && placementOpen(state, row)) {
-					editor.dispatch(state.update({ selection: EditorSelection.cursor(down.end) }));
-				}
-			}, 300);
+			const { state } = editor;
+			if (!down || !plain(event) || !editor.hasFocus || composing(editor) || !state.selection.main.empty) return;
+			const row = state.field(placementField).rows.find(p => p.index === down.index);
+			if (row?.span.utf16_end === down.end && placementOpen(state, row)) {
+				editor.dispatch(state.update({ selection: EditorSelection.cursor(down.end) }));
+			}
 		}
 	};
 }

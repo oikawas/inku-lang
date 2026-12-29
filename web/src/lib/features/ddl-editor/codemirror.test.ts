@@ -410,14 +410,14 @@ test('placement spans fold points and segments and keep quoted vocabulary plain'
 	}
 });
 
-function phraseEditor(initial: EditorState, tick = () => {}) {
+function phraseEditor(initial: EditorState) {
 	let state = initial;
 	const view = {
 		get state() { return state; }, composing: false, hasFocus: true, focus() {},
 		dispatch(tr: import('@codemirror/state').Transaction) { state = tr.state; }
 	} as unknown as import('@codemirror/view').EditorView;
 	const handlers = ddlControls.phraseMouseHandlers(() => {});
-	return (dataset: { ddlRange?: string; placement?: string }, pos: number, modifiers: MouseEventInit = {}) => {
+	return (dataset: { ddlRange?: string; placement?: string }, pos: number, modifiers: MouseEventInit = {}, moves: [number, number][] = []) => {
 		const target = { dataset, closest(selector: string) {
 			return (selector === '[data-ddl-range]' ? dataset.ddlRange : dataset.placement) != null ? this : null;
 		} };
@@ -426,8 +426,12 @@ function phraseEditor(initial: EditorState, tick = () => {}) {
 			// CodeMirror's default single click places the caret inside the words.
 			state = state.update({ selection: { anchor: pos }, effects: rangeFocusChanged.of(true) }).state;
 		}
-		handlers.click(event, view);
-		tick();
+		let release = event;
+		for (const [dx, dy] of moves) {
+			release = { ...event, clientX: event.clientX + dx, clientY: event.clientY + dy };
+			handlers.mousemove(release);
+		}
+		handlers.click(release, view);
 		return state;
 	};
 }
@@ -465,8 +469,7 @@ test('pressing a name after a numeric edit follows once', () => {
 	assert.equal(closed.update({effects:rangeFocusChanged.of(false)}).state.field(rangeEditorState).follow, undefined);
 });
 
-test('quoted phrases open, fold, reopen and switch to another phrase', context => {
-	context.mock.timers.enable({ apis: ['setTimeout'] });
+test('quoted phrases open, fold, reopen and switch to another phrase', () => {
 	const doc = '「左側」（1）と「右側」（2）。';
 	const rows = [0, 8].map((start,index) => ({
 		index, quoted: true, span: { utf16_start: start, utf16_end: start + 7 },
@@ -477,7 +480,7 @@ test('quoted phrases open, fold, reopen and switch to another phrase', context =
 		const click = phraseEditor(editor(doc, disabled).update({
 			effects: [placementChanged.of({source: doc, rows, strings: ja, active: -1}), rangeFocusChanged.of(false)],
 			selection: {anchor: 2}
-		}).state, () => context.mock.timers.tick(350));
+		}).state);
 		const first = { placement: '0' };
 		assert.equal(click(first, 2).field(placementField).decorations.size, 3);
 		const closed = click(first, 2);
@@ -493,4 +496,24 @@ test('quoted phrases open, fold, reopen and switch to another phrase', context =
 		assert.equal(next.selection.main.head, 10);
 		assert.equal(next.field(placementField).decorations.size, 3);
 	}
+});
+
+test('an open quote folds immediately within four pixels on each axis, but not after a larger move', () => {
+	const doc = '「左側」（1）。';
+	const row = {
+		index: 0, quoted: true, span: { utf16_start: 0, utf16_end: 7 },
+		words_span: { utf16_start: 1, utf16_end: 3 },
+		fold_from: 4, state: 'placed', flags: []
+	} as Placement;
+	const opened = editor(doc).update({
+		effects: placementChanged.of({ source: doc, rows: [row], strings: ja, active: -1 }),
+		selection: { anchor: 2 }
+	}).state;
+	const press = (...moves: [number, number][]) =>
+		phraseEditor(opened)({ placement: '0' }, 2, {}, moves).selection.main.head;
+	assert.equal(press([4, -4]), 7);
+	assert.equal(press([-4, 4]), 7);
+	assert.equal(press([5, 0]), 2);
+	assert.equal(press([0, -5]), 2);
+	assert.equal(press([-5, 0], [0, 0]), 2);
 });

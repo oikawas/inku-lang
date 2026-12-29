@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `114` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `115` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `13` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `89` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `42` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,18 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 115 — Where a wash lies, the fill of an arc pair, and faint and dense fills
+
+Three faults of the fills are mended.
+
+- **The place of a watercolor fill.** The map that roughens the edge (`feDisplacementMap`) was noise laid on black, whose mean was 0.25 and not the middle, 0.5, so the whole fill also moved right and down by the square of the shape's size. A quarter is added to the map to centre it. The strength and fineness of the roughness stay, though each bump is not the same as before. The addition is made inside the filter, so it also holds for a turned shape.
+- **The fill of an arc pair.** Among the tools whose medium owns its marks, only oil paint filled the interior of a shape closed by two arcs. Watercolor, oil pastel, the painting knife and etching now fill it too.
+- **Faint and dense.** The fill of an arc pair took the handling's factor twice; it now takes it once, as a circle or any other closed shape does. A faint oil fill thinned only its strokes over an opaque body; in closed shapes and points the whole face now takes 0.55 and lets the paper show through, while the edge stays as dark as it was. Compat did not apply faint or dense to the plain face of watercolor, oil pastel, the painting knife and etching, and now does.
+
+What stays: the place and shape of lines, contours and points, the random draws, textured faces, and the fills of the other tools.
+
+Of 205 saved works, 67 change when they are drawn again, all in the place of a watercolor fill, and one of them also in a faint oil fill. No saved work, and none of 447 recorded drawings, holds an arc pair that was left unfilled. The music does not change. The faster PNG (resvg `0.50.0+inku.2`) leaves the SVG as it is and is not part of this version.
 
 ## engine 114 — A broken line of a hand tool is its own stroke cut across
 

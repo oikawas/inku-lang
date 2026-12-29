@@ -8,6 +8,13 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fills are drawn more faithfully (render engine 115). Saved pictures stay as they are, and drawing them again uses the new way.
+  - A watercolor fill now lies on the shape you asked for. Until now it drifted right and down, further in larger shapes. Its rough edge is as rough as before.
+  - A shape closed by two arcs, such as a leaf, is now filled in watercolor, oil pastel, painting knife and etching too. Until now only its outline was drawn.
+  - A faint oil paint fill now lets the paper show through in circles, squares and other closed shapes, and in points.
+  - Faint and dense fills of a shape closed by two arcs are now as light or dark as those of a circle. Until now the effect was applied twice.
+  - In the compatible SVG, faint and dense now also take effect in watercolor, oil pastel, painting knife and etching fills.
+- PNGs of pictures with many faint gouache or brush fills are made faster. The picture that gained most among those measured went from about 32 seconds to about 0.4. The SVG does not change.
 - In the songs whose theme was played by a slowly beating synth bass (the Analog ensemble), a broad synth brass now carries the melody (Onpu engine 15). The melody lies higher and is a different tune from before, and the chords and bass are placed to match. Songs of the other ensembles do not change. Saved works are not rewritten.
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
 - On Android, iPhone, iPad and Mac, the setting that puts Exif in the source note no longer lists the lens. What goes into the note does not change.

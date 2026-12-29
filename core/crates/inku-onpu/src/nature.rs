@@ -60,7 +60,8 @@ const QUIET_FREE: f64 = 2.5;
 const BARE: f64 = 1.5;
 /// A wave hisses in 1 to 6 kHz: what covers it there. Each voice's level in
 /// that band against its loudness (dB, measured over the notes the songs give
-/// it; a voice not named: `BRIGHT_USUAL`).
+/// it; a voice not named: `BRIGHT_USUAL`). The brass lead is held 5 dB under the
+/// other leads by its own row, and that is in its number.
 const BRIGHT: [(&str, f64); 15] = [
     ("strings.ensemble", -9.0),
     ("formant.lead.a", -7.9),
@@ -70,7 +71,7 @@ const BRIGHT: [(&str, f64); 15] = [
     ("pad.short", -14.2),
     ("bass.round", -25.2),
     ("bass.bright", -14.4),
-    ("bass.analog", -10.5),
+    ("brass.analog", -10.2),
     ("seq.square", -9.5),
     ("fm.bell", -0.9),
     ("fm.metallophone.tuned", -10.1),
@@ -111,9 +112,11 @@ impl Around {
             if layer.role == LayerRole::Pulse || layer.voice_id.starts_with("noise.") {
                 continue;
             }
-            let held = ["strings.", "formant.", "pad.", "sho", "bass.", "drone."]
-                .iter()
-                .any(|family| layer.voice_id.starts_with(family));
+            let held = [
+                "strings.", "formant.", "pad.", "sho", "bass.", "brass.", "drone.",
+            ]
+            .iter()
+            .any(|family| layer.voice_id.starts_with(family));
             let gain = libm::pow(10.0, f64::from(layer.gain_cdb) / 1000.0);
             let named = BRIGHT.iter().find(|(id, _)| *id == layer.voice_id);
             let hiss = libm::pow(10.0, named.map_or(BRIGHT_USUAL, |(_, level)| *level) / 10.0);

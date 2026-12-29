@@ -83,7 +83,7 @@ const TINE: &str = "keys.tine";
 const PIANO: &str = "keys.soft";
 const ROUND: &str = "bass.round";
 const BRIGHT: &str = "bass.bright";
-const ANALOG: &str = "bass.analog";
+const BRASS: &str = "brass.analog";
 const AH: &str = "formant.lead.a";
 const OO: &str = "formant.lead.u";
 const MEN: &str = "formant.lead.low";
@@ -151,7 +151,7 @@ pub static ENSEMBLES: [Ensemble; 9] = [
     ),
     // Analog
     ensemble(
-        [ANALOG, AH, ROUND, TINE, "seq.square", GREAT],
+        [BRASS, AH, ROUND, TINE, "seq.square", GREAT],
         [(PAD, Breath), (BOWS, Pulse), (BOWS, Breath), (PAD, Pulse)],
         [false, false, false],
     ),
@@ -188,7 +188,8 @@ pub fn choose(r: &Reading, dice: &Dice) -> u8 {
 pub fn singing(voice: &str) -> (i32, i32) {
     let (low, high) = match voice {
         ROUND => (82, 328),
-        BRIGHT | ANALOG => (84, 392),
+        BRIGHT => (84, 392),
+        BRASS => (220, 740),
         MEN => (98, 345),
         AH | OO => (225, 760),
         _ => (240, 880),
@@ -200,7 +201,11 @@ pub fn slow(voice: &str) -> bool {
     voice.starts_with("formant") || voice.starts_with("strings")
 }
 pub fn deep(voice: &str) -> bool {
-    matches!(voice, ROUND | BRIGHT | ANALOG | MEN)
+    matches!(voice, ROUND | BRIGHT | MEN)
+}
+/// A voice whose tunes go at a broad pace.
+pub fn broad(voice: &str) -> bool {
+    slow(voice) || deep(voice) || voice == BRASS
 }
 fn struck(voice: &str) -> bool {
     !slow(voice) && !voice.starts_with("pad") && voice != "sho"
@@ -208,7 +213,7 @@ fn struck(voice: &str) -> bool {
 
 /// Does the voice let go quickly when its next note follows at once?
 fn joins(voice: &str) -> bool {
-    voice.starts_with("formant") || matches!(voice, PAD | TINE | ROUND | BRIGHT | ANALOG)
+    voice.starts_with("formant") || matches!(voice, PAD | TINE | ROUND | BRIGHT | BRASS)
 }
 
 /// Milliseconds until a released note is 20 dB down.
@@ -218,7 +223,8 @@ fn tail(voice: &str) -> i32 {
         "bell.glass" => 1300,
         PAD => 750,
         BOWS => 540,
-        ROUND | BRIGHT | ANALOG => 220,
+        ROUND | BRIGHT => 220,
+        BRASS => 170,
         v if v.starts_with("formant") => 1300,
         _ => 420,
     }
@@ -308,11 +314,11 @@ impl Band<'_> {
         ticks
     }
 
-    /// A short kick, a singing synth or a figure that runs on leaves a heavy
+    /// A short kick, a synth horn or a figure that runs on leaves a heavy
     /// stroke alone: there it is struck harder and the bass falls with it.
     fn firm(&self) -> bool {
         self.players.great == KICK
-            || self.players.lead == ANALOG
+            || self.players.lead == BRASS
             || self.players.chords[0].1 == Broken
     }
 
@@ -554,7 +560,7 @@ impl Band<'_> {
         for (i, slot) in self.slots.iter().enumerate() {
             let part = &self.parts[slot.part];
             let s = &self.keys[slot.key];
-            let sung_low = matches!(part.lead, ROUND | BRIGHT | ANALOG);
+            let sung_low = matches!(part.lead, ROUND | BRIGHT);
             let voice = if sung_low && slot.part == 3 {
                 // The bass sings: a bow keeps the ground under its rests.
                 BOWS

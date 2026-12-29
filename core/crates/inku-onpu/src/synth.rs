@@ -56,12 +56,12 @@ use crate::voice::EnvelopeCurve;
 pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
     BREATH_HIGH_SHARE, BREATH_PULSE_MOST, Bubbles, CHEST_HZ, CLOSED_SHARE, CLOSED_VOWEL, CRASH_CAP,
-    CRASH_HIT_DECAY, CRASH_SMOOTH_POLE, Churn, Engine, Envelope, EnvelopeSamples, FmPiano, Lead,
-    MAX_PARTIALS, MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, SWARM_BANDS, SYMPATHETIC_HZ,
-    SYMPATHETIC_LINE, SYMPATHETIC_LOSS, Stage, Swarm, SwarmState, Swells, TRACK_HZ,
+    CRASH_HIT_DECAY, CRASH_SMOOTH_POLE, Churn, Engine, Envelope, EnvelopeSamples, FmPiano,
+    HORN_EDGE, Lead, MAX_PARTIALS, MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, SWARM_BANDS,
+    SYMPATHETIC_HZ, SYMPATHETIC_LINE, SYMPATHETIC_LOSS, Stage, Swarm, SwarmState, Swells, TRACK_HZ,
     VOICE_CEILING_HZ, colored_band_l1, colored_band_typical, decay_factor, formant_bands,
     formants_between, halves_power, karplus_period, karplus_smoothing, mallet_samples,
-    oscillator_groups, raise_formants, singer_band, sympathetic_match, vowel_weight,
+    oscillator_groups, raise_formants, singer_band, sympathetic_match, valve, vowel_weight,
 };
 use crate::voices::{VOICES_ASSET_SHA256, VoicesAsset, song_voices, voices_asset};
 
@@ -140,6 +140,15 @@ const VIBRATO_SLOW_HZ: [f64; MAX_PARTIALS] = [
     1.3, 0.9, 1.7, 1.1, 1.5, 0.8, 1.9, 1.2, 1.6, 1.0, 1.4, 0.7, 1.8, 1.25, 0.95, 1.55,
 ];
 const VIBRATO_SLOW_SHARE: f64 = 0.45;
+/// A horn at the end of a line: the time constant (samples) of its fall and
+/// how far the filter closes (octaves).
+const HORN_FALL: f64 = 0.06 * SAMPLE_RATE_HZ;
+const HORN_CLOSE: f64 = 1.6;
+/// How open a horn's filter still is where one note slides into the next
+/// (a share of its hold), and the Q of its bell and of its edge.
+const HORN_SLID: f64 = 0.7;
+const HORN_BELL_Q: f64 = 1.0;
+const HORN_EDGE_Q: f64 = 2.2;
 /// A formant voice's vibrato sets in over this long after the onset.
 const FORMANT_VIBRATO_S: f64 = 0.3;
 /// Where each singer stands in the spread (a share of ±`spread_cents`):
@@ -468,6 +477,8 @@ struct Voice {
     /// The note's release is a legato; it slid from the note before.
     linked: bool,
     slid: bool,
+    /// A horn's fall at the end of a line (octaves).
+    fall: f64,
     /// A tracking cutoff's factor, and the least first formant (Hz) of a
     /// leading voice at this pitch.
     cutoff_scale: f64,
@@ -1691,6 +1702,7 @@ impl Synth {
                 track,
                 portamento_s,
                 sides,
+                horn,
                 ..
             } => {
                 let mut count = 0;
@@ -1748,6 +1760,7 @@ impl Synth {
                 if *portamento_s > 0.0 && event.glide_cents != 0.0 {
                     set_slide(&mut voice, slots, event.glide_cents, *portamento_s, length);
                 }
+                voice.fall = horn.map_or(0.0, |horn| horn.fall_cents / 1200.0);
                 if *noise > 0.0 {
                     voice.rng = noise_seed;
                     voice.noise_level = noise * (0.5 + 0.5 * voice.touch);
@@ -2162,6 +2175,17 @@ impl Synth {
             phase.0 -= scoop * (1.0 - libm::exp(-t0 / voice.scoop_tau));
             phase.1 -= scoop * (1.0 - libm::exp(-t1 / voice.scoop_tau));
         }
+        if voice.fall > 0.0 && !voice.linked {
+            let cycles = voice.cycles[slot] as f64 / self.length as f64;
+            let held = voice.end.saturating_sub(voice.start) as f64;
+            let fallen = |t: f64| {
+                let since = (t - held).max(0.0);
+                let late = HORN_FALL * (1.0 - libm::exp(-since / HORN_FALL));
+                cycles * voice.fall * std::f64::consts::LN_2 * (since - late)
+            };
+            phase.0 -= fallen(t0);
+            phase.1 -= fallen(t1);
+        }
         phase
     }
 
@@ -2344,6 +2368,7 @@ impl Synth {
                 sweep_s,
                 rosin_boost,
                 centre_hz,
+                horn,
                 ..
             } => {
                 let mut phases = [0.0_f32; MAX_PARTIALS];
@@ -2368,7 +2393,45 @@ impl Synth {
                 }
                 let cutoff_hz = cutoff_hz * touch_cutoff(voice.touch) * voice.cutoff_scale;
                 let bright = 0.5 * f64::from(values.bright[0] + values.bright[1]);
-                if *sweep_octaves > 0.0 {
+                let mut edge = None;
+                let bell = horn
+                    .filter(|horn| horn.bell > 0.0)
+                    .map(|horn| (SvfCoefficients::new(horn.bell_hz, HORN_BELL_Q), horn.bell));
+                if let Some(horn) = horn {
+                    let middle = 0.5 * (times[0] + times[1]);
+                    // A note slid into is not blown anew from closed lips.
+                    let from = if voice.slid {
+                        HORN_SLID * horn.hold
+                    } else {
+                        0.0
+                    };
+                    let u = (middle / (horn.blow_s * SAMPLE_RATE_HZ)).min(1.0);
+                    let mut open = from + (1.0 - from) * u * u * (3.0 - 2.0 * u);
+                    let since = middle - horn.blow_s * SAMPLE_RATE_HZ;
+                    if since > 0.0 {
+                        let left = libm::exp(-since / (sweep_s.max(1e-3) * SAMPLE_RATE_HZ));
+                        open = horn.hold + (1.0 - horn.hold) * left;
+                    }
+                    // It closes before the tone is gone.
+                    let gone = middle - voice.end.saturating_sub(voice.start) as f64;
+                    let mut octaves = sweep_octaves * open
+                        - horn.touch_octaves * (1.0 - f64::from(voice.touch).min(1.0));
+                    if gone > 0.0 && !voice.linked {
+                        octaves -= HORN_CLOSE * (1.0 - libm::exp(-gone / HORN_FALL));
+                    }
+                    voice.lowpass = SvfCoefficients::new(
+                        cutoff_hz * bright.max(0.05) * libm::exp2(octaves),
+                        *q,
+                    );
+                    let fall = |t: f64| libm::exp(-t / (horn.edge_s * SAMPLE_RATE_HZ));
+                    if horn.edge > 0.0 && fall(times[0]) > 1e-3 {
+                        let force = voice.touch * if voice.slid { HORN_SLID as f32 } else { 1.0 };
+                        edge = Some((
+                            SvfCoefficients::new(horn.edge_hz, HORN_EDGE_Q),
+                            times.map(|t| horn.edge * force * fall(t) as f32),
+                        ));
+                    }
+                } else if *sweep_octaves > 0.0 {
                     // The cutoff opens over the attack and closes again
                     // (the middle of the block, from the note's start).
                     let attack = f64::from(self.voices_table[prepared_voice].envelope.attack);
@@ -2450,8 +2513,28 @@ impl Synth {
                             a += hiss;
                             b += hiss;
                         }
-                        let a = voice.filters[0].low(&voice.lowpass, a);
-                        let b = voice.filters[1].low(&voice.lowpass, b);
+                        let bare = [a, b];
+                        let mut a = voice.filters[0].low(&voice.lowpass, a);
+                        let mut b = voice.filters[1].low(&voice.lowpass, b);
+                        if let Some((band, level)) = &bell {
+                            a += level * voice.singer_filters[0].band(band, a);
+                            b += level * voice.singer_filters[1].band(band, b);
+                        }
+                        if let Some(horn) = horn {
+                            let half = 0.5 / horn.push;
+                            a = half * valve(2.0 * horn.push * a);
+                            b = half * valve(2.0 * horn.push * b);
+                        }
+                        if let Some((band, level)) = &edge {
+                            let t = (frame - offset) as f32 / (frames - offset) as f32;
+                            let level = (level[0] + (level[1] - level[0]) * t) / HORN_EDGE;
+                            let half = 0.5 * HORN_EDGE;
+                            let [c, d] = bare;
+                            let c = voice.side_filters[0].band(band, c);
+                            let d = voice.side_filters[1].band(band, d);
+                            a += half * valve(2.0 * level * c);
+                            b += half * valve(2.0 * level * d);
+                        }
                         buffer[frame] = a + b;
                         side[frame] = a - b;
                     }

@@ -469,6 +469,41 @@ const TAP_SHARE: f64 = 0.3;
 /// The pitch a tracking cutoff is given at.
 pub const TRACK_HZ: f64 = 110.0;
 
+/// How a horn is blown ([`Engine::Subtractive`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Horn {
+    /// The cutoff opens over this long (seconds), later than the tone, and
+    /// keeps this share of its way.
+    pub blow_s: f64,
+    pub hold: f64,
+    /// How much less far it opens for the softest note.
+    pub touch_octaves: f64,
+    /// The push into the valve after the filter.
+    pub push: f32,
+    /// The band the bell gives back most: its level and place.
+    pub bell: f32,
+    pub bell_hz: f64,
+    /// The metal at the start: its level, place and time constant.
+    pub edge: f32,
+    pub edge_hz: f64,
+    pub edge_s: f64,
+    /// How far the pitch falls where the line ends.
+    pub fall_cents: f64,
+}
+
+/// A horn's usual peak against the most its valve lets through.
+const HORN_PEAK: f64 = 0.8;
+/// The most of a horn's edge.
+pub const HORN_EDGE: f32 = 0.6;
+
+fn horn_edge(horn: &Horn) -> f64 {
+    if horn.edge > 0.0 {
+        f64::from(HORN_EDGE)
+    } else {
+        0.0
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Engine {
     /// Sines from recursive oscillators; each partial's pitch drifts by up to
@@ -514,6 +549,8 @@ pub enum Engine {
         sides: f32,
         /// The frequency a wide voice's sides stay above (0 for all).
         centre_hz: f64,
+        /// A horn (none for the other voices).
+        horn: Option<Horn>,
         /// The low-pass's largest output for an input in [-1, 1], at any
         /// cutoff of its sweep.
         l1: f64,
@@ -1121,6 +1158,10 @@ impl PreparedVoice {
                 ..
             } => 1.0 + f64::from(strike.level) * strike.l1,
             Engine::Fm { strike: None, .. } => 1.0,
+            // The valve holds each channel.
+            Engine::Subtractive {
+                horn: Some(horn), ..
+            } => 1.0 / f64::from(horn.push) + horn_edge(horn),
             Engine::Subtractive {
                 l1,
                 drive,
@@ -1188,6 +1229,12 @@ impl PreparedVoice {
             // The pick is apart ([`Self::pick_burst`]); the scrape sounds
             // only while the pitch moves.
             Engine::Karplus { .. } => 1.0,
+            Engine::Subtractive {
+                horn: Some(horn), ..
+            } => {
+                // The edge is gone in some tens of milliseconds.
+                HORN_PEAK * (1.0 / f64::from(horn.push)).min(1.0) + 0.3 * horn_edge(horn)
+            }
             Engine::Subtractive {
                 l1,
                 drive,
@@ -1529,6 +1576,18 @@ impl PreparedVoice {
                         milli => milli as f32 / 1000.0,
                     },
                     centre_hz: int("centre_hz") as f64,
+                    horn: (int("blow_ms") > 0).then(|| Horn {
+                        blow_s: int("blow_ms") as f64 / 1000.0,
+                        hold: int("hold_milli") as f64 / 1000.0,
+                        touch_octaves: int("touch_cents_x100") as f64 / 120_000.0,
+                        push: (int("push_milli") as f32 / 1000.0).max(0.1),
+                        bell: int("bell_milli") as f32 / 1000.0,
+                        bell_hz: int("bell_hz") as f64,
+                        edge: int("edge_milli") as f32 / 1000.0,
+                        edge_hz: int("edge_hz") as f64,
+                        edge_s: int("edge_ms") as f64 / 1000.0,
+                        fall_cents: int("fall_cents_x100") as f64 / 100.0,
+                    }),
                     l1,
                 }
             }
@@ -2037,6 +2096,15 @@ impl PreparedVoice {
         }
         Ok(voice)
     }
+}
+
+/// The valve after a horn's filter: straight for a small input, at most 1 (a
+/// quotient close to `tanh`, and cheap).
+#[inline]
+#[must_use]
+pub fn valve(x: f32) -> f32 {
+    let x = x.clamp(-3.0, 3.0);
+    x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
 }
 
 /// The largest |sum ± w·difference| of a wide voice as a share of its peak

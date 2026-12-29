@@ -177,7 +177,7 @@ fn write(subject: &Subject, ensemble: Option<u8>, roomy: Option<bool>) -> Option
         slow: band::slow(players.lead),
         lilt: false,
     };
-    let slow = band::slow(players.lead) || band::deep(players.lead);
+    let slow = band::broad(players.lead);
     let (gait, face) = tune::face(&r, beats, slow, &dice);
     singer.lilt = gait == Gait::Lilt;
     let motif = singer.motif(&r, &face, &dice);

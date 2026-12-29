@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "93384af293238307d9f1fa328f0aa92e09788d3101432b18900e8a10b00c091e";
+    "b5de9f10e2c23d0a9ae62d5cb3c485bdf9fd0a29270e6448eb17de90051d45ce";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -224,6 +224,22 @@ impl VoiceAlgorithm {
                 // A wide voice's sides keep above this: its low core stays
                 // in the middle.
                 ("centre_hz", Integer(0, 2000)),
+                // A horn: the cutoff opens over this long in place of the
+                // attack and keeps this share of its way; a soft note opens
+                // less far, by up to this; a valve after the filter, pushed
+                // this hard; the bell's own band after the filter; an edge
+                // in a band at the start; and the pitch falls this far where
+                // a line ends.
+                ("blow_ms", Integer(0, 2000)),
+                ("hold_milli", Integer(0, 1000)),
+                ("touch_cents_x100", Integer(0, 600_000)),
+                ("push_milli", Integer(0, 8000)),
+                ("bell_milli", Integer(0, 8000)),
+                ("bell_hz", Integer(20, 20_000)),
+                ("edge_milli", Integer(0, 16_000)),
+                ("edge_hz", Integer(20, 20_000)),
+                ("edge_ms", Integer(1, 1000)),
+                ("fall_cents_x100", Integer(0, 120_000)),
             ],
             // The modes fall in pitch after the strike (a membrane's), each
             // opens over its own time (a gong's upper partials come late:

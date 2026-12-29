@@ -374,12 +374,19 @@ pub struct WrittenDdlRound {
     pub figures: Vec<DrawnFigure>,
 }
 
-/// A writing or review request that brought no answer to use, while the run
+/// Counts for a drawable first answer, only while its retry is pending.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct WrittenCounts {
+    pub problems: usize,
+    pub instructions: usize,
+}
+
+/// A writing or review request whose answer was not used, while the run
 /// went on with the DDL it had (I-797, 2026-12-26): its stage, whether it gave
 /// the compiler's findings back, and why. The reason is the provider's
-/// failure, a detail that names it better, `undrawable` for a review's answer
-/// that drew nothing, or `undrawn` or `prompt` for a review that could not be
-/// asked for.
+/// failure, a more specific detail, `undrawable` for an answer that drew
+/// nothing, `more_problems` for a worse retry, or `undrawn` or `prompt`
+/// for a review that could not be requested.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WrittenDdlStop {
@@ -1079,6 +1086,8 @@ pub struct PipelineSnapshot {
     /// request is out: it is used when that request fails.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_fallback: Option<VisibleDocument>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written_counts: Option<WrittenCounts>,
     /// The record of a read-and-draw run (2026-10-25): made when the run
     /// starts and kept after it commits, for the host to save with the work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1741,6 +1750,7 @@ impl PipelineSnapshot {
             ColorsContext::forget(&pending.printed, &pending.handoff);
         }
         self.image_fallback = None;
+        self.written_counts = None;
         let payload = json!({
             "variation_id": self.variation_id,
             "document": document,
@@ -4765,6 +4775,7 @@ fn advance_impl(
                 state.delivery = None;
                 state.stage1_fallback = None;
                 state.image_fallback = None;
+                state.written_counts = None;
                 // A value kept for a stage's answer is valid only while that stage waits.
                 state.composition = None;
                 state.laws = None;
@@ -5031,6 +5042,7 @@ fn advance_impl(
             laws_move: None,
             image_ddl: None,
             image_fallback: None,
+            written_counts: None,
             description_ddl: None,
             catalog_reading: None,
             run_finished: Vec::new(),

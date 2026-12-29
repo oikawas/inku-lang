@@ -12,6 +12,7 @@ This file records changes chronologically. If a historical note conflicts with t
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
 - On Android, iPhone, iPad and Mac, the setting that puts Exif in the source note no longer lists the lens. What goes into the note does not change.
 - On the iPad, a short, quick pull now moves a thing in a picture. Before, it could be taken back when the finger was lifted, and nothing moved.
+- When writing or reviewing instructions from an image or description, a retry with more problems now gives way to the first answer if it draws at least half as many instructions.
 - In the Mac and iPad apps, when only refinement options are unsaved, the question before quitting now reads “Discard the refinement options and quit?” instead of “Discard your changes and quit?”
 - In the Mac, iPad and iPhone apps, English messages now use the singular for a count of one: “Exported 1 file.” instead of “Exported 1 files.” This covers the messages for exports, the trash, candidates, the demo and similar.
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.

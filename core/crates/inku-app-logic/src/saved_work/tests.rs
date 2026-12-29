@@ -471,7 +471,10 @@ fn placement_record_round_trips_through_the_pack() {
 /// I-797: apps older than `stops` refuse a record that has it.
 #[test]
 fn the_pack_leaves_out_why_a_request_brought_no_answer() {
-    let stops = json!([{"stage":"review_description_ddl","reason":"input_over_budget"}]);
+    let stops = json!([
+        {"stage":"write_description_ddl","asked_again":true,"reason":"more_problems"},
+        {"stage":"review_description_ddl","reason":"input_over_budget"}
+    ]);
     let mut input = request("import-mac-b409");
     input["refinement"]["description_ddl"] =
         json!({"description":"d","reading_state":"off","stops":stops});

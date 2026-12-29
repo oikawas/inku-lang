@@ -1398,6 +1398,159 @@ mod tests {
         assert_eq!(message(&again), message(&state));
     }
 
+    #[test]
+    fn retry_selection_precedes_salvaging_stopping_lines() {
+        // Supply the stopping-line diagnostic directly, as in the image salvage test.
+        // Today's compiler already omits a headless line on its own.
+        let start = start(false, SketchRequest::Off).snapshot;
+        let first = format!("{GOOD}\n{UNREAD}");
+        for drawable in [true, false] {
+            let mut state = write(&start, if drawable { &first } else { HEADLESS }).snapshot;
+            let second = state
+                .new_document(declared(&format!("{ADDED}\n{HEADLESS}")))
+                .unwrap();
+            let mut check = crate::image_ddl::check_image_document(
+                &second.document().unwrap(),
+                &[],
+                &state.config.compiler,
+            )
+            .unwrap();
+            check.drawable = false;
+            check.instructions = 0;
+            check.stopping = Some(vec![(HEADLESS.to_owned(), "stop".to_owned())]);
+            let selected = state
+                .select_written_document(
+                    LlmStage::WriteDescriptionDdl,
+                    second,
+                    &check,
+                    0,
+                    None,
+                    true,
+                )
+                .unwrap()
+                .unwrap();
+            let record = state.description_ddl.unwrap();
+            if drawable {
+                assert_eq!(selected.source, declared(&first));
+                assert!(record.dropped.is_empty());
+                assert_eq!(record.stops[0].reason, "undrawable");
+            } else {
+                assert_eq!(selected.source, declared(ADDED));
+                assert_eq!(record.dropped, [HEADLESS]);
+            }
+        }
+    }
+
+    #[test]
+    fn retry_selection_in_writing_and_review_is_local_to_the_stage() {
+        let first = format!("{GOOD}\n{UNREAD}");
+        let equal = format!("{ADDED}\n{UNREAD}");
+        let worse = format!("{ADDED}\n{UNREAD}\n{HEADLESS}");
+        for review in [false, true] {
+            let mut state = start(review, SketchRequest::Off).snapshot;
+            if review {
+                state = write(&state, ADDED).snapshot;
+                state = reply(&state, drawn(&state)).snapshot;
+            }
+            let waiting = write(&state, &first).snapshot;
+            assert_eq!(waiting.written_counts.unwrap().problems, 1);
+            for (answer, chosen, reason) in [
+                (worse.as_str(), first.as_str(), Some("more_problems")),
+                (equal.as_str(), equal.as_str(), None),
+                (ADDED, ADDED, None),
+                (HEADLESS, first.as_str(), Some("undrawable")),
+            ] {
+                let done = write(&waiting, answer).snapshot;
+                assert_eq!(committed_source(&done), declared(chosen));
+                let record = done.description_ddl.as_ref().unwrap();
+                assert!(record.dropped.is_empty());
+                assert!(done.written_counts.is_none());
+                assert_eq!(record.stops.last().map(|s| s.reason.as_str()), reason);
+                if let Some(stop) = record.stops.last() {
+                    assert!(stop.asked_again);
+                    assert_eq!(stop.stage, record.rounds.last().unwrap().stage);
+                }
+            }
+            let mut old = waiting;
+            old.written_counts = None;
+            old.snapshot_digest.clear();
+            old.snapshot_digest =
+                crate::protocol::value_digest("inku.pipeline-snapshot.v1", &old).unwrap();
+            let bytes = serde_json::to_string(&old).unwrap();
+            assert!(!bytes.contains("written_counts"));
+            let restored: PipelineSnapshot = serde_json::from_str(&bytes).unwrap();
+            assert_eq!(
+                committed_source(&write(&restored, &worse).snapshot),
+                declared(&worse)
+            );
+        }
+        let state = write(&start(true, SketchRequest::Off).snapshot, &first).snapshot;
+        let state = write(&state, &worse).snapshot;
+        assert!(state.written_counts.is_none());
+        let state = reply(&state, drawn(&state)).snapshot;
+        let state = write(&state, HEADLESS).snapshot;
+        assert!(state.written_counts.is_none());
+        assert_eq!(
+            committed_source(&write(&state, &worse).snapshot),
+            declared(&worse)
+        );
+    }
+
+    #[test]
+    fn retry_selection_counts_measures_and_restores_the_first_mapping() {
+        let mut config = read_config(true);
+        config.description_ddl.as_mut().unwrap().placement =
+            Some(super::super::PlacementMode::Words);
+        let start = composed_with(config);
+        let state = answer_text(&start, &composition(golden()).to_string()).snapshot;
+        let woman = WOMAN.replace("画面の横0.4、縦0.4の位置", "「左上」（横0.4、縦0.4）");
+        let first = sentences(
+            &state,
+            &[
+                (0, "背景を白で埋める。"),
+                (1, &woman),
+                (2, SHADE),
+                (2, HEADLESS),
+            ],
+        )
+        .snapshot;
+        let n = first.written_counts.unwrap();
+        assert_eq!(n.problems, 1);
+        let chosen = sentences(
+            &first,
+            &[
+                (0, "背景を白で埋める。"),
+                (2, &woman),
+                (1, SHADE),
+                (2, UNREAD),
+                (2, HEADLESS),
+            ],
+        )
+        .snapshot;
+        let record = composition_record(&chosen);
+        assert_eq!(
+            record.known.iter().find(|s| s.text == woman).unwrap().thing,
+            1
+        );
+        assert!(!record.known.iter().any(|s| s.text == woman && s.thing == 2));
+        assert!(record.measures[0].fit_kept);
+        assert_eq!(
+            chosen.placement_record.as_ref().unwrap()["placements"][0]["law"],
+            "B1",
+            "{:?} {:?}",
+            chosen.placement_record,
+            record.measures
+        );
+        assert_eq!(
+            chosen.description_ddl.as_ref().unwrap().stops[0].reason,
+            "more_problems"
+        );
+        let far = WOMAN.replace("0.4", "0.95");
+        let off = sentences(&state, &[(1, &far), (2, SHADE)]).snapshot;
+        assert_eq!(off.description_ddl.as_ref().unwrap().rounds[0].problems, 0);
+        assert!(off.written_counts.unwrap().problems > 0);
+    }
+
     /// A run asked again for the lines to change names every bad line once,
     /// the sentences without a head beside the other problems (69ba940e: 23
     /// lines; until DDL engine 89 the check named 2 of them, I-775). The round

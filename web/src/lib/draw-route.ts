@@ -288,6 +288,11 @@ export type DescriptionDdlRound = {
 export type WrittenDdlStop = { stage?: string; asked_again?: boolean; reason?: string };
 
 export function stopNote(stop: WrittenDdlStop, isJapanese: boolean): string {
+	if (stop.reason === 'more_problems') {
+		return isJapanese
+			? '聞き直しの答えの方が直す所が多いので、前の答えを使った'
+			: 'Used the first answer because the second had more problems to fix';
+	}
 	const reason = fallbackReason(stop.reason, isJapanese);
 	const again = stop.asked_again ? (isJapanese ? '（聞き直し）' : ' (asked again)') : '';
 	return isJapanese ? `${again} · 使える答えなし（${reason}）` : `${again} · no answer to use (${reason})`;

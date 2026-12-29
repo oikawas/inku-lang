@@ -490,6 +490,16 @@ mod tests {
     }
 
     #[test]
+    fn retry_selection_also_keeps_a_better_image_answer() {
+        let state = start(image_config(false), false).snapshot;
+        let first = format!("{GOOD}\n{UNREAD}");
+        let state = answer(&state, &first).snapshot;
+        let done = answer(&state, &format!("{first}\n{HEADLESS}")).snapshot;
+        assert_eq!(committed_source(&done), declared(&first));
+        assert_eq!(done.image_ddl.unwrap().stops[0].reason, "more_problems");
+    }
+
+    #[test]
     fn lines_the_compiler_did_not_draw_are_given_back_once() {
         let state = start(image_config(false), false).snapshot;
         let returned = answer(&state, &format!("{GOOD}\n{UNREAD}"));

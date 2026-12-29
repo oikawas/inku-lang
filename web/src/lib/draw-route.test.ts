@@ -216,6 +216,12 @@ test('a read-and-draw run that stops says why, with the failure of its own reque
 	assert.ok(pipelineAttentionText('description_ddl_failed', { ...limited, failure: 'malformed_payload' }, en).includes('length limit'));
 });
 
+test('a worse retry explains why the first answer was kept', () => {
+	const stop = { asked_again: true, reason: 'more_problems' };
+	assert.equal(stopNote(stop, true), '聞き直しの答えの方が直す所が多いので、前の答えを使った');
+	assert.equal(stopNote(stop, false), 'Used the first answer because the second had more problems to fix');
+});
+
 test('a missing review says why, and one nobody asked for does not', () => {
 	const stage = 'review_description_ddl';
 	assert.equal(reviewStateNote({ rounds: [{ stage: 'write_description_ddl' }] }, true), '見比べなし');

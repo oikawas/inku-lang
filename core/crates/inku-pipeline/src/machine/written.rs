@@ -140,6 +140,39 @@ impl WrittenRecord for DescriptionDdlRecord {
     }
 }
 
+impl super::WrittenCounts {
+    fn prefer_over(
+        self,
+        drawable: bool,
+        problems: usize,
+        instructions: usize,
+    ) -> Option<&'static str> {
+        if !drawable {
+            Some(UNDRAWABLE)
+        } else if self.problems < problems && self.instructions >= instructions.div_ceil(2) {
+            Some("more_problems")
+        } else {
+            None
+        }
+    }
+}
+
+#[test]
+fn retry_selection_requires_at_least_half_the_instructions() {
+    let first = |problems, instructions| super::WrittenCounts {
+        problems,
+        instructions,
+    };
+    assert_eq!(
+        first(2, 63).prefer_over(true, 15, 64),
+        Some("more_problems")
+    );
+    assert_eq!(first(1, 1).prefer_over(true, 2, 50), None);
+    assert_eq!(first(1, 25).prefer_over(true, 2, 50), Some("more_problems"));
+    assert_eq!(first(1, 25).prefer_over(true, 2, 51), None);
+    assert_eq!(first(1, 1).prefer_over(false, 0, 0), Some(UNDRAWABLE));
+}
+
 impl PipelineSnapshot {
     fn written(&self) -> Result<Written, ProtocolError> {
         match (&self.image_ddl, &self.description_ddl) {
@@ -591,6 +624,7 @@ impl PipelineSnapshot {
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
         let written = self.written()?;
+        let known_before = self.composed().map(|record| record.known.len());
         let Some((source, figures)) = self.written_source(written, response)? else {
             return self.failure(ProviderFailure::SchemaViolation, spent_ms, events);
         };
@@ -633,17 +667,14 @@ impl PipelineSnapshot {
             return Ok(());
         }
         self.action = None;
-        let usable = if written == Written::Description
-            && let Some(cleared) = inku_ddl::numeric_range::placement_phrase::clear_overlong_paths(
-                &candidate.source,
-                self.config.language,
-            ) {
-            let empty = self.new_document(cleared)?;
-            let after = self.check_written(&empty)?;
-            self.usable_written_document(&empty, &after)?
-        } else {
-            self.usable_written_document(&candidate, &check)?
-        };
+        let usable = self.select_written_document(
+            stage,
+            candidate,
+            &check,
+            things.len(),
+            known_before,
+            asked_again,
+        )?;
         let prefix = written.prefix();
         if Written::writes(stage) {
             match usable.or_else(|| self.image_fallback.take()) {
@@ -678,6 +709,55 @@ impl PipelineSnapshot {
             };
             self.commit_written(written, document, events)
         }
+    }
+
+    // Keep both rounds for diagnostics, but only repair the selected answer.
+    pub(super) fn select_written_document(
+        &mut self,
+        stage: LlmStage,
+        mut candidate: VisibleDocument,
+        check: &ImageDdlCheck,
+        thing_problems: usize,
+        known_before: Option<usize>,
+        asked_again: bool,
+    ) -> Result<Option<VisibleDocument>, ProtocolError> {
+        let reason = self
+            .written_counts
+            .take()
+            .filter(|_| asked_again)
+            .and_then(|first| {
+                first.prefer_over(
+                    check.drawable,
+                    check.problems.len() + thing_problems,
+                    check.instructions,
+                )
+            });
+        if let Some(reason) = reason {
+            candidate = self
+                .image_fallback
+                .take()
+                .ok_or(ProtocolError::InvalidState)?;
+            if let Some(len) = known_before {
+                self.composition_mut()?.known.truncate(len);
+            }
+            self.record_stop(stage, true, reason)?;
+        }
+        if self.written()? == Written::Description
+            && let Some(cleared) = inku_ddl::numeric_range::placement_phrase::clear_overlong_paths(
+                &candidate.source,
+                self.config.language,
+            )
+        {
+            let empty = self.new_document(cleared)?;
+            let after = self.check_written(&empty)?;
+            return Ok(self
+                .usable_written_document(&empty, &after)?
+                .or_else(|| reason.map(|_| candidate)));
+        }
+        if reason.is_some() {
+            return Ok(Some(candidate));
+        }
+        self.usable_written_document(&candidate, check)
     }
 
     fn check_written(&self, candidate: &VisibleDocument) -> Result<ImageDdlCheck, ProtocolError> {
@@ -762,6 +842,10 @@ impl PipelineSnapshot {
         };
         if check.drawable {
             self.image_fallback = Some(candidate.clone());
+            self.written_counts = Some(super::WrittenCounts {
+                problems: check.problems.len() + things.len(),
+                instructions: check.instructions,
+            });
         } else if !Written::writes(stage) {
             self.record_stop(stage, false, UNDRAWABLE)?;
         }
@@ -827,6 +911,7 @@ impl PipelineSnapshot {
             return self.commit_written(written, document, events);
         };
         *self.written_record()?.before_review() = Some(document.source.clone());
+        self.written_counts = None;
         self.image_fallback = Some(document.clone());
         self.phase = PipelinePhase::AwaitingImageReviewDrawing;
         self.delivery = None;
@@ -985,6 +1070,7 @@ impl PipelineSnapshot {
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
         self.image_fallback = None;
+        self.written_counts = None;
         if written == Written::Description && self.colors_before_commit() {
             return self.begin_description_colors(document, events);
         }

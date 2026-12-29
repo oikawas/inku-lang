@@ -582,6 +582,27 @@ pub fn synthesize_stroke(request: StrokeRequest) -> StrokeResult {
 /// Synthesize a straight stroke performed with `hand`.
 #[must_use]
 pub fn synthesize_stroke_by(request: StrokeRequest, hand: BandHand) -> StrokeResult {
+    synthesize_line(request, hand, None)
+}
+
+// Fill and surface strokes have no paper scale and keep their full fade.
+fn event_width(event: Option<StrokeEvent>, width: f64, short_side: Option<f64>) -> f64 {
+    match event {
+        Some(StrokeEvent::Catch) => 1.45,
+        Some(StrokeEvent::Fade) => {
+            let Some(side) = short_side else { return 0.04 };
+            let t = ((width * 1000.0 / side - 4.0) / 12.0).clamp(0.0, 1.0);
+            0.04 + 0.96 * t * t * (3.0 - 2.0 * t)
+        }
+        _ => 1.0,
+    }
+}
+
+pub(crate) fn synthesize_line(
+    request: StrokeRequest,
+    hand: BandHand,
+    short_side: Option<f64>,
+) -> StrokeResult {
     let StrokeRequest {
         start,
         end,
@@ -643,18 +664,15 @@ pub fn synthesize_stroke_by(request: StrokeRequest, hand: BandHand) -> StrokeRes
         };
         let mut lateral = energy * grammar.energy_lateral * sway_width * (0.18 + 0.82 * envelope);
         let event = events.get(&index).copied();
-        let mut event_width = 1.0;
         match event {
             Some(StrokeEvent::Catch) => {
-                event_width = 1.45;
                 lateral += (unit(seed, "catch-side", index as i64) * 2.0 - 1.0) * sway_width * 0.35;
             }
-            Some(StrokeEvent::Fade) => event_width = 0.04,
             Some(StrokeEvent::Correction) => {
                 lateral +=
                     (unit(seed, "correction-kick", index as i64) * 2.0 - 1.0) * sway_width * 0.25;
             }
-            None => {}
+            Some(StrokeEvent::Fade) | None => {}
         }
         let mut profile = 1.0;
         if grammar.taper != 0.0 {
@@ -663,9 +681,8 @@ pub fn synthesize_stroke_by(request: StrokeRequest, hand: BandHand) -> StrokeRes
         if grammar.bulge != 0.0 {
             profile *= 1.0 + grammar.bulge * envelope;
         }
-        let mut width =
-            (base_width * profile * (1.0 + grammar.energy_width * energy * 0.45) * event_width)
-                .max(0.015);
+        let natural = base_width * profile * (1.0 + grammar.energy_width * energy * 0.45);
+        let mut width = (natural * event_width(event, natural, short_side)).max(0.015);
         let mut gesture = Point::new(0.0, 0.0);
         if gesture_amplitude != 0.0 {
             let (window, lateral_gesture, longitudinal_gesture) = if grammar.periodic {
@@ -784,7 +801,7 @@ const OIL_FILL_NOISE_SPAN: f64 = 8.0;
 /// Synthesize one performed stroke along an arbitrary intended centerline.
 #[must_use]
 pub fn synthesize_contour(request: ContourStrokeRequest<'_>) -> ContourStrokeResult {
-    synthesize_contour_by(request, BandHand::ROUND)
+    synthesize_contour_by(request, BandHand::ROUND, None)
 }
 
 /// Synthesize one performed stroke along a centerline with `hand`.
@@ -792,6 +809,7 @@ pub fn synthesize_contour(request: ContourStrokeRequest<'_>) -> ContourStrokeRes
 pub(crate) fn synthesize_contour_by(
     request: ContourStrokeRequest<'_>,
     hand: BandHand,
+    short_side: Option<f64>,
 ) -> ContourStrokeResult {
     let ContourStrokeRequest {
         centerline,
@@ -927,18 +945,15 @@ pub(crate) fn synthesize_contour_by(
         };
         let mut lateral = energy * grammar.energy_lateral * sway_width * (0.18 + 0.82 * envelope);
         let mut event = events.get(&index).copied();
-        let mut event_width = 1.0;
         match event {
             Some(StrokeEvent::Catch) => {
-                event_width = 1.45;
                 lateral += (unit(seed, "catch-side", index as i64) * 2.0 - 1.0) * sway_width * 0.35;
             }
-            Some(StrokeEvent::Fade) => event_width = 0.04,
             Some(StrokeEvent::Correction) => {
                 lateral +=
                     (unit(seed, "correction-kick", index as i64) * 2.0 - 1.0) * sway_width * 0.25;
             }
-            None => {}
+            Some(StrokeEvent::Fade) | None => {}
         }
         let mut profile = 1.0;
         if terminal == StrokeTerminal::Loaded && !grammar.periodic {
@@ -951,9 +966,8 @@ pub(crate) fn synthesize_contour_by(
                 profile *= 1.0 + grammar.bulge * envelope;
             }
         }
-        let mut width =
-            (base_width * profile * (1.0 + grammar.energy_width * energy * 0.45) * event_width)
-                .max(0.015);
+        let natural = base_width * profile * (1.0 + grammar.energy_width * energy * 0.45);
+        let mut width = (natural * event_width(event, natural, short_side)).max(0.015);
         let mut gesture = 0.0;
         if gesture_amplitude != 0.0 {
             let mut window = if closed { 1.0 } else { edge_window(t) };
@@ -1051,6 +1065,103 @@ pub(crate) fn synthesize_contour_by(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fade_recovers_monotonically_in_short_side_units() {
+        let fade = |width, side| event_width(Some(StrokeEvent::Fade), width, Some(side));
+        assert_eq!(fade(4.0, 1000.0), 0.04);
+        assert_eq!(fade(16.0, 1000.0), 1.0);
+        for i in 1..=200 {
+            let w = f64::from(i) / 10.0;
+            assert!(fade(w, 1000.0) >= fade(w - 0.1, 1000.0));
+            assert_eq!(fade(w, 1000.0), fade(w * 2.0, 2000.0));
+        }
+    }
+
+    #[test]
+    fn wide_lines_and_contours_keep_their_width_at_fades() {
+        let points: Vec<_> = (0..101)
+            .map(|i| Point::new(f64::from(i) * 10.0, 0.0))
+            .collect();
+        let weight = Weight::BrushThick;
+        let seed = (0..1000)
+            .find(|&seed| {
+                event_map(seed, grammar(weight).event_rate, points.len())
+                    .values()
+                    .any(|event| *event == StrokeEvent::Fade)
+            })
+            .unwrap();
+        let line = StrokeRequest {
+            start: points[0],
+            end: points[100],
+            base_width: 60.0,
+            weight,
+            seed,
+            sample_count: points.len(),
+            wild: false,
+            grid_step: 0.0,
+            support: crate::support::DEFAULT_SUPPORT,
+        };
+        let contour = ContourStrokeRequest {
+            centerline: &points,
+            base_width: line.base_width,
+            weight,
+            seed,
+            closed: false,
+            anchors: &BTreeSet::new(),
+            grid_step: 0.0,
+            wild: false,
+            support: line.support,
+            terminal: StrokeTerminal::Taper,
+        };
+        let hand = BandHand::ROUND;
+        let thin = StrokeRequest {
+            base_width: 1.0,
+            ..line
+        };
+        assert_eq!(
+            synthesize_line(thin, hand, Some(1000.0)),
+            synthesize_stroke(thin)
+        );
+        // Fills use loaded ends, surfaces use tapered ends. Both keep
+        // the original 4% width even for a broad pass.
+        let fill = ContourStrokeRequest {
+            terminal: StrokeTerminal::Loaded,
+            ..contour
+        };
+        for pass in [fill, contour] {
+            let full_fade = synthesize_contour_by(pass, hand, Some(100_000.0));
+            let original = synthesize_contour(pass);
+            assert_eq!(original, full_fade);
+        }
+        for (marks, original) in [
+            (
+                synthesize_line(line, hand, Some(1000.0)).samples,
+                synthesize_stroke(line).samples,
+            ),
+            (
+                synthesize_contour_by(contour, hand, Some(1000.0)).samples,
+                synthesize_contour(contour).samples,
+            ),
+            (
+                synthesize_contour_by(fill, hand, Some(1000.0)).samples,
+                synthesize_contour(fill).samples,
+            ),
+        ] {
+            let mut fades = 0;
+            for (i, sample) in marks.iter().enumerate() {
+                if sample.event == Some(StrokeEvent::Fade) {
+                    fades += 1;
+                    // The paper response multiplies both widths after the fade.
+                    assert!((original[i].width / sample.width - 0.04).abs() < 1e-14);
+                    assert!(sample.width > 0.7 * marks[i - 1].width.min(marks[i + 1].width));
+                } else {
+                    assert_eq!(*sample, original[i]);
+                }
+            }
+            assert!(fades > 0);
+        }
+    }
 
     #[test]
     fn a_band_hand_keeps_the_octaves_its_samples_can_draw() {

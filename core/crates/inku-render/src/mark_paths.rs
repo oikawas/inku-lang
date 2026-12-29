@@ -20,7 +20,7 @@ use crate::planning::instruction_anchor_on_canvas;
 use crate::stroke::{
     BandHand, ContourStrokeRequest, ContourStrokeResult, StrokeRequest, StrokeSample,
     StrokeTerminal, outline_for_centerline, stroke_event_count, synthesize_contour_by,
-    synthesize_stroke_by,
+    synthesize_line,
 };
 use crate::support::{Support, support_with_mark_word};
 use crate::svg::{Element, closed_polyline_path, format_number, points_list, write_number};
@@ -319,7 +319,7 @@ pub(crate) fn connected_line_centerline(
         } else {
             BandHand::ROUND
         };
-        let stroke = synthesize_stroke_by(
+        let stroke = synthesize_line(
             StrokeRequest {
                 start,
                 end,
@@ -332,6 +332,7 @@ pub(crate) fn connected_line_centerline(
                 support: crate::support::DEFAULT_SUPPORT,
             },
             hand,
+            Some(canvas.unit()),
         );
         add_line_hand(&mut centerline, &stroke.samples, start, end);
     }
@@ -721,7 +722,7 @@ pub(crate) fn hand_line(
         if broken {
             intended.clone_from(&centerline);
         }
-        let varied = synthesize_stroke_by(
+        let varied = synthesize_line(
             StrokeRequest {
                 start,
                 end,
@@ -734,6 +735,7 @@ pub(crate) fn hand_line(
                 support,
             },
             hand,
+            Some(context.canvas.unit()),
         );
         if !has_connected_centerline && instruction.weight != Weight::Computer {
             add_line_hand(&mut centerline, &varied.samples, start, end);
@@ -778,7 +780,7 @@ pub(crate) fn hand_line(
             )
         }
     } else {
-        let stroke = synthesize_stroke_by(
+        let stroke = synthesize_line(
             StrokeRequest {
                 start,
                 end,
@@ -791,6 +793,7 @@ pub(crate) fn hand_line(
                 support,
             },
             hand,
+            Some(context.canvas.unit()),
         );
         #[cfg(feature = "geometry-export")]
         drawn_line::record(stroke.samples.iter().map(|sample| sample.point));
@@ -955,6 +958,7 @@ pub(crate) fn hand_contour(
             terminal: StrokeTerminal::Taper,
         },
         hand,
+        Some(context.canvas.unit()),
     );
     let drawn = hand_contour_of(instruction, style, context, closed, &stroke);
     if !broken_line::cuts(instruction) {
@@ -1193,7 +1197,7 @@ mod tests {
             grid_step: 0.0,
             support: crate::support::DEFAULT_SUPPORT,
         };
-        let hand = synthesize_stroke_by(request, BandHand::ROUND);
+        let hand = synthesize_line(request, BandHand::ROUND, Some(canvas.unit()));
         add_line_hand(&mut varied, &hand.samples, start, end);
         assert_eq!(varied.first(), Some(&start));
         assert_eq!(varied.last(), Some(&end));

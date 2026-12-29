@@ -283,9 +283,9 @@ def test_vertical_saved_work_uses_even_rounding(people):
     assert answer["engine_version"] == 15
     assert answer["seed"] == "14315741823210067899"
     provenance = answer["provenance"]
-    assert provenance["render_engine_version"] == "116"
+    assert provenance["render_engine_version"] == "117"
     assert provenance["mapping_asset_sha256"] == "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4"
-    assert provenance["material_digest"] == "a87906d7580cdd89c009c0181e238b45192923274ef0f9b394bd9c6805c95f3d"
+    assert provenance["material_digest"] == "e517d76d4041a40c6594a6c898f6024bf256f853a0df1b7288b4ac87589e6510"
     data = json.dumps(answer, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     digest = hashlib.sha256(b"inku.onpu.v1\0" + len(data).to_bytes(8, "big") + data).hexdigest()
-    assert digest == "95546618886d7ff4c39d8b8fdf80fbbfd8010bf8453b00d64787fe692323a117"
+    assert digest == "9e63de3b3e0b54d2dbc4753f786c9751b57a80112d8c1176bec5eb5cde2f01e8"

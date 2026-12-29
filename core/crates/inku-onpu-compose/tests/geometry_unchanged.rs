@@ -11,6 +11,9 @@
 //!
 //! `w02` was taken again at render engine 115: the watercolor circle's
 //! appearance centres its edge noise (`k4="0.25"`), and nothing else differs.
+//!
+//! The works with a large noise seed (w01, w03 to w06, w09, w10) were taken again at
+//! render engine 116, which writes those seeds below 2^24.
 
 use inku_render::geometry_export::{GeometryScene, export_geometry, export_geometry_marks};
 use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
@@ -127,7 +130,7 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w01",
-        "58cf58e098b62b58272a9a52f9705447acef076d172d15310f932671033fb492",
+        "47b22bbc1874705372b28425390e96a2e791d096fb002a1723e2378b7a0bd277",
     ),
     (
         "w02",
@@ -135,19 +138,19 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w03",
-        "b479a9f24cc31654de17989a3bcf73f7c1185430dc4b94b528991348105ec971",
+        "e3564172a78bf2a6936053b8e7f04f122c22cf78762e4994806529b265c507ed",
     ),
     (
         "w04",
-        "2929072e14ff6243b6a96e788985d21ddce26d92157ceb1a88b42ac0d9fc0748",
+        "45a0951d14d6c22c504b2d04fa87234e3d9ace074c46a6b988693675ab18c61d",
     ),
     (
         "w05",
-        "12b20dc4d7142f811c633eace4894a60ddf59b234c91ce6486ef092d04856a8b",
+        "9125a2dfa730e8e8272d5f4b69a3275875e56cd8edba11e8deec13da33909b82",
     ),
     (
         "w06",
-        "4df93f1e713a3239d4f2f45149bba86f0ce0b36879dfab35f3a8e59af12c0ff7",
+        "e5ed888ce7fba0233d8c71dfc810e6af2329af212a6da8964f63b54ff0086343",
     ),
     (
         "w07",
@@ -159,11 +162,11 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w09",
-        "e7e9b8ad46be49ab90e87d1ed87a5670361d2345373e3aec8ac7eb99c3e0b087",
+        "fbe00bd8bd064896a06f38f4208dd5dc1343c5270d890ad8836f1afcedd86508",
     ),
     (
         "w10",
-        "4cef5698fc2d783f34fefd956da6e5f9301ed1a56033adac464fe3edde8349b9",
+        "608cf6114c26175c902eeece5505a4472e66c905508a73ce4e25ebdd313e7721",
     ),
     (
         "w11",

@@ -8,12 +8,9 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The drawing prompts now show scene words’ colors and ask for shapes when a scene word conflicts with the described color, relative position or size.
-- Writing and review prompts now show how many sentences large scene words use so the writer can leave room for later sentences.
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
 - On Android, iPhone, iPad and Mac, the setting that puts Exif in the source note no longer lists the lens. What goes into the note does not change.
 - On the iPad, a short, quick pull now moves a thing in a picture. Before, it could be taken back when the finger was lifted, and nothing moved.
-- When writing or reviewing instructions from an image or description, a retry with more problems now gives way to the first answer if it draws at least half as many instructions.
 - In the Mac and iPad apps, when only refinement options are unsaved, the question before quitting now reads “Discard the refinement options and quit?” instead of “Discard your changes and quit?”
 - In the Mac, iPad and iPhone apps, English messages now use the singular for a count of one: “Exported 1 file.” instead of “Exported 1 files.” This covers the messages for exports, the trash, candidates, the demo and similar.
 - The Mac, iPad and iPhone apps now have **Examples**. Choose one of the texts provided as the description of a new work. Painting does not start.
@@ -1231,6 +1228,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.696 (2026-12-30 / Build 1788)
+
+- The drawing prompts now show scene words’ colors and ask for shapes when a scene word conflicts with the described color, relative position or size.
+- Writing and review prompts now show how many sentences large scene words use so the writer can leave room for later sentences.
+- When writing or reviewing instructions from an image or description, a retry with more problems now gives way to the first answer if it draws at least half as many instructions.
 
 ## v2.15.695 (2026-12-30 / Build 1787)
 

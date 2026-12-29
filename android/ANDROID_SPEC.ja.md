@@ -32,6 +32,7 @@ Android の今の画面を記す。下の日付付きの節に残る制作の画
   - **色**：端末は候補を集めるだけで、選ぶのは core の `saved_variants.color_choice`。候補は、系列でまだ使っていない色カタログと、親の子でまだ使っていない配色の先頭 8 件まで。系列の作品の配色を、比べる相手として渡す。
   - **てざわり**：core の `saved_variants.uniform_tool_choice` に、親の子でまだ使っていない道具を渡し、作品全体を 1 つの道具にする案を受け取る。色もてざわりも 1 回に 3 枚で、LLM は使わない。使った物は保存した系譜の辺から集めるので、起動し直した後も続きから出る。集め方は共有の fixture `fixtures/phone-series-choices.json` で Apple と揃える。
   - **構図・言葉・モデル**：記述があり、記述固定でない作品にだけ出す。構図は画の型・主の法則・命題のどれか 1 つを替える。型・法則は 1 枚か 4 枚、自分で書いた命題は 1 枚、AI の出す命題は 4 枚で、命題の案は言葉で描いた記録のある作品にだけ頼める。端末内のモデルでは構図を変えられない。言葉は 1 枚、モデルは 4 つまで。
+  - **筆致制限**：どの推敲も元の作品の記録（`drawnWild`）で描き、記録が無ければ制限ありで描く。切り替えは置かない。「描くときのデフォルト」の値は使わない。
 - **楽譜からの描き直し**：保存した Score は、読んだ文字列のまま共有 core と作品の行へ渡す。Android の JSON を通すと `1.0` が `1` に変わり、親の Score と一致しないとして保存が断られる。
 - **ごみ箱**：確かめずに 1 つの transaction で移し、約 5 秒「元に戻す」を出す。戻すのは今移した分だけ。一覧は無く、設定の「データ」で「全部戻す」「空にする…」を選ぶ。どちらも描いている間と書き出しの間は押せない。
 - **系譜にだけ残る作品**：`lineage_nodes.state` が `lineage_only` の作品は、一覧・系列・ごみ箱の枚数・「全部戻す」・「空にする…」・全作品の書き出しのどれにも入れない（`PhoneLibraryDao` の `SHOWN`）。新しい読みを足す時も同じ条件を付ける。
@@ -240,7 +241,7 @@ Step 8c として、作品パックの複数作品対応・OS からの直接起
 
 Step 8b として、推敲メニューへ「構図と法則を変える（`composition-form`）」と「物の置き場を変える（配置の物選択パッド）」を追加した。
 
-- 構図と法則を変える（`CompositionFormSheet`）：`PaintRequest` と `AndroidWorkPipeline` の `compositionJson` を拡張し、7 種の画の型（`one_corner / all_over / bands / dividing_line / grid / flock_and_stray / unequal_triangle`）および主の法則（`B1`〜`B10` 等）を指定して親作品から描き直せるようにした（推敲メニューの LLM グループに配置）。
+- 構図と法則を変える（`CompositionFormSheet`）：`PaintRequest` と `AndroidWorkPipeline` の `compositionJson` を拡張し、7 種の画の型（`one_corner / all_over / bands / dividing_line / grid / flock_and_stray / unequal_triangle`）および主の法則（`B1`〜`B10` 等）を指定して親作品から描き直せるようにした（推敲メニューの LLM グループに配置）。筆致制限の切り替えは作品の記録から始まり、その窓の 1 回の描画だけに効く。
 - 配置の物選択パッド（`RefinementPlaceSheet`, `NativePipelineBridge.chunkMoves`）：Rust 共有コアの `inku_pipeline_uniffi::chunk_moves` を JNI 公開し、`work_boxes` で抽出した動かす物一覧と 3 つの置き場パッド（黄金分割の交点・三分割の線・中心）から、LLM 送信なしで指定位置へ移動して描き直せるようにした（推敲メニューの非 LLM グループに配置）。
 
 ## 2026-11-27 作品アノテーション（Room 18・コメント・推敲の印・作品パック連携）（Step 8a）
@@ -273,7 +274,7 @@ iPhone UI 移植の Step 6 として、作品情報と生成情報の整理、�
 
 - 作品情報シートと生成情報 3 タブ（`ui/info/WorkInfoSheets.kt`, `GenerationInfoSheet`）：作品のサムネイル・ハッシュ・作成日時・キャンバス・色カタログ・記述コピー・技術メトリクス（SVG サイズ、Score version、Build 番号、トークン数、由来）をまとめた「作品情報」シートを新設し、ビューアおよび制作画面から開けるようにした。「生成情報」シートは `詳細 / プロンプト / Score JSON` の 3 タブ構成へ刷新した。
 - 推敲メニューの 3 グループボトムシート化（`ui/refinement/RefinementSheets.kt`）：`WorkActionsDialog` を `ModalBottomSheet`（`絵を練り直す / 記述・モデルから描き直す / 作品管理`）へ刷新し、LLM を使う項目へ `LLM` バッジを付け、記述のない作品や指示書主導作品ではロック理由を表示する。
-- 写生シートの独立刷新（`WorkSketchBottomSheet`）：対象作品カード、モデル選択、筆致制限を外す（Wild）トグルをボトムシート内に備えた。
+- 写生シートの独立刷新（`WorkSketchBottomSheet`）：対象作品カード、モデル選択、筆致制限を外す（Wild）トグルをボトムシート内に備えた。トグルは作品の記録から始まり、その窓の 1 回の描画だけに効く。
 - 推敲候補 UI と画材変更シートの統一（`RefinementPanel`, `ToolChangeDialog.kt`）：対象作品カード（`RefinementTargetWorkCard`）、候補タップによる拡大比較ダイアログ（`RefinementCandidateCompareDialog`）、複数候補でのチェック一括保存を双方に統一した。
 - DDL エディタ改善（`DdlEditorDialog`）：保存時 DDL へ戻す「編集を破棄」ボタンと、選択中作品の常時縮小プレビュー＋範囲ヒントを追加した（既存の歳時記語彙バーは維持）。
 
@@ -1094,7 +1095,7 @@ Androidへの転送は、Rustのpremultiplied RGBAをNDKの`RGBA_8888` Bitmapへ
 
 接続形式ごとに、Serverの`pipeline_provider.py`と同じ形で送る。`openai-compatible`はOpenAI APIの描画を除き`/chat/completions`、`gemini`は`/v1beta/models/{model}:generateContent`、`anthropic`（Claude API）は`/v1/messages`で、`x-api-key`と`anthropic-version: 2023-06-01`を付け、描画の応答は強制したtool呼び出しの`input`（ただし`anthropic`はServerと同じく、どのClaudeのモデルにも答えのtoolを`tool_choice` `auto`で渡し、その呼び出しを答えとし、本文で答えたときは最初の`{`から最後の`}`までを読む。thinkingのブロックは読まず、対象が無ければ`malformed_payload`。Claude Opus 5.5は強制したtoolを断るため）、写真はbase64の画像ブロックで送る。既定の接続先はServerの一覧と同じで、ovmsを持たず、Ollama Cloud（`ollama-cloud`、`https://ollama.com/v1`、キー必須）を持つ。ただしローカルのOllama（`ollama`、`http://127.0.0.1:11434/v1`）はAndroidでは持たない（作者の裁定、2026-09-27）。端末自身にOllamaは動かず、LANのOllamaへの平文のhttpは断るためである。接続先のモデル選択で一覧を取得する前に出す候補も、Serverの組み込みの一覧と同じにする（Geminiは`gemini-3.5-flash-lite`と`gemma-4-31b-it`。2.5系は提供終了の後に作ったAPIアカウントでは呼べない）。一覧から外したovmsとローカルのOllamaの行は、キー・名前・Base URL・モデル一覧のどれかを作者が設定していれば作者の接続先として残し、既定のままなら起動時に消す。`openai-compatible`の描画の答えは強制した関数呼び出しで求めるが、`ollama`だけはJSON schemaの`response_format`で求める。Ollamaの推論指定と出力枠は上の「Ollamaの推論指定と出力枠」に従う。hostが`api.openai.com`の描画はResponses APIを使い、推論と補助機能の要求も上の「OpenAI APIの描画と推論指定」に従う。提供元がpipelineの呼び出しをHTTPで断ったとき、pipelineが残すのは失敗の分類だけなので、Serverと同じく提供元の理由をLogcat（tag `InkuProvider`）に`provider_http_error`の1行で残す。行には、操作・モデルid・状態と、提供元のエラーの`code`・`type`・`param`・`status`、鍵に見える文字列を伏せた短いmessageを入れる。既定の接続先は起動時に不足分を補うだけで、作者が変えたサービス名とBase URLを保持する（接続形式は既定のまま、端末内の接続先のBase URLは目印なので変えない）。既定の接続先の「サービス削除」は行を消さず、Serverと同じく無効にして一覧から隠し、APIキーを消す。同じIDで追加すれば戻る。作者が追加した接続先は行ごと消す。端末内の接続先は消せない。APIキーは伏せ字とパスワード用キーボード（予測・学習なし）で入力し、「AIサービスを追加」は閉じると入力値を消す。「ローカルLLMはキー無しで使える場合がある」の注記は、キーが必須でない接続先にだけ出す。
 
-描画表現「暴れる（Wild）」（画面の名は「筆致制限を外す」、英語 Lift the stroke limit。点けると外れ、既定は消えた状態。生成情報は「外した」・「外さない」。2026-10-27に作者が改めた。Webと同じ）は`app_settings`の`render_wild`（`{"enabled":bool}`）に保存し、記述からの新しい描画（単発・バッチ・デモ・カメラ）に載せる。作品からのDDL描画は作品のWild（`render_metadata.render_wild`）を、推敲の候補は親作品のWildを継ぐ（Webの`targetWild`・`effectiveRefineWild`と同じ）。作品を選ぶと、その作品の色カタログ（自動で描いた作品は自動）とキャンバスを次の描画に使う。起動時に作品が表示されていれば、保存済みの色カタログ・キャンバスより作品の値を優先する。「履歴選択時のキャンバス・色カタログ」「DDL再描画を新しい履歴として保存」は処理を持たなかったため削除した。色カタログ選択ダイアログの戻る・外側タップはキャンセルで、キャンセルは保存値も元に戻す。作品画面・全画面の送り・検索は全作品を対象にする（以前は新しい100件だけ）。
+描画表現「暴れる（Wild）」（画面の名は「筆致制限を外す」、英語 Lift the stroke limit。点けると外れ、既定は消えた状態。生成情報は「外した」・「外さない」。2026-10-27に作者が改めた。Webと同じ）は`app_settings`の`render_wild`（`{"enabled":bool}`）に保存し、記述からの新しい描画（単発・バッチ・デモ・カメラ）に載せる。作品からのDDL描画は作品のWild（`render_metadata.render_wild`）を、推敲の候補は親作品のWildを継ぐ（Webの`targetWild`・`effectiveRefineWild`と同じ）。構図と写生の窓の切り替えは作品の記録（無ければオフ）から始まり、選んだ値はその1回の描画にだけ渡し、`render_wild`と制作条件の値を読まず、変えない。作品から描いた実行が承認や停止で制作画面に戻った間は、制作条件にその実行の値を出し、保存・停止・ほかの作品へ移る時に元の値へ戻す（`withRunWild`・`withOwnWild`）。作品を選ぶと、その作品の色カタログ（自動で描いた作品は自動）とキャンバスを次の描画に使う。起動時に作品が表示されていれば、保存済みの色カタログ・キャンバスより作品の値を優先する。「履歴選択時のキャンバス・色カタログ」「DDL再描画を新しい履歴として保存」は処理を持たなかったため削除した。色カタログ選択ダイアログの戻る・外側タップはキャンセルで、キャンセルは保存値も元に戻す。作品画面・全画面の送り・検索は全作品を対象にする（以前は新しい100件だけ）。
 
 書き出しの表示用SVGは保存したSVGそのもの、編集用SVG・汎用SVG・ライブ用SVG（`live`。編集用の構造に表示用の質感とタッチを持ち、Webの「ライブ用」と同じ）は保存Scoreを作品の色・seed・Wildでそのprofileに描き直したもの（Serverの`GET /api/history/{id}/svg?profile=`と同じ）。共有用に`cacheDir/exports`へ書いたファイルは、1日を過ぎたものを次の書き出しで消す。
 

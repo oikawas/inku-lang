@@ -9,6 +9,7 @@ This file records changes chronologically. If a historical note conflicts with t
 ## Unreleased
 
 - In the songs whose theme was played by a slowly beating synth bass (the Analog ensemble), a broad synth brass now carries the melody (Onpu engine 15). The melody lies higher and is a different tune from before, and the chords and bass are placed to match. Songs of the other ensembles do not change. Saved works are not rewritten.
+- On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
 - On Android, iPhone, iPad and Mac, the setting that puts Exif in the source note no longer lists the lens. What goes into the note does not change.
 - On the iPad, a short, quick pull now moves a thing in a picture. Before, it could be taken back when the finger was lifted, and nothing moved.
 - In the Mac and iPad apps, when only refinement options are unsaved, the question before quitting now reads “Discard the refinement options and quit?” instead of “Discard your changes and quit?”

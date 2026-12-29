@@ -22,3 +22,18 @@ internal fun InkuUiState.beginDescriptionDrawing(
     historyDescriptionLocked = null,
     message = message,
 )
+
+/**
+ * A stopped run shows its own stroke limit, which its answers and edits go on
+ * with. For a run [ofWork], a saved work, that value is the work's or its
+ * window's: the field's own is kept beside it until the run is left.
+ */
+internal fun InkuUiState.withRunWild(wild: Boolean?, ofWork: Boolean): InkuUiState = when {
+    wild == null -> this
+    ofWork -> copy(renderWild = wild, ownRenderWild = ownRenderWild ?: renderWild)
+    else -> copy(renderWild = wild, ownRenderWild = null)
+}
+
+/** The field's own stroke limit again, once such a run is saved, dropped or left. */
+internal fun InkuUiState.withOwnWild(): InkuUiState =
+    ownRenderWild?.let { copy(renderWild = it, ownRenderWild = null) } ?: this

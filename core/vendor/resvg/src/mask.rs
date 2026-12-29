@@ -27,7 +27,11 @@ pub fn apply(
             transform,
         );
 
-        crate::render::render_nodes(mask.root(), ctx, transform, &mut mask_pixmap.as_mut());
+        let ctx = Context {
+            max_bbox: ctx.max_bbox,
+            clip_layers: true,
+        };
+        crate::render::render_nodes(mask.root(), &ctx, transform, &mut mask_pixmap.as_mut());
 
         mask_pixmap.apply_mask(&alpha_mask);
     }

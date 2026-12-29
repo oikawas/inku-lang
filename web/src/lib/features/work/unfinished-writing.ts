@@ -96,11 +96,10 @@ export function writingLostByNew(writing: readonly WritingField[], tab: 'single'
 /** What a run the author starts replaces when its results are shown. The boxes a
  *  run is drawn from are not lost: they become the work. `draw` is the drawing of
  *  one work from the boxes; it replaces only the picture. */
-export type StartedRun = 'draw' | 'demo' | 'batch' | 'batch-again' | 'folder' | 'fork' | 'new-instructions';
+export type StartedRun = 'draw' | 'demo' | 'batch' | 'folder' | 'fork' | 'new-instructions';
 export function writingLostByRun(writing: readonly WritingField[], run: StartedRun): WritingField[] {
 	return writing.filter((field) => field === 'moved'
 		|| (run !== 'draw' && field === 'instructions')
-		|| (run === 'batch-again' && field === 'batch')
 		|| (run === 'new-instructions' && field === 'description'));
 }
 

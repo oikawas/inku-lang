@@ -44,6 +44,11 @@ See the picture across the whole screen with music. It plays sound.
 3. Press {{ui:web:museumExit}} to return.
 
 {{ui:web:museumView}} can be changed while the music plays, and this browser remembers it for each work. The saved work does not change.
+
 ### Batch descriptions
 
-In Web **Batch** → **Descriptions**, the input shows work and character counts. The box allows 20,000 characters, including newlines and spaces. For longer batches, choose **Load text file** and select one `.txt` file in UTF-8 (with or without BOM) or Shift_JIS. Each line is one work. Blank lines and lines with only numbers or comments are skipped. The file limit is 10,000 works, 2,000,000 characters in total, and 20,000 characters per line. Above 100 works, confirm the count and model before drawing. You can resume a stopped file batch without selecting the original file again. **Remove file** returns to the draft in the box.
+1. Open the {{ui:web:modeBatch}} tab and choose {{ui:web:batchSourceText}}.
+2. Write one description per line. The box shows the work and character counts. It allows 20,000 characters, including newlines and spaces.
+3. For longer batches, press {{ui:web:batchFilePick}} and select one `.txt` file in UTF-8 (with or without BOM) or Shift_JIS. Blank lines and lines with only numbers or comments are skipped. The file limit is 10,000 works, 2,000,000 characters in total, and 20,000 characters per line.
+4. Press {{ui:web:batchNewRunBtn}}. If the file has more than 100 works, check the count and model name and press {{ui:web:batchFileDraw}}.
+5. To continue a stopped file batch, press {{ui:web:batchResumeBtn}}. You do not need to select the file again. To return to your draft in the box, press {{ui:web:batchFileRemove}}.

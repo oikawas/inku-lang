@@ -730,7 +730,7 @@
 		if (conditions.canvasAspectId) choices.canvas_aspect = normalizeCanvasAspectId(conditions.canvasAspectId);
 	}
 
-	/** Resuming and drawing the failed lines again put the run's own text back in the box. */
+	/** Resume and retry use the batch start checks. restoreRunSource asks before replacing a file or draft. */
 	function continueBatch(run: () => Promise<void>): void {
 		work.startRun('batch', () => { void run(); });
 	}

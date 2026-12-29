@@ -86,7 +86,6 @@ test('batch text and undrawn pictures are asked about where they would go, and n
 	assert.equal(leaveWritingMessage(['sourceNote', 'picture'], ja), `${ja.imageProvenanceLabel}の書きかけは、まだ保存していません。\n選んだ画像は、まだ描いていません。`);
 	// What a run the author starts puts its results over.
 	for (const run of ['demo', 'batch', 'folder', 'fork'] as const) assert.deepEqual(writingLostByRun(all, run), ['instructions'], run);
-	assert.deepEqual(writingLostByRun(all, 'batch-again'), ['instructions', 'batch']);
 	assert.deepEqual(writingLostByRun(all, 'new-instructions'), ['description', 'instructions']);
 });
 
@@ -108,7 +107,7 @@ test('what was moved in the picture goes with the picture, and every way to lose
 	assert.deepEqual(unfinishedWriting({ moved: { text: null, settled: null } }), []);
 	assert.deepEqual(writingLostByOpening(['moved'], { imageWork: false, batch: true }), ['moved']);
 	for (const tab of ['single', 'batch', 'folder', 'image'] as const) assert.ok(writingLostByNew(all, tab).includes('moved'), tab);
-	for (const run of ['draw', 'demo', 'batch', 'batch-again', 'folder', 'fork', 'new-instructions'] as const) assert.ok(writingLostByRun(all, run).includes('moved'), run);
+	for (const run of ['draw', 'demo', 'batch', 'folder', 'fork', 'new-instructions'] as const) assert.ok(writingLostByRun(all, run).includes('moved'), run);
 	assert.deepEqual(writingLostByRun(['description', 'instructions', 'moved'], 'draw'), ['moved'], 'drawing one work asks about the rest in its own way');
 	assert.equal(leaveWritingMessage(['moved'], ja), ja.grabLeaveMessage);
 	assert.equal(leaveWritingMessage(['description', 'moved'], ja).split('\n').length, 2);

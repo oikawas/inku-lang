@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `116` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `117` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `13` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `89` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `42` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,16 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 117 — Fades on wide lines and outlines
+
+A chance fade on a hand-drawn line or outline left just 4% of the width at a single sample. On a wide band, the two edges pinched together like an hourglass.
+
+Engine 117 sets the depth of a fade from the sample width just before the fade, measured with the shorter side of the paper set to 1000. It retains 4% of the width up to 4, increases the share smoothly from 4 to 16, and keeps the full width from 16 onwards. This applies to lines and outlines drawn with any tool.
+
+Fill and surface strokes, catches and corrections, the location, count and kind of events, and the sequence of random draws stay the same.
+
+We drew six works with engines 116 and 117 using the same Score and seed for each pair. Four works with wide lines changed. Both SVG and PNG were byte-identical for the two works with many fine lines. For the twelve works checked for music, the regular and layered performances each kept the same musical content. Only the render version and material digest in their provenance changed.
 
 ## engine 116 — Every mark and every work has its own grain
 

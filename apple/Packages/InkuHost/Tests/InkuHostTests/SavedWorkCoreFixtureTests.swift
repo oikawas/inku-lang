@@ -46,7 +46,7 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         XCTAssertEqual(onpu["engine_version"], .integer(15))
         XCTAssertEqual(onpu["provenance"]["render_engine_version"].string, "115")
         XCTAssertEqual(onpu["provenance"]["mapping_asset_sha256"].string, "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4")
-        XCTAssertEqual(onpu["provenance"]["material_digest"].string, "a41b63574e34c0d13c0cc773e299dbf159444129186ada03446179bd2ff65c0d")
+        XCTAssertEqual(onpu["provenance"]["material_digest"].string, "ee8aa0c0131ad5ccfa5297e813d5b073e77477dba93a292ad1688d576bcc45f9")
         let json = try JSONSerialization.data(withJSONObject: JSONSerialization.jsonObject(with: data),
                                               options: [.sortedKeys, .withoutEscapingSlashes])
         var hash = SHA256()

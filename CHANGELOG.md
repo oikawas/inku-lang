@@ -8,9 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The grain of pencil, chalk, watercolor and other tools in an exported PNG or a thumbnail is now the same as on the screen. Saved works export this way too; the works themselves do not change.
-- Every mark and every picture now has its own grain (render engine 116). Until now some marks and pictures filled with pencil, chalk and other tools, or with ink that spreads, had exactly the same grain. Saved pictures stay as they are, and drawing them again uses the new way.
-- `inku-cli export-card` now finishes quickly even with a long history, and takes a work's full UUID as well as the end of its hash. `history-export` with hashes or a range (`--from`, `--to`), and commands such as `history show` given the first characters of a UUID, no longer read the whole history either. With `--query`, `history-export` still reads the filtered list.
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
 - On Android, iPhone, iPad and Mac, the setting that puts Exif in the source note no longer lists the lens. What goes into the note does not change.
 - On the iPad, a short, quick pull now moves a thing in a picture. Before, it could be taken back when the finger was lifted, and nothing moved.
@@ -1231,6 +1228,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.690 (2026-12-29 / Build 1782)
+
+- The grain of pencil, chalk, watercolor and other tools in an exported PNG or a thumbnail is now the same as on the screen. Saved works export this way too; the works themselves do not change.
+- Every mark and every picture now has its own grain (render engine 116). Until now some marks and pictures filled with pencil, chalk and other tools, or with ink that spreads, had exactly the same grain. Saved pictures stay as they are, and drawing them again uses the new way.
+- `inku-cli export-card` now finishes quickly even with a long history, and takes a work's full UUID as well as the end of its hash. `history-export` with hashes or a range (`--from`, `--to`), and commands such as `history show` given the first characters of a UUID, no longer read the whole history either. With `--query`, `history-export` still reads the filtered list.
 
 ## v2.15.689 (2026-12-29 / Build 1781)
 

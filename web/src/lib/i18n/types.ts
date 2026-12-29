@@ -279,6 +279,10 @@ export interface LangPack {
 	batchSectionHint: string;
 	batchPlaceholder: string;
 	batchCount: (n: number) => string;
+	batchCharacterCount: (works: number, actual: number, limit?: number) => string;
+	batchBoxTooLong: (actual: number, limit: number) => string;
+	batchBodyTooLarge: string;
+	batchRegistrationFailed: (status: number) => string;
 	batchHistoryLabel: string;
 	batchHistoryPlaceholder: string;
 	batchResumeBtn: string;

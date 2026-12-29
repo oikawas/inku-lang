@@ -1,5 +1,7 @@
 # inku — Drawing Description Language Specification
 
+Web description batches show the work and character counts and explain why a new batch over the limit cannot start.
+
 **Current version authority:** `web/APP_VERSION` (§2.1)
 **Canonical source:** [SPEC.ja.md](SPEC.ja.md)
 

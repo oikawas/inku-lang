@@ -24,6 +24,12 @@ export function normalizeBatchLineBreaks(text: string): string {
 	return text.replace(/\r\n|[\r\u0085\u2028\u2029]/g, '\n');
 }
 
+export function codePointCount(text: string): number {
+	let count = 0;
+	for (const _ of text) count++;
+	return count;
+}
+
 export function batchLines(text: string): BatchLines;
 export function batchLines(text: unknown): BatchLines | RefusedBatchLines;
 export function batchLines(text: unknown): BatchLines | RefusedBatchLines {

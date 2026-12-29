@@ -28,7 +28,11 @@ def test_settings_defaults_endpoint_uses_the_core(monkeypatch):
         app.dependency_overrides[_current_user] = lambda: {"id": "author"}
         response = client.get("/api/auth/me/settings-defaults")
     assert response.status_code == 200
-    assert response.json() == saved_work({"action": "settings_defaults"})
+    from inku_server.batch_limits import BATCH_LIMITS
+
+    payload = response.json()
+    assert payload["limits"].pop("web_batch") == BATCH_LIMITS
+    assert payload == saved_work({"action": "settings_defaults"})
 
 
 def _session_factory():

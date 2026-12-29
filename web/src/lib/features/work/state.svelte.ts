@@ -1263,6 +1263,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	// ── Submit ──────────────────────────────────────────────
 	function requestSubmit() {
 		if (inputMode === 'batch') {
+			if (batch.boxTooLong) return;
 			startRun('batch', () => { void submit(); });
 			return;
 		}

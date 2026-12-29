@@ -1,5 +1,6 @@
 import type { ApiFetch } from '../../transport/api-fetch.ts';
 import type { BatchRunConditions } from './resume.ts';
+import { t } from '../../i18n/index.svelte.ts';
 
 export type BatchLeaseRecord = {
 	run_id: string; kind: 'web' | 'cli' | 'image'; total: number; completed: number;
@@ -27,7 +28,14 @@ export async function startBatchLease(apiFetch: ApiFetch, runId: string, prompt:
 	const response = await apiFetch('/api/pipeline/batches', { method: 'POST', headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ run_id: runId, kind, prompt, conditions, total }) });
 	if (response.status === 404) return null; // Older Server, whose history-based resume remains available.
-	if (!response.ok) throw new Error(`Batch lease: HTTP ${response.status}`);
+	if (!response.ok) {
+		const error = t();
+		if (response.status === 413) throw new Error(error.batchBodyTooLarge);
+		const data = await response.json().catch(() => null);
+		const detail = data?.detail;
+		if (detail?.code === 'batch_text_too_long') throw new Error(error.batchBoxTooLong(detail.actual, detail.limit));
+		throw new Error(error.batchRegistrationFailed(response.status));
+	}
 	const data = await response.json() as { lease?: unknown };
 	if (typeof data.lease !== 'string') throw new Error('Batch lease response is invalid');
 	const lease = data.lease;

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from ... import db as _db
+from ...batch_limits import BATCH_LIMITS
 from ...error_detail import error_detail
 from ...persistence.settings import _SETTINGS_DEFAULTS
 from ..common import _unexpected_http_error, _unique_conflict
@@ -323,8 +324,8 @@ def api_auth_me_profile(
 
 @router.get("/api/auth/me/settings-defaults", summary="Get shared settings defaults")
 def api_auth_me_settings_defaults() -> dict:
-    """Return the core's defaults and limits for export, demo, history-strip and example description settings."""
-    return _SETTINGS_DEFAULTS
+    """Return the core's settings defaults and limits, and the Server's Web batch input limits."""
+    return {**_SETTINGS_DEFAULTS, "limits": {**_SETTINGS_DEFAULTS["limits"], "web_batch": BATCH_LIMITS}}
 
 
 @router.get(

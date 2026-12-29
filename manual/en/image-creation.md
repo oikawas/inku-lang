@@ -1,5 +1,7 @@
 # Creating Images
 
+Web description batches show the work and character counts and explain why a new batch over the limit cannot start.
+
 The Web instructions in this guide use inku v2.15.628 (Build 1720) as their baseline. A description becomes visible instructions, passes through any needed completion and Rust compilation, and is performed from Score.
 
 Each route has the model pass these stages in order to make the instructions ([ ] marks a stage that a chip or setting decides):

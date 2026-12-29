@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import request_login
+from .batch_limits import TEXT_LIMIT
 from .error_detail import DESCRIPTION_ONLY_LABELS_DETAIL, detail_code
 from .description_labels import pipeline_description, source_labels
 from .description_whitespace import trim_description_whitespace
@@ -1662,7 +1663,7 @@ class BatchStartBody(BaseModel):
     run_id: str = Field(min_length=1, max_length=200, description="Client-chosen ID of the batch, unique for the caller, 1 to 200 characters. Sending the ID of a batch that is not running again resumes it.")
     kind: Literal["web", "cli", "image"] = Field(description="Kind of the batch: web, cli or image.")
     total: int = Field(ge=1, le=100000, description="Number of lines in the batch, from 1 to 100000. Must stay the same when the batch is resumed.")
-    prompt: str = Field(default="", max_length=20000, description="The batch prompt, up to 20000 characters. Default is an empty string. Must stay the same when the batch is resumed.")
+    prompt: str = Field(default="", description="The batch prompt. Default is an empty string. Must stay the same when the batch is resumed.")
     conditions: dict = Field(default_factory=dict, description="The batch's saved settings as an object. Default is an empty object. Must stay the same when the batch is resumed.")
 
 
@@ -1688,6 +1689,8 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         """Start a batch, or resume it with a new lease, and return the lease and its length in milliseconds. A batch is kept per run_id. Requires a signed-in user; returns 409 with batch_already_completed when the batch is completed, batch_still_active when it is running or has executions in progress, and batch_plan_changed when total, kind, prompt or conditions differ from the saved batch."""
         from .persistence.batch_runs import BatchRuns
         service = current_service()
+        if len(body.prompt) > TEXT_LIMIT:
+            raise HTTPException(422, {"code": "batch_text_too_long", "limit": TEXT_LIMIT, "actual": len(body.prompt), "line": None})
         with service._lock:
             return BatchRuns(service.store.engine).start(actor["id"], body.model_dump(), active_batch_ids(actor["id"]))
 

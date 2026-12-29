@@ -1,5 +1,7 @@
 # inku — DDL (Drawing Description Language) — SPEC
 
+Web の記述バッチに、作品数と文字数を表示し、上限を超えた新規開始には理由を案内します。
+
 **現行版の正本**: `web/APP_VERSION`（§2.1）
 
 この文書は inku / DDL 仕様の日本語正本である。英語公開版は

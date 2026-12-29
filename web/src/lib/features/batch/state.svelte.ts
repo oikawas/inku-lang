@@ -3,7 +3,8 @@ import { randomId } from '../../randomId.ts';
 import { isConnectionFailure, ConnectionFailure } from '../../transport/connection-failure.ts';
 import type { PaintOptions, PaintResult } from '../run/current-work.ts';
 import type { BatchFailure, BatchFailureReport } from './failure-report.svelte.ts';
-import { batchLines, trimBatchWhitespace } from './batch-lines.ts';
+import { loadedSettingsDefaults } from '../../settings-defaults.ts';
+import { batchLines, codePointCount, normalizeBatchLineBreaks, trimBatchWhitespace } from './batch-lines.ts';
 import { BatchLeaseError, startBatchLease, type BatchLeaseRecord } from './lease.ts';
 import { dismissBatchRun, isBatchRunDismissed } from './dismissed-runs.ts';
 import { dropFailedLine, planRetryRound } from './retry.ts';
@@ -203,6 +204,11 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 
 	get lines(): string[] {
 		return batchLines(this.input).lines.map((line) => line.text);
+	}
+
+	get boxTooLong(): boolean {
+		const limit = loadedSettingsDefaults()?.limits.web_batch?.box_text;
+		return limit !== undefined && codePointCount(normalizeBatchLineBreaks(this.input)) > limit;
 	}
 
 	/** The box's text when it exists nowhere else: neither among the past batches

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { loadedSettingsDefaults } from '$lib/settings-defaults';
+	import { codePointCount } from '$lib/features/batch/batch-lines';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import { placeIn } from '$lib/place-in';
 	import type { Snippet } from 'svelte';
@@ -152,6 +154,9 @@
 	let historyMenuOpen = $state(false);
 	let historyMenuWrapEl = $state<HTMLDivElement | null>(null);
 	const displayLineNumbersText = $derived(displayBatchLineNumbers(batchInput, lineNumbersText, t().batchPlaceholder));
+	const characters = $derived(codePointCount(normalizeBatchLineBreaks(batchInput)));
+	const characterLimit = $derived(loadedSettingsDefaults()?.limits.web_batch?.box_text);
+	const tooLong = $derived(characterLimit !== undefined && characters > characterLimit);
 	function normalizePrompt(text: string): string {
 		return trimBatchWhitespace(text).replace(/\r\n/g, '\n');
 	}
@@ -299,8 +304,9 @@
 			</div>
 		{/if}
 		{/if}
-		{#if batchNonEmpty > 0}<span class="batch-count">{t().batchCount(batchNonEmpty)}</span>{/if}
+		<span class="batch-count" class:too-long={tooLong}>{t().batchCharacterCount(batchNonEmpty, characters, characterLimit)}</span>
 	</div>
+	{#if tooLong && characterLimit !== undefined}<p class="error-text" role="status">{t().batchBoxTooLong(characters, characterLimit)}</p>{/if}
 {/if}
 
 {#if !batchRunning && canResumeBatch}
@@ -357,7 +363,7 @@
 	</div>
 {:else}
 	<div class="batch-actions" class:batch-actions-busy={batchResuming}>
-		<PaintButton onclick={submitAndRemember} disabled={!canSubmit || actionDisabled || batchResuming}>{t().batchNewRunBtn}</PaintButton>
+		<PaintButton onclick={submitAndRemember} disabled={!canSubmit || actionDisabled || batchResuming || tooLong}>{t().batchNewRunBtn}</PaintButton>
 	</div>
 	{@render readiness?.()}
 {/if}
@@ -417,6 +423,7 @@
 
 <style>
 	.batch-count { margin-left: auto; color: var(--fg2); font-size: var(--ui-font-size-12); white-space: nowrap; }
+	.batch-count.too-long { color: var(--danger); }
 	/* Same shape as the label over the description box in InputPanel. */
 	.batch-label {
 		display: flex;

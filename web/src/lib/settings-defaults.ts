@@ -9,6 +9,7 @@ export type SettingsDefaults = {
 	limits: {
 		export_templates: { count: number; id: number; name: number; description: number; y_px: { min: number; max: number } };
 		batch_prompt_history: { count: number; text: number };
+		web_batch?: { box_text: number; file_text: number; file_line: number; file_works: number; file_bytes: number; confirm_works: number };
 		demo_settings: { seed_phrase: number; interval_seconds: { min: number; max: number }; timeout_seconds: { min: number; max: number } };
 		history_strip_fields: { count: number; allowed: string[] };
 		example_descriptions: { count: number; text: number };

@@ -2032,6 +2032,12 @@ pub struct CardRecord {
     pub reason: String,
 }
 
+impl CardRecord {
+    pub(crate) fn unarranged(&self) -> bool {
+        !self.built && self.reason != "unchanged"
+    }
+}
+
 /// What a card is built on: the work's Score as the run compiles it, its
 /// palette and its paper.
 pub struct CardGround<'a> {
@@ -2178,6 +2184,7 @@ pub(crate) fn build_cards_with_locks(
     definitions: &[MacroDefinition],
     locks: Option<&[MacroLock]>,
     compile: &dyn Fn(&str) -> Option<Score>,
+    previous: &[CardRecord],
 ) -> (Vec<ThingSentence>, Vec<CardRecord>) {
     let mut sentences = sentences.to_vec();
     let mut records = Vec::new();
@@ -2190,11 +2197,28 @@ pub(crate) fn build_cards_with_locks(
             .filter(|(_, takes)| *takes == Takes::Card)
             .map(|(thing, _)| thing)
             .collect();
+        let prior = previous
+            .iter()
+            .find(|card| card.law == law && card.things == things);
+        if let Some(card) = prior.filter(|card| card.unarranged()) {
+            records.push(card.clone());
+            continue;
+        }
         let motif: Vec<ThingSentence> = sentences
             .iter()
             .filter(|item| things.contains(&item.thing))
             .cloned()
             .collect();
+        if law == "C4" && prior.is_some_and(|card| card.built) && motif.len() >= 2 {
+            records.push(CardRecord {
+                law: law.to_owned(),
+                things,
+                motif,
+                built: false,
+                reason: "rewritten_in_review".into(),
+            });
+            continue;
+        }
         match build_card(
             &sentences,
             head,
@@ -2972,6 +2996,7 @@ mod tests {
                     .ok()?
                     .score
             },
+            &[],
         );
         if records[0].built {
             Ok(built[1..].iter().map(|item| item.text.clone()).collect())

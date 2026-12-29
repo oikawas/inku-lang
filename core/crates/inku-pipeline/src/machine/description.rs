@@ -520,6 +520,15 @@ impl PipelineSnapshot {
                         language,
                         limits,
                     )
+                    .and_then(|prompt| {
+                        crate::description_ddl::with_review_cards(
+                            prompt,
+                            &composition.cards,
+                            composition.requested_main_law.as_deref(),
+                            language,
+                            limits,
+                        )
+                    })
                 }
             }
         } else {
@@ -2385,27 +2394,28 @@ mod tests {
         // and so the snapshot changed with the laws' list said shorter
         // (2026-12-09 BIII 2-2: no sources, fewer examples, the targets line);
         // the message, the schema and the record did not. They changed again
-        // with C4 kept from a thing of ten or more (2026-12-26).
+        // with C4 kept from a thing of ten or more (2026-12-26) and its
+        // single-shape and placement conditions (2026-12-30).
         let expected = [
             [
-                "5c3577ae5298ded37e6f6c0e0e42ba194802e14b24b7354e96d0ddbeb4194126",
+                "56ba16ea55c0617697e18125dcbf7375d2ca6503d03270bea1cfb06aaa522543",
                 "98b75c87f921452e3c2e5ae22e0a49e4d3b31a876f67744c1bd016d7d75789af",
-                "63a052fa5b01e160756f0a123726aed74d17a2678cf74a2f97a9294bac4c8e37",
+                "7d08dd43363be4e98d60f70f16f2277ec08aa5885e38243c87dfb9348ace1b5b",
             ],
             [
-                "5b1b3cfab147771997ed699156cded33d97b04beabdac6fcef8cdab3345a9907",
+                "5a17f130a8420cd12ea4576df2fd0dde1522ab46bfbe4b58eecd9d658bde0dc3",
                 "50b52d6b19f33a7f20ce1a119eb67744bbcaddc80f9b3d9d76277c3aae319afc",
-                "1249781b631676a1f88b5bac56bd6845c0e8cb163751ffefdf99e54ff4f155c3",
+                "678a053c4fc7442e2b500f71777d609d20bdb5eb6582b197bfa9f04e175eacb4",
             ],
             [
-                "be4f29c55a6e3f777c739e7e53dcff567be1a454d361cfc83826871be37bb3d9",
+                "86db2eace1e58897c50b8b62e3d64e346536bf04ac3c2d29a8b3f092d96a3dd9",
                 "8c698e36a4323515d5f4f70227a8c7c5f84fc404d30efd0e60c5f31a970cc2a5",
-                "cc93e1ba15e065cf80b6f60f391abaa63cfc4b3d58c1c7b824e4bb17ddc04f99",
+                "6436a26c75b1974bc9fb848fe16cad9956e270ddb02d6496659da5aad02d95c4",
             ],
             [
-                "ac598c67a132ce14019ac11b5f603b89df1ab5be11db6d4a512120ad99f5f1cc",
+                "1f9db05e2cfb7765e889fdfe6362e5386020bc994662a6cadc9249f57ac2ff90",
                 "332401119613fd6bd84bf793aea2eb9cd53f598bcfbc964ab46f556cafce8feb",
-                "558b6e8e83b4ca0768f00ad898db9655e32bfc61a6048182c936e7467282e133",
+                "e0e02ef3f34128990f316bdd406767e42ea39edbd55bd7fa1f9ebb2a1a4830a1",
             ],
         ];
         let mut index = 0;
@@ -3728,6 +3738,117 @@ mod tests {
             message(&reviewing)["current_sentences"][2],
             json!({"thing": 2, "text": scatter})
         );
+    }
+
+    #[test]
+    fn review_keeps_the_original_reason_for_multiple_shapes_in_one_sentence() {
+        let s = motif_review(false);
+        let done = sentences(
+            &s,
+            &[
+                (1, "画面の横0.4、縦0.4の位置に、赤い円と青い点を置く。"),
+                (2, SHADE),
+            ],
+        )
+        .snapshot;
+        let card = &composition_record(&done).cards[0];
+        assert_eq!(card.motif.len(), 1);
+        assert_eq!(card.reason, "not_one_sentence");
+    }
+
+    #[test]
+    fn stored_review_without_new_card_fields_resumes() {
+        let state = motif_review(true);
+        let bytes = serde_json::to_vec(&state).unwrap();
+        let stored: PipelineSnapshot = serde_json::from_slice(&bytes).unwrap();
+        let card = &composition_record(&stored).cards[0];
+        assert_eq!(json!(card).as_object().unwrap().len(), 5);
+        let done = sentences(&stored, &[(1, WOMAN), (2, SHADE)]).snapshot;
+        assert_eq!(json!(composition_record(&done).cards[0]), json!(card));
+    }
+
+    fn motif_review(failed: bool) -> PipelineSnapshot {
+        let start = composed_start(SketchRequest::Off).snapshot;
+        let mut choice = composition(
+            json!({"C4":{"thing":1,"repeats":4,"sequence":["shrink"],"path":"golden_spiral"}}),
+        );
+        choice["main_law"] = json!("C4");
+        let writer = answer_text(&start, &choice.to_string()).snapshot;
+        let mut lines = vec![(0, "背景を白で埋める。"), (1, WOMAN), (2, SHADE)];
+        if failed {
+            lines.push((1, SHADE));
+        }
+        let mut written = sentences(&writer, &lines).snapshot;
+        if written.action.as_ref().unwrap().tag != DRAW_IMAGE_REVIEW {
+            written = sentences(&written, &lines).snapshot;
+        }
+        let card = &composition_record(&written).cards[0];
+        assert_eq!(card.built, !failed, "{card:?}");
+        reply(&written, drawn(&written)).snapshot
+    }
+
+    #[test]
+    fn motif_review_keeps_failed_cards_even_after_retry_selection() {
+        let state = motif_review(true);
+        let original = composition_record(&state);
+        assert_eq!(message(&state)["targets"], json!(original.targets));
+        let first = sentences(&state, &[(1, WOMAN), (2, SHADE), (2, HEADLESS)]).snapshot;
+        for s in [&state, &first] {
+            assert_eq!(message(s)["unarranged"], json!([1]));
+            assert!(
+                prompt(s)["system"]
+                    .as_str()
+                    .unwrap()
+                    .contains("ただし、本文の unarranged")
+            );
+        }
+        let done = sentences(&first, &[(1, SHADE), (2, HEADLESS), (2, UNREAD)]).snapshot;
+        let record = composition_record(&done);
+        assert_eq!(json!(record.cards), json!(original.cards));
+        assert_eq!(
+            record.drawn.iter().find(|s| s.thing == 1).unwrap().text,
+            WOMAN
+        );
+    }
+
+    #[test]
+    fn motif_review_distinguishes_rewriting_from_missing_and_rebuilt_motifs() {
+        let state = motif_review(false);
+        assert!(
+            prompt(&state)["system"]
+                .as_str()
+                .unwrap()
+                .contains("上から塗って隠さない")
+        );
+        for (lines, reason) in [
+            (vec![(1, WOMAN), (2, SHADE)], ""),
+            (
+                vec![(1, WOMAN), (1, FITTED), (2, SHADE)],
+                "rewritten_in_review",
+            ),
+            (vec![(2, SHADE)], "not_one_sentence"),
+        ] {
+            let done = sentences(&state, &lines).snapshot;
+            let card = &composition_record(&done).cards[0];
+            assert_eq!(card.reason, reason);
+            assert_eq!(card.built, reason.is_empty());
+        }
+    }
+
+    #[test]
+    fn motif_review_only_fixed_c4_has_the_closest_thing_rule() {
+        for (language, needle) in [
+            (ResolvedInstructionLanguage::Ja, "条件に一番近い物"),
+            (ResolvedInstructionLanguage::En, "take the one closest"),
+        ] {
+            for law in ["C4", "B1"] {
+                let s = requested_main_law_start(language, false, None, law);
+                assert_eq!(
+                    prompt(&s)["system"].as_str().unwrap().contains(needle),
+                    law == "C4"
+                );
+            }
+        }
     }
 
     const FITTED: &str = "画面の横0.381966、縦0.381966の位置に、直径0.3の紫の塗りの円を1個置く。";

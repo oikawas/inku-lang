@@ -9,6 +9,7 @@ This file records changes chronologically. If a historical note conflicts with t
 ## Unreleased
 
 - A position now calls for shape words only when it puts one thing in contact with another. A scene word can still describe white clouds above a mountain.
+- Motifs now favor single shapes. Review lets the drawer complete arrangements the tool could not build. Web work details show the motif sentences and identify arrangements rewritten in review.
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
 - On Android, iPhone, iPad and Mac, the setting that puts Exif in the source note no longer lists the lens. What goes into the note does not change.
 - On the iPad, a short, quick pull now moves a thing in a picture. Before, it could be taken back when the finger was lifted, and nothing moved.

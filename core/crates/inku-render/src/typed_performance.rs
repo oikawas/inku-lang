@@ -402,7 +402,8 @@ impl<'a> Builder<'a> {
             );
         }
         let end = self.output.instructions.len();
-        if !matches!(resolved.recipe, ResolvedPlacementRecipe::Grid { .. }) {
+        // A single square can frame a later row, even in a one-cell grid.
+        if count == 1 || !matches!(resolved.recipe, ResolvedPlacementRecipe::Grid { .. }) {
             self.layers.push(crate::member_sway::Layer {
                 stated: &score.instructions[old],
                 context,

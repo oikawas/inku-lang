@@ -20,6 +20,10 @@ fn score(instructions: Vec<Value>, mirrors: Value) -> Score {
 }
 
 fn perform(instructions: Vec<Value>, mirrors: Value) -> PerformancePlan {
+    on_paper(instructions, mirrors, CanvasSize::new(1000., 1000.))
+}
+
+fn on_paper(instructions: Vec<Value>, mirrors: Value, canvas: CanvasSize) -> PerformancePlan {
     let score = score(instructions, mirrors);
     let policy = score.resource_policy.clone().expect("a resource policy");
     resolve_checked_performance_with_resources(
@@ -27,7 +31,7 @@ fn perform(instructions: Vec<Value>, mirrors: Value) -> PerformancePlan {
             score: &score,
             performance_seed: Some(2718),
             composition_seed: Some(2718),
-            canvas: Some(CanvasSize::new(1000.0, 1000.0)),
+            canvas: Some(canvas),
         },
         Default::default(),
         &policy.hard_policy,
@@ -109,6 +113,173 @@ fn assert_one_body(body: &[Instruction], other: &[Instruction], offset: Point, r
 }
 
 const STATED_WIDTH: f64 = 0.12;
+
+#[test]
+fn shallow_arc_threshold_uses_the_written_sweep_on_oblong_paper() {
+    let limit = 4. * 0.5_f64.datan2(1.).to_degrees();
+    for recipe in [
+        json!({"kind":"vertical_line","cell_height":0.15}),
+        json!({"kind":"horizontal_line","cell_width":0.15}),
+    ] {
+        for (angle, still) in [
+            (limit, true),
+            (-limit, true),
+            (limit - 0.001, true),
+            (limit + 0.001, false),
+            (180., false),
+            (300., false),
+        ] {
+            let plan = on_paper(
+                vec![placed(0, 4, 0.5, 0.5, recipe.clone(), arc(angle))],
+                json!([]),
+                CanvasSize::new(800., 1200.),
+            );
+            assert_eq!(
+                plan.score.instructions.iter().all(arc_still),
+                still,
+                "{angle}"
+            );
+        }
+    }
+}
+
+fn arc(angle: f64) -> Value {
+    json!({"primitive":"arc","radius":0.05,"angle_start":0.0,"angle_end":angle,"weight":"gouache","color":"black"})
+}
+fn arc_still(i: &Instruction) -> bool {
+    (i.radius.unwrap() - 0.05).abs() < 1e-10 && turn(i) == 0.
+}
+
+#[test]
+fn shallow_arcs_off_a_line_still_sway() {
+    for recipe in [
+        json!({"kind":"diagonal_line","step":[0.1,0.05]}),
+        json!({"kind":"scatter_uniform_with_centroid_translation"}),
+    ] {
+        let rows = members(vec![placed(0, 4, 0.5, 0.5, recipe, arc(60.))]);
+        assert!(rows[0].iter().any(|a| !arc_still(a)));
+    }
+}
+
+#[test]
+fn only_shallow_arcs_hold_each_other_still() {
+    let first = row(0, 4, 0.5, 0.5, 0.15, arc(60.));
+    let paired = |part| members(vec![first.clone(), row(1, 4, 0.5, 0.5, 0.15, part)]);
+    let arcs = paired(arc(90.));
+    assert!(arcs.iter().flatten().all(arc_still));
+    let bars = paired(mark("square", 0.02, 0.10, "blue"));
+    assert!(bars[0].iter().all(arc_still));
+    let circles =
+        paired(json!({"primitive":"circle","radius":0.08,"weight":"gouache","color":"blue"}));
+    assert!(circles[0].iter().any(|a| !arc_still(a)));
+    for (arc, circle) in circles[0].iter().zip(&circles[1]) {
+        assert!((arc.radius.unwrap() / 0.05 - circle.radius.unwrap() / 0.08).abs() < 1e-9);
+    }
+}
+
+fn frame(w: f64, h: f64) -> Value {
+    placed(
+        0,
+        1,
+        0.5,
+        0.5,
+        json!({"kind":"place"}),
+        mark("square", w, h, "black"),
+    )
+}
+
+#[test]
+fn a_pane_row_fills_an_earlier_upright_frame_and_holds_its_highlights() {
+    let panes = row(1, 2, 0.5, 0.5, 0.2, mark("square", 0.18, 0.16, "blue"));
+    let mut border = frame(0.4, 0.3);
+    border["filled"] = json!(false);
+    let mut explicit = panes.clone();
+    explicit["rotation"] = json!(0.);
+    let shine = row(2, 2, 0.5, 0.5, 0.2, mark("ellipse", 0.04, 0.04, "white"));
+    let held = members(vec![border, explicit, shine]);
+    for (parts, size) in held[1..].iter().zip([0.18, 0.04]) {
+        assert!(
+            parts
+                .iter()
+                .all(|i| turn(i) == 0. && (width(i) - size).abs() < 1e-10)
+        );
+    }
+    let mut tilted = frame(0.4, 0.3);
+    tilted["rotation"] = json!(1.);
+    for border in [
+        tilted,
+        frame(0.36, 0.3),
+        frame(0.8, 0.3),
+        frame(0.4, 0.33),
+        row(0, 2, 0.5, 0.5, 0.01, mark("square", 0.4, 0.3, "black")),
+    ] {
+        assert!(sways(&members(vec![border, panes.clone()])[1]));
+    }
+    let mut tilted = panes.clone();
+    tilted["rotation"] = json!(5.);
+    assert!(
+        members(vec![frame(0.4, 0.3), tilted])[1]
+            .iter()
+            .any(|i| (width(i) - 0.18).abs() > 1e-6)
+    );
+    assert!(sways(
+        &members(vec![
+            row(0, 2, 0.5, 0.5, 0.2, mark("square", 0.18, 0.16, "blue")),
+            placed(
+                1,
+                1,
+                0.5,
+                0.5,
+                json!({"kind":"place"}),
+                mark("square", 0.4, 0.3, "black")
+            )
+        ])[0]
+    ));
+}
+
+#[test]
+fn one_grid_cell_can_frame_panes_but_a_diagonal_is_not_a_pane_row() {
+    let border = placed(
+        0,
+        1,
+        0.3,
+        0.35,
+        json!({"kind":"grid","columns":1,"rows":1,"filled_count":1,"cell_width":0.4,"cell_height":0.3,"centroid":[0.2,0.15],"translate_to_numeric_anchor":false}),
+        mark("square", 0.4, 0.3, "black"),
+    );
+    let pane = mark("square", 0.18, 0.16, "blue");
+    let rows = members(vec![border, row(1, 2, 0.5, 0.5, 0.2, pane.clone())]);
+    assert!(
+        rows[1]
+            .iter()
+            .all(|m| turn(m) == 0. && (width(m) - 0.18).abs() < 1e-10)
+    );
+    let diagonal = placed(
+        1,
+        2,
+        0.5,
+        0.5,
+        json!({"kind":"diagonal_line","step":[0.2,0.05]}),
+        pane,
+    );
+    assert!(sways(&members(vec![frame(0.4, 0.3), diagonal])[1]));
+}
+
+#[test]
+fn vertical_panes_allow_two_percent_of_the_frames_short_side() {
+    for (height, held) in [(0.368, true), (0.3679, false)] {
+        let panes = placed(
+            1,
+            2,
+            0.5,
+            0.5,
+            json!({"kind":"vertical_line","cell_height":0.2}),
+            mark("square", 0.15, 0.18, "blue"),
+        );
+        let rows = members(vec![frame(0.3, height), panes]);
+        assert_eq!(rows[1].iter().all(|i| turn(i) == 0.), held);
+    }
+}
 
 #[test]
 fn bars_in_a_line_keep_their_length_and_stand_straight() {

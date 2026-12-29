@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- Render 118 and Onpu 16 — Keep rows of shallow arcs and panes filling a frame aligned. Onpu uses the resulting positions and sizes.
 - Render 117 — With the shorter side of the paper set to 1000, fades on lines and outlines grow shallower from width 4 and preserve the full width at 16 and above.
 - Render 116 — The grain of fills and ink spreads differs from mark to mark and from work to work. Noise seeds are written below 2^24, where every renderer reads them exactly.
 - Render 115 — A watercolor fill lies on its stated shape. A shape closed by two arcs is filled with every tool. Faint or dense handling applies to a flat fill once, and a faint oil face lets the paper show through.

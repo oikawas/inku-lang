@@ -1,7 +1,7 @@
 {
   "schema": "inku.onpu.material.v1",
   "score_digest": "b38f8b381b48a1094c9a572e6e482ed736ab8aae9914c30192edcc58a099ffcd",
-  "render_engine_version": "117",
+  "render_engine_version": "118",
   "seed": "8786511306207871021",
   "ground": "paper",
   "absorb_milli": 1000,
@@ -44,44 +44,44 @@
       "marks": [
         {
           "x_q": 973,
-          "y_q": 164,
-          "size_q": 186,
+          "y_q": 153,
+          "size_q": 253,
           "color": "gray",
           "lightness_milli": 627,
           "chroma_milli": 0,
           "ends_q": [
-            887,
-            185,
+            850,
+            170,
             1024,
-            156
+            170
           ]
         },
         {
           "x_q": 973,
-          "y_q": 505,
-          "size_q": 252,
+          "y_q": 495,
+          "size_q": 253,
           "color": "gray",
           "lightness_milli": 627,
           "chroma_milli": 0,
           "ends_q": [
-            859,
-            535,
+            850,
+            512,
             1024,
-            489
+            512
           ]
         },
         {
           "x_q": 973,
-          "y_q": 846,
-          "size_q": 302,
+          "y_q": 836,
+          "size_q": 253,
           "color": "gray",
           "lightness_milli": 627,
           "chroma_milli": 0,
           "ends_q": [
-            838,
-            822,
+            850,
+            854,
             1024,
-            885
+            854
           ]
         }
       ]

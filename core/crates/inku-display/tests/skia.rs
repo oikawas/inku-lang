@@ -145,6 +145,52 @@ fn the_raster_reads_noise_where_the_screen_does() {
     }
 }
 
+/// I-802. A filter in a turned group is drawn unturned and then turned, by the
+/// screen and by the PNG. Both must lay the unturned pixels on the same grid, or a
+/// fine grain is another grain.
+#[test]
+fn the_raster_turns_a_grain_as_the_screen_does() {
+    const GRAIN: &str = r#"<feTurbulence type="fractalNoise" baseFrequency="0.666667 0.5" numOctaves="3" seed="49485" result="noise"/><feColorMatrix in="noise" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0" result="level"/><feComponentTransfer in="level" result="cut"><feFuncA type="linear" slope="5" intercept="-1.690604"/></feComponentTransfer><feComposite in="SourceGraphic" in2="cut" operator="in"/>"#;
+    const SHAKE: &str = r#"<feTurbulence type="fractalNoise" baseFrequency="0.45" numOctaves="2" seed="37" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="6"/>"#;
+    let mut far = Vec::new();
+    for (name, filter) in [("grain", GRAIN), ("shake", SHAKE)] {
+        for turn in [
+            "rotate(30 100 100)",
+            "rotate(-71.3 96.4 103.7)",
+            "rotate(90 100.3 100)",
+            // Not a turned layer for the screen, though its sine is not 0 in floats.
+            "rotate(180 100.3 98.85)",
+            "translate(3.37 5.61) skewX(18)",
+        ] {
+            for side in [200, 203, 300] {
+                let svg = format!(
+                    r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><filter id="f" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">{filter}</filter><rect width="200" height="200" fill="#fff"/><g transform="{turn}"><path d="M50 50H150V150H50ZM60 60V140H75V60ZM90 60V140H105V60Z" fill-rule="evenodd" fill="#224" filter="url(#f)"/></g></svg>"##
+                );
+                let screen = over_white(&whole(&svg, side, side));
+                let raster = over_white(
+                    &inku_svg_raster::rasterize(
+                        &svg,
+                        RasterOptions {
+                            target_width: Some(side as u32),
+                            target_height: Some(side as u32),
+                        },
+                    )
+                    .unwrap(),
+                );
+                let beyond = screen
+                    .iter()
+                    .zip(&raster)
+                    .filter(|(a, b)| (0..3).any(|i| (a[i] - b[i]).abs() > 32.0))
+                    .count();
+                eprintln!("{name}, {turn}, {side} px: {beyond} of {}", screen.len());
+                far.push((beyond * 1000 > screen.len(), name, turn, side, beyond));
+            }
+        }
+    }
+    far.retain(|case| case.0);
+    assert!(far.is_empty(), "{far:?}");
+}
+
 /// C2. Each small SVG needs its rewrite: Skia matches Chrome with it and not without.
 #[test]
 fn each_rewrite_is_needed_to_match_chrome() {

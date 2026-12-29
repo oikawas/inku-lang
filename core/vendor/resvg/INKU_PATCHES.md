@@ -9,8 +9,8 @@ standalone lockfile are omitted; `core/Cargo.lock` pins dependencies.
 The README's chart links point to the upstream commit because the published
 crate does not include those images.
 
-There are four local patches. They are the turbulence patch, the mask layer
-patch, the clipped blur patch and the noise position patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
+There are five local patches. They are the turbulence patch, the mask layer
+patch, the clipped blur patch, the noise position patch and the turned grid patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
 gone: it backported upstream's fix #1157 ("`feDisplacementMap` no longer applies
 `scale` twice", and the map is read with non-premultiplied colors), which resvg
 0.50.0 contains. Upstream 0.50.0's `src/filter/displacement_map.rs` and
@@ -142,9 +142,18 @@ a unit of noise space further (`SkRasterPipeline`'s perlin noise stage), so the 
 were `0.5 + 0.5 * scale` pixels apart on each axis: one pixel at scale 1. A coarse
 noise hides that, and a grain near a pixel's size was another grain. The patch adds
 that offset. Against Skia at 130, 200 and 400 px of a 200-unit noise, 98% of the
-pixels are then within 2 levels and none is beyond 12, which is rounding. A filter
-in a group turned at an angle other than a right one is not covered: fine noise there
-still differs from Chrome's.
+pixels are then within 2 levels and none is beyond 12, which is rounding.
+
+The turned grid patch (2026-12-29, I-802) is confined to `render_group` in
+`src/render.rs`. A filter in a turned or skewed group is drawn unturned into a layer,
+and the layer is then turned into place. Skia (`Mapping::decomposeCTM`) leaves the
+translation to that second step, so the layer's pixels lie on the grid of the unturned
+space's origin. Upstream moves the layer first, which shifts the grid by the fraction
+of the translation: a fine grain is then another grain, and a shaken edge another edge.
+The patch leaves the translation to the second step as Skia does. A group that is not
+turned keeps upstream's layer, and so does one turned by 180 degrees, as in Skia. Against Skia, of two filters under three turns and a skew
+at 200, 203 and 300 px, 0.4% to 12% of the pixels were beyond 32 levels before, and at
+most 0.06% after.
 
 The seed is not a patch of this crate. `inku_svg_raster::screen_noise_seeds` writes
 each `feTurbulence` seed of 2^24 or more as the one the screens draw before resvg
@@ -159,7 +168,8 @@ noise position patch, including a full region
 above the parallel threshold, stitched turbulence below that threshold, and
 the zero-octave boundary. A second test compares groups inside masks: nested,
 turned, masked, clipped and filtered ones, and an SVG image. A third compares
-blurs in clipped groups, and the groups the clipped blur patch leaves alone. The
+blurs in clipped groups, and the groups the clipped blur patch leaves alone. A turned
+one is compared with its own uncut layer instead, since the turned grid patch moves it. The
 fixtures are
 drawn as they are, displacement included, since upstream's displacement is the
 vendored one; a separate test
@@ -191,6 +201,6 @@ wheel (`inku_render.svg_to_png`). The CLI records
 `inku_render.raster_identity_json()` beside its PNGs; the Server writes it
 only to its startup log, and its saved PNGs and thumbnails carry no record of
 the rasterizer. The identity is this crate's version and `inku.N`, N being the count of local
-patches above (`0.50.0+inku.4`). A new version or a new patch changes
+patches above (`0.50.0+inku.5`). A new version or a new patch changes
 `RASTER_IDENTITY` in `inku-render-python/src/lib.rs` in the same commit; its
 test reads this file and the vendored `Cargo.toml`.

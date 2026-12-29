@@ -65,19 +65,32 @@ fn render_group(
         return Some(());
     }
 
-    let rest = if group.filters().is_empty() {
-        tiny_skia::Transform::identity()
-    } else {
-        let sx = transform.sx.hypot(transform.ky);
-        let sy = transform.kx.hypot(transform.sy);
+    let (sx, sy) = (
+        transform.sx.hypot(transform.ky),
+        transform.kx.hypot(transform.sy),
+    );
+    let filtered = !group.filters().is_empty();
+    // inku: Skia (Chrome and the apps' screens) lays a turned layer's pixels on
+    // the grid of the unturned space, and moves them when it turns them. See
+    // INKU_PATCHES.md. A half turn is no turn to it: its sine, 0 there, is only
+    // near 0 here.
+    let turned = filtered && (transform.ky.abs() > sx * 1e-5 || transform.kx.abs() > sy * 1e-5);
+    let rest = if filtered {
+        let (tx, ty) = if turned {
+            (transform.tx, transform.ty)
+        } else {
+            (0.0, 0.0)
+        };
         tiny_skia::Transform::from_row(
             transform.sx / sx,
             transform.ky / sx,
             transform.kx / sy,
             transform.sy / sy,
-            0.0,
-            0.0,
+            tx,
+            ty,
         )
+    } else {
+        tiny_skia::Transform::identity()
     };
     let inv_rest = rest.invert()?;
 
@@ -107,7 +120,12 @@ fn render_group(
             && group.filters().is_empty()
             && group.mask().is_none(),
     };
-    let (layer, ibbox) = render_layer(group, &ctx, inv_rest.pre_concat(transform), target)?;
+    let unturned = if turned {
+        tiny_skia::Transform::from_scale(sx, sy)
+    } else {
+        inv_rest.pre_concat(transform)
+    };
+    let (layer, ibbox) = render_layer(group, &ctx, unturned, target)?;
 
     let paint = tiny_skia::Paint {
         shader: tiny_skia::Pattern::new(

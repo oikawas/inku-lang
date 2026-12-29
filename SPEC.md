@@ -2860,8 +2860,10 @@ fix (#1157) that applies `feDisplacementMap`'s `scale` once and reads the displa
 unpremultiplied (the author's decision, 2026-10-31). Before it, resvg applied `scale` twice, and a
 PNG's displacement was `scale` times the screen's (Chrome, Skia). It also cuts the layers of the
 groups inside a mask to the area the mask lands on, except where a filter is involved
-(`0.50.0+inku.2`), which speeds up the PNG of a work with many faint gouache or brush fills; the SVG
-and the Render Engine version do not change.
+(since `0.50.0+inku.2`), which speeds up the PNG of a work with many faint gouache or brush fills,
+and cuts the layer of a plain blur in a clipped group to the clip and the blur's reach
+(`0.50.0+inku.3`), which speeds up the PNG of a work with many digital (`computer`) fills; the SVG and the Render
+Engine version do not change.
 
 The settings for reading an SVG (default font Liberation Serif at size 16, dpi 0, no languages, an empty style sheet) live in one place, `inku_svg_raster::svg_options`, and the Server's and CLI's PNG and the apps' rasters all use it (2026-11-07, the author's choice). They matter only for text an SVG leaves unstyled; the Server's PNG does not change.
 

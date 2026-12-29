@@ -458,9 +458,9 @@ before sign-in.
 
 ## engine 118 — Shallow arcs and framed rectangles
 
-Individual changes of scale and tilt could make lantern ribs cross or push window panes out of their frame. Engine 118 aligns horizontal and vertical rows composed entirely of arcs with a chord at least four times their sagitta. It also aligns panes that fit an earlier frame and cover at least half its width and height. An arc on a round body still sways with it. A single slender part measured by width and height still holds the entire set steady.
+Individual changes of scale and tilt could make lantern ribs cross or push window panes out of their frame. Engine 118 aligns horizontal and vertical rows composed entirely of arcs with a chord at least five times their sagitta. The default arc has a ratio of 4 to 1 and still sways. Engine 118 also aligns panes that fit an earlier frame and cover at least half its width and height. An arc on a round body still sways with it. A single slender part measured by width and height still holds the entire set steady.
 
-Compared with engine 117 using identical Scores and seeds, SVGs changed for 3 of 618 examples and 116 of 193 selected saved works. The arc example among the twelve Onpu fixtures changed sound, raising Onpu to 16. DDL and the Score format are unchanged.
+Compared with engine 117 using identical Scores and seeds, SVGs changed for 3 of 618 examples and 21 of 193 selected saved works. Onpu advances to 16 because it uses the resulting positions and sizes. All twelve Onpu fixtures sound as before. DDL and the Score format are unchanged.
 
 ## engine 117 — Fades on wide lines and outlines
 

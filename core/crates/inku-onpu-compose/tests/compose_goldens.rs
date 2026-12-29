@@ -154,10 +154,9 @@
 //!
 //! All twelve changed on 2026-12-29 (engine 15): only the engine version and
 //! the voices table's digest, where `brass.analog` took the place of `bass.analog`.
-
 //!
-//! Engine 16 (2026-12-30) follows render 118. The aligned arcs change
-//! the performed geometry of w12. The other eleven change only in provenance and version.
+//! Engine 16 (2026-12-30) follows render 118. All twelve change only in
+//! provenance and version. The default 4:1 arcs of w12 still sway.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -221,7 +220,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "3353af3b31ff1d7dd443931e9ad32bc1bdd2c2b2b3b39b4e8a6e9df909f3e0bd",
+        "a503aaa5a1ba297ba12c9b0e55b2f669b5f3ab217de95be07ed1e05618dad45e",
     ),
 ];
 

@@ -57,7 +57,7 @@
  {
   "name": "layers_w12",
   "frames": 96000,
-  "sha256": "a2cae5aeb400f4beacd0b64a492a10d4d0d6e52dbe7f8a4ff05202082e0a7401"
+  "sha256": "45fddf2c389f20ee126427416ca9f66d7e037e8ed27d9aeb639a3d16f896997b"
  },
  {
   "name": "seam_sustain",
@@ -137,6 +137,6 @@
  {
   "name": "w12",
   "frames": 96000,
-  "sha256": "741ee206bd1e06e6990647192af9d6cd33c69cfd26659f858c94b2bb61fb49ba"
+  "sha256": "adce7851ad1987db40a2e7b0659e4dcf965faf52cd4242a6069896b17f9608e0"
  }
 ]

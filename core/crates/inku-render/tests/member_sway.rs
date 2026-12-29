@@ -115,8 +115,33 @@ fn assert_one_body(body: &[Instruction], other: &[Instruction], offset: Point, r
 const STATED_WIDTH: f64 = 0.12;
 
 #[test]
+fn default_arcs_still_sway_in_horizontal_and_vertical_rows() {
+    // The DDL default has a 6/25 chord and 3/50 sagitta.
+    let default = inku_render::arc::arc_from_endpoints_and_sagitta(
+        Point::new(0., 0.),
+        Point::new(0.24, 0.),
+        0.06,
+    )
+    .unwrap();
+    let mut mark = arc(default.angle_end - default.angle_start);
+    mark["radius"] = json!(default.radius);
+    for recipe in [
+        json!({"kind":"vertical_line","cell_height":0.25}),
+        json!({"kind":"horizontal_line","cell_width":0.25}),
+    ] {
+        let row = members(vec![placed(0, 4, 0.5, 0.5, recipe, mark.clone())]);
+        assert!(
+            row[0]
+                .iter()
+                .any(|i| (i.radius.unwrap() - default.radius).abs() > 1e-6)
+        );
+        assert!(row[0].iter().any(|i| turn(i).abs() > 1.));
+    }
+}
+
+#[test]
 fn shallow_arc_threshold_uses_the_written_sweep_on_oblong_paper() {
-    let limit = 4. * 0.5_f64.datan2(1.).to_degrees();
+    let limit = 4. * 2.0_f64.datan2(5.).to_degrees();
     for recipe in [
         json!({"kind":"vertical_line","cell_height":0.15}),
         json!({"kind":"horizontal_line","cell_width":0.15}),
@@ -125,6 +150,8 @@ fn shallow_arc_threshold_uses_the_written_sweep_on_oblong_paper() {
             (limit, true),
             (-limit, true),
             (limit - 0.001, true),
+            (limit + 0.5e-9, true),
+            (limit + 2e-9, false),
             (limit + 0.001, false),
             (180., false),
             (300., false),
@@ -165,8 +192,9 @@ fn shallow_arcs_off_a_line_still_sway() {
 fn only_shallow_arcs_hold_each_other_still() {
     let first = row(0, 4, 0.5, 0.5, 0.15, arc(60.));
     let paired = |part| members(vec![first.clone(), row(1, 4, 0.5, 0.5, 0.15, part)]);
-    let arcs = paired(arc(90.));
+    let arcs = paired(arc(80.));
     assert!(arcs.iter().flatten().all(arc_still));
+    assert!(paired(arc(90.))[0].iter().any(|a| !arc_still(a)));
     let bars = paired(mark("square", 0.02, 0.10, "blue"));
     assert!(bars[0].iter().all(arc_still));
     let circles =

@@ -121,7 +121,7 @@ fn is_bar(instruction: &Instruction) -> bool {
 
 fn flat_arc(mark: &Instruction) -> bool {
     // chord / sagitta = 2 / tan(sweep / 4). Do not fold a major arc.
-    const LIMIT_DEGREES: f64 = 106.260_204_708_311_96; // 4 atan(1/2)
+    const LIMIT_DEGREES: f64 = 87.205_637_945_407_25; // 4 atan(2/5), leaving the default 4:1 arc free to sway
     mark.primitive == Primitive::Arc
         && mark.arc_form != Some(crate::types::ArcForm::Crescent)
         && mark

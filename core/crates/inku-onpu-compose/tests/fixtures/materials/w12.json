@@ -44,44 +44,44 @@
       "marks": [
         {
           "x_q": 973,
-          "y_q": 153,
-          "size_q": 253,
+          "y_q": 164,
+          "size_q": 186,
           "color": "gray",
           "lightness_milli": 627,
           "chroma_milli": 0,
           "ends_q": [
-            850,
-            170,
+            887,
+            185,
             1024,
-            170
+            156
           ]
         },
         {
           "x_q": 973,
-          "y_q": 495,
-          "size_q": 253,
+          "y_q": 505,
+          "size_q": 252,
           "color": "gray",
           "lightness_milli": 627,
           "chroma_milli": 0,
           "ends_q": [
-            850,
-            512,
+            859,
+            535,
             1024,
-            512
+            489
           ]
         },
         {
           "x_q": 973,
-          "y_q": 836,
-          "size_q": 253,
+          "y_q": 846,
+          "size_q": 302,
           "color": "gray",
           "lightness_milli": 627,
           "chroma_milli": 0,
           "ends_q": [
-            850,
-            854,
+            838,
+            822,
             1024,
-            854
+            885
           ]
         }
       ]

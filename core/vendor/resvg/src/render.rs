@@ -8,6 +8,9 @@ pub struct Context {
     /// inku: cut a group's layer to the pixmap it is drawn onto. Set only while
     /// a mask's content is drawn (INKU_PATCHES.md).
     pub clip_layers: bool,
+    /// inku: cut a plain blur's layer to the pixmap it is drawn onto and the
+    /// blur's reach. Set only for the content of a clipped group.
+    pub cut_blurs: bool,
 }
 
 pub fn render_nodes(
@@ -81,14 +84,28 @@ fn render_group(
     let max_bbox = ctx.max_bbox.to_rect().transform(inv_rest)?.round_out()?;
     // A filter reads pixels outside the target and depends on its layer's origin,
     // so a group with a filter on it, above it or below it keeps upstream's layer.
+    let pixmap_rect = tiny_skia::IntRect::from_xywh(0, 0, pixmap.width(), pixmap.height());
     let target = if ctx.clip_layers && !has_filter(group) {
-        tiny_skia::IntRect::from_xywh(0, 0, pixmap.width(), pixmap.height())
+        pixmap_rect
+    } else if let Some(blur) = plain_blur(group).filter(|_| ctx.cut_blurs) {
+        let around = pixmap_rect?.to_rect().transform(inv_rest)?;
+        let reach = blur_reach(blur, transform);
+        tiny_skia::Rect::from_ltrb(
+            around.left() - reach,
+            around.top() - reach,
+            around.right() + reach,
+            around.bottom() + reach,
+        )?
+        .round_out()
     } else {
         None
     };
     let ctx = Context {
         max_bbox,
         clip_layers: ctx.clip_layers && group.filters().is_empty(),
+        cut_blurs: group.clip_path().is_some()
+            && group.filters().is_empty()
+            && group.mask().is_none(),
     };
     let (layer, ibbox) = render_layer(group, &ctx, inv_rest.pre_concat(transform), target)?;
 
@@ -129,6 +146,37 @@ fn has_filter(group: &usvg::Group) -> bool {
             usvg::Node::Image(image) => matches!(image.kind(), usvg::ImageKind::SVG(_)),
             usvg::Node::Path(_) => false,
         })
+}
+
+/// The blur of a group that is only that: its one filter is one `feGaussianBlur`
+/// of the group itself, it has no clip and no mask, and it holds only paths.
+fn plain_blur(group: &usvg::Group) -> Option<&usvg::filter::GaussianBlur> {
+    let [filter] = group.filters() else {
+        return None;
+    };
+    let [primitive] = filter.primitives() else {
+        return None;
+    };
+    let usvg::filter::Kind::GaussianBlur(blur) = primitive.kind() else {
+        return None;
+    };
+    let plain = *blur.input() == usvg::filter::Input::SourceGraphic
+        && group.clip_path().is_none()
+        && group.mask().is_none()
+        && group
+            .children()
+            .iter()
+            .all(|node| matches!(node, usvg::Node::Path(_)));
+    plain.then_some(blur)
+}
+
+/// How far, in pixels, a layer's edge changes the blur inside it. The box blur
+/// ends within 4 sigma + 5 px. The recursive blur below 2 px of sigma never
+/// ends, but at 16 sigma + 8 px it is under the precision of its f64 sums.
+fn blur_reach(blur: &usvg::filter::GaussianBlur, transform: tiny_skia::Transform) -> f32 {
+    let (sx, sy) = transform.get_scale();
+    let sigma = (blur.std_dev_x().get() * sx).max(blur.std_dev_y().get() * sy);
+    16.0 * sigma + 8.0
 }
 
 /// Renders an isolated group into a new layer, returning it and its position.

@@ -150,6 +150,111 @@ fn layers_cut_inside_a_mask_preserve_upstream_images() {
     });
 }
 
+/// The layer of a plain blur in a clipped group is cut to the clip's layer and
+/// the blur's reach (INKU_PATCHES.md), as in the scan lines of a computer fill.
+/// The cut moves the layer's origin, so a pattern sampled at a scale or an angle
+/// may round to the next level. A group outside the condition keeps upstream's
+/// layer, and its pixels, to the bit.
+#[test]
+fn blurs_cut_inside_a_clip_preserve_upstream_images() {
+    const DEFS: &str = r##"
+<pattern id="p" patternUnits="userSpaceOnUse" width="3" height="8"><rect y="2.8" width="3" height="1.2" fill="#fff" fill-opacity="0.42"/><rect y="6.8" width="3" height="1.2" fill="#fff" fill-opacity="0.26"/></pattern>
+<filter id="glow" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0.65"/></filter>
+<filter id="wide" x="-2%" y="-2%" width="104%" height="104%"><feGaussianBlur stdDeviation="5 3"/></filter>
+<filter id="flat" x="-2%" y="-2%" width="104%" height="104%"><feGaussianBlur stdDeviation="2 0"/></filter>
+<filter id="two" x="-2%" y="-2%" width="104%" height="104%"><feGaussianBlur stdDeviation="2"/><feOffset dx="3" dy="2"/></filter>
+<filter id="alpha" x="-2%" y="-2%" width="104%" height="104%"><feGaussianBlur in="SourceAlpha" stdDeviation="2"/></filter>
+<filter id="noise" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G"/></filter>
+<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#999"/></mask>
+<clipPath id="half"><rect width="93.5" height="200"/></clipPath>
+<clipPath id="c"><path d="M62 47h54v18h-54zM80 65h54v36h-54z"/></clipPath>
+<clipPath id="dot"><rect x="90" y="90" width="1.5" height="2"/></clipPath>
+<clipPath id="edge"><path d="M-20 -9h54v36h-54zM170 180h60v50h-60z"/></clipPath>
+<clipPath id="away"><rect x="260" y="10" width="30" height="30"/></clipPath>
+<clipPath id="nested" clip-path="url(#half)"><path d="M62 47h54v18h-54zM80 65h54v36h-54z"/></clipPath>"##;
+    let sheet = |filter: &str| {
+        format!(
+            r#"<rect width="200" height="200" fill="url(#p)" opacity="0.7" filter="url(#{filter})"/><rect width="200" height="200" fill="url(#p)"/>"#
+        )
+    };
+    let clipped =
+        |clip: &str, filter: &str| format!(r#"<g clip-path="url(#{clip})">{}</g>"#, sheet(filter));
+    // The last number is the largest change allowed.
+    let cases = [
+        ("clip-blur", clipped("c", "glow"), 1),
+        ("clip-blur-small", clipped("dot", "glow"), 1),
+        ("clip-blur-over-the-sheet", clipped("edge", "glow"), 1),
+        ("clip-blur-off-the-region", clipped("away", "glow"), 0),
+        ("clip-blur-nested-clip", clipped("nested", "glow"), 1),
+        ("clip-blur-box", clipped("c", "wide"), 1),
+        ("clip-blur-one-axis", clipped("c", "flat"), 1),
+        (
+            "clip-blur-turned",
+            format!(
+                r#"<g transform="rotate(-23 100 100)">{}</g>"#,
+                clipped("c", "glow")
+            ),
+            1,
+        ),
+        (
+            "clip-blur-skewed",
+            format!(
+                r#"<g transform="translate(20 4) skewX(18) scale(.8 -1) translate(0 -190)">{}</g>"#,
+                clipped("c", "wide")
+            ),
+            1,
+        ),
+        // Outside the condition.
+        ("two-primitives", clipped("c", "two"), 0),
+        ("blur-of-the-alpha", clipped("c", "alpha"), 0),
+        ("another-filter", clipped("c", "noise"), 0),
+        ("blur-without-a-clip", sheet("wide"), 0),
+        (
+            "blur-with-a-mask",
+            r#"<g clip-path="url(#c)"><rect width="200" height="200" fill="url(#p)" filter="url(#wide)" mask="url(#m)"/></g>"#.to_owned(),
+            0,
+        ),
+        (
+            "blur-with-a-clip",
+            r#"<g clip-path="url(#c)"><rect width="200" height="200" fill="url(#p)" filter="url(#wide)" clip-path="url(#half)"/></g>"#.to_owned(),
+            0,
+        ),
+        (
+            "clip-and-mask",
+            format!(
+                r#"<g clip-path="url(#c)" mask="url(#m)">{}</g>"#,
+                sheet("wide")
+            ),
+            0,
+        ),
+        (
+            "clip-and-filter",
+            format!(
+                r#"<g clip-path="url(#c)" filter="url(#noise)">{}</g>"#,
+                sheet("wide")
+            ),
+            0,
+        ),
+        (
+            "blur-of-a-group",
+            r#"<g clip-path="url(#c)"><g filter="url(#wide)"><g opacity="0.5"><rect width="200" height="200" fill="url(#p)"/></g></g></g>"#.to_owned(),
+            0,
+        ),
+    ];
+    std::thread::scope(|scope| {
+        for (name, content, levels) in &cases {
+            scope.spawn(move || {
+                let svg = format!(
+                    r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><defs>{DEFS}</defs><rect width="200" height="200" fill="#246"/>{content}</svg>"##
+                );
+                for side in [67, 200, 431, 1200] {
+                    compare(name, &svg, side, *levels);
+                }
+            });
+        }
+    });
+}
+
 /// Displacement as the specification reads it (upstream #1157, in resvg 0.50.0):
 /// the scale moves a pixel once, and the map is read with non-premultiplied
 /// colours, as Chrome and Skia read it. A map of red 255 and scale 8 moves the

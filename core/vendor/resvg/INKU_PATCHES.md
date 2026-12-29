@@ -9,8 +9,8 @@ standalone lockfile are omitted; `core/Cargo.lock` pins dependencies.
 The README's chart links point to the upstream commit because the published
 crate does not include those images.
 
-There are two local patches. They are the turbulence patch and the mask layer
-patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
+There are three local patches. They are the turbulence patch, the mask layer
+patch and the clipped blur patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
 gone: it backported upstream's fix #1157 ("`feDisplacementMap` no longer applies
 `scale` twice", and the map is read with non-premultiplied colors), which resvg
 0.50.0 contains. Upstream 0.50.0's `src/filter/displacement_map.rs` and
@@ -102,12 +102,47 @@ in all before and 210 s after, and that work 32.2 s before and 0.4 s after (one 
 to 9 after). `mask_layer_size` in `inku-svg-raster` checks the size of the
 layers, not a time.
 
+The clipped blur patch (2026-12-29, I-800) is confined to `src/render.rs`,
+besides the `cut_blurs` field that the other constructors of `Context` set to
+false. A computer fill lays two sheet-sized rects of scan lines in a group
+clipped to the mark, and one of them carries a blur of 0.65 px. usvg already
+bounds the clipped group's layer by its clip path, but upstream gives the
+blurred rect a layer of its whole filter region, so each mark blurred the whole
+sheet for the few pixels its clip shows. `render_group` now cuts the blurred
+group's layer to the pixmap it is drawn onto, turned into that layer's axes and
+widened by the blur's reach. It applies only when all of these hold:
+
+- the blurred group is drawn onto the layer of a group that has a clip path and
+  neither a filter nor a mask of its own;
+- its one filter is one `feGaussianBlur` of `SourceGraphic`, it has no clip path
+  and no mask, and it holds only paths.
+
+Other groups keep upstream's layer: a filter that depends on its position or
+reads far away has no such reach, and cutting every group moved many works (see
+the mask layer patch). An edge of the filter region that lies inside the cut
+stays where it was, and a blur that does not meet the pixmap is not drawn.
+
+The reach is 16 sigma + 8 px, of the larger of the two sigmas in pixels. The box
+blur (sigma of 2 px or more) ends within 4 sigma + 5 px. The recursive blur never
+ends, but there its remainder is under the precision of its f64 sums, so the cut
+does not change the truncation to bytes. What is left is the f32 rounding of a
+pattern sampled from another origin. Of 205 saved works drawn 1000 px high, all
+stayed identical. Of 18 saved works with many computer fills and three sheets of
+turned, small, faint and sheet-edge ones, at 333, 1000 and 2160 px high,
+the works stayed identical at the first two sizes, and no channel of any picture
+changed by more than 1 level: in at most 28 pixels at 1000 px and 3960 at 2160.
+Parsing and rasterizing these 21 at 1000 px took 156 s before and 9 s after, and
+the work with 283 fills 53.1 s before and 0.5 s after (one run each, five at a
+time, macOS, load average 7 to 8). `mask_layer_size` checks the size of this layer too.
+
 `inku-svg-raster` keeps the published resvg 0.50.0 as a test-only dependency.
 Its `raster_equivalence` integration test compares every pixel with that
 independent upstream renderer at preview resolution, including a full region
 above the parallel threshold, stitched turbulence below that threshold, and
 the zero-octave boundary. A second test compares groups inside masks: nested,
-turned, masked, clipped and filtered ones, and an SVG image. The fixtures are
+turned, masked, clipped and filtered ones, and an SVG image. A third compares
+blurs in clipped groups, and the groups the clipped blur patch leaves alone. The
+fixtures are
 drawn as they are, displacement included, since upstream's displacement is the
 vendored one; a separate test
 pins the displacement to the specification's amount, which the media of
@@ -138,6 +173,6 @@ wheel (`inku_render.svg_to_png`). The CLI records
 `inku_render.raster_identity_json()` beside its PNGs; the Server writes it
 only to its startup log, and its saved PNGs and thumbnails carry no record of
 the rasterizer. The identity is this crate's version and `inku.N`, N being the count of local
-patches above (`0.50.0+inku.2`). A new version or a new patch changes
+patches above (`0.50.0+inku.3`). A new version or a new patch changes
 `RASTER_IDENTITY` in `inku-render-python/src/lib.rs` in the same commit; its
 test reads this file and the vendored `Cargo.toml`.

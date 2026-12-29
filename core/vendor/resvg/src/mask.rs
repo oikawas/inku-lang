@@ -30,6 +30,7 @@ pub fn apply(
         let ctx = Context {
             max_bbox: ctx.max_bbox,
             clip_layers: true,
+            cut_blurs: false,
         };
         crate::render::render_nodes(mask.root(), &ctx, transform, &mut mask_pixmap.as_mut());
 

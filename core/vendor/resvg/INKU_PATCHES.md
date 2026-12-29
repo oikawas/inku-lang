@@ -142,7 +142,9 @@ a unit of noise space further (`SkRasterPipeline`'s perlin noise stage), so the 
 were `0.5 + 0.5 * scale` pixels apart on each axis: one pixel at scale 1. A coarse
 noise hides that, and a grain near a pixel's size was another grain. The patch adds
 that offset. Against Skia at 130, 200 and 400 px of a 200-unit noise, 98% of the
-pixels are then within 2 levels and none is beyond 12, which is rounding.
+pixels are then within 2 levels and none is beyond 12, which is rounding. A filter
+in a group turned at an angle other than a right one is not covered: fine noise there
+still differs from Chrome's.
 
 The seed is not a patch of this crate. `inku_svg_raster::screen_noise_seeds` writes
 each `feTurbulence` seed of 2^24 or more as the one the screens draw before resvg

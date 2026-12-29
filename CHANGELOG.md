@@ -1231,7 +1231,7 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 ## v2.15.690 (2026-12-29 / Build 1782)
 
-- The grain of pencil, chalk, watercolor and other tools in an exported PNG or a thumbnail is now the same as on the screen. Saved works export this way too; the works themselves do not change.
+- The grain of pencil, chalk, watercolor and other tools now has the same pattern as on the screen in exported cards and animations, in PNGs from the apps and `inku-cli`, and in newly made thumbnails. Saved works export this way too; the works themselves and thumbnails already made do not change. PNGs exported from the Web already matched the screen. Fine differences remain where a grain surface is turned at an angle.
 - Every mark and every picture now has its own grain (render engine 116). Until now some marks and pictures filled with pencil, chalk and other tools, or with ink that spreads, had exactly the same grain. Saved pictures stay as they are, and drawing them again uses the new way.
 - `inku-cli export-card` now finishes quickly even with a long history, and takes a work's full UUID as well as the end of its hash. `history-export` with hashes or a range (`--from`, `--to`), and commands such as `history show` given the first characters of a UUID, no longer read the whole history either. With `--query`, `history-export` still reads the filtered list.
 

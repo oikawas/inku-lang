@@ -2864,7 +2864,7 @@ groups inside a mask to the area the mask lands on, except where a filter is inv
 and cuts the layer of a plain blur in a clipped group to the clip and the blur's reach
 (`0.50.0+inku.3`), which speeds up the PNG of a work with many digital (`computer`) fills. Since
 `0.50.0+inku.4` it reads `feTurbulence` at the same place and with the same seed as the screens, so the
-grain of a PNG is the grain on the screen. The SVG and the Render Engine version do not change.
+grain of a PNG is the grain on the screen (fine noise in a group turned at an angle still differs). The SVG and the Render Engine version do not change.
 The renderer writes `feTurbulence` seeds below 2^24 (render engine 116): browsers, Skia and resvg read a
 seed as an `f32`, so larger seeds near each other become one, and past 2^31 all of them do.
 

@@ -2214,23 +2214,27 @@ sentences には、DDL の文を 1 文ずつ、描く順に、その文が描く
 In sentences, put the DDL one sentence per item, in drawing order, each with the number of the thing it draws (thing) (text is one sentence: no headings, explanations, code fences, or aspect ratio sentence). In figures, list the human figures and parts of human bodies you drew, as rule 11 says."#,
 ];
 
-/// The review's section for a composed work, after the review's own: the
-/// prototype's, and how a card's thing is shown.
+/// What follows rule 3 when the author fixed C4 as the main law.
 pub(crate) const FIXED_MOTIF: [&str; 2] = [
     r#"C4 の条件に合う物が無い時は、条件に一番近い物を動機にする（記述が 10 以上の数を書いた物は動機にしない）。"#,
     r#"When no thing meets C4's conditions, take the one closest to them as the motif (never one whose count the description writes as 10 or more)."#,
 ];
 
+/// What follows [`REVIEW_MORE`] when the tool could not arrange a card.
 pub(crate) const UNARRANGED: [&str; 2] = [
     r#"ただし、本文の unarranged は、道具が並べられなかったカードの物の番号である。画には、書いた文のまま出ている。その物には、決まり 28 と 29 のカードの決まり、targets の「1 文で書く」「1〜2 文で書く」「道具がその文から」、上の「1 文のまま直す」を当てない。繰り返しも含めて、並びの全部を、max_sentences の内で文に書く。数・範囲・色・文様は targets の言うとおりにする。C4 の物は、数・置き場・大きさを記述の言うとおりにする。道具は並べ直さない。"#,
     r#"However, the message's unarranged gives the numbers of card things the tool could not arrange; the drawing shows them just as their sentences were written. For those things, do not apply the card rules in rules 28 and 29, the targets' "in one sentence", "in one or two sentences", "the tool makes" and "the tool draws the degrees", or "Correct a card's thing as one sentence" above. Write the whole arrangement yourself, its repeats too, within max_sentences. Keep the counts, extents, colors, and patterns the targets give; for a C4 thing, follow the description's counts, places, and sizes. The tool will not arrange it again."#,
 ];
 
+/// What follows [`REVIEW_MORE`] when the tool arranged C4 and the author did
+/// not fix it.
 pub(crate) const REVIEW_MOTIF: [&str; 2] = [
     r#"ただし、C4 の物で、道具の作った並びが記述の言う置き場・大きさと合わない時は、その物を、同じ番号のまま、並びの全部を 2 文以上で書く。その時、道具は並べ直さない。上から塗って隠さない。"#,
     r#"However, when the arrangement the tool made for the C4 thing does not match the places or sizes the description gives, write that thing's whole arrangement yourself, under its own number, in two or more sentences; the tool then leaves it alone. Do not paint over it."#,
 ];
 
+/// The review's section for a composed work, after the review's own: the
+/// prototype's, and how a card's thing is shown.
 pub(crate) const REVIEW_MORE: [&str; 2] = [
     r#"
 

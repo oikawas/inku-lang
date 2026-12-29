@@ -5,7 +5,8 @@ import type { PaintOptions, PaintResult } from '../run/current-work.ts';
 import type { BatchFailure, BatchFailureReport } from './failure-report.svelte.ts';
 import { loadedSettingsDefaults } from '../../settings-defaults.ts';
 import { batchLines, codePointCount, normalizeBatchLineBreaks, trimBatchWhitespace } from './batch-lines.ts';
-import { BatchLeaseError, startBatchLease, type BatchLeaseRecord } from './lease.ts';
+import { BatchLeaseError, readBatchPlan, startBatchLease, type BatchLeaseRecord } from './lease.ts';
+import { t } from '../../i18n/index.svelte.ts';
 import { dismissBatchRun, isBatchRunDismissed } from './dismissed-runs.ts';
 import { dropFailedLine, planRetryRound } from './retry.ts';
 import {
@@ -76,6 +77,7 @@ export type BatchResumeCandidate<TWork extends BatchWork = BatchWork> = {
 	source: 'history' | 'session';
 	reason?: 'failed';
 	failureCount?: number;
+	record?: BatchLeaseRecord;
 };
 
 type InterruptedBatchSnapshot<TWork extends BatchWork> = {
@@ -256,7 +258,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		return {
 			nextLine: candidate.pending?.[0]?.line ?? null,
 			pending: candidate.pending?.length ?? null,
-			total: candidate.lines.length,
+			total: candidate.record?.total ?? candidate.lines.length,
 			...(candidate.reason === 'failed' ? { reason: 'failed' as const, failureCount: candidate.failureCount } : {}),
 		};
 	}
@@ -375,9 +377,9 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 						}
 						const record = data.batches.find((item) => item.kind === 'web');
 						if (record) {
-							const lines = numberedBatchLines(record.prompt, this.deps.paintable);
-							this.resume = !isBatchRunDismissed(record.run_id) && (record.state === 'interrupted' || record.state === 'lease_expired' || record.state === 'finished_with_failures') && lines.length === record.total
-								? { prompt: record.prompt, lines, runId: record.run_id, work: null,
+							const lines = record.prompt === undefined ? [] : numberedBatchLines(record.prompt, this.deps.paintable);
+							this.resume = !isBatchRunDismissed(record.run_id) && (record.state === 'interrupted' || record.state === 'lease_expired' || record.state === 'finished_with_failures')
+								? { prompt: record.prompt ?? '', lines, record, runId: record.run_id, work: null,
 									conditions: record.conditions, pending: null, source: 'history',
 									...(record.state === 'finished_with_failures' ? { reason: 'failed' as const, failureCount: record.total - record.completed } : {}) }
 								: null;
@@ -437,21 +439,27 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 				// A reload has no client snapshot. Discover its already-saved lines
 				// before starting anything; a failed lookup must never turn into a
 				// full rerun.
-				const works = await this.collectRunWorks(candidate.runId, candidate.lines.length);
+				const record = candidate.record;
+				const prompt = record && record.prompt === undefined
+					? (await readBatchPlan(this.deps.apiFetch, record.run_id)).prompt : candidate.prompt;
+				const lines = record ? numberedBatchLines(prompt, this.deps.paintable) : candidate.lines;
+				if (record && (!prompt || lines.length !== record.total)) throw new Error(t().batchOriginalUnavailable);
+				if (this.resumeDiscovery !== selection || options.blocked() || this.resume !== candidate) return;
+				const works = await this.collectRunWorks(candidate.runId, lines.length);
 				// Sign-out, a prompt reset, or another resume discovery can happen
 				// while this paged lookup is waiting. None may apply this stale
 				// candidate's settings or restart its work.
 				if (this.resumeDiscovery !== selection || options.blocked() || this.resume !== candidate) return;
-				const remaining = linesToResume(candidate.lines, works, candidate.runId);
+				const remaining = linesToResume(lines, works, candidate.runId);
 				if (remaining.length === 0) {
 					this.resume = null;
 					return;
 				}
 				snapshot = {
-					prompt: candidate.prompt,
-					lines: candidate.lines,
+					prompt,
+					lines,
 					pending: remaining,
-					completed: candidate.lines.filter((line) => !remaining.some((item) => item.line === line.line)),
+					completed: lines.filter((line) => !remaining.some((item) => item.line === line.line)),
 					runId: candidate.runId ?? (this.deps.createRunId ?? defaultRunId)(),
 					conditions: candidate.conditions,
 					lastWork: candidate.work,
@@ -483,8 +491,12 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 		if (!snapshot || failures.length === 0) {
 			if (!report?.failures.length) return;
 			const context = report.retry;
-			const prompt = context?.prompt ?? this.promptHistory[0] ?? '';
+			const account = this.accountEpoch;
+			const record = context && context.prompt === undefined ? await readBatchPlan(this.deps.apiFetch, context.runId) : null;
+			if (account !== this.accountEpoch || options.blocked() || this.resuming || this.running) return;
+			const prompt = context?.prompt ?? record?.prompt ?? this.promptHistory[0] ?? '';
 			const lines = numberedBatchLines(prompt, this.deps.paintable);
+			if (record && (!prompt || lines.length !== record.total)) throw new Error(t().batchOriginalUnavailable);
 			const failedNumbers = context?.failedLines ?? report.failures.map((failure) => failure.line);
 			const selected = lines.filter((line) => failedNumbers.includes(line.line));
 			// Legacy reports may truncate the displayed input. Recover it only
@@ -680,7 +692,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 				this.failures.length > 0
 					? { success: retrying ? snapshot.completed.length : this.success,
 						total: retrying ? snapshot.lines.length : lineTotal, failures: this.failures,
-						retry: { prompt: snapshot.prompt, runId: snapshot.runId, conditions: snapshot.conditions,
+						retry: { ...(!lease ? { prompt: snapshot.prompt } : {}), runId: snapshot.runId, conditions: snapshot.conditions,
 							failedLines: this.failures.map((failure) => failure.line),
 							pendingLines: snapshot.pending.map((line) => line.line) } }
 					: null,

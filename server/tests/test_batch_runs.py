@@ -9,6 +9,32 @@ from inku_server.persistence.batch_runs import BatchRuns
 from inku_server.persistence.schema import AppSettingRow
 
 
+def test_prompt_is_owner_scoped_and_recreated_after_old_prompt_cleanup(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'batch.db'}")
+    AppSettingRow.__table__.create(engine)
+    registry = BatchRuns(engine)
+    plan = {"run_id": "first", "kind": "web", "total": 2, "prompt": "猫\n犬", "conditions": {}}
+    lease = registry.start("alice", plan, set())["lease"]
+    registry.update("alice", "first", lease, 1, "finished_with_failures")
+    assert registry.detail("alice", "first")["prompt"] == plan["prompt"]
+    assert registry.list("alice", set())[0]["characters"] == 3
+    assert "prompt" not in registry.list("alice", set())[0]
+    with pytest.raises(HTTPException) as missing:
+        registry.detail("bob", "first")
+    assert missing.value.status_code == 404
+    registry.start("alice", {**plan, "run_id": "second"}, set())
+    with pytest.raises(HTTPException) as removed:
+        registry.detail("alice", "first")
+    assert removed.value.status_code == 410
+    lease = registry.start("alice", plan, set())["lease"]
+    assert registry.detail("alice", "first")["prompt"] == plan["prompt"]
+    registry.update("alice", "first", lease, 2, "completed")
+    with pytest.raises(HTTPException) as completed:
+        registry.detail("alice", "first")
+    assert completed.value.status_code == 410
+    engine.dispose()
+
+
 def test_expired_batch_can_resume_only_after_active_draw_finishes_and_fences_old_client(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'batch.db'}")
     AppSettingRow.__table__.create(engine)

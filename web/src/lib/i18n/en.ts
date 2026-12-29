@@ -478,6 +478,7 @@ export const en: LangPack = {
 	batchPlaceholder: 'A moon rises beyond the mountains\nMist spreads at night\nBlue watercolor lines drift in slow waves',
 	batchCount: (n) => `${n} ${noun(n, 'line')}`,
 	batchBodyTooLarge: 'The request is too large. Split the batch into smaller batches.',
+	batchOriginalUnavailable: 'The original descriptions could not be read. The batch cannot resume.',
 	batchRegistrationFailed: (status) => `Could not register the batch (HTTP ${status}).`,
 	batchCharacterCount: (works, actual, limit) => `${works.toLocaleString('en')} ${noun(works, 'work')} · ${actual.toLocaleString('en')}${limit === undefined ? '' : ' / ' + limit.toLocaleString('en')} characters`,
 	batchBoxTooLong: (actual, limit) => `You can enter up to ${limit.toLocaleString('en')} characters (currently ${actual.toLocaleString('en')}). Split the batch or load a text file.`,

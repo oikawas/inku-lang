@@ -5,8 +5,17 @@ import { t } from '../../i18n/index.svelte.ts';
 export type BatchLeaseRecord = {
 	run_id: string; kind: 'web' | 'cli' | 'image'; total: number; completed: number;
 	state: 'running' | 'uncertain' | 'lease_expired' | 'interrupted' | 'stopped' | 'completed' | 'finished_with_failures';
-	prompt: string; conditions: BatchRunConditions; updated_at: number;
+	prompt?: string; conditions: BatchRunConditions; updated_at: number;
+	source?: 'box' | 'file'; filename?: string | null; characters?: number;
 };
+
+export async function readBatchPlan(apiFetch: ApiFetch, runId: string): Promise<BatchLeaseRecord & { prompt: string }> {
+	const response = await apiFetch(`/api/pipeline/batches/${encodeURIComponent(runId)}`, { cache: 'no-store' });
+	if (!response.ok) throw new Error(t().batchOriginalUnavailable);
+	const record = await response.json() as BatchLeaseRecord;
+	if (record.run_id !== runId || typeof record.prompt !== 'string') throw new Error(t().batchOriginalUnavailable);
+	return { ...record, prompt: record.prompt };
+}
 
 export class BatchLeaseError extends Error {
 	readonly status: number;

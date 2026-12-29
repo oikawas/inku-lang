@@ -20,7 +20,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import request_login
-from .batch_limits import TEXT_LIMIT
 from .error_detail import DESCRIPTION_ONLY_LABELS_DETAIL, detail_code
 from .description_labels import pipeline_description, source_labels
 from .description_whitespace import trim_description_whitespace
@@ -1665,6 +1664,8 @@ class BatchStartBody(BaseModel):
     total: int = Field(ge=1, le=100000, description="Number of lines in the batch, from 1 to 100000. Must stay the same when the batch is resumed.")
     prompt: str = Field(default="", description="The batch prompt. Default is an empty string. Must stay the same when the batch is resumed.")
     conditions: dict = Field(default_factory=dict, description="The batch's saved settings as an object. Default is an empty object. Must stay the same when the batch is resumed.")
+    source: Literal["box", "file"] = Field(default="box", description="Whether the description came from the box or a text file.")
+    filename: str | None = Field(default=None, description="Original text filename, if supplied.")
 
 
 class BatchUpdateBody(BaseModel):
@@ -1689,8 +1690,6 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         """Start a batch, or resume it with a new lease, and return the lease and its length in milliseconds. A batch is kept per run_id. Requires a signed-in user; returns 409 with batch_already_completed when the batch is completed, batch_still_active when it is running or has executions in progress, and batch_plan_changed when total, kind, prompt or conditions differ from the saved batch."""
         from .persistence.batch_runs import BatchRuns
         service = current_service()
-        if len(body.prompt) > TEXT_LIMIT:
-            raise HTTPException(422, {"code": "batch_text_too_long", "limit": TEXT_LIMIT, "actual": len(body.prompt), "line": None})
         with service._lock:
             return BatchRuns(service.store.engine).start(actor["id"], body.model_dump(), active_batch_ids(actor["id"]))
 
@@ -1703,9 +1702,15 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.get("/batches", summary="Read the caller's client batches")
     def batches(actor: dict = Depends(actor_dependency)):
-        """List the caller's batches, most recently updated first, up to 100. Each item has the batch's fields (prompt and conditions included) and no lease. state is lease_expired when a running batch's lease has lapsed and none of its executions is running in this server process, and uncertain when a batch that is not completed still has executions running in this server process and is not running or its lease has lapsed. Requires a signed-in user."""
+        """List up to 100 of the caller's batches, most recently updated first, without the lease or prompt. Includes source, filename and character count. State is lease_expired when renewal has lapsed and no execution is running in this process, and uncertain when a non-completed batch still has an execution here but is not running or its lease has lapsed."""
         from .persistence.batch_runs import BatchRuns
         return {"batches": BatchRuns(current_service().store.engine).list(actor["id"], active_batch_ids(actor["id"]))}
+
+    @router.get("/batches/{run_id}", summary="Read one of the caller's client batch plans")
+    def batch_detail(run_id: str = Path(max_length=200), actor: dict = Depends(actor_dependency)):
+        """Read the recorded prompt and conditions. Returns 404 for a missing or other user's run and 410 if its prompt was removed."""
+        from .persistence.batch_runs import BatchRuns
+        return BatchRuns(current_service().store.engine).detail(actor["id"], run_id)
 
     @router.get("/activity", summary="Observe currently active pipeline work")
     def activity(all_users: bool = Query(default=False, description="true lists the work of all users and needs the admins permission group (403 otherwise). false, the default, lists only the caller's work."), actor: dict = Depends(actor_dependency)):

@@ -2,6 +2,8 @@
 
 Web description batches show the work and character counts and explain why a new batch over the limit cannot start.
 
+Web batches read the original descriptions from the server when resuming. The browser’s failure report keeps line numbers and short excerpts.
+
 This page shows the screen with the UI mode set to {{ui:web:uiModeFull}}. Press the {{ui:web:uiModeLabel}} button (the icon with bars) in the rail on the left and choose {{ui:web:uiModeFull}}. Leave every drawing setting at its default.
 
 For your first work, try this sentence.

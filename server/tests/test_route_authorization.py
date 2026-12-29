@@ -141,7 +141,7 @@ PUBLIC = {  # every entry needs a reason
 #   a work's picture by hand and saving it as a child (2026-12-25).
 #   +2 for GET and PUT /api/auth/me/example-descriptions, the texts a user may
 #   start a new work from (2026-12-26).
-EXPECTED_ROUTE_COUNT = 172  # authenticated placement child; completion-range-states removed
+EXPECTED_ROUTE_COUNT = 173  # includes the authenticated batch plan detail
 
 
 def _guard_names(dependant, seen=None) -> set[str]:

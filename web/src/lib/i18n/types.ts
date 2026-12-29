@@ -282,6 +282,7 @@ export interface LangPack {
 	batchCharacterCount: (works: number, actual: number, limit?: number) => string;
 	batchBoxTooLong: (actual: number, limit: number) => string;
 	batchBodyTooLarge: string;
+	batchOriginalUnavailable: string;
 	batchRegistrationFailed: (status: number) => string;
 	batchHistoryLabel: string;
 	batchHistoryPlaceholder: string;

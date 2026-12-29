@@ -472,6 +472,7 @@ export const ja: LangPack = {
 	batchPlaceholder: '山の向こうに月が昇る\n夜の霧が広がる\n青い水彩の線がゆっくり波打つ',
 	batchCount: (n) => `${n} 件`,
 	batchBodyTooLarge: '送るデータが大きすぎます。バッチを分けてください。',
+	batchOriginalUnavailable: '元の記述を読めないので、再開できません。',
 	batchRegistrationFailed: (status) => `バッチを登録できませんでした（HTTP ${status}）。`,
 	batchCharacterCount: (works, actual, limit) => `${works.toLocaleString('ja')} 作品・${actual.toLocaleString('ja')}${limit === undefined ? '' : ' / ' + limit.toLocaleString('ja')} 文字`,
 	batchBoxTooLong: (actual, limit) => `${limit.toLocaleString('ja')} 文字まで書けます（今は ${actual.toLocaleString('ja')} 文字）。分けて描くか、テキストファイルを読み込んでください。`,

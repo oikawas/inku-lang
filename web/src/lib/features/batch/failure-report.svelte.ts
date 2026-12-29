@@ -21,9 +21,9 @@ export type BatchFailureReport = {
 	success: number;
 	total: number;
 	failures: BatchFailure[];
-	/** Full source and failed line identities survive the display compaction. */
+	/** The source is fetched by run ID. Old reports can still have it inline. */
 	retry?: {
-		prompt: string;
+		prompt?: string;
 		runId: string;
 		conditions: BatchRunConditions;
 		failedLines: number[];
@@ -99,7 +99,7 @@ class BatchFailureReportStore {
 			// Older reports have only compact display text. Do not mistake that
 			// truncated text for a complete description when retrying a work.
 			const retry = report.retry;
-			const validRetry = retry && typeof retry.prompt === 'string' && typeof retry.runId === 'string'
+			const validRetry = retry && (retry.prompt === undefined || typeof retry.prompt === 'string') && typeof retry.runId === 'string'
 				&& retry.conditions && typeof retry.conditions === 'object'
 				&& (['stage1Model', 'stage2Model', 'catalogId', 'catalogMode', 'sketchGrain', 'canvasAspectId'] as const)
 					.every((key) => retry.conditions[key] === null || typeof retry.conditions[key] === 'string')

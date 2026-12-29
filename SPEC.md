@@ -2,6 +2,8 @@
 
 Web description batches show the work and character counts and explain why a new batch over the limit cannot start.
 
+Web batches read the original descriptions from the server when resuming. The browser’s failure report keeps line numbers and short excerpts.
+
 **Current version authority:** `web/APP_VERSION` (§2.1)
 **Canonical source:** [SPEC.ja.md](SPEC.ja.md)
 

@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Shallow arcs in a row, such as lantern ribs, and panes filling a frame now keep their sizes and angles. Render 118 and Onpu 16 use the aligned shapes. Saved drawings keep their appearance until redrawn.
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
 - On Android, iPhone, iPad and Mac, the setting that puts Exif in the source note no longer lists the lens. What goes into the note does not change.
 - On the iPad, a short, quick pull now moves a thing in a picture. Before, it could be taken back when the finger was lifted, and nothing moved.

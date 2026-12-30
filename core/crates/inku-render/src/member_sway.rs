@@ -1,10 +1,12 @@
 //! How the hand sways the members of placed groups: their sizes and tilts.
 //!
 //! A statement's members sway one by one, except on a horizontal or vertical
-//! line, where two rules keep a drawn thing whole (render engine 113):
+//! line, where these rules keep a drawn thing whole (render engine 118):
 //!
 //! - A bar (a box at least four times as long as it is wide) does not sway: keys,
 //!   rungs and pillars keep their length and stand straight.
+//! - Shallow arcs stay still together, but do not steady a round body.
+//!   Panes filling an earlier frame hold their whole row still.
 //! - Statements whose members share their places along the line draw the parts
 //!   of one thing at each place. The parts that hold each other's center sway
 //!   together, by one size and one tilt, about the center of the whole. The
@@ -117,6 +119,65 @@ fn is_bar(instruction: &Instruction) -> bool {
         })
 }
 
+fn flat_arc(mark: &Instruction) -> bool {
+    // chord / sagitta = 2 / tan(sweep / 4). Do not fold a major arc.
+    const LIMIT_DEGREES: f64 = 87.205_637_945_407_25; // 4 atan(2/5), leaving the default 4:1 arc free to sway
+    mark.primitive == Primitive::Arc
+        && mark.arc_form != Some(crate::types::ArcForm::Crescent)
+        && mark
+            .angle_start
+            .zip(mark.angle_end)
+            .is_some_and(|(start, end)| {
+                (end - start).abs() <= 180.0
+                    && crate::arc::minor_arc_delta(start, end).abs() <= LIMIT_DEGREES + 1e-9
+            })
+}
+
+fn upright_square(mark: &Instruction) -> bool {
+    mark.primitive == Primitive::Square && mark.rotation.unwrap_or_default() == 0.0
+}
+
+/// Measure the actual placed row before any part sways. All coordinates and
+/// the allowance are in short-side units, including on oblong paper.
+fn fills_frame(
+    index: usize,
+    layers: &[Layer<'_>],
+    instructions: &[Instruction],
+    canvas: Option<CanvasSize>,
+) -> bool {
+    let row = &layers[index];
+    if row.members.len() < 2 || !upright_square(row.stated) || LineAxis::of(row.stated).is_none() {
+        return false;
+    }
+    let bounds = |i: usize| Placed::of(&instructions[i], canvas).bounds;
+    let mut span = bounds(row.members.start);
+    for i in row.members.clone().skip(1) {
+        let b = bounds(i);
+        span.min.x = span.min.x.min(b.min.x);
+        span.min.y = span.min.y.min(b.min.y);
+        span.max.x = span.max.x.max(b.max.x);
+        span.max.y = span.max.y.max(b.max.y);
+    }
+    layers[..index].iter().rev().any(|frame| {
+        if frame.context != row.context || frame.members.len() != 1 || !upright_square(frame.stated)
+        {
+            return false;
+        }
+        let b = bounds(frame.members.start);
+        let w = b.max.x - b.min.x;
+        let h = b.max.y - b.min.y;
+        let margin = w.min(h) * 0.02 + 1e-12;
+        w > 0.0
+            && h > 0.0
+            && span.min.x >= b.min.x - margin
+            && span.max.x <= b.max.x + margin
+            && span.min.y >= b.min.y - margin
+            && span.max.y <= b.max.y + margin
+            && span.max.x - span.min.x + 1e-12 >= w * 0.5
+            && span.max.y - span.min.y + 1e-12 >= h * 0.5
+    })
+}
+
 const fn is_unboxed(primitive: Primitive) -> bool {
     matches!(
         primitive,
@@ -140,19 +201,26 @@ pub(crate) fn sway(
     canvas: Option<CanvasSize>,
 ) -> BTreeMap<usize, Point> {
     let mut moved = BTreeMap::new();
+    let framed: Vec<_> = (0..layers.len())
+        .map(|i| fills_frame(i, layers, instructions, canvas))
+        .collect();
     let mut alone = vec![true; layers.len()];
     for things in gather_things(instructions, layers, canvas) {
         if things.layers.len() > 1 {
+            let held = things.layers.iter().any(|(i, _)| framed[*i]);
             for (layer, _) in &things.layers {
                 alone[*layer] = false;
             }
-            sway_things(instructions, layers, &things, canvas, &mut moved);
+            if !held {
+                sway_things(instructions, layers, &things, canvas, &mut moved);
+            }
         }
     }
-    for (layer, alone) in layers.iter().zip(alone) {
+    for ((layer, alone), held) in layers.iter().zip(alone).zip(framed) {
         let members = &mut instructions[layer.members.clone()];
-        let still = LineAxis::of(layer.stated).is_some() && members.iter().any(is_bar);
-        if alone && !still {
+        let still = LineAxis::of(layer.stated).is_some()
+            && (members.iter().any(is_bar) || members.iter().all(flat_arc));
+        if alone && !held && !still {
             let arrangement = layer
                 .stated
                 .arrangement
@@ -337,7 +405,13 @@ fn sway_things(
                 .iter()
                 .any(is_bar)
     });
-    if still {
+    if still
+        || things.layers.iter().all(|(i, _)| {
+            instructions[layers[*i].members.clone()]
+                .iter()
+                .all(flat_arc)
+        })
+    {
         return;
     }
     // The largest part leads: it says whether the thing tilts.

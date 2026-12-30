@@ -15,9 +15,22 @@ struct InkuClearableSearchField: View {
     let onSearch: (String) -> Void
     @State private var clearRequest = 0
 
+    /// The box, and the whole placeholder at the box's type size.
+    @State private var boxWidth: CGFloat = 0
+    @State private var placeholderWidth: CGFloat = 0
+    @Environment(\.inkuTextScale) private var scale
+
+    /// Whether the words fit between the box's edge and its "×" (12pt type, 6 either side); a box not laid out yet
+    /// takes them.
+    static func fits(_ placeholder: CGFloat, box: CGFloat, textScale: Double) -> Bool {
+        box <= 0 || placeholder <= box - 12 - (12 + 8 * CGFloat(textScale))
+    }
+
     var body: some View {
+        let short = display.webCopy("canvasSearchPlaceholderShort", "検索")
+        let prompt = Self.fits(placeholderWidth, box: boxWidth, textScale: scale) ? placeholder : short
         HStack(spacing: 0) {
-            InkuSearchField(value: $value, placeholder: placeholder, label: label, maxLength: maxLength, delay: delay,
+            InkuSearchField(value: $value, placeholder: prompt, label: label, maxLength: maxLength, delay: delay,
                             borderless: true, onCancel: onCancel, clearRequest: clearRequest,
                             onSearch: onSearch)
                 .inkuSearchFieldHeight()
@@ -33,5 +46,10 @@ struct InkuClearableSearchField: View {
             .inkuTooltip(display.tooltip("検索をクリア", serverKey: "historySearchClear"))
         }
         .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
+        .background {
+            Text(placeholder).inkuFont(12).fixedSize().hidden()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { placeholderWidth = $0 }
+        }
     }
 }

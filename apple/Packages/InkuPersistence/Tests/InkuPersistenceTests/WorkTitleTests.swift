@@ -23,6 +23,27 @@ final class WorkTitleTests: XCTestCase {
                                 node: LineageNode(id: "node-\(id)", historyID: id, at: 1))
     }
 
+    func testTitleSearchReflectsEditsAndPreservesExactCanvasID() async throws {
+        let db = try InkuDatabase(url: directory().appendingPathComponent("works.sqlite"))
+        let id = "a1b2c3d4-1111-4222-8333-444455556666"
+        try await store(db, id: id)
+        try await store(db, id: "named", title: "夜 Dawn%_海")
+        try await store(db, id: "other", title: "DawnXY海")
+        func check(_ query: String, _ ids: [String], canvas: Bool = true) async throws {
+            let page = try await db.libraryPage(query: LibraryQuery(text: query, canvasSearch: canvas))
+            XCTAssertEqual(page.items.map(\.id).sorted(), ids, query)
+        }
+        try await check("awN", ["named", "other"])
+        for query in ["夜", "%", "_", "DAWN%_"] { try await check(query, ["named"]) }
+        _ = try await db.setTitle(id: "named", title: id)
+        try await check(id, [id])
+        for canvas in [true, false] { try await check("夜", [], canvas: canvas) }
+        _ = try await db.setTitle(id: "named", title: "月明かり")
+        for canvas in [true, false] { try await check("明かり", ["named"], canvas: canvas) }
+        _ = try await db.setTitle(id: "named", title: "")
+        for canvas in [true, false] { try await check("明かり", [], canvas: canvas) }
+    }
+
     func testV16DatabaseGainsTheTitleColumnWithNullTitles() async throws {
         let url = try directory().appendingPathComponent("works.sqlite")
         _ = try InkuDatabase(url: url, migrationLimit: 16)

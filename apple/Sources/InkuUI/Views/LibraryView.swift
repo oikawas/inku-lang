@@ -358,16 +358,16 @@ struct LibraryBars: View {
     private var searchField: some View {
         @Bindable var library = library
         // The narrowest field would cut the words off, as in the strip's search.
-        let placeholder = detail.showsEveryGrouping ? display.webCopy("historySearchPlaceholder", "記述・ハッシュ・作品ID")
+        let placeholder = detail.showsEveryGrouping ? display.webCopy("historySearchPlaceholder", "作品名・記述・ハッシュ・作品ID")
             : display.webCopy("canvasSearchPlaceholderShort", "検索")
-        let label = display.webCopy("historySearchLabel", "検索（記述 / ハッシュ値 / 作品ID）")
+        let label = display.webCopy("historySearchLabel", "作品名・記述・ハッシュ・作品IDで検索")
         // HistoryManager.svelte:1090-1097: the field and its "×" inside one box.
         return InkuClearableSearchField(value: $library.query, placeholder: placeholder, label: label, display: display,
                                         onCancel: onClose,
                                         onSearch: { library.query = $0 })
         .frame(width: detail.searchWidth)
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? InkuColor.border2 : Color.accentColor))
-        .inkuTooltip(display.webCopy("historySearchHint", "ハッシュ値と作品IDは全体か先頭部分、ハッシュ値は下位4桁でも検索できます。"), focus: .text)
+        .inkuTooltip(display.webCopy("historySearchHint", "作品名や記述の一部でも検索できます。ハッシュ値と作品IDは全体か先頭部分、ハッシュ値は下位4桁でも検索できます。"), focus: .text)
     }
 }
 

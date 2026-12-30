@@ -138,8 +138,8 @@ final class LibraryConditionTests: XCTestCase {
     }
 
     func testSearchPlaceholderShortensOnlyWhenItDoesNotFit() {
-        XCTAssertTrue(CanvasWorkSearchView.fits(130, box: 0, textScale: 1), "Not laid out yet")
-        XCTAssertTrue(CanvasWorkSearchView.fits(130, box: 180, textScale: 1))
-        XCTAssertFalse(CanvasWorkSearchView.fits(130, box: 150, textScale: 1))
+        XCTAssertTrue(InkuClearableSearchField.fits(130, box: 0, textScale: 1), "Not laid out yet")
+        XCTAssertTrue(InkuClearableSearchField.fits(130, box: 180, textScale: 1))
+        XCTAssertFalse(InkuClearableSearchField.fits(130, box: 150, textScale: 1))
     }
 }

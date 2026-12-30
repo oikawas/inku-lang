@@ -1113,8 +1113,8 @@ public actor InkuDatabase {
                 } else {
                     let literal = search.replacingOccurrences(of: "/", with: "//")
                         .replacingOccurrences(of: "%", with: "/%").replacingOccurrences(of: "_", with: "/_")
-                    var fields = ["coalesce(h.source_text, h.input) LIKE ? ESCAPE '/'"]
-                    arguments += ["%\(literal)%"]
+                    var fields = ["coalesce(h.source_text, h.input) LIKE ? ESCAPE '/'", "h.title LIKE ? ESCAPE '/'"]
+                    arguments += ["%\(literal)%", "%\(literal)%"]
                     if response?["prefix"] as? Bool == true {
                         fields.append("h.id LIKE ? ESCAPE '/'"); arguments += ["\(literal)%"]
                     }
@@ -1140,7 +1140,7 @@ public actor InkuDatabase {
               plan["case"] as? String == "unicode_lowercase",
               plan["match"] as? String == "contains_literal" else { throw PersistenceError.invalidRecord("library_search_plan") }
         if !search.isEmpty {
-            let columns = ["history.id": "h.id", "history.input": "h.input", "history.ddl": "h.ddl",
+            let columns = ["history.id": "h.id", "history.title": "h.title", "history.input": "h.input", "history.ddl": "h.ddl",
                 "history.render_hash": "h.render_hash", "history.stage1_model": "h.stage1_model",
                 "history.stage2_model": "h.stage2_model", "history.catalog_id": "h.catalog_id",
                 "history.render_canvas_aspect": "h.render_canvas_aspect", "annotation.note": "a.note"]

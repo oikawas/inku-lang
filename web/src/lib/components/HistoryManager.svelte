@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { searchPlaceholder } from '$lib/features/history/search-placeholder';
 	import { noun } from '$lib/i18n/en';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
@@ -244,6 +245,8 @@
 	let thumbGridWrapEl = $state<HTMLDivElement | null>(null);
 	let pendingArrow = $state<{ offset: number; position: number; query: string; tab: 'thumbs' | 'list'; pageSize: number; event: KeyboardEvent } | null>(null);
 	let searchInputEl = $state<HTMLInputElement | null>(null);
+	let searchWidth = $state(0);
+	const placeholder = $derived(searchPlaceholder(searchInputEl, searchWidth, t().historySearchPlaceholder, t().canvasSearchPlaceholderShort));
 	let visibleLineageCounts = $state<Record<string, number>>({});
 	let lineageGroups = $state<LineageHistoryGroup[]>([]);
 	let lineageGroupTotal = $state(0);
@@ -1103,10 +1106,10 @@
 		<!-- Drawn like the history strip's search, which searches differently. -->
 		<div class="history-search" role="search" aria-label={t().historySearchLabel}>
 			<div class="history-search-input" class:searching={!!trimBatchWhitespace(historySearch)}>
-				<input id="library-history-search" type="search" bind:this={searchInputEl} bind:value={historySearch}
+				<input id="library-history-search" type="search" bind:this={searchInputEl} bind:clientWidth={searchWidth} bind:value={historySearch}
 					oncompositionstart={() => { groupSearchComposing = true; }}
 					oncompositionend={() => { groupSearchComposing = false; }}
-					aria-label={t().historySearchLabel} placeholder={t().historySearchPlaceholder} title={t().historySearchHint} />
+					aria-label={t().historySearchLabel} {placeholder} title={t().historySearchHint} />
 				<button
 					class="history-search-clear"
 					type="button"

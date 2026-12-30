@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { en } from './i18n/en.ts';
+import { ja } from './i18n/ja.ts';
 import { libraryPagePosition, libraryRelativePage } from './libraryPagePosition.ts';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -53,7 +55,8 @@ test('both Library pagers take a typed page, and the search is drawn like the st
 	// A typed page may lie before the start from any page, not only from the start's own.
 	assert.match(MANAGER, /if \(page < 0 && lineageStartOffset > 0\) \{/);
 	assert.doesNotMatch(MANAGER, /<label for="library-history-search">/);
-	assert.match(MANAGER, /placeholder=\{t\(\)\.historySearchPlaceholder\}/);
+	assert.match(MANAGER, /searchPlaceholder\(searchInputEl, searchWidth, t\(\)\.historySearchPlaceholder,/);
+	assert.match(MANAGER, /bind:clientWidth=\{searchWidth\}[\s\S]*?\{placeholder\}/);
 	assert.match(MANAGER, /\.history-search-input \{[^}]*border-radius: var\(--btn-sm-radius\);/);
 });
 
@@ -63,4 +66,14 @@ test('a page field that does not move puts the page shown back into itself', () 
 	// Both ways out that do not move: Enter on the same or no number, and Escape.
 	assert.match(field, /restore\(\);\s*\/\/ Not a number: the page shown stays/);
 	assert.match(field, /event\.key === 'Escape'\) \{[\s\S]*?restore\(\);/);
+});
+
+test('the library and strip both name titles in the search box, accessible name and hint', () => {
+	for (const [words, title, short] of [[ja, /作品名/, '検索'], [en, /title/i, 'Search']] as const) {
+		assert.equal(words.canvasSearchPlaceholderShort, short);
+		for (const text of [
+			words.historySearchPlaceholder, words.historySearchLabel, words.historySearchHint,
+			words.canvasSearchPlaceholder, words.canvasSearchLabel, words.canvasSearchHint
+		]) assert.match(text, title);
+	}
 });

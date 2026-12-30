@@ -36,7 +36,8 @@ fn shared_library_search_cases() {
                 {"name":"stage2_model", "record":"history", "keys":["stage2_model"]},
                 {"name":"color_catalog_id", "record":"history", "keys":["catalog_id"]},
                 {"name":"canvas_aspect", "record":"history", "keys":["render_canvas_aspect"]},
-                {"name":"annotation_note", "record":"annotation", "keys":["note"]}
+                {"name":"annotation_note", "record":"annotation", "keys":["note"]},
+                {"name":"title", "record":"history", "keys":["title"]}
             ])
         );
         let query = plan["query"].as_str().unwrap();
@@ -62,7 +63,7 @@ fn shared_library_search_cases() {
 #[test]
 fn search_text_empty_fields_and_rule_changes() {
     let answer = call(&json!({"action":"library_search_text", "history":{"id":"A"}}));
-    assert_eq!(answer["text"], "a\n\n\n\n\n\n\n\n\n");
+    assert_eq!(answer["text"], "a\n\n\n\n\n\n\n\n\n\n");
     let invalid = call(&json!({"action":"library_search_text", "history":{"id":7}}));
     assert_eq!(invalid["outcome"], "refused");
     let fields = library_search_fields();

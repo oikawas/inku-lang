@@ -487,7 +487,7 @@ pub(super) fn run(r: &Value) -> Value {
             if r["profile_id"].is_null() || r["profile_id"] == "" {
                 json!({"previous":null})
             } else if truthy(&r["profile"]) {
-                json!({"previous":r["profile"]})
+                json!({"previous":super::clean_profile(profile)})
             } else if truthy(&r["pending"]) {
                 let mut previous = r["pending"].clone();
                 previous["pending"] = json!(true);
@@ -609,7 +609,7 @@ pub(super) fn run(r: &Value) -> Value {
             if !truthy(profile) || profile["state"] != "quota" {
                 fail("chatgpt_not_connected")
             } else {
-                let mut next = profile.clone();
+                let mut next = super::clean_profile(profile);
                 next["state"] = json!("connected");
                 json!({"profile":next})
             }
@@ -694,7 +694,7 @@ pub(super) fn run(r: &Value) -> Value {
             json!({"email":email,"label":format!("{label} / {tail}")})
         }
         "chatgpt_auth_refresh_profile" => {
-            let mut next = profile.clone();
+            let mut next = super::clean_profile(profile);
             if let (Some(dst), Some(tokens)) = (next.as_object_mut(), r["tokens"].as_object()) {
                 dst.extend(tokens.clone());
                 dst.remove("catalog");
@@ -711,7 +711,7 @@ pub(super) fn run(r: &Value) -> Value {
             {
                 json!({"changed":false})
             } else {
-                let mut next = profile.clone();
+                let mut next = super::clean_profile(profile);
                 next["state"] = json!("quota");
                 next.as_object_mut().unwrap().remove("catalog");
                 json!({"changed":true,"profile":next})
@@ -864,7 +864,7 @@ pub(super) fn run(r: &Value) -> Value {
             }
         }
         "chatgpt_auth_transition" => {
-            let mut result = profile.clone();
+            let mut result = super::clean_profile(profile);
             let Some(generation) = profile["generation"]
                 .as_u64()
                 .and_then(|n| n.checked_add(1))
@@ -881,7 +881,7 @@ pub(super) fn run(r: &Value) -> Value {
             json!({"profile":result})
         }
         "chatgpt_auth_preserve" => {
-            let mut result = profile.clone();
+            let mut result = super::clean_profile(profile);
             let old = &r["previous"];
             if old.is_object() {
                 for key in ["issuer", "sub", "client_id"] {
@@ -891,7 +891,6 @@ pub(super) fn run(r: &Value) -> Value {
                 }
                 for (key, default) in [
                     ("published_models", json!([])),
-                    ("model_purposes", json!({})),
                     ("model_metadata", json!({})),
                 ] {
                     result[key] = old.get(key).cloned().unwrap_or(default);

@@ -20,8 +20,7 @@ fn publication(profile: &Value, input_models: &Value, assessments: &Value) -> Va
         let mut shared = assessment.as_object().cloned().unwrap_or_default();
         shared.remove("id");
         shared.remove("label");
-        shared.remove("unsupported_purposes");
-        shared.remove("allowed_unsupported_purposes");
+        discard_legacy_fields(&mut shared);
         let tags = labels(&Value::Object(shared.clone()), catalog());
         let mut shown = model.as_object().cloned().unwrap_or_default();
         shown.extend(shared);
@@ -55,9 +54,6 @@ fn publication(profile: &Value, input_models: &Value, assessments: &Value) -> Va
 pub(super) fn run(request: &Value) -> Value {
     let profile = &request["profile"];
     match request["action"].as_str().unwrap_or("") {
-        "chatgpt_usable" => {
-            json!({"purposes":compatibility_purposes()})
-        }
         "chatgpt_publication" => {
             json!({"publication":publication(profile, &request["models"], &request["assessments"])})
         }
@@ -70,7 +66,7 @@ pub(super) fn run(request: &Value) -> Value {
             json!({"fresh": !truthy(&request["force"]) && truthy(&request["cache"]) && request["cache"]["expires_at"].as_f64().is_some_and(|expiry| expiry > now), "expires_at":now + cache_seconds()})
         }
         "chatgpt_publication_update" => {
-            let mut profile = profile.clone();
+            let mut profile = clean_profile(profile);
             let rows = array(profile["catalog"].get("models"));
             let offered: Vec<Value> = rows.iter().map(|m| m["id"].clone()).collect();
             let selected = &request["selected"];
@@ -79,11 +75,6 @@ pub(super) fn run(request: &Value) -> Value {
                     || array(Some(selected)).iter().any(|m| !offered.contains(m)))
             {
                 return json!({"error":"chatgpt_model_not_offered"});
-            }
-            if let Some(rows) = profile["catalog"]["models"].as_array_mut() {
-                for row in rows.iter_mut().filter(|row| row.is_object()) {
-                    row["purposes"] = compatibility_purposes();
-                }
             }
             if !selected.is_null() {
                 if array(Some(selected)).iter().any(|id| {

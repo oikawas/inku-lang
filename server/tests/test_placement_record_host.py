@@ -162,6 +162,7 @@ def test_reposition_child(tmp_path, monkeypatch, caplog):
             id="author", username="author", email="author@example.test", password_hash="unused", role="user", at=1))
     calls = []
     refs = []
+    written = {}
 
     class Script:
         def __init__(self, *args, **kwargs):
@@ -172,8 +173,12 @@ def test_reposition_child(tmp_path, monkeypatch, caplog):
             if action["tag"] == "write_description_ddl":
                 words = "13. 位置は言葉と半角小数を一緒に書く。" in action["payload"]["prompt"]["system"]
                 place = "「左」（横0.41、縦0.5）" if words else "画面の横0.41、縦0.5の位置"
+                written.update(ddl=place + "に、赤い円を1個置く。", figures=[])
                 return {"tag": "description_ddl_written", "identity": action["identity"], "elapsed_ms": "1",
-                        "response": json.dumps({"ddl": place + "に、赤い円を1個置く。", "figures": []})}
+                        "response": json.dumps(written)}
+            if action["tag"] == "review_description_ddl":
+                return {"tag": "description_ddl_reviewed", "identity": action["identity"], "elapsed_ms": "1",
+                        "response": json.dumps(written)}
             assert action["tag"] == "place_words"
             return {"tag": "words_placed", "identity": action["identity"], "elapsed_ms": "1",
                     "response": json.dumps({"placements": [{"id": 1, "kind": "point", "numbers": [0.3, 0.6], "refs": refs}]})}
@@ -182,22 +187,13 @@ def test_reposition_child(tmp_path, monkeypatch, caplog):
     pipeline_runtime.shutdown()
     try:
         service = pipeline_runtime.get_service()
-        from inku_server import model_settings
-        send_target = model_settings.send_target
-
-        def without_review(*args, **kwargs):
-            if kwargs.get("operation") == "vision_advice":
-                return {"offered": False}
-            return send_target(*args, **kwargs)
-
-        monkeypatch.setattr(model_settings, "send_target", without_review)
         for mode in ["numbers", "words"]:
             drawn = pipeline_compat.paint("author", {
                 "description": "左に赤い円", "route": "read_and_draw", "placement": mode, "instruction_lang": "ja",
                 "stage1_model": "fixture-model", "catalog_id": "default", "catalog_mode": "fixed",
                 "count_generation": False, "save_history": False, "sketch": "off",
             }, None)
-            assert [c["tag"] for c in calls] == ["write_description_ddl"]
+            assert [c["tag"] for c in calls] == ["write_description_ddl", "review_description_ddl"]
             assert ("「左」" in drawn["ddl"]) == (mode == "words")
             calls.clear()
         placed = pipeline_compat._settled("author", service.start(

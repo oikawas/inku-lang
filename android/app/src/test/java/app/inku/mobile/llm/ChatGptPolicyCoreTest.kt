@@ -24,7 +24,7 @@ class ChatGptPolicyCoreTest {
         val rules = JSONArray(directory.resolve("chatgpt-auth-11-15-cases.json").readText())
         val rows = (0 until wire.length()).map { wire.getJSONObject(it) }
             .filter { it.getJSONObject("request").optString("schema") == "inku.model-catalog-request.v1" }
-        assertEquals(21, rows.size)
+        assertEquals(17, rows.size)
         assertEquals(4, addendum.length())
         for (row in rows + (0 until addendum.length()).map { addendum.getJSONObject(it) } + (0 until rules.length()).map { rules.getJSONObject(it) }) {
             val request = row.getJSONObject("request").put("schema", "inku.model-catalog-request.v1")

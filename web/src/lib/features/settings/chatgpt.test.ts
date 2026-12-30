@@ -42,10 +42,9 @@ const signInCase = (name: string): any => {
 };
 // What the Server's /authorize adds from the core: where the URL may open and how long to wait.
 const SIGN_IN_ATTEMPT = { authorization_endpoint: 'https://auth.openai.com/api/accounts/authorize', deadline_seconds: 300 };
-// The publication as the Server answers it: every model with its purposes (the core's default is
-// both), the group the core builds from the descriptor with those models, and the state.
+// The Server returns the same models in the publication and its provider group.
 const publicationAnswer = (saved: { models: any[] }) => {
-	const models = saved.models.map((model) => ({ ...model, purposes: model.purposes ?? ['llm', 'vision'] }));
+	const models = saved.models;
 	return { ...saved, models, state: 'connected',
 		group: { id: 'chatgpt', label: 'Sign in with ChatGPT', labels: { ja: 'ChatGPT でサインイン', en: 'Sign in with ChatGPT' },
 			abbreviation: 'SIWC', usage_url: 'https://chatgpt.com/settings/usage', kind: 'chatgpt_responses', requires_api_key: false, models } };

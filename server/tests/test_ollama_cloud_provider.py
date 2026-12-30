@@ -47,9 +47,9 @@ def test_catalog_reaches_the_settings_the_ui_reads() -> None:
     ids = {str(model["id"]) for model in models}
     assert "gemma4:31b" in ids
     assert len(ids) == len(VERIFIED_OLLAMA_CLOUD_MODELS)
-    # The catalog of 2026-12-05 lists the model with its id, name and purposes only.
+    # The catalog of 2026-12-05 lists the model with its id and name only.
     listed = next(model for model in models if model["id"] == "gemma4:31b")
-    assert "purposes" in listed
+    assert "purposes" not in listed
 
 
 def test_concurrency_is_capped_for_the_cloud_and_free_elsewhere() -> None:

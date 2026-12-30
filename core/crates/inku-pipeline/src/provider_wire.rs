@@ -2709,7 +2709,6 @@ fn answer_as(request: &Value, action: &str) -> Result<Value, Refusal> {
                 || [
                     "chatgpt_publication",
                     "chatgpt_publication_update",
-                    "chatgpt_usable",
                     "chatgpt_offered",
                     "chatgpt_cache",
                 ]
@@ -2912,7 +2911,7 @@ mod tests {
         for row in cases()["chatgpt"].as_array().unwrap() {
             rows.push(row["request"].clone());
         }
-        assert_eq!(rows.len(), 211);
+        assert_eq!(rows.len(), 207);
         let catalog =
             |request: &serde_json::Value| request["schema"] == "inku.model-catalog-request.v1";
         let public = |request: &serde_json::Value| -> Vec<u8> {
@@ -3280,7 +3279,7 @@ mod tests {
             }
             compared += 1;
         }
-        assert_eq!(compared, 193);
+        assert_eq!(compared, 189);
     }
 
     /// Step 6: the rows of the parts no host sends answer as before, asked

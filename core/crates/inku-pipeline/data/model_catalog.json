@@ -1,6 +1,6 @@
 {
  "schema": "inku.model-catalog.v2",
- "version": "4.3.0",
+ "version": "5.0.0",
  "updated": "2026-12-30",
  "labels": [
   {
@@ -32,859 +32,503 @@
    "models": [
     {
      "id": "gpt-3.5-turbo-0125",
-     "label": "gpt-3.5-turbo-0125",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-3.5-turbo-0125"
     },
     {
      "id": "gpt-5.4-2026-03-05",
-     "label": "gpt-5.4-2026-03-05",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.4-2026-03-05"
     },
     {
      "id": "gpt-5-nano",
-     "label": "gpt-5-nano",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5-nano"
     },
     {
      "id": "tts-1",
-     "label": "tts-1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "tts-1"
     },
     {
      "id": "gpt-5-mini",
-     "label": "gpt-5-mini",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5-mini"
     },
     {
      "id": "gpt-5-mini-2025-08-07",
-     "label": "gpt-5-mini-2025-08-07",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5-mini-2025-08-07"
     },
     {
      "id": "gpt-4-turbo-2024-04-09",
-     "label": "gpt-4-turbo-2024-04-09",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4-turbo-2024-04-09"
     },
     {
      "id": "gpt-realtime-2.1-mini",
-     "label": "gpt-realtime-2.1-mini",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-2.1-mini"
     },
     {
      "id": "gpt-realtime-2025-08-28",
-     "label": "gpt-realtime-2025-08-28",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-2025-08-28"
     },
     {
      "id": "gpt-4",
-     "label": "gpt-4",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4"
     },
     {
      "id": "gpt-5.4-mini",
-     "label": "gpt-5.4-mini",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.4-mini"
     },
     {
      "id": "o1-pro",
-     "label": "o1-pro",
-     "purposes": [
-      "llm"
-     ]
+     "label": "o1-pro"
     },
     {
      "id": "gpt-5.1-codex",
-     "label": "gpt-5.1-codex",
-     "purposes": []
+     "label": "gpt-5.1-codex"
     },
     {
      "id": "tts-1-hd",
-     "label": "tts-1-hd",
-     "purposes": [
-      "llm"
-     ]
+     "label": "tts-1-hd"
     },
     {
      "id": "gpt-realtime-1.5",
-     "label": "gpt-realtime-1.5",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-1.5"
     },
     {
      "id": "gpt-realtime",
-     "label": "gpt-realtime",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime"
     },
     {
      "id": "gpt-5.2-pro",
-     "label": "gpt-5.2-pro",
-     "purposes": []
+     "label": "gpt-5.2-pro"
     },
     {
      "id": "gpt-5-chat-latest",
-     "label": "gpt-5-chat-latest",
-     "purposes": []
+     "label": "gpt-5-chat-latest"
     },
     {
      "id": "omni-moderation-2024-09-26",
-     "label": "omni-moderation-2024-09-26",
-     "purposes": [
-      "llm"
-     ]
+     "label": "omni-moderation-2024-09-26"
     },
     {
      "id": "gpt-live-transcribe",
-     "label": "gpt-live-transcribe",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-live-transcribe"
     },
     {
      "id": "gpt-5.6-luna",
-     "label": "gpt-5.6-luna",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.6-luna"
     },
     {
      "id": "omni-moderation-latest",
-     "label": "omni-moderation-latest",
-     "purposes": [
-      "llm"
-     ]
+     "label": "omni-moderation-latest"
     },
     {
      "id": "o4-mini-2025-04-16",
-     "label": "o4-mini-2025-04-16",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "o4-mini-2025-04-16"
     },
     {
      "id": "gpt-4o-2024-11-20",
-     "label": "gpt-4o-2024-11-20",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4o-2024-11-20"
     },
     {
      "id": "gpt-5.1",
-     "label": "GPT-5.1",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "GPT-5.1"
     },
     {
      "id": "whisper-1",
-     "label": "whisper-1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "whisper-1"
     },
     {
      "id": "gpt-5-pro",
-     "label": "gpt-5-pro",
-     "purposes": []
+     "label": "gpt-5-pro"
     },
     {
      "id": "gpt-realtime-whisper",
-     "label": "gpt-realtime-whisper",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-whisper"
     },
     {
      "id": "gpt-5-2025-08-07",
-     "label": "gpt-5-2025-08-07",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5-2025-08-07"
     },
     {
      "id": "gpt-5.5-pro",
-     "label": "gpt-5.5-pro",
-     "purposes": []
+     "label": "gpt-5.5-pro"
     },
     {
      "id": "gpt-audio-2025-08-28",
-     "label": "gpt-audio-2025-08-28",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-audio-2025-08-28"
     },
     {
      "id": "gpt-4o-mini-transcribe-2025-03-20",
-     "label": "gpt-4o-mini-transcribe-2025-03-20",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-transcribe-2025-03-20"
     },
     {
      "id": "gpt-realtime-2",
-     "label": "gpt-realtime-2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-2"
     },
     {
      "id": "gpt-5-search-api",
-     "label": "gpt-5-search-api",
-     "purposes": []
+     "label": "gpt-5-search-api"
     },
     {
      "id": "gpt-5.5-2026-04-23",
-     "label": "gpt-5.5-2026-04-23",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.5-2026-04-23"
     },
     {
      "id": "chat-latest",
-     "label": "chat-latest",
-     "purposes": []
+     "label": "chat-latest"
     },
     {
      "id": "gpt-realtime-translate",
-     "label": "gpt-realtime-translate",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-translate"
     },
     {
      "id": "gpt-5.4-pro-2026-03-05",
-     "label": "gpt-5.4-pro-2026-03-05",
-     "purposes": []
+     "label": "gpt-5.4-pro-2026-03-05"
     },
     {
      "id": "tts-1-1106",
-     "label": "tts-1-1106",
-     "purposes": [
-      "llm"
-     ]
+     "label": "tts-1-1106"
     },
     {
      "id": "gpt-5.5-pro-2026-04-23",
-     "label": "gpt-5.5-pro-2026-04-23",
-     "purposes": []
+     "label": "gpt-5.5-pro-2026-04-23"
     },
     {
      "id": "gpt-audio-mini-2025-10-06",
-     "label": "gpt-audio-mini-2025-10-06",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-audio-mini-2025-10-06"
     },
     {
      "id": "gpt-5.2-pro-2025-12-11",
-     "label": "gpt-5.2-pro-2025-12-11",
-     "purposes": []
+     "label": "gpt-5.2-pro-2025-12-11"
     },
     {
      "id": "gpt-5.4-mini-2026-03-17",
-     "label": "gpt-5.4-mini-2026-03-17",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.4-mini-2026-03-17"
     },
     {
      "id": "babbage-002",
-     "label": "babbage-002",
-     "purposes": []
+     "label": "babbage-002"
     },
     {
      "id": "gpt-4o-2024-05-13",
-     "label": "gpt-4o-2024-05-13",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4o-2024-05-13"
     },
     {
      "id": "text-embedding-3-large",
-     "label": "text-embedding-3-large",
-     "purposes": [
-      "llm"
-     ]
+     "label": "text-embedding-3-large"
     },
     {
      "id": "gpt-4-turbo",
-     "label": "gpt-4-turbo",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4-turbo"
     },
     {
      "id": "gpt-4o-2024-08-06",
-     "label": "gpt-4o-2024-08-06",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4o-2024-08-06"
     },
     {
      "id": "o3",
-     "label": "o3",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "o3"
     },
     {
      "id": "gpt-4o-mini-search-preview-2025-03-11",
-     "label": "gpt-4o-mini-search-preview-2025-03-11",
-     "purposes": []
+     "label": "gpt-4o-mini-search-preview-2025-03-11"
     },
     {
      "id": "gpt-4o-mini-transcribe-2025-12-15",
-     "label": "gpt-4o-mini-transcribe-2025-12-15",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-transcribe-2025-12-15"
     },
     {
      "id": "gpt-4.1-nano",
-     "label": "gpt-4.1-nano",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4.1-nano"
     },
     {
      "id": "gpt-image-2",
-     "label": "gpt-image-2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-image-2"
     },
     {
      "id": "gpt-3.5-turbo-16k",
-     "label": "gpt-3.5-turbo-16k",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-3.5-turbo-16k"
     },
     {
      "id": "text-embedding-ada-002",
-     "label": "text-embedding-ada-002",
-     "purposes": [
-      "llm"
-     ]
+     "label": "text-embedding-ada-002"
     },
     {
      "id": "gpt-realtime-2.1",
-     "label": "gpt-realtime-2.1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-2.1"
     },
     {
      "id": "gpt-4.1",
-     "label": "GPT-4.1",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "GPT-4.1"
     },
     {
      "id": "gpt-5.5",
-     "label": "gpt-5.5",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.5"
     },
     {
      "id": "o3-mini-2025-01-31",
-     "label": "o3-mini-2025-01-31",
-     "purposes": [
-      "llm"
-     ]
+     "label": "o3-mini-2025-01-31"
     },
     {
      "id": "gpt-audio-1.5",
-     "label": "gpt-audio-1.5",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-audio-1.5"
     },
     {
      "id": "gpt-image-1.5",
-     "label": "gpt-image-1.5",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-image-1.5"
     },
     {
      "id": "gpt-4o-transcribe-diarize",
-     "label": "gpt-4o-transcribe-diarize",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-transcribe-diarize"
     },
     {
      "id": "gpt-5-codex",
-     "label": "gpt-5-codex",
-     "purposes": []
+     "label": "gpt-5-codex"
     },
     {
      "id": "gpt-4-0613",
-     "label": "gpt-4-0613",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4-0613"
     },
     {
      "id": "gpt-5.1-2025-11-13",
-     "label": "gpt-5.1-2025-11-13",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.1-2025-11-13"
     },
     {
      "id": "gpt-4o-search-preview",
-     "label": "gpt-4o-search-preview",
-     "purposes": []
+     "label": "gpt-4o-search-preview"
     },
     {
      "id": "gpt-5-pro-2025-10-06",
-     "label": "gpt-5-pro-2025-10-06",
-     "purposes": []
+     "label": "gpt-5-pro-2025-10-06"
     },
     {
      "id": "gpt-5.6-sol",
-     "label": "gpt-5.6-sol",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.6-sol"
     },
     {
      "id": "gpt-realtime-mini",
-     "label": "gpt-realtime-mini",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-mini"
     },
     {
      "id": "gpt-image-1-mini",
-     "label": "gpt-image-1-mini",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-image-1-mini"
     },
     {
      "id": "gpt-5.6-terra",
-     "label": "gpt-5.6-terra",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.6-terra"
     },
     {
      "id": "gpt-3.5-turbo-instruct-0914",
-     "label": "gpt-3.5-turbo-instruct-0914",
-     "purposes": []
+     "label": "gpt-3.5-turbo-instruct-0914"
     },
     {
      "id": "sora-2",
-     "label": "sora-2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "sora-2"
     },
     {
      "id": "gpt-4.1-mini",
-     "label": "GPT-4.1 mini",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "GPT-4.1 mini"
     },
     {
      "id": "gpt-4o-mini",
-     "label": "gpt-4o-mini",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4o-mini"
     },
     {
      "id": "gpt-5.4-pro",
-     "label": "gpt-5.4-pro",
-     "purposes": []
+     "label": "gpt-5.4-pro"
     },
     {
      "id": "gpt-4o-mini-tts",
-     "label": "gpt-4o-mini-tts",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-tts"
     },
     {
      "id": "gpt-realtime-mini-2025-12-15",
-     "label": "gpt-realtime-mini-2025-12-15",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-mini-2025-12-15"
     },
     {
      "id": "gpt-5.1-codex-max",
-     "label": "gpt-5.1-codex-max",
-     "purposes": []
+     "label": "gpt-5.1-codex-max"
     },
     {
      "id": "gpt-5.1-chat-latest",
-     "label": "gpt-5.1-chat-latest",
-     "purposes": []
+     "label": "gpt-5.1-chat-latest"
     },
     {
      "id": "gpt-5",
-     "label": "gpt-5",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5"
     },
     {
      "id": "gpt-4o-mini-transcribe",
-     "label": "gpt-4o-mini-transcribe",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-transcribe"
     },
     {
      "id": "gpt-image-2-2026-04-21",
-     "label": "gpt-image-2-2026-04-21",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-image-2-2026-04-21"
     },
     {
      "id": "gpt-5.2-chat-latest",
-     "label": "gpt-5.2-chat-latest",
-     "purposes": []
+     "label": "gpt-5.2-chat-latest"
     },
     {
      "id": "sora-2-pro",
-     "label": "sora-2-pro",
-     "purposes": [
-      "llm"
-     ]
+     "label": "sora-2-pro"
     },
     {
      "id": "gpt-3.5-turbo-instruct",
-     "label": "gpt-3.5-turbo-instruct",
-     "purposes": []
+     "label": "gpt-3.5-turbo-instruct"
     },
     {
      "id": "gpt-transcribe",
-     "label": "gpt-transcribe",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-transcribe"
     },
     {
      "id": "gpt-4.1-nano-2025-04-14",
-     "label": "gpt-4.1-nano-2025-04-14",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4.1-nano-2025-04-14"
     },
     {
      "id": "o1-2024-12-17",
-     "label": "o1-2024-12-17",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "o1-2024-12-17"
     },
     {
      "id": "tts-1-hd-1106",
-     "label": "tts-1-hd-1106",
-     "purposes": [
-      "llm"
-     ]
+     "label": "tts-1-hd-1106"
     },
     {
      "id": "gpt-5.2-codex",
-     "label": "gpt-5.2-codex",
-     "purposes": []
+     "label": "gpt-5.2-codex"
     },
     {
      "id": "gpt-4o",
-     "label": "gpt-4o",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4o"
     },
     {
      "id": "gpt-4o-mini-tts-2025-12-15",
-     "label": "gpt-4o-mini-tts-2025-12-15",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-tts-2025-12-15"
     },
     {
      "id": "gpt-image-1",
-     "label": "gpt-image-1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-image-1"
     },
     {
      "id": "gpt-audio",
-     "label": "gpt-audio",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-audio"
     },
     {
      "id": "gpt-5.3-codex",
-     "label": "gpt-5.3-codex",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-5.3-codex"
     },
     {
      "id": "gpt-5-search-api-2025-10-14",
-     "label": "gpt-5-search-api-2025-10-14",
-     "purposes": []
+     "label": "gpt-5-search-api-2025-10-14"
     },
     {
      "id": "gpt-5-nano-2025-08-07",
-     "label": "gpt-5-nano-2025-08-07",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5-nano-2025-08-07"
     },
     {
      "id": "gpt-4o-transcribe",
-     "label": "gpt-4o-transcribe",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-transcribe"
     },
     {
      "id": "o4-mini",
-     "label": "o4-mini",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "o4-mini"
     },
     {
      "id": "gpt-5.1-codex-mini",
-     "label": "gpt-5.1-codex-mini",
-     "purposes": []
+     "label": "gpt-5.1-codex-mini"
     },
     {
      "id": "o4-mini-deep-research",
-     "label": "o4-mini-deep-research",
-     "purposes": []
+     "label": "o4-mini-deep-research"
     },
     {
      "id": "gpt-5.4",
-     "label": "gpt-5.4",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.4"
     },
     {
      "id": "gpt-4o-search-preview-2025-03-11",
-     "label": "gpt-4o-search-preview-2025-03-11",
-     "purposes": []
+     "label": "gpt-4o-search-preview-2025-03-11"
     },
     {
      "id": "text-embedding-3-small",
-     "label": "text-embedding-3-small",
-     "purposes": [
-      "llm"
-     ]
+     "label": "text-embedding-3-small"
     },
     {
      "id": "gpt-3.5-turbo-1106",
-     "label": "gpt-3.5-turbo-1106",
-     "purposes": []
+     "label": "gpt-3.5-turbo-1106"
     },
     {
      "id": "gpt-4o-mini-tts-2025-03-20",
-     "label": "gpt-4o-mini-tts-2025-03-20",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-tts-2025-03-20"
     },
     {
      "id": "gpt-5.2",
-     "label": "gpt-5.2",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.2"
     },
     {
      "id": "gpt-5.4-nano-2026-03-17",
-     "label": "gpt-5.4-nano-2026-03-17",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.4-nano-2026-03-17"
     },
     {
      "id": "o1",
-     "label": "o1",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "o1"
     },
     {
      "id": "gpt-5.3-chat-latest",
-     "label": "gpt-5.3-chat-latest",
-     "purposes": []
+     "label": "gpt-5.3-chat-latest"
     },
     {
      "id": "o3-2025-04-16",
-     "label": "o3-2025-04-16",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "o3-2025-04-16"
     },
     {
      "id": "gpt-5.2-2025-12-11",
-     "label": "gpt-5.2-2025-12-11",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.2-2025-12-11"
     },
     {
      "id": "chatgpt-image-latest",
-     "label": "chatgpt-image-latest",
-     "purposes": [
-      "llm"
-     ]
+     "label": "chatgpt-image-latest"
     },
     {
      "id": "gpt-3.5-turbo",
-     "label": "gpt-3.5-turbo",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-3.5-turbo"
     },
     {
      "id": "gpt-4o-mini-2024-07-18",
-     "label": "gpt-4o-mini-2024-07-18",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4o-mini-2024-07-18"
     },
     {
      "id": "gpt-4.1-2025-04-14",
-     "label": "gpt-4.1-2025-04-14",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4.1-2025-04-14"
     },
     {
      "id": "gpt-image-2.5-flare",
-     "label": "gpt-image-2.5-flare",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-image-2.5-flare"
     },
     {
      "id": "davinci-002",
-     "label": "davinci-002",
-     "purposes": []
+     "label": "davinci-002"
     },
     {
      "id": "gpt-5.4-nano",
-     "label": "gpt-5.4-nano",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-5.4-nano"
     },
     {
      "id": "o3-mini",
-     "label": "o3-mini",
-     "purposes": [
-      "llm"
-     ]
+     "label": "o3-mini"
     },
     {
      "id": "o4-mini-deep-research-2025-06-26",
-     "label": "o4-mini-deep-research-2025-06-26",
-     "purposes": []
+     "label": "o4-mini-deep-research-2025-06-26"
     },
     {
      "id": "gpt-audio-mini-2025-12-15",
-     "label": "gpt-audio-mini-2025-12-15",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-audio-mini-2025-12-15"
     },
     {
      "id": "o1-pro-2025-03-19",
-     "label": "o1-pro-2025-03-19",
-     "purposes": [
-      "llm"
-     ]
+     "label": "o1-pro-2025-03-19"
     },
     {
      "id": "gpt-6-luna",
      "label": "gpt-6-luna",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "recommendation_llm": 4,
      "speed_llm_seconds": 52.1,
      "cost_usd_llm": 0.0102,
@@ -894,165 +538,95 @@
     },
     {
      "id": "gpt-image-2.5-sunburst",
-     "label": "gpt-image-2.5-sunburst",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-image-2.5-sunburst"
     },
     {
      "id": "gpt-image-2.5-flare-2026-09-08",
-     "label": "gpt-image-2.5-flare-2026-09-08",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-image-2.5-flare-2026-09-08"
     },
     {
      "id": "gpt-audio-mini",
-     "label": "gpt-audio-mini",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-audio-mini"
     },
     {
      "id": "gpt-4.1-mini-2025-04-14",
-     "label": "gpt-4.1-mini-2025-04-14",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-4.1-mini-2025-04-14"
     },
     {
      "id": "gpt-image-2.5-sunburst-2026-09-08",
-     "label": "gpt-image-2.5-sunburst-2026-09-08",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-image-2.5-sunburst-2026-09-08"
     },
     {
      "id": "gpt-live-1",
-     "label": "gpt-live-1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-live-1"
     },
     {
      "id": "gpt-6-astra",
-     "label": "gpt-6-astra",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-6-astra"
     },
     {
      "id": "gpt-4o-mini-search-preview",
-     "label": "gpt-4o-mini-search-preview",
-     "purposes": []
+     "label": "gpt-4o-mini-search-preview"
     },
     {
      "id": "gpt-6-sol",
-     "label": "gpt-6-sol",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-6-sol"
     },
     {
      "id": "gpt-6.1-sol",
-     "label": "gpt-6.1-sol",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gpt-6.1-sol"
     },
     {
      "id": "dall-e-2",
-     "label": "dall-e-2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "dall-e-2"
     },
     {
      "id": "dall-e-3",
-     "label": "dall-e-3",
-     "purposes": [
-      "llm"
-     ]
+     "label": "dall-e-3"
     },
     {
      "id": "gpt-4o-audio-preview",
-     "label": "gpt-4o-audio-preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-audio-preview"
     },
     {
      "id": "gpt-4o-audio-preview-2024-12-17",
-     "label": "gpt-4o-audio-preview-2024-12-17",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-audio-preview-2024-12-17"
     },
     {
      "id": "gpt-4o-audio-preview-2025-06-03",
-     "label": "gpt-4o-audio-preview-2025-06-03",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-audio-preview-2025-06-03"
     },
     {
      "id": "gpt-4o-mini-audio-preview",
-     "label": "gpt-4o-mini-audio-preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-audio-preview"
     },
     {
      "id": "gpt-4o-mini-audio-preview-2024-12-17",
-     "label": "gpt-4o-mini-audio-preview-2024-12-17",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-audio-preview-2024-12-17"
     },
     {
      "id": "gpt-4o-mini-realtime-preview",
-     "label": "gpt-4o-mini-realtime-preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-realtime-preview"
     },
     {
      "id": "gpt-4o-mini-realtime-preview-2024-12-17",
-     "label": "gpt-4o-mini-realtime-preview-2024-12-17",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-mini-realtime-preview-2024-12-17"
     },
     {
      "id": "gpt-4o-realtime-preview",
-     "label": "gpt-4o-realtime-preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-realtime-preview"
     },
     {
      "id": "gpt-4o-realtime-preview-2024-12-17",
-     "label": "gpt-4o-realtime-preview-2024-12-17",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-realtime-preview-2024-12-17"
     },
     {
      "id": "gpt-4o-realtime-preview-2025-06-03",
-     "label": "gpt-4o-realtime-preview-2025-06-03",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-4o-realtime-preview-2025-06-03"
     },
     {
      "id": "gpt-realtime-mini-2025-10-06",
-     "label": "gpt-realtime-mini-2025-10-06",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-realtime-mini-2025-10-06"
     },
     {
      "id": "gpt-5.1-mini",
@@ -1061,9 +635,6 @@
     {
      "id": "gpt-6.1-terra",
      "label": "GPT-6.1 Terra",
-     "purposes": [
-      "llm"
-     ],
      "recommendation_llm": 4,
      "speed_llm_seconds": 63.5,
      "cost_usd_llm": 0.0418,
@@ -1074,9 +645,6 @@
     {
      "id": "gpt-6.2-sol",
      "label": "GPT-6.2 Sol",
-     "purposes": [
-      "llm"
-     ],
      "recommendation_llm": 4,
      "speed_llm_seconds": 79.0,
      "cost_usd_llm": 0.1531,
@@ -1087,9 +655,6 @@
     {
      "id": "gpt-6.2-astra",
      "label": "GPT-6.2 Astra",
-     "purposes": [
-      "llm"
-     ],
      "recommendation_llm": 3,
      "speed_llm_seconds": 73.9,
      "cost_usd_llm": 0.5224,
@@ -1109,10 +674,6 @@
     {
      "id": "claude-haiku-5-5",
      "label": "Claude Haiku 5.5",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "recommendation_llm": 4,
      "speed_llm_seconds": 81.2,
      "cost_usd_llm": 0.0153,
@@ -1123,10 +684,6 @@
     {
      "id": "claude-sonnet-5-6",
      "label": "Claude Sonnet 5.6",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "recommendation_llm": 3,
      "speed_llm_seconds": 93.6,
      "cost_usd_llm": 0.2027,
@@ -1137,10 +694,6 @@
     {
      "id": "claude-sonnet-5-5",
      "label": "Claude Sonnet 5.5",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "recommendation_llm": 3,
      "speed_llm_seconds": 105.2,
      "cost_usd_llm": 0.2783,
@@ -1151,10 +704,6 @@
     {
      "id": "claude-opus-5-5",
      "label": "Claude Opus 5.5",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "recommendation_llm": 3,
      "speed_llm_seconds": 100.8,
      "cost_usd_llm": 0.475,
@@ -1164,119 +713,63 @@
     },
     {
      "id": "claude-fable-5-1",
-     "label": "Claude Fable 5.1",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Fable 5.1"
     },
     {
      "id": "claude-opus-5",
-     "label": "Claude Opus 5",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Opus 5"
     },
     {
      "id": "claude-sonnet-5",
-     "label": "Claude Sonnet 5",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Sonnet 5"
     },
     {
      "id": "claude-fable-5",
-     "label": "Claude Fable 5",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Fable 5"
     },
     {
      "id": "claude-opus-4-8",
-     "label": "Claude Opus 4.8",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Opus 4.8"
     },
     {
      "id": "claude-opus-4-7",
-     "label": "Claude Opus 4.7",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Opus 4.7"
     },
     {
      "id": "claude-sonnet-4-6",
-     "label": "Claude Sonnet 4.6",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Sonnet 4.6"
     },
     {
      "id": "claude-opus-4-6",
-     "label": "Claude Opus 4.6",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Opus 4.6"
     },
     {
      "id": "claude-opus-4-5-20251101",
-     "label": "Claude Opus 4.5",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Opus 4.5"
     },
     {
      "id": "claude-haiku-4-5-20251001",
-     "label": "Claude Haiku 4.5",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Haiku 4.5"
     },
     {
      "id": "claude-sonnet-4-5-20250929",
-     "label": "Claude Sonnet 4.5",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Claude Sonnet 4.5"
     },
     {
      "id": "claude-opus-4-1-20250805",
-     "label": "Claude Opus 4.1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Claude Opus 4.1"
     },
     {
      "id": "claude-opus-4-20250514",
-     "label": "Claude Opus 4",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Claude Opus 4"
     },
     {
      "id": "claude-sonnet-4-20250514",
-     "label": "Claude Sonnet 4",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Claude Sonnet 4"
     },
     {
      "id": "claude-fable-5-2",
      "label": "Claude Fable 5.2",
-     "purposes": [
-      "llm"
-     ],
      "recommendation_llm": 1,
      "speed_llm_seconds": 190.4,
      "cost_usd_llm": 1.1205,
@@ -1294,44 +787,28 @@
    "models": [
     {
      "id": "gemini-2.5-flash",
-     "label": "Gemini 2.5 Flash",
-     "purposes": []
+     "label": "Gemini 2.5 Flash"
     },
     {
      "id": "gemini-2.5-pro",
-     "label": "Gemini 2.5 Pro",
-     "purposes": []
+     "label": "Gemini 2.5 Pro"
     },
     {
      "id": "gemini-2.5-flash-preview-tts",
-     "label": "Gemini 2.5 Flash Preview TTS",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.5 Flash Preview TTS"
     },
     {
      "id": "gemini-2.5-pro-preview-tts",
-     "label": "Gemini 2.5 Pro Preview TTS",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.5 Pro Preview TTS"
     },
     {
      "id": "gemma-4-26b-a4b-it",
      "label": "Gemma 4 26B A4B IT",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "cost_free": true
     },
     {
      "id": "gemma-4-31b-it",
      "label": "Gemma 4 31B Instruct",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "cost_free": true,
      "recommendation_llm": 1,
      "speed_llm_seconds": 303.8,
@@ -1341,552 +818,313 @@
     },
     {
      "id": "gemini-flash-latest",
-     "label": "Gemini Flash Latest",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini Flash Latest"
     },
     {
      "id": "gemini-flash-lite-latest",
-     "label": "Gemini Flash-Lite Latest",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini Flash-Lite Latest"
     },
     {
      "id": "gemini-pro-latest",
-     "label": "Gemini Pro Latest",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini Pro Latest"
     },
     {
      "id": "gemini-2.5-flash-lite",
-     "label": "Gemini 2.5 Flash-Lite",
-     "purposes": []
+     "label": "Gemini 2.5 Flash-Lite"
     },
     {
      "id": "gemini-2.5-flash-image",
-     "label": "Nano Banana",
-     "purposes": [
-      "vision"
-     ]
+     "label": "Nano Banana"
     },
     {
      "id": "gemini-3-flash-preview",
-     "label": "Gemini 3 Flash Preview",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3 Flash Preview"
     },
     {
      "id": "gemini-3.1-pro-preview",
-     "label": "Gemini 3.1 Pro Preview",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3.1 Pro Preview"
     },
     {
      "id": "gemini-3.1-pro-preview-customtools",
-     "label": "Gemini 3.1 Pro Preview Custom Tools",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3.1 Pro Preview Custom Tools"
     },
     {
      "id": "gemini-3.1-flash-lite-preview",
-     "label": "Gemini 3.1 Flash Lite Preview",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3.1 Flash Lite Preview"
     },
     {
      "id": "gemini-3.1-flash-lite",
-     "label": "Gemini 3.1 Flash Lite",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3.1 Flash Lite"
     },
     {
      "id": "gemini-3-pro-image-preview",
-     "label": "Nano Banana Pro",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Nano Banana Pro"
     },
     {
      "id": "gemini-3-pro-image",
-     "label": "Nano Banana Pro",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Nano Banana Pro"
     },
     {
      "id": "nano-banana-pro-preview",
-     "label": "Nano Banana Pro",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Nano Banana Pro"
     },
     {
      "id": "gemini-3.1-flash-image-preview",
-     "label": "Nano Banana 2",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Nano Banana 2"
     },
     {
      "id": "gemini-3.1-flash-image",
-     "label": "Nano Banana 2",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Nano Banana 2"
     },
     {
      "id": "gemini-3.1-flash-lite-image",
-     "label": "Nano Banana 2 Lite",
-     "purposes": [
-      "vision"
-     ]
+     "label": "Nano Banana 2 Lite"
     },
     {
      "id": "gemini-nano-banana-2.1",
-     "label": "Nano Banana 2.1",
-     "purposes": []
+     "label": "Nano Banana 2.1"
     },
     {
      "id": "gemini-3.5-flash",
-     "label": "Gemini 3.5 Flash",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3.5 Flash"
     },
     {
      "id": "gemini-3.5-flash-lite",
-     "label": "Gemini 3.5 Flash-Lite",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3.5 Flash-Lite"
     },
     {
      "id": "gemini-omni-flash-preview",
-     "label": "Gemini Omni Flash Preview",
-     "purposes": []
+     "label": "Gemini Omni Flash Preview"
     },
     {
      "id": "gemini-omni-1.1-flash",
-     "label": "Gemini Omni 1.1 Flash",
-     "purposes": []
+     "label": "Gemini Omni 1.1 Flash"
     },
     {
      "id": "gemini-3.5-transcribe",
-     "label": "Gemini 3.5 Transcribe",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3.5 Transcribe"
     },
     {
      "id": "gemini-3.6-flash",
-     "label": "Gemini 3.6 Flash",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3.6 Flash"
     },
     {
      "id": "gemini-3.7-flash",
-     "label": "Gemini 3.7 Flash",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3.7 Flash"
     },
     {
      "id": "gemini-3.8-flash",
-     "label": "Gemini 3.8 Flash",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini 3.8 Flash"
     },
     {
      "id": "lyria-3-clip-preview",
-     "label": "Lyria 3 Clip Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Lyria 3 Clip Preview"
     },
     {
      "id": "lyria-3-pro-preview",
-     "label": "Lyria 3 Pro Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Lyria 3 Pro Preview"
     },
     {
      "id": "lyria-3.5",
-     "label": "Lyria 3.5",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Lyria 3.5"
     },
     {
      "id": "gemini-3.1-flash-tts-preview",
-     "label": "Gemini 3.1 Flash TTS Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3.1 Flash TTS Preview"
     },
     {
      "id": "gemini-3.8-flash-tts",
-     "label": "Gemini 3.8 Flash TTS",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3.8 Flash TTS"
     },
     {
      "id": "gemini-3.8-flash-lite-tts",
-     "label": "Gemini 3.8 Flash Lite TTS",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3.8 Flash Lite TTS"
     },
     {
      "id": "gemini-robotics-er-2-preview",
-     "label": "Gemini Robotics-ER 2 Preview",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "Gemini Robotics-ER 2 Preview"
     },
     {
      "id": "gemini-2.5-computer-use-preview-10-2025",
-     "label": "Gemini 2.5 Computer Use Preview 10-2025",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.5 Computer Use Preview 10-2025"
     },
     {
      "id": "antigravity-preview-05-2026",
-     "label": "Antigravity Agent Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Antigravity Agent Preview"
     },
     {
      "id": "antigravity-preview-09-2026",
-     "label": "Antigravity Agent Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Antigravity Agent Preview"
     },
     {
      "id": "antigravity-preview-latest",
-     "label": "Antigravity Agent Preview Latest",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Antigravity Agent Preview Latest"
     },
     {
      "id": "deep-research-max-preview-04-2026",
-     "label": "Deep Research Max Preview (Apr-21-2026)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Deep Research Max Preview (Apr-21-2026)"
     },
     {
      "id": "deep-research-preview-04-2026",
-     "label": "Deep Research Preview (Apr-21-2026)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Deep Research Preview (Apr-21-2026)"
     },
     {
      "id": "deep-research-pro-preview-12-2025",
-     "label": "Deep Research Pro Preview (Dec-12-2025)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Deep Research Pro Preview (Dec-12-2025)"
     },
     {
      "id": "gemini-embedding-001",
-     "label": "Gemini Embedding 001",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini Embedding 001"
     },
     {
      "id": "gemini-embedding-2-preview",
-     "label": "Gemini Embedding 2 Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini Embedding 2 Preview"
     },
     {
      "id": "gemini-embedding-2",
-     "label": "Gemini Embedding 2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini Embedding 2"
     },
     {
      "id": "aqa",
-     "label": "Model that performs Attributed Question Answering.",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Model that performs Attributed Question Answering."
     },
     {
      "id": "veo-3.1-generate-preview",
-     "label": "Veo 3.1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Veo 3.1"
     },
     {
      "id": "veo-3.1-fast-generate-preview",
-     "label": "Veo 3.1 fast",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Veo 3.1 fast"
     },
     {
      "id": "veo-3.1-lite-generate-preview",
-     "label": "Veo 3.1 lite",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Veo 3.1 lite"
     },
     {
      "id": "gemini-3.5-transcribe-live",
-     "label": "Gemini 3.5 Transcribe Live",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3.5 Transcribe Live"
     },
     {
      "id": "gemini-2.5-flash-native-audio-latest",
-     "label": "Gemini 2.5 Flash Native Audio Latest",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.5 Flash Native Audio Latest"
     },
     {
      "id": "gemini-2.5-flash-native-audio-preview-09-2025",
-     "label": "Gemini 2.5 Flash Native Audio Preview 09-2025",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.5 Flash Native Audio Preview 09-2025"
     },
     {
      "id": "gemini-2.5-flash-native-audio-preview-12-2025",
-     "label": "Gemini 2.5 Flash Native Audio Preview 12-2025",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.5 Flash Native Audio Preview 12-2025"
     },
     {
      "id": "gemini-3.1-flash-live-preview",
-     "label": "Gemini 3.1 Flash Live Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3.1 Flash Live Preview"
     },
     {
      "id": "gemini-3.8-live",
-     "label": "Gemini 3.8 Live",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3.8 Live"
     },
     {
      "id": "gemini-3.8-live-extended-thinking",
-     "label": "Gemini 3.8 Live Extended Thinking",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3.8 Live Extended Thinking"
     },
     {
      "id": "gemini-robotics-er-2-streaming-preview",
-     "label": "Gemini Robotics-ER 2 Streaming Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini Robotics-ER 2 Streaming Preview"
     },
     {
      "id": "gemini-3.5-live-translate-preview",
-     "label": "Gemini 3.5 Live Translate Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3.5 Live Translate Preview"
     },
     {
      "id": "lyria-realtime-exp",
-     "label": "Lyria Realtime Experimental",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Lyria Realtime Experimental"
     },
     {
      "id": "gemini-2.0-flash",
-     "label": "Gemini 2.0 Flash",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.0 Flash"
     },
     {
      "id": "gemini-2.0-flash-001",
-     "label": "Gemini 2.0 Flash 001",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.0 Flash 001"
     },
     {
      "id": "gemini-2.0-flash-lite",
-     "label": "Gemini 2.0 Flash-Lite",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.0 Flash-Lite"
     },
     {
      "id": "gemini-2.0-flash-lite-001",
-     "label": "Gemini 2.0 Flash-Lite 001",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 2.0 Flash-Lite 001"
     },
     {
      "id": "gemini-3-pro-preview",
-     "label": "Gemini 3 Pro Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini 3 Pro Preview"
     },
     {
      "id": "gemini-robotics-er-1.5-preview",
-     "label": "Gemini Robotics-ER 1.5 Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini Robotics-ER 1.5 Preview"
     },
     {
      "id": "gemini-robotics-er-1.6-preview",
-     "label": "Gemini Robotics-ER 1.6 Preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Gemini Robotics-ER 1.6 Preview"
     },
     {
      "id": "gemma-3-12b-it",
      "label": "Gemma 3 12B",
-     "purposes": [
-      "llm"
-     ],
      "cost_free": true
     },
     {
      "id": "gemma-3-1b-it",
      "label": "Gemma 3 1B",
-     "purposes": [
-      "llm"
-     ],
      "cost_free": true
     },
     {
      "id": "gemma-3-27b-it",
      "label": "Gemma 3 27B",
-     "purposes": [
-      "llm"
-     ],
      "cost_free": true
     },
     {
      "id": "gemma-3-4b-it",
      "label": "Gemma 3 4B",
-     "purposes": [
-      "llm"
-     ],
      "cost_free": true
     },
     {
      "id": "gemma-3n-e2b-it",
      "label": "Gemma 3n E2B",
-     "purposes": [
-      "llm"
-     ],
      "cost_free": true
     },
     {
      "id": "gemma-3n-e4b-it",
      "label": "Gemma 3n E4B",
-     "purposes": [
-      "llm"
-     ],
      "cost_free": true
     },
     {
      "id": "imagen-4.0-fast-generate-001",
-     "label": "Imagen 4 Fast",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Imagen 4 Fast"
     },
     {
      "id": "imagen-4.0-generate-001",
-     "label": "Imagen 4",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Imagen 4"
     },
     {
      "id": "imagen-4.0-ultra-generate-001",
-     "label": "Imagen 4 Ultra",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Imagen 4 Ultra"
     },
     {
      "id": "veo-2.0-generate-001",
-     "label": "Veo 2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Veo 2"
     },
     {
      "id": "veo-3.0-fast-generate-001",
-     "label": "Veo 3 fast",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Veo 3 fast"
     },
     {
      "id": "veo-3.0-generate-001",
-     "label": "Veo 3",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Veo 3"
     },
     {
      "id": "gemini-4-hydrogen",
      "label": "Gemini 4 Hydrogen",
-     "purposes": [
-      "llm"
-     ],
      "recommendation_llm": 3,
      "speed_llm_seconds": 229.2,
      "cost_usd_llm": 0.1202,
@@ -1897,9 +1135,6 @@
     {
      "id": "gemini-4-carbon",
      "label": "Gemini 4 Carbon",
-     "purposes": [
-      "llm"
-     ],
      "recommendation_llm": 1,
      "speed_llm_seconds": 332.0,
      "cost_usd_llm": 0.2546,
@@ -1910,9 +1145,6 @@
     {
      "id": "gemini-4-neon",
      "label": "Gemini 4 Neon",
-     "purposes": [
-      "llm"
-     ],
      "recommendation_llm": 1,
      "speed_llm_seconds": 244.4,
      "cost_usd_llm": 0.3201,
@@ -1972,820 +1204,527 @@
    "models": [
     {
      "id": "mistralai/mistral-nemotron",
-     "label": "mistralai/mistral-nemotron",
-     "purposes": [
-      "llm"
-     ]
+     "label": "mistralai/mistral-nemotron"
     },
     {
      "id": "meta/llama-3.1-70b-instruct",
-     "label": "meta/llama-3.1-70b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "meta/llama-3.1-70b-instruct"
     },
     {
      "id": "meta/llama-3.2-3b-instruct",
-     "label": "meta/llama-3.2-3b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "meta/llama-3.2-3b-instruct"
     },
     {
      "id": "qwen/qwen3-next-80b-a3b-instruct",
-     "label": "qwen/qwen3-next-80b-a3b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "qwen/qwen3-next-80b-a3b-instruct"
     },
     {
      "id": "poolside/laguna-xs-2.1",
-     "label": "poolside/laguna-xs-2.1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "poolside/laguna-xs-2.1"
     },
     {
      "id": "nvidia/ising-calibration-1-35b-a3b",
-     "label": "nvidia/ising-calibration-1-35b-a3b",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/ising-calibration-1-35b-a3b"
     },
     {
      "id": "nvidia/llama-3.3-nemotron-super-49b-v1",
-     "label": "nvidia/llama-3.3-nemotron-super-49b-v1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-3.3-nemotron-super-49b-v1"
     },
     {
      "id": "nvidia/nemotron-nano-12b-v2-vl",
-     "label": "nvidia/nemotron-nano-12b-v2-vl",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "nvidia/nemotron-nano-12b-v2-vl"
     },
     {
      "id": "google/gemma-4-31b-it",
-     "label": "Google Gemma 4 31B Instruct",
-     "purposes": [
-      "vision"
-     ]
+     "label": "Google Gemma 4 31B Instruct"
     },
     {
      "id": "meta/llama-3.3-70b-instruct",
-     "label": "Meta Llama 3.3 70B Instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "Meta Llama 3.3 70B Instruct"
     },
     {
      "id": "mistralai/mistral-large-3-675b-instruct-2512",
-     "label": "mistralai/mistral-large-3-675b-instruct-2512",
-     "purposes": [
-      "llm"
-     ]
+     "label": "mistralai/mistral-large-3-675b-instruct-2512"
     },
     {
      "id": "qwen/qwen3.5-397b-a17b",
-     "label": "qwen/qwen3.5-397b-a17b",
-     "purposes": [
-      "llm"
-     ]
+     "label": "qwen/qwen3.5-397b-a17b"
     },
     {
      "id": "z-ai/glm-5.2",
-     "label": "z-ai/glm-5.2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "z-ai/glm-5.2"
     },
     {
      "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-     "label": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
     },
     {
      "id": "deepseek-ai/deepseek-v4-flash",
-     "label": "deepseek-ai/deepseek-v4-flash",
-     "purposes": [
-      "llm"
-     ]
+     "label": "deepseek-ai/deepseek-v4-flash"
     },
     {
      "id": "openai/gpt-oss-120b",
-     "label": "openai/gpt-oss-120b",
-     "purposes": [
-      "llm"
-     ]
+     "label": "openai/gpt-oss-120b"
     },
     {
      "id": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
-     "label": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-3.3-nemotron-super-49b-v1.5"
     },
     {
      "id": "minimaxai/minimax-m3",
-     "label": "minimaxai/minimax-m3",
-     "purposes": [
-      "llm"
-     ]
+     "label": "minimaxai/minimax-m3"
     },
     {
      "id": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
-     "label": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1"
     },
     {
      "id": "deepseek-ai/deepseek-v4-pro",
-     "label": "deepseek-ai/deepseek-v4-pro",
-     "purposes": [
-      "llm"
-     ]
+     "label": "deepseek-ai/deepseek-v4-pro"
     },
     {
      "id": "minimaxai/minimax-m2.7",
-     "label": "minimaxai/minimax-m2.7",
-     "purposes": [
-      "llm"
-     ]
+     "label": "minimaxai/minimax-m2.7"
     },
     {
      "id": "nvidia/nemotron-3-super-120b-a12b",
-     "label": "nvidia/nemotron-3-super-120b-a12b",
-     "purposes": []
+     "label": "nvidia/nemotron-3-super-120b-a12b"
     },
     {
      "id": "bytedance/seed-oss-36b-instruct",
-     "label": "bytedance/seed-oss-36b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "bytedance/seed-oss-36b-instruct"
     },
     {
      "id": "nvidia/nvidia-nemotron-nano-9b-v2",
-     "label": "nvidia/nvidia-nemotron-nano-9b-v2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nvidia-nemotron-nano-9b-v2"
     },
     {
      "id": "meta/llama-3.1-8b-instruct",
-     "label": "meta/llama-3.1-8b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "meta/llama-3.1-8b-instruct"
     },
     {
      "id": "mistralai/mistral-medium-3.5-128b",
-     "label": "mistralai/mistral-medium-3.5-128b",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "mistralai/mistral-medium-3.5-128b"
     },
     {
      "id": "mistralai/mistral-small-4-119b-2603",
-     "label": "mistralai/mistral-small-4-119b-2603",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "mistralai/mistral-small-4-119b-2603"
     },
     {
      "id": "nvidia/nemotron-3-ultra-550b-a55b",
-     "label": "nvidia/nemotron-3-ultra-550b-a55b",
-     "purposes": []
+     "label": "nvidia/nemotron-3-ultra-550b-a55b"
     },
     {
      "id": "mistralai/mixtral-8x7b-instruct-v0.1",
-     "label": "mistralai/mixtral-8x7b-instruct-v0.1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "mistralai/mixtral-8x7b-instruct-v0.1"
     },
     {
      "id": "openai/gpt-oss-20b",
-     "label": "openai/gpt-oss-20b",
-     "purposes": []
+     "label": "openai/gpt-oss-20b"
     },
     {
      "id": "stepfun-ai/step-3.7-flash",
-     "label": "stepfun-ai/step-3.7-flash",
-     "purposes": [
-      "llm"
-     ]
+     "label": "stepfun-ai/step-3.7-flash"
     },
     {
      "id": "google/gemma-3n-e2b-it",
-     "label": "google/gemma-3n-e2b-it",
-     "purposes": [
-      "vision"
-     ]
+     "label": "google/gemma-3n-e2b-it"
     },
     {
      "id": "google/gemma-3n-e4b-it",
-     "label": "google/gemma-3n-e4b-it",
-     "purposes": [
-      "vision"
-     ]
+     "label": "google/gemma-3n-e4b-it"
     },
     {
      "id": "meta/llama-3.2-11b-vision-instruct",
-     "label": "meta/llama-3.2-11b-vision-instruct",
-     "purposes": [
-      "vision"
-     ]
+     "label": "meta/llama-3.2-11b-vision-instruct"
     },
     {
      "id": "nvidia/nemotron-3-nano-30b-a3b",
-     "label": "nvidia/nemotron-3-nano-30b-a3b",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nemotron-3-nano-30b-a3b"
     },
     {
      "id": "meta/llama-3.2-1b-instruct",
-     "label": "meta/llama-3.2-1b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "meta/llama-3.2-1b-instruct"
     },
     {
      "id": "meta/llama-3.2-90b-vision-instruct",
-     "label": "Llama 3.2 90B Vision Instruct",
-     "purposes": [
-      "vision"
-     ]
+     "label": "Llama 3.2 90B Vision Instruct"
     },
     {
      "id": "meta/llama-4-maverick-17b-128e-instruct",
-     "label": "meta/llama-4-maverick-17b-128e-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "meta/llama-4-maverick-17b-128e-instruct"
     },
     {
      "id": "mistralai/ministral-14b-instruct-2512",
-     "label": "mistralai/ministral-14b-instruct-2512",
-     "purposes": [
-      "llm"
-     ]
+     "label": "mistralai/ministral-14b-instruct-2512"
     },
     {
      "id": "nvidia/llama-3.1-nemotron-nano-8b-v1",
-     "label": "nvidia/llama-3.1-nemotron-nano-8b-v1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-3.1-nemotron-nano-8b-v1"
     },
     {
      "id": "stepfun-ai/step-3.5-flash",
-     "label": "stepfun-ai/step-3.5-flash",
-     "purposes": [
-      "llm"
-     ]
+     "label": "stepfun-ai/step-3.5-flash"
     },
     {
      "id": "thinkingmachines/inkling",
-     "label": "thinkingmachines/inkling",
-     "purposes": [
-      "llm"
-     ]
+     "label": "thinkingmachines/inkling"
     },
     {
      "id": "qwen/qwen3.5-122b-a10b",
-     "label": "qwen/qwen3.5-122b-a10b",
-     "purposes": [
-      "llm"
-     ]
+     "label": "qwen/qwen3.5-122b-a10b"
     },
     {
      "id": "qwen/qwen3-coder-480b-a35b-instruct",
-     "label": "qwen/qwen3-coder-480b-a35b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "qwen/qwen3-coder-480b-a35b-instruct"
     },
     {
      "id": "microsoft/phi-3-vision-128k-instruct",
-     "label": "microsoft/phi-3-vision-128k-instruct",
-     "purposes": []
+     "label": "microsoft/phi-3-vision-128k-instruct"
     },
     {
      "id": "abacusai/dracarys-llama-3.1-70b-instruct",
-     "label": "abacusai/dracarys-llama-3.1-70b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "abacusai/dracarys-llama-3.1-70b-instruct"
     },
     {
      "id": "baai/bge-m3",
-     "label": "baai/bge-m3",
-     "purposes": [
-      "llm"
-     ]
+     "label": "baai/bge-m3"
     },
     {
      "id": "deepseek-ai/deepseek-v4-flash-0731",
-     "label": "deepseek-ai/deepseek-v4-flash-0731",
-     "purposes": [
-      "llm"
-     ]
+     "label": "deepseek-ai/deepseek-v4-flash-0731"
     },
     {
      "id": "google/gemma-2-2b-it",
-     "label": "google/gemma-2-2b-it",
-     "purposes": [
-      "llm"
-     ]
+     "label": "google/gemma-2-2b-it"
     },
     {
      "id": "nvidia/gliner-pii",
-     "label": "nvidia/gliner-pii",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/gliner-pii"
     },
     {
      "id": "nvidia/llama-nemotron-embed-1b-v2",
-     "label": "nvidia/llama-nemotron-embed-1b-v2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-nemotron-embed-1b-v2"
     },
     {
      "id": "nvidia/nemoretriever-parse",
-     "label": "nvidia/nemoretriever-parse",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nemoretriever-parse"
     },
     {
      "id": "nvidia/nemotron-mini-4b-instruct",
-     "label": "nvidia/nemotron-mini-4b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nemotron-mini-4b-instruct"
     },
     {
      "id": "nvidia/nv-embed-v1",
-     "label": "nvidia/nv-embed-v1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nv-embed-v1"
     },
     {
      "id": "nvidia/nv-embedcode-7b-v1",
-     "label": "nvidia/nv-embedcode-7b-v1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nv-embedcode-7b-v1"
     },
     {
      "id": "nvidia/nv-embedqa-e5-v5",
-     "label": "nvidia/nv-embedqa-e5-v5",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nv-embedqa-e5-v5"
     },
     {
      "id": "nvidia/riva-translate-4b-instruct-v1.1",
-     "label": "nvidia/riva-translate-4b-instruct-v1.1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/riva-translate-4b-instruct-v1.1"
     },
     {
      "id": "sarvamai/sarvam-m",
-     "label": "sarvamai/sarvam-m",
-     "purposes": [
-      "llm"
-     ]
+     "label": "sarvamai/sarvam-m"
     },
     {
      "id": "upstage/solar-10.7b-instruct",
-     "label": "upstage/solar-10.7b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "upstage/solar-10.7b-instruct"
     },
     {
      "id": "01-ai/yi-large",
-     "label": "01-ai/yi-large",
-     "purposes": []
+     "label": "01-ai/yi-large"
     },
     {
      "id": "adept/fuyu-8b",
-     "label": "adept/fuyu-8b",
-     "purposes": []
+     "label": "adept/fuyu-8b"
     },
     {
      "id": "ai21labs/jamba-1.5-large-instruct",
-     "label": "ai21labs/jamba-1.5-large-instruct",
-     "purposes": []
+     "label": "ai21labs/jamba-1.5-large-instruct"
     },
     {
      "id": "aisingapore/sea-lion-7b-instruct",
-     "label": "aisingapore/sea-lion-7b-instruct",
-     "purposes": []
+     "label": "aisingapore/sea-lion-7b-instruct"
     },
     {
      "id": "bigcode/starcoder2-15b",
-     "label": "bigcode/starcoder2-15b",
-     "purposes": []
+     "label": "bigcode/starcoder2-15b"
     },
     {
      "id": "databricks/dbrx-instruct",
-     "label": "databricks/dbrx-instruct",
-     "purposes": []
+     "label": "databricks/dbrx-instruct"
     },
     {
      "id": "deepseek-ai/deepseek-coder-6.7b-instruct",
-     "label": "deepseek-ai/deepseek-coder-6.7b-instruct",
-     "purposes": []
+     "label": "deepseek-ai/deepseek-coder-6.7b-instruct"
     },
     {
      "id": "deepseek-ai/deepseek-v4.1-flash",
-     "label": "deepseek-ai/deepseek-v4.1-flash",
-     "purposes": []
+     "label": "deepseek-ai/deepseek-v4.1-flash"
     },
     {
      "id": "google/codegemma-1.1-7b",
-     "label": "google/codegemma-1.1-7b",
-     "purposes": []
+     "label": "google/codegemma-1.1-7b"
     },
     {
      "id": "google/codegemma-7b",
-     "label": "google/codegemma-7b",
-     "purposes": []
+     "label": "google/codegemma-7b"
     },
     {
      "id": "google/deplot",
-     "label": "google/deplot",
-     "purposes": [
-      "llm"
-     ]
+     "label": "google/deplot"
     },
     {
      "id": "google/diffusiongemma-26b-a4b-it",
-     "label": "google/diffusiongemma-26b-a4b-it",
-     "purposes": [
-      "vision"
-     ]
+     "label": "google/diffusiongemma-26b-a4b-it"
     },
     {
      "id": "google/gemma-2b",
-     "label": "google/gemma-2b",
-     "purposes": []
+     "label": "google/gemma-2b"
     },
     {
      "id": "google/gemma-3-12b-it",
-     "label": "google/gemma-3-12b-it",
-     "purposes": []
+     "label": "google/gemma-3-12b-it"
     },
     {
      "id": "google/gemma-3-4b-it",
-     "label": "google/gemma-3-4b-it",
-     "purposes": []
+     "label": "google/gemma-3-4b-it"
     },
     {
      "id": "google/recurrentgemma-2b",
-     "label": "google/recurrentgemma-2b",
-     "purposes": []
+     "label": "google/recurrentgemma-2b"
     },
     {
      "id": "ibm/granite-3.0-3b-a800m-instruct",
-     "label": "ibm/granite-3.0-3b-a800m-instruct",
-     "purposes": []
+     "label": "ibm/granite-3.0-3b-a800m-instruct"
     },
     {
      "id": "ibm/granite-3.0-8b-instruct",
-     "label": "ibm/granite-3.0-8b-instruct",
-     "purposes": []
+     "label": "ibm/granite-3.0-8b-instruct"
     },
     {
      "id": "ibm/granite-34b-code-instruct",
-     "label": "ibm/granite-34b-code-instruct",
-     "purposes": []
+     "label": "ibm/granite-34b-code-instruct"
     },
     {
      "id": "ibm/granite-8b-code-instruct",
-     "label": "ibm/granite-8b-code-instruct",
-     "purposes": []
+     "label": "ibm/granite-8b-code-instruct"
     },
     {
      "id": "meta/codellama-70b",
-     "label": "meta/codellama-70b",
-     "purposes": []
+     "label": "meta/codellama-70b"
     },
     {
      "id": "meta/llama-guard-4-12b",
-     "label": "meta/llama-guard-4-12b",
-     "purposes": [
-      "llm"
-     ]
+     "label": "meta/llama-guard-4-12b"
     },
     {
      "id": "meta/llama2-70b",
-     "label": "meta/llama2-70b",
-     "purposes": []
+     "label": "meta/llama2-70b"
     },
     {
      "id": "meta/muse-glimmer-30b",
-     "label": "meta/muse-glimmer-30b",
-     "purposes": []
+     "label": "meta/muse-glimmer-30b"
     },
     {
      "id": "microsoft/kosmos-2",
-     "label": "microsoft/kosmos-2",
-     "purposes": []
+     "label": "microsoft/kosmos-2"
     },
     {
      "id": "microsoft/phi-3.5-moe-instruct",
-     "label": "microsoft/phi-3.5-moe-instruct",
-     "purposes": []
+     "label": "microsoft/phi-3.5-moe-instruct"
     },
     {
      "id": "mistralai/codestral-22b-instruct-v0.1",
-     "label": "mistralai/codestral-22b-instruct-v0.1",
-     "purposes": []
+     "label": "mistralai/codestral-22b-instruct-v0.1"
     },
     {
      "id": "mistralai/mistral-7b-instruct-v0.3",
-     "label": "mistralai/mistral-7b-instruct-v0.3",
-     "purposes": []
+     "label": "mistralai/mistral-7b-instruct-v0.3"
     },
     {
      "id": "mistralai/mistral-large",
-     "label": "mistralai/mistral-large",
-     "purposes": []
+     "label": "mistralai/mistral-large"
     },
     {
      "id": "mistralai/mistral-large-2-instruct",
-     "label": "mistralai/mistral-large-2-instruct",
-     "purposes": []
+     "label": "mistralai/mistral-large-2-instruct"
     },
     {
      "id": "mistralai/mixtral-8x22b-v0.1",
-     "label": "mistralai/mixtral-8x22b-v0.1",
-     "purposes": []
+     "label": "mistralai/mixtral-8x22b-v0.1"
     },
     {
      "id": "moonshotai/kimi-k2.6",
-     "label": "moonshotai/kimi-k2.6",
-     "purposes": []
+     "label": "moonshotai/kimi-k2.6"
     },
     {
      "id": "moonshotai/kimi-k3",
-     "label": "moonshotai/kimi-k3",
-     "purposes": [
-      "vision"
-     ]
+     "label": "moonshotai/kimi-k3"
     },
     {
      "id": "nv-mistralai/mistral-nemo-12b-instruct",
-     "label": "nv-mistralai/mistral-nemo-12b-instruct",
-     "purposes": []
+     "label": "nv-mistralai/mistral-nemo-12b-instruct"
     },
     {
      "id": "nvidia/ai-synthetic-video-detector",
-     "label": "nvidia/ai-synthetic-video-detector",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/ai-synthetic-video-detector"
     },
     {
      "id": "nvidia/cosmos-reason2-8b",
-     "label": "nvidia/cosmos-reason2-8b",
-     "purposes": []
+     "label": "nvidia/cosmos-reason2-8b"
     },
     {
      "id": "nvidia/embed-qa-4",
-     "label": "nvidia/embed-qa-4",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/embed-qa-4"
     },
     {
      "id": "nvidia/ising-calibration-1.5-31b",
-     "label": "nvidia/ising-calibration-1.5-31b",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "nvidia/ising-calibration-1.5-31b"
     },
     {
      "id": "nvidia/llama-3.1-nemoguard-8b-content-safety",
-     "label": "nvidia/llama-3.1-nemoguard-8b-content-safety",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-3.1-nemoguard-8b-content-safety"
     },
     {
      "id": "nvidia/llama-3.1-nemoguard-8b-topic-control",
-     "label": "nvidia/llama-3.1-nemoguard-8b-topic-control",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-3.1-nemoguard-8b-topic-control"
     },
     {
      "id": "nvidia/llama-3.1-nemotron-51b-instruct",
-     "label": "nvidia/llama-3.1-nemotron-51b-instruct",
-     "purposes": []
+     "label": "nvidia/llama-3.1-nemotron-51b-instruct"
     },
     {
      "id": "nvidia/llama-3.1-nemotron-70b-instruct",
-     "label": "nvidia/llama-3.1-nemotron-70b-instruct",
-     "purposes": []
+     "label": "nvidia/llama-3.1-nemotron-70b-instruct"
     },
     {
      "id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
-     "label": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3"
     },
     {
      "id": "nvidia/llama-3.1-nemotron-ultra-253b-v1",
-     "label": "nvidia/llama-3.1-nemotron-ultra-253b-v1",
-     "purposes": []
+     "label": "nvidia/llama-3.1-nemotron-ultra-253b-v1"
     },
     {
      "id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
-     "label": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1"
     },
     {
      "id": "nvidia/llama-3.2-nv-embedqa-1b-v1",
-     "label": "nvidia/llama-3.2-nv-embedqa-1b-v1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-3.2-nv-embedqa-1b-v1"
     },
     {
      "id": "nvidia/llama-nemotron-embed-vl-1b-v2",
-     "label": "nvidia/llama-nemotron-embed-vl-1b-v2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/llama-nemotron-embed-vl-1b-v2"
     },
     {
      "id": "nvidia/llama3-chatqa-1.5-70b",
-     "label": "nvidia/llama3-chatqa-1.5-70b",
-     "purposes": []
+     "label": "nvidia/llama3-chatqa-1.5-70b"
     },
     {
      "id": "nvidia/mistral-nemo-minitron-8b-8k-instruct",
-     "label": "nvidia/mistral-nemo-minitron-8b-8k-instruct",
-     "purposes": []
+     "label": "nvidia/mistral-nemo-minitron-8b-8k-instruct"
     },
     {
      "id": "nvidia/nemotron-3-embed-1b",
-     "label": "nvidia/nemotron-3-embed-1b",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nemotron-3-embed-1b"
     },
     {
      "id": "nvidia/nemotron-3.5-content-safety",
-     "label": "nvidia/nemotron-3.5-content-safety",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nemotron-3.5-content-safety"
     },
     {
      "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
-     "label": "nvidia/nemotron-3.5-lightning-30b-a3b",
-     "purposes": []
+     "label": "nvidia/nemotron-3.5-lightning-30b-a3b"
     },
     {
      "id": "nvidia/nemotron-4-340b-instruct",
-     "label": "nvidia/nemotron-4-340b-instruct",
-     "purposes": []
+     "label": "nvidia/nemotron-4-340b-instruct"
     },
     {
      "id": "nvidia/nemotron-4-340b-reward",
-     "label": "nvidia/nemotron-4-340b-reward",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nemotron-4-340b-reward"
     },
     {
      "id": "nvidia/nemotron-nano-3-30b-a3b",
-     "label": "nvidia/nemotron-nano-3-30b-a3b",
-     "purposes": []
+     "label": "nvidia/nemotron-nano-3-30b-a3b"
     },
     {
      "id": "nvidia/nemotron-parse",
-     "label": "nvidia/nemotron-parse",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nemotron-parse"
     },
     {
      "id": "nvidia/nemotron-parse-2.0",
-     "label": "nvidia/nemotron-parse-2.0",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nemotron-parse-2.0"
     },
     {
      "id": "nvidia/neva-22b",
-     "label": "nvidia/neva-22b",
-     "purposes": []
+     "label": "nvidia/neva-22b"
     },
     {
      "id": "nvidia/nv-embedqa-mistral-7b-v2",
-     "label": "nvidia/nv-embedqa-mistral-7b-v2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nv-embedqa-mistral-7b-v2"
     },
     {
      "id": "nvidia/nvclip",
-     "label": "nvidia/nvclip",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/nvclip"
     },
     {
      "id": "nvidia/riva-translate-4b-instruct",
-     "label": "nvidia/riva-translate-4b-instruct",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/riva-translate-4b-instruct"
     },
     {
      "id": "nvidia/riva-translate-4b-instruct-v2",
-     "label": "nvidia/riva-translate-4b-instruct-v2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nvidia/riva-translate-4b-instruct-v2"
     },
     {
      "id": "nvidia/vila",
-     "label": "nvidia/vila",
-     "purposes": []
+     "label": "nvidia/vila"
     },
     {
      "id": "snowflake/arctic-embed-l",
-     "label": "snowflake/arctic-embed-l",
-     "purposes": [
-      "llm"
-     ]
+     "label": "snowflake/arctic-embed-l"
     },
     {
      "id": "writer/palmyra-creative-122b",
-     "label": "writer/palmyra-creative-122b",
-     "purposes": []
+     "label": "writer/palmyra-creative-122b"
     },
     {
      "id": "writer/palmyra-fin-70b-32k",
-     "label": "writer/palmyra-fin-70b-32k",
-     "purposes": []
+     "label": "writer/palmyra-fin-70b-32k"
     },
     {
      "id": "writer/palmyra-med-70b",
-     "label": "writer/palmyra-med-70b",
-     "purposes": []
+     "label": "writer/palmyra-med-70b"
     },
     {
      "id": "writer/palmyra-med-70b-32k",
-     "label": "writer/palmyra-med-70b-32k",
-     "purposes": []
+     "label": "writer/palmyra-med-70b-32k"
     },
     {
      "id": "z-ai/glm-5.3",
-     "label": "z-ai/glm-5.3",
-     "purposes": []
+     "label": "z-ai/glm-5.3"
     },
     {
      "id": "z-ai/glm-5.3-flash",
-     "label": "z-ai/glm-5.3-flash",
-     "purposes": []
+     "label": "z-ai/glm-5.3-flash"
     },
     {
      "id": "zyphra/zamba2-7b-instruct",
-     "label": "zyphra/zamba2-7b-instruct",
-     "purposes": []
+     "label": "zyphra/zamba2-7b-instruct"
     },
     {
      "id": "stepfun-ai/step-5-preview",
-     "label": "stepfun-ai/step-5-preview",
-     "purposes": []
+     "label": "stepfun-ai/step-5-preview"
     }
    ]
   },
@@ -2805,73 +1744,43 @@
    "models": [
     {
      "id": "qwen3.5:4b-q4_K_M",
-     "label": "qwen3.5:4b-q4_K_M (3.4GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "qwen3.5:4b-q4_K_M (3.4GB)"
     },
     {
      "id": "ministral-3:8b-instruct-2512-q4_K_M",
-     "label": "ministral-3:8b-instruct-2512-q4_K_M (6.0GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "ministral-3:8b-instruct-2512-q4_K_M (6.0GB)"
     },
     {
      "id": "gemma4:e4b-it-q4_K_M",
-     "label": "gemma4:e4b-it-q4_K_M (9.6GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gemma4:e4b-it-q4_K_M (9.6GB)"
     },
     {
      "id": "gemma4:31b-it-q4_K_M",
-     "label": "gemma4:31b-it-q4_K_M (19GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gemma4:31b-it-q4_K_M (19GB)"
     },
     {
      "id": "gemma4:12b-it-q4_K_M",
-     "label": "gemma4:12b-it-q4_K_M (7.6GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gemma4:12b-it-q4_K_M (7.6GB)"
     },
     {
      "id": "qwen3.5:27b-q4_K_M",
-     "label": "qwen3.5:27b-q4_K_M (17GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "qwen3.5:27b-q4_K_M (17GB)"
     },
     {
      "id": "qwen3.5:9b-q4_K_M",
-     "label": "qwen3.5:9b-q4_K_M (6.6GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "qwen3.5:9b-q4_K_M (6.6GB)"
     },
     {
      "id": "granite4.1:8b-q4_K_M",
-     "label": "granite4.1:8b-q4_K_M (5.3GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "granite4.1:8b-q4_K_M (5.3GB)"
     },
     {
      "id": "qwen3.5:2b-q4_K_M",
-     "label": "qwen3.5:2b-q4_K_M (1.9GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "qwen3.5:2b-q4_K_M (1.9GB)"
     },
     {
      "id": "qwen3.5:0.8b-q8_0",
-     "label": "qwen3.5:0.8b-q8_0 (1.0GB)",
-     "purposes": [
-      "llm"
-     ]
+     "label": "qwen3.5:0.8b-q8_0 (1.0GB)"
     }
    ]
   },
@@ -2899,186 +1808,107 @@
    "models": [
     {
      "id": "kimi-k2.7-code",
-     "label": "kimi-k2.7-code",
-     "purposes": [
-      "llm"
-     ]
+     "label": "kimi-k2.7-code"
     },
     {
      "id": "gpt-oss:120b",
-     "label": "gpt-oss:120b",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-oss:120b"
     },
     {
      "id": "minimax-m2.7",
-     "label": "minimax-m2.7",
-     "purposes": [
-      "llm"
-     ]
+     "label": "minimax-m2.7"
     },
     {
      "id": "nemotron-3-super",
-     "label": "nemotron-3-super",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nemotron-3-super"
     },
     {
      "id": "deepseek-v4-pro:0813",
-     "label": "deepseek-v4-pro:0813",
-     "purposes": [
-      "llm"
-     ]
+     "label": "deepseek-v4-pro:0813"
     },
     {
      "id": "nemotron-3-nano:30b",
-     "label": "nemotron-3-nano:30b",
-     "purposes": []
+     "label": "nemotron-3-nano:30b"
     },
     {
      "id": "gpt-oss:20b",
-     "label": "gpt-oss:20b",
-     "purposes": [
-      "llm"
-     ]
+     "label": "gpt-oss:20b"
     },
     {
      "id": "minimax-m3",
-     "label": "minimax-m3",
-     "purposes": [
-      "llm"
-     ]
+     "label": "minimax-m3"
     },
     {
      "id": "gemma4:31b",
-     "label": "gemma4:31b",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "gemma4:31b"
     },
     {
      "id": "nemotron-3-ultra",
-     "label": "nemotron-3-ultra",
-     "purposes": [
-      "llm"
-     ]
+     "label": "nemotron-3-ultra"
     },
     {
      "id": "glm-5.3",
-     "label": "glm-5.3",
-     "purposes": [
-      "llm"
-     ]
+     "label": "glm-5.3"
     },
     {
      "id": "glm-5.3-flash",
-     "label": "glm-5.3-flash",
-     "purposes": [
-      "llm"
-     ]
+     "label": "glm-5.3-flash"
     },
     {
      "id": "kimi-k3",
-     "label": "kimi-k3",
-     "purposes": [
-      "llm"
-     ]
+     "label": "kimi-k3"
     },
     {
      "id": "mistral-large-3:675b",
-     "label": "mistral-large-3:675b",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "mistral-large-3:675b"
     },
     {
      "id": "glm-5.2",
-     "label": "glm-5.2",
-     "purposes": [
-      "llm"
-     ]
+     "label": "glm-5.2"
     },
     {
      "id": "kimi-k2.6",
-     "label": "kimi-k2.6",
-     "purposes": [
-      "llm"
-     ]
+     "label": "kimi-k2.6"
     },
     {
      "id": "deepseek-v4.1-flash",
-     "label": "deepseek-v4.1-flash",
-     "purposes": [
-      "llm"
-     ]
+     "label": "deepseek-v4.1-flash"
     },
     {
      "id": "mistral-large-4",
-     "label": "mistral-large-4",
-     "purposes": [
-      "llm"
-     ]
+     "label": "mistral-large-4"
     },
     {
      "id": "deepseek-v4-flash",
-     "label": "deepseek-v4-flash",
-     "purposes": [
-      "llm"
-     ]
+     "label": "deepseek-v4-flash"
     },
     {
      "id": "deepseek-v4-flash:0731",
-     "label": "deepseek-v4-flash:0731",
-     "purposes": [
-      "llm"
-     ]
+     "label": "deepseek-v4-flash:0731"
     },
     {
      "id": "deepseek-v4-flash:preview",
-     "label": "deepseek-v4-flash:preview",
-     "purposes": [
-      "llm"
-     ]
+     "label": "deepseek-v4-flash:preview"
     },
     {
      "id": "deepseek-v4-pro",
-     "label": "deepseek-v4-pro",
-     "purposes": [
-      "llm"
-     ]
+     "label": "deepseek-v4-pro"
     },
     {
      "id": "glm-5.1",
-     "label": "glm-5.1",
-     "purposes": [
-      "llm"
-     ]
+     "label": "glm-5.1"
     },
     {
      "id": "kimi-k2.5",
-     "label": "kimi-k2.5",
-     "purposes": [
-      "llm"
-     ]
+     "label": "kimi-k2.5"
     },
     {
      "id": "minimax-m2.5",
-     "label": "minimax-m2.5",
-     "purposes": [
-      "llm"
-     ]
+     "label": "minimax-m2.5"
     },
     {
      "id": "qwen3.5:397b",
-     "label": "qwen3.5:397b",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "qwen3.5:397b"
     }
    ]
   },
@@ -3088,43 +1918,23 @@
    "models": [
     {
      "id": "lmstudio-community/Qwen3.8-27B-MLX-4bit",
-     "label": "lmstudio-community/Qwen3.8-27B-MLX-4bit",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "lmstudio-community/Qwen3.8-27B-MLX-4bit"
     },
     {
      "id": "mlx-community/gemma-4-12B-it-4bit",
-     "label": "mlx-community/gemma-4-12B-it-4bit",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "mlx-community/gemma-4-12B-it-4bit"
     },
     {
      "id": "mlx-community/gemma-4-31b-it-4bit",
-     "label": "mlx-community/gemma-4-31b-it-4bit",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "mlx-community/gemma-4-31b-it-4bit"
     },
     {
      "id": "mlx-community/gemma-4-e2b-it-4bit",
-     "label": "mlx-community/gemma-4-e2b-it-4bit",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "mlx-community/gemma-4-e2b-it-4bit"
     },
     {
      "id": "mlx-community/Qwen3.6-35B-A3B-4bit",
-     "label": "mlx-community/Qwen3.6-35B-A3B-4bit",
-     "purposes": [
-      "llm",
-      "vision"
-     ]
+     "label": "mlx-community/Qwen3.6-35B-A3B-4bit"
     }
    ]
   },

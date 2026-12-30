@@ -313,7 +313,7 @@ impl Flow {
 
     fn profile_of(&self, store: &Value) -> Value {
         let id = self.input("profile_id").as_str().unwrap_or("");
-        store["profiles"][id].clone()
+        super::clean_profile(&store["profiles"][id])
     }
 
     /// `check_session`: the registration this procedure is for, still the
@@ -862,9 +862,11 @@ impl Flow {
                         };
                         let mut removed = Vec::new();
                         if let Some(rows) = store["profiles"].as_object_mut() {
-                            rows.retain(|key, _| {
+                            rows.retain(|key, profile| {
                                 let keep = Some(key) == kept.as_ref();
-                                if !keep {
+                                if keep {
+                                    discard_profile_flags(profile);
+                                } else {
                                     removed.push(json!(key));
                                 }
                                 keep
@@ -1714,7 +1716,7 @@ mod tests {
         let profile = &host.store["profiles"]["p1"];
         assert_eq!(profile["refresh_token"], "refresh-2");
         assert_eq!(profile["generation"], 3);
-        assert_eq!(profile["model_purposes"], json!({"gpt-6.1-sol":["llm"]}));
+        assert!(profile.get("model_purposes").is_none());
     }
 
     #[test]

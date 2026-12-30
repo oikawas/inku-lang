@@ -9,8 +9,8 @@
  {"name":"vision text","request":{"action":"sign_in_auth_operation","service":"chatgpt","purpose":"vision","tag":"vision"},"expect":{"valid":true,"image_effect":false}},
  {"name":"vision llm refused","request":{"action":"sign_in_auth_operation","service":"chatgpt","purpose":"vision","tag":"read_description"},"expect":{"error":"chatgpt_operation_not_supported"}},
  {"name":"other purpose","request":{"action":"sign_in_auth_operation","service":"chatgpt","purpose":"other","tag":"vision"},"expect":{"error":"chatgpt_operation_not_supported"}},
- {"name":"publication valid","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"p","generation":1,"selected":["m"],"model_purposes":{"m":["llm","vision"]}},"expect":{"valid":true}},
+ {"name":"publication valid","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"p","generation":1,"selected":["m"]},"expect":{"valid":true}},
  {"name":"publication profile empty","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"","generation":1},"expect":{"error":"chatgpt_session_changed"}},
  {"name":"publication generation zero","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"p","generation":0},"expect":{"error":"chatgpt_session_changed"}},
- {"name":"publication invalid purpose","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"p","generation":1,"model_purposes":{"m":["other"]}},"expect":{"valid":true}}
+ {"name":"legacy publication flags are ignored","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"p","generation":1,"model_purposes":{"m":["other"]}},"expect":{"valid":true}}
 ]

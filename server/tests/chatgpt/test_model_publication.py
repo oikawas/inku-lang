@@ -88,7 +88,7 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
         }
         assert [model["id"] for model in fetched["models"]] == ["luna", "other"]
         assert fetched["enabled_models"] == {"luna": False, "other": False}
-        assert all(model["purposes"] == ["llm", "vision"] for model in fetched["models"])
+        assert all("purposes" not in model for model in fetched["models"])
         assert public.api_models(actor).drawing_catalog[0]["models"] == []
         body = {"profile_id": profile["id"], "generation": 1, "published_models": ["luna"]}
         assert client.put("/api/me/chatgpt/models/settings", json=body).json()["enabled_models"] == {"luna": True, "other": False}
@@ -111,21 +111,19 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
         assert len(calls) == 1
         assert client.put("/api/me/chatgpt/models/settings", json={**body, "published_models": ["hidden"]}).status_code == 403
         assert drawing.llm_catalog == drawing.drawing_catalog == drawing.vision_catalog
-        draft = client.post("/api/me/chatgpt/models/draft", json={
-            "publication": saved, "draft": {"selected": {"luna": True, "other": False}, "purposes": {"luna": []}},
-            "edit": {"kind": "toggle_purpose", "id": "other", "purpose": "vision"},
-        }).json()
+        published = client.get("/api/me/chatgpt/models/settings").json()
+        draft = client.post("/api/me/chatgpt/models/draft", json={"publication": published}).json()
         assert draft["save"]["published_models"] == ["luna"]
-        assert draft["save"]["model_purposes"] == {"luna": ["llm", "vision"], "other": ["llm", "vision"]}
-        for legacy in ({"luna": []}, {"hidden": ["vision"]}, {"luna": ["unknown"]}):
-            assert client.put("/api/me/chatgpt/models/settings", json={**body, "model_purposes": legacy}).status_code == 200
-        assert store.profile("owner").get("model_purposes", {}) == {}
-        vision_only = {**body, "model_purposes": {"luna": ["vision"], "other": []}}
-        published = client.put("/api/me/chatgpt/models/settings", json=vision_only).json()
-        assert [(model["id"], model["purposes"], model["enabled"]) for model in published["models"]] == [
-            ("luna", ["llm", "vision"], True), ("other", ["llm", "vision"], False),
-        ]
+        assert "model_purposes" not in draft["save"] and "purposes" not in draft["draft"]
+        assert client.post("/api/me/chatgpt/models/draft", json={
+            "publication": saved, "edit": {"kind": "toggle_purpose", "id": "other", "purpose": "vision"},
+        }).status_code == 422
+        assert client.put("/api/me/chatgpt/models/settings", json={**body, "model_purposes": {}}).status_code == 422
+        assert "model_purposes" not in store.profile("owner")
         assert client.get("/api/me/chatgpt/models/settings").json() == published
+        assert [(model["id"], model["enabled"]) for model in published["models"]] == [
+            ("luna", True), ("other", False),
+        ]
         drawing = public.api_models(actor)
         assert drawing.drawing_catalog == drawing.vision_catalog
         assert [entry["id"] for entry in drawing.vision_catalog[0]["models"]] == ["luna"]
@@ -148,11 +146,12 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
                                               "comment_ja": "共通の評価", "comment_en": "Shared assessment"}]
         assessed = client.get("/api/me/chatgpt/models/settings").json()
         luna = assessed["models"][0]
-        assert (luna["recommendation_vision"], luna["speed_vision_seconds"], luna["comment_ja"]) == (3, 6.5, "共通の評価")
-        assert luna["purposes"] == ["llm", "vision"] and assessed["enabled_models"] == published["enabled_models"]
+        assert luna["comment_ja"] == "共通の評価"
+        assert not {"recommendation_vision", "speed_vision_seconds", "purposes"} & luna.keys()
+        assert assessed["enabled_models"] == published["enabled_models"]
         assert public.api_models(actor).vision_catalog[0]["models"][0]["comment_en"] == "Shared assessment"
         assert client.post("/api/me/chatgpt/models/refresh").json()["models"][0]["comment_ja"] == "共通の評価"
-        assert store.profile("owner")["catalog"]["models"][0] == {"id": "luna", "label": "Luna", "purposes": ["llm", "vision"]}
+        assert store.profile("owner")["catalog"]["models"][0] == {"id": "luna", "label": "Luna"}
         assert store.profile("owner").get("model_metadata", {}) == {}
         shared_settings.pop("chatgpt_models")
         actor = {"id": "other-owner"}
@@ -179,7 +178,7 @@ def test_old_catalog_purposes_do_not_override_unset_profile_choices():
                "catalog": {"models": [{"id": "fixture-model", "label": "Fixture", "purposes": ["llm"]}]}}
     models = publication(profile)["models"]
     assert [{key: value for key, value in model.items() if key != "selection"} for model in models] == [
-        {"id": "fixture-model", "label": "Fixture", "purposes": ["llm", "vision"],
+        {"id": "fixture-model", "label": "Fixture",
          "enabled": True, "labels": ["unmeasured"], "fold": None},
     ]
     assert models[0]["selection"]["unselectable"] is False

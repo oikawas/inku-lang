@@ -14,7 +14,7 @@ final class ChatGPTWireFixtureChecks: XCTestCase {
             let request = row["request"], expected = row["expect"]
             let name = row["why"].string ?? "chatgpt"
             let action = try request.requiredString("action")
-            // The 21 authentication/publication rows have their own policy check.
+            // The 17 authentication/publication rows have their own policy check.
             guard ["sign_in_request", "sign_in_vision_request", "sign_in_stream", "sign_in_error", "sign_in_failure",
                    "sign_in_transport"].contains(action) else { continue }
             counts[action, default: 0] += 1

@@ -14,7 +14,7 @@ fn prepare(provider: &str, rows: &Value, previous: &Value) -> Vec<Value> {
         .map(|row| {
             let mut model = row.clone();
             if let Some(previous) = old.iter().find(|p| id(p) == id(row)) {
-                for key in provider_settings::METADATA[..19].iter() {
+                for key in provider_settings::METADATA[..15].iter() {
                     if let Some(value) = previous.get(*key) {
                         model[*key] = value.clone();
                     }
@@ -72,8 +72,8 @@ fn finish(rows: &Value, previous: &Value, today: &str) -> Value {
 pub(super) fn run(request: &Value) -> Value {
     let mut result = refresh(request);
     if let Some(rows) = result["models"].as_array_mut() {
-        for row in rows.iter_mut().filter(|row| row.is_object()) {
-            row["purposes"] = compatibility_purposes();
+        for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+            discard_legacy_fields(row);
         }
     }
     result

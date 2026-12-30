@@ -109,11 +109,7 @@
       "models": [
        {
         "id": "gemma4",
-        "label": "gemma4",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gemma4"
        }
       ],
       "requires_api_key": false
@@ -125,11 +121,7 @@
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "claude-opus-5-5"
        }
       ],
       "requires_api_key": true
@@ -180,11 +172,7 @@
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "claude-opus-5-5"
        }
       ],
       "requires_api_key": true
@@ -196,11 +184,7 @@
       "models": [
        {
         "id": "gemma4",
-        "label": "gemma4",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gemma4"
        }
       ],
       "requires_api_key": false
@@ -282,20 +266,12 @@
        {
         "enabled": true,
         "id": "gpt-6.1-sol",
-        "label": "gpt-6.1-sol",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gpt-6.1-sol"
        },
        {
         "enabled": true,
         "id": "gpt-6-luna",
-        "label": "gpt-6-luna",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gpt-6-luna"
        }
       ],
       "requires_api_key": false,
@@ -308,11 +284,7 @@
       "models": [
        {
         "id": "gemma4",
-        "label": "gemma4",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gemma4"
        }
       ],
       "requires_api_key": false
@@ -324,11 +296,7 @@
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "claude-opus-5-5"
        }
       ],
       "requires_api_key": true
@@ -390,11 +358,7 @@
        {
         "enabled": true,
         "id": "gpt-6.1-sol",
-        "label": "gpt-6.1-sol",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gpt-6.1-sol"
        }
       ],
       "requires_api_key": false,
@@ -407,11 +371,7 @@
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "claude-opus-5-5"
        }
       ],
       "requires_api_key": true
@@ -470,11 +430,7 @@
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "claude-opus-5-5"
        }
       ],
       "requires_api_key": true
@@ -564,11 +520,7 @@
        {
         "enabled": true,
         "id": "gpt-6.1-sol",
-        "label": "gpt-6.1-sol",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gpt-6.1-sol"
        }
       ],
       "requires_api_key": false,
@@ -581,11 +533,7 @@
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "claude-opus-5-5"
        }
       ],
       "requires_api_key": true
@@ -597,11 +545,7 @@
       "models": [
        {
         "id": "gemma4",
-        "label": "gemma4",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gemma4"
        }
       ],
       "requires_api_key": false
@@ -658,11 +602,7 @@
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "claude-opus-5-5"
        }
       ],
       "requires_api_key": true
@@ -675,11 +615,7 @@
        {
         "enabled": true,
         "id": "gpt-6-luna",
-        "label": "gpt-6-luna",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gpt-6-luna"
        }
       ],
       "requires_api_key": false
@@ -752,11 +688,7 @@
        {
         "enabled": true,
         "id": "gpt-6-luna",
-        "label": "gpt-6-luna",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gpt-6-luna"
        }
       ],
       "requires_api_key": false,
@@ -769,11 +701,7 @@
       "models": [
        {
         "id": "gemma-4-e2b",
-        "label": "gemma-4-e2b",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "gemma-4-e2b"
        }
       ],
       "requires_api_key": false
@@ -785,11 +713,7 @@
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5",
-        "purposes": [
-         "llm",
-         "vision"
-        ]
+        "label": "claude-opus-5-5"
        }
       ],
       "requires_api_key": true
@@ -1827,10 +1751,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -1838,9 +1758,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -1848,10 +1765,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -1859,10 +1772,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -1882,24 +1791,6 @@
     "can_save": true,
     "dirty": false,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
       "gpt-6-luna": true,
@@ -1912,60 +1803,26 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
@@ -1988,10 +1845,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -1999,9 +1852,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2009,10 +1859,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -2020,10 +1866,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2048,24 +1890,6 @@
     "can_save": true,
     "dirty": true,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
       "gpt-6-luna": true,
@@ -2078,60 +1902,26 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
@@ -2155,10 +1945,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2166,9 +1952,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2176,10 +1959,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -2187,10 +1966,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2215,24 +1990,6 @@
     "can_save": true,
     "dirty": false,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
       "gpt-6-luna": true,
@@ -2245,60 +2002,26 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
@@ -2309,7 +2032,7 @@
    }
   },
   {
-   "name": "draft: legacy toggle leaves publication unchanged",
+   "name": "draft: remove a published model",
    "request": {
     "schema": "inku.model-catalog-request.v1",
     "action": "sign_in_publication_draft",
@@ -2321,10 +2044,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2332,9 +2051,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2342,10 +2058,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -2353,10 +2065,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2370,38 +2078,20 @@
      }
     },
     "edit": {
-     "kind": "toggle_purpose",
+     "kind": "toggle_model",
      "id": "gpt-6-luna",
-     "purpose": "llm"
+     "selected": false
     }
    },
    "answer": {
     "assessments": [],
-    "can_refresh": true,
+    "can_refresh": false,
     "can_save": true,
-    "dirty": false,
+    "dirty": true,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
-      "gpt-6-luna": true,
+      "gpt-6-luna": false,
       "gpt-6.1-sol": true,
       "gpt-6.1-terra": false
      }
@@ -2411,71 +2101,36 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
-      "selected": true
+      "selected": false
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": [
-      "gpt-6.1-sol",
-      "gpt-6-luna"
+      "gpt-6.1-sol"
      ]
     },
     "schema": "inku.model-catalog.v1"
    }
   },
   {
-   "name": "draft: legacy purpose edits are ignored",
+   "name": "draft: ignore a model absent from the list",
    "request": {
     "schema": "inku.model-catalog-request.v1",
     "action": "sign_in_publication_draft",
@@ -2487,10 +2142,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2498,9 +2149,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2508,10 +2156,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -2519,10 +2163,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2536,9 +2176,9 @@
      }
     },
     "edit": {
-     "kind": "toggle_purpose",
-     "id": "gpt-6-luna",
-     "purpose": "vision"
+     "kind": "toggle_model",
+     "id": "missing",
+     "selected": true
     }
    },
    "answer": {
@@ -2547,24 +2187,6 @@
     "can_save": true,
     "dirty": false,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
       "gpt-6-luna": true,
@@ -2577,60 +2199,26 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
@@ -2641,7 +2229,7 @@
    }
   },
   {
-   "name": "draft: legacy draft order is ignored",
+   "name": "draft: legacy flags do not change the selection",
    "request": {
     "schema": "inku.model-catalog-request.v1",
     "action": "sign_in_publication_draft",
@@ -2653,10 +2241,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2664,9 +2248,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2674,10 +2255,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -2685,10 +2262,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2724,11 +2297,6 @@
        "vision"
       ]
      }
-    },
-    "edit": {
-     "kind": "toggle_purpose",
-     "id": "gpt-6.1-sol",
-     "purpose": "llm"
     }
    },
    "answer": {
@@ -2737,24 +2305,6 @@
     "can_save": true,
     "dirty": false,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
       "gpt-6-luna": true,
@@ -2767,60 +2317,26 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
@@ -2843,10 +2359,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2854,9 +2366,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2864,10 +2373,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -2875,10 +2380,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -2908,24 +2409,6 @@
     "can_save": true,
     "dirty": true,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
       "gpt-6-luna": true,
@@ -2938,60 +2421,26 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
@@ -3015,10 +2464,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3026,9 +2471,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3036,10 +2478,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -3047,10 +2485,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3080,24 +2514,6 @@
     "can_save": true,
     "dirty": true,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
       "gpt-6-luna": false,
@@ -3110,60 +2526,26 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": []
     },
@@ -3183,10 +2565,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3194,9 +2572,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3204,10 +2579,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -3215,10 +2586,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3255,24 +2622,6 @@
     "can_save": true,
     "dirty": true,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
       "gpt-6-luna": true,
@@ -3285,60 +2634,26 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
@@ -3361,10 +2676,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3372,9 +2683,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3382,10 +2690,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -3393,10 +2697,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3422,24 +2722,6 @@
     "can_save": true,
     "dirty": false,
     "draft": {
-     "purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "selected": {
       "gpt-5-old": false,
       "gpt-6-luna": true,
@@ -3452,60 +2734,26 @@
      {
       "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": true,
       "id": "gpt-6-luna",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": true
      },
      {
       "can_toggle": false,
       "id": "gpt-5-old",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      },
      {
       "can_toggle": true,
       "id": "gpt-6.1-terra",
-      "purposes": [
-       "llm",
-       "vision"
-      ],
       "selected": false
      }
     ],
     "save": {
      "generation": 3,
-     "model_purposes": {
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     },
      "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
@@ -3528,10 +2776,6 @@
       {
        "id": "gpt-6.1-sol",
        "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3539,9 +2783,6 @@
       {
        "id": "gpt-6-luna",
        "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3549,10 +2790,6 @@
       {
        "id": "gpt-5-old",
        "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": true
        }
@@ -3560,10 +2797,6 @@
       {
        "id": "gpt-6.1-terra",
        "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
        "selection": {
         "unselectable": false
        }
@@ -3581,9 +2814,9 @@
     }
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
     "outcome": "refused",
-    "reason": "invalid_edit"
+    "reason": "invalid_edit",
+    "schema": "inku.model-catalog.v1"
    }
   },
   {

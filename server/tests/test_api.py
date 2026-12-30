@@ -1047,7 +1047,7 @@ def test_fetch_models_keeps_retired_models_as_eol(monkeypatch, request):
     # 提供が続くモデルは EOL 印が付かず、整えたラベルと評価が残る。
     assert models["google/gemma-4-31b-it"].get("eol") is not True
     assert models["google/gemma-4-31b-it"]["label"] == "google/gemma-4-31b-it"
-    assert models["google/gemma-4-31b-it"]["purposes"] == ["llm", "vision"]
+    assert "purposes" not in models["google/gemma-4-31b-it"]
     assert models["google/gemma-4-31b-it"]["labels"] == ["unmeasured"]
     # 提供が消えたモデルは一覧から消えず、EOL として日付付きで残る。
     retired = models["mistralai/mistral-medium-3.5-128b"]
@@ -2679,19 +2679,18 @@ def test_verified_nvidia_model_metadata_and_purpose_catalogs():
     assert len(nvidia_models) == 44
 
     gemma = next(model for model in nvidia_models if model["id"] == "google/gemma-4-31b-it")
-    # Since 2026-12-05 the catalog lists NVIDIA models with their id, name and purposes only.
-    assert "vision" in gemma["purposes"]
+    assert "purposes" not in gemma
     assert "comment_ja" not in gemma and "speed_vision_seconds" not in gemma
     laguna = next(model for model in nvidia_models if model["id"] == "poolside/laguna-xs-2.1")
-    assert "llm" in laguna["purposes"]
+    assert "purposes" not in laguna
 
     llm_nvidia = next(provider for provider in model_provider_catalog(settings, purpose="llm") if provider["id"] == "nvidia")
     vision_nvidia = next(provider for provider in model_provider_catalog(settings, purpose="vision") if provider["id"] == "nvidia")
     assert {model["id"] for model in llm_nvidia["models"]} == {
-        model["id"] for model in nvidia_models if "llm" in model["purposes"]
+        model["id"] for model in nvidia_models
     }
     assert {model["id"] for model in vision_nvidia["models"]} == {
-        model["id"] for model in nvidia_models if "vision" in model["purposes"]
+        model["id"] for model in nvidia_models
     }
     assert any(model["id"] == gemma["id"] for model in vision_nvidia["models"])
 
@@ -2717,7 +2716,7 @@ def test_verified_nvidia_model_metadata_and_purpose_catalogs():
     overridden = next(model for model in normalized_models if model["id"] == "google/gemma-4-31b-it")
     assert overridden["label"] == "Gemma custom label"
     # An administrator's assessment is retained while the catalog version holds.
-    assert overridden["recommendation_vision"] == 2
+    assert "recommendation_vision" not in overridden
     assert overridden["speed_label"] == "再計測 約30秒"
     assert overridden["comment_en"] == "Administrator override"
 
@@ -2789,15 +2788,13 @@ def test_model_settings_store_keys_server_side(monkeypatch):
     nvidia_llm = next(provider for provider in public_models.json()["llm_catalog"] if provider["id"] == "nvidia")
     nvidia_vision = next(provider for provider in public_models.json()["vision_catalog"] if provider["id"] == "nvidia")
     saved_nvidia = saved["providers"]["nvidia"]
-    for purpose, catalog in (("llm", nvidia_llm), ("vision", nvidia_vision)):
+    for catalog in (nvidia_llm, nvidia_vision):
         assert {model["id"] for model in catalog["models"]} == {
             model["id"] for model in saved_nvidia["models"]
-            if purpose in model["purposes"] and saved_nvidia["enabled_models"][model["id"]]
+            if saved_nvidia["enabled_models"][model["id"]]
         }
     assert nvidia_llm == nvidia_vision
     assert any(model["id"] == "google/gemma-4-31b-it" for model in nvidia_vision["models"])
-    assert all("llm" in model["purposes"] for model in nvidia_llm["models"])
-    assert all("vision" in model["purposes"] for model in nvidia_vision["models"])
 
     r = client.put(
         "/api/settings/models",
@@ -2896,14 +2893,13 @@ def test_model_settings_fetch_models_from_provider(monkeypatch):
     # v1.98: 提供元から消えたモデルは削除せず EOL として末尾に残す。
     today = datetime.now(timezone.utc).date().isoformat()
     assert openai_catalog["models"] == [
-        {"id": "fetched-model", "label": "fetched-model", "purposes": ["llm", "vision"], "enabled": True,
+        {"id": "fetched-model", "label": "fetched-model", "enabled": True,
          "labels": ["unmeasured"], "fold": None},
-        {"id": "new-fetched-model", "label": "new-fetched-model", "purposes": ["llm", "vision"], "enabled": False,
+        {"id": "new-fetched-model", "label": "new-fetched-model", "enabled": False,
          "labels": ["unmeasured"], "fold": None},
         {
             "id": "removed-model",
             "label": "removed-model",
-            "purposes": ["llm", "vision"],
             "enabled": False,
             "labels": ["unmeasured", "eol"],
             "fold": "eol",
@@ -2926,13 +2922,13 @@ def test_model_settings_fetch_models_from_provider(monkeypatch):
     assert all("selection" in model for model in openai_catalog["models"])
     openai_catalog["models"] = [{k: v for k, v in model.items() if k != "selection"} for model in openai_catalog["models"]]
     assert openai_catalog["models"] == [
-        {"id": "new-model", "label": "new-model", "purposes": ["llm", "vision"], "enabled": False,
+        {"id": "new-model", "label": "new-model", "enabled": False,
          "labels": ["unmeasured"], "fold": None},
-        {"id": "fetched-model", "label": "fetched-model", "purposes": ["llm", "vision"], "enabled": False,
+        {"id": "fetched-model", "label": "fetched-model", "enabled": False,
          "eol": True, "eol_date": today, "labels": ["unmeasured", "eol"], "fold": "eol"},
-        {"id": "new-fetched-model", "label": "new-fetched-model", "purposes": ["llm", "vision"], "enabled": False,
+        {"id": "new-fetched-model", "label": "new-fetched-model", "enabled": False,
          "eol": True, "eol_date": today, "labels": ["unmeasured", "eol"], "fold": "eol"},
-        {"id": "removed-model", "label": "removed-model", "purposes": ["llm", "vision"], "enabled": False,
+        {"id": "removed-model", "label": "removed-model", "enabled": False,
          "eol": True, "eol_date": today, "labels": ["unmeasured", "eol"], "fold": "eol"},
     ]
 

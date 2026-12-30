@@ -165,7 +165,6 @@ fn import(request: &Value) -> Value {
     profile.insert("generation".into(), generation);
     for (key, default) in [
         ("published_models", json!([])),
-        ("model_purposes", json!({})),
         ("model_metadata", json!({})),
     ] {
         let kept = if truthy(&old) {
@@ -274,6 +273,7 @@ mod tests {
         assert_eq!(joined["published_models"], json!(["gpt-6.1-sol"]));
         assert_eq!(joined["model_metadata"], json!({}));
         assert!(joined.get("catalog").is_none());
+        assert!(joined.get("model_purposes").is_none());
         let fresh = ask(
             json!({"action":"sign_in_transfer_import","profile":profile(),
             "claims":{"sub":"user-1"},"value":{"profiles":{}}}),

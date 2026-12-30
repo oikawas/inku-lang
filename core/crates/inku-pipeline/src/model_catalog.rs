@@ -26,34 +26,28 @@ fn fold_of(tags: &[String]) -> Value {
         Value::Null
     }
 }
-const MEASUREMENTS: [&str; 14] = [
+const MEASUREMENTS: [&str; 11] = [
     "recommendation_llm",
-    "recommendation_vision",
     "recommendation_stage1",
     "recommendation_stage2",
     "recommendation_level",
     "speed_class",
     "speed_label",
     "speed_llm_seconds",
-    "speed_vision_seconds",
     "cost_usd_llm",
-    "cost_usd_vision",
     "comment_ja",
     "comment_en",
     "drawing_quality_llm",
 ];
-const ASSESSMENT: [&str; 14] = [
+const ASSESSMENT: [&str; 11] = [
     "not_supported",
     "recommendation_llm",
     "recommendation_stage1",
     "recommendation_stage2",
-    "recommendation_vision",
     "speed_class",
     "speed_label",
     "cost_usd_llm",
-    "cost_usd_vision",
     "speed_llm_seconds",
-    "speed_vision_seconds",
     "comment_ja",
     "comment_en",
     "drawing_quality_llm",
@@ -80,9 +74,40 @@ fn array(value: Option<&Value>) -> &[Value] {
 fn contains(value: Option<&Value>, text: &str) -> bool {
     array(value).iter().any(|v| v.as_str() == Some(text))
 }
-// Transitional wire format for hosts which still filter model rows.
-fn compatibility_purposes() -> Value {
-    json!(["llm", "vision"])
+// Older rows can enter through settings, imports and cached sign-in catalogs.
+// Keep the publication state and shared assessment, but never echo retired fields.
+fn discard_legacy_fields(row: &mut Map<String, Value>) {
+    for key in [
+        "purposes",
+        "unsupported_purposes",
+        "allowed_unsupported_purposes",
+        "recommendation_vision",
+        "cost_usd_vision",
+        "speed_vision_seconds",
+    ] {
+        row.remove(key);
+    }
+}
+
+fn clean_profile(profile: &Value) -> Value {
+    let mut clean = profile.clone();
+    discard_profile_flags(&mut clean);
+    clean
+}
+
+fn discard_profile_flags(profile: &mut Value) {
+    if let Some(fields) = profile.as_object_mut() {
+        fields.remove("model_purposes");
+        if let Some(models) = fields
+            .get_mut("catalog")
+            .and_then(|c| c.get_mut("models"))
+            .and_then(Value::as_array_mut)
+        {
+            for row in models.iter_mut().filter_map(Value::as_object_mut) {
+                discard_legacy_fields(row);
+            }
+        }
+    }
 }
 fn labels(model: &Value, source: &Value) -> Vec<String> {
     let mut names: HashSet<&str> = STORED
@@ -161,36 +186,28 @@ fn sort_name(model: &Value) -> String {
 }
 fn labelled(model: &Value, source: &Value) -> Value {
     let mut object = model.as_object().cloned().unwrap_or_default();
-    object.insert("purposes".into(), compatibility_purposes());
+    discard_legacy_fields(&mut object);
     let tags = labels(model, source);
     let blocked = array(source.get("labels"))
         .iter()
         .any(|row| row["publishable"] == false && tags.iter().any(|tag| row["id"] == *tag));
-    let mut levels = Map::new();
-    let mut tiers = Map::new();
-    let mut sort_keys = Map::new();
     let name_key = sort_name(model);
-    for p in ["none", "llm", "vision"] {
-        let mut stages = Map::new();
-        let mut tier_stages = Map::new();
-        let mut keys = Map::new();
-        for s in ["none", "stage1", "stage2", "both"] {
-            let value = level(model, s);
-            stages.insert(s.to_owned(), json!(value));
-            tier_stages.insert(s.to_owned(), json!(recommendation_tier(value)));
-            keys.insert(
-                s.to_owned(),
-                json!(format!(
-                    "{}{:016x}{}",
-                    u8::from(blocked),
-                    (5.0 - value).to_bits(),
-                    name_key
-                )),
-            );
-        }
-        levels.insert(p.to_owned(), Value::Object(stages));
-        tiers.insert(p.to_owned(), Value::Object(tier_stages));
-        sort_keys.insert(p.to_owned(), Value::Object(keys));
+    let mut stages = Map::new();
+    let mut tier_stages = Map::new();
+    let mut keys = Map::new();
+    for s in ["none", "stage1", "stage2", "both"] {
+        let value = level(model, s);
+        stages.insert(s.to_owned(), json!(value));
+        tier_stages.insert(s.to_owned(), json!(recommendation_tier(value)));
+        keys.insert(
+            s.to_owned(),
+            json!(format!(
+                "{}{:016x}{}",
+                u8::from(blocked),
+                (5.0 - value).to_bits(),
+                name_key
+            )),
+        );
     }
     // Drawing quality is shown beside the fast-and-cheap stars and never orders the list.
     let drawing_level = number(model, "drawing_quality_llm")
@@ -202,12 +219,13 @@ fn labelled(model: &Value, source: &Value) -> Value {
         "selection".into(),
         json!({"unselectable": blocked,
         "drawing": {"level": drawing_level, "tier": recommendation_tier(drawing_level)},
-        "levels": levels, "tiers": tiers, "sort_keys": sort_keys}),
+        "levels": {"llm": stages}, "tiers": {"llm": tier_stages}, "sort_keys": {"llm": keys}}),
     );
     Value::Object(object)
 }
 fn internal(record: &Value) -> Value {
     let mut out = record.as_object().cloned().unwrap_or_default();
+    discard_legacy_fields(&mut out);
     for (label, key) in STORED {
         if contains(record.get("labels"), label) {
             out.insert(key.into(), json!(true));
@@ -333,16 +351,8 @@ fn problems(source: &Value, provider_order: &[String]) -> Vec<String> {
                     .into_iter()
                     .flat_map(|o| o.keys())
                     .filter(|key| {
-                        ![
-                            "id",
-                            "label",
-                            "notes",
-                            "purposes",
-                            "labels",
-                            "eol_date",
-                            "cost_free",
-                        ]
-                        .contains(&key.as_str())
+                        !["id", "label", "notes", "labels", "eol_date", "cost_free"]
+                            .contains(&key.as_str())
                             && !MEASUREMENTS.contains(&key.as_str())
                     })
                     .collect();
@@ -370,13 +380,6 @@ fn problems(source: &Value, provider_order: &[String]) -> Vec<String> {
                             python_str(label)
                         ));
                     }
-                }
-                if record.get("purposes").is_some()
-                    && array(record.get("purposes"))
-                        .iter()
-                        .any(|v| !matches!(v.as_str(), Some("llm" | "vision")))
-                {
-                    out.push(format!("{provider_id}/{id}: purposes"));
                 }
             }
         }
@@ -802,7 +805,7 @@ fn model_rows(payload: &Value) -> Result<Vec<Value>, &'static str> {
         } else {
             label.trim()
         };
-        result.push(json!({"id":id,"label":label,"purposes":compatibility_purposes()}));
+        result.push(json!({"id":id,"label":label}));
     }
     if result.is_empty() {
         return Err("model list response was empty");
@@ -866,7 +869,6 @@ fn normalize_models(models: &Value) -> Vec<Value> {
         {
             out.insert("notes".into(), json!(text));
         }
-        out.insert("purposes".into(), compatibility_purposes());
         if let Some(n) = model["recommendation_llm"]
             .as_i64()
             .or_else(|| model["recommendation_level"].as_i64())
@@ -874,7 +876,6 @@ fn normalize_models(models: &Value) -> Vec<Value> {
             out.insert("recommendation_llm".into(), json!(n.clamp(1, 5)));
         }
         for key in [
-            "recommendation_vision",
             "recommendation_stage1",
             "recommendation_stage2",
             "drawing_quality_llm",
@@ -894,12 +895,7 @@ fn normalize_models(models: &Value) -> Vec<Value> {
                 out.insert(key.into(), json!(text));
             }
         }
-        for key in [
-            "cost_usd_llm",
-            "cost_usd_vision",
-            "speed_llm_seconds",
-            "speed_vision_seconds",
-        ] {
+        for key in ["cost_usd_llm", "speed_llm_seconds"] {
             if let Some(n) = model[key].as_f64().filter(|n| {
                 n.is_finite()
                     && if key.starts_with("speed_") {
@@ -988,12 +984,7 @@ fn provider_catalog(
                     object.entry("cost_usd_llm").or_insert(json!(0.0));
                 }
                 if hide_speed {
-                    for key in [
-                        "speed_class",
-                        "speed_label",
-                        "speed_llm_seconds",
-                        "speed_vision_seconds",
-                    ] {
+                    for key in ["speed_class", "speed_label", "speed_llm_seconds"] {
                         shown.as_object_mut().unwrap().remove(key);
                     }
                 }
@@ -1111,8 +1102,8 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
             json!({"tiers": (0..=5).map(|level| (level.to_string(), json!(recommendation_tier(f64::from(level))))).collect::<Map<_, _>>()})
         }
         Some("provider_metadata") => {
-            json!({"recommendation":&provider_settings::METADATA[3..8], "measurement":&provider_settings::METADATA[10..14],
-            "metadata":&provider_settings::METADATA[..17], "catalog":provider_settings::METADATA})
+            json!({"recommendation":&provider_settings::METADATA[2..6], "measurement":&provider_settings::METADATA[8..10],
+            "metadata":&provider_settings::METADATA[..13], "catalog":provider_settings::METADATA})
         }
         Some("retired_providers") => json!({"providers":retired_providers()}),
         Some("sign_in_services" | "provider_groups") => sign_in::run(request),
@@ -1120,7 +1111,6 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
         Some(
             "chatgpt_publication"
             | "chatgpt_publication_update"
-            | "chatgpt_usable"
             | "chatgpt_offered"
             | "chatgpt_cache",
         ) => chatgpt_policy::run(request),
@@ -1514,8 +1504,7 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
             request["name"].as_str().unwrap_or(""),
         )}),
         Some("internal") => {
-            let mut model = internal(&request["model"]);
-            model["purposes"] = compatibility_purposes();
+            let model = internal(&request["model"]);
             json!({"model":model})
         }
         Some("label") => json!({"model": labelled(&request["model"], source)}),
@@ -1539,7 +1528,7 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
                     .map(|m| labelled(m, source))
                     .collect();
                 models.sort_by_key(|m| {
-                    m["selection"]["sort_keys"][purpose][stage]
+                    m["selection"]["sort_keys"]["llm"][stage]
                         .as_str()
                         .unwrap()
                         .to_owned()
@@ -1577,7 +1566,7 @@ mod tests {
                 row["purposes"] = flags.clone();
             }
             let normalized = normalize_models(&json!([row]));
-            assert_eq!(normalized[0]["purposes"], json!(["llm", "vision"]));
+            assert!(normalized[0].get("purposes").is_none());
             assert_eq!(normalize_models(&json!(normalized)), normalized);
             let settings = json!({"providers":{"openai":{"models":[row,{"id":"b"},{"id":"retired","eol":true}],"enabled_models":{"a":true,"b":false}}}});
             let groups = provider_catalog(&settings, &json!(["openai"]), false, true, "llm");
@@ -1588,24 +1577,30 @@ mod tests {
             assert_eq!(groups[0]["models"].as_array().unwrap().len(), 1);
             let model = &groups[0]["models"][0];
             assert_eq!(model["id"], "a");
-            assert_eq!(model["purposes"], json!(["llm", "vision"]));
+            assert!(model.get("purposes").is_none());
             let selection = &model["selection"];
             for key in ["levels", "tiers", "sort_keys"] {
-                assert_eq!(selection[key]["none"], selection[key]["llm"]);
-                assert_eq!(selection[key]["vision"], selection[key]["llm"]);
+                assert_eq!(selection[key].as_object().unwrap().len(), 1);
+                assert!(selection[key]["llm"].is_object());
             }
-            assert_eq!(selection["levels"]["vision"]["none"], 4.0);
-            assert_eq!(selection["levels"]["vision"]["stage1"], 3.0);
+            assert_eq!(selection["levels"]["llm"]["none"], 4.0);
+            assert_eq!(selection["levels"]["llm"]["stage1"], 3.0);
             let profile = json!({"published_models":["a"],"model_purposes":{"a":flags,"b":[]},"catalog":{"models":[row,{"id":"b"}]}});
             let p = chatgpt_policy::run(&json!({"action":"chatgpt_publication","profile":profile}));
             assert_eq!(
                 p["publication"]["enabled_models"],
                 json!({"a":true,"b":false})
             );
-            assert_eq!(
-                p["publication"]["models"][0]["purposes"],
-                json!(["llm", "vision"])
+            assert!(p["publication"]["models"][0].get("purposes").is_none());
+            let saved = chatgpt_policy::run(
+                &json!({"action":"chatgpt_publication_update","profile":profile}),
             );
+            assert_eq!(saved["profile"]["published_models"], json!(["a"]));
+            assert!(saved["profile"].get("model_purposes").is_none());
+            let cached = &saved["profile"]["catalog"]["models"][0];
+            assert_eq!(cached["recommendation_llm"], 4);
+            assert!(cached.get("purposes").is_none());
+            assert!(cached.get("recommendation_vision").is_none());
         }
     }
 
@@ -1618,10 +1613,7 @@ mod tests {
         let prepared = model_refresh::run(
             &json!({"action": "refresh_prepare", "provider": "openai", "models": rows, "previous": previous}),
         );
-        assert_eq!(
-            prepared["models"],
-            json!([{"id": "kept","purposes":["llm","vision"]}, {"id": "new","purposes":["llm","vision"]}])
-        );
+        assert_eq!(prepared["models"], json!([{"id": "kept"}, {"id": "new"}]));
         let finished = model_refresh::run(
             &json!({"action": "refresh_finish", "models": prepared["models"], "previous": previous, "today": "2026-11-28"}),
         );
@@ -1838,10 +1830,7 @@ mod tests {
         let applied = model_refresh::run(
             &json!({"action":"access_apply","models":rows,"answers":[{},{"retired":"2026-10-28"}]}),
         );
-        assert_eq!(
-            applied["models"][0],
-            json!({"id":"a","purposes":["llm","vision"]})
-        );
+        assert_eq!(applied["models"][0], json!({"id":"a"}));
         assert_eq!(applied["models"][1]["eol_date"], "2026-10-28");
         for row in array(cases.get("validation_cases")) {
             let mut request = row["input"].as_object().unwrap().clone();
@@ -1935,14 +1924,13 @@ mod tests {
             let settings = json!({"providers": {id: {"models": [row["model"]]}}});
             let shown = provider_catalog(&settings, &json!([id]), true, true, "");
             let model = &shown[0]["models"][0];
-            for key in ["cost_usd_llm", "cost_usd_vision"] {
-                assert_eq!(
-                    model.get(key).and_then(Value::as_f64),
-                    row[key].as_f64(),
-                    "{} {key}",
-                    row["name"]
-                );
-            }
+            assert_eq!(
+                model["cost_usd_llm"].as_f64(),
+                row["cost_usd_llm"].as_f64(),
+                "{}",
+                row["name"]
+            );
+            assert!(model.get("cost_usd_vision").is_none());
             assert_eq!(model["labels"], row["labels"], "{}", row["name"]);
         }
         for row in array(cases.get("cost_row_cases")) {

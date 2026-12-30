@@ -150,7 +150,7 @@ struct ModelSettingsView: View {
                 Text(model.display.localizedFormat("サービスID: %@", chatGPTProvider.id))
                     .inkuFont(12, design: .monospaced).foregroundStyle(.secondary).textSelection(.enabled)
             }
-            Text(model.display.webCopy("chatgptPersonalModels", "この接続の本人用モデルです。「公開モデルを選択」で一覧を取得し、公開するモデルを選んで保存してください。他の利用者には公開されません。"))
+            Text(model.display.webCopy("chatgptPersonalModels", "この接続の本人用モデルです。「モデル選択」で一覧を取得し、公開するモデルを選んで保存してください。他の利用者には公開されません。"))
                 .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             modelSummary(chatGPTProvider) { sheetRoute = .chatGPTModels }
         }

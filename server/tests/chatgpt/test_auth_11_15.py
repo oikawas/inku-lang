@@ -25,23 +25,18 @@ def test_shared_cases(case):
     ("profile_id", 128, True), ("profile_id", 129, False),
     ("selected_id", 0, False), ("selected_id", 1, True),
     ("selected_id", 256, True), ("selected_id", 257, False),
-    ("purpose_key", 0, True), ("purpose_key", 1, True),
-    ("purpose_key", 256, True), ("purpose_key", 257, True),
     ("count", 1024, True), ("count", 1025, False),
 ])
 def test_publication_boundaries_and_http(field, length, valid):
-    body = {"profile_id": "p", "generation": 1, "published_models": None, "model_purposes": None}
+    body = {"profile_id": "p", "generation": 1, "published_models": None}
     if field == "profile_id":
         body[field] = "x" * length
     elif field == "selected_id":
         body["published_models"] = ["x" * length]
-    elif field == "purpose_key":
-        body["model_purposes"] = {"x" * length: ["llm"]}
     else:
         body["published_models"] = ["x"] * length
     result = sign_in("auth_publication_input", profile_id=body["profile_id"],
-                     generation=body["generation"], selected=body["published_models"],
-                     model_purposes=body["model_purposes"])
+                     generation=body["generation"], selected=body["published_models"])
     assert ("error" not in result) is valid
     if valid:
         PublishedModelsBody.model_validate(body)

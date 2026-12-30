@@ -171,7 +171,7 @@
         "chatgptModelsEmpty": "この登録で選択できるモデルはありません。接続とプラン利用の許可を確認してください。",
         "chatgptModelSettingsGuide": "接続済みです。モデル設定で公開するモデルを選んで保存すると、描画にも画像の読み取りにも使えます。",
         "chatgptOpenModelSettings": "モデル設定を開く",
-        "chatgptPersonalModels": "この接続の本人用モデルです。「公開モデルを選択」で一覧を取得し、公開するモデルを選んで保存してください。他の利用者には公開されません。",
+        "chatgptPersonalModels": "この接続の本人用モデルです。「モデル選択」で一覧を取得し、公開するモデルを選んで保存してください。他の利用者には公開されません。",
         "chatgptUsingPlan": "ChatGPTプランを使用中",
         "chatgptModelUnavailable": "選択したChatGPTモデルは利用できません。ChatGPT でサインインの接続を確かめるか、モデルを明示的に選び直してください。",
         "chatgptModelUnpublished": "選択したモデルは ChatGPT で公開していません。モデルを選び直すか、ChatGPT の公開モデル選択で公開してください。",

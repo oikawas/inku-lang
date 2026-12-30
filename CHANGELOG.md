@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Claude Sonnet 5.6 model details now include results from ten drawings, averaging 93.6 seconds and an estimated 0.2027 USD per drawing. Both Fast & cheap and the author's Drawing quality rating are ★★☆.
-
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.
@@ -1234,6 +1232,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.704 (2026-12-30 / Build 1797)
+
+- Claude Sonnet 5.6 model details now include results from ten drawings, averaging 93.6 seconds and an estimated 0.2027 USD per drawing. Both Fast & cheap and the author's Drawing quality rating are ★★☆.
 
 ## v2.15.703 (2026-12-30 / Build 1796)
 

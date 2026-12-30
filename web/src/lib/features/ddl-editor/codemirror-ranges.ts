@@ -60,11 +60,12 @@ function pendingNameAfter(previous: RangeEditorState, tr: Transaction): boolean 
 	return wordsEdited ? false : previous.pendingName || numbersEdited;
 }
 
-function decorationsFor(ranges: NumericRange[], state: EditorState, focused: boolean): { decorations: DecorationSet; atomic: DecorationSet } {
+function decorationsFor(ranges: NumericRange[], state: EditorState, focused: boolean, pending: NumericRange | null): { decorations: DecorationSet; atomic: DecorationSet } {
 	const visible = [];
 	const hidden = [];
 	for (const range of ranges) {
-		if (!range.matches || range.nameEnd <= range.nameStart) continue;
+		// Keep the name clickable until leaving the edited numbers triggers the rename.
+		if (!range.named || range.nameEnd <= range.nameStart || (!range.matches && range !== pending)) continue;
 		visible.push(Decoration.mark({ class: 'cm-ddl-range-name', attributes: { 'data-ddl-range': String(range.start) } }).range(range.nameStart, range.nameEnd));
 		if (focused && state.selection.ranges.some((selection) => contains(range, selection))) continue;
 		hidden.push(Decoration.replace({}).range(range.nameEnd, range.end));
@@ -83,7 +84,7 @@ function derive(state: EditorState, ranges: NumericRange[], previous: RangeEdito
 	const openedPhrase = !active ? '' : previous?.active?.start === active.start
 		? previous.openedPhrase : state.sliceDoc(active.start, active.end);
 	return { ranges, active, openedPhrase, pendingName, hover, focused, preview, invalid: ranges.some((range) => range.bounds === null), composing: false,
-		...decorationsFor(ranges, state, focused) };
+		...decorationsFor(ranges, state, focused, pendingName ? active : null) };
 }
 
 /** Document ranges are cached; cursor movement only changes their decorations. */
@@ -136,7 +137,12 @@ export const rangeEditorState = StateField.define<RangeEditorState>({
 });
 
 export function numericRangeEditing(initial: readonly CoreRange[], composing: () => boolean = () => false): Extension {
-	return [compositionGuard.of(composing), rangeEditorState.init(state => derive(state, initial.map(editorRange), null, true, null))];
+	// A fresh .init() resets the field when the editor reconfigures its plugins.
+	// Live editors start empty and receive their ranges through rangesChanged.
+	const field = initial.length
+		? rangeEditorState.init(state => derive(state, initial.map(editorRange), null, true, null))
+		: rangeEditorState;
+	return [compositionGuard.of(composing), field];
 }
 
 /** Clicking the place opens its ordinary source text, not another input. */

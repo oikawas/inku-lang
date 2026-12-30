@@ -3,7 +3,7 @@ import {ja} from '../../i18n/ja.ts';
 import type {Placement} from './placement-states.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
 import { history, redo, undo, undoDepth } from '@codemirror/commands';
 import { CompletionContext } from '@codemirror/autocomplete';
 import { readFileSync } from 'node:fs';
@@ -461,12 +461,58 @@ test('pressing a different range opens only the new one', () => {
 	assert.deepEqual(hidden(next), [[rows[0].name_span.utf16_end, rows[0].span.utf16_end]]);
 });
 
-test('pressing a name after a numeric edit follows once', () => {
-	const changed = changeBody(open(editor()), '横0〜1/3、縦0〜1/3');
-	const closed = phraseEditor(changed)({ ddlRange: String(row.span.utf16_start) }, row.name_span.utf16_start + 1);
-	assert.equal(closed.selection.main.head, changed.field(rangeEditorState).active!.end);
+function rangeLabel(state: EditorState) {
+	let label: { ddlRange: string; pos: number } | undefined;
+	state.field(rangeEditorState).decorations.between(0, state.doc.length, (from, to, mark) => {
+		if (mark.spec.class === 'cm-ddl-range-name') {
+			assert.equal(state.sliceDoc(from, to), '右下');
+			label = { ddlRange: mark.spec.attributes['data-ddl-range'], pos: from + 1 };
+		}
+	});
+	return label;
+}
+
+test('pressing the decorated name after a numeric edit follows once', () => {
+	const body = '横0〜1/3、縦0〜1/3';
+	const changed = changeBody(open(editor()), body);
+	assert.ok(rangeLabel(changed));
+	const doc = changed.doc.toString();
+	const mismatch = { ...fixture(doc, '［構図］', '右下', body), matches_name: false };
+	const checked = changed.update({ effects: rangesChanged.of({ source: doc, rows: [mismatch] }) }).state;
+	const label = rangeLabel(checked);
+	assert.ok(label);
+	const closed = phraseEditor(checked)(label, label.pos);
+	assert.equal(closed.selection.main.head, checked.field(rangeEditorState).active!.end);
 	assert.equal(closed.field(rangeEditorState).follow?.openedPhrase, openedPhrase);
-	assert.equal(closed.update({effects:rangeFocusChanged.of(false)}).state.field(rangeEditorState).follow, undefined);
+	assert.equal(closed.update({ effects: rangeFocusChanged.of(false) }).state.field(rangeEditorState).follow, undefined);
+	const renamed = checked.update({ changes: { from: label.pos - 1, to: label.pos + 1, insert: '川辺' } }).state;
+	assert.equal(rangeLabel(renamed), undefined);
+	assert.equal(renamed.field(rangeEditorState).pendingName, false);
+});
+
+test('plugin reconfiguration preserves loaded ranges, focus and an unfinished numeric edit', () => {
+	const doc = '｛落葉｝' + source;
+	const calls = [{ start_byte: 0, end_byte: 12, start_utf16: 0, end_utf16: 4, text: '｛落葉｝', spelling: 'braced' as const, status: 'resolved' }];
+	const config = new Compartment();
+	const initial = EditorState.create({ doc, extensions: config.of(ddlEditorModel([])) });
+	const loaded = initial.update({ effects: [
+		rangeFocusChanged.of(false),
+		rangesChanged.of({ source: doc, rows: [fixture(doc, '［構図］', '右下', '横2/3〜1、縦2/3〜1')] })
+	] }).state;
+	const refreshed = loaded.update({ effects: config.reconfigure(ddlEditorModel([], true, undefined, { source: doc, calls })) }).state;
+	assert.equal(refreshed.readOnly, true);
+	assert.deepEqual(refreshed.field(rangeEditorState).ranges, loaded.field(rangeEditorState).ranges);
+	assert.equal(refreshed.field(rangeEditorState).focused, false);
+	assert.equal(hidden(refreshed).length, 2);
+	const editing = changeBody(open(loaded), '横0〜1/3、縦0〜1/3');
+	const next = editing.update({ effects: config.reconfigure(ddlEditorModel([], false, undefined, { source: editing.doc.toString(), calls })) }).state;
+	const ranges = next.field(rangeEditorState);
+	assert.equal(ranges.focused, true);
+	assert.equal(ranges.openedPhrase, openedPhrase);
+	assert.equal(ranges.pendingName, true);
+	assert.deepEqual(ranges.active, editing.field(rangeEditorState).active);
+	assert.deepEqual(ranges.preview, editing.field(rangeEditorState).preview);
+	assert.ok(rangeLabel(next));
 });
 
 test('quoted phrases open, fold, reopen and switch to another phrase', () => {

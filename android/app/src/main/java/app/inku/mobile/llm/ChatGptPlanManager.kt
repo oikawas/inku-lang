@@ -371,16 +371,16 @@ class ChatGptPlanManager internal constructor(
         }
     }
 
-    fun publishModels(ref: ChatGptSessionRef, models: List<String>, purposes: JSONObject? = null): Unit = edit.withLock {
+    fun publishModels(ref: ChatGptSessionRef, models: List<String>): Unit = edit.withLock {
         ChatGptCore.call("sign_in_auth_publication_input", JSONObject().put("profile_id", ref.profileId)
-            .put("generation", ref.generation).put("selected", JSONArray(models)).put("model_purposes", purposes ?: JSONObject.NULL))
+            .put("generation", ref.generation).put("selected", JSONArray(models)))
         val profile = checkSession(ref)
         val value = store.read()
         ChatGptCore.call("sign_in_auth_publication_active", JSONObject().put("active", value.optString("active")).put("profile_id", ref.profileId))
         val policy = modelPolicy()
-        val input = ChatGptCore.toCore(profile, policy.purposes)
+        val input = ChatGptCore.toCore(profile)
         val updated = ChatGptCore.call("sign_in_publication_update", JSONObject().put("profile", input)
-            .put("selected", JSONArray(models)).put("model_purposes", purposes ?: JSONObject.NULL).put("assessments", policy.assessments)).getJSONObject("profile")
+            .put("selected", JSONArray(models)).put("assessments", policy.assessments)).getJSONObject("profile")
         updated.remove("model_purposes")
         value.getJSONObject("profiles").put(ref.profileId, ChatGptCore.fromCore(updated))
         store.write(value); http.cancelAll(); updateView()

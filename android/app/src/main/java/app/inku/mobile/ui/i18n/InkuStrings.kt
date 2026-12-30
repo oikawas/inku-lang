@@ -82,6 +82,10 @@ interface InkuStrings {
     val flowColors: String
     val flowWrite: String
     val flowReview: String
+    val imageProviderRejected: String
+    val reviewCorrected: String
+    val reviewAbsent: String
+    fun reviewStopped(reason: String): String
     val flowPicture: String
     val readingRead: String
     val readingSupplied: String

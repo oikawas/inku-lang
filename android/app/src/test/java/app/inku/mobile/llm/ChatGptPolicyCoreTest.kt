@@ -7,7 +7,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatGptPolicyCoreTest {
@@ -43,12 +42,12 @@ class ChatGptPolicyCoreTest {
             .put("access_token", "test-access").put("refresh_token", "test-refresh")
             .put("expires_at", 1800000000001L).put("earliest_refresh_at", 123450000L)
             .put("catalog", JSONObject().put("expires_at", 123999000L).put("models", JSONArray()))
-        val purposes = JSONObject().put("model", JSONArray().put("llm"))
-        val core = ChatGptCore.toCore(profile, purposes)
+        val legacyProfile = JSONObject(profile.toString()).put("model_purposes", JSONObject().put("model", JSONArray().put("llm")))
+        val core = ChatGptCore.toCore(legacyProfile)
         assertEquals("runtime", core.getString("refresh_owner"))
         assertEquals("1800000000.001", core.get("expires_at").toString())
-        assertEquals(canonical(purposes), canonical(core.getJSONObject("model_purposes")))
-        val restored = ChatGptCore.fromCore(core).apply { remove("model_purposes") }
+        assertFalse(core.has("model_purposes"))
+        val restored = ChatGptCore.fromCore(core)
         // Step 5: what the core is given is kept as saved. A registration saved
         // before step 5 had neither field; it is given Android's own (the runtime refreshes, at the core's issuer).
         val legacy = JSONObject(profile.toString()).put("refresh_owner", "runtime").put("issuer", "https://auth.openai.com")

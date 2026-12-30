@@ -32,17 +32,37 @@ class PhoneGuideTest {
         models, isEnabled = true, isDefaultLocal = false, updatedAt = 0)
 
     private fun state(model: String, models: List<ChatGptModel>?, published: List<String> = emptyList(), signedIn: Boolean = true,
-        purposes: Map<String, List<String>> = emptyMap(), openAiKey: String? = null) = InkuUiState(
+        openAiKey: String? = null) = InkuUiState(
         uiLanguage = UiLanguage.Ja,
         message = null,
         providerSettings = listOf(provider("openai", openAiKey, """["gpt-6.1-terra"]"""), provider("chatgpt", null)),
         drawDefaults = DrawDefaultsState(describe = DrawDefaultEntry(modelId = model), image = DrawDefaultEntry(modelId = model)),
-        modelPurposes = mapOf("chatgpt" to purposes),
         chatGptPlan = ChatGptPlanView(models = models, publishedModels = published,
             activeSession = ChatGptSessionRef("p", 1).takeIf { signedIn }, connection = JSONObject().put("guide", signedIn)))
 
     private fun shortcut(state: InkuUiState, purpose: DrawDefaultPurpose = DrawDefaultPurpose.Describe) =
         phoneGuideShortcut(state, phoneDrawGuide(state, purpose))
+
+    @Test fun imageSelectionUsesPublishedModelsAndKeepsAnUnavailableSignInChoice() {
+        val id = "openai:${terra.id}"
+        val legacy = app.inku.mobile.data.ModelCatalogObservation.read(
+            """{"records":{"${terra.id}":{"id":"${terra.id}","purposes":["llm"]}}}"""
+        )
+        assertTrue(!legacy.records.getValue(terra.id).has("purposes"))
+        val ready = state(id, listOf(sol), listOf(sol.id), openAiKey = "kept").copy(
+            modelCatalogObservations = mapOf("openai" to legacy)
+        )
+        fun selected(ui: InkuUiState) = app.inku.mobile.ui.resolvedDrawDefaultModel(ui, DrawDefaultPurpose.Image)
+        fun ids(purpose: DrawDefaultPurpose) = phoneUsableModels(ready, purpose).flatMap { it.models }.map { it.id }
+        assertEquals(ids(DrawDefaultPurpose.Describe), ids(DrawDefaultPurpose.Image))
+        assertEquals(id, selected(ready))
+        assertTrue(phoneDrawGuide(ready, DrawDefaultPurpose.Image).ready)
+        val unavailable = state("chatgpt:${sol.id}", listOf(sol), openAiKey = "kept")
+        assertNull(selected(unavailable))
+        assertTrue(!phoneDrawGuide(unavailable, DrawDefaultPurpose.Image).ready)
+        assertNull(selected(state("", null, signedIn = false)))
+        assertEquals(selected(state("", null, openAiKey = "kept")), selected(state("gone:model", null, openAiKey = "kept")))
+    }
 
     @Test
     fun theShortcutIsTheNearestWayToDraw() {
@@ -53,7 +73,7 @@ class PhoneGuideTest {
         assertEquals(PhoneDrawGuide.Kind.Model, phoneDrawGuide(chosen, DrawDefaultPurpose.Describe).problem?.kind)
         assertEquals("gpt-6.1-sol", (shortcut(chosen) as PhoneGuideShortcut.Publishes).rawId)
         // A model that can draw now needs no publication.
-        val published = state("openai:gpt-6.1-terra", listOf(sol, terra), listOf(sol.id), purposes = mapOf(sol.id to listOf("llm")))
+        val published = state("openai:gpt-6.1-terra", listOf(sol, terra), listOf(sol.id))
         assertEquals("chatgpt:gpt-6.1-sol", (shortcut(published) as PhoneGuideShortcut.Ready).id)
         // No list came with the sign-in: it is fetched first.
         assertEquals(PhoneGuideShortcut.Fetches, shortcut(state("openai:gpt-6.1-terra", null)))
@@ -63,10 +83,9 @@ class PhoneGuideTest {
 
     // Failure: the list loses the preferred model and nothing is offered.
     @Test
-    fun withoutThePreferredModelTheFirstForThePurposeIsTaken() {
+    fun withoutThePreferredModelTheFirstPublishableModelIsTaken() {
         val vision = ChatGptModel("vision-only", "V")
-        fun pick(vararg models: ChatGptModel) = phonePublishable(state("openai:x", models.toList(),
-            purposes = mapOf("vision-only" to listOf("vision"), sol.id to listOf("llm", "vision"))), DrawDefaultPurpose.Describe)?.id
+        fun pick(vararg models: ChatGptModel) = phonePublishable(state("openai:x", models.toList()))?.id
         assertEquals(terra.id, pick(sol, terra))
         assertEquals(vision.id, pick(vision, sol))
         assertEquals(vision.id, pick(vision))
@@ -75,15 +94,11 @@ class PhoneGuideTest {
 
     @Test
     fun publishingKeepsWhatWasPublishedAndTheCameraAlsoWrites() {
-        val before = state("openai:x", listOf(sol, terra), listOf(sol.id), purposes = mapOf(sol.id to listOf("vision"), terra.id to listOf("vision")))
-        val words = phonePublication(before, terra.id, DrawDefaultPurpose.Describe)!!
+        val before = state("openai:x", listOf(sol, terra), listOf(sol.id))
+        val words = phonePublication(before, terra.id)!!
         assertEquals(setOf(sol.id, terra.id), words.models.toSet())
-        assertEquals(listOf("llm", "vision"), words.purposes[terra.id])
-        assertEquals(listOf("llm", "vision"), words.purposes[sol.id])
         assertEquals(ChatGptSessionRef("p", 1), words.session)
-        val onlyWords = before.copy(modelPurposes = mapOf("chatgpt" to mapOf(terra.id to listOf("llm"))))
-        assertEquals(listOf("llm", "vision"), phonePublication(onlyWords, terra.id, DrawDefaultPurpose.Image)?.purposes?.get(terra.id))
-        assertNull(phonePublication(before, "gone", DrawDefaultPurpose.Describe))
+        assertNull(phonePublication(before, "gone"))
     }
 
     private class Host(first: InkuUiState, val refuses: String? = null, val list: List<ChatGptModel>? = null) {
@@ -100,7 +115,7 @@ class PhoneGuideTest {
             publish = { saved ->
                 ui.update { state ->
                     if (refuses != null) state.copy(message = refuses)
-                    else state.copy(chatGptPlan = state.chatGptPlan.copy(publishedModels = saved.models), modelPurposes = mapOf("chatgpt" to saved.purposes))
+                    else state.copy(chatGptPlan = state.chatGptPlan.copy(publishedModels = saved.models))
                 }
             },
             choose = { id ->

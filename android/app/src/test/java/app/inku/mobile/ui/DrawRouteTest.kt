@@ -22,4 +22,18 @@ class DrawRouteTest {
         assertEquals("fallback · 記述が全ての色を言うので、塗り替えない", colorsRow("nothing_to_choose"))
         assertEquals("fallback · prompt", colorsRow("prompt"))
     }
+    @Test fun reviewNotesExplainStopsUnlessACorrectionWasKept() {
+        val strings = app.inku.mobile.ui.i18n.InkuStringsJa
+        for (stage in listOf("review_description_ddl", "review_image_ddl")) {
+            fun note(rounds: String, stops: String) = descriptionDetails(
+                org.json.JSONObject("""{"rounds":[$rounds],"stops":[$stops]}"""), strings
+            ).single { it.first == strings.flowReview }.second
+            val answer = """{"stage":"$stage"}"""
+            val refused = """{"stage":"$stage","reason":"provider_rejected"}"""
+            assertEquals(strings.reviewAbsent, note("", ""))
+            assertEquals(strings.reviewStopped("provider_rejected"), note("", refused))
+            assertEquals(strings.reviewStopped("undrawable"), note(answer, """{"stage":"$stage","reason":"undrawable"}"""))
+            assertEquals(strings.reviewCorrected, note(answer, refused))
+        }
+    }
 }

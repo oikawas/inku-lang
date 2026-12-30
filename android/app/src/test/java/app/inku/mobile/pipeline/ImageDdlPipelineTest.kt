@@ -29,7 +29,7 @@ class ImageDdlPipelineTest {
         val empty = """{"note":"","brightness":{"value":"none","quote":""},"vividness":{"value":"none","quote":""},"warmth":{"value":"none","quote":""},"colors":[]}"""
         val writing = """{"ddl":"中心に赤の円を1個置く。","figures":[]}"""
         fun fixture(answer: String) = Fixture(mapOf(readingId to answer, choiceId to """{"catalog_id":"k01"}""",
-            "write_description_ddl" to writing))
+            "write_description_ddl" to writing, "review_description_ddl" to writing))
         val request = PaintRequest(description = "紫の妹", stage1Model = "anthropic:claude-opus-5-5",
             stage2Model = "anthropic:claude-opus-5-5", colorCatalogId = "auto", canvasAspect = "square",
             autoRepair = true, renderSeed = 7, uiLang = "ja", sketch = SketchInput(text = "紫の妹"),
@@ -91,13 +91,14 @@ class ImageDdlPipelineTest {
 
     @Test
     fun editedReadingIsSuppliedWithoutCallingTheReader() = runBlocking {
-        val fixture = Fixture(mapOf("write_description_ddl" to """{"ddl":"「中心」（横0.5、縦0.5）に、赤の円を1個置く。","figures":[]}"""))
+        val written = """{"ddl":"「中心」（横0.5、縦0.5）に、赤の円を1個置く。","figures":[]}"""
+        val fixture = Fixture(mapOf("write_description_ddl" to written, "review_description_ddl" to written))
         val result = fixture.pipeline.paint(PaintRequest(
             description = "赤い円", stage1Model = "anthropic:claude-opus-5-5", stage2Model = "anthropic:claude-opus-5-5",
             colorCatalogId = "default", canvasAspect = "square", autoRepair = true, renderSeed = 7,
             uiLang = "ja", sketch = SketchInput(text = "作者が直した読み"), readAndDraw = true,
         ))
-        assertEquals(listOf("write_description_ddl"), fixture.requests.map { it.pipelineAction })
+        assertEquals(listOf("write_description_ddl", "review_description_ddl"), fixture.requests.map { it.pipelineAction })
         assertEquals("作者が直した読み", result.sketchText)
         assertEquals("supplied", JSONObject(result.managedHistoryLink!!.snapshotJson).getJSONObject("description_ddl").getString("reading_state"))
     }
@@ -111,7 +112,7 @@ class ImageDdlPipelineTest {
         val result = fixture.pipeline.paint(PaintRequest(
             description = "紫の妹", stage1Model = "anthropic:claude-opus-5-5", stage2Model = "anthropic:claude-opus-5-5",
             colorCatalogId = "default", canvasAspect = "square", autoRepair = true, renderSeed = 7,
-            uiLang = "ja", readAndDraw = true, descriptionComposition = true, descriptionReview = true,
+            uiLang = "ja", readAndDraw = true, descriptionComposition = true,
         ))
         assertEquals(listOf("compose_description", "write_description_ddl", "review_description_ddl", "choose_colors"), fixture.requests.map { it.pipelineAction })
         val record = JSONObject(result.managedHistoryLink!!.snapshotJson).getJSONObject("description_ddl").getJSONObject("composition")
@@ -130,7 +131,7 @@ class ImageDdlPipelineTest {
             description = "紫の妹を我は見る [大海人皇子]", stage1Model = "anthropic:claude-opus-5-5",
             stage2Model = "anthropic:claude-opus-5-5", colorCatalogId = "default", canvasAspect = "square",
             autoRepair = true, renderSeed = 7, uiLang = "ja", sketch = SketchInput(requested = true),
-            readAndDraw = true, descriptionReview = true,
+            readAndDraw = true,
         )) } catch (error: PipelineInteractionRequired) {
             throw AssertionError("phase=${error.view.phaseReason} failure=${error.view.providerFailure} events=${error.view.eventsJson} requests=${fixture.requests.map { it.pipelineAction }}", error)
         }
@@ -222,7 +223,8 @@ class ImageDdlPipelineTest {
     }
 
     @Test fun currentTabWinsForManagedAndLegacyParentsAndSurvivesWorkPack() = runBlocking {
-        val fixture = Fixture(mapOf("write_description_ddl" to """{"ddl":"画面の横0.5、縦0.5の位置に、直径0.3の赤い円を1個置く。","figures":[]}"""))
+        val written = """{"ddl":"画面の横0.5、縦0.5の位置に、直径0.3の赤い円を1個置く。","figures":[]}"""
+        val fixture = Fixture(mapOf("write_description_ddl" to written, "review_description_ddl" to written))
         val request = PaintRequest("赤い円", stage1Model = "anthropic:claude-opus-5-5",
             stage2Model = "anthropic:claude-opus-5-5", colorCatalogId = "default", canvasAspect = "square",
             autoRepair = true, renderSeed = 7, uiLang = "ja", sketch = SketchInput(text = "赤い円"), readAndDraw = true)
@@ -240,8 +242,8 @@ class ImageDdlPipelineTest {
         assertEquals("read_and_draw", restored.history.drawRoute)
         fixture.parent = ManagedHistoryRead(parent.history, "legacy_unknown")
         assertEquals("numbers", mode(fixture.pipeline.paint(child).managedHistoryLink!!.snapshotJson))
-        assertEquals(listOf(true, false, false), fixture.requests.map { "13. 位置は言葉と半角小数を一緒に書く。" in it.systemInstruction.orEmpty() })
-        assertEquals(listOf("write_description_ddl", "write_description_ddl", "write_description_ddl"),
+        assertEquals(listOf(true, true, false, false, false, false), fixture.requests.map { "13. 位置は言葉と半角小数を一緒に書く。" in it.systemInstruction.orEmpty() })
+        assertEquals(List(3) { listOf("write_description_ddl", "review_description_ddl") }.flatten(),
             fixture.requests.map { it.pipelineAction })
     }
 

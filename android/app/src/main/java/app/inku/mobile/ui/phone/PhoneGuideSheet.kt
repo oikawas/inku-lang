@@ -80,7 +80,7 @@ internal fun phoneKeyPage(modelId: String): String? = when (modelId.substringBef
 internal fun PhoneGuideSheet(session: PhoneSession, state: InkuUiState, viewModel: InkuViewModel, purpose: DrawDefaultPurpose) {
     val strings = phoneHomeStrings(state.uiLanguage).guide
     // The core is asked again only when something it answers from has changed.
-    val (guide, shortcut) = remember(purpose, state.drawDefaults, state.providerSettings, state.modelAssets, state.modelPurposes,
+    val (guide, shortcut) = remember(purpose, state.drawDefaults, state.providerSettings, state.modelAssets,
         state.modelCatalogObservations, state.providerModelCandidates, state.chatGptPlan, state.uiLanguage) {
         phoneDrawGuide(state, purpose).let { it to phoneGuideShortcut(state, it) }
     }
@@ -100,7 +100,7 @@ internal fun PhoneGuideSheet(session: PhoneSession, state: InkuUiState, viewMode
         problem = null
         val doors = PhoneGuideDoors(
             fetch = { viewModel.fetchProviderModels("chatgpt") },
-            publish = { viewModel.publishChatGptModels(it.session, it.models, it.purposes) },
+            publish = { viewModel.publishChatGptModels(it.session, it.models) },
             choose = ::choose,
             clearMessage = session::clearNotices,
         )

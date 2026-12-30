@@ -82,7 +82,7 @@ data class PaintRequest(
     val compositionMainLaw: String? = null,
     /** The thesis the picture is composed to; the form and the laws are decided again to fit it. */
     val compositionThesis: String? = null,
-    val descriptionReview: Boolean = false,
+    val descriptionReview: Boolean = readAndDraw,
     val workColorSnapshot: WorkColorSnapshot? = null,
     val renderWild: Boolean? = null,
     /** Saved work being forked; null creates an unrelated new variation. */

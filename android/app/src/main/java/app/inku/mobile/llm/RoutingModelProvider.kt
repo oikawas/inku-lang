@@ -30,17 +30,9 @@ class RoutingModelProvider(
         val observations = providers.associate { row -> row.providerId to
             ModelCatalogObservation.read(settings.get("model_catalog_observations:${row.providerId}")?.valueJson) } +
             ("chatgpt" to ModelCatalogObservation.read(settings.get("model_catalog_observations:chatgpt")?.valueJson))
-        val rawPurposes = runCatching { JSONObject(settings.get("model_purposes")?.valueJson ?: "{}") }.getOrDefault(JSONObject())
-        val purposes = rawPurposes.keys().asSequence().associateWith { providerId ->
-            val entries = rawPurposes.optJSONObject(providerId) ?: JSONObject()
-            entries.keys().asSequence().associateWith { id ->
-                val values = entries.optJSONArray(id) ?: JSONArray()
-                (0 until values.length()).map { values.getString(it) }
-            }
-        }
         val selection = settings.get("model_selection")?.valueJson?.let(::JSONObject) ?: JSONObject()
         val plan = chatGptPlan?.invoke()?.state?.value ?: ChatGptPlanView()
-        return ModelRouting(providers, available, observations, purposes, plan, pinned ?: plan.activeSession.takeIf { useActiveWhenUnpinned }, selection) to providers
+        return ModelRouting(providers, available, observations, plan, pinned ?: plan.activeSession.takeIf { useActiveWhenUnpinned }, selection) to providers
     }
 
     internal suspend fun inspectionTarget(providerId: String, modelId: String, kind: String): JSONObject {

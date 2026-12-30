@@ -1,7 +1,6 @@
 package app.inku.mobile.ui.phone
 
 import app.inku.mobile.data.catalogRequest
-import app.inku.mobile.data.strings
 import app.inku.mobile.llm.ChatGptModel
 import app.inku.mobile.llm.ChatGptSessionRef
 import app.inku.mobile.ui.InkuUiState
@@ -11,7 +10,6 @@ import app.inku.mobile.ui.settings.DrawDefaultPurpose
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
 import org.json.JSONObject
 
 private const val CHATGPT = "chatgpt"
@@ -24,7 +22,7 @@ internal sealed interface PhoneGuideShortcut {
     val name: String
     /** It can draw as it is. */
     data class Ready(val id: String, override val name: String) : PhoneGuideShortcut
-    /** Signed in, and the model is not published for this purpose yet. */
+    /** Signed in, but the model is not published yet. */
     data class Publishes(val rawId: String, override val name: String) : PhoneGuideShortcut
     /** Signed in without a list of models: it is fetched first. */
     data object Fetches : PhoneGuideShortcut { override val name = "ChatGPT" }
@@ -40,55 +38,37 @@ internal fun phoneGuideShortcut(state: InkuUiState, guide: PhoneDrawGuide): Phon
     val signedIn = plan.canUsePlan && plan.activeSession != null
     val models = plan.models.orEmpty()
     fun publishes(model: ChatGptModel) = PhoneGuideShortcut.Publishes(model.id, "ChatGPT / ${model.label.ifBlank { model.id }}")
-        .takeIf { phonePublication(state, model.id, guide.purpose) != null }
+        .takeIf { phonePublication(state, model.id) != null }
     if (signedIn && guide.facts.chatGpt && guide.problem?.kind == PhoneDrawGuide.Kind.Model) {
         models.firstOrNull { "$CHATGPT:${it.id}" == guide.facts.modelId }?.let(::publishes)?.let { return it }
     }
     guide.shortcut?.let { return PhoneGuideShortcut.Ready(it.id, it.name) }
     if (!signedIn) return null
     if (models.isEmpty()) return PhoneGuideShortcut.Fetches
-    return phonePublishable(state, guide.purpose)?.let(::publishes)
+    return phonePublishable(state)?.let(::publishes)
 }
 
-/** The preferred model, or else the first one the sign-in can publish for [purpose]. */
-internal fun phonePublishable(state: InkuUiState, purpose: DrawDefaultPurpose): ChatGptModel? {
-    val models = state.chatGptPlan.models.orEmpty()
-    val rows = chatGptPublication(state).getJSONArray("models").let { all -> (0 until all.length()).map(all::getJSONObject) }
-        .associateBy { it.getString("id") }
-    val needed = phoneNeededPurposes(purpose)
-    return (listOfNotNull(models.firstOrNull { it.id == PREFERRED }) +
-        models.filter { rows[it.id]?.optJSONArray("purposes").strings().containsAll(needed) })
-        .firstOrNull { phonePublication(state, it.id, purpose) != null }
-}
+internal fun phonePublishable(state: InkuUiState): ChatGptModel? =
+    state.chatGptPlan.models.orEmpty().sortedByDescending { it.id == PREFERRED }
+        .firstOrNull { phonePublication(state, it.id) != null }
 
-/** The camera also writes the instructions with the model that reads the photo. */
-private fun phoneNeededPurposes(purpose: DrawDefaultPurpose) = if (purpose.isImageBased) listOf("llm", "vision") else listOf("llm")
-
-internal data class PhonePublication(val session: ChatGptSessionRef, val models: List<String>, val purposes: Map<String, List<String>>)
+internal data class PhonePublication(val session: ChatGptSessionRef, val models: List<String>)
 
 /**
- * What to save so that [rawId] is published for [purpose] beside the models
+ * What to save so that [rawId] is published beside the models
  * already published: the core's draft of the publishing picker, edited here.
  * Null when it cannot be published.
  */
-internal fun phonePublication(state: InkuUiState, rawId: String, purpose: DrawDefaultPurpose): PhonePublication? {
+internal fun phonePublication(state: InkuUiState, rawId: String): PhonePublication? {
     val session = state.chatGptPlan.activeSession ?: return null
     val publication = chatGptPublication(state)
-    fun answer(draft: Any?, edit: JSONObject?) = catalogRequest("sign_in_publication_draft", JSONObject().put("service", CHATGPT)
-        .put("publication", publication).put("draft", draft ?: JSONObject.NULL).put("edit", edit ?: JSONObject.NULL))
-    fun row(answer: JSONObject) = answer.optJSONArray("rows")?.let { rows -> (0 until rows.length()).map(rows::getJSONObject) }
-        ?.firstOrNull { it.getString("id") == rawId }
-    var now = answer(null, null)
-    val had = row(now)?.optJSONArray("purposes").strings()
-    phoneNeededPurposes(purpose).filter { it !in had }.forEach {
-        now = answer(now.opt("draft"), JSONObject().put("kind", "toggle_purpose").put("id", rawId).put("purpose", it))
-    }
-    now = answer(now.opt("draft"), JSONObject().put("kind", "toggle_model").put("id", rawId).put("selected", true))
-    if (row(now)?.optBoolean("selected") != true) return null
-    val save = now.getJSONObject("save")
-    val purposes = save.getJSONObject("model_purposes")
-    return PhonePublication(session, save.getJSONArray("published_models").strings(),
-        purposes.keys().asSequence().associateWith { (purposes.get(it) as JSONArray).strings() })
+    val edit = JSONObject().put("kind", "toggle_model").put("id", rawId).put("selected", true)
+    val now = catalogRequest("sign_in_publication_draft", JSONObject().put("service", CHATGPT)
+        .put("publication", publication).put("draft", JSONObject.NULL).put("edit", edit))
+    val rows = now.getJSONArray("rows")
+    val row = (0 until rows.length()).map(rows::getJSONObject).firstOrNull { it.getString("id") == rawId }
+    if (row?.optBoolean("selected") != true) return null
+    return PhonePublication(session, app.inku.mobile.ui.publishedModelIds(now))
 }
 
 /** The doors of the view model that 「このモデルで描く」 uses. Each only starts its work; the state tells how it ended. */
@@ -123,14 +103,14 @@ internal suspend fun usePhoneGuideShortcut(
             fetched.providerModelFetchStates[CHATGPT]?.takeIf { it.failed }?.let { return it.message }
             // The answer and the list it brought are two flows of the state.
             val listed = withTimeoutOrNull(WAIT_MILLIS) { ui.first { !it.chatGptPlan.models.isNullOrEmpty() } } ?: return failed
-            phonePublishable(listed, purpose)?.id ?: return failed
+            phonePublishable(listed)?.id ?: return failed
         }
     }
     val id = "$CHATGPT:$rawId"
     fun usable(state: InkuUiState) = rawId in state.chatGptPlan.publishedModels &&
         phoneUsableModels(state, purpose).any { group -> group.models.any { it.id == id } }
     if (!usable(ui.value)) {
-        val publication = phonePublication(ui.value, rawId, purpose) ?: return failed
+        val publication = phonePublication(ui.value, rawId) ?: return failed
         doors.clearMessage()
         withTimeoutOrNull(WAIT_MILLIS) { ui.first { it.message == null } } ?: return failed
         doors.publish(publication)

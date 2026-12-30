@@ -132,7 +132,7 @@ private val JA = PhoneHomeStrings(
             "$model は、$service の描画に使うモデルの一覧にありません（モデル設定で外したか、描画に使えないモデルです）"
         },
         inImageModelsMissing = { model, service ->
-            "$model は、$service の画像を読むモデルの一覧にありません（モデル設定で外したか、画像を読めないモデルです）"
+            "$model は、$service で公開中のモデルの一覧にありません。モデル設定を確認してください。"
         },
         downloaded = "モデルをこの端末に取得している",
         downloadMissing = { "$it をこの端末にまだ取得していません" },
@@ -202,7 +202,7 @@ private val EN = PhoneHomeStrings(
             "$model is not in $service's drawing models (turned off in the model settings, or it cannot draw)"
         },
         inImageModelsMissing = { model, service ->
-            "$model is not in $service's image models (turned off in the model settings, or it cannot read images)"
+            "$model is not among the models published by $service. Check the model settings."
         },
         downloaded = "The model is on this device",
         downloadMissing = { "$it is not on this device yet" },

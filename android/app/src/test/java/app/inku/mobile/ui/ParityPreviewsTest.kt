@@ -1,6 +1,5 @@
 package app.inku.mobile.ui
 
-import app.inku.mobile.data.CatalogModel
 import app.inku.mobile.pipeline.SaijikiGenerated
 import app.inku.mobile.ui.i18n.stringsFor
 import app.inku.mobile.ui.i18n.UiLanguage
@@ -94,12 +93,11 @@ class ParityPreviewsTest {
         }
     }
 
-    @Test fun recommendationUsesPurposeAndFallsBackToLegacyLevel() {
+    @Test fun recommendationUsesSharedScoreAndFallsBackToLegacyLevel() {
         val model = app.inku.mobile.data.ModelCatalog.EMPTY.classify(JSONObject().put("id", "test").put("recommendation_llm", 5)
             .put("recommendation_vision", 2).put("recommendation_level", 4))
-        assertEquals("★★★", modelRecommendationStars(model, "llm"))
-        assertEquals("★☆☆", modelRecommendationStars(model, "vision"))
+        assertEquals("★★★", modelRecommendationStars(model))
         assertEquals("★★★", modelRecommendationStars(app.inku.mobile.data.ModelCatalog.EMPTY.classify(
-            JSONObject().put("id", "legacy").put("recommendation_level", 4)), "vision"))
+            JSONObject().put("id", "legacy").put("recommendation_level", 4))))
     }
 }

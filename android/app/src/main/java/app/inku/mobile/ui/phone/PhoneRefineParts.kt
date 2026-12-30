@@ -65,7 +65,7 @@ internal fun phoneRefineModels(groups: List<PhoneModelGroup>, onDevice: (String)
 /** The core is asked again only when something it answers from has changed. */
 @Composable
 internal fun rememberPhoneWordModels(state: InkuUiState): List<PhoneModelGroup> =
-    remember(state.providerSettings, state.modelAssets, state.modelPurposes, state.modelCatalogObservations, state.providerModelCandidates,
+    remember(state.providerSettings, state.modelAssets, state.modelCatalogObservations, state.providerModelCandidates,
         state.chatGptPlan, state.uiLanguage) { phoneUsableModels(state, DrawDefaultPurpose.Describe) }
 
 /** The title and the cross above a window's choices, its buttons below them (Swift `PhoneRefineFrame`). */

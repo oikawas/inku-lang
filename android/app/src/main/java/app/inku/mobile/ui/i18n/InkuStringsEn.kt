@@ -63,6 +63,28 @@ object InkuStringsEn : InkuStrings {
     override val flowColors = "Colors"
     override val flowWrite = "Writing"
     override val flowReview = "Review"
+    override val imageProviderRejected = "The model provider refused the request. The model may not read images."
+    override val reviewCorrected = "Corrected once beside its drawing"
+    override val reviewAbsent = "Not reviewed"
+    override fun reviewStopped(reason: String): String {
+        val cause = when (reason) {
+            "input_over_budget" -> "the input is too long for the TPM set for the model service, so it was sent by itself, and the provider refused it; paint again a little later, check your plan's limit or choose another model"
+            "rate_limited" -> "the provider's limit, or the RPM, TPM or RPD set for the model service, stopped it"
+            "transport_timeout" -> "the model did not answer in time"
+            "transport_unavailable" -> "the model could not be reached"
+            "provider_rejected" -> "the provider refused the request; the model may not read images"
+            "malformed_payload" -> "the model's answer could not be read"
+            "schema_violation" -> "the model's answer was not in the expected form"
+            "semantic_violation" -> "the model's answer could not be used"
+            "undrawable" -> "the model's answer could not be drawn"
+            "undrawn" -> "its drawing could not be made"
+            "prompt" -> "the request could not be made"
+            "output_limit_reached" -> "the model's output reached its length limit"
+            "nothing_to_choose" -> "the description names every color, so nothing is recolored"
+            else -> reason
+        }
+        return "Could not be corrected beside its drawing ($cause)"
+    }
     override val flowPicture = "Picture"
     override val readingRead = "Written from a reading of the description"
     override val readingSupplied = "Written from the author's edited reading"
@@ -112,7 +134,7 @@ object InkuStringsEn : InkuStrings {
     override val chatGptDisconnectInSettings = "You can remove inku's connection in ChatGPT's settings. Signing in after that makes a new registration."
     override val chatGptNewSignIn = "Sign in with a new registration"
     override val chatGptRetry = "Check usage and retry"
-    override val chatGptModelSettingsGuide = "Connected. In model settings, choose uses and models to publish and save them to use them for drawing or Vision."
+    override val chatGptModelSettingsGuide = "Connected. Choose the models to publish in model settings and save them to use them for drawing and reading images."
     override val chatGptExported = "The receiving host renews this account."
     override val chatGptScopeRequiredStatus = "Connected. Plan usage needs your permission."
     override val chatGptRevocationUnconfirmed = "Credentials were removed from this device. Remote revocation was not confirmed; also check the connection in ChatGPT settings."

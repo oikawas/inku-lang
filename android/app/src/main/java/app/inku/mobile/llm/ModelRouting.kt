@@ -39,7 +39,6 @@ internal class ModelRouting(
     rows: List<ProviderSettingEntity>,
     available: Map<String, List<String>> = emptyMap(),
     observations: Map<String, ModelCatalogObservation> = emptyMap(),
-    purposes: Map<String, Map<String, List<String>>> = emptyMap(),
     plan: ChatGptPlanView = ChatGptPlanView(),
     pinned: ChatGptSessionRef? = plan.activeSession,
     private val userSettings: JSONObject = JSONObject(),
@@ -54,23 +53,14 @@ internal class ModelRouting(
             val core = ProviderSettingsCodec.toRoutingCore(row,
                 available[row.providerId] ?: ProviderSettingsCodec.parseModelIds(row.publishedModelsJson),
                 observation.records, observation.seen)
-            val models = core.getJSONArray("models")
-            for (i in 0 until models.length()) {
-                val model = models.getJSONObject(i)
-                purposes[row.providerId]?.get(model.getString("id"))?.let {
-                    model.put("purposes", JSONArray(it))
-                }
-            }
             providers.put(row.providerId, core)
             keys.put(row.providerId, !row.encryptedApiKey.isNullOrBlank())
         }
-        val planPurposes = JSONObject()
-        purposes["chatgpt"].orEmpty().forEach { (id, value) -> planPurposes.put(id, JSONArray(value)) }
         val profile = JSONObject().put("published_models", JSONArray(plan.publishedModels))
         plan.activeSession?.let { profile.put("id", it.profileId).put("generation", it.generation) }
         val models = JSONArray().apply { plan.models.orEmpty().forEach { put(JSONObject().put("id", it.id).put("label", it.label)) } }
         val publication = ChatGptCore.publication(profile,
-            ChatGptModelPolicy.of(planPurposes, observations["chatgpt"]?.records.orEmpty()), models)
+            ChatGptModelPolicy.of(observations["chatgpt"]?.records.orEmpty()), models)
         signIn = JSONObject().put("connected", plan.canUsePlan).put("eligible", plan.canUsePlan)
             .put("owner", if (pinned != null) "android" else JSONObject.NULL)
             .put("active_owner", if (plan.activeSession != null) "android" else JSONObject.NULL)

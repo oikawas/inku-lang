@@ -2070,7 +2070,7 @@ export const ja: LangPack = {
 	provenanceHintSketchRecord: '写生がこの作品に何をしたか。記録が無いことは「切」ではない。',
 	provenanceHintDrawRoute: 'この作品の描き方。「言葉で描く」は AI が指示書を自分で書き、描けた画を見て一度直す。「型で描く」は AI が型の欄を選び、プログラムが指示書にする。',
 	provenanceHintReading: '記述を語り手の目から読んだか。読みは記述の欄の写生の文の所に出る。',
-	provenanceHintReadReview: '描いた画を見て指示書を一度直したか。見比べに失敗したときは、直す前の指示書で仕上げます。',
+	provenanceHintReadReview: '描いた画を見て指示書を一度直したか。見比べに失敗したときは、直す前の指示書で仕上げる。',
 	provenanceHintComposition: '言葉で描くで構図と法則を通したとき、記述（と読み）から先に決めた構図と法則。指示書はこれに沿って書き、道具が物ごとに測って合わせる。',
 	provenanceHintCompositionMeasure: '確定した指示書を法則ごとに測った結果。合わせた・範囲の端に合わせたは、道具が位置を合わせた組。',
 	provenanceHintCompositionColors: '構図と法則に沿って書き、見比べた後、確定の前に選んだ配色。形と位置はそのままで、色と地だけを替える。法則は型で描くの配色と同じ記号。',

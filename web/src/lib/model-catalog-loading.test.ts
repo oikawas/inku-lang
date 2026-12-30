@@ -29,7 +29,12 @@ const moduleSource = `export function create(fetcher) {
   const getLang = () => 'en';
   const qualifiedModelRef = (provider, model) => provider + ':' + model, demoInstructionModelGroups = groups => groups;
   const splitModelReference = ref => { const index = ref.indexOf(':'); return index < 0 ? {provider:null, model:ref} : {provider:ref.slice(0,index),model:ref.slice(index+1)}; };
-  const applyUserModelSettings = () => { stage1Model = stage2Model = 'saved'; }, modelsFor = () => [{id:'x'}], visionModelsFor = () => [{id:'x'}];
+  const applyUserModelSettings = ({model_settings: saved}) => {
+    stage1Model = stage2Model = 'saved';
+    visionProvider = saved.vision_provider;
+    visionModel = saved.vision_model;
+    okugakiModel = qualifiedModelRef(saved.okugaki_provider, saved.okugaki_model);
+  }, modelsFor = () => [{id:'x'}], visionModelsFor = () => [{id:'x'}];
   const demo = {reconcilePromptModel() {}};
   ${source}
   ${restoreSource}
@@ -43,6 +48,7 @@ const moduleSource = `export function create(fetcher) {
     switchUser: () => { session.currentUser = {id:'other'}; },
     clearPersonal: clearPersonalModelCatalogs,
     demoGroups: () => demoPromptModelCatalog,
+    imageChoices: () => [visionProvider, visionModel, okugakiModel],
     models: () => [stage1Model, stage2Model]};
 }`;
 const compiled = ts.transpileModule(moduleSource, {compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}}).outputText;
@@ -63,6 +69,24 @@ test('a refresh keeps the previous list ready, including after a failure', async
   assert.equal(harness.state().status, 'ready');
   assert.equal(harness.state().loaded, true);
   assert.deepEqual(harness.state().groups.map((group: {id:string}) => group.id), ['openai']);
+});
+
+test('image and colophon keep their own ChatGPT choices on disconnect or unpublication', async () => {
+  for (const connected of [false, true]) {
+    for (const [vision, colophon] of [['chatgpt', 'openai'], ['openai', 'chatgpt'], ['chatgpt', 'chatgpt']]) {
+      const harness = create(async () => Response.json({
+        catalog: [{id:'openai', label:'OpenAI', models:[{id:'default', label:'Default'}, {id:'x', label:'X'}]}],
+        chatgpt_plan_available: connected,
+        settings: {
+          model_defaults: {vision_provider:'openai', vision_model:'default'},
+          model_settings: {vision_provider:vision, vision_model:'gone', okugaki_provider:colophon, okugaki_model:colophon === 'chatgpt' ? 'private' : 'x'}
+        }
+      }));
+      await harness.load();
+      assert.deepEqual(harness.imageChoices(), [vision, vision === 'chatgpt' ? 'gone' : 'default',
+        colophon === 'chatgpt' ? 'chatgpt:private' : 'openai:x']);
+    }
+  }
 });
 
 test('the demo reads the drawing catalog and clears personal models on disconnect', async () => {

@@ -59,7 +59,7 @@ export type ModelOption = {
 	cost_free?: boolean;
 	comment_ja?: string;
 	comment_en?: string;
-	// recommendation_level reads the legacy format.
+	// A provider-retired model remains listed but cannot start a new drawing.
 	eol?: boolean;
 	eol_date?: string;
 };

@@ -1260,7 +1260,7 @@
 				stage2Provider = fallbackGroup?.id ?? stage2Provider;
 				stage2Model = fallbackGroup?.models[0]?.id ?? stage2Model;
 			}
-			if (!modelSelectionOpen && !refinementModelSelection) {
+			if (!modelSelectionOpen && !refinementModelSelection && visionProvider !== 'chatgpt') {
 				const defaults = data.settings.model_defaults;
 				const choice = preferredVisionModel(availableVisionModelCatalog,
 					[visionProvider, visionModel], [defaults?.vision_provider, defaults?.vision_model], [stage1Provider, stage1Model]);
@@ -1270,7 +1270,7 @@
 			const okugakiModelAvailable = availableVisionModelCatalog.some((group) =>
 				group.models.some((model) => qualifiedModelRef(group.id, model.id) === okugakiModel)
 			);
-			if (!modelSelectionOpen && !refinementModelSelection && !okugakiModelAvailable) {
+			if (!modelSelectionOpen && !refinementModelSelection && !okugakiModel.startsWith('chatgpt:') && !okugakiModelAvailable) {
 				okugakiModel = qualifiedModelRef(visionProvider, visionModel);
 			}
 			demo.reconcilePromptModel(demoPromptModelCatalog, availableModelsLoaded);

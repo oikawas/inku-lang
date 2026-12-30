@@ -89,6 +89,15 @@ pub struct SemanticDocumentAst {
     pub complete: bool,
 }
 
+impl SemanticDocumentAst {
+    /// Compare document meanings independently of source word offsets.
+    /// This uses the same representation as the document stage's canonical bytes.
+    #[must_use]
+    pub fn same_canonical_meaning(&self, other: &Self) -> bool {
+        self.complete == other.complete && canonical_ast_bytes(self) == canonical_ast_bytes(other)
+    }
+}
+
 /// Stable document-root issue classes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SemanticDocumentIssueKind {

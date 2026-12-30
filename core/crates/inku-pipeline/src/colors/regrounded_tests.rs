@@ -20,6 +20,7 @@ fn hex(text: &str) -> String {
     let text = text
         .replace(", process: None", "")
         .replace(", boards: {}", "")
+        .replace(", shared_lines: {}", "")
         .replace(", free_line_direction: None", "")
         .replace(
             ", limits: ScoreLimits { max_instructions: 64, max_marks: 400 }",

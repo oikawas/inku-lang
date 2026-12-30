@@ -268,3 +268,41 @@ fn recoloring_an_object_changes_only_its_primary_ink() {
         assert!(!chosen.compiled_as_chosen(&score));
     }
 }
+#[test]
+fn object_argument_on_a_shared_line() {
+    let defs = [boat(true, true)];
+    let source = "一辺0.1の赤い｛舟｝と直径0.1の円の組を置く。\n黒い円を置く。";
+    let plan = plan_of_with_definitions(source, Ja, &defs).unwrap();
+    assert_eq!(plan.lines, [0, 0, 1]);
+    let mut printed = plan.printed.clone();
+    printed.plan.layers[0]
+        .attributes
+        .insert(inku_ddl::work_plan::WorkPlanSlot::Color, "blue".into());
+    let chosen = ColorsChosen::for_print_test(super::ColorsPrint {
+        printed,
+        from: vec![0, 1, 2],
+        under: Default::default(),
+        changed: [0].into(),
+    });
+    let (after, _) = apply_colors_with_definitions(source, &plan, &chosen, Ja, &defs);
+    assert_eq!(after, source.replace("赤い", "青の"));
+    let doc = NormalizedDdlDocument::new(
+        format!("{HEAD}{after}"),
+        Ja,
+        crate::description_laws::locks_of(&defs).unwrap(),
+    )
+    .unwrap();
+    let score = crate::core_boundary::compile_committed(
+        doc,
+        &defs,
+        &crate::focused_flow::config().compiler,
+    )
+    .unwrap()
+    .score
+    .unwrap();
+    assert_eq!(score.placement_groups.len(), 1);
+    assert_eq!(
+        score.object_templates[0].body.instructions[0].color,
+        Color::Blue
+    );
+}

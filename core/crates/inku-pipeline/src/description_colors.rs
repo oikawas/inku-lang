@@ -5,10 +5,10 @@
 //!
 //! The prototype is arm B of read-draw-laws-20261026 (the colors chosen after
 //! the review, on the drawing the review left; the author found it better than
-//! the drawing without them in 8 of 10 works with each model). Each sentence is
+//! the drawing without them in 8 of 10 works with each model). Each instruction is
 //! one layer, read without its numbers and given them as the color stage
 //! prints them. A sentence whose color alone changes has its color word
-//! rewritten where the parser read it, so the drawer's words stay; a sentence
+//! rewritten where the parser read it, so the drawer's words stay; a shared line only accepts color edits. A single layer
 //! otherwise changed (a cycle, a shift, a fade, a kasane, a size) is printed
 //! again with its numbers; a chosen ground prints the background sentence. A
 //! sentence the colors keep is not touched, nor is a sentence the compile left
@@ -43,6 +43,9 @@ pub struct DescribedPlan {
     /// Whether a layer's color word may be rewritten in place: its sentence
     /// reads as a layer and draws no color cycle.
     rewritable: Vec<bool>,
+    // Count before filtering out omitted instructions. A surviving member
+    // still shares its source line and must never be printed on its own.
+    pub(crate) shared: Vec<bool>,
 }
 
 impl DescribedPlan {
@@ -66,6 +69,7 @@ impl DescribedPlan {
                 joints: kept(printed.joints, drawn),
                 numeric: kept(printed.numeric, drawn),
             },
+            shared: kept(self.shared, drawn),
             lines: kept(self.lines, drawn),
             rewritable: kept(self.rewritable, drawn),
         })
@@ -185,13 +189,22 @@ fn instructions_of_with_definitions(
     language: ResolvedInstructionLanguage,
     definitions: &[MacroDefinition],
 ) -> Vec<SemanticInstruction> {
-    let Some(document) = locked_document(source, language, definitions) else {
-        return Vec::new();
-    };
-    compile_typed_ddl(document, definitions, None, LIMITS)
-        .semantic_document
-        .map(|semantic| semantic.ast.instructions)
+    read_document(source, language, definitions)
+        .map(|ast| ast.instructions)
         .unwrap_or_default()
+}
+
+fn read_document(
+    source: &str,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+) -> Option<inku_ddl::SemanticDocumentAst> {
+    let document = locked_document(source, language, definitions)?;
+    Some(
+        compile_typed_ddl(document, definitions, None, LIMITS)
+            .semantic_document?
+            .ast,
+    )
 }
 
 /// The line the background sentence is written on.
@@ -351,6 +364,11 @@ pub fn plan_of_with_definitions(
             joints: vec![None; count],
             numeric,
         },
+        shared: lines
+            .iter()
+            .enumerate()
+            .map(|(i, line)| (i > 0 && lines[i - 1] == *line) || lines.get(i + 1) == Some(line))
+            .collect(),
         lines,
         rewritable,
     })
@@ -424,15 +442,24 @@ fn recolored_line_with_definitions(
     language: ResolvedInstructionLanguage,
     definitions: &[MacroDefinition],
 ) -> Option<String> {
-    let [instruction] = instructions_of_with_definitions(line, language, definitions)
-        .try_into()
-        .ok()?;
+    recolor_members(line, &[Some(color)], language, definitions)
+}
+
+fn is_color_parameter(p: &inku_ddl::SemanticMacroParameterBinding) -> bool {
+    matches!(&p.schema, ParameterSchema::SemanticRef { category, .. } if category == "color")
+}
+
+fn color_edit(
+    line: &str,
+    instruction: &SemanticInstruction,
+    color: Color,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+    group: bool,
+) -> Option<(std::ops::Range<usize>, String)> {
     let span = match &instruction.entity.head {
         SemanticHead::MacroInvocation(head) if head.object_aspect.is_some() => {
-            let parameter = head.parameters.iter().find(|parameter| {
-                matches!(&parameter.schema,
-                ParameterSchema::SemanticRef { category, .. } if category == "color")
-            });
+            let parameter = head.parameters.iter().find(|p| is_color_parameter(p));
             if let Some(parameter) = parameter {
                 Some(parameter.provenance.span)
             } else {
@@ -447,6 +474,11 @@ fn recolored_line_with_definitions(
                     .map(|term| term.provenance.source.span)
             }
         }
+        _ if group => instruction
+            .entity
+            .color
+            .as_ref()
+            .map(|term| term.provenance.source.span),
         _ => Some(instruction.entity.color.as_ref()?.provenance.source.span),
     };
     let word = span
@@ -469,48 +501,172 @@ fn recolored_line_with_definitions(
             }
         }
     }
-    let text = if let Some(span) = span {
-        format!(
-            "{}{replacement}{}",
-            &line[..span.start_byte],
-            &line[span.end_byte..]
-        )
+    let mut range = if let Some(span) = span {
+        span.start_byte..span.end_byte
     } else {
-        let SemanticHead::MacroInvocation(head) = &instruction.entity.head else {
-            return None;
-        };
-        let at = head.provenance.source.span.start_byte;
-        let separator = if language == ResolvedInstructionLanguage::Ja {
-            "の"
+        let at = instruction.entity.head.source().span.start_byte;
+        replacement.push(if language == ResolvedInstructionLanguage::Ja {
+            'の'
         } else {
-            " "
-        };
-        format!(
-            "{}{replacement}{separator}{}",
-            line.get(..at)?,
-            line.get(at..)?
-        )
+            ' '
+        });
+        at..at
     };
-    let [again] = instructions_of_with_definitions(&text, language, definitions)
-        .try_into()
-        .ok()?;
-    let reads = match &again.entity.head {
-        SemanticHead::MacroInvocation(head) if head.object_aspect.is_some() => {
-            head.parameters.iter().any(|parameter| {
-                matches!(&parameter.value, SemanticMacroParameterValue::SemanticRef(identity)
-                if identity.category == "color" && identity.id == color.as_str())
-            }) || again
-                .entity
-                .color
-                .as_ref()
-                .is_some_and(|term| term.identity.id == color.as_str())
+    if language == ResolvedInstructionLanguage::En {
+        // Only an immediately preceding article belongs to this word.
+        let prefix = line.get(..range.start)?;
+        let trimmed = prefix.trim_end();
+        let article = trimmed.rsplit(|c: char| !c.is_alphanumeric()).next()?;
+        if trimmed.len() < prefix.len() && matches!(article, "a" | "an" | "A" | "An") {
+            let vowel = replacement
+                .to_ascii_lowercase()
+                .starts_with(['a', 'e', 'i', 'o', 'u']);
+            let first = if article.starts_with('A') { "A" } else { "a" };
+            range.start = trimmed.len() - article.len();
+            replacement = format!(
+                "{first}{}{}{replacement}",
+                if vowel { "n" } else { "" },
+                &prefix[trimmed.len()..]
+            );
         }
-        _ => again.entity.color.as_ref().is_some_and(|term| {
-            term.provenance.canonical_surface_ja
-                == color_word(color, ResolvedInstructionLanguage::Ja)
-        }),
-    };
-    reads.then_some(text)
+    }
+    Some((range, replacement))
+}
+
+/// Replace spans from right to left, then check the complete group's meaning
+/// with only the requested color slots substituted in the original AST.
+fn recolor_members(
+    line: &str,
+    wanted: &[Option<Color>],
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+) -> Option<String> {
+    let mut before = read_document(line, language, definitions)?;
+    let group = wanted.len() > 1;
+    if before.instructions.len() != wanted.len() {
+        return None;
+    }
+    let mut edits = Vec::new();
+    for (instruction, color) in before.instructions.iter().zip(wanted) {
+        if let Some(color) = color {
+            edits.push(color_edit(
+                line,
+                instruction,
+                *color,
+                language,
+                definitions,
+                group,
+            )?);
+        }
+    }
+    if edits.is_empty() {
+        return None;
+    }
+    edits.sort_by_key(|(range, _)| range.start);
+    let mut text = line.to_owned();
+    let mut end = line.len();
+    for (range, word) in edits.into_iter().rev() {
+        if range.end > end {
+            return None;
+        }
+        line.get(range.clone())?;
+        end = range.start;
+        text.replace_range(range, &word);
+    }
+    if group && text == line {
+        return None;
+    }
+    let after = read_document(&text, language, definitions)?;
+    if after.instructions.len() != wanted.len() {
+        return None;
+    }
+    for ((old, new), color) in before
+        .instructions
+        .iter_mut()
+        .zip(&after.instructions)
+        .zip(wanted)
+    {
+        let Some(color) = color else { continue };
+        if let (SemanticHead::MacroInvocation(a), SemanticHead::MacroInvocation(b)) =
+            (&mut old.entity.head, &new.entity.head)
+            && a.object_aspect.is_some()
+            && let Some((i, param)) = a
+                .parameters
+                .iter_mut()
+                .enumerate()
+                .find(|(_, p)| is_color_parameter(p))
+        {
+            let value = &b.parameters.get(i)?.value;
+            if !matches!(value, SemanticMacroParameterValue::SemanticRef(id) if id.category == "color" && id.id == color.as_str())
+            {
+                return None;
+            }
+            param.value = value.clone();
+        } else {
+            let term = new.entity.color.as_ref()?;
+            if term.provenance.canonical_surface_ja
+                != color_word(*color, ResolvedInstructionLanguage::Ja)
+            {
+                return None;
+            }
+            old.entity.color = Some(term.clone());
+        }
+    }
+    (!group || before.same_canonical_meaning(&after)).then_some(text)
+}
+
+fn changed_color(
+    plan: &DescribedPlan,
+    print: &crate::colors::ColorsPrint,
+    layer: usize,
+    at: usize,
+) -> Option<Color> {
+    if print.under.contains(&at)
+        || plan.printed.numeric[layer] != print.printed.numeric[at]
+        || plan.printed.ranges[layer] != print.printed.ranges[at]
+        || plan.printed.joints[layer] != print.printed.joints[at]
+    {
+        return None;
+    }
+    let mut before = plan.printed.plan.layers[layer].clone();
+    let mut after = print.printed.plan.layers[at].clone();
+    before.attributes.remove(&WorkPlanSlot::Color);
+    let name = after.attributes.remove(&WorkPlanSlot::Color)?;
+    if before != after {
+        return None;
+    }
+    Color::ALL.iter().copied().find(|c| c.as_str() == name)
+}
+
+fn recolored_group(
+    line: &str,
+    number: usize,
+    plan: &DescribedPlan,
+    print: &crate::colors::ColorsPrint,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+) -> Option<String> {
+    let mut wanted = Vec::new();
+    for (layer, _) in plan.lines.iter().enumerate().filter(|(_, n)| **n == number) {
+        let mut positions = print
+            .from
+            .iter()
+            .enumerate()
+            .filter(|(_, from)| **from == layer);
+        let (at, _) = positions.next()?;
+        if positions.next().is_some() {
+            return None;
+        }
+        wanted.push(if print.changed.contains(&at) {
+            Some(changed_color(plan, print, layer, at)?)
+        } else {
+            None
+        });
+    }
+    if wanted.len() < 2 {
+        return None;
+    }
+    recolor_members(line, &wanted, language, definitions)
 }
 
 /// One printed layer as its own sentence.
@@ -728,6 +884,20 @@ pub fn apply_colors_with_definitions(
             out.push(line.to_owned());
             continue;
         };
+        if plan.shared[layer] {
+            if let Some(after) = recolored_group(line, number, plan, print, language, definitions) {
+                changes.push(ColorsChange {
+                    line: Some(number),
+                    how: ColorsChangeHow::ColorWord,
+                    before: line.to_owned(),
+                    after: vec![after.clone()],
+                });
+                out.push(after);
+            } else {
+                out.push(line.to_owned());
+            }
+            continue;
+        }
         let at: Vec<usize> = (0..print.from.len())
             .filter(|at| print.from[*at] == layer)
             .collect();
@@ -738,27 +908,8 @@ pub fn apply_colors_with_definitions(
             out.push(line.to_owned());
             continue;
         };
-        let kasane = at.iter().any(|at| print.under.contains(at));
-        let before = &plan.printed.plan.layers[layer];
-        let after = &print.printed.plan.layers[main];
-        let mut before_rest = before.clone();
-        let mut after_rest = after.clone();
-        before_rest.attributes.remove(&WorkPlanSlot::Color);
-        after_rest.attributes.remove(&WorkPlanSlot::Color);
-        let color_only = !kasane
-            && before_rest == after_rest
-            && plan.printed.numeric[layer] == print.printed.numeric[main]
-            && plan.rewritable[layer];
-        let recolored = after
-            .attributes
-            .get(&WorkPlanSlot::Color)
-            .and_then(|name| {
-                Color::ALL
-                    .iter()
-                    .copied()
-                    .find(|color| color.as_str() == name)
-            })
-            .filter(|_| color_only)
+        let recolored = changed_color(plan, print, layer, main)
+            .filter(|_| plan.rewritable[layer] && !at.iter().any(|at| print.under.contains(at)))
             .and_then(|color| recolored_line_with_definitions(line, color, language, definitions));
         let (how, mut lines) = match recolored {
             Some(text) => (ColorsChangeHow::ColorWord, vec![text]),
@@ -1087,6 +1238,121 @@ mod tests {
             let (mixed, changes) = super::apply_colors(&src, &plan, &chosen, lang);
             assert_eq!(changes.len(), 1, "{mixed}");
             assert_eq!(mixed.lines().next(), Some(line));
+        }
+    }
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::*;
+    use ResolvedInstructionLanguage::{En, Ja};
+
+    fn rewrite(
+        line: &str,
+        lang: ResolvedInstructionLanguage,
+        edits: &[(usize, Color)],
+        defs: &[MacroDefinition],
+    ) -> String {
+        let tail = if lang == Ja {
+            "黒い円を置く。"
+        } else {
+            "Place a black circle."
+        };
+        let source = format!("{line}\n{tail}");
+        let plan =
+            plan_of_with_definitions(&source, lang, defs).unwrap_or_else(|| panic!("{line}"));
+        let mut printed = plan.printed.clone();
+        for &(layer, color) in edits {
+            printed.plan.layers[layer]
+                .attributes
+                .insert(WorkPlanSlot::Color, color.as_str().into());
+        }
+        let chosen = ColorsChosen::for_print_test(crate::colors::ColorsPrint {
+            printed,
+            from: (0..plan.lines.len()).collect(),
+            under: Default::default(),
+            changed: edits.iter().map(|e| e.0).collect(),
+        });
+        apply_colors_with_definitions(&source, &plan, &chosen, lang, defs)
+            .0
+            .lines()
+            .next()
+            .unwrap()
+            .to_owned()
+    }
+    #[test]
+    fn alternating_members_keep_their_sentence() {
+        for (lang, prefix, body) in [
+            (
+                Ja,
+                [
+                    "画面の横0.1、縦0.5から横0.9、縦0.5まで、",
+                    "「帯」（横0.1、縦0.5から横0.9、縦0.5まで）に、",
+                ],
+                "直径0.08の黒い塗りの円と一辺0.08の緑の塗りの四角を交互に8個並べる。",
+            ),
+            (
+                En,
+                [
+                    "From horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, ",
+                    r#"On "band" (from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5), "#,
+                ],
+                "line up 8, alternating a diameter 0.08 black flat circle with a side length 0.08 green flat square.",
+            ),
+        ] {
+            for start in prefix {
+                let line = format!("{start}{body}");
+                for mask in 1..=3 {
+                    let mut edits = vec![];
+                    let mut expected = line.clone();
+                    if mask & 1 != 0 {
+                        edits.push((0, Color::Blue));
+                        expected = expected.replace("黒い", "青の").replace("black", "blue");
+                    }
+                    if mask & 2 != 0 {
+                        edits.push((1, Color::Orange));
+                        expected = expected.replace('緑', "橙").replace("green", "orange");
+                    }
+                    let actual = rewrite(&line, lang, &edits, &[]);
+                    assert_eq!(actual, expected, "{lang:?} {mask}");
+                }
+            }
+        }
+    }
+    #[test]
+    fn article_matches_the_new_color() {
+        for (a, b, color) in [
+            ("a red", "an orange", Color::Orange),
+            ("an orange", "a red", Color::Red),
+        ] {
+            let line = format!("Place {a} circle at the center.");
+            assert_eq!(recolored_line(&line, color, En), Some(line.replace(a, b)));
+        }
+    }
+
+    #[test]
+    fn three_members_articles_and_missing_words() {
+        for (lang, line, expected) in [
+            (
+                Ja,
+                "画面の横0.3、縦0.3の位置に、直径0.1の黒い塗りの円と一辺0.08の緑の塗りの四角と直径0.05の橙の塗りの円の組を1個置く。",
+                "画面の横0.3、縦0.3の位置に、直径0.1の黒い塗りの円と一辺0.08の橙の塗りの四角と直径0.05の青の塗りの円の組を1個置く。",
+            ),
+            (
+                Ja,
+                "画面の横0.1、縦0.5から横0.9、縦0.5まで、直径0.08の黒の塗りの円と一辺0.08の緑の塗りの四角と直径0.05の赤の塗りの円の順に繰り返して9個並べる。",
+                "画面の横0.1、縦0.5から横0.9、縦0.5まで、直径0.08の黒の塗りの円と一辺0.08の橙の塗りの四角と直径0.05の青の塗りの円の順に繰り返して9個並べる。",
+            ),
+            (
+                En,
+                "Line up three from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, repeating a width 0.5 height 0.5 black flat square, a square, and an orange flat square in order.",
+                "Line up three from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, repeating a width 0.5 height 0.5 black flat square, an orange square, and a blue flat square in order.",
+            ),
+        ] {
+            assert_eq!(
+                rewrite(line, lang, &[(1, Color::Orange), (2, Color::Blue)], &[]),
+                expected
+            );
         }
     }
 }

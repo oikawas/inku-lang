@@ -918,6 +918,7 @@ pub struct ColorsContext {
     by_color: Vec<Drawing>,
     painter: Painter,
     colorable: Vec<usize>,
+    shared_lines: BTreeSet<usize>,
     multi: Vec<usize>,
     /// The layers of enough marks for a gradation to run through them.
     graded: Vec<usize>,
@@ -1347,6 +1348,7 @@ impl ColorsContext {
             by_color,
             painter,
             colorable,
+            shared_lines: BTreeSet::new(),
             multi,
             graded,
             deterministic,
@@ -1394,6 +1396,7 @@ impl ColorsContext {
             by_color,
             painter: self.painter.clone(),
             colorable: self.colorable.clone(),
+            shared_lines: self.shared_lines.clone(),
             multi: self.multi.clone(),
             graded: self.graded.clone(),
             deterministic: self.deterministic.clone(),
@@ -1569,7 +1572,9 @@ impl ColorsContext {
         let colorable_drawn: Vec<usize> = open
             .iter()
             .copied()
-            .filter(|layer| drawn.contains_key(layer))
+            .filter(|layer| {
+                drawn.contains_key(layer) && (law != "D4" || !self.shared_lines.contains(layer))
+            })
             .collect();
         match law {
             "B11" | "B16" | "D6" => marked(&|instruction| {
@@ -2328,10 +2333,10 @@ struct ColorChoices {
     graded: Option<Value>,
     /// B19's layers and B20's layer: every layer but a plugged-in shape.
     nameable: Value,
-    /// B20's accent, C8's and D4's layers: the layers the stage may recolor.
+    /// B20's accent and C8's layers: the layers the stage may recolor.
     colorable: Value,
-    /// D4 takes two of them or more.
-    colorable_two: bool,
+    /// D4 needs at least two independently writable layers.
+    handling: Option<Value>,
     /// C7's layers.
     kasane: Option<Value>,
     /// C9's colors, layers and areas.
@@ -2355,7 +2360,7 @@ impl ColorChoices {
             graded: Some(open_layer()),
             nameable: open_layer(),
             colorable: open_layer(),
-            colorable_two: true,
+            handling: Some(open_layer()),
             kasane: Some(open_layer()),
             c9: Some((
                 color_enum(),
@@ -2514,9 +2519,7 @@ fn law_shape(law: &str, choices: &ColorChoices) -> Option<Value> {
             })
         }
         "D4" => {
-            if !choices.colorable_two {
-                return None;
-            }
+            let handling = choices.handling.as_ref()?;
             json!({
                 "type": "object",
                 "properties": {
@@ -2524,7 +2527,7 @@ fn law_shape(law: &str, choices: &ColorChoices) -> Option<Value> {
                     "layers": {"type": "array", "minItems": 2, "items": {
                         "type": "object",
                         "properties": {
-                            "layer": choices.colorable,
+                            "layer": handling,
                             "handling": {"type": "string", "enum": ["dense", "temperate", "faint"]}
                         },
                         "required": ["layer", "handling"]
@@ -2547,6 +2550,28 @@ fn law_shape(law: &str, choices: &ColorChoices) -> Option<Value> {
 }
 
 impl ColorsContext {
+    /// Apply source-line restrictions to this copy of the cached context.
+    /// Score placement groups can also join separately writable sentences.
+    pub(crate) fn with_shared_lines(mut self, shared: &[bool]) -> Self {
+        self.shared_lines = shared
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &v)| v.then_some(i))
+            .collect();
+        if !self.shared_lines.is_empty() && !self.holds("D4") {
+            self.already.remove("D4");
+        }
+        self
+    }
+
+    fn handling_layers(&self) -> Vec<usize> {
+        self.colorable
+            .iter()
+            .copied()
+            .filter(|i| !self.shared_lines.contains(i))
+            .collect()
+    }
+
     /// The work's own choices, or `None` when no layer may be recolored (no
     /// color law can take the work).
     fn choices(&self) -> Option<ColorChoices> {
@@ -2599,7 +2624,10 @@ impl ColorsContext {
             graded: some_layers(&self.graded),
             nameable: layer_enum(&self.nameable()),
             colorable: layer_enum(&self.colorable),
-            colorable_two: self.colorable.len() >= 2,
+            handling: {
+                let layers = self.handling_layers();
+                (layers.len() >= 2).then(|| layer_enum(&layers))
+            },
             kasane: some_layers(&self.kasane_layers()),
             c9,
             hued: [hued("D1"), hued("D5")],
@@ -3070,7 +3098,7 @@ impl ColorsContext {
                     }
                 }
                 "D4" => {
-                    let layers = self.seen_in(&self.colorable, 1);
+                    let layers = self.seen_in(&self.handling_layers(), 1);
                     if layers.len() < 2 {
                         unseeable.to_owned()
                     } else {

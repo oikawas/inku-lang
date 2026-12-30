@@ -630,6 +630,7 @@ impl PipelineSnapshot {
         .drawn(&drawn)?;
         let context =
             self.colors_context_of(&score, &plan.printed, &LawsHandoff::default(), description)?;
+        let context = context.with_shared_lines(&plan.shared);
         Some((plan, context, super::shortfalls(&compiled)))
     }
 
@@ -724,6 +725,9 @@ impl PipelineSnapshot {
             language,
             &self.config.definitions,
         );
+        if !chosen.print.changed.is_empty() && chosen.ground.is_none() && changes.is_empty() {
+            return self.colors_fallback(json!({"failure":"not_written"}), events);
+        }
         let retained = chosen
             .print
             .changed
@@ -4774,6 +4778,50 @@ mod tests {
             done.placement_record.unwrap()["placements"][0]["words"],
             "月の下"
         );
+    }
+
+    #[test]
+    fn only_unwritten_changes_fall_back() {
+        let mut c = colored_config();
+        c.description_ddl.as_mut().unwrap().placement = Some(super::super::PlacementMode::Words);
+        let s = composed_with(c);
+        let s = answer_text(&s, &composition(golden()).to_string()).snapshot;
+        // The printer only knows the two ends. It cannot restore the named bend.
+        let path = "「角」（横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで）に、直径0.05の灰の円を12個並べる。";
+        let row = "「帯」（横0.2、縦0.7から横0.8、縦0.7まで）に、直径0.05の灰の円を12個並べる。";
+        let lines = |woman| [(0, "背景を白で埋める。"), (1, woman), (2, path), (2, row)];
+        let a = sentences(&s, &lines(WOMAN)).snapshot;
+        let b = reply(&a, drawn(&a)).snapshot;
+        let st = sentences(&b, &lines(FITTED)).snapshot;
+        let target = |layer| json!({"layer":layer,"colors":["blue","red"]});
+        let mut answer =
+            json!({"main_law":"B11","laws":{"B11":{"targets":[target(1)]}},"reason":""});
+        let output = colors_answer(&st, &answer);
+        assert_eq!(
+            event(&output, "colors_fallback").unwrap()["failure"],
+            "not_written"
+        );
+        let record = colors_record(&output.snapshot);
+        assert_eq!(record.state, CompositionState::Fallback);
+        assert_eq!(record.fallback.as_deref(), Some("not_written"));
+        assert_eq!(
+            committed_source(&output.snapshot),
+            declared(&format!(
+                "背景を白で埋める。\n\n「妹」\n{FITTED}\n\n「紫」\n{path}\n{row}"
+            ))
+        );
+        let mut ground = answer.clone();
+        ground["ground"] = json!("black");
+        let state = colors_answer(&st, &ground).snapshot;
+        assert_eq!(colors_record(&state).state, CompositionState::Used);
+        assert_eq!(colors_record(&state).ground, Some(Color::Black));
+        assert!(committed_source(&state).contains(path));
+        answer["laws"]["B11"]["targets"] = json!([target(1), target(2)]);
+        let state = colors_answer(&st, &answer).snapshot;
+        assert_eq!(colors_record(&state).state, CompositionState::Used);
+        assert_eq!(colors_record(&state).changes.len(), 1);
+        assert!(committed_source(&state).contains(path));
+        assert!(!committed_source(&state).contains(row));
     }
 
     #[test]

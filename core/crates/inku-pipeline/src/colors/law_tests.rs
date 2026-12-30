@@ -49,7 +49,7 @@ fn context_with_palette(
         limits: crate::laws::ScoreLimits::of(&config.compiler),
     })
     .unwrap();
-    (context, plan)
+    (context.with_shared_lines(&plan.shared), plan)
 }
 
 /// The source the colors print for an answer, or the refusal's code.
@@ -304,4 +304,49 @@ fn board_visibility_does_not_inflate_main_contrast_or_prompt_lightness() {
         assert!(!on.boards.contains(&2));
         assert!(on.look(2, ground).unwrap().contrast < super::VISIBLE);
     }
+}
+
+#[test]
+fn handling_requires_two_separate_sentences() {
+    let group = "画面の横0.1、縦0.5から横0.9、縦0.5まで、直径0.08の黒の塗りの円と一辺0.08の緑の塗りの四角を交互に8個並べる。";
+    let a = "画面の横0.3、縦0.2の位置に、直径0.2の青の塗りの円を1個置く。";
+    let b = "画面の横0.7、縦0.8の位置に、直径0.2の赤の塗りの円を1個置く。";
+    let (few, _) = context(&format!("{JA_HEAD}{group}\n{a}"), Ja);
+    assert!(!few.offered().contains(&"D4"));
+    let (ctx, _) = context(&format!("{JA_HEAD}{group}\n{a}\n{b}"), Ja);
+    let schema = super::colors_response_schema(&ctx);
+    assert_eq!(
+        schema["properties"]["laws"]["properties"]["D4"]["properties"]["layers"]["items"]["properties"]
+            ["layer"]["enum"],
+        json!([2, 3])
+    );
+    assert!(
+        ctx.choice_lines(1)
+            .iter()
+            .any(|l| l.contains("layers' layer (two or more): 2, 3"))
+    );
+    let answer = |layer| json!({"main_law":"D4","laws":{"D4":{"color":"blue","layers":[{"layer":layer,"handling":"dense"},{"layer":3,"handling":"faint"}]}},"reason":""});
+    assert!(apply_colors(&answer(0), &ctx).is_err());
+    apply_colors(&answer(2), &ctx).unwrap();
+}
+
+#[test]
+fn ground_and_both_members_match_the_chosen_score() {
+    let line = "画面の横0.1、縦0.5から横0.9、縦0.5まで、直径0.08の黒の塗りの円と一辺0.08の緑の塗りの四角を交互に8個並べる。";
+    let source =
+        format!("{JA_HEAD}{line}\n画面の横0.5、縦0.8の位置に、直径0.2の紫の塗りの円を1個置く。");
+    let (ctx, plan) = context_with_palette(&source, Ja, &crate::image_ddl::tests::palette());
+    let answer = json!({"main_law":"D5","laws":{"D5":{"hue":"yellow","layer":0}},"ground":"black","reason":""});
+    let mut chosen = apply_colors(&answer, &ctx).unwrap();
+    let (after, changes) = apply_colors_with_definitions(&source, &plan, &chosen, Ja, &[]);
+    assert!(after.contains(&line.replace('黒', "黄").replace('緑', "白")));
+    assert!(after.contains("背景を黒で埋める。"));
+    assert_eq!(changes.iter().filter(|c| c.line == Some(2)).count(), 1);
+    assert!(chosen.compiled_as_chosen(&drawn_layers(&compiled(&after, Ja)).0));
+    // A handling change to either member prevents rewriting the whole group.
+    chosen.print.printed.plan.layers[1]
+        .attributes
+        .insert(inku_ddl::work_plan::WorkPlanSlot::Handling, "dense".into());
+    let (after, _) = apply_colors_with_definitions(&source, &plan, &chosen, Ja, &[]);
+    assert!(after.contains(line));
 }

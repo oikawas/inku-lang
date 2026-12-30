@@ -1453,13 +1453,18 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_japanese_single_group_example_is_drawable() {
+    fn the_japanese_alternation_and_single_group_examples_are_drawable() {
         let ja = ResolvedInstructionLanguage::Ja;
-        let line = "赤い円と青い線の組を置く。";
-        let source = image_ddl_source(line, w003(), ja);
-        let check = check_image_ddl(&source, ja, &a4_compiler()).unwrap();
-        assert!(check.problems.is_empty(), "{:?}", check.problems);
-        assert!(check.instructions > 0);
+        let compiler = a4_compiler();
+        for line in [
+            "画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。",
+            "画面の横0.4〜0.6、縦0.4〜0.6の範囲に、直径0.1の赤い円と直径0.05の青い円の組を置く。",
+        ] {
+            let source = image_ddl_source(line, w003(), ja);
+            let check = check_image_ddl(&source, ja, &compiler).unwrap();
+            assert!(check.problems.is_empty(), "{line}: {:?}", check.problems);
+            assert!(check.instructions > 0, "{line}");
+        }
     }
 
     #[test]
@@ -1469,6 +1474,7 @@ pub(crate) mod tests {
         for line in [
             "画面の横0.1、縦0.5から横0.9、縦0.5まで、幅0.1、高さ0.05の回転30度の赤い楕円と幅0.05、高さ0.1の青い四角を交互に6個並べる。",
             "赤い円と青い線の組を3個並べる。",
+            "画面の横0.4〜0.6、縦0.4〜0.6の範囲に、直径0.1の赤い円と直径0.05の青い円の組を3個並べる。",
         ] {
             let source = image_ddl_source(line, w003(), ja);
             let check = check_image_ddl(&source, ja, &compiler).unwrap();

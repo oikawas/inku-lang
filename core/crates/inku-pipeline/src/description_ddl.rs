@@ -2388,51 +2388,51 @@ mod tests {
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "fad1d91a670086ed6e3aa480227e68b0d87737343215d190c63fff02bc8b1b55",
+            "538a1e0a617eb709560e7234a4f1da262ad2cf9b698a824ec290c7c262af012d",
         ),
         (
             "plain/Ja/read=true/review",
-            "1135b6ec65b29243cc81cf34012a7200f2bf94a6de7b30b884a8dd773630e467",
+            "63c61698280a1187395d7b065a7dc63be3b527f2671428d9461edad953c7e870",
         ),
         (
             "plain/Ja/read=true/again",
-            "09bd3f9429a3af08ba164bd054c6acd56f5ea257a350fa2ac08a1fe0bae660c2",
+            "5bacebab243327407bd8ffe16ca9e2ddefb25ab1918fcb29cc4ef7bc3ddad18c",
         ),
         (
             "composed/Ja/read=true/write",
-            "0e2e87607e7bb6db06643a8d8f9af27d283b4db943cf15a488137b27971c78fa",
+            "e00b735e96d2c9c4612f7d94d2845cc14ab709af889d67ddf62056b20ed2e463",
         ),
         (
             "composed/Ja/read=true/review",
-            "b24a56bbdd6d7fe8e095f05ed4588f49d406c508c7312bd7ac5c1d3bf8b55b7a",
+            "0ec8f77c73bf5d0ca948bb5ee620c9eb01444c03d62d4a3f1e290c80ebf338ed",
         ),
         (
             "composed/Ja/read=true/again",
-            "4cf7d6535ed5024af1d700563cf4a44ce70ff6b1c769b2f39af67d7e32a85af6",
+            "6eaad59152d036c9aec65a6902524401c0cf01a0c81b21c2fa2df801883654b2",
         ),
         (
             "plain/Ja/read=false/write",
-            "f50fc55aa10c99110580850b8677797c4f04af0dc3023a19e47f980b45e41188",
+            "4975ab7d14368b928ad04b2cef9dcd754a235421841722efc06730c6e6ea4f6b",
         ),
         (
             "plain/Ja/read=false/review",
-            "a05e623a91cf08623dd1419bbb8ce74eee35df1181f3bb218da6ee7381276a73",
+            "46b2afdf010eff3d19348d625100b5b3f8d12ca14ec3d37b1e6610462e187059",
         ),
         (
             "plain/Ja/read=false/again",
-            "4363a9b79c258f24db1a64a92571767d64c859e78892d6863b1928beedd6460e",
+            "a58de3e194a95aca070822ac0c999a3e850b3a90430c3308b3b7542af155b4c9",
         ),
         (
             "composed/Ja/read=false/write",
-            "586d47e10b7d5e90d49b009c7e6c165cf348e6c080007e8b1a4ef484be8b9d47",
+            "a129ef86cf287726bc0fe9b99a1ae060442a5dc8fede5aeb447585e3b906da37",
         ),
         (
             "composed/Ja/read=false/review",
-            "7bb7bd5588df7cf55c991126d77fa1e47e2236f066caa55f10c055e1355094e9",
+            "db94e1cae851fe8ec939bfbb9319e36d7804dded5ddda04779887fc7192a97e6",
         ),
         (
             "composed/Ja/read=false/again",
-            "f9f3e8125140088dbef491984d4b2d9b7dbefd153e4a3a44cf82e228e31d93c7",
+            "ab212f14298b5edf059482e491febb619ce95c86c8e0f7f95aa635409a56171c",
         ),
         (
             "plain/En/read=true/write",

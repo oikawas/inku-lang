@@ -27,12 +27,12 @@
   {"name":"it does not order the list", "model":{"id":"x", "label":"x", "recommendation_llm":1, "drawing_quality_llm":5}, "level":5, "tier":3, "llm_level":1}
  ],
  "cost_cases": [
-  {"name": "NVIDIA NIM: no cost written is 0, the label stays unmeasured", "provider": "nvidia", "model": {"id": "example/free-vision", "purposes": ["llm", "vision"]}, "cost_usd_llm": 0, "cost_usd_vision": 0, "labels": ["unmeasured"]},
+  {"name": "NVIDIA NIM: no cost written is 0, the label stays unmeasured", "provider": "nvidia", "model": {"id": "example/free-vision", "purposes": ["llm", "vision"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
   {"name": "local Ollama: an LLM-only model gets the LLM cost alone", "provider": "ollama", "model": {"id": "example:local", "purposes": ["llm"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
   {"name": "Mac local MLX (the catalog's provider entry): 0", "provider": "local-mlx", "model": {"id": "example-mlx", "purposes": ["llm"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
   {"name": "Android LiteRT-LM: 0", "provider": "local-litert-lm", "model": {"id": "gemma-4-e2b", "purposes": ["llm"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
   {"name": "a written cost is kept on a free provider", "provider": "nvidia", "model": {"id": "example/written", "purposes": ["llm"], "cost_usd_llm": 0.25}, "cost_usd_llm": 0.25, "cost_usd_vision": null, "labels": ["measured"]},
-  {"name": "Gemini API: a Gemma row the catalog marks cost_free is 0, the label stays unmeasured", "provider": "gemini", "model": {"id": "gemma-4-31b-it", "purposes": ["llm", "vision"]}, "cost_usd_llm": 0, "cost_usd_vision": 0, "labels": ["unmeasured"]},
+  {"name": "Gemini API: a Gemma row the catalog marks cost_free is 0, the label stays unmeasured", "provider": "gemini", "model": {"id": "gemma-4-31b-it", "purposes": ["llm", "vision"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
   {"name": "Gemini API without a cost or the mark stays absent (shown N/A)", "provider": "gemini", "model": {"id": "gemini-3.8-flash", "purposes": ["llm", "vision"]}, "cost_usd_llm": null, "cost_usd_vision": null, "labels": ["unmeasured"]},
   {"name": "Ollama Cloud is not free: absent (shown N/A)", "provider": "ollama-cloud", "model": {"id": "example:cloud", "purposes": ["llm"]}, "cost_usd_llm": null, "cost_usd_vision": null, "labels": ["unmeasured"]}
  ],
@@ -42,8 +42,8 @@
  ],
  "normalize_cost_cases": [
   {"name": "saving a shown row drops the 0 the list gave", "model": {"id": "m", "purposes": ["llm", "vision"], "cost_free": true, "cost_usd_llm": 0, "cost_usd_vision": 0}, "stored": {"id": "m", "label": "m", "purposes": ["llm", "vision"]}},
-  {"name": "a written cost on a free row is stored", "model": {"id": "m", "purposes": ["llm"], "cost_free": true, "cost_usd_llm": 0.25}, "stored": {"id": "m", "label": "m", "purposes": ["llm"], "cost_usd_llm": 0.25}},
-  {"name": "a 0 without the mark is stored", "model": {"id": "m", "purposes": ["llm"], "cost_usd_llm": 0}, "stored": {"id": "m", "label": "m", "purposes": ["llm"], "cost_usd_llm": 0.0}}
+  {"name": "a written cost on a free row is stored", "model": {"id": "m", "purposes": ["llm"], "cost_free": true, "cost_usd_llm": 0.25}, "stored": {"id": "m", "label": "m", "purposes": ["llm", "vision"], "cost_usd_llm": 0.25}},
+  {"name": "a 0 without the mark is stored", "model": {"id": "m", "purposes": ["llm"], "cost_usd_llm": 0}, "stored": {"id": "m", "label": "m", "purposes": ["llm", "vision"], "cost_usd_llm": 0.0}}
  ],
  "tier_cases": [
   {"level":0, "tier":0}, {"level":0.5, "tier":0}, {"level":0.99, "tier":0}, {"level":1, "tier":1}, {"level":2, "tier":1}, {"level":2.5, "tier":1},

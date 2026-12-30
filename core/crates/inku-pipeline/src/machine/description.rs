@@ -1769,6 +1769,34 @@ mod tests {
     /// I-797: a request over the input budget the provider refused is not
     /// sent again, and the work keeps why its review is missing.
     #[test]
+    fn a_rejected_review_is_not_sent_again() {
+        let refused = |state: &PipelineSnapshot| {
+            let identity = state.action.as_ref().unwrap().identity.clone();
+            reply(
+                state,
+                EffectResult::ProviderFailed {
+                    identity,
+                    failure: ProviderFailure::ProviderRejected,
+                    elapsed_ms: DecimalU64::new(1),
+                    http_status: Some(400),
+                    http_message: None,
+                    read: None,
+                },
+            )
+        };
+        let state = start(true, SketchRequest::Off).snapshot;
+        let state = write(&state, GOOD).snapshot;
+        let state = reply(&state, drawn(&state)).snapshot;
+        let output = refused(&state);
+        assert!(event(&output, "retry_scheduled").is_none());
+        assert_eq!(committed_source(&output.snapshot), declared(GOOD));
+        assert_eq!(
+            json!(output.snapshot.description_ddl.as_ref().unwrap().stops),
+            json!([{"stage":"review_description_ddl","reason":"provider_rejected"}])
+        );
+    }
+
+    #[test]
     fn a_review_over_the_input_budget_is_not_sent_again() {
         let refused = |state: &PipelineSnapshot| {
             let identity = state.action.as_ref().unwrap().identity.clone();

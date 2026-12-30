@@ -41,7 +41,7 @@ class ModelCostTextTest {
         val vision = """{"purposes":["llm","vision"]}"""
         val free = modelCostRecord(model("free-model", vision), "nvidia")
         assertEquals("Free", modelCostText(free, "cost_usd_llm", "N/A", "Free"))
-        assertEquals("Free", modelCostText(free, "cost_usd_vision", "N/A", "Free"))
+        assertEquals("N/A", modelCostText(free, "cost_usd_vision", "N/A", "Free"))
         // A model without Vision gets no Vision cost; the row reads N/A, as Web's empty field.
         val llmOnly = modelCostRecord(model("free-llm", """{"purposes":["llm"]}"""), "ollama")
         assertEquals("Free", modelCostText(llmOnly, "cost_usd_llm", "N/A", "Free"))
@@ -67,18 +67,18 @@ class ModelCostTextTest {
     }
 
     @Test
-    fun theAuthorsSavedPurposesDecideWhichCostsTheCoreGives() {
+    fun freeCostOnlyAppliesToSharedRating() {
         val catalog = ModelCatalog(app.inku.mobile.data.catalogRequest("catalog").getJSONObject("catalog"))
         val gemma = catalog.resolve("nvidia", "google/gemma-4-31b-it")
         fun cost(key: String, ticked: List<String>?) = modelCostText(modelCostRecord(gemma, "nvidia", ticked), key, "N/A", "Free")
         // Ticked for both in the picker, as the Server's stored settings carry it.
         assertEquals("Free", cost("cost_usd_llm", listOf("llm", "vision")))
-        assertEquals("Free", cost("cost_usd_vision", listOf("llm", "vision")))
+        assertEquals("N/A", cost("cost_usd_vision", listOf("llm", "vision")))
         // Nothing saved: the catalog row serves Vision only.
-        assertEquals("N/A", cost("cost_usd_llm", null))
-        assertEquals("Free", cost("cost_usd_vision", null))
+        assertEquals("Free", cost("cost_usd_llm", null))
+        assertEquals("N/A", cost("cost_usd_vision", null))
         // An explicit empty selection serves nothing.
-        assertEquals("N/A", cost("cost_usd_llm", emptyList()))
+        assertEquals("Free", cost("cost_usd_llm", emptyList()))
         assertEquals("N/A", cost("cost_usd_vision", emptyList()))
     }
 

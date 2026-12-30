@@ -92,6 +92,7 @@ fn provider_groups(request: &Value, language: &str) -> Value {
             for model in models {
                 if let Some(id) = model["id"].as_str().map(str::to_owned) {
                     model["label"] = json!(id);
+                    model["purposes"] = super::compatibility_purposes();
                 }
             }
         }

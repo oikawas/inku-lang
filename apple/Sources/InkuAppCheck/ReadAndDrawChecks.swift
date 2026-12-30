@@ -21,11 +21,11 @@ import InkuUI
         app.descriptionComposition = composed
         guard app.drawRoute == "read_and_draw", app.sketchMode == "on" else { throw CheckFailure.message("read and draw defaults") }
         let request = try app.requestForCurrentInput()
-        guard request.descriptionReview == vision else { throw CheckFailure.message("Vision review availability") }
+        guard request.descriptionReview == true else { throw CheckFailure.message("Vision review availability") }
         await app.generate()
         let calls = await provider.actions
         let tags = calls.compactMap { $0["tag"].string }
-        let expected = composed ? ["read_description", "compose_description", "write_description_ddl", "review_description_ddl", "choose_colors"] : vision ? ["read_description", "write_description_ddl", "review_description_ddl"] : ["read_description", "write_description_ddl"]
+        let expected = composed ? ["read_description", "compose_description", "write_description_ddl", "review_description_ddl", "choose_colors"] : ["read_description", "write_description_ddl", "review_description_ddl"]
         guard tags == expected else { throw CheckFailure.message("read and draw stages: \(tags); \(calls.last?["payload"]["prompt"]["message"].string ?? ""); \(app.errorText ?? app.status)") }
         let firstMessage = try ExactJSON(data: Data((calls[0]["payload"]["prompt"]["message"].string ?? "").utf8))
         guard firstMessage["source_label"].string == "大海人皇子" else { throw CheckFailure.message("Unicode scalar source label") }
@@ -46,7 +46,7 @@ import InkuUI
         guard let separator = work.id.lastIndex(of: "_"),
               let ack = try await database.acknowledgement(executionID: String(work.id[..<separator]), effectID: "save-render:" + String(work.id[work.id.index(after: separator)...])) else { throw CheckFailure.message("missing saved performance") }
         let performance = try ExactJSON(data: ack)["performance"]
-        let expectedElapsed = composed ? "4" : vision ? "3" : "2"
+        let expectedElapsed = composed ? "4" : "3"
         guard performance["host"]["elapsed_read_and_draw_ms"].number == expectedElapsed else { throw CheckFailure.message("read and draw elapsed not saved") }
         if !composed && !vision {
             let host = PipelineHost(database: database, transport: provider)
@@ -109,7 +109,7 @@ import InkuUI
     }
     try await checkProcessWords(folder: folder)
     try await checkLegacyBatchNotation(folder: folder.appendingPathComponent("legacy-batch"))
-    print("Read and draw: 3/5 fake calls with Vision, 2 without Vision, review PNG, saved reading and route, reopening; no provider calls.")
+    print("Read and draw: 3/5 fake calls including legacy LLM-only rows, review PNG, saved reading and route, reopening; no provider calls.")
 }
 
 /// Reopen a pre-A20 journal with one pending request and a current preference of words.

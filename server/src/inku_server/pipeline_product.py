@@ -555,8 +555,11 @@ class ProductPipelineEffects:
                                           operation="vision", resolved=(provider, model_id), normalized_settings=model_settings) if provider == "chatgpt"
                         else send_target(model, stage="stage1", settings=model_settings, operation="vision_advice",
                                          normalized_settings=model_settings, user_settings=user_models)["offered"])
-            if kind == "image" and not reads_images():
-                raise CandidateHostError("image_model_not_vision")
+            if kind == "image" and not _model_offered_to(
+                actor, model, stage="stage1", purpose="vision", operation="vision",
+                settings=model_settings, resolved=(provider, model_id), normalized_settings=model_settings
+            ):
+                raise CandidateHostError("model_not_offered")
             if kind == "description" and selected.get("route") == "read_and_draw":
                 reads_images_for_config = reads_images()
             # Both stages draw with the one resolved model, and the check is

@@ -68,8 +68,8 @@ class PhoneGuideTest {
         fun pick(vararg models: ChatGptModel) = phonePublishable(state("openai:x", models.toList(),
             purposes = mapOf("vision-only" to listOf("vision"), sol.id to listOf("llm", "vision"))), DrawDefaultPurpose.Describe)?.id
         assertEquals(terra.id, pick(sol, terra))
-        assertEquals(sol.id, pick(vision, sol))
-        assertNull(pick(vision))
+        assertEquals(vision.id, pick(vision, sol))
+        assertEquals(vision.id, pick(vision))
         assertNull(pick())
     }
 
@@ -79,7 +79,7 @@ class PhoneGuideTest {
         val words = phonePublication(before, terra.id, DrawDefaultPurpose.Describe)!!
         assertEquals(setOf(sol.id, terra.id), words.models.toSet())
         assertEquals(listOf("llm", "vision"), words.purposes[terra.id])
-        assertEquals(listOf("vision"), words.purposes[sol.id])
+        assertEquals(listOf("llm", "vision"), words.purposes[sol.id])
         assertEquals(ChatGptSessionRef("p", 1), words.session)
         val onlyWords = before.copy(modelPurposes = mapOf("chatgpt" to mapOf(terra.id to listOf("llm"))))
         assertEquals(listOf("llm", "vision"), phonePublication(onlyWords, terra.id, DrawDefaultPurpose.Image)?.purposes?.get(terra.id))

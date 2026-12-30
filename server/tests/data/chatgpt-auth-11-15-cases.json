@@ -12,5 +12,5 @@
  {"name":"publication valid","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"p","generation":1,"selected":["m"],"model_purposes":{"m":["llm","vision"]}},"expect":{"valid":true}},
  {"name":"publication profile empty","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"","generation":1},"expect":{"error":"chatgpt_session_changed"}},
  {"name":"publication generation zero","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"p","generation":0},"expect":{"error":"chatgpt_session_changed"}},
- {"name":"publication invalid purpose","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"p","generation":1,"model_purposes":{"m":["other"]}},"expect":{"error":"chatgpt_model_not_offered"}}
+ {"name":"publication invalid purpose","request":{"action":"sign_in_auth_publication_input","service":"chatgpt","profile_id":"p","generation":1,"model_purposes":{"m":["other"]}},"expect":{"valid":true}}
 ]

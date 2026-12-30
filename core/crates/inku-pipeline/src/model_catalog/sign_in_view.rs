@@ -4,7 +4,7 @@
 //! wording tables and the windows.
 
 use super::sign_in;
-use super::{ASSESSMENT, array, truthy};
+use super::{ASSESSMENT, array, compatibility_purposes, truthy};
 use serde_json::{Map, Value, json};
 
 fn action(name: &str, enabled: bool) -> Value {
@@ -130,42 +130,27 @@ fn unselectable(row: &Value) -> bool {
     truthy(&row["selection"]["unselectable"])
 }
 
-fn ordered(purposes: &[Value]) -> Vec<Value> {
-    ["llm", "vision"]
-        .iter()
-        .map(|p| json!(p))
-        .filter(|p| purposes.contains(p))
-        .collect()
-}
-
 fn publication_draft(request: &Value) -> Value {
     let publication = &request["publication"];
     let Some(rows) = publication["models"].as_array() else {
         return json!({"outcome":"refused","reason":"invalid_publication"});
     };
     let mut initial_selected = Map::new();
-    let mut initial_purposes = Map::new();
+    let mut purposes = Map::new();
     for row in rows {
         let id = row["id"].as_str().unwrap_or("").to_owned();
         initial_selected.insert(
             id.clone(),
             json!(truthy(&publication["enabled_models"][id.as_str()])),
         );
-        initial_purposes.insert(id, json!(array(row.get("purposes"))));
+        purposes.insert(id, compatibility_purposes());
     }
     let draft = &request["draft"];
     let mut selected = draft["selected"]
         .as_object()
         .cloned()
         .unwrap_or_else(|| initial_selected.clone());
-    let mut purposes = draft["purposes"]
-        .as_object()
-        .cloned()
-        .unwrap_or_else(|| initial_purposes.clone());
     let row_of = |id: &str| rows.iter().find(|row| row["id"] == id);
-    let purposes_of = |purposes: &Map<String, Value>, id: &str| -> Vec<Value> {
-        array(purposes.get(id)).to_vec()
-    };
     let edit = &request["edit"];
     match edit["kind"].as_str().unwrap_or("") {
         "" => {}
@@ -173,30 +158,16 @@ fn publication_draft(request: &Value) -> Value {
             let id = edit["id"].as_str().unwrap_or("");
             if let Some(row) = row_of(id)
                 && !unselectable(row)
-                && !purposes_of(&purposes, id).is_empty()
             {
                 selected.insert(id.into(), json!(truthy(&edit["selected"])));
             }
         }
-        "toggle_purpose" => {
-            let id = edit["id"].as_str().unwrap_or("");
-            let purpose = edit["purpose"].as_str().unwrap_or("");
-            if row_of(id).is_some() && (purpose == "llm" || purpose == "vision") {
-                let mut current = purposes_of(&purposes, id);
-                if current.contains(&json!(purpose)) {
-                    current.retain(|p| p != purpose);
-                } else {
-                    current.push(json!(purpose));
-                }
-                selected.insert(id.into(), json!(!current.is_empty()));
-                purposes.insert(id.into(), json!(current));
-            }
-        }
+        "toggle_purpose" => {}
         "select_all" => {
             let on = truthy(&edit["selected"]);
             for id in array(edit.get("ids")).iter().filter_map(Value::as_str) {
                 if let Some(row) = row_of(id) {
-                    let value = on && !unselectable(row) && !purposes_of(&purposes, id).is_empty();
+                    let value = on && !unselectable(row);
                     selected.insert(id.into(), json!(value));
                 }
             }
@@ -207,27 +178,15 @@ fn publication_draft(request: &Value) -> Value {
         .iter()
         .map(|row| {
             let id = row["id"].as_str().unwrap_or("");
-            let chosen = purposes_of(&purposes, id);
             json!({"id": id, "selected": !unselectable(row) && truthy(&selected[id]),
-                "can_toggle": !unselectable(row) && !chosen.is_empty(), "purposes": chosen})
+                "can_toggle": !unselectable(row), "purposes": compatibility_purposes()})
         })
         .collect();
-    let dirty = selected != initial_selected || purposes != initial_purposes;
+    let dirty = selected != initial_selected;
     let published: Vec<Value> = rows
         .iter()
         .filter(|row| truthy(&selected[row["id"].as_str().unwrap_or("")]))
         .map(|row| row["id"].clone())
-        .collect();
-    let model_purposes: Map<String, Value> = rows
-        .iter()
-        .map(|row| {
-            let id = row["id"].as_str().unwrap_or("");
-            let chosen = purposes
-                .get(id)
-                .map(|v| array(Some(v)).to_vec())
-                .unwrap_or_else(|| vec![json!("llm"), json!("vision")]);
-            (id.to_owned(), json!(ordered(&chosen)))
-        })
         .collect();
     // The assessments an administrator changed (the Web's model settings: a
     // key left out or empty is not sent; null is).
@@ -262,7 +221,7 @@ fn publication_draft(request: &Value) -> Value {
     json!({"draft": {"selected": selected, "purposes": purposes}, "rows": shown,
         "dirty": dirty, "can_refresh": !dirty, "can_save": true,
         "save": {"profile_id": publication["profile_id"], "generation": publication["generation"],
-            "published_models": published, "model_purposes": model_purposes},
+            "published_models": published, "model_purposes": purposes},
         "assessments": changed})
 }
 

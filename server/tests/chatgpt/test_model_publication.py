@@ -110,19 +110,17 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
             asyncio.run(request("owner", profile["id"], 1, "other", action, time.monotonic() + 5, 4096))
         assert len(calls) == 1
         assert client.put("/api/me/chatgpt/models/settings", json={**body, "published_models": ["hidden"]}).status_code == 403
-        invalid = client.put("/api/me/chatgpt/models/settings", json={**body, "model_purposes": {"luna": []}})
-        assert invalid.status_code == 403 and invalid.json()["detail"]["code"] == "chatgpt_model_not_offered"
-        assert client.put("/api/me/chatgpt/models/settings", json={**body, "model_purposes": {"hidden": ["vision"]}}).status_code == 403
-        assert client.put("/api/me/chatgpt/models/settings", json={**body, "model_purposes": {"luna": ["audio"]}}).status_code == 422
+        for legacy in ({"luna": []}, {"hidden": ["vision"]}):
+            assert client.put("/api/me/chatgpt/models/settings", json={**body, "model_purposes": legacy}).status_code == 200
         assert store.profile("owner").get("model_purposes", {}) == {}
         vision_only = {**body, "model_purposes": {"luna": ["vision"], "other": []}}
         published = client.put("/api/me/chatgpt/models/settings", json=vision_only).json()
         assert [(model["id"], model["purposes"], model["enabled"]) for model in published["models"]] == [
-            ("luna", ["vision"], True), ("other", [], False),
+            ("luna", ["llm", "vision"], True), ("other", ["llm", "vision"], False),
         ]
         assert client.get("/api/me/chatgpt/models/settings").json() == published
         drawing = public.api_models(actor)
-        assert drawing.drawing_catalog[0]["models"] == []
+        assert drawing.drawing_catalog == drawing.vision_catalog
         assert [entry["id"] for entry in drawing.vision_catalog[0]["models"]] == ["luna"]
         assert drawing.vision_catalog[0]["id"] == "chatgpt"
         assert drawing.vision_catalog[0]["kind"] == "chatgpt_responses"
@@ -132,7 +130,7 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
             assert (group["labels"], group["abbreviation"]) == (service["labels"], "SIWC")
             assert group["label"] == "Sign in with ChatGPT"
         assert published["service"] == service
-        assert not offered("owner", "luna") and offered("owner", "luna", purpose="vision")
+        assert offered("owner", "luna") and offered("owner", "luna", purpose="vision")
         assert not offered("owner", "other", purpose="vision")
         assert client.put("/api/me/chatgpt/models/settings", json=body).json() == published
         # Assessments are shared model settings (the author, 2026-10-13): administration
@@ -144,7 +142,7 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
         assessed = client.get("/api/me/chatgpt/models/settings").json()
         luna = assessed["models"][0]
         assert (luna["recommendation_vision"], luna["speed_vision_seconds"], luna["comment_ja"]) == (3, 6.5, "共通の評価")
-        assert luna["purposes"] == ["vision"] and assessed["enabled_models"] == published["enabled_models"]
+        assert luna["purposes"] == ["llm", "vision"] and assessed["enabled_models"] == published["enabled_models"]
         assert public.api_models(actor).vision_catalog[0]["models"][0]["comment_en"] == "Shared assessment"
         assert client.post("/api/me/chatgpt/models/refresh").json()["models"][0]["comment_ja"] == "共通の評価"
         assert store.profile("owner")["catalog"]["models"][0] == {"id": "luna", "label": "Luna", "purposes": ["llm", "vision"]}

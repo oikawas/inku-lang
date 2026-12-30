@@ -125,17 +125,6 @@ fn publication_input(r: &Value) -> Value {
     {
         return fail("chatgpt_model_not_offered");
     }
-    if !r["model_purposes"].is_null()
-        && !r["model_purposes"].as_object().is_some_and(|m| {
-            m.iter().all(|(k, v)| {
-                (1..=256).contains(&k.chars().count())
-                    && v.as_array()
-                        .is_some_and(|a| a.iter().all(|p| p == "llm" || p == "vision"))
-            })
-        })
-    {
-        return fail("chatgpt_model_not_offered");
-    }
     json!({"valid":true})
 }
 fn valid_endpoint(url: &str) -> bool {

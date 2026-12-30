@@ -42,10 +42,11 @@ def test_publication_boundaries_and_http(field, length, valid):
     result = sign_in("auth_publication_input", profile_id=body["profile_id"],
                      generation=body["generation"], selected=body["published_models"],
                      model_purposes=body["model_purposes"])
-    assert ("error" not in result) is valid
+    assert ("error" not in result) is (valid or field == "purpose_key")
     if valid:
         PublishedModelsBody.model_validate(body)
     else:
-        assert result["error"] == ("chatgpt_session_changed" if field == "profile_id" else "chatgpt_model_not_offered")
+        if field != "purpose_key":
+            assert result["error"] == ("chatgpt_session_changed" if field == "profile_id" else "chatgpt_model_not_offered")
         with pytest.raises(ValidationError):
             PublishedModelsBody.model_validate(body)

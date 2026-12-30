@@ -156,8 +156,7 @@ fn sign_in_state(
         )["offered"]
             == true
     };
-    let camera_requires_llm = request["host"] == "android" && request["operation"] == "camera";
-    if answer(purpose) && (!camera_requires_llm || answer("llm")) {
+    if answer(purpose) {
         (true, None)
     } else {
         (false, Some("chatgpt_unpublished"))
@@ -324,9 +323,7 @@ fn send_target_with(
             .flat_map(|group| array(group.get("models")))
             .any(|m| m["id"] == model && m["selection"]["unselectable"] != true)
     };
-    let camera_requires_llm = request["host"] == "android" && request["operation"] == "camera";
-    let offered = offered_for_purpose(&groups)
-        && (!camera_requires_llm || offered_for_purpose(&route.groups(provider, "llm")));
+    let offered = offered_for_purpose(&groups);
     let reason = if !row.is_object() || row["active"] == false {
         Some("provider_not_found")
     } else if !offered
@@ -412,7 +409,7 @@ fn model_choices(request: &Value) -> Value {
             } else {
                 target["reason"].clone()
             };
-            models.push(json!({"id":model_id,"label":model_id,"ref":format!("{id}:{model_id}"),"offered":target["offered"],"available":reason.is_null(),"reason":reason,"selection":model["selection"]}));
+            models.push(json!({"purposes":super::compatibility_purposes(),"id":model_id,"label":model_id,"ref":format!("{id}:{model_id}"),"offered":target["offered"],"available":reason.is_null(),"reason":reason,"selection":model["selection"]}));
         }
         groups.insert(
             id.to_owned(),
@@ -427,7 +424,7 @@ fn model_choices(request: &Value) -> Value {
                 continue;
             };
             let target = send_target_with(request, &route, &format!("chatgpt:{id}"), false);
-            models.push(json!({"id":id,"label":id,"ref":format!("chatgpt:{id}"),"offered":target["offered"],"available":target["available"],"reason":target["reason"]}));
+            models.push(json!({"purposes":super::compatibility_purposes(),"id":id,"label":id,"ref":format!("chatgpt:{id}"),"offered":target["offered"],"available":target["available"],"reason":target["reason"]}));
         }
         groups.insert("chatgpt".into(), json!({"id":"chatgpt","label":sign_in::label(sign_in::chatgpt(), language),"models":models}));
         sign_in_first.push("chatgpt");

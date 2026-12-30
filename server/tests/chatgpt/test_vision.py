@@ -96,11 +96,11 @@ def test_pinned_vision_sends_images_without_tools_and_reads_only_completed_text(
 
 
 @pytest.mark.parametrize("changes", [
-    {"published_models": []}, {"model_purposes": {"sight": ["llm"]}},
+    {"published_models": []},
     {"catalog": {"expires_at": time.time() + 300, "models": []}},
 ])
 def test_vision_withdrawal_is_refused_before_responses_post(personal, changes):
-    # Failure: unpublished, unknown, or LLM-only models still reach the personal account.
+    # Failure: unpublished, or unknown models still reach the personal account.
     store, settings = personal
     pinned = prepare_vision_settings({"id": "owner"}, "chatgpt:sight", settings)
     change_profile(store, **changes)

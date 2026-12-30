@@ -85,7 +85,7 @@ func runModelSettingsUIChecks() async throws {
                   ProviderModelSettings(id: "strong", purposes: ["llm", "vision"], recommendationVision: 1,
                                         recommendationStage1: 3, recommendationStage2: 3)]
     guard ProviderModelOrdering.picker(picker, purpose: "llm", chatGPT: false).map(\.id) == ["strong", "weak"],
-          ProviderModelOrdering.picker(picker, purpose: "vision", chatGPT: false).map(\.id) == ["weak", "strong"],
+          ProviderModelOrdering.picker(picker, purpose: "vision", chatGPT: false).map(\.id) == ["strong", "weak"],
           ProviderModelOrdering.picker(picker, purpose: "llm", chatGPT: true).map(\.id) == ["weak", "strong"] else {
         throw CheckFailure.message("Drawing picker order or ChatGPT publication order changed")
     }
@@ -120,8 +120,8 @@ func runModelSettingsUIChecks() async throws {
     expected.providers[serviceA] = firstNormalized
     try await expectSettings("Model save changed unrelated settings")
     try? await app.selectSharedDrawingModel("model-ui-a:ready")
-    guard editor.publishedModels(for: expected.providers[serviceA], purpose: "llm").map(\.id) == ["ready"],
-          !editor.isModelAvailable("model-ui-a:vision:local"), !editor.isModelAvailable("model-ui-a:retired"),
+    guard editor.publishedModels(for: expected.providers[serviceA], purpose: "llm").map(\.id) == ["ready", "vision:local"],
+          editor.isModelAvailable("model-ui-a:vision:local"), !editor.isModelAvailable("model-ui-a:retired"),
           !editor.isModelAvailable("model-ui-a:hidden"),
           app.nextDrawingModelReference == "model-ui-a:ready" else {
         throw CheckFailure.message("Drawing candidates ignored usage, purpose or blocked status")
@@ -134,7 +134,7 @@ func runModelSettingsUIChecks() async throws {
     expected.providers[serviceA] = disabledProvider
     app.inputMode = "description"
     app.descriptionText = "a green square"
-    try? await app.selectSharedDrawingModel("model-ui-a:vision:local")
+    try? await app.selectSharedDrawingModel("model-ui-a:hidden")
     guard app.nextDrawingModelReference == "model-ui-a:ready", !app.hasAvailableNextDrawingModel, !app.canGenerate else {
         throw CheckFailure.message("Disabling a model erased its saved reference or allowed new drawing")
     }
@@ -177,8 +177,8 @@ func runModelSettingsUIChecks() async throws {
     var mirrored = await app.hostSettings()
     let session = ChatGPTPlanSession(profileID: publication.profileID, generation: publication.generation)
     let planFacts = ProviderRoutingFacts(plan: .init(session: session, activeSession: session, publication: publication))
-    // plan-a is published for Vision only, plan-c for both, plan-b not at all.
-    guard !SettingsModel.isBatchModelAvailable("chatgpt:plan-a", settings: mirrored, facts: planFacts),
+    // plan-a and plan-c are published for both, plan-b not at all.
+    guard SettingsModel.isBatchModelAvailable("chatgpt:plan-a", settings: mirrored, facts: planFacts),
           SettingsModel.isBatchModelAvailable("chatgpt:plan-c", settings: mirrored, facts: planFacts),
           !SettingsModel.isBatchModelAvailable("chatgpt:plan-b", settings: mirrored, facts: planFacts),
           SettingsModel.isModelAvailable("chatgpt:plan-c", settings: mirrored, facts: planFacts),

@@ -168,7 +168,8 @@ def image_host(tmp_path, monkeypatch):
         answer = real_target(ref, **kwargs)
         if kwargs.get("operation") == "vision_advice":
             admission.append((answer["provider"], answer["model"], "vision"))
-            answer["offered"] = answer["provider"] == "openai" and answer["model"] == "fixture-vision"
+            if answer["model"] == "fixture-vision":
+                answer["offered"] = answer["provider"] == "openai"
         return answer
     monkeypatch.setattr(model_settings, "send_target", target)
     with engine.begin() as connection:
@@ -230,6 +231,34 @@ def _wait(service, execution_id):
             return run, view
         time.sleep(0.01)
     pytest.fail("image run did not finish")
+
+
+@pytest.mark.parametrize("flags", [["llm"], ["vision"], [], ["unknown"], None])
+def test_image_admission_uses_publication_and_admin_rights(image_host, monkeypatch, flags):
+    from inku_server.model_settings import normalize_model_settings
+    client, _, effects, _, _ = image_host
+    model = {"id": "old-model"}
+    if flags is not None:
+        model["purposes"] = flags
+    settings = normalize_model_settings({"providers": {"openai": {
+        "models": [model], "enabled_models": {"old-model": False},
+    }}})
+    monkeypatch.setattr(db, "get_model_settings", lambda: settings)
+    headers = {"x-owner": "owner", "content-type": "application/octet-stream"}
+    uploaded = client.post("/api/pipeline/images", content=_file(), headers=headers)
+    options = {"stage1_model": "openai:old-model"}
+    refused = client.post("/api/pipeline/variations", headers={"x-owner": "owner"}, json={
+        "kind": "image", "text": "", "image_id": uploaded.json()["image_id"], "options": options,
+    })
+    assert refused.status_code == 403 and refused.json()["detail"]["code"] == "model_not_offered", refused.text
+    with monkeypatch.context() as admin:
+        admin.setattr(db, "has_permission_group", lambda actor, name: name == "admins")
+        effects.prepare("owner", "image", "", options, None)
+    settings["providers"]["openai"]["enabled_models"]["old-model"] = True
+    effects.prepare("owner", "image", "", options, None)
+    monkeypatch.setattr(db, "get_user", lambda *args, **kwargs: {"model_settings": {}})
+    with pytest.raises(CandidateHostError, match="image_model_not_vision"):
+        effects.prepare("owner", "image", "", {}, None)
 
 
 def test_image_uses_english_ui_not_japanese_provenance(image_host):
@@ -348,9 +377,9 @@ def test_review_render_failure_commits_written_ddl_without_logging_pixels(image_
     assert "private-bytes" not in caplog.text and "<svg>" not in caplog.text
 
 
-def test_image_requires_vision_and_16384_tokens_for_write_review(image_host, monkeypatch):
+def test_image_requires_publication_and_16384_tokens_for_write_review(image_host, monkeypatch):
     _, _, effects, _, _ = image_host
-    with pytest.raises(CandidateHostError, match="image_model_not_vision"):
+    with pytest.raises(CandidateHostError, match="model_not_offered"):
         effects.prepare("owner", "image", "", {"stage1_model": "openai:text-only"}, None)
     from inku_server import pipeline_product
     limits = []

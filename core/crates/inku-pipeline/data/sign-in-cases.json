@@ -101,34 +101,42 @@
     "language": "ja"
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
     "groups": [
      {
       "id": "ollama",
-      "label": "Ollama",
       "kind": "openai_compatible",
-      "requires_api_key": false,
+      "label": "Ollama",
       "models": [
        {
         "id": "gemma4",
-        "label": "gemma4"
+        "label": "gemma4",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false
      },
      {
       "id": "anthropic",
-      "label": "Anthropic",
       "kind": "anthropic",
-      "requires_api_key": true,
+      "label": "Anthropic",
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5"
+        "label": "claude-opus-5-5",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": true
      }
-    ]
+    ],
+    "outcome": "ok",
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -164,34 +172,42 @@
     ]
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
     "groups": [
      {
       "id": "anthropic",
-      "label": "Anthropic",
       "kind": "anthropic",
-      "requires_api_key": true,
+      "label": "Anthropic",
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5"
+        "label": "claude-opus-5-5",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": true
      },
      {
       "id": "ollama",
-      "label": "Ollama",
       "kind": "openai_compatible",
-      "requires_api_key": false,
+      "label": "Ollama",
       "models": [
        {
         "id": "gemma4",
-        "label": "gemma4"
+        "label": "gemma4",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false
      }
-    ]
+    ],
+    "outcome": "ok",
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -252,65 +268,74 @@
     "language": "ja"
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
     "groups": [
      {
+      "abbreviation": "SIWC",
       "id": "chatgpt",
+      "kind": "chatgpt_responses",
       "label": "ChatGPT でサインイン",
       "labels": {
-       "ja": "ChatGPT でサインイン",
-       "en": "Sign in with ChatGPT"
+       "en": "Sign in with ChatGPT",
+       "ja": "ChatGPT でサインイン"
       },
-      "abbreviation": "SIWC",
-      "usage_url": "https://chatgpt.com/settings/usage",
-      "kind": "chatgpt_responses",
-      "requires_api_key": false,
       "models": [
        {
+        "enabled": true,
         "id": "gpt-6.1-sol",
         "label": "gpt-6.1-sol",
         "purposes": [
          "llm",
          "vision"
-        ],
-        "enabled": true
+        ]
        },
        {
+        "enabled": true,
         "id": "gpt-6-luna",
         "label": "gpt-6-luna",
         "purposes": [
-         "llm"
-        ],
-        "enabled": true
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false,
+      "usage_url": "https://chatgpt.com/settings/usage"
      },
      {
       "id": "ollama",
-      "label": "Ollama",
       "kind": "openai_compatible",
-      "requires_api_key": false,
+      "label": "Ollama",
       "models": [
        {
         "id": "gemma4",
-        "label": "gemma4"
+        "label": "gemma4",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false
      },
      {
       "id": "anthropic",
-      "label": "Anthropic",
       "kind": "anthropic",
-      "requires_api_key": true,
+      "label": "Anthropic",
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5"
+        "label": "claude-opus-5-5",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": true
      }
-    ]
+    ],
+    "outcome": "ok",
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -351,45 +376,49 @@
     "language": "en"
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
     "groups": [
      {
+      "abbreviation": "SIWC",
       "id": "chatgpt",
+      "kind": "chatgpt_responses",
       "label": "Sign in with ChatGPT",
       "labels": {
-       "ja": "ChatGPT でサインイン",
-       "en": "Sign in with ChatGPT"
+       "en": "Sign in with ChatGPT",
+       "ja": "ChatGPT でサインイン"
       },
-      "abbreviation": "SIWC",
-      "usage_url": "https://chatgpt.com/settings/usage",
-      "kind": "chatgpt_responses",
-      "requires_api_key": false,
       "models": [
        {
+        "enabled": true,
         "id": "gpt-6.1-sol",
         "label": "gpt-6.1-sol",
         "purposes": [
          "llm",
          "vision"
-        ],
-        "enabled": true
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false,
+      "usage_url": "https://chatgpt.com/settings/usage"
      },
      {
       "id": "anthropic",
-      "label": "Anthropic",
       "kind": "anthropic",
-      "requires_api_key": true,
+      "label": "Anthropic",
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5"
+        "label": "claude-opus-5-5",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": true
      }
-    ]
+    ],
+    "outcome": "ok",
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -420,35 +449,39 @@
     "language": "en"
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
     "groups": [
      {
+      "abbreviation": "SIWC",
       "id": "chatgpt",
+      "kind": "chatgpt_responses",
       "label": "Sign in with ChatGPT",
       "labels": {
-       "ja": "ChatGPT でサインイン",
-       "en": "Sign in with ChatGPT"
+       "en": "Sign in with ChatGPT",
+       "ja": "ChatGPT でサインイン"
       },
-      "abbreviation": "SIWC",
-      "usage_url": "https://chatgpt.com/settings/usage",
-      "kind": "chatgpt_responses",
+      "models": [],
       "requires_api_key": false,
-      "models": []
+      "usage_url": "https://chatgpt.com/settings/usage"
      },
      {
       "id": "anthropic",
-      "label": "Anthropic",
       "kind": "anthropic",
-      "requires_api_key": true,
+      "label": "Anthropic",
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5"
+        "label": "claude-opus-5-5",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": true
      }
-    ]
+    ],
+    "outcome": "ok",
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -517,57 +550,65 @@
     "language": "ja"
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
     "groups": [
      {
+      "abbreviation": "SIWC",
       "id": "chatgpt",
+      "kind": "chatgpt_responses",
       "label": "ChatGPT でサインイン",
       "labels": {
-       "ja": "ChatGPT でサインイン",
-       "en": "Sign in with ChatGPT"
+       "en": "Sign in with ChatGPT",
+       "ja": "ChatGPT でサインイン"
       },
-      "abbreviation": "SIWC",
-      "usage_url": "https://chatgpt.com/settings/usage",
-      "kind": "chatgpt_responses",
-      "requires_api_key": false,
       "models": [
        {
+        "enabled": true,
         "id": "gpt-6.1-sol",
         "label": "gpt-6.1-sol",
         "purposes": [
          "llm",
          "vision"
-        ],
-        "enabled": true
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false,
+      "usage_url": "https://chatgpt.com/settings/usage"
      },
      {
       "id": "anthropic",
-      "label": "Anthropic",
       "kind": "anthropic",
-      "requires_api_key": true,
+      "label": "Anthropic",
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5"
+        "label": "claude-opus-5-5",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": true
      },
      {
       "id": "ollama",
-      "label": "Ollama",
       "kind": "openai_compatible",
-      "requires_api_key": false,
+      "label": "Ollama",
       "models": [
        {
         "id": "gemma4",
-        "label": "gemma4"
+        "label": "gemma4",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false
      }
-    ]
+    ],
+    "outcome": "ok",
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -609,38 +650,43 @@
     "language": "ja"
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
     "groups": [
      {
       "id": "anthropic",
-      "label": "Anthropic",
       "kind": "anthropic",
-      "requires_api_key": true,
+      "label": "Anthropic",
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5"
+        "label": "claude-opus-5-5",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": true
      },
      {
       "id": "chatgpt",
-      "label": "ChatGPT plan",
       "kind": "chatgpt_responses",
-      "requires_api_key": false,
+      "label": "ChatGPT plan",
       "models": [
        {
+        "enabled": true,
         "id": "gpt-6-luna",
         "label": "gpt-6-luna",
         "purposes": [
-         "llm"
-        ],
-        "enabled": true
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false
      }
-    ]
+    ],
+    "outcome": "ok",
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -692,56 +738,65 @@
     "language": "ja"
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
     "groups": [
      {
+      "abbreviation": "SIWC",
       "id": "chatgpt",
+      "kind": "chatgpt_responses",
       "label": "ChatGPT でサインイン",
       "labels": {
-       "ja": "ChatGPT でサインイン",
-       "en": "Sign in with ChatGPT"
+       "en": "Sign in with ChatGPT",
+       "ja": "ChatGPT でサインイン"
       },
-      "abbreviation": "SIWC",
-      "usage_url": "https://chatgpt.com/settings/usage",
-      "kind": "chatgpt_responses",
-      "requires_api_key": false,
       "models": [
        {
+        "enabled": true,
         "id": "gpt-6-luna",
         "label": "gpt-6-luna",
         "purposes": [
-         "llm"
-        ],
-        "enabled": true
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false,
+      "usage_url": "https://chatgpt.com/settings/usage"
      },
      {
       "id": "on_device",
-      "label": "On device",
       "kind": "on_device",
-      "requires_api_key": false,
+      "label": "On device",
       "models": [
        {
         "id": "gemma-4-e2b",
-        "label": "gemma-4-e2b"
+        "label": "gemma-4-e2b",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": false
      },
      {
       "id": "anthropic",
-      "label": "Anthropic",
       "kind": "anthropic",
-      "requires_api_key": true,
+      "label": "Anthropic",
       "models": [
        {
         "id": "claude-opus-5-5",
-        "label": "claude-opus-5-5"
+        "label": "claude-opus-5-5",
+        "purposes": [
+         "llm",
+         "vision"
+        ]
        }
-      ]
+      ],
+      "requires_api_key": true
      }
-    ]
+    ],
+    "outcome": "ok",
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -1822,24 +1877,21 @@
     }
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
+    "assessments": [],
+    "can_refresh": true,
+    "can_save": true,
+    "dirty": false,
     "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     },
      "purposes": {
-      "gpt-6.1-sol": [
+      "gpt-5-old": [
        "llm",
        "vision"
       ],
       "gpt-6-luna": [
-       "llm"
+       "llm",
+       "vision"
       ],
-      "gpt-5-old": [
+      "gpt-6.1-sol": [
        "llm",
        "vision"
       ],
@@ -1847,74 +1899,80 @@
        "llm",
        "vision"
       ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": true,
+      "gpt-6.1-sol": true,
+      "gpt-6.1-terra": false
      }
     },
+    "outcome": "ok",
     "rows": [
      {
+      "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "selected": true,
-      "can_toggle": true,
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": true
      },
      {
+      "can_toggle": true,
       "id": "gpt-6-luna",
-      "selected": true,
-      "can_toggle": true,
       "purposes": [
-       "llm"
-      ]
+       "llm",
+       "vision"
+      ],
+      "selected": true
      },
      {
-      "id": "gpt-5-old",
-      "selected": false,
       "can_toggle": false,
+      "id": "gpt-5-old",
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": false
      },
      {
-      "id": "gpt-6.1-terra",
-      "selected": false,
       "can_toggle": true,
+      "id": "gpt-6.1-terra",
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": false
      }
     ],
-    "dirty": false,
-    "can_refresh": true,
-    "can_save": true,
     "save": {
-     "profile_id": "profile-aaaa1111",
      "generation": 3,
+     "model_purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
       "gpt-6-luna"
-     ],
-     "model_purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
+     ]
     },
-    "assessments": []
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -1985,24 +2043,21 @@
     }
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
+    "assessments": [],
+    "can_refresh": false,
+    "can_save": true,
+    "dirty": true,
     "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": true
-     },
      "purposes": {
-      "gpt-6.1-sol": [
+      "gpt-5-old": [
        "llm",
        "vision"
       ],
       "gpt-6-luna": [
-       "llm"
+       "llm",
+       "vision"
       ],
-      "gpt-5-old": [
+      "gpt-6.1-sol": [
        "llm",
        "vision"
       ],
@@ -2010,75 +2065,81 @@
        "llm",
        "vision"
       ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": true,
+      "gpt-6.1-sol": true,
+      "gpt-6.1-terra": true
      }
     },
+    "outcome": "ok",
     "rows": [
      {
+      "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "selected": true,
-      "can_toggle": true,
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": true
      },
      {
+      "can_toggle": true,
       "id": "gpt-6-luna",
-      "selected": true,
-      "can_toggle": true,
       "purposes": [
-       "llm"
-      ]
+       "llm",
+       "vision"
+      ],
+      "selected": true
      },
      {
-      "id": "gpt-5-old",
-      "selected": false,
       "can_toggle": false,
+      "id": "gpt-5-old",
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": false
      },
      {
-      "id": "gpt-6.1-terra",
-      "selected": true,
       "can_toggle": true,
+      "id": "gpt-6.1-terra",
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": true
      }
     ],
-    "dirty": true,
-    "can_refresh": false,
-    "can_save": true,
     "save": {
-     "profile_id": "profile-aaaa1111",
      "generation": 3,
+     "model_purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
       "gpt-6-luna",
       "gpt-6.1-terra"
-     ],
-     "model_purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
+     ]
     },
-    "assessments": []
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -2149,24 +2210,21 @@
     }
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
+    "assessments": [],
+    "can_refresh": true,
+    "can_save": true,
+    "dirty": false,
     "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     },
      "purposes": {
-      "gpt-6.1-sol": [
+      "gpt-5-old": [
        "llm",
        "vision"
       ],
       "gpt-6-luna": [
-       "llm"
+       "llm",
+       "vision"
       ],
-      "gpt-5-old": [
+      "gpt-6.1-sol": [
        "llm",
        "vision"
       ],
@@ -2174,78 +2232,84 @@
        "llm",
        "vision"
       ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": true,
+      "gpt-6.1-sol": true,
+      "gpt-6.1-terra": false
      }
     },
+    "outcome": "ok",
     "rows": [
      {
+      "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "selected": true,
-      "can_toggle": true,
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": true
      },
      {
+      "can_toggle": true,
       "id": "gpt-6-luna",
-      "selected": true,
-      "can_toggle": true,
       "purposes": [
-       "llm"
-      ]
+       "llm",
+       "vision"
+      ],
+      "selected": true
      },
      {
-      "id": "gpt-5-old",
-      "selected": false,
       "can_toggle": false,
+      "id": "gpt-5-old",
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": false
      },
      {
-      "id": "gpt-6.1-terra",
-      "selected": false,
       "can_toggle": true,
+      "id": "gpt-6.1-terra",
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": false
      }
     ],
-    "dirty": false,
-    "can_refresh": true,
-    "can_save": true,
     "save": {
-     "profile_id": "profile-aaaa1111",
      "generation": 3,
+     "model_purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
       "gpt-6-luna"
-     ],
-     "model_purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
+     ]
     },
-    "assessments": []
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
-   "name": "draft: removing the last purpose unpublishes",
+   "name": "draft: legacy toggle leaves publication unchanged",
    "request": {
     "schema": "inku.model-catalog-request.v1",
     "action": "sign_in_publication_draft",
@@ -2312,22 +2376,21 @@
     }
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
+    "assessments": [],
+    "can_refresh": true,
+    "can_save": true,
+    "dirty": false,
     "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": false,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     },
      "purposes": {
-      "gpt-6.1-sol": [
+      "gpt-5-old": [
        "llm",
        "vision"
       ],
-      "gpt-6-luna": [],
-      "gpt-5-old": [
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
        "llm",
        "vision"
       ],
@@ -2335,59 +2398,65 @@
        "llm",
        "vision"
       ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": true,
+      "gpt-6.1-sol": true,
+      "gpt-6.1-terra": false
      }
     },
+    "outcome": "ok",
     "rows": [
      {
+      "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "selected": true,
-      "can_toggle": true,
       "purposes": [
-       "llm",
-       "vision"
-      ]
-     },
-     {
-      "id": "gpt-6-luna",
-      "selected": false,
-      "can_toggle": false,
-      "purposes": []
-     },
-     {
-      "id": "gpt-5-old",
-      "selected": false,
-      "can_toggle": false,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     },
-     {
-      "id": "gpt-6.1-terra",
-      "selected": false,
-      "can_toggle": true,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     }
-    ],
-    "dirty": true,
-    "can_refresh": false,
-    "can_save": true,
-    "save": {
-     "profile_id": "profile-aaaa1111",
-     "generation": 3,
-     "published_models": [
-      "gpt-6.1-sol"
-     ],
-     "model_purposes": {
-      "gpt-6.1-sol": [
        "llm",
        "vision"
       ],
-      "gpt-6-luna": [],
+      "selected": true
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6-luna",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": true
+     },
+     {
+      "can_toggle": false,
+      "id": "gpt-5-old",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-terra",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     }
+    ],
+    "save": {
+     "generation": 3,
+     "model_purposes": {
       "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
        "llm",
        "vision"
       ],
@@ -2395,13 +2464,18 @@
        "llm",
        "vision"
       ]
-     }
+     },
+     "profile_id": "profile-aaaa1111",
+     "published_models": [
+      "gpt-6.1-sol",
+      "gpt-6-luna"
+     ]
     },
-    "assessments": []
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
-   "name": "draft: any purpose of a model can be pressed",
+   "name": "draft: legacy purpose edits are ignored",
    "request": {
     "schema": "inku.model-catalog-request.v1",
     "action": "sign_in_publication_draft",
@@ -2469,6 +2543,714 @@
    },
    "answer": {
     "assessments": [],
+    "can_refresh": true,
+    "can_save": true,
+    "dirty": false,
+    "draft": {
+     "purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": true,
+      "gpt-6.1-sol": true,
+      "gpt-6.1-terra": false
+     }
+    },
+    "outcome": "ok",
+    "rows": [
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-sol",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": true
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6-luna",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": true
+     },
+     {
+      "can_toggle": false,
+      "id": "gpt-5-old",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-terra",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     }
+    ],
+    "save": {
+     "generation": 3,
+     "model_purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "profile_id": "profile-aaaa1111",
+     "published_models": [
+      "gpt-6.1-sol",
+      "gpt-6-luna"
+     ]
+    },
+    "schema": "inku.model-catalog.v1"
+   }
+  },
+  {
+   "name": "draft: legacy draft order is ignored",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_publication_draft",
+    "service": "chatgpt",
+    "publication": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3,
+     "models": [
+      {
+       "id": "gpt-6.1-sol",
+       "label": "GPT-6.1-SOL",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      },
+      {
+       "id": "gpt-6-luna",
+       "label": "GPT-6-LUNA",
+       "purposes": [
+        "llm"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      },
+      {
+       "id": "gpt-5-old",
+       "label": "GPT-5-OLD",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": true
+       }
+      },
+      {
+       "id": "gpt-6.1-terra",
+       "label": "GPT-6.1-TERRA",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      }
+     ],
+     "enabled_models": {
+      "gpt-6.1-sol": true,
+      "gpt-6-luna": true,
+      "gpt-5-old": false,
+      "gpt-6.1-terra": false
+     }
+    },
+    "draft": {
+     "selected": {
+      "gpt-6.1-sol": true,
+      "gpt-6-luna": true,
+      "gpt-5-old": false,
+      "gpt-6.1-terra": false
+     },
+     "purposes": {
+      "gpt-6.1-sol": [
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm"
+      ],
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     }
+    },
+    "edit": {
+     "kind": "toggle_purpose",
+     "id": "gpt-6.1-sol",
+     "purpose": "llm"
+    }
+   },
+   "answer": {
+    "assessments": [],
+    "can_refresh": true,
+    "can_save": true,
+    "dirty": false,
+    "draft": {
+     "purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": true,
+      "gpt-6.1-sol": true,
+      "gpt-6.1-terra": false
+     }
+    },
+    "outcome": "ok",
+    "rows": [
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-sol",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": true
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6-luna",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": true
+     },
+     {
+      "can_toggle": false,
+      "id": "gpt-5-old",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-terra",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     }
+    ],
+    "save": {
+     "generation": 3,
+     "model_purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "profile_id": "profile-aaaa1111",
+     "published_models": [
+      "gpt-6.1-sol",
+      "gpt-6-luna"
+     ]
+    },
+    "schema": "inku.model-catalog.v1"
+   }
+  },
+  {
+   "name": "draft: select all skips the unselectable",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_publication_draft",
+    "service": "chatgpt",
+    "publication": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3,
+     "models": [
+      {
+       "id": "gpt-6.1-sol",
+       "label": "GPT-6.1-SOL",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      },
+      {
+       "id": "gpt-6-luna",
+       "label": "GPT-6-LUNA",
+       "purposes": [
+        "llm"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      },
+      {
+       "id": "gpt-5-old",
+       "label": "GPT-5-OLD",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": true
+       }
+      },
+      {
+       "id": "gpt-6.1-terra",
+       "label": "GPT-6.1-TERRA",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      }
+     ],
+     "enabled_models": {
+      "gpt-6.1-sol": true,
+      "gpt-6-luna": true,
+      "gpt-5-old": false,
+      "gpt-6.1-terra": false
+     }
+    },
+    "edit": {
+     "kind": "select_all",
+     "ids": [
+      "gpt-6.1-sol",
+      "gpt-6-luna",
+      "gpt-5-old",
+      "gpt-6.1-terra"
+     ],
+     "selected": true
+    }
+   },
+   "answer": {
+    "assessments": [],
+    "can_refresh": false,
+    "can_save": true,
+    "dirty": true,
+    "draft": {
+     "purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": true,
+      "gpt-6.1-sol": true,
+      "gpt-6.1-terra": true
+     }
+    },
+    "outcome": "ok",
+    "rows": [
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-sol",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": true
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6-luna",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": true
+     },
+     {
+      "can_toggle": false,
+      "id": "gpt-5-old",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-terra",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": true
+     }
+    ],
+    "save": {
+     "generation": 3,
+     "model_purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "profile_id": "profile-aaaa1111",
+     "published_models": [
+      "gpt-6.1-sol",
+      "gpt-6-luna",
+      "gpt-6.1-terra"
+     ]
+    },
+    "schema": "inku.model-catalog.v1"
+   }
+  },
+  {
+   "name": "draft: clear all",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_publication_draft",
+    "service": "chatgpt",
+    "publication": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3,
+     "models": [
+      {
+       "id": "gpt-6.1-sol",
+       "label": "GPT-6.1-SOL",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      },
+      {
+       "id": "gpt-6-luna",
+       "label": "GPT-6-LUNA",
+       "purposes": [
+        "llm"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      },
+      {
+       "id": "gpt-5-old",
+       "label": "GPT-5-OLD",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": true
+       }
+      },
+      {
+       "id": "gpt-6.1-terra",
+       "label": "GPT-6.1-TERRA",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      }
+     ],
+     "enabled_models": {
+      "gpt-6.1-sol": true,
+      "gpt-6-luna": true,
+      "gpt-5-old": false,
+      "gpt-6.1-terra": false
+     }
+    },
+    "edit": {
+     "kind": "select_all",
+     "ids": [
+      "gpt-6.1-sol",
+      "gpt-6-luna",
+      "gpt-5-old",
+      "gpt-6.1-terra"
+     ],
+     "selected": false
+    }
+   },
+   "answer": {
+    "assessments": [],
+    "can_refresh": false,
+    "can_save": true,
+    "dirty": true,
+    "draft": {
+     "purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": false,
+      "gpt-6.1-sol": false,
+      "gpt-6.1-terra": false
+     }
+    },
+    "outcome": "ok",
+    "rows": [
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-sol",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6-luna",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     },
+     {
+      "can_toggle": false,
+      "id": "gpt-5-old",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-terra",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     }
+    ],
+    "save": {
+     "generation": 3,
+     "model_purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "profile_id": "profile-aaaa1111",
+     "published_models": []
+    },
+    "schema": "inku.model-catalog.v1"
+   }
+  },
+  {
+   "name": "draft: an administrator's changed assessment is unsaved and keeps null",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_publication_draft",
+    "service": "chatgpt",
+    "publication": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3,
+     "models": [
+      {
+       "id": "gpt-6.1-sol",
+       "label": "GPT-6.1-SOL",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      },
+      {
+       "id": "gpt-6-luna",
+       "label": "GPT-6-LUNA",
+       "purposes": [
+        "llm"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      },
+      {
+       "id": "gpt-5-old",
+       "label": "GPT-5-OLD",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": true
+       }
+      },
+      {
+       "id": "gpt-6.1-terra",
+       "label": "GPT-6.1-TERRA",
+       "purposes": [
+        "llm",
+        "vision"
+       ],
+       "selection": {
+        "unselectable": false
+       }
+      }
+     ],
+     "enabled_models": {
+      "gpt-6.1-sol": true,
+      "gpt-6-luna": true,
+      "gpt-5-old": false,
+      "gpt-6.1-terra": false
+     }
+    },
+    "administrator": true,
+    "assessment_drafts": {
+     "gpt-6.1-sol": {
+      "recommendation_llm": 4,
+      "comment_ja": "速い",
+      "comment_en": "",
+      "speed_label": null
+     }
+    }
+   },
+   "answer": {
+    "assessments": [
+     {
+      "comment_ja": "速い",
+      "id": "gpt-6.1-sol",
+      "label": "GPT-6.1-SOL",
+      "recommendation_llm": 4,
+      "speed_label": null
+     }
+    ],
     "can_refresh": false,
     "can_save": true,
     "dirty": true,
@@ -2567,702 +3349,6 @@
    }
   },
   {
-   "name": "draft: adding a purpose back keeps the order it was pressed in the draft",
-   "request": {
-    "schema": "inku.model-catalog-request.v1",
-    "action": "sign_in_publication_draft",
-    "service": "chatgpt",
-    "publication": {
-     "profile_id": "profile-aaaa1111",
-     "generation": 3,
-     "models": [
-      {
-       "id": "gpt-6.1-sol",
-       "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      },
-      {
-       "id": "gpt-6-luna",
-       "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      },
-      {
-       "id": "gpt-5-old",
-       "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": true
-       }
-      },
-      {
-       "id": "gpt-6.1-terra",
-       "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      }
-     ],
-     "enabled_models": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     }
-    },
-    "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     },
-     "purposes": {
-      "gpt-6.1-sol": [
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
-    },
-    "edit": {
-     "kind": "toggle_purpose",
-     "id": "gpt-6.1-sol",
-     "purpose": "llm"
-    }
-   },
-   "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
-    "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     },
-     "purposes": {
-      "gpt-6.1-sol": [
-       "vision",
-       "llm"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
-    },
-    "rows": [
-     {
-      "id": "gpt-6.1-sol",
-      "selected": true,
-      "can_toggle": true,
-      "purposes": [
-       "vision",
-       "llm"
-      ]
-     },
-     {
-      "id": "gpt-6-luna",
-      "selected": true,
-      "can_toggle": true,
-      "purposes": [
-       "llm"
-      ]
-     },
-     {
-      "id": "gpt-5-old",
-      "selected": false,
-      "can_toggle": false,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     },
-     {
-      "id": "gpt-6.1-terra",
-      "selected": false,
-      "can_toggle": true,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     }
-    ],
-    "dirty": true,
-    "can_refresh": false,
-    "can_save": true,
-    "save": {
-     "profile_id": "profile-aaaa1111",
-     "generation": 3,
-     "published_models": [
-      "gpt-6.1-sol",
-      "gpt-6-luna"
-     ],
-     "model_purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
-    },
-    "assessments": []
-   }
-  },
-  {
-   "name": "draft: select all skips the unselectable",
-   "request": {
-    "schema": "inku.model-catalog-request.v1",
-    "action": "sign_in_publication_draft",
-    "service": "chatgpt",
-    "publication": {
-     "profile_id": "profile-aaaa1111",
-     "generation": 3,
-     "models": [
-      {
-       "id": "gpt-6.1-sol",
-       "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      },
-      {
-       "id": "gpt-6-luna",
-       "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      },
-      {
-       "id": "gpt-5-old",
-       "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": true
-       }
-      },
-      {
-       "id": "gpt-6.1-terra",
-       "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      }
-     ],
-     "enabled_models": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     }
-    },
-    "edit": {
-     "kind": "select_all",
-     "ids": [
-      "gpt-6.1-sol",
-      "gpt-6-luna",
-      "gpt-5-old",
-      "gpt-6.1-terra"
-     ],
-     "selected": true
-    }
-   },
-   "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
-    "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": true
-     },
-     "purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
-    },
-    "rows": [
-     {
-      "id": "gpt-6.1-sol",
-      "selected": true,
-      "can_toggle": true,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     },
-     {
-      "id": "gpt-6-luna",
-      "selected": true,
-      "can_toggle": true,
-      "purposes": [
-       "llm"
-      ]
-     },
-     {
-      "id": "gpt-5-old",
-      "selected": false,
-      "can_toggle": false,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     },
-     {
-      "id": "gpt-6.1-terra",
-      "selected": true,
-      "can_toggle": true,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     }
-    ],
-    "dirty": true,
-    "can_refresh": false,
-    "can_save": true,
-    "save": {
-     "profile_id": "profile-aaaa1111",
-     "generation": 3,
-     "published_models": [
-      "gpt-6.1-sol",
-      "gpt-6-luna",
-      "gpt-6.1-terra"
-     ],
-     "model_purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
-    },
-    "assessments": []
-   }
-  },
-  {
-   "name": "draft: clear all",
-   "request": {
-    "schema": "inku.model-catalog-request.v1",
-    "action": "sign_in_publication_draft",
-    "service": "chatgpt",
-    "publication": {
-     "profile_id": "profile-aaaa1111",
-     "generation": 3,
-     "models": [
-      {
-       "id": "gpt-6.1-sol",
-       "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      },
-      {
-       "id": "gpt-6-luna",
-       "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      },
-      {
-       "id": "gpt-5-old",
-       "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": true
-       }
-      },
-      {
-       "id": "gpt-6.1-terra",
-       "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      }
-     ],
-     "enabled_models": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     }
-    },
-    "edit": {
-     "kind": "select_all",
-     "ids": [
-      "gpt-6.1-sol",
-      "gpt-6-luna",
-      "gpt-5-old",
-      "gpt-6.1-terra"
-     ],
-     "selected": false
-    }
-   },
-   "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
-    "draft": {
-     "selected": {
-      "gpt-6.1-sol": false,
-      "gpt-6-luna": false,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     },
-     "purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
-    },
-    "rows": [
-     {
-      "id": "gpt-6.1-sol",
-      "selected": false,
-      "can_toggle": true,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     },
-     {
-      "id": "gpt-6-luna",
-      "selected": false,
-      "can_toggle": true,
-      "purposes": [
-       "llm"
-      ]
-     },
-     {
-      "id": "gpt-5-old",
-      "selected": false,
-      "can_toggle": false,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     },
-     {
-      "id": "gpt-6.1-terra",
-      "selected": false,
-      "can_toggle": true,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     }
-    ],
-    "dirty": true,
-    "can_refresh": false,
-    "can_save": true,
-    "save": {
-     "profile_id": "profile-aaaa1111",
-     "generation": 3,
-     "published_models": [],
-     "model_purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
-    },
-    "assessments": []
-   }
-  },
-  {
-   "name": "draft: an administrator's changed assessment is unsaved and keeps null",
-   "request": {
-    "schema": "inku.model-catalog-request.v1",
-    "action": "sign_in_publication_draft",
-    "service": "chatgpt",
-    "publication": {
-     "profile_id": "profile-aaaa1111",
-     "generation": 3,
-     "models": [
-      {
-       "id": "gpt-6.1-sol",
-       "label": "GPT-6.1-SOL",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      },
-      {
-       "id": "gpt-6-luna",
-       "label": "GPT-6-LUNA",
-       "purposes": [
-        "llm"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      },
-      {
-       "id": "gpt-5-old",
-       "label": "GPT-5-OLD",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": true
-       }
-      },
-      {
-       "id": "gpt-6.1-terra",
-       "label": "GPT-6.1-TERRA",
-       "purposes": [
-        "llm",
-        "vision"
-       ],
-       "selection": {
-        "unselectable": false
-       }
-      }
-     ],
-     "enabled_models": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     }
-    },
-    "administrator": true,
-    "assessment_drafts": {
-     "gpt-6.1-sol": {
-      "recommendation_llm": 4,
-      "comment_ja": "速い",
-      "comment_en": "",
-      "speed_label": null
-     }
-    }
-   },
-   "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
-    "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     },
-     "purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
-    },
-    "rows": [
-     {
-      "id": "gpt-6.1-sol",
-      "selected": true,
-      "can_toggle": true,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     },
-     {
-      "id": "gpt-6-luna",
-      "selected": true,
-      "can_toggle": true,
-      "purposes": [
-       "llm"
-      ]
-     },
-     {
-      "id": "gpt-5-old",
-      "selected": false,
-      "can_toggle": false,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     },
-     {
-      "id": "gpt-6.1-terra",
-      "selected": false,
-      "can_toggle": true,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
-     }
-    ],
-    "dirty": true,
-    "can_refresh": false,
-    "can_save": true,
-    "save": {
-     "profile_id": "profile-aaaa1111",
-     "generation": 3,
-     "published_models": [
-      "gpt-6.1-sol",
-      "gpt-6-luna"
-     ],
-     "model_purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
-    },
-    "assessments": [
-     {
-      "id": "gpt-6.1-sol",
-      "label": "GPT-6.1-SOL",
-      "recommendation_llm": 4,
-      "comment_ja": "速い",
-      "speed_label": null
-     }
-    ]
-   }
-  },
-  {
    "name": "draft: not an administrator: no assessment",
    "request": {
     "schema": "inku.model-catalog-request.v1",
@@ -3331,24 +3417,21 @@
     }
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
+    "assessments": [],
+    "can_refresh": true,
+    "can_save": true,
+    "dirty": false,
     "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     },
      "purposes": {
-      "gpt-6.1-sol": [
+      "gpt-5-old": [
        "llm",
        "vision"
       ],
       "gpt-6-luna": [
-       "llm"
+       "llm",
+       "vision"
       ],
-      "gpt-5-old": [
+      "gpt-6.1-sol": [
        "llm",
        "vision"
       ],
@@ -3356,74 +3439,80 @@
        "llm",
        "vision"
       ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": true,
+      "gpt-6.1-sol": true,
+      "gpt-6.1-terra": false
      }
     },
+    "outcome": "ok",
     "rows": [
      {
+      "can_toggle": true,
       "id": "gpt-6.1-sol",
-      "selected": true,
-      "can_toggle": true,
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": true
      },
      {
+      "can_toggle": true,
       "id": "gpt-6-luna",
-      "selected": true,
-      "can_toggle": true,
       "purposes": [
-       "llm"
-      ]
+       "llm",
+       "vision"
+      ],
+      "selected": true
      },
      {
-      "id": "gpt-5-old",
-      "selected": false,
       "can_toggle": false,
+      "id": "gpt-5-old",
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": false
      },
      {
-      "id": "gpt-6.1-terra",
-      "selected": false,
       "can_toggle": true,
+      "id": "gpt-6.1-terra",
       "purposes": [
        "llm",
        "vision"
-      ]
+      ],
+      "selected": false
      }
     ],
-    "dirty": false,
-    "can_refresh": true,
-    "can_save": true,
     "save": {
-     "profile_id": "profile-aaaa1111",
      "generation": 3,
+     "model_purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
+       "vision"
+      ]
+     },
+     "profile_id": "profile-aaaa1111",
      "published_models": [
       "gpt-6.1-sol",
       "gpt-6-luna"
-     ],
-     "model_purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
+     ]
     },
-    "assessments": []
+    "schema": "inku.model-catalog.v1"
    }
   },
   {

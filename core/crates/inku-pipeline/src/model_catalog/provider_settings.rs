@@ -54,16 +54,13 @@ fn merge_row(rows: &mut Vec<Value>, row: Value) {
     }
 }
 fn chatgpt(stored: &Value, moved: bool) -> Vec<Value> {
-    let mut known = normalize_models(&json!(
+    let known = normalize_models(&json!(
         array(catalog()["providers"]["chatgpt"].get("models"))
             .iter()
             .map(internal)
             .collect::<Vec<_>>()
     ));
-    let mut own = normalize_models(stored);
-    for row in known.iter_mut().chain(own.iter_mut()) {
-        row.as_object_mut().unwrap().remove("purposes");
-    }
+    let own = normalize_models(stored);
     let (mut result, overlay) = if moved { (own, known) } else { (known, own) };
     for row in overlay {
         merge_row(&mut result, row);
@@ -248,19 +245,11 @@ fn normalize(input: &Value, env: &Value, input_order: &Value, host: &str) -> (Va
                     let known_builtin = builtin_models
                         .iter()
                         .find(|m| super::provider_settings::model_id(m) == model_id);
-                    let stored = array(incoming.get("models"))
-                        .iter()
-                        .find(|m| super::provider_settings::model_id(m).trim() == model_id);
                     let mut combined = known_builtin
                         .and_then(Value::as_object)
                         .cloned()
                         .unwrap_or_default();
                     combined.extend(model.as_object().unwrap().clone());
-                    if let (Some(known), Some(stored)) = (known_builtin, stored)
-                        && !stored["purposes"].is_array()
-                    {
-                        combined.insert("purposes".into(), known["purposes"].clone());
-                    }
                     if moved {
                         let catalog_row = array(catalog()["providers"][&id].get("models"))
                             .iter()
@@ -297,8 +286,7 @@ fn normalize(input: &Value, env: &Value, input_order: &Value, host: &str) -> (Va
                 .get(mid)
                 .map(truthy)
                 .unwrap_or(previous);
-            let valid =
-                model.get("purposes").map(truthy).unwrap_or(true) && model["not_supported"] != true;
+            let valid = model["not_supported"] != true;
             enabled.insert(mid.to_owned(), json!(current && valid));
         }
         provider["enabled_models"] = json!(enabled);
@@ -342,8 +330,7 @@ fn update(
     };
     if incoming_chatgpt.is_array() {
         let mut merged = array(clean.get("chatgpt_models")).to_vec();
-        for mut model in normalize_models(incoming_chatgpt) {
-            model.as_object_mut().unwrap().remove("purposes");
+        for model in normalize_models(incoming_chatgpt) {
             merge_row(&mut merged, model);
         }
         clean["chatgpt_models"] = json!(merged);

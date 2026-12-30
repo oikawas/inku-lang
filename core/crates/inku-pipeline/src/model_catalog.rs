@@ -80,11 +80,9 @@ fn array(value: Option<&Value>) -> &[Value] {
 fn contains(value: Option<&Value>, text: &str) -> bool {
     array(value).iter().any(|v| v.as_str() == Some(text))
 }
-fn purposes(model: &Value) -> Vec<&str> {
-    match model.get("purposes") {
-        None => vec!["llm"],
-        present => array(present).iter().filter_map(Value::as_str).collect(),
-    }
+// Transitional wire format for hosts which still filter model rows.
+fn compatibility_purposes() -> Value {
+    json!(["llm", "vision"])
 }
 fn labels(model: &Value, source: &Value) -> Vec<String> {
     let mut names: HashSet<&str> = STORED
@@ -125,11 +123,8 @@ pub fn recommendation_tier(level: f64) -> u8 {
         0
     }
 }
-fn level(model: &Value, purpose: &str, stage: &str) -> f64 {
+fn level(model: &Value, stage: &str) -> f64 {
     let llm = number(model, "recommendation_llm")
-        .or_else(|| number(model, "recommendation_level"))
-        .unwrap_or(0.0);
-    let vision = number(model, "recommendation_vision")
         .or_else(|| number(model, "recommendation_level"))
         .unwrap_or(0.0);
     let s1 = number(model, "recommendation_stage1");
@@ -144,17 +139,7 @@ fn level(model: &Value, purpose: &str, stage: &str) -> f64 {
         },
         _ => llm,
     };
-    let p = purposes(model);
-    let result = match purpose {
-        "llm" => llm,
-        "vision" => vision,
-        _ => (if p.contains(&"llm") { llm } else { 0.0 }).max(if p.contains(&"vision") {
-            vision
-        } else {
-            0.0
-        }),
-    };
-    result.clamp(0.0, 5.0)
+    llm.clamp(0.0, 5.0)
 }
 fn sort_name(model: &Value) -> String {
     let name = model
@@ -176,6 +161,7 @@ fn sort_name(model: &Value) -> String {
 }
 fn labelled(model: &Value, source: &Value) -> Value {
     let mut object = model.as_object().cloned().unwrap_or_default();
+    object.insert("purposes".into(), compatibility_purposes());
     let tags = labels(model, source);
     let blocked = array(source.get("labels"))
         .iter()
@@ -189,7 +175,7 @@ fn labelled(model: &Value, source: &Value) -> Value {
         let mut tier_stages = Map::new();
         let mut keys = Map::new();
         for s in ["none", "stage1", "stage2", "both"] {
-            let value = level(model, p, s);
+            let value = level(model, s);
             stages.insert(s.to_owned(), json!(value));
             tier_stages.insert(s.to_owned(), json!(recommendation_tier(value)));
             keys.insert(
@@ -816,7 +802,7 @@ fn model_rows(payload: &Value) -> Result<Vec<Value>, &'static str> {
         } else {
             label.trim()
         };
-        result.push(json!({"id":id,"label":label}));
+        result.push(json!({"id":id,"label":label,"purposes":compatibility_purposes()}));
     }
     if result.is_empty() {
         return Err("model list response was empty");
@@ -880,43 +866,15 @@ fn normalize_models(models: &Value) -> Vec<Value> {
         {
             out.insert("notes".into(), json!(text));
         }
-        let mut purposes: Vec<&str> = if model["purposes"].is_array() {
-            ["llm", "vision"]
-                .into_iter()
-                .filter(|p| contains(model.get("purposes"), p))
-                .collect()
-        } else if format!(
-            "{} {}",
-            id,
-            out.get("notes").and_then(Value::as_str).unwrap_or("")
-        )
-        .to_lowercase()
-        .contains("vision")
+        out.insert("purposes".into(), compatibility_purposes());
+        if let Some(n) = model["recommendation_llm"]
+            .as_i64()
+            .or_else(|| model["recommendation_level"].as_i64())
         {
-            vec!["vision"]
-        } else {
-            vec!["llm"]
-        };
-        if purposes.is_empty() {
-            purposes.push("llm");
-        }
-        out.insert("purposes".into(), json!(purposes));
-        for (key, purpose) in [
-            ("recommendation_llm", "llm"),
-            ("recommendation_vision", "vision"),
-        ] {
-            let level = model[key].as_i64().or_else(|| {
-                if purposes.contains(&purpose) {
-                    model["recommendation_level"].as_i64()
-                } else {
-                    None
-                }
-            });
-            if let Some(n) = level {
-                out.insert(key.into(), json!(n.clamp(1, 5)));
-            }
+            out.insert("recommendation_llm".into(), json!(n.clamp(1, 5)));
         }
         for key in [
+            "recommendation_vision",
             "recommendation_stage1",
             "recommendation_stage2",
             "drawing_quality_llm",
@@ -988,7 +946,7 @@ fn provider_catalog(
     order: &Value,
     include_disabled: bool,
     include_developer: bool,
-    purpose: &str,
+    _purpose: &str,
 ) -> Vec<Value> {
     let providers = &settings["providers"];
     let definitions = provider_definitions_source();
@@ -1012,14 +970,9 @@ fn provider_catalog(
                 .get(model_id)
                 .map(truthy)
                 .unwrap_or(true);
-            let purposes = model
-                .get("purposes")
-                .cloned()
-                .unwrap_or_else(|| json!(["llm"]));
-            if !purpose.is_empty() && !contains(Some(&purposes), purpose) {
-                continue;
-            }
-            if include_disabled || enabled {
+            if include_disabled
+                || (enabled && model["eol"] != true && model["not_supported"] != true)
+            {
                 let mut row = model.clone();
                 row["enabled"] = json!(enabled);
                 // Shown by the name its provider's API takes (the author, 2026-11-18).
@@ -1032,11 +985,7 @@ fn provider_catalog(
                     // Marks the given 0 so a save of this row drops it again
                     // (normalize_models): stored, it would turn the row Measured.
                     object.insert("cost_free".into(), json!(true));
-                    for (key, purpose) in [("cost_usd_llm", "llm"), ("cost_usd_vision", "vision")] {
-                        if contains(Some(&purposes), purpose) && !object.contains_key(key) {
-                            object.insert(key.into(), json!(0.0));
-                        }
-                    }
+                    object.entry("cost_usd_llm").or_insert(json!(0.0));
                 }
                 if hide_speed {
                     for key in [
@@ -1564,7 +1513,11 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
             request["owner_abbreviation"].as_str(),
             request["name"].as_str().unwrap_or(""),
         )}),
-        Some("internal") => json!({"model": internal(&request["model"])}),
+        Some("internal") => {
+            let mut model = internal(&request["model"]);
+            model["purposes"] = compatibility_purposes();
+            json!({"model":model})
+        }
         Some("label") => json!({"model": labelled(&request["model"], source)}),
         Some("problems") => {
             json!({"problems": problems(request.get("catalog").unwrap_or(source), &provider_order(input))})
@@ -1610,6 +1563,52 @@ fn finish(result: Value) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn old_flags_never_affect_publication_or_ranking() {
+        for flags in [
+            json!(["llm"]),
+            json!(["vision"]),
+            json!([]),
+            Value::Null,
+            json!(["unknown"]),
+        ] {
+            let mut row = json!({"id":"a","recommendation_level":1,"recommendation_llm":4,"recommendation_vision":2,"recommendation_stage1":3});
+            if !flags.is_null() {
+                row["purposes"] = flags.clone();
+            }
+            let normalized = normalize_models(&json!([row]));
+            assert_eq!(normalized[0]["purposes"], json!(["llm", "vision"]));
+            assert_eq!(normalize_models(&json!(normalized)), normalized);
+            let settings = json!({"providers":{"openai":{"models":[row,{"id":"b"},{"id":"retired","eol":true}],"enabled_models":{"a":true,"b":false}}}});
+            let groups = provider_catalog(&settings, &json!(["openai"]), false, true, "llm");
+            assert_eq!(
+                groups,
+                provider_catalog(&settings, &json!(["openai"]), false, true, "vision")
+            );
+            assert_eq!(groups[0]["models"].as_array().unwrap().len(), 1);
+            let model = &groups[0]["models"][0];
+            assert_eq!(model["id"], "a");
+            assert_eq!(model["purposes"], json!(["llm", "vision"]));
+            let selection = &model["selection"];
+            for key in ["levels", "tiers", "sort_keys"] {
+                assert_eq!(selection[key]["none"], selection[key]["llm"]);
+                assert_eq!(selection[key]["vision"], selection[key]["llm"]);
+            }
+            assert_eq!(selection["levels"]["vision"]["none"], 4.0);
+            assert_eq!(selection["levels"]["vision"]["stage1"], 3.0);
+            let profile = json!({"published_models":["a"],"model_purposes":{"a":flags,"b":[]},"catalog":{"models":[row,{"id":"b"}]}});
+            let p = chatgpt_policy::run(&json!({"action":"chatgpt_publication","profile":profile}));
+            assert_eq!(
+                p["publication"]["enabled_models"],
+                json!({"a":true,"b":false})
+            );
+            assert_eq!(
+                p["publication"]["models"][0]["purposes"],
+                json!(["llm", "vision"])
+            );
+        }
+    }
+
     /// A saved or fetched model row that is not an object is passed over, not
     /// indexed into: indexing a number or a string to write panics.
     #[test]
@@ -1619,7 +1618,10 @@ mod tests {
         let prepared = model_refresh::run(
             &json!({"action": "refresh_prepare", "provider": "openai", "models": rows, "previous": previous}),
         );
-        assert_eq!(prepared["models"], json!([{"id": "kept"}, {"id": "new"}]));
+        assert_eq!(
+            prepared["models"],
+            json!([{"id": "kept","purposes":["llm","vision"]}, {"id": "new","purposes":["llm","vision"]}])
+        );
         let finished = model_refresh::run(
             &json!({"action": "refresh_finish", "models": prepared["models"], "previous": previous, "today": "2026-11-28"}),
         );
@@ -1836,7 +1838,10 @@ mod tests {
         let applied = model_refresh::run(
             &json!({"action":"access_apply","models":rows,"answers":[{},{"retired":"2026-10-28"}]}),
         );
-        assert_eq!(applied["models"][0], json!({"id":"a"}));
+        assert_eq!(
+            applied["models"][0],
+            json!({"id":"a","purposes":["llm","vision"]})
+        );
         assert_eq!(applied["models"][1]["eol_date"], "2026-10-28");
         for row in array(cases.get("validation_cases")) {
             let mut request = row["input"].as_object().unwrap().clone();

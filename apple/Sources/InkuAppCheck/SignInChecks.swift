@@ -79,14 +79,14 @@ func runSignInStep2HostChecks(cases: [[String: Any]]) throws {
         throw CheckFailure.message("Draft opened differently from the publication")
     }
     draft.togglePurpose("gpt-6-luna", purpose: "llm")
-    guard draft.row("gpt-6-luna")?.selected == false, draft.dirty, !draft.canRefresh, draft.savedModels == ["gpt-6.1-sol"] else {
-        throw CheckFailure.message("Removing the last purpose did not unpublish the model")
+    guard draft.row("gpt-6-luna")?.selected == true, !draft.dirty, draft.canRefresh, draft.savedModels == ["gpt-6.1-sol", "gpt-6-luna"] else {
+        throw CheckFailure.message("A legacy purpose toggle changed publication")
     }
     draft.togglePurpose("gpt-6-luna", purpose: "vision")
-    guard draft.row("gpt-6-luna")?.purposes == ["vision"] else { throw CheckFailure.message("A purpose could not be pressed") }
+    guard draft.row("gpt-6-luna")?.purposes == ["llm", "vision"] else { throw CheckFailure.message("The legacy draft lost a compatibility value") }
     draft.select(["gpt-6.1-sol", "gpt-6-luna", "gpt-5-old", "gpt-6.1-terra"], selected: true)
     guard draft.savedModels == ["gpt-6.1-sol", "gpt-6-luna", "gpt-6.1-terra"],
-          draft.savedPurposes == ["gpt-6.1-sol": ["llm", "vision"], "gpt-6-luna": ["vision"], "gpt-5-old": ["llm", "vision"],
+          draft.savedPurposes == ["gpt-6.1-sol": ["llm", "vision"], "gpt-6-luna": ["llm", "vision"], "gpt-5-old": ["llm", "vision"],
                                   "gpt-6.1-terra": ["llm", "vision"]] else {
         throw CheckFailure.message("Select all or the save body differs from the Web")
     }

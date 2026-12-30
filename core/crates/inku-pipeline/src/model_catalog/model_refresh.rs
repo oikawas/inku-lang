@@ -70,6 +70,15 @@ fn finish(rows: &Value, previous: &Value, today: &str) -> Value {
     json!({"models":models,"enabled_models":enabled})
 }
 pub(super) fn run(request: &Value) -> Value {
+    let mut result = refresh(request);
+    if let Some(rows) = result["models"].as_array_mut() {
+        for row in rows.iter_mut().filter(|row| row.is_object()) {
+            row["purposes"] = compatibility_purposes();
+        }
+    }
+    result
+}
+fn refresh(request: &Value) -> Value {
     if request["action"] == "access_enabled" {
         json!({"enabled":request["provider"] == "ollama-cloud"})
     } else if request["action"] == "access_targets" {

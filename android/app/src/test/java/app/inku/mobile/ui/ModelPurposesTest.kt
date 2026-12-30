@@ -19,13 +19,11 @@ class ModelPurposesTest {
         ModelCatalog.EMPTY.classify(JSONObject(record).put("id", id).put("labels", org.json.JSONArray(labels.map { it.id })))
 
     @Test
-    fun aModelServesThePurposesItIsWrittenWith() {
-        assertEquals(listOf("vision"), modelPurposes(model("a", """{"purposes":["vision"]}""")))
+    fun allPublishedModelsServeBothOperations() {
+        assertEquals(listOf("llm", "vision"), modelPurposes(model("a", """{"purposes":["vision"]}""")))
         assertEquals(listOf("llm", "vision"), modelPurposes(model("b", """{"purposes":["llm","vision"]}""")))
-        // A stored unsupported_purposes is dropped: the purposes decide (2026-12-05).
         assertEquals(listOf("llm", "vision"), modelPurposes(model("c", """{"purposes":["llm","vision"],"unsupported_purposes":["vision"]}""")))
-        // No purposes written reads as LLM, as on Web.
-        assertEquals(listOf("llm"), modelPurposes(model("d", "{}")))
+        assertEquals(listOf("llm", "vision"), modelPurposes(model("d", "{}")))
     }
 
     @Test
@@ -35,7 +33,7 @@ class ModelPurposesTest {
     }
 
     @Test
-    fun cardsAreOrderedSelectableFirstThenByTheVisionLevelThenByName() {
+    fun cardsAreOrderedSelectableFirstThenByTheSharedLevelThenByName() {
         val models = listOf(
             model("retired", """{"purposes":["vision"],"recommendation_vision":5}""", eol),
             model("modest", """{"purposes":["vision"],"recommendation_vision":2}"""),
@@ -43,23 +41,22 @@ class ModelPurposesTest {
             model("best", """{"purposes":["vision"],"recommendation_vision":5,"recommendation_llm":1}"""),
             model("alpha", """{"purposes":["vision"],"recommendation_vision":2}"""),
         )
-        assertEquals(listOf("best", "legacy", "alpha", "modest", "retired"),
+        assertEquals(listOf("legacy", "best", "alpha", "modest", "retired"),
             sortModels(models, "vision", { it }, { it.id }).map { it.id })
-        assertEquals("★★★", modelRecommendationStars(models[3], "vision"))
+        assertEquals("★☆☆", modelRecommendationStars(models[3], "vision"))
         assertEquals("★☆☆", modelRecommendationStars(models[3], "llm"))
     }
 
     @Test
-    fun theAuthorsTicksDecideThePurposes() {
+    fun legacyTicksDoNotLimitPublishedModels() {
         val both = model("a", """{"purposes":["llm","vision"]}""")
         assertEquals(listOf("llm", "vision"), modelPurposes(both))
-        assertEquals(listOf("vision"), modelPurposes(both, listOf("vision")))
-        assertEquals(emptyList<String>(), modelPurposes(both, emptyList()))
+        assertEquals(listOf("llm", "vision"), modelPurposes(both, listOf("vision")))
+        assertEquals(listOf("llm", "vision"), modelPurposes(both, emptyList()))
         val llmOnly = model("b", """{"purposes":["llm"]}""")
-        assertEquals(listOf("llm"), modelPurposes(llmOnly))
+        assertEquals(listOf("llm", "vision"), modelPurposes(llmOnly))
         assertEquals(listOf("llm", "vision"), modelPurposes(llmOnly, listOf("llm", "vision")))
-        // A catalog row that names no purpose serves LLM, as Server normalises it.
-        assertEquals(listOf("llm"), modelPurposes(model("c", """{"purposes":[]}""")))
+        assertEquals(listOf("llm", "vision"), modelPurposes(model("c", """{"purposes":[]}""")))
     }
 
     @Test

@@ -68,7 +68,7 @@ def _shown(settings: dict, provider_id: str) -> dict:
 def test_a_free_or_local_provider_shows_0_and_keeps_the_label(provider_id):
     # The author, 2026-12-08: free (NVIDIA NIM) and local providers show $0.
     shown = _shown(_stored(provider_id, {"purposes": ["llm", "vision"]}), provider_id)
-    assert (shown["cost_usd_llm"], shown["cost_usd_vision"]) == (0.0, 0.0)
+    assert shown["cost_usd_llm"] == 0.0 and "cost_usd_vision" not in shown
     assert shown["labels"] == ["unmeasured"]
     # Saving the shown row stores no cost, so it stays Unmeasured.
     saved = normalize_model_settings({"providers": {provider_id: {"models": [shown]}}})
@@ -84,7 +84,7 @@ def test_another_provider_without_a_cost_has_none(provider_id):
 
 
 @pytest.mark.parametrize(("model_id", "purposes", "costs"), [
-    ("gemma-4-31b-it", ["llm", "vision"], {"cost_free": True, "cost_usd_llm": 0.0, "cost_usd_vision": 0.0}),
+    ("gemma-4-31b-it", ["llm", "vision"], {"cost_free": True, "cost_usd_llm": 0.0}),
     ("gemma-3-27b-it", ["llm"], {"cost_free": True, "cost_usd_llm": 0.0}),
     ("gemini-3.8-flash", ["llm", "vision"], {}),
 ])

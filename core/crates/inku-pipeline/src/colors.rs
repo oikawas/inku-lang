@@ -6231,25 +6231,27 @@ pub fn apply_colors(answer: &Value, context: &ColorsContext) -> Result<ColorsCho
         let layer = first + k;
         // print_colors emits the lower copies in order before the layer itself.
         let positions = &after[&layer];
-        let colors = if print.under.contains(&j) {
-            let color = layer_colors(&painted.score, &positions[copy..=copy]);
+        let marks = if print.under.contains(&j) {
+            let mark = &positions[copy..=copy];
             copy += 1;
-            color
+            mark
         } else {
             let lower = painted.kasane.get(&layer).map_or(0, Vec::len);
             copy = 0;
-            // Templates in the painted score can have stale indices after a copy.
-            if let Some(mut colors) = template_colors(&context.score, &before[&layer]) {
-                if print.changed.contains(&j)
-                    && let Some(from) = context.object_sources.get(&layer)
-                    && colors.remove(from.as_str())
-                {
-                    colors.insert(painted.score.instructions[positions[lower]].color.as_str());
-                }
-                colors
-            } else {
-                layer_colors(&painted.score, &positions[lower..])
+            &positions[lower..]
+        };
+        // Every copy uses the original template. Its index in the painted
+        // score can be stale after inserting lower copies.
+        let colors = if let Some(mut colors) = template_colors(&context.score, &before[&layer]) {
+            if print.changed.contains(&j)
+                && let Some(from) = context.object_sources.get(&layer)
+                && colors.remove(from.as_str())
+            {
+                colors.insert(painted.score.instructions[marks[0]].color.as_str());
             }
+            colors
+        } else {
+            layer_colors(&painted.score, marks)
         };
         let fade = match painted.fades.get(&layer) {
             Some(FadeDirection::Outward) => Fade::Outward,

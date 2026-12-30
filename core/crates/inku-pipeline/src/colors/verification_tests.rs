@@ -226,13 +226,37 @@ fn boat(parameter: bool, accent: bool) -> MacroDefinition {
     }).to_string()).unwrap()
 }
 
+fn boat_scene(parameter: bool) -> String {
+    let prefix = if parameter { "赤い" } else { "" };
+    format!("{HEAD}{CIRCLE}画面の横0.7、縦0.6の位置に、幅0.4、高さ0.2の{prefix}｛舟｝を置く。")
+}
+
+#[test]
+fn every_kasane_copy_of_an_object_keeps_its_accent() {
+    for parameter in [false, true] {
+        let source = boat_scene(parameter);
+        let definitions = [boat(parameter, true)];
+        for middle in [None, Some("yellow")] {
+            let (_, score) = verify(&source, Ja, &definitions, kasane(1, middle));
+            let expected: &[Color] = if middle.is_some() {
+                &[Color::Red, Color::Yellow, Color::Black]
+            } else {
+                &[Color::Red, Color::Black]
+            };
+            assert_eq!(score.object_templates.len(), expected.len());
+            for (template, &primary) in score.object_templates.iter().zip(expected) {
+                let marks = &template.body.instructions;
+                assert_eq!(marks[0].color, primary);
+                assert_eq!(marks[1].color, Color::Gray);
+            }
+        }
+    }
+}
+
 #[test]
 fn recoloring_an_object_changes_only_its_primary_ink() {
     for (parameter, accent) in [(false, false), (false, true), (true, true)] {
-        let prefix = if parameter { "赤い" } else { "" };
-        let source = format!(
-            "{HEAD}{CIRCLE}画面の横0.7、縦0.6の位置に、幅0.4、高さ0.2の{prefix}｛舟｝を置く。"
-        );
+        let source = boat_scene(parameter);
         let answer = json!({"main_law":"B20","laws":{"B20":{"accent_layer":0,"layer":1}},"colors":{"layers":[{"layer":0,"color":"red"},{"layer":1,"color":"blue"}]},"reason":""});
         let (chosen, mut score) = verify(&source, Ja, &[boat(parameter, accent)], answer);
         let marks = &mut score.object_templates[0].body.instructions;

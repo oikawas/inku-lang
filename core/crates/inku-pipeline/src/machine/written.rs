@@ -1047,6 +1047,16 @@ impl PipelineSnapshot {
                 .take()
                 .ok_or(ProtocolError::InternalInvariant)?;
             self.event(events, &format!("{prefix}_review_fallback"), payload)?;
+            // Only a drawable first review replaces the already assembled
+            // writing fallback and leaves counts for the second answer.
+            let document = if written == Written::Description
+                && self.written_counts.is_some()
+                && self.composed().is_some()
+            {
+                self.composed_description_document(document, stage)?
+            } else {
+                document
+            };
             self.commit_written(written, document, events)
         }
     }

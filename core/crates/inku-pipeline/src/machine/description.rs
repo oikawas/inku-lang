@@ -3926,6 +3926,70 @@ mod tests {
     }
 
     #[test]
+    fn failed_review_retry_finishes_the_selected_motif_and_records_the_stop() {
+        let mut config = read_config(true);
+        config.description_ddl.as_mut().unwrap().placement =
+            Some(super::super::PlacementMode::Words);
+        let state = motif_review_with(false, Some("C4"), config);
+        let shade = SHADE.replace("画面の横0.6、縦0.6の位置", "「影」（横0.6、縦0.6）");
+        for rewrite in [false, true] {
+            let mut lines = vec![(1, WOMAN), (2, shade.as_str()), (2, HEADLESS)];
+            if rewrite {
+                lines.insert(1, (1, FITTED));
+            }
+            let retry = sentences(&state, &lines).snapshot;
+            assert!(retry.written_counts.is_some());
+            // A second answer with more problems selects the same first review.
+            lines.push((2, UNREAD));
+            let selected = sentences(&retry, &lines).snapshot;
+            let expected = composition_record(&selected);
+            assert_eq!(expected.cards[0].built, !rewrite);
+            assert_eq!(
+                expected.cards[0].reason,
+                if rewrite { "rewritten_in_review" } else { "" }
+            );
+            assert_eq!(expected.measures.len(), 2);
+            assert_eq!(
+                selected.placement_record.as_ref().unwrap()["placements"][0]["stage"],
+                "review"
+            );
+            let done = failed(&retry).snapshot;
+            assert_eq!(
+                json!(done.description_ddl.as_ref().unwrap().stops),
+                json!([{"stage":"review_description_ddl","asked_again":true,"reason":"transport_timeout"}])
+            );
+            let actual = composition_record(&done);
+            assert_eq!(committed_source(&done), committed_source(&selected));
+            assert_eq!(json!(actual.drawn), json!(expected.drawn));
+            assert_eq!(json!(actual.cards), json!(expected.cards));
+            assert_eq!(json!(actual.measures), json!(expected.measures));
+            assert_eq!(done.placement_record, selected.placement_record);
+        }
+    }
+
+    #[test]
+    fn failed_review_retry_keeps_the_built_drawing_when_nothing_drew() {
+        let state = motif_review_with(false, Some("C4"), read_config(true));
+        let retry = sentences(&state, &[(1, HEADLESS)]).snapshot;
+        assert!(retry.written_counts.is_none());
+        let done = failed(&retry).snapshot;
+        let original = composition_record(&state);
+        let actual = composition_record(&done);
+        // Committing adds the thing headings in both paths.
+        let no_review = failed(&failed(&state).snapshot).snapshot;
+        assert_eq!(committed_source(&done), committed_source(&no_review));
+        assert_eq!(json!(actual.drawn), json!(original.drawn));
+        assert_eq!(json!(actual.cards), json!(original.cards));
+        assert_eq!(json!(actual.measures), json!(original.measures));
+        assert_eq!(done.placement_record, state.placement_record);
+        assert_eq!(
+            json!(done.description_ddl.as_ref().unwrap().stops),
+            json!([{"stage":"review_description_ddl","reason":"undrawable"},
+                   {"stage":"review_description_ddl","asked_again":true,"reason":"transport_timeout"}])
+        );
+    }
+
+    #[test]
     fn motif_review_only_fixed_c4_has_the_closest_thing_rule() {
         for (language, needle) in [
             (ResolvedInstructionLanguage::Ja, "条件に一番近い物"),

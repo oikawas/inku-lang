@@ -1,4 +1,6 @@
 import Foundation
+import AppKit
+import SwiftUI
 import SQLite3
 import XCTest
 import InkuHost
@@ -8,6 +10,107 @@ import InkuPersistence
 @MainActor final class PlacementEditorTests: XCTestCase {
     private let corner = "右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。"
     private let top = "「上」（横0〜1、縦0〜1/3）に、赤い円を1個置く。"
+
+    func testClickDottedWordsInNativeEditor() throws {
+        _ = NSApplication.shared
+        let source = corner + "\n" + top
+        let box = InkuTextEditor(text: .constant(source), isEditable: true, accessibilityLabel: "test",
+            style: .ddlCompact, marks: { _ in [] }, marksKey: .none, rangeTable: CompositionRanges.table)
+            .environment(DisplaySettings()).frame(width: 700, height: 240)
+        let host = NSHostingView(rootView: box)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 240),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        func find(_ view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView { return text }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        let view = try XCTUnwrap(find(host))
+        let layout = try XCTUnwrap(view.layoutManager)
+        let container = try XCTUnwrap(view.textContainer)
+        window.makeFirstResponder(view)
+        func click(_ word: String, drift: CGFloat = 0, count: Int = 1) throws {
+            layout.ensureLayout(for: container)
+            let index = (source as NSString).range(of: word).location
+            let rect = layout.boundingRect(forGlyphRange: NSRange(location: layout.glyphIndexForCharacter(at: index),
+                                                                  length: 1), in: container)
+            let point = view.convert(NSPoint(x: rect.midX + view.textContainerOrigin.x,
+                                             y: rect.midY + view.textContainerOrigin.y), to: nil)
+            func event(_ type: NSEvent.EventType) throws -> NSEvent {
+                let location = type == .leftMouseUp ? NSPoint(x: point.x + drift, y: point.y - drift) : point
+                return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: count, pressure: 1))
+            }
+            NSApp.postEvent(try event(.leftMouseUp), atStart: true)
+            view.mouseDown(with: try event(.leftMouseDown))
+        }
+        func folded(_ word: String) -> Bool {
+            layout.ensureLayout(for: container)
+            let index = (source as NSString).range(of: word).location
+            return layout.propertyForGlyph(at: layout.glyphIndexForCharacter(at: index)).contains(.null)
+        }
+        for (word, body) in [("下", "横2"), ("上", "横0")] {
+            XCTAssertTrue(folded(body))
+            try click(word)
+            XCTAssertFalse(folded(body))
+            try click(body)
+            XCTAssertFalse(folded(body))
+            try click(word, drift: 4)
+            XCTAssertTrue(folded(body), "Second click should fold \(word)")
+            try click(word)
+            XCTAssertFalse(folded(body))
+        }
+        XCTAssertTrue(folded("横2"))
+        try click("上", drift: 5)
+        XCTAssertFalse(folded("横0"))
+        try click("上")
+        XCTAssertTrue(folded("横0"))
+        try click("上", count: 2)
+        XCTAssertGreaterThan(view.selectedRange().length, 0)
+        try click("赤い")
+        XCTAssertTrue(folded("横0"))
+        XCTAssertTrue(window.firstResponder === view)
+        XCTAssertEqual(view.string, source)
+        XCTAssertFalse(view.undoManager?.canUndo ?? false)
+    }
+
+    func testClickAfterNumberEditFollowsNameOnce() throws {
+        let draft = try draft(corner)
+        var editing = open(corner)
+        let active = try XCTUnwrap(editing.active)
+        editing.pendingName = editing.pendingName(afterEditing: NSRange(location: active.bodyStart, length: 1))
+        let text = corner.replacingOccurrences(of: "2/3〜1", with: "0〜1/3")
+        editing = RangeEditorState.derive(text: text, selection: NSRange(location: active.bodyStart, length: 0),
+            focused: true, hover: nil, previous: editing, table: CompositionRanges.table)
+        XCTAssertNil(editing.phraseCaret(at: active.bodyStart, text: text))
+        let caret = try XCTUnwrap(editing.phraseCaret(at: active.nameStart, text: text))
+        let selection = NSRange(location: caret, length: 0)
+        var calls = 0
+        func leave(_ state: RangeEditorState, _ source: String) -> String? {
+            state.followedName(text: source, selection: selection, focused: true, table: CompositionRanges.table,
+                move: { source, start, opened in
+                    calls += 1
+                    return draft.followNumbers(source, bodyStart: start, opened: opened, workID: "one")
+                })?.name
+        }
+        let name = try XCTUnwrap(leave(editing, text))
+        XCTAssertEqual(name, "左上")
+        let updated = text.replacingOccurrences(of: "右下", with: name)
+        let closed = RangeEditorState.derive(text: updated, selection: selection, focused: true,
+            hover: nil, previous: editing, table: CompositionRanges.table)
+        XCTAssertNil(closed.active)
+        XCTAssertNil(leave(closed, updated))
+        XCTAssertEqual(calls, 1)
+    }
+
+    func testClickAtAdjacentPhraseBoundary() {
+        let spans = [NSRange(location: 0, length: 2), NSRange(location: 3, length: 12),
+                     NSRange(location: 15, length: 8), NSRange(location: 23, length: 5)]
+        XCTAssertEqual(RangeEditorState.caretOutsidePhrases(before: 23, spans: spans), 3)
+    }
 
     private func open(_ text: String) -> RangeEditorState {
         let body = CompositionRanges.scan(text).first!.bodyStart

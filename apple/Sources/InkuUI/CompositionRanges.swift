@@ -207,6 +207,29 @@ public struct RangeEditorState: Equatable, Sendable {
 
     public init() {}
 
+    /// Resolve before native selection moves. Only the caret determines what stays open.
+    func phraseCaret(at index: Int, text: String) -> Int? {
+        let name = names.first { NSLocationInRange(index, $0) }
+        // Edited numbers can stop matching their name before follow-on-leave runs.
+        let editedName = pendingName && active.map { index >= $0.nameStart && index < $0.nameEnd } == true
+        guard name != nil || editedName, let syntax = CompositionRanges.syntax(text) else { return nil }
+        let spans = syntax.rows.map(\.span) + ranges.map { NSRange(location: $0.start, length: $0.end - $0.start) }
+        guard let span = spans.first(where: { NSLocationInRange(index, $0) }) else { return nil }
+        if selectedPlacement != span && active?.start != span.location {
+            return NSMaxRange((text as NSString).rangeOfComposedCharacterSequence(at: index))
+        }
+        return Self.caretOutsidePhrases(before: span.location, spans: spans)
+    }
+
+    // The end belongs to the preceding phrase, even when two phrases touch.
+    static func caretOutsidePhrases(before start: Int, spans: [NSRange]) -> Int {
+        var caret = start
+        while let previous = spans.first(where: { $0.location < caret && caret <= NSMaxRange($0) }) {
+            caret = previous.location
+        }
+        return caret
+    }
+
     static func contains(_ range: CompositionRanges.NumericRange, _ selection: NSRange) -> Bool {
         // At the closing edge, Backspace would delete a folded character.
         selection.length == 0

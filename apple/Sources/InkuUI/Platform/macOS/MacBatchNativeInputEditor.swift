@@ -167,6 +167,10 @@ struct BatchNativeInputEditor: NSViewRepresentable {
                 DispatchQueue.main.async { [weak self] in self?.compositionEnded() }
             }
             editor.onFocusChanged = { [weak self] in self?.refreshRanges() }
+            editor.phraseCaret = { [weak self] index, text in
+                guard let self, settings?.rangeTable != nil else { return nil }
+                return rangeState.phraseCaret(at: index, text: text)
+            }
             editor.onHover = { [weak self] index in self?.hover(at: index) }
             scroll.contentView.postsBoundsChangedNotifications = true
             boundsObservation = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
@@ -192,6 +196,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
             editor?.layoutManager?.delegate = nil
             editor?.onCompositionEnded = nil
             editor?.onFocusChanged = nil
+            editor?.phraseCaret = nil
             editor?.onHover = nil
             editor?.completionRange = nil
             editor?.normalizeCompletion = nil
@@ -560,6 +565,32 @@ struct BatchNativeInputEditor: NSViewRepresentable {
 
 @MainActor
 final class BatchEditorTextView: NSTextView {
+    var phraseCaret: ((Int, String) -> Int?)?
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let hit = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        guard event.clickCount == 1, event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty,
+              !hasMarkedText(), let container = textContainer, let layout = layoutManager as? PlacementTextLayout,
+              let index = layout.phraseCharacter(at: hit, in: container),
+              let caret = phraseCaret?(index, string) else {
+            super.mouseDown(with: event)
+            return
+        }
+        let source = string
+        let began = ProcessInfo.processInfo.systemUptime
+        super.mouseDown(with: event)
+        guard window?.firstResponder === self, string == source,
+              !hasMarkedText(), ProcessInfo.processInfo.systemUptime - began < 0.5 else { return }
+        // A small drift can select a single glyph when it crosses the glyph's midpoint.
+        if let up = NSApp.currentEvent, up.type == .leftMouseUp {
+            guard abs(up.locationInWindow.x - event.locationInWindow.x) <= 4,
+                  abs(up.locationInWindow.y - event.locationInWindow.y) <= 4 else { return }
+        } else if selectedRange().length != 0 { return }
+        // A second click goes straight to AppKit for native word selection.
+        setSelectedRange(NSRange(location: caret, length: 0))
+    }
+
     var focusOnAttach = false
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()

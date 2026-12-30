@@ -87,7 +87,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     static func dismantleUIView(_ view: BatchIOSTextView, coordinator: Coordinator) { coordinator.detach() }
 
     @MainActor
-    final class Coordinator: NSObject, UITextViewDelegate, @preconcurrency NSTextStorageDelegate, InkuEditorCompositionParticipant {
+    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate, @preconcurrency NSTextStorageDelegate, InkuEditorCompositionParticipant {
         private var text: Binding<String>
         private(set) weak var editor: BatchIOSTextView?
         private var settings: BatchNativeInputEditor?
@@ -122,11 +122,43 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         init(text: Binding<String>) { self.text = text; self.syncedText = text.wrappedValue }
 
+        private lazy var phraseTap = UITapGestureRecognizer(target: self, action: #selector(tappedPhrase))
+        private var tapTarget: (source: String, caret: Int)?
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            tapTarget = nil
+            guard let editor, settings?.rangeTable != nil, editor.markedTextRange == nil,
+                  touch.tapCount == 1, let layout = editor.layoutManager as? PlacementTextLayout else { return false }
+            let point = touch.location(in: editor)
+            let hit = CGPoint(x: point.x - editor.textContainerInset.left, y: point.y - editor.textContainerInset.top)
+            guard let index = layout.phraseCharacter(at: hit, in: editor.textContainer),
+                  let caret = rangeState.phraseCaret(at: index, text: editor.text) else { return false }
+            tapTarget = (editor.text, caret)
+            return true
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        @objc private func tappedPhrase() {
+            guard let target = tapTarget else { return }
+            tapTarget = nil
+            // UIKit places its own caret during this event, sometimes at the start of the word.
+            DispatchQueue.main.async { [weak self] in
+                guard let editor = self?.editor, editor.isFirstResponder, editor.markedTextRange == nil,
+                      editor.selectedRange.length == 0, editor.text == target.source else { return }
+                editor.selectedRange = NSRange(location: target.caret, length: 0)
+            }
+        }
+
         func attach(_ editor: BatchIOSTextView) {
             self.editor = editor
             InkuEditorComposition.attach(self)
             if editor.textStorage.delegate == nil { editor.textStorage.delegate = self }
             editor.delegate = self
+            phraseTap.delegate = self
+            phraseTap.cancelsTouchesInView = false
+            editor.addGestureRecognizer(phraseTap)
             editor.onCompositionEnded = { [weak self] in
                 DispatchQueue.main.async { [weak self] in self?.compositionEnded() }
             }
@@ -149,6 +181,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             InkuEditorComposition.detach(self)
             if editor?.textStorage.delegate === self { editor?.textStorage.delegate = nil }
             editor?.delegate = nil
+            editor?.removeGestureRecognizer(phraseTap)
             editor?.layoutManager.delegate = nil
             editor?.onCompositionEnded = nil
             editor?.onFocusChanged = nil

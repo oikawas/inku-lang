@@ -4,7 +4,9 @@ import { bodyMotion, museumBody, perspective, tilted } from './museumBody';
 import type { Movement } from './museumStage';
 
 const canvas=[100,120];
-const cycle={bars:12,beats_per_bar:4,beat_samples:100,length_samples:4800};
+const beat=24000;
+const cycle={bars:24,beats_per_bar:4,beat_samples:beat,length_samples:96*beat};
+const notes=(...times:number[])=>times.map(at=>({at:at*beat,weight:1}));
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 const norm=({x,y,z}:{x:number;y:number;z:number})=>Math.hypot(x,y,z);
 function shape(x:number,y:number,r=1,h=r){
@@ -62,54 +64,101 @@ test('a bead chooses the nearest finite segment and breaks ties in paint order',
 	assert.equal(m[5]!.line,undefined);
 });
 
-test('line lengths and distances survive tilt and beads reflect about each segment midpoint',t=>{
-	const lines=[line(-20,-20,20,20),line(0,0,30,0)];
-	const move=bodyMotion(cycle);
+test('overlapping calls preserve bead order on diameters and one-sided segments throughout opening',t=>{
 	let total=0,visible=0;
-	for(const [i,axis] of lines.entries()){
-		const m=arrange([axis,i?shape(6,0):shape(8,8),...dots])!.members;
-		const l=m[1]!,bead=m[2]!,{x,y,dx,dy}=l.line!;
-		for(const open of [0,.2,.5,.8,1]) for(let frame=0;frame<=1600;frame+=20){
+	for(const [i,axis] of [line(-20,-20,20,20),line(0,0,30,0)].entries()){
+		const beads=[4,8,10,13,17].map(x=>shape(x,i?0:x));
+		const body=arrange([axis,...beads,...dots])!,m=body.members;
+		const move=bodyMotion(cycle,body,m.map((_,j)=>j),new Map([[1,notes(4,6,8,10,12)]]),beat);
+		const l=m[1]!,{x,y,dx,dy}=l.line!;
+		for(const open of [0,.2,.5,.8,1]) for(let frame=0;frame<cycle.length_samples;frame+=beat/8){
 			const lean=move(l,frame,open,l.x,l.y).lean!;
 			const a=tilted(x,y,0,lean),b=tilted(x+dx,y+dy,0,lean);
-			const p=move(bead,frame,open,bead.x,bead.y);
 			close(norm(a),Math.hypot(x,y));close(norm(b),Math.hypot(x+dx,y+dy));
 			assert.ok(norm(a)<=40 && norm(b)<=40);
 			const dist=(u:typeof a,v:typeof a)=>Math.hypot(u.x-v.x,u.y-v.y,u.z-v.z);
 			close(dist(a,b),Math.hypot(dx,dy));
-			close(dist(a,p)+dist(p,b),dist(a,b));
-			if(frame===800 && open===1) close(dist(a,p),Math.hypot(x+dx-bead.x,y+dy-bead.y));
-			if(dist(a,p)<=dist(a,b)*.914) visible++;
-			total++;
+			let previous=-1;
+			for(const bead of m.slice(2,7)){
+				assert.ok(bead);
+				const p=move(bead,frame,open,bead.x,bead.y);
+				close(dist(a,p)+dist(p,b),dist(a,b));
+				assert.ok(dist(a,p)>previous);
+				previous=dist(a,p);
+				if(previous<=dist(a,b)*.914) visible++;
+				total++;
+			}
 		}
 	}
-	assert.equal(visible,total);
-	t.diagnostic(`${visible}/${total} on the line even at maximum pullback`);
+	t.diagnostic(`${visible}/${total} on the line at maximum pullback`);
 });
 
-test('six radial lines spread beyond the shallow tilt and share the delay with their beads',()=>{
+test('six radial lines spread beyond the shallow tilt',()=>{
 	const m=arrange([...Array.from({length:6},()=>line(-30,0,30,0)),...dots])!.members;
 	const lines=m.slice(1,7).map(v=>v!.line!);
 	assert.ok(lines.some(l=>Math.abs(l.lean.angle)>Math.PI*27/180));
 	assert.ok(lines.every(l=>Math.abs(l.lean.angle)<=Math.PI*80/180));
-	close(lines[5].delay,.18);
 });
 
-test('latitude motion stays on the sphere and rejoins at phrase and cycle boundaries in either mix',()=>{
-	const {members}=arrange([line(-20,-20,20,20),shape(8,8),shape(10,0,10),...dots])!;
-	for(const length_samples of [4800,7200]){
-		const move=bodyMotion({...cycle,length_samples});
-		for(const m of members){
+test('the song keeps the sphere radius, returns before the seam and seeks identically in each mix',()=>{
+	const body=arrange([line(-20,-20,20,20),shape(8,8),shape(10,0,10),...dots])!;
+	const saved=structuredClone(body);
+	for(const beat_samples of [24000,19200,16000]){
+		const length_samples=96*beat_samples;
+		const make=()=>bodyMotion({...cycle,beat_samples,length_samples},body,body.members.map((_,i)=>i),
+			new Map([[1,notes(5,10,15)],[4,notes(8,14,26)]]),beat);
+		const move=make(),again=make();
+		for(const m of body.members){
 			assert.ok(m);
 			const at=(frame:number,open=1)=>move(m,frame,open,m.x,m.y);
-			for(let f=0;f<length_samples;f+=37){
+			for(let f=0;f<length_samples;f+=17333){
 				const original=at(f,0);
 				close(original.x,m.x);close(original.y,m.y);close(original.z,0);
 				close(original.lean?.angle??0,0);close(perspective(m,20,0),1);
 				if(m.kind==='surface') close(norm(at(f)),40);
+				assert.deepEqual(at(f),again(m,f,1,m.x,m.y));
 			}
-			assert.deepEqual(at(0),at(length_samples/3));
+			assert.deepEqual(at(0),at(length_samples-beat));
 			assert.deepEqual(at(0),at(length_samples));
+		}
+	}
+	assert.deepEqual(body,saved);
+});
+
+test('a line or its single bead starts the slide on the attack and passes it to a silent sphere',()=>{
+	const body=arrange([line(0,0,30,0),shape(7,0),...dots])!;
+	const bead=body.members[2]!;
+	for(const id of [1,2]){
+		const move=bodyMotion(cycle,body,body.members.map((_,i)=>i),new Map([[id,notes(.5,4)]]),beat);
+		const x=(t:number)=>move(bead,t*beat,1,7,0).x;
+		close(x(4),7);
+		assert.notEqual(x(4.01),7);
+		const moved=(t:number)=>body.members.slice(3).filter(m=>m && Math.abs(move(m,t*beat,1,m.x,m.y).x-m.x)>1e-6);
+		assert.equal(moved(4.5).length,0);
+		assert.equal(moved(5).length,1);
+	}
+});
+
+test('a ripple leaves an upcoming solo alone and reaches a free neighbour',()=>{
+	const body=arrange(dots)!;
+	const move=bodyMotion(cycle,body,body.members.map((_,i)=>i),new Map([[1,notes(4)],[2,notes(8)]]),beat);
+	const at=(i:number,t:number)=>{
+		const m=body.members[i]!;
+		return move(m,t*beat,1,m.x,m.y);
+	};
+	assert.deepEqual(at(1,0),at(1,4));
+	assert.notDeepEqual(at(1,0),at(1,4.01));
+	assert.deepEqual(at(2,0),at(2,8));
+	assert.notDeepEqual(at(2,0),at(2,8.01));
+	assert.notDeepEqual(at(3,0),at(3,6));
+});
+
+test('silence and lines without balls leave the original positions alone',()=>{
+	for(const body of [arrange(dots)!,arrange(Array.from({length:8},()=>line(-20,0,20,0)))!]){
+		const move=bodyMotion(cycle,body,body.members.map((_,i)=>i),new Map(),beat);
+		for(const m of body.members){
+			assert.ok(m);
+			assert.deepEqual(move(m,0,1,m.x,m.y),move(m,13*beat,1,m.x,m.y));
 		}
 	}
 });

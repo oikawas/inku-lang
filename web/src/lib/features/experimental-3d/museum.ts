@@ -1,6 +1,6 @@
 import { bodyMotion, museumBody, type Body } from './museumBody';
 import { scoreMarks } from './painting';
-import { movement } from './museumMovement';
+import { movement, movementTracks } from './museumMovement';
 import { accentMotion, type MuseumStyle } from './museumStyle';
 import { base } from '$app/paths';
 import { ONPU_WEB_BUILD } from '../onpu/build.generated';
@@ -201,7 +201,7 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 			},cycle.length_samples);
 			stage=makeStage(broad.kind,broad.pieces,broad.short,cycle,holds);
 		}
-		return {finishes,light,notes,dialogue,counter,stage,bodyAt:broad.body?bodyMotion(cycle):undefined,move:movement(text,style,still),pose(frame:number) {
+		return {finishes,light,notes,dialogue,counter,stage,bodyAt:broad.body?bodyMotion(cycle,broad.body,broad.pieces.map(p=>p.source),movementTracks(JSON.parse(text)),still):undefined,move:movement(text,style,still),pose(frame:number) {
 			const data = new Float32Array(api.memory.buffer, out, 9+2*sources.length);
 			data.set(sources,9);
 			data.set(sources,9+sources.length);

@@ -50,10 +50,7 @@ function turned(turns:Turn[],t:number,span:number,length:number) {
 	return 0;
 }
 
-// Express the core's per-object pulse as a path. Compute from score time,
-// never frame deltas: seeking and film export must land in the same place.
-export function movement(text:string, style:MuseumStyle, still=0) {
-	const score:{layers:Line[];cycle:{length_samples:number;beat_samples:number}}=JSON.parse(text);
+export function movementTracks(score:{layers:Line[];cycle:{length_samples:number}}){
 	const length=score.cycle.length_samples;
 	const tracks=new Map<number,Cue[]>();
 	for(const l of score.layers) {
@@ -73,6 +70,15 @@ export function movement(text:string, style:MuseumStyle, still=0) {
 		}
 	}
 	for(const cues of tracks.values()) cues.sort((a,b)=>a.at-b.at);
+	return tracks;
+}
+
+// Express the core's per-object pulse as a path. Compute from score time,
+// never frame deltas: seeking and film export must land in the same place.
+export function movement(text:string, style:MuseumStyle, still=0) {
+	const score:{layers:Line[];cycle:{length_samples:number;beat_samples:number}}=JSON.parse(text);
+	const length=score.cycle.length_samples;
+	const tracks=movementTracks(score);
 	const span=score.cycle.beat_samples*turnBeats(score.cycle.beat_samples,style);
 	const turns=new Map([...tracks].map(([id,cues])=>[id,turnsOf(cues,id,span,length,still)]));
 	const size=style==='quiet'?.65:style==='beat'?1:1.25;

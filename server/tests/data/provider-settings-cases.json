@@ -2170,7 +2170,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+d7e09f7db8bd",
+        "model_catalog_version": "4.3.0+adb754bcd17a",
         "providers": {
           "openai": {
             "active": true,
@@ -3049,7 +3049,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+d7e09f7db8bd",
+        "model_catalog_version": "4.3.0+adb754bcd17a",
         "providers": {
           "openai": {
             "active": true,
@@ -3954,7 +3954,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+d7e09f7db8bd",
+        "model_catalog_version": "4.3.0+adb754bcd17a",
         "providers": {
           "openai": {
             "active": true,
@@ -4865,7 +4865,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+d7e09f7db8bd",
+        "model_catalog_version": "4.3.0+adb754bcd17a",
         "providers": {
           "openai": {
             "active": true,
@@ -49443,7 +49443,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+d7e09f7db8bd",
+        "model_catalog_version": "4.3.0+adb754bcd17a",
         "providers": {
           "openai": {
             "active": true,
@@ -50374,7 +50374,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+d7e09f7db8bd",
+        "model_catalog_version": "4.3.0+adb754bcd17a",
         "providers": {
           "openai": {
             "active": true,
@@ -51236,7 +51236,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+d7e09f7db8bd",
+        "model_catalog_version": "4.3.0+adb754bcd17a",
         "providers": {
           "openai": {
             "active": true,
@@ -52123,7 +52123,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+d7e09f7db8bd",
+        "model_catalog_version": "4.3.0+adb754bcd17a",
         "providers": {
           "openai": {
             "active": true,

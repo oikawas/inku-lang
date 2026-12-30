@@ -1,7 +1,7 @@
 {
  "schema": "inku.model-catalog.v2",
- "version": "4.2.0",
- "updated": "2026-12-05",
+ "version": "4.3.0",
+ "updated": "2026-12-30",
  "labels": [
   {
    "id": "measured",
@@ -1119,6 +1119,20 @@
      "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 81.2 秒、約 0.0153 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
      "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 81.2 seconds on average, an estimated 0.0153 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
      "drawing_quality_llm": 1
+    },
+    {
+     "id": "claude-sonnet-5-6",
+     "label": "Claude Sonnet 5.6",
+     "purposes": [
+      "llm",
+      "vision"
+     ],
+     "recommendation_llm": 3,
+     "speed_llm_seconds": 93.6,
+     "cost_usd_llm": 0.2027,
+     "comment_ja": "12-30 の計測で10回とも成功。描画 1 枚は平均約 93.6 秒、約 0.2027 USD の見積もり（キャッシュの書き込み料は含まない）。12-02 の調査とは描いた文と版が違う。画像の読み取りは未評価。描画力は作者の評価。",
+     "comment_en": "Succeeded in all 10 runs on 12-30. One drawing took 93.6 seconds on average, an estimated 0.2027 USD, excluding cache writes. The texts and the app version differ from the 12-02 survey. Picture reading was not evaluated. Drawing quality was rated by the author.",
+     "drawing_quality_llm": 3
     },
     {
      "id": "claude-sonnet-5-5",

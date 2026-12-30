@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed missing fills in PNGs of shapes several times larger than the canvas and missing tiles along the right or bottom of large exports on Mac, iPhone and iPad. The fix takes effect in each app with the next version that includes it.
+
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.

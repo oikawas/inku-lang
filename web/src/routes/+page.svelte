@@ -70,7 +70,7 @@
 	import RunStatus from '$lib/components/RunStatus.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { toggleHistoryStripField } from '$lib/historyStripFields';
-	import { modelDisplayName, modelShortName, modelStripName, qualifiedModelRef, splitModelReference, type Provider, type ProviderGroup, type ModelLabel } from '$lib/models';
+	import { preferredVisionModel, modelDisplayName, modelShortName, modelStripName, qualifiedModelRef, splitModelReference, type Provider, type ProviderGroup, type ModelLabel } from '$lib/models';
 	import { setModelLabelTable, setRecommendationTierTable } from '$lib/modelMeta';
 	import { clearChatGPTReferences, clearModelReferences, configureModelReferences, disableModelReferences, loadModelReferences, refreshModelReferences, type ReferenceQuery } from '$lib/modelReferences';
 	import { t, getLang, initLang } from '$lib/i18n/index.svelte';
@@ -1237,7 +1237,6 @@
 			availableModelCatalog = data.drawing_catalog ?? data.llm_catalog ?? data.catalog;
 			demoPromptModelCatalog = demoInstructionModelGroups(availableModelCatalog);
 			availableVisionModelCatalog = (data.vision_catalog ?? data.catalog)
-				.map((group) => ({ ...group, models: group.models.filter((model) => model.purposes?.includes('vision')) }))
 				.filter((group) => group.models.length > 0);
 			availableModelsLoaded = true;
 			modelCatalogStatus = 'ready';
@@ -1261,10 +1260,12 @@
 				stage2Provider = fallbackGroup?.id ?? stage2Provider;
 				stage2Model = fallbackGroup?.models[0]?.id ?? stage2Model;
 			}
-			if (!modelSelectionOpen && !refinementModelSelection && !visionModelsFor(visionProvider).some((model) => model.id === visionModel)) {
-				const fallbackGroup = availableVisionModelCatalog.find((group) => group.models.length > 0);
-				visionProvider = fallbackGroup?.id ?? visionProvider;
-				visionModel = fallbackGroup?.models[0]?.id ?? visionModel;
+			if (!modelSelectionOpen && !refinementModelSelection) {
+				const defaults = data.settings.model_defaults;
+				const choice = preferredVisionModel(availableVisionModelCatalog,
+					[visionProvider, visionModel], [defaults?.vision_provider, defaults?.vision_model], [stage1Provider, stage1Model]);
+				visionProvider = choice?.provider ?? '';
+				visionModel = choice?.model ?? '';
 			}
 			const okugakiModelAvailable = availableVisionModelCatalog.some((group) =>
 				group.models.some((model) => qualifiedModelRef(group.id, model.id) === okugakiModel)
@@ -3464,7 +3465,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						actionError={work.pipelineActionError}
 						reason={work.endedRunView?.view?.reason ?? null}
 						messageKey={work.endedRunView?.view?.message_key ?? null}
-						providerFailure={work.endedRunView?.view?.display_provider_failure ?? null}
+						providerFailure={work.endedRunView?.view?.message_key === 'imageDdlFailed' ? work.endedRunView.view.provider_failure : work.endedRunView?.view?.display_provider_failure ?? null}
 						interruptedSend={work.pipelineView?.next?.kind === 'cancel_interrupted_send'}
 						onCancelInterrupted={work.cancelInterruptedSend}
 						usageUrl={chatgptUsageUrl}

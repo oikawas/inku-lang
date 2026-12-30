@@ -5,26 +5,19 @@
 // 2026-11-12: every float shown while choosing a model is abolished).
 import type { ModelLabel, ModelOption } from './models';
 
-export type ModelPurpose = 'llm' | 'vision';
-
 // Which stage is choosing the model. 'both' assigns one model to both stages.
 export type ModelStage = 'stage1' | 'stage2' | 'both';
 
-// v1.98: Recommendations are measured per purpose because LLM evaluation uses
-// three successful runs, schema validity, and correction frequency, while Vision
-// uses visual-feature recall. Calls without purpose use the model's highest score.
-//
-// stage narrows the LLM score further. Models measured end to end (all NVIDIA
+// The stage narrows the LLM score further. Models measured end to end (all NVIDIA
 // and Ollama Cloud models) fall back to recommendation_llm, so a stage argument
 // does not change their result. 'both' takes the lower stage score because a
 // model assigned to both stages is limited by its weaker one. Using max would
 // let qwen3.5:4b's Stage 1 result hide its 32% Stage 2 coverage and appear as ★5.
 export function modelRecommendationLevel(
 	model: ModelOption,
-	purpose?: ModelPurpose,
 	stage?: ModelStage
 ): number {
-	return model.selection?.levels[purpose ?? 'none'][stage ?? 'none'] ?? 0;
+	return model.selection?.levels.llm[stage ?? 'none'] ?? 0;
 }
 
 // The card prints three tiers (the author, 2026-10-13). The stored levels keep
@@ -33,10 +26,9 @@ export function modelRecommendationLevel(
 // Each model carries its tiers in `selection.tiers`.
 export function modelRecommendationTier(
 	model: ModelOption,
-	purpose?: ModelPurpose,
 	stage?: ModelStage
 ): number {
-	return model.selection?.tiers[purpose ?? 'none'][stage ?? 'none'] ?? 0;
+	return model.selection?.tiers.llm[stage ?? 'none'] ?? 0;
 }
 
 // The core's tier for each stored level ("0" to "5"), for a level the model
@@ -54,10 +46,9 @@ export function recommendationTierOfLevel(level: number): number {
 
 export function modelRecommendationStars(
 	model: ModelOption,
-	purpose?: ModelPurpose,
 	stage?: ModelStage
 ): string {
-	const tier = modelRecommendationTier(model, purpose, stage);
+	const tier = modelRecommendationTier(model, stage);
 	return tier > 0 ? `${'★'.repeat(tier)}${'☆'.repeat(3 - tier)}` : 'N/A';
 }
 
@@ -73,34 +64,20 @@ export function modelDrawingStars(model: ModelOption): string {
 
 export function modelRecommendation(
 	model: ModelOption,
-	purpose?: ModelPurpose,
 	stage?: ModelStage
 ): string {
-	const tier = modelRecommendationTier(model, purpose, stage);
-	return tier > 0 ? `${modelRecommendationStars(model, purpose, stage)} (${tier}/3)` : 'N/A';
+	const tier = modelRecommendationTier(model, stage);
+	return tier > 0 ? `${modelRecommendationStars(model, stage)} (${tier}/3)` : 'N/A';
 }
 
-// The Server returns a core-generated key for each purpose and stage.
-export function sortModels(models: ModelOption[], purpose?: ModelPurpose, stage?: ModelStage): ModelOption[] {
+// The Server returns a core-generated key for each stage.
+export function sortModels(models: ModelOption[], stage?: ModelStage): ModelOption[] {
 	return [...models].sort((a, b) => {
-		const left = a.selection?.sort_keys[purpose ?? 'none'][stage ?? 'none'];
-		const right = b.selection?.sort_keys[purpose ?? 'none'][stage ?? 'none'];
+		const left = a.selection?.sort_keys.llm[stage ?? 'none'];
+		const right = b.selection?.sort_keys.llm[stage ?? 'none'];
 		if (left === undefined || right === undefined) return 0;
 		return left < right ? -1 : left > right ? 1 : 0;
 	});
-}
-
-// "LLM … / Vision …" for whichever of the two was measured, or null for neither.
-function perPurpose(
-	llm: number | undefined,
-	vision: number | undefined,
-	format: (value: number, purpose: ModelPurpose) => string
-): string | null {
-	const parts = [
-		...(typeof llm === 'number' ? [`LLM ${format(llm, 'llm')}`] : []),
-		...(typeof vision === 'number' ? [`Vision ${format(vision, 'vision')}`] : [])
-	];
-	return parts.length > 0 ? parts.join(' / ') : null;
 }
 
 // The measured means are a reference, not a promise: one sample of six
@@ -108,9 +85,10 @@ function perPurpose(
 // keeps its label.
 export function modelSpeed(model: ModelOption, isJapanese: boolean): string {
 	const seconds = (value: number) => (value < 100 ? value.toFixed(1) : String(Math.round(value)));
-	const means = perPurpose(model.speed_llm_seconds, model.speed_vision_seconds, (value) =>
-		isJapanese ? `平均 ${seconds(value)}秒` : `mean ${seconds(value)} s`);
-	if (means) return isJapanese ? `${means}（参考値）` : `${means} (reference)`;
+	if (typeof model.speed_llm_seconds === 'number') {
+		const mean = seconds(model.speed_llm_seconds);
+		return isJapanese ? `平均 ${mean}秒（参考値）` : `mean ${mean} s (reference)`;
+	}
 	return model.speed_label || '—';
 }
 

@@ -55,6 +55,10 @@ def check_vision_access(connection: dict[str, Any], model_id: str, *, settings: 
         raise ChatGPTError(chatgpt_routing_error(target.get("reason")))
 
 
+class VisionRequestRejected(ProviderFailure):
+    """The provider refused an image request without asking us to retry."""
+
+
 def vision_text(connection: dict[str, Any], model_id: str, *, system: str, text: str, images: list[str],
                 temperature: float, max_tokens: int, transport: httpx.BaseTransport | None = None) -> str:
     """Ask once and return the answer's text, stripped. A timeout is a TimeoutError."""
@@ -95,6 +99,8 @@ def vision_text(connection: dict[str, Any], model_id: str, *, system: str, text:
             "action": "vision", "provider": connection.get("id"), "model": model_id,
             "status": response.status_code, **provider_wire.refusal(response.content[:16384]),
         }, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+    if 400 <= response.status_code < 500 and response.status_code != 429:
+        raise VisionRequestRejected("Vision provider refused the request")
     try:
         response.raise_for_status()
     except httpx.HTTPStatusError as exc:

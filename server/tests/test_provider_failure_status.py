@@ -40,6 +40,18 @@ def route(monkeypatch, tmp_path):
     engine.dispose()
 
 
+@pytest.mark.parametrize("status", [400, 403, 422, 429, 500])
+def test_colophon_reports_only_non_rate_limited_client_refusals(route, monkeypatch, status):
+    invoke, _ = route
+    transport = httpx.MockTransport(lambda request: httpx.Response(status, json={"error": "private"}))
+    monkeypatch.setattr(vision_client, "send_text", lambda *args, **kwargs: text_provider.send_text(
+        *args, **{**kwargs, "transport": transport}))
+    with pytest.raises(HTTPException) as raised:
+        invoke("colophon")
+    assert raised.value.status_code == 502
+    assert raised.value.detail == ({"code": "provider_rejected"} if status < 429 else "okugaki generation failed")
+
+
 @pytest.mark.parametrize("endpoint", ["demo", "colophon"])
 @pytest.mark.parametrize("failure,status", [
     (ProviderFailure("upstream secret"), 502),

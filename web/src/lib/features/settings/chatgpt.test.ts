@@ -349,7 +349,7 @@ test('connected guide leads to personal model settings with explicit publication
 	const { createModelAdministration } = await import('data:text/javascript;base64,' + Buffer.from(adminCode).toString('base64'));
 	const requests: { path: string; body?: unknown }[] = [];
 	let saved = { profile_id: 'profile', generation: 1, models: [] as any[], enabled_models: {} as Record<string, boolean>,
-		assessment_keys: ['recommendation_vision', 'recommendation_stage1', 'speed_label', 'comment_ja'] };
+		assessment_keys: ['recommendation_llm', 'recommendation_stage1', 'speed_label', 'comment_ja'] };
 	const administration = createModelAdministration({
 		currentUser: () => ({ id: owner, permission_groups: admin ? ['admins'] : ['users'] }), chatgptAvailable: () => available,
 		loadAvailableModels() { changes++; }, requestConfirmation() {}, describeApiError() { return 'Error'; },
@@ -361,7 +361,7 @@ test('connected guide leads to personal model settings with explicit publication
 					const body = JSON.parse(String(init.body));
 					// A ChatGPT assessment is shared model settings, saved whole for the model that changed.
 					if (body.providers?.chatgpt) {
-						assert.deepEqual(body, { providers: { chatgpt: { models: [{ id: 'second-slug', label: 'First offered', recommendation_vision: 3, comment_ja: '共通の評価' }] } } });
+						assert.deepEqual(body, { providers: { chatgpt: { models: [{ id: 'second-slug', label: 'First offered', recommendation_llm: 3, comment_ja: '共通の評価' }] } } });
 						return response({ catalog: [], settings: { providers: {} } });
 					}
 					assert.deepEqual(Object.keys(body.providers), ['openai']);
@@ -375,11 +375,10 @@ test('connected guide leads to personal model settings with explicit publication
 			if (path.endsWith('/refresh')) return new Promise<Response>((resolve) => { deferred = resolve; });
 			if (init?.method === 'PUT') {
 				const body = JSON.parse(String(init.body));
-				assert.deepEqual(body, { profile_id: 'profile', generation: 1, published_models: ['second-slug'],
-					model_purposes: { 'second-slug': ['vision'], 'first-slug': [] } });
-				saved = { ...saved, models: [{ id: 'second-slug', label: 'First offered', purposes: ['vision'], enabled: true,
+				assert.deepEqual(body, { profile_id: 'profile', generation: 1, published_models: ['second-slug'] });
+				saved = { ...saved, models: [{ id: 'second-slug', label: 'First offered', enabled: true,
 					recommendation_stage1: 4, comment_ja: '実測の評価' },
-					{ id: 'first-slug', label: 'Second offered', purposes: [], enabled: false }], enabled_models: { 'second-slug': true, 'first-slug': false } };
+					{ id: 'first-slug', label: 'Second offered', enabled: false }], enabled_models: { 'second-slug': true, 'first-slug': false } };
 			}
 			return response(publicationAnswer(saved));
 		}
@@ -393,18 +392,15 @@ test('connected guide leads to personal model settings with explicit publication
 	deferred!(response(publicationAnswer(saved)));
 	await pending;
 	assert.deepEqual(administration.modelCatalog[0].models.map((model: any) => model.id), ['second-slug', 'first-slug']);
-	assert.deepEqual(administration.modelCatalog[0].models[0].purposes, ['llm', 'vision']);
 	assert.equal(administration.modelFetchResults.chatgpt.message, ja.chatgptModelsLoaded(2));
 	assert.equal(await administration.saveModelProvider('chatgpt', { models: [
-		{ id: 'second-slug', label: 'First offered', purposes: ['vision'], recommendation_stage1: 4, speed_label: '', comment_ja: '実測の評価' },
-		{ id: 'first-slug', label: 'Second offered', purposes: [] }
+		{ id: 'second-slug', label: 'First offered', recommendation_stage1: 4, speed_label: '', comment_ja: '実測の評価' },
+		{ id: 'first-slug', label: 'Second offered' }
 	], enabled_models: { 'second-slug': true, 'first-slug': false } }), true);
 	assert.equal(administration.modelSettings.providers.chatgpt.enabled_models['second-slug'], true);
-	assert.deepEqual(administration.modelCatalog[0].models[0].purposes, ['vision']);
 	assert.equal(administration.modelCatalog[0].models[0].recommendation_stage1, 4);
 	assert.equal(administration.modelCatalog[0].models[0].comment_ja, '実測の評価');
 	assert.equal(administration.modelCatalog[0].models[0].speed_label, undefined);
-	assert.deepEqual(administration.modelSettings.providers.chatgpt.models[1].purposes, []);
 	assert.equal(changes, 2);
 	const failed = administration.fetchProviderModels('chatgpt');
 	deferred!(new Response(JSON.stringify({ detail: { code: 'chatgpt_transport_unavailable' } }), { status: 503 }));
@@ -426,8 +422,8 @@ test('connected guide leads to personal model settings with explicit publication
 	assert.deepEqual(administration.modelCatalog.map((provider: any) => provider.id), ['chatgpt', 'openai']);
 	const before = requests.length;
 	assert.equal(await administration.saveModelProvider('chatgpt', { models: [
-		{ id: 'second-slug', label: 'First offered', purposes: ['vision'], recommendation_vision: 3, comment_ja: '共通の評価' },
-		{ id: 'first-slug', label: 'Second offered', purposes: [] }
+		{ id: 'second-slug', label: 'First offered', recommendation_llm: 3, comment_ja: '共通の評価' },
+		{ id: 'first-slug', label: 'Second offered' }
 	], enabled_models: { 'second-slug': true, 'first-slug': false } }), true);
 	// The shared core works out the save body and the changed assessment first (step 2, 2026-11-14).
 	assert.deepEqual(requests.slice(before).map((request) => request.path), ['/api/me/chatgpt/models/draft', '/api/settings/models', '/api/me/chatgpt/models/settings']);
@@ -444,7 +440,7 @@ test('connected guide leads to personal model settings with explicit publication
 	connection.reset();
 });
 
-test('personal publication picker exposes Vision use; the shared assessments are an administrator\'s to edit', async () => {
+test('personal publication picker hides legacy uses; the shared assessments are an administrator\'s to edit', async () => {
 	const source = readFileSync(new URL('./ModelAdministrationSettings.svelte', import.meta.url), 'utf8')
 		.replace("import { t } from '$lib/i18n/index.svelte';", `import { ja } from ${JSON.stringify(new URL('../../i18n/ja.ts', import.meta.url).href)}; const t = () => ja;`)
 		// The badge component is not under test here; a no-op stands in for it.
@@ -459,30 +455,25 @@ test('personal publication picker exposes Vision use; the shared assessments are
 		.replace(/(['"])svelte\/internal\/server\1/g, JSON.stringify(import.meta.resolve('svelte/internal/server')))
 		.replace(/(['"])svelte\1/g, JSON.stringify(import.meta.resolve('svelte')));
 	const view = (await import('data:text/javascript;base64,' + Buffer.from(generated).toString('base64'))).default;
-	const models = [{ id: 'vision-model', label: 'Vision model', purposes: ['vision'], speed_label: 'Upstream speed', comment_ja: '接続元の評価' },
-		{ id: 'no-purpose', label: 'Unused model', purposes: [] }];
+	const models = [{ id: 'vision-model', label: 'Vision model', speed_label: 'Upstream speed', comment_ja: '接続元の評価' },
+		{ id: 'no-purpose', label: 'Unused model' }];
 	const picker = (personalOnly: boolean) => render(view, { props: {
 		providerGroups: [{ id: 'chatgpt', label: ja.chatgptPlanLabel, models }], personalOnly,
 		administration: { modelSettings: { providers: { chatgpt: { enabled_models: { 'vision-model': true, 'no-purpose': false } } } },
 			modelFetchResults: {}, modelSettingsLoading: false }
 	} }).body;
 	const body = picker(true);
-	assert.match(body, /<option value="vision">/);
-	assert.match(body, /aria-label="vision-model LLM \/ Vision"/);
-	assert.match(body, /aria-pressed="true"[^>]*>Vision<\/button>/);
-	const unused = [...body.matchAll(/<article class="model-picker-entry">[\s\S]*?<\/article>/g)]
-		.find(([row]) => row.includes('<strong>no-purpose</strong>'))?.[0];
-	assert.ok(unused);
-	assert.match(unused, /<input type="checkbox"[^>]*\bdisabled\b/);
+	assert.doesNotMatch(body, /<option value="(?:vision|llm)">|model-purpose-controls/);
+	assert.match(body, /<strong>no-purpose<\/strong>/);
 	// Assessments are shared model settings (2026-10-13): a person publishes, an administrator assesses.
 	assert.doesNotMatch(body, /<details class="model-metadata-editor">/);
 	const administrator = picker(false);
 	assert.match(administrator, /<details class="model-metadata-editor">/);
 	assert.match(administrator, /Upstream speed/);
 	assert.match(administrator, /接続元の評価/);
-	for (const key of ['recommendation_llm', 'recommendation_vision'] as const) assert.ok(administrator.includes(ja.settingsModelRecommendationFields[key]));
+	assert.ok(administrator.includes(ja.settingsModelRecommendationFields.recommendation_llm));
 	assert.ok(!administrator.includes(ja.settingsModelRecommendationFields.recommendation_stage1));
-	assert.match(administrator, /平均秒数 Vision/);
+	assert.doesNotMatch(administrator, /平均秒数 Vision/);
 });
 
 test('sign-out posts to the one registration, and a return from the Mac helper re-reads the state', async () => {

@@ -5,6 +5,25 @@ import { describeApiErrorDetail, describeDrawingApiErrorDetail } from './apiErro
 import { ja } from './i18n/ja.ts';
 import { en } from './i18n/en.ts';
 
+test('image refusal guidance excludes credentials and ChatGPT failures', () => {
+	for (const strings of [ja, en]) {
+		const message = (failure: Record<string, unknown>) => describeApiErrorDetail({
+			code: 'pipeline_author_action_required', current_view: {
+				view: { reason: 'image_ddl_failed', message_key: 'imageDdlFailed', display_provider_failure: null,
+					provider_failure: { failure: 'provider_rejected', ...failure } }
+			}
+		}, 422, strings);
+		assert.equal(describeApiErrorDetail({ code: 'image_ddl_failed', provider_failure: { failure: 'provider_rejected' } }, 422, strings), message({}));
+		assert.equal(describeApiErrorDetail({ code: 'image_ddl_failed', provider_failure: { failure: 'provider_rejected', detail: 'credentials_unavailable' } }, 422, strings), strings.imageDdlFailed);
+		assert.ok(message({}).endsWith(strings.imageProviderRejected));
+		assert.equal(message({ detail: 'credentials_unavailable' }), strings.imageDdlFailed);
+		assert.equal(message({ chatgpt: { code: 'chatgpt_not_connected' } }), strings.imageDdlFailed);
+		assert.equal(message({ failure: 'transport_timeout' }), strings.imageDdlFailed);
+		assert.equal(describeApiErrorDetail({ code: 'provider_rejected' }, 502, strings), strings.okugakiProviderRejected);
+		assert.equal(describeApiErrorDetail({ code: 'model_not_offered' }, 403, strings), strings.errorModelNotOffered);
+	}
+});
+
 test('expired uploads and failed image decoding tell the author how to select a usable source', () => {
 	for (const strings of [ja, en]) {
 		assert.equal(describeApiErrorDetail({ code: 'image_expired' }, 410, strings), strings.imageMissing);

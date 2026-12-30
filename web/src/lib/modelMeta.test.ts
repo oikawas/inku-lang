@@ -35,7 +35,7 @@ test('a model with a purpose is selectable whatever the measurement did', () => 
 test('models are listed by the level the Server worked out, the higher first', () => {
 	const high = coreModel({ id: 'a', label: 'a', purposes: ['llm'] as ('llm' | 'vision')[], recommendation_llm: 5 });
 	const low = coreModel({ id: 'b', label: 'b', recommendation_llm: 1 });
-	assert.deepEqual(sortModels([low, high], 'llm').map((model) => model.id), ['a', 'b']);
+	assert.deepEqual(sortModels([low, high]).map((model) => model.id), ['a', 'b']);
 });
 
 test('the labels the Server worked out decide the fold and the publication, as the shared cases say', () => {
@@ -71,8 +71,8 @@ test('the server selection decides whether the model can be chosen', () => {
 
 test('measured means read as a reference and replace the old label; an unmeasured model keeps it', () => {
 	const measured = { id: 'x', label: 'x', speed_label: '中央値 11s', speed_llm_seconds: 12.53, speed_vision_seconds: 2.2 };
-	assert.equal(modelSpeed(measured, true), 'LLM 平均 12.5秒 / Vision 平均 2.2秒（参考値）');
-	assert.equal(modelSpeed(measured, false), 'LLM mean 12.5 s / Vision mean 2.2 s (reference)');
+	assert.equal(modelSpeed(measured, true), '平均 12.5秒（参考値）');
+	assert.equal(modelSpeed(measured, false), 'mean 12.5 s (reference)');
 	assert.equal(modelSpeed({ id: 'x', label: 'x', speed_label: '中央値 11s' }, true), '中央値 11s');
 });
 
@@ -84,8 +84,8 @@ test('tiers come from the core: its table, its per-model answers, and the shared
 	for (const row of shared.tier_cases) assert.equal(recommendationTierOfLevel(row.level), row.tier, String(row.level));
 	for (const [key, selection] of Object.entries(fixtures.models)) {
 		const model = { ...JSON.parse(key), selection } as ModelOption;
-		const level = modelRecommendationLevel(model, 'llm', 'stage1');
-		assert.equal(modelRecommendationTier(model, 'llm', 'stage1'), recommendationTierOfLevel(level), key);
+		const level = modelRecommendationLevel(model, 'stage1');
+		assert.equal(modelRecommendationTier(model, 'stage1'), recommendationTierOfLevel(level), key);
 	}
 });
 

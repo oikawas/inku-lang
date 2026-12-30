@@ -79,7 +79,7 @@ def test_a_paint_request_without_kotei_makes_the_same_run_options():
 
 def test_kotei_on_reaches_the_manifest_only_for_read_and_draw(monkeypatch):
     without = _description_config(monkeypatch, {"route": "read_and_draw"})
-    assert without["description_ddl"] == {"review": without["description_ddl"]["review"], "colors": True, "placement": "words"}
+    assert without["description_ddl"] == {"review": True, "colors": True, "placement": "words"}
     off = _description_config(monkeypatch, {"route": "read_and_draw", "kotei": "off"})
     assert off["description_ddl"] == without["description_ddl"]
     on = _description_config(monkeypatch, {"route": "read_and_draw", "kotei": "on"})

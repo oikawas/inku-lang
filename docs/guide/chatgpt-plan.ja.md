@@ -8,13 +8,13 @@
 
 初版のローカル接続は Web・API・ブラウザが同じ PC で動くソース版を対象としました。サーバー・Web は通常の描画に加えて奥書やデモ指示生成にも ChatGPT でサインインを使えます。Docker Desktop のコンテナは、固定の戻りの番号を PC のループバックへ公開し、コンテナ内のサーバーが自分で戻りを受けます（下の「リリース版・ソースビルドのコンテナで接続する」）。モデル検査は対象外です。Android の現行の接続は [Android 仕様](../../android/ANDROID_SPEC.ja.md)、Apple（macOS / iPad / iPhone）の現行の接続は [Swift 仕様](../../apple/SWIFT_SPEC.ja.md) を参照してください。
 
-## Vision のモデルを公開する
+## モデルを公開する
 
-設定の「モデル設定」で「ChatGPT でサインイン」を選び、「モデル選択」を開いて LLM／Vision の用途と公開状態を保存します。用途の保存がないモデルは両用途となり、用途なしのモデルは公開できません。「Vision」で絞り込むと対象を確認できます。公開した Vision モデルは、奥書・画像から書く作品・見比べなどの Vision 選択肢に「ChatGPT でサインイン」として表示されます。モデルの詳細情報は取得元の参照表示です。
+設定の「モデル設定」で「ChatGPT でサインイン」を選び、「公開モデルを選択」を開きます。一覧を取得し、公開するモデルを選んで保存します。公開したモデルは本人の描画・画像・奥書の候補に出ます。描画と画像に使うモデルは別々に選べます。
 
-用途は登録内の `model_purposes` へ保存します。`GET/PUT /api/me/chatgpt/models/settings` の応答は各モデルの `purposes` と従来の `enabled`／`enabled_models` を返し、PUT は `profile_id`、`generation`、`published_models` と任意の `model_purposes` マップを受けます。マップを省くと既存用途を保持し、指定したモデルだけを更新します。
+`PUT /api/me/chatgpt/models/settings` に `profile_id`、`generation`、`published_models` を渡します。旧画面から届く `model_purposes` は無視します。
 
-Vision の要求は開始時の本人・プロファイル ID・世代を固定して Responses へ画像とテキストを送ります。ツール・温度・出力トークン上限を送らず、完了した応答の `output_text` を連結して読みます。未公開・一覧外・Vision 用途なしなら要求を送らず `chatgpt_model_not_offered` で断ります。途中の切断・未完了・拒否は回答として使いません。奥書のキャッシュも登録ごとに分離し、公開を撤回したモデルには再利用しません。
+Vision の要求は開始時の本人・プロファイル ID・世代を固定して Responses へ画像とテキストを送ります。ツール・温度・出力トークン上限を送らず、完了した応答の `output_text` を連結して読みます。未公開・一覧外なら要求を送らず `chatgpt_model_not_offered` で断ります。途中の切断・未完了・拒否は回答として使いません。奥書のキャッシュも登録ごとに分離し、公開を撤回したモデルには再利用しません。
 
 ## 同じ PC で接続する
 
@@ -138,7 +138,7 @@ docker compose exec -T --user 10001:10001 api inku-chatgpt import < sealed.json
 
 ## 描画とサインアウト
 
-写生文、色カタログ選択、言葉で描く（`read_and_draw` の書く・見比べ）、型を埋める、構図の読み、法則の段、配色の段、画像から書く作品（Vision 公開モデル使用時）、可視ホールの補完、作品名（`work_title`）へ同じ描画モデルを使います。構図の読みは `read_composition` を、法則の段は `choose_laws` を、配色の段は `choose_colors` を受け、観測の時間と利用量は主段から分けてそれぞれ `composition`・`laws`・`colors` へ記録します。読み・法則・配色が使えないときの既定フォールバックは共有 Rust が決めます。Rust のプロンプト・スキーマ・検証・再試行・Score/SVG は継承します。Responses は `store:false`・SSE で、温度や出力トークンの旧パラメータを流用せず、必要な JSON を一つの名前空間付き関数呼出しで受け取ります。正しい `response.completed` だけを採用し、途中切断、拒否、未知ツール、サイズ超過、後続の利用枠超過では部分 JSON があっても失敗です。
+写生文、色カタログ選択、言葉で描く（`read_and_draw` の書く・見比べ）、型を埋める、構図の読み、法則の段、配色の段、可視ホールの補完、作品名（`work_title`）へ同じ描画モデルを使います。構図の読みは `read_composition` を、法則の段は `choose_laws` を、配色の段は `choose_colors` を受け、観測の時間と利用量は主段から分けてそれぞれ `composition`・`laws`・`colors` へ記録します。読み・法則・配色が使えないときの既定フォールバックは共有 Rust が決めます。Rust のプロンプト・スキーマ・検証・再試行・Score/SVG は継承します。Responses は `store:false`・SSE で、温度や出力トークンの旧パラメータを流用せず、必要な JSON を一つの名前空間付き関数呼出しで受け取ります。正しい `response.completed` だけを採用し、途中切断、拒否、未知ツール、サイズ超過、後続の利用枠超過では部分 JSON があっても失敗です。
 
 実行は開始時のプロファイル・世代へ固定し、再認証は次の実行に適用します。キャンセル、サインアウト、inku ログアウト、モード変更、サーバー終了は新規通信と遅い結果の採用を止めます。プロファイルごとに同時に 4 本まで送り、超えた分は空くのを待ちます。トークンの更新は所有者単位で 1 つずつです。サインアウトは、離れた所のボタンをその場で確かめてから行い、ローカルのトークンを直ちに消し、登録の識別情報・クライアント ID・ホスト ID・公開設定を残します。OpenAI には登録を消す API が無いため、inku に削除はありません。ChatGPT の設定で inku の接続を外せ、外した後のサインインは新しい登録になります。リモート失効の失敗は未確認と表示します。[セッション](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
 

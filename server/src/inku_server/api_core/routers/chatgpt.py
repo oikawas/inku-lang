@@ -230,10 +230,7 @@ class PublishedModelsBody(BaseModel):
         max_length=1024,
         description="Model ids to publish, each 1 to 256 characters and at most 1,024 ids. Each must be in the offered list of the profile. Null leaves the published selection unchanged.",
     )
-    model_purposes: dict[Annotated[str, Field(min_length=1, max_length=256)], list[Literal["llm", "vision"]]] | None = Field(
-        default=None,
-        description="For each offered model id, the purposes it is published for, from `llm` and `vision`. The listed models' purposes are replaced and the others are kept. Null leaves the stored purposes unchanged.",
-    )
+    model_purposes: object | None = Field(default=None, description="Ignored. Accepted for older clients.")
 
 
 def _publication_answer(actor: str, publication: dict) -> dict:
@@ -260,14 +257,14 @@ def model_settings(actor: str = Depends(owner)) -> dict:
 
 @router.put("/models/settings", summary="Save published models for the active Sign in with ChatGPT profile")
 def publish_models(body: PublishedModelsBody, actor: str = Depends(owner)) -> dict:
-    """Save which models are published for the active Sign in with ChatGPT profile, and their purposes.
+    """Save which models are published for the active Sign in with ChatGPT profile.
 
     Returns the saved settings. Returns 403 when a model is not in the profile's offered list, when the
     profile is no longer the active profile, or when its sign-in generation has changed.
     """
     try:
         # Assessments are shared model settings now, saved through /api/settings/models.
-        saved = save_publication(actor, body.profile_id, body.generation, body.published_models, body.model_purposes)
+        saved = save_publication(actor, body.profile_id, body.generation, body.published_models)
         return _publication_answer(actor, saved)
     except ChatGPTError as error:
         raise _error(error) from None
@@ -305,8 +302,8 @@ class PublicationDraftBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     publication: dict = Field(description="The publication settings as GET /api/me/chatgpt/models/settings returned them.")
-    draft: dict | None = Field(default=None, description="The draft (`selected`, `purposes`) the previous answer returned; null opens from the publication.")
-    edit: dict | None = Field(default=None, description="One edit: `toggle_model`, `toggle_purpose` or `select_all`; null applies none.")
+    draft: dict | None = Field(default=None, description="The draft (selected models) the previous answer returned; null opens from the publication.")
+    edit: dict | None = Field(default=None, description="Toggle one model or select all. Legacy toggle_purpose edits are ignored.")
     administrator: bool = Field(default=False, description="True when the caller may change the shared assessments.")
     assessment_drafts: dict = Field(default_factory=dict, description="An administrator's assessment drafts, by model id.")
 
@@ -319,6 +316,10 @@ def publication_draft(body: PublicationDraftBody) -> dict:
     Responds 422 with the code `chatgpt_invalid_draft` when the shared core refuses the draft.
     """
     request = {key: value for key, value in body.model_dump().items() if value is not None}
+    if request.get("edit", {}).get("kind") == "toggle_purpose":
+        request.pop("edit")
+    if "draft" in request:
+        request["draft"].pop("purposes", None)
     try:
         return core_catalog("sign_in_publication_draft", service="chatgpt", **request)
     except ValueError:

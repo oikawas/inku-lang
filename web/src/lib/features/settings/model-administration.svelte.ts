@@ -66,8 +66,7 @@ export type ModelAdministration = {
 type ChatGPTPublication = {
 	profile_id: string;
 	generation: number;
-	// The shared core gives every published model its purposes.
-	models: (ModelOption & { purposes: ('llm' | 'vision')[] })[];
+	models: ModelOption[];
 	enabled_models: Record<string, boolean>;
 	model_labels?: ModelLabel[];
 	assessment_keys?: (keyof ModelOption)[];
@@ -82,15 +81,14 @@ type ChatGPTPublication = {
 
 export type ChatGPTDraftEdit =
 	| { kind: 'toggle_model'; id: string; selected: boolean }
-	| { kind: 'toggle_purpose'; id: string; purpose: 'llm' | 'vision' }
 	| { kind: 'select_all'; ids: string[]; selected: boolean };
 export type ChatGPTDraft = {
-	draft: { selected: Record<string, boolean>; purposes: Record<string, ('llm' | 'vision')[]> };
-	rows: { id: string; selected: boolean; can_toggle: boolean; purposes: ('llm' | 'vision')[] }[];
+	draft: { selected: Record<string, boolean> };
+	rows: { id: string; selected: boolean; can_toggle: boolean }[];
 	dirty: boolean;
 	can_refresh: boolean;
 	can_save: boolean;
-	save: { profile_id: string; generation: number; published_models: string[]; model_purposes: Record<string, ('llm' | 'vision')[]> };
+	save: { profile_id: string; generation: number; published_models: string[] };
 	assessments: Record<string, unknown>[];
 };
 
@@ -150,7 +148,7 @@ export function createModelAdministration<TActor extends SettingsActor>(
 		const { service: _service, group: _group, state: _state, ...publication } = chatgptPublication;
 		const response = await deps.apiFetch('/api/me/chatgpt/models/draft', {
 			method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ publication, draft: request.draft ?? null, edit: request.edit ?? null,
+			body: JSON.stringify({ publication, draft: request.draft ? { selected: request.draft.selected } : null, edit: request.edit ?? null,
 				administrator: isAdministrator(), assessment_drafts: request.assessment_drafts ?? {} })
 		});
 		const value = await response.json();
@@ -388,7 +386,11 @@ export function createModelAdministration<TActor extends SettingsActor>(
 			requires_api_key: catalogProvider?.requires_api_key,
 			memo: memoOverride ?? catalogProvider?.memo,
 			rate_limits: provider.rate_limits,
-			models: provider.models ?? catalogProvider?.models ?? [],
+			models: (provider.models ?? catalogProvider?.models ?? []).map(model => {
+				// Older hosts still receive these compatibility flags from core.
+				const { purposes: _legacy, ...row } = model as ModelOption & { purposes?: unknown };
+				return row;
+			}),
 			base_url: provider.base_url,
 			api_key: provider.api_key || undefined,
 			clear_api_key: !!provider.clear_api_key,
@@ -454,9 +456,7 @@ export function createModelAdministration<TActor extends SettingsActor>(
 				// assessment there, before the person's publication, whose answer then carries it.
 				const answer = await chatgptDraft({
 					draft: {
-						selected: Object.fromEntries(chatgptPublication.models.map((model) => [model.id, selected[model.id] === true])),
-						purposes: Object.fromEntries(chatgptPublication.models.map((model) => [model.id,
-							draftModels.find((draft) => draft.id === model.id)?.purposes ?? model.purposes]))
+						selected: Object.fromEntries(chatgptPublication.models.map((model) => [model.id, selected[model.id] === true]))
 					},
 					assessment_drafts: Object.fromEntries(draftModels.map((model) => [model.id, model]))
 				});
@@ -470,7 +470,9 @@ export function createModelAdministration<TActor extends SettingsActor>(
 					if (!shared.ok) throw new Error(`HTTP ${shared.status}`);
 				}
 				const data = await personalResponse(await deps.apiFetch('/api/me/chatgpt/models/settings', {
-					method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(answer.save)
+					method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+						profile_id: answer.save.profile_id, generation: answer.save.generation, published_models: answer.save.published_models
+					})
 				}));
 				if (!sameOwner(owner, version) || !personalModelsAllowed()) return false;
 				acceptChatGPT(data);

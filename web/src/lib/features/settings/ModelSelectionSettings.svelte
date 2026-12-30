@@ -3,7 +3,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { missingApiKey } from '$lib/model-readiness';
 	import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';
-	import { modelDrawingStars, modelRecommendation, modelRecommendationStars, modelStatusLabel, modelStatusParts, isModelUnselectable, sortModels, type ModelPurpose, type ModelStage } from '$lib/modelMeta';
+	import { modelDrawingStars, modelRecommendation, modelRecommendationStars, modelStatusLabel, modelStatusParts, isModelUnselectable, sortModels, type ModelStage } from '$lib/modelMeta';
 	import { providerGroupLabel, type Provider, type ProviderGroup } from '$lib/models';
 	import './model-selection-settings.css';
 
@@ -42,8 +42,7 @@
 	type ModelSelectionTab = 'shared' | 'vision';
 	let selectedTab = $state<ModelSelectionTab>('shared');
 	const modelSelectionTab = $derived<ModelSelectionTab>(visionOnlySelection ? 'vision' : allowVisionSelection ? selectedTab : 'shared');
-	const recommendationPurpose = $derived<ModelPurpose>(modelSelectionTab === 'vision' ? 'vision' : 'llm');
-	const recommendationStage = $derived<ModelStage | undefined>(modelSelectionTab === 'vision' ? undefined : 'both');
+	const recommendationStage: ModelStage = 'both';
 	const selectedName = $derived(modelSelectionTab === 'vision' ? visionModel : stage1Model);
 	function modelSelected(provider: Provider, model: string): boolean {
 		if (modelSelectionTab === 'vision') return visionProvider === provider && visionModel === model;
@@ -88,7 +87,7 @@
 						<section class="generation-model-provider">
 							<h3>{providerGroupLabel(provider, t().code)}{#if missingApiKey(provider)} · {t().settingsModelApiKeyUnset}{/if}</h3>
 							<div class="generation-model-grid">
-								{#each (provider.id === 'chatgpt' ? provider.models : sortModels(provider.models, recommendationPurpose, recommendationStage)) as model (model.id)}
+								{#each (provider.id === 'chatgpt' ? provider.models : sortModels(provider.models, recommendationStage)) as model (model.id)}
 								<button
 									type="button"
 									class:selected={modelSelected(provider.id, model.id)}
@@ -102,8 +101,8 @@
 										<strong>{model.id}</strong>
 									</div>
 									<div class="model-stars">
-										<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[recommendationPurpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, recommendationPurpose, recommendationStage)}`}><i class="star-name">{t().settingsModelFastCheapName}</i> {modelRecommendationStars(model, recommendationPurpose, recommendationStage)}</span>
-										{#if recommendationPurpose !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}><i class="star-name">{t().settingsModelRecommendationFields.drawing_quality_llm}</i> {modelDrawingStars(model)}</span>{/if}
+										<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields.recommendation_llm} ${modelRecommendation(model, recommendationStage)}`}><i class="star-name">{t().settingsModelFastCheapName}</i> {modelRecommendationStars(model, recommendationStage)}</span>
+										{#if modelSelectionTab !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}><i class="star-name">{t().settingsModelRecommendationFields.drawing_quality_llm}</i> {modelDrawingStars(model)}</span>{/if}
 									</div>
 									<ModelStatusBadges {model} {isJapanese} />
 									{#if model.notes}<span>{model.notes}</span>{/if}

@@ -237,6 +237,8 @@ test('a missing review says why, and one nobody asked for does not', () => {
 	assert.equal(reviewStateNote({ rounds: [{ stage }], stops: [{ stage, asked_again: true, reason: 'transport_timeout' }] }, true), '描いた画を見て一度直した');
 	assert.match(reviewStateNote({ stops: [{ stage, reason: 'input_over_budget' }] }, true), /^見比べて直せなかった（.*TPM.*ほかのモデルを選ぶ）$/);
 	assert.match(reviewStateNote({ stops: [{ stage: 'review_image_ddl', reason: 'undrawn' }] }, false), /^Could not be corrected beside its drawing \(its drawing/);
+	assert.equal(reviewStateNote({ stops: [{ stage, reason: 'provider_rejected' }] }, true), '見比べて直せなかった（提供元が要求を断った。画像を読めないモデルの場合もある）');
+	assert.equal(reviewStateNote({ stops: [{ stage: 'review_image_ddl', reason: 'provider_rejected' }] }, false), 'Could not be corrected beside its drawing (the provider refused the request; the model may not read images)');
 	assert.equal(reviewStateNote({ stops: [{ stage, reason: 'something_new' }] }, false), 'Could not be corrected beside its drawing (something_new)');
 	// An answer that draws nothing corrected nothing, unless another one did.
 	const undrawable = { stage, reason: 'undrawable' };

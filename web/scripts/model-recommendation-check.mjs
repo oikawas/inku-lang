@@ -43,22 +43,22 @@ function check(what, actual, expected) {
 for (const c of EXPECTATIONS.display.cases) {
 	const model = coreModel({ id: 'x', label: 'x', ...c.model });
 	for (const stage of ['stage1', 'stage2', 'both']) {
-		check(`${JSON.stringify(c.model)} as ${stage}`, modelRecommendationLevel(model, 'llm', stage), c[stage]);
+		check(`${JSON.stringify(c.model)} as ${stage}`, modelRecommendationLevel(model, stage), c[stage]);
 	}
 }
 
 // ── an unmeasured stage is N/A, never zero stars ───────────────────
 {
 	const model = coreModel({ id: 'x', label: 'x', recommendation_stage1: 1 });
-	check('unmeasured stage renders as N/A', modelRecommendation(model, 'llm', 'stage2'), 'N/A');
-	check('a measured 1 renders as one star', modelRecommendation(model, 'llm', 'stage1'), '★☆☆ (1/3)');
+	check('unmeasured stage renders as N/A', modelRecommendation(model, 'stage2'), 'N/A');
+	check('a measured 1 renders as one star', modelRecommendation(model, 'stage1'), '★☆☆ (1/3)');
 }
 
 // ── the card prints three tiers of the five stored levels ─────────────────
 for (const c of EXPECTATIONS.tiers.cases) {
 	check(
 		`level ${c.level} prints as its tier`,
-		modelRecommendation(coreModel({ id: 'x', label: 'x', recommendation_llm: c.level }), 'llm'),
+		modelRecommendation(coreModel({ id: 'x', label: 'x', recommendation_llm: c.level })),
 		c.text
 	);
 }
@@ -68,18 +68,17 @@ for (const c of EXPECTATIONS.tiers.cases) {
 // history label) must be unaffected by the stage keys existing.
 {
 	const staged = coreModel({ id: 'x', label: 'x', recommendation_llm: 4, recommendation_stage1: 5, recommendation_stage2: 2 });
-	check('no stage falls back to the LLM level', modelRecommendationLevel(staged, 'llm'), 4);
-	check('no purpose and no stage still reads the LLM level', modelRecommendationLevel(staged), 4);
+	check('no stage falls back to the LLM level', modelRecommendationLevel(staged), 4);
 }
 
-// ── vision is untouched by the stage keys ─────────────────────────────────
+// ── both selectors use the same stage keys ─────────────────────────────────
 {
 	const model = coreModel({
 		id: 'x', label: 'x', purposes: ['vision'],
 		recommendation_vision: 3, recommendation_stage1: 5, recommendation_stage2: 5
 	});
 	for (const stage of ['stage1', 'stage2', 'both']) {
-		check(`vision ignores ${stage}`, modelRecommendationLevel(model, 'vision', stage), 3);
+		check(`vision uses ${stage}`, modelRecommendationLevel(model, stage), 5);
 	}
 }
 
@@ -89,7 +88,7 @@ for (const c of EXPECTATIONS.tiers.cases) {
 {
 	const s1Model = coreModel({ id: 'stage1-strong', label: 'a', recommendation_stage1: 5, recommendation_stage2: 2 });
 	const s2Model = coreModel({ id: 'stage2-strong', label: 'b', recommendation_stage1: 3, recommendation_stage2: 5 });
-	const ids = (stage) => sortModels([s1Model, s2Model], 'llm', stage).map((m) => m.id);
+	const ids = (stage) => sortModels([s1Model, s2Model], stage).map((m) => m.id);
 	check('Stage 1 tab leads with the Stage 1 model', ids('stage1'), ['stage1-strong', 'stage2-strong']);
 	check('Stage 2 tab leads with the Stage 2 model', ids('stage2'), ['stage2-strong', 'stage1-strong']);
 	check('the shared tab leads with the higher floor', ids('both'), ['stage2-strong', 'stage1-strong']);

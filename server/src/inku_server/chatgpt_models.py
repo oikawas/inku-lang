@@ -1,10 +1,6 @@
 """Personal publication preferences, separate from the shared API-key registry.
 
-What a Sign in with ChatGPT model is -- its recommendation, cost, speed, comments and
-the purposes it was measured not to answer -- is shared model settings, the same
-for every subscriber and kept in the same keys as every other provider's (the
-author, 2026-10-13). Which of the offered models a person publishes, and for
-what, stays in that person's registration.
+Assessments are shared. Each subscriber chooses which models to publish.
 """
 
 from __future__ import annotations
@@ -44,10 +40,9 @@ def saved_publication(owner: str, profile_id: str, generation: int) -> dict:
         return publication(profile)
 
 
-def save_publication(owner: str, profile_id: str, generation: int, selected: list[str] | None,
-                     model_purposes: dict[str, list[str]] | None = None) -> dict:
+def save_publication(owner: str, profile_id: str, generation: int, selected: list[str] | None) -> dict:
     checked = sign_in("auth_publication_input", profile_id=profile_id, generation=generation,
-                           selected=selected, model_purposes=model_purposes)
+                           selected=selected)
     if "error" in checked:
         raise ChatGPTError(checked["error"])
     store = CredentialStore()
@@ -58,12 +53,12 @@ def save_publication(owner: str, profile_id: str, generation: int, selected: lis
         if "error" in result:
             raise ChatGPTError(result["error"])
         result = sign_in("publication_update", profile=profile, selected=selected,
-                              model_purposes=model_purposes, assessments={})
+                              assessments={})
         if "error" in result:
             raise ChatGPTError(result["error"])
         if selected is not None:
             result = sign_in("publication_update", profile=profile, selected=selected,
-                                  model_purposes=model_purposes, assessments=shared_assessments())
+                                  assessments=shared_assessments())
             if "error" in result:
                 raise ChatGPTError(result["error"])
         profile = result["profile"]

@@ -1,5 +1,16 @@
 export type Provider = string;
 
+export function preferredVisionModel(groups: ProviderGroup[], ...preferences: [Provider | undefined, string | undefined][]) {
+	const usable = groups.flatMap(group => group.models
+		.filter(model => model.routing_available !== false && !model.selection?.unselectable)
+		.map(model => ({ provider: group.id, model: model.id })));
+	for (const [provider, model] of preferences) {
+		const choice = usable.find(row => row.provider === provider && row.model === model);
+		if (choice) return choice;
+	}
+	return usable[0];
+}
+
 export type ModelOption = {
 	id: string;
 	qualified_id?: string;
@@ -8,15 +19,14 @@ export type ModelOption = {
 	label: string;
 	selection?: {
 		unselectable: boolean;
-		levels: Record<'none' | 'llm' | 'vision', Record<'none' | 'stage1' | 'stage2' | 'both', number>>;
+		levels: Record<'llm', Record<'none' | 'stage1' | 'stage2' | 'both', number>>;
 		// The tier (0 to 3) each level prints as, worked out by the core.
-		tiers: Record<'none' | 'llm' | 'vision', Record<'none' | 'stage1' | 'stage2' | 'both', number>>;
-		sort_keys: Record<'none' | 'llm' | 'vision', Record<'none' | 'stage1' | 'stage2' | 'both', string>>;
+		tiers: Record<'llm', Record<'none' | 'stage1' | 'stage2' | 'both', number>>;
+		sort_keys: Record<'llm', Record<'none' | 'stage1' | 'stage2' | 'both', string>>;
 		// Drawing quality (the author and Fable's marks, 2026-12-05): shown beside fast & cheap, never orders the list.
 		drawing?: { level: number; tier: number };
 	};
 	notes?: string;
-	purposes?: ('llm' | 'vision')[];
 	// Left out of the benchmark as a kind inku does not draw with (2026-10-13).
 	// Not published; model administration folds it away.
 	not_supported?: boolean;
@@ -29,9 +39,8 @@ export type ModelOption = {
 	labels?: string[];
 	fold?: string | null;
 	enabled?: boolean;
-	// v1.98: Recommendations are per purpose; recommendation_level reads the legacy format.
+	// recommendation_level reads the legacy format.
 	recommendation_llm?: number;
-	recommendation_vision?: number;
 	drawing_quality_llm?: number;
 	recommendation_level?: number;
 	// Stage-specific recommendations narrow recommendation_llm rather than replace it.
@@ -41,20 +50,16 @@ export type ModelOption = {
 	recommendation_stage2?: number;
 	speed_class?: string;
 	speed_label?: string;
-	// Measured reference numbers (2026-10-13): approximate USD for one drawing and
-	// for one Vision image, and the mean seconds each took. Absent means not measured;
-	// an absent cost is shown N/A.
+	// Estimated USD and mean seconds per drawing.
 	cost_usd_llm?: number;
-	cost_usd_vision?: number;
 	speed_llm_seconds?: number;
-	speed_vision_seconds?: number;
 	// Set by the core on a model of a free or local provider, or a catalog row
 	// marked free: the core fills its absent cost with 0, which is shown as the
 	// word Free, not as 0 or N/A (2026-12-08).
 	cost_free?: boolean;
 	comment_ja?: string;
 	comment_en?: string;
-	// v1.98: A provider-retired model remains listed but cannot start a new drawing.
+	// recommendation_level reads the legacy format.
 	eol?: boolean;
 	eol_date?: string;
 };
@@ -99,14 +104,11 @@ export function isSignInGroup(group: Pick<ProviderGroup, 'abbreviation'>): boole
  * core marks cost_free, the 0 the core gave (or one written) is no value: the box
  * stays empty and its placeholder says Free. Saving the empty box sends nothing,
  * and a 0 on such a row is dropped by the core's normalize_models, so it never
- * turns into a measured cost. A cost the catalog does not give is N/A, even on a
- * cost_free row: the core puts the 0 only into the cost of a use the model has
- * (llm for cost_usd_llm, vision for cost_usd_vision), so a free model that cannot
- * read images has no Vision value and reads N/A, not Free.
+ * turns into a measured cost.
  */
 export function costFieldDisplay(
-	model: Pick<ModelOption, 'cost_free' | 'cost_usd_llm' | 'cost_usd_vision'>,
-	key: 'cost_usd_llm' | 'cost_usd_vision',
+	model: Pick<ModelOption, 'cost_free' | 'cost_usd_llm'>,
+	key: 'cost_usd_llm',
 	freeWord: string,
 ): { value: number | ''; placeholder: string } {
 	const value = model[key];

@@ -137,8 +137,8 @@ CATALOGS_OFFERED = {
         {"id": "gpt-6.2-sol", "routing_available": True},
         {"id": "gpt-6-luna", "routing_available": False, "routing_reason": "plan"},
     ]}, {"id": "nvidia", "models": [{"id": "gemma", "enabled": True}]}],
-    "vision_catalog": [{"id": "chatgpt", "models": [{"id": "gpt-6.2-sol", "routing_available": True}]}],
 }
+CATALOGS_OFFERED["vision_catalog"] = CATALOGS_OFFERED["drawing_catalog"]
 
 
 def _models_server(**extra):
@@ -149,11 +149,13 @@ def _models_server(**extra):
     return FakeServer(**{"GET /api/models": CATALOGS_OFFERED, "POST /api/model-references": reference, **extra})
 
 
-def test_models_list_prints_the_offered_models_by_purpose(monkeypatch, capsys):
+def test_models_list_shares_the_published_models(monkeypatch, capsys):
     server = _models_server()
     assert run(monkeypatch, server, ["models", "--list", "--purpose", "drawing"]) == 0
     offered = json.loads(capsys.readouterr().out)["offered_models"]
     assert list(offered) == ["drawing"]
+    assert run(monkeypatch, server, ["models", "--list", "--purpose", "vision"]) == 0
+    assert json.loads(capsys.readouterr().out)["offered_models"] == {"vision": offered["drawing"]}
     assert offered["drawing"] == [
         {"ref": "chatgpt:gpt-6.2-sol", "available": True},
         {"ref": "chatgpt:gpt-6-luna", "available": False, "reason": "plan"},

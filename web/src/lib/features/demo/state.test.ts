@@ -165,8 +165,8 @@ test('demo instructions keep published ChatGPT LLM models and report a disconnec
 		] },
 	];
 	assert.deepEqual(demoInstructionModelGroups(groups).map((group) => [group.id, group.models.map((model) => model.id)]), [
-		['chatgpt', ['gpt-6.2-sol']],
-		['openai', ['prompt']],
+		['chatgpt', ['gpt-6.2-sol', 'vision']],
+		['openai', ['vision-only', 'prompt']],
 	]);
 	assert.equal(groups[0].models.length, 2);
 	state.settingsLoaded = true;

@@ -1,5 +1,5 @@
 import type { LangPack } from '$lib/i18n/types';
-import { pipelineAttentionText, type PipelineProviderFailure } from './features/pipeline/attention';
+import { imageFailureText, pipelineAttentionText, type PipelineProviderFailure } from './features/pipeline/attention';
 
 type ProviderFailure = {
 	code: 'model_gone' | 'provider_auth' | 'provider_rate_limit' | 'provider_error';
@@ -42,7 +42,7 @@ function pipelineActionMessage(detail: JsonObject, strings: LangPack): string | 
 	const projection = object(view?.view);
 	const reason = typeof projection?.reason === 'string' ? projection.reason : null;
 	if (reason) {
-		if (projection?.message_key === 'imageDdlFailed') return strings.imageDdlFailed;
+		if (projection?.message_key === 'imageDdlFailed') return imageFailureText(object(projection.provider_failure), strings);
 		return pipelineAttentionText(reason, object(projection?.display_provider_failure) as PipelineProviderFailure | null, strings);
 	}
 	if (projection?.proposal || detail.code === 'pipeline_patch_approval_required') {
@@ -102,8 +102,9 @@ export function describeApiErrorDetail(detail: unknown, status: number, strings:
 	if (imageCode === 'image_invalid') return strings.imageInvalid;
 	if (imageCode === 'image_too_large') return strings.imageTooLarge;
 	if (imageCode === 'image_model_not_vision') return strings.imageVisionRequired;
-	if (imageCode === 'image_ddl_failed' || imageCode === 'image_ddl_undrawable') return strings.imageDdlFailed;
+	if (imageCode === 'image_ddl_failed' || imageCode === 'image_ddl_undrawable') return imageFailureText(object(object(detail)?.provider_failure), strings);
 	const refusal = object(detail);
+	if (refusal?.code === 'provider_rejected' && refusal.chatgpt == null && refusal.detail == null) return strings.okugakiProviderRejected;
 	const refusalCopy = typeof refusal?.code === 'string' ? SERVER_REFUSAL_COPY[refusal.code] : undefined;
 	if (refusal && refusalCopy) return refusalCopy(strings, refusal);
 	if (typeof detail === 'string' && detail) return detail;

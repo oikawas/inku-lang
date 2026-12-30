@@ -35,9 +35,8 @@
 	let showAddServiceDialog = $state(false);
 	let modelPickerProviderId = $state<Provider | null>(null);
 	let modelPickerSearch = $state('');
-	let modelPickerFilter = $state<'all' | 'published' | 'unpublished' | 'llm' | 'vision'>('all');
+	let modelPickerFilter = $state<'all' | 'published' | 'unpublished'>('all');
 	let modelPickerEnabledDraft = $state<Record<string, boolean>>({});
-	let modelPickerPurposeDraft = $state<Record<string, ('llm' | 'vision')[]>>({});
 	let modelPickerMetadataDraft = $state<Record<string, ModelOption>>({});
 	let modelPickerInitialDraft = $state('');
 	let modelPickerError = $state<string | null>(null);
@@ -230,7 +229,6 @@
 				if (!signInPicker()) return;
 				chatgptAnswer = answer;
 				modelPickerEnabledDraft = { ...answer.draft.selected };
-				modelPickerPurposeDraft = { ...answer.draft.purposes };
 			} catch (error) {
 				modelPickerError = error instanceof Error ? error.message : String(error);
 			}
@@ -243,10 +241,7 @@
 		modelPickerEnabledDraft = {
 			...modelPickerEnabledDraft,
 			// A retired or plan-only model is never published; the Server refuses it too.
-			// Nor is one with no purpose, so publishing everything never chooses a
-			// purpose the model did not answer.
-			...Object.fromEntries(models.map((model) => [model.id, enabled && !isModelUnselectable(model)
-				&& (modelPickerPurposeDraft[model.id] ?? model.purposes ?? ['llm']).length > 0])),
+			...Object.fromEntries(models.map((model) => [model.id, enabled && !isModelUnselectable(model)])),
 		};
 	}
 
@@ -256,7 +251,6 @@
 		modelPickerFilter = 'all';
 		modelPickerEnabledDraft = { ...(setting?.enabled_models ?? {}) };
 		const catalogProvider = providerGroups.find((group) => group.id === provider);
-		modelPickerPurposeDraft = Object.fromEntries((catalogProvider?.models ?? []).map((model) => [model.id, model.purposes ?? ['llm']]));
 		modelPickerMetadataDraft = Object.fromEntries((catalogProvider?.models ?? []).map((model) => [model.id, { ...model }]));
 		modelPickerError = null;
 		modelPickerOpenFolds = {};
@@ -272,7 +266,6 @@
 		modelPickerSearch = '';
 		modelPickerFilter = 'all';
 		modelPickerEnabledDraft = {};
-		modelPickerPurposeDraft = {};
 		modelPickerMetadataDraft = {};
 		modelPickerInitialDraft = '';
 		modelPickerError = null;
@@ -290,7 +283,7 @@
 	// Whether a row's publish box can be pressed.
 	function modelPickerCanToggle(model: ModelOption): boolean {
 		if (signInPicker()) return chatgptRow(model.id)?.can_toggle === true;
-		return !isModelUnselectable(model) && (modelDraft(model).purposes?.length ?? 0) > 0;
+		return !isModelUnselectable(model);
 	}
 
 	function setModelPublished(model: ModelOption, published: boolean): void {
@@ -298,31 +291,16 @@
 		modelPickerEnabledDraft = { ...modelPickerEnabledDraft, [model.id]: published };
 	}
 
-	function modelPurposeSelected(modelId: string, purpose: 'llm' | 'vision'): boolean {
-		return (modelPickerPurposeDraft[modelId] ?? ['llm']).includes(purpose);
-	}
-
-	function toggleModelPurpose(modelId: string, purpose: 'llm' | 'vision'): void {
-		if (signInPicker()) { void chatgptEdit({ kind: 'toggle_purpose', id: modelId, purpose }); return; }
-		const current = modelPickerPurposeDraft[modelId] ?? ['llm'];
-		const next = current.includes(purpose) ? current.filter((item) => item !== purpose) : [...current, purpose];
-		modelPickerPurposeDraft = { ...modelPickerPurposeDraft, [modelId]: next };
-		modelPickerEnabledDraft = { ...modelPickerEnabledDraft, [modelId]: next.length > 0 };
-	}
-
 	function modelDraft(model: ModelOption): ModelOption {
-		const purposes = modelPickerPurposeDraft[model.id] ?? model.purposes ?? ['llm'];
 		return {
 			...model,
 			...(modelPickerMetadataDraft[model.id] ?? {}),
-			purposes,
 		};
 	}
 
 	function pickerDraftSignature(models: ModelOption[]): string {
 		return JSON.stringify({
 			enabled: modelPickerEnabledDraft,
-			purposes: modelPickerPurposeDraft,
 			models: models.map((model) => modelDraft(model)),
 		});
 	}
@@ -338,7 +316,7 @@
 
 	// The editor offers the three tiers the cards print (the author, 2026-10-13). A
 	// tier is stored as a level the cards read back as that tier: 5, 3 or 2.
-	type RecommendationKey = 'recommendation_llm' | 'recommendation_stage1' | 'recommendation_stage2' | 'recommendation_vision' | 'drawing_quality_llm';
+	type RecommendationKey = 'recommendation_llm' | 'recommendation_stage1' | 'recommendation_stage2' | 'drawing_quality_llm';
 	const TIER_LEVEL: Record<number, number> = { 3: 5, 2: 3, 1: 2 };
 	function tierStars(tier: number): string {
 		return `${'★'.repeat(tier)}${'☆'.repeat(3 - tier)}`;
@@ -349,32 +327,23 @@
 
 	// The measured reference numbers the cards print. Shared settings only: the
 	// ChatGPT plan's personal assessments take the eight older keys.
-	type MeasuredKey = 'cost_usd_llm' | 'cost_usd_vision' | 'speed_llm_seconds' | 'speed_vision_seconds';
+	type MeasuredKey = 'cost_usd_llm' | 'speed_llm_seconds';
 	const MEASURED_FIELDS: { key: MeasuredKey; label: string }[] = [
-		{ key: 'cost_usd_llm', label: '概算コスト LLM（USD・描画1回）/ LLM est. cost (USD per drawing)' },
-		{ key: 'cost_usd_vision', label: '概算コスト Vision（USD・画像1枚）/ Vision est. cost (USD per picture)' },
-		{ key: 'speed_llm_seconds', label: '平均秒数 LLM（参考値）/ LLM mean seconds (reference)' },
-		{ key: 'speed_vision_seconds', label: '平均秒数 Vision（参考値）/ Vision mean seconds (reference)' }
+		{ key: 'cost_usd_llm', label: '概算コスト（USD・描画1回）/ Est. cost (USD per drawing)' },
+		{ key: 'speed_llm_seconds', label: '平均秒数（参考値）/ Mean seconds (reference)' },
 	];
 	// A cost the catalog does not give is shown N/A; the 0 the core gives a free
 	// or local provider's model is shown as the word Free (costFieldDisplay).
 	// The box stays editable: the core keeps a nonzero cost written on such a row.
 	function measuredDisplay(model: ModelOption, key: MeasuredKey): { value: number | ''; placeholder: string | undefined } {
 		const draft = modelDraft(model);
-		if (key === 'cost_usd_llm' || key === 'cost_usd_vision') return costFieldDisplay(draft, key, t().settingsModelCostFree);
+		if (key === 'cost_usd_llm') return costFieldDisplay(draft, key, t().settingsModelCostFree);
 		return { value: draft[key] ?? '', placeholder: undefined };
 	}
 	function setMeasured(model: ModelOption, key: MeasuredKey, text: string): void {
 		const value = Number(text);
 		updateModelMetadata(model, { [key]: text.trim() === '' || !Number.isFinite(value) ? undefined : value });
 	}
-
-	// A ChatGPT plan model's purposes are each person's own; a model the sign-in
-	// answer does not list cannot be pressed.
-	function purposeLocked(model: ModelOption): boolean {
-		return signInPicker() && !chatgptRow(model.id);
-	}
-
 
 	function serviceIdLabel(provider: Provider): string {
 		return `${t().settingsModelServiceId}: ${provider}`;
@@ -397,7 +366,6 @@
 		const setting = modelSettings?.providers[providerId];
 		modelPickerEnabledDraft = { ...(setting?.enabled_models ?? {}) };
 		const provider = providerGroups.find((group) => group.id === providerId);
-		modelPickerPurposeDraft = Object.fromEntries((provider?.models ?? []).map((model) => [model.id, model.purposes ?? ['llm']]));
 		modelPickerMetadataDraft = Object.fromEntries((provider?.models ?? []).map((model) => [model.id, { ...model }]));
 		modelPickerInitialDraft = pickerDraftSignature(provider?.models ?? []);
 		if (providerId === 'chatgpt') { chatgptAnswer = null; await chatgptEdit(null, true); }
@@ -411,9 +379,9 @@
 		return setting.api_key_set ? '' : (setting.api_key ?? '');
 	}
 
-	function selectedModels(provider: ProviderGroup, setting: ModelProviderSetting, purpose: 'llm' | 'vision') {
-		const models = provider.models.filter((model) => modelEnabled(setting, model.id) && (model.purposes ?? ['llm']).includes(purpose));
-		return provider.id === 'chatgpt' ? models : sortModels(models, purpose);
+	function selectedModels(provider: ProviderGroup, setting: ModelProviderSetting) {
+		const models = provider.models.filter((model) => modelEnabled(setting, model.id));
+		return provider.id === 'chatgpt' ? models : sortModels(models);
 	}
 
 	// Ollama is brought forward, but never ahead of a sign-in service's group, which the
@@ -459,7 +427,6 @@
 				if (!text.includes(query)) return false;
 				if (modelPickerFilter === 'published') return modelPickerDraftEnabled(model.id);
 				if (modelPickerFilter === 'unpublished') return !modelPickerDraftEnabled(model.id);
-				if (modelPickerFilter === 'llm' || modelPickerFilter === 'vision') return modelPurposeSelected(model.id, modelPickerFilter);
 				return true;
 			});
 		return provider.id === 'chatgpt' ? models : sortModels(models);
@@ -521,22 +488,13 @@
 								<div><div class="model-publish-title">{t().settingsModelPublishedModels}</div><strong>{t().settingsModelPublishedCount(publishedModelCount(activeProvider, activeProviderSetting))}</strong></div>
 								<button class="ghost-btn primary-inline" onclick={() => openModelPicker(activeProvider.id)} disabled={modelSettingsLoading}>{t().settingsModelSelectModels}</button>
 							</div>
-							{#if selectedModels(activeProvider, activeProviderSetting, 'llm').length || selectedModels(activeProvider, activeProviderSetting, 'vision').length}
-								<!-- One row per purpose, so the purpose is read once, not on every model. -->
+							{#if selectedModels(activeProvider, activeProviderSetting).length}
 								<div class="model-publish-selected">
-									{#each ['llm', 'vision'] as purpose (purpose)}
-										{@const models = selectedModels(activeProvider, activeProviderSetting, purpose as 'llm' | 'vision')}
-										{#if models.length}
-											<div class="model-publish-group">
-												<div class="model-publish-group-title">{purpose === 'llm' ? 'LLM' : 'Vision'}<span>{models.length}</span></div>
-												<div class="model-publish-chips">
-													{#each models as model, modelIndex (`${purpose}:${model.id}:${modelIndex}`)}
-														<span>{model.id}</span>
-													{/each}
-												</div>
-											</div>
-										{/if}
-									{/each}
+									<div class="model-publish-chips">
+										{#each selectedModels(activeProvider, activeProviderSetting) as model (model.id)}
+											<span>{model.id}</span>
+										{/each}
+									</div>
 								</div>
 							{:else}<div class="model-publish-empty">{t().settingsModelNoPublishedModels}</div>{/if}
 						</section>
@@ -687,18 +645,13 @@
 								/>
 									<span><strong>{model.id}</strong><ModelStatusBadges {model} isJapanese={t().code === 'ja'} />{#if model.notes}<em>{model.notes}</em>{/if}</span>
 								</label>
-								<div class="model-purpose-controls" aria-label={`${model.id} LLM / Vision`}>
-									{#each ['llm', 'vision'] as const as purpose (purpose)}
-										<button type="button" class:active={modelPurposeSelected(model.id, purpose)} aria-pressed={modelPurposeSelected(model.id, purpose)} disabled={purposeLocked(model)} onclick={() => toggleModelPurpose(model.id, purpose)}>{purpose === 'llm' ? 'LLM' : 'Vision'}</button>
-									{/each}
-								</div>
 							</div>
 							<!-- Assessments are shared model settings (2026-10-13): an administrator edits them. -->
 							{#if !personalOnly}
 							<details class="model-metadata-editor">
 								<summary>{t().settingsModelMetadataDetails}</summary>
 							<div class="model-metadata-fields">
-										{#each ['recommendation_llm', 'recommendation_vision', 'drawing_quality_llm'] as key}
+										{#each ['recommendation_llm', 'drawing_quality_llm'] as key}
 											{@const recommendationKey = key as RecommendationKey}
 											<label><span>{t().settingsModelRecommendationFields[recommendationKey]}</span><select value={recommendationTierOfLevel(Number(modelDraft(model)[recommendationKey] ?? 0))} onchange={(event) => setRecommendationTier(model, recommendationKey, Number(event.currentTarget.value))}><option value={0}>N/A</option>{#each [3, 2, 1] as tier}<option value={tier}>{tierStars(tier)}</option>{/each}</select></label>
 										{/each}
@@ -731,7 +684,7 @@
 					spellcheck="false"
 					data-dialog-focus
 				/>
-				<label class="model-picker-filter"><span>{t().settingsModelFilterLabel}</span><select bind:value={modelPickerFilter}><option value="all">{t().settingsModelFilterAll}</option><option value="published">{t().settingsModelFilterPublished}</option><option value="unpublished">{t().settingsModelFilterUnpublished}</option><option value="llm">{t().settingsModelFilterLlm}</option><option value="vision">{t().settingsModelFilterVision}</option></select></label>
+				<label class="model-picker-filter"><span>{t().settingsModelFilterLabel}</span><select bind:value={modelPickerFilter}><option value="all">{t().settingsModelFilterAll}</option><option value="published">{t().settingsModelFilterPublished}</option><option value="unpublished">{t().settingsModelFilterUnpublished}</option></select></label>
 				<div class="model-picker-actions">
 					<button class="ghost-btn" title={modelPickerDirty ? t().settingsModelFetchDisabledWhileDirty : undefined} onclick={fetchModelPickerModels} disabled={modelSettingsLoading || modelPickerDirty}>{t().settingsModelFetchModels}</button>
 					<button class="ghost-btn" onclick={() => setAllPublishedModels(modelPickerShownModels, true)} disabled={modelSettingsLoading}>{t().settingsModelSelectVisible}</button>

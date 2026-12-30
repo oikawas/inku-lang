@@ -634,7 +634,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			// A picture chosen meanwhile is another one.
 			if (view.result?.history_id && imageFile === drawnFile) imageDrawn = true;
 			if (view.image_failure) error = describeApiError(view.image_failure, 422);
-			else if (view.phase.tag === 'failed') error = describeApiError({ code: view.phase.reason ?? 'image_ddl_failed' }, 422);
+			else if (view.phase.tag === 'failed') error = describeApiError({ code: view.phase.reason ?? 'image_ddl_failed', provider_failure: view.view?.provider_failure }, 422);
 		} catch (cause) {
 			if (!submitStopRequested && !abortController.signal.aborted) {
 				error = cause instanceof PipelineApiError ? describeApiError(cause.detail, cause.status)
@@ -748,7 +748,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			activeRunProgress = null;
 		}
 		if (view.image_failure) throw new Error(describeApiError(view.image_failure, 422));
-		if (view.phase.tag === 'failed') throw new Error(describeApiError({ code: view.phase.reason ?? 'image_ddl_failed' }, 422));
+		if (view.phase.tag === 'failed') throw new Error(describeApiError({ code: view.phase.reason ?? 'image_ddl_failed', provider_failure: view.view?.provider_failure }, 422));
 		// Only a saved work counts as painted; anything short of that is a failure
 		// the next Continue paints again, never a silent success.
 		const historyId = view.result?.history_id;

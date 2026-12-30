@@ -152,6 +152,5 @@ def test_the_sign_in_models_of_the_model_list_carry_the_routing_answer(monkeypat
         {"id": "plan-model", "label": "Plan", "enabled": True, "purposes": ["llm", "vision"]}]})
     available, _profile, _generation, offered = public._chatgpt_offered_models({"id": "owner"}, {})
     assert available is True
-    for purpose in ("llm", "vision"):
-        assert [(model["id"], model["routing_available"], model["routing_reason"]) for model in offered[purpose]] == [
-            ("plan-model", True, None)]
+    assert [(model["id"], model["routing_available"], model["routing_reason"]) for model in offered] == [
+        ("plan-model", True, None)]

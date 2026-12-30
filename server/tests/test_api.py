@@ -1047,7 +1047,7 @@ def test_fetch_models_keeps_retired_models_as_eol(monkeypatch, request):
     # 提供が続くモデルは EOL 印が付かず、整えたラベルと評価が残る。
     assert models["google/gemma-4-31b-it"].get("eol") is not True
     assert models["google/gemma-4-31b-it"]["label"] == "google/gemma-4-31b-it"
-    assert models["google/gemma-4-31b-it"]["purposes"] == ["vision"]
+    assert models["google/gemma-4-31b-it"]["purposes"] == ["llm", "vision"]
     assert models["google/gemma-4-31b-it"]["labels"] == ["unmeasured"]
     # 提供が消えたモデルは一覧から消えず、EOL として日付付きで残る。
     retired = models["mistralai/mistral-medium-3.5-128b"]
@@ -2794,7 +2794,7 @@ def test_model_settings_store_keys_server_side(monkeypatch):
             model["id"] for model in saved_nvidia["models"]
             if purpose in model["purposes"] and saved_nvidia["enabled_models"][model["id"]]
         }
-    assert all(model["id"] != "google/gemma-4-31b-it" for model in nvidia_llm["models"])
+    assert nvidia_llm == nvidia_vision
     assert any(model["id"] == "google/gemma-4-31b-it" for model in nvidia_vision["models"])
     assert all("llm" in model["purposes"] for model in nvidia_llm["models"])
     assert all("vision" in model["purposes"] for model in nvidia_vision["models"])
@@ -2896,14 +2896,14 @@ def test_model_settings_fetch_models_from_provider(monkeypatch):
     # v1.98: 提供元から消えたモデルは削除せず EOL として末尾に残す。
     today = datetime.now(timezone.utc).date().isoformat()
     assert openai_catalog["models"] == [
-        {"id": "fetched-model", "label": "fetched-model", "purposes": ["llm"], "enabled": True,
+        {"id": "fetched-model", "label": "fetched-model", "purposes": ["llm", "vision"], "enabled": True,
          "labels": ["unmeasured"], "fold": None},
-        {"id": "new-fetched-model", "label": "new-fetched-model", "purposes": ["llm"], "enabled": False,
+        {"id": "new-fetched-model", "label": "new-fetched-model", "purposes": ["llm", "vision"], "enabled": False,
          "labels": ["unmeasured"], "fold": None},
         {
             "id": "removed-model",
             "label": "removed-model",
-            "purposes": ["llm"],
+            "purposes": ["llm", "vision"],
             "enabled": False,
             "labels": ["unmeasured", "eol"],
             "fold": "eol",
@@ -2926,13 +2926,13 @@ def test_model_settings_fetch_models_from_provider(monkeypatch):
     assert all("selection" in model for model in openai_catalog["models"])
     openai_catalog["models"] = [{k: v for k, v in model.items() if k != "selection"} for model in openai_catalog["models"]]
     assert openai_catalog["models"] == [
-        {"id": "new-model", "label": "new-model", "purposes": ["llm"], "enabled": False,
+        {"id": "new-model", "label": "new-model", "purposes": ["llm", "vision"], "enabled": False,
          "labels": ["unmeasured"], "fold": None},
-        {"id": "fetched-model", "label": "fetched-model", "purposes": ["llm"], "enabled": False,
+        {"id": "fetched-model", "label": "fetched-model", "purposes": ["llm", "vision"], "enabled": False,
          "eol": True, "eol_date": today, "labels": ["unmeasured", "eol"], "fold": "eol"},
-        {"id": "new-fetched-model", "label": "new-fetched-model", "purposes": ["llm"], "enabled": False,
+        {"id": "new-fetched-model", "label": "new-fetched-model", "purposes": ["llm", "vision"], "enabled": False,
          "eol": True, "eol_date": today, "labels": ["unmeasured", "eol"], "fold": "eol"},
-        {"id": "removed-model", "label": "removed-model", "purposes": ["llm"], "enabled": False,
+        {"id": "removed-model", "label": "removed-model", "purposes": ["llm", "vision"], "enabled": False,
          "eol": True, "eol_date": today, "labels": ["unmeasured", "eol"], "fold": "eol"},
     ]
 

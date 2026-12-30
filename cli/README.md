@@ -450,8 +450,8 @@ options:
                         GET /api/models; a --stage1-model or --vision-model
                         you save is checked against the same list first
   --purpose {drawing,vision}
-                        with --list: only the drawing or only the vision
-                        models
+                        with --list: show one of the two selections, which
+                        share the same published models
 
 ```
 

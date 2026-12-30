@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { preferredVisionModel } from './models';
 
 const page = readFileSync(new URL('../routes/+page.svelte', import.meta.url), 'utf8');
 const selection = readFileSync(new URL('./features/settings/ModelSelectionSettings.svelte', import.meta.url), 'utf8');
@@ -10,6 +11,7 @@ const restoreSource = page.slice(page.indexOf('\tfunction restoreModelSelection(
 const clearPersonalSource = page.slice(page.indexOf('\tfunction clearPersonalModelCatalogs()'), page.indexOf('\n\tconst settings = createSettingsController('));
 assert.ok(source.startsWith('\tasync function loadAvailableModels()'));
 const moduleSource = `export function create(fetcher) {
+  const preferredVisionModel = ${preferredVisionModel.toString()};
   let modelCatalogRequest = 0, modelCatalogStatus = 'ready', availableModelsLoaded = true;
   let refinementModelSelection = false;
   let modelSelectionReference = null, modelSelectionOwner = 'actor', modelSelectionEdited = false, modelSelectionVisionOnly = false;

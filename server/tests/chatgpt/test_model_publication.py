@@ -102,7 +102,7 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
         assert refs.results[0]["ref"] == "chatgpt:luna"
         assert (refs.results[2]["provider_label"], refs.results[2]["provider_abbreviation"], refs.results[2]["display_name"]) == (
             "ChatGPT でサインイン", "SIWC", "SIWC / luna")
-        assert all(provider["id"] != "chatgpt" for provider in drawing.catalog + drawing.llm_catalog)
+        assert all(provider["id"] != "chatgpt" for provider in drawing.catalog)
         assert "chatgpt" not in shared_settings["providers"]
         assert offered("owner", "luna") and not offered("owner", "other")
         action = {"tag": "generate_normalized_ddl", "payload": {"prompt": {}}}
@@ -110,7 +110,14 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
             asyncio.run(request("owner", profile["id"], 1, "other", action, time.monotonic() + 5, 4096))
         assert len(calls) == 1
         assert client.put("/api/me/chatgpt/models/settings", json={**body, "published_models": ["hidden"]}).status_code == 403
-        for legacy in ({"luna": []}, {"hidden": ["vision"]}):
+        assert drawing.llm_catalog == drawing.drawing_catalog == drawing.vision_catalog
+        draft = client.post("/api/me/chatgpt/models/draft", json={
+            "publication": saved, "draft": {"selected": {"luna": True, "other": False}, "purposes": {"luna": []}},
+            "edit": {"kind": "toggle_purpose", "id": "other", "purpose": "vision"},
+        }).json()
+        assert draft["save"]["published_models"] == ["luna"]
+        assert draft["save"]["model_purposes"] == {"luna": ["llm", "vision"], "other": ["llm", "vision"]}
+        for legacy in ({"luna": []}, {"hidden": ["vision"]}, {"luna": ["unknown"]}):
             assert client.put("/api/me/chatgpt/models/settings", json={**body, "model_purposes": legacy}).status_code == 200
         assert store.profile("owner").get("model_purposes", {}) == {}
         vision_only = {**body, "model_purposes": {"luna": ["vision"], "other": []}}

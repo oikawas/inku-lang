@@ -4,7 +4,20 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { classifyReadiness, modelReadiness, missingApiKey } from './model-readiness.ts';
-import { costFieldDisplay, modelDisplayName, modelShortName, modelStripName, pickerSelection, splitModelReference, type ProviderGroup } from './models.ts';
+import { preferredVisionModel, costFieldDisplay, modelDisplayName, modelShortName, modelStripName, pickerSelection, splitModelReference, type ProviderGroup } from './models.ts';
+
+test('image selection uses a usable saved model, shipping default, drawing model, then first available', () => {
+	const groups = [{ id: 'api', label: 'API', models: ['off', 'first', 'drawing', 'default', 'saved'].map(id =>
+		({ id, label: id, routing_available: id !== 'off' })) }];
+	const pick = (saved: string, shipped: string, drawing: string) => preferredVisionModel(groups,
+		['api', saved], ['api', shipped], ['api', drawing])?.model;
+	assert.equal(pick('saved', 'default', 'drawing'), 'saved');
+	assert.equal(pick('', 'default', 'drawing'), 'default');
+	assert.equal(pick('off', 'default', 'drawing'), 'default');
+	assert.equal(pick('gone', 'off', 'drawing'), 'drawing');
+	assert.equal(pick('off', '', 'gone'), 'first');
+	assert.equal(preferredVisionModel([]), undefined);
+});
 
 const GROUPS: ProviderGroup[] = [
 	{
@@ -125,10 +138,8 @@ test('readiness is classified as the core classifies it', () => {
 test('an administrator cost box shows Free for the core-given 0, N/A for none (even on a free row), and a written value as it is', () => {
 	// The 0 the core gives a cost_free row is not a value: empty box, Free placeholder.
 	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_llm: 0 }, 'cost_usd_llm', '無償'), { value: '', placeholder: '無償' });
-	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_vision: 0 }, 'cost_usd_vision', 'Free'), { value: '', placeholder: 'Free' });
 	// A cost_free row has a 0 only for the uses the model has: a model that cannot read
 	// images (NVIDIA laguna-xs-2.1) has no Vision value, which reads N/A, not Free.
-	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_llm: 0 }, 'cost_usd_vision', 'Free'), { value: '', placeholder: 'N/A' });
 	assert.deepEqual(costFieldDisplay({ cost_free: true }, 'cost_usd_llm', '無償'), { value: '', placeholder: 'N/A' });
 	// A nonzero cost written on a free row is kept by the core and shown.
 	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_llm: 0.02 }, 'cost_usd_llm', 'Free'), { value: 0.02, placeholder: 'N/A' });

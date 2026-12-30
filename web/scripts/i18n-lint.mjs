@@ -95,9 +95,10 @@ const RESTRICTED = [
 			'imageUploading', 'imageFolderHint', 'imageThumbnailAlt', 'imageVisionRequired',
 			'imageCanvasAspect', 'imageCatalogAuto', 'imageCatalogAutoHint', 'colorCatalogAutoFailedImage', 'imageWritingDdl',
 			'imageReviewingDdl', 'imageSelectingCatalog', 'imageMissing', 'imageInvalid', 'imageTooLarge', 'imageDdlFailed',
+			'imageProviderRejected', 'okugakiProviderRejected', 'chatgptModelSettingsGuide',
 			// The name of the Image tab, and what that tab reads.
 			'drawDefaultsImage', 'drawDefaultsHintImage', 'uiModeInputModes'],
-		texts: [],
+		texts: ['the provider refused the request; the model may not read images'],
 	},
 	{
 		word: 'render', re: /render/i, instead: 'the act the user sees is a "performance"',

@@ -51,6 +51,7 @@ export type PipelineHoleCompletionCheck = {
 
 export type PipelineView = {
 	view?: { reason: string | null; message_key: string | null; reason_stage: string | null;
+		provider_failure?: PipelineView['provider_failure'] | null;
 		show_provider_cause: boolean | null; display_provider_failure: PipelineView['provider_failure'] | null;
 		proposal: PipelinePhase | null; hole_completion_issues: { hole_id: string; source: string; reason: string }[] | null;
 		can_cancel: boolean | null; running: boolean | null };

@@ -25,8 +25,8 @@ def test_shared_cases(case):
     ("profile_id", 128, True), ("profile_id", 129, False),
     ("selected_id", 0, False), ("selected_id", 1, True),
     ("selected_id", 256, True), ("selected_id", 257, False),
-    ("purpose_key", 0, False), ("purpose_key", 1, True),
-    ("purpose_key", 256, True), ("purpose_key", 257, False),
+    ("purpose_key", 0, True), ("purpose_key", 1, True),
+    ("purpose_key", 256, True), ("purpose_key", 257, True),
     ("count", 1024, True), ("count", 1025, False),
 ])
 def test_publication_boundaries_and_http(field, length, valid):
@@ -42,11 +42,10 @@ def test_publication_boundaries_and_http(field, length, valid):
     result = sign_in("auth_publication_input", profile_id=body["profile_id"],
                      generation=body["generation"], selected=body["published_models"],
                      model_purposes=body["model_purposes"])
-    assert ("error" not in result) is (valid or field == "purpose_key")
+    assert ("error" not in result) is valid
     if valid:
         PublishedModelsBody.model_validate(body)
     else:
-        if field != "purpose_key":
-            assert result["error"] == ("chatgpt_session_changed" if field == "profile_id" else "chatgpt_model_not_offered")
+        assert result["error"] == ("chatgpt_session_changed" if field == "profile_id" else "chatgpt_model_not_offered")
         with pytest.raises(ValidationError):
             PublishedModelsBody.model_validate(body)

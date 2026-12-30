@@ -2,7 +2,7 @@
 	import { getLang, t } from '$lib/i18n/index.svelte';
 	import type { PipelinePhase } from '$lib/features/pipeline/api';
 	import { formatPipelineDiagnostic, renderNotices, type PipelineDiagnostic } from '$lib/features/pipeline/diagnostics';
-	import { pipelineAttentionText, type PipelineProviderFailure } from '$lib/features/pipeline/attention';
+	import { imageFailureText, pipelineAttentionText, type PipelineProviderFailure } from '$lib/features/pipeline/attention';
 	import type { HoleCompletionIssue } from '$lib/features/pipeline/hole-completion';
 	import type { PluginNameEntry } from '$lib/plugin-names';
 
@@ -121,8 +121,8 @@
 {/if}
 
 {#if reason}
-	<p class="pipeline-attention" role="status">{messageKey === 'imageDdlFailed' ? t().imageDdlFailed : pipelineAttentionText(reason, providerFailure, t())}</p>
-	{#if providerFailure?.chatgpt?.action === 'usage' && usageUrl}
+	<p class="pipeline-attention" role="status">{messageKey === 'imageDdlFailed' ? imageFailureText(providerFailure, t()) : pipelineAttentionText(reason, providerFailure, t())}</p>
+	{#if messageKey !== 'imageDdlFailed' && providerFailure?.chatgpt?.action === 'usage' && usageUrl}
 		<a href={usageUrl} target="_blank" rel="noopener noreferrer">{t().chatgptManageUsage}</a>
 	{/if}
 {/if}

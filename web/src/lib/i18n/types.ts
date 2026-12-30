@@ -84,6 +84,8 @@ export interface LangPack {
 	imageMissing: string;
 	imageInvalid: string;
 	imageTooLarge: string;
+	imageProviderRejected: string;
+	okugakiProviderRejected: string;
 	imageDdlFailed: string;
 	chatgptPlanLabel: string;
 	chatgptPlanNotice: string;
@@ -1347,7 +1349,7 @@ export interface LangPack {
 	settingsModelFetchDisabledWhileDirty: string;
 	settingsModelMetadataDetails: string;
 	settingsModelFastCheapName: string;
-	settingsModelRecommendationFields: Record<'recommendation_llm' | 'recommendation_stage1' | 'recommendation_stage2' | 'recommendation_vision' | 'drawing_quality_llm', string>;
+	settingsModelRecommendationFields: Record<'recommendation_llm' | 'recommendation_stage1' | 'recommendation_stage2' | 'drawing_quality_llm', string>;
 	settingsModelConnectionDetails: string;
 	settingsModelRateLimits: string;
 	settingsModelRpm: string;
@@ -1359,8 +1361,6 @@ export interface LangPack {
 	settingsModelFilterAll: string;
 	settingsModelFilterPublished: string;
 	settingsModelFilterUnpublished: string;
-	settingsModelFilterLlm: string;
-	settingsModelFilterVision: string;
 	settingsModelSelectModels: string;
 	settingsModelSelectModelsTitle: (provider: string) => string;
 	settingsModelSearchPlaceholder: string;

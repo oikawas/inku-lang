@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { describeApiErrorDetail } from '$lib/apiError';
 	import { drawOptionRows } from '$lib/features/draw-options';
 	import { aiMoveOf, chunkMoveText, sharePercent, type AiMoveRecord } from '$lib/features/history/ai-move';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
@@ -414,8 +415,8 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 				body: JSON.stringify({ model: selectedOkugakiModel.trim(), language: isJapanese ? 'ja' : 'en', save: true })
 			});
 			if (!response.ok) {
-				const payload = await response.json().catch(() => null) as { detail?: string } | null;
-				throw new Error(payload?.detail || `HTTP ${response.status}`);
+				const payload = await response.json().catch(() => null) as { detail?: unknown } | null;
+				throw new Error(describeApiErrorDetail(payload?.detail, response.status, t()));
 			}
 			const item = await response.json();
 			// The colophon is saved either way; show it only on the work it was written for.

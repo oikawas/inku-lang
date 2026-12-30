@@ -2546,7 +2546,7 @@ _MODEL_PURPOSE_CATALOGS = {"drawing": "drawing_catalog", "vision": "vision_catal
 
 
 def _offered_model_rows(catalogs: dict[str, Any], purpose: str) -> list[dict[str, Any]]:
-    """The models one purpose may use, as `provider:model` with whether the Server can route it now."""
+    """The published models in the requested list, as `provider:model` with whether the Server can route it now."""
     rows: list[dict[str, Any]] = []
     for group in catalogs.get(_MODEL_PURPOSE_CATALOGS[purpose]) or []:
         for model in group.get("models") or []:
@@ -5862,7 +5862,7 @@ def build_parser() -> argparse.ArgumentParser:
     models.add_argument("--vision-model", help="save the default Vision model, used by paint --image and colophon when --vision-model is not written (without one, the Server uses your Vision model from the Web settings)")
     models.add_argument("--color-catalog", help="save the default server color catalog (used by paint, batch, render-score without --from-work, analyze --replay, and inspect with paint flags)")
     models.add_argument("--list", action="store_true", help="also print the models this Server offers you (provider:model, and whether it can be used now), from GET /api/models; a --stage1-model or --vision-model you save is checked against the same list first")
-    models.add_argument("--purpose", choices=sorted(_MODEL_PURPOSE_CATALOGS), help="with --list: only the drawing or only the vision models")
+    models.add_argument("--purpose", choices=sorted(_MODEL_PURPOSE_CATALOGS), help="with --list: show one of the two selections, which share the same published models")
     models.set_defaults(func=command_models)
 
     paint = subparsers.add_parser("paint", help="generate one drawing")

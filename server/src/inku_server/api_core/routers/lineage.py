@@ -13,6 +13,7 @@ from ..vision import chatgpt_vision_error, prepare_vision_settings
 from ...chatgpt_store import ChatGPTError
 from ...provider_rate_limits import RateAccountingUnavailable, RateLimitUnavailable
 from ...text_provider import ProviderFailure
+from ...vision_client import VisionRequestRejected
 from ..deps import _current_user, _model_filter
 from ...persistence.model_filter import ModelFilter
 from ..models import HistoryItem, HistoryListResponse, json_seeds
@@ -427,6 +428,8 @@ def api_okugaki_generate(
             item = _db.add_okugaki(actor["id"], item, idempotency_key=idempotency_key)
     except ChatGPTError as exc:
         raise chatgpt_vision_error(exc) from None
+    except VisionRequestRejected:
+        raise HTTPException(status_code=502, detail={"code": "provider_rejected"}) from None
     except ProviderFailure as exc:
         raise _unexpected_http_error("okugaki generation", 502) from exc
     except TimeoutError as exc:

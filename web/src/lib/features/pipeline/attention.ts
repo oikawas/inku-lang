@@ -19,6 +19,12 @@ export type PipelineProviderFailure = {
 	chatgpt?: { code?: string; action?: string; request_id?: string; param?: string };
 };
 
+export function imageFailureText(failure: PipelineProviderFailure | null | undefined, strings: LangPack): string {
+	return failure?.failure === 'provider_rejected' && failure.chatgpt == null && failure.detail == null
+		? strings.imageDdlFailed + (strings.code === 'ja' ? '' : ' ') + strings.imageProviderRejected
+		: strings.imageDdlFailed;
+}
+
 export function pipelineAttentionText(
 	reason: string,
 	failure: PipelineProviderFailure | null | undefined,

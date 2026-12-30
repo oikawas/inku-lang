@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In Solids in the Web exhibit, a large ring or wire globe now turns together with the balls and lines inside it. Beads travel along their lines and balls on the globe circle in alternating directions by latitude.
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.
 - On Mac and iPad, press the same dotted words in the instructions again to hide the numbers you opened.
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.

@@ -104,10 +104,6 @@
       "slug_field": "slug",
       "label_field": "display_name",
       "cache_seconds": 300,
-      "default_purposes": [
-        "llm",
-        "vision"
-      ],
       "slug_bytes": 256,
       "label_bytes": 512
     },

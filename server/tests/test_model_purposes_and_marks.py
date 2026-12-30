@@ -24,7 +24,7 @@ def test_a_stored_unsupported_purposes_is_dropped_and_publication_decides():
     settings = _settings({"purposes": ["llm", "vision"], "unsupported_purposes": ["llm"],
                           "allowed_unsupported_purposes": ["llm"]})
     model = normalize_model_settings(settings)["providers"]["gemini"]["models"][0]
-    assert model["purposes"] == ["llm", "vision"]
+    assert "purposes" not in model
     assert "unsupported_purposes" not in model and "allowed_unsupported_purposes" not in model
     assert (_offered(settings, "llm"), _offered(settings, "vision")) == (True, True)
     assert "unsupported_purposes" not in MODEL_METADATA_KEYS
@@ -50,4 +50,24 @@ def test_an_older_model_keeps_its_mark_and_can_still_be_published():
 
 def test_an_unmeasured_model_with_no_purpose_serves_both_operations():
     model = normalize_model_settings(_settings({"purposes": []}))["providers"]["gemini"]["models"][0]
-    assert model["purposes"] == ["llm", "vision"] and "unsupported_purposes" not in model
+    assert "purposes" not in model and "unsupported_purposes" not in model
+
+
+def test_legacy_settings_keep_publication_and_assessment_on_save_and_reload():
+    ratings = {"recommendation_llm": 4, "recommendation_stage1": 2, "recommendation_stage2": 3,
+               "drawing_quality_llm": 5, "comment_ja": "共通", "comment_en": "Shared",
+               "speed_llm_seconds": 7.25, "cost_usd_llm": 0.02}
+    obsolete = {"recommendation_vision": 1, "speed_vision_seconds": 11, "cost_usd_vision": 0.6}
+    for flags in (["llm"], ["vision"], [], None, ["unknown"]):
+        legacy = {} if flags is None else {"purposes": flags}
+        settings = _settings({**ratings, **obsolete, **legacy})
+        provider = settings["providers"]["gemini"]
+        provider["models"].append({"id": "hidden", **ratings, **legacy})
+        provider["enabled_models"]["hidden"] = False
+        for _ in range(2):
+            settings = normalize_model_settings(settings)
+            saved = settings["providers"]["gemini"]
+            assert saved["enabled_models"] == {"measured-model": True, "hidden": False}
+            for row in saved["models"]:
+                assert {key: row[key] for key in ratings} == ratings
+                assert not (obsolete.keys() | {"purposes"}) & row.keys()

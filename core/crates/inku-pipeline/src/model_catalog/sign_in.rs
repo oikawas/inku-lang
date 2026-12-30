@@ -92,7 +92,7 @@ fn provider_groups(request: &Value, language: &str) -> Value {
             for model in models {
                 if let Some(id) = model["id"].as_str().map(str::to_owned) {
                     model["label"] = json!(id);
-                    model["purposes"] = super::compatibility_purposes();
+                    super::discard_legacy_fields(model.as_object_mut().unwrap());
                 }
             }
         }
@@ -131,13 +131,12 @@ pub(crate) const NATIVE: [&str; 4] = [
 /// The actions a host may send under `sign_in_<rest>` with a `service`
 /// (step 6). The others (`auth_tokens`, `auth_select`, `catalog`, ...) are
 /// parts the core's own procedures use; no host sends them.
-pub(crate) const PUBLIC: [&str; 24] = [
+pub(crate) const PUBLIC: [&str; 23] = [
     "flow_start",
     "flow_next",
     "publication",
     "publication_update",
     "offered",
-    "usable",
     "transfer_check",
     "transfer_import",
     "auth_constants",

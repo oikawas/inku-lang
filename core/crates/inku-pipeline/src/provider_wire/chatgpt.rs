@@ -1382,16 +1382,6 @@ pub(super) fn catalog_answer(value: &Value) -> Value {
             let mut model = Vec::new();
             set(&mut model, "id", string(slug));
             set(&mut model, "label", string(label));
-            set(
-                &mut model,
-                "purposes",
-                Value::Array(
-                    texts(listing("default_purposes"))
-                        .into_iter()
-                        .map(string)
-                        .collect(),
-                ),
-            );
             models.push(Value::Object(model));
         }
     }

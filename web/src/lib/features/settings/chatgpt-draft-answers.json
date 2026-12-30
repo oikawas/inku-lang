@@ -8,19 +8,11 @@
      {
       "id": "second-slug",
       "label": "First offered",
-      "speed_label": "Old speed",
-      "purposes": [
-       "llm",
-       "vision"
-      ]
+      "speed_label": "Old speed"
      },
      {
       "id": "first-slug",
-      "label": "Second offered",
-      "purposes": [
-       "llm",
-       "vision"
-      ]
+      "label": "Second offered"
      }
     ],
     "enabled_models": {
@@ -62,16 +54,6 @@
    "can_save": true,
    "dirty": true,
    "draft": {
-    "purposes": {
-     "first-slug": [
-      "llm",
-      "vision"
-     ],
-     "second-slug": [
-      "llm",
-      "vision"
-     ]
-    },
     "selected": {
      "first-slug": false,
      "second-slug": true
@@ -82,34 +64,16 @@
     {
      "can_toggle": true,
      "id": "second-slug",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "selected": true
     },
     {
      "can_toggle": true,
      "id": "first-slug",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "selected": false
     }
    ],
    "save": {
     "generation": 1,
-    "model_purposes": {
-     "first-slug": [
-      "llm",
-      "vision"
-     ],
-     "second-slug": [
-      "llm",
-      "vision"
-     ]
-    },
     "profile_id": "profile",
     "published_models": [
      "second-slug"
@@ -129,20 +93,12 @@
       "label": "First offered",
       "enabled": true,
       "recommendation_stage1": 4,
-      "comment_ja": "実測の評価",
-      "purposes": [
-       "llm",
-       "vision"
-      ]
+      "comment_ja": "実測の評価"
      },
      {
       "id": "first-slug",
       "label": "Second offered",
-      "enabled": false,
-      "purposes": [
-       "llm",
-       "vision"
-      ]
+      "enabled": false
      }
     ],
     "enabled_models": {
@@ -190,16 +146,6 @@
    "can_save": true,
    "dirty": true,
    "draft": {
-    "purposes": {
-     "first-slug": [
-      "llm",
-      "vision"
-     ],
-     "second-slug": [
-      "llm",
-      "vision"
-     ]
-    },
     "selected": {
      "first-slug": false,
      "second-slug": true
@@ -210,34 +156,16 @@
     {
      "can_toggle": true,
      "id": "second-slug",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "selected": true
     },
     {
      "can_toggle": true,
      "id": "first-slug",
-     "purposes": [
-      "llm",
-      "vision"
-     ],
      "selected": false
     }
    ],
    "save": {
     "generation": 1,
-    "model_purposes": {
-     "first-slug": [
-      "llm",
-      "vision"
-     ],
-     "second-slug": [
-      "llm",
-      "vision"
-     ]
-    },
     "profile_id": "profile",
     "published_models": [
      "second-slug"

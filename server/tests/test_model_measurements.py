@@ -1,8 +1,6 @@
 """Measured cost and mean speed travel with a model the way its levels do.
 
-The author asked (2026-10-13) for the picker to print an approximate USD cost and
-the measured mean seconds, for LLM and for Vision, beside each model. They are
-stored on the shared model list like the levels, so every path that keeps a level
+Drawing cost and mean time are stored on the shared model list like the levels, so every path that keeps a level
 has to keep them too: the normalizer on a save, the set a live model-list fetch
 carries over, and the release catalog, which hides measured speed for the
 providers whose speed is a developer-only number.
@@ -16,7 +14,7 @@ import pytest
 
 from inku_server.model_settings import MODEL_METADATA_KEYS, model_provider_catalog, normalize_model_settings
 
-_MEASURED = {"cost_usd_llm": 0.007718, "cost_usd_vision": 0.001309, "speed_llm_seconds": 12.5, "speed_vision_seconds": 2.2}
+_MEASURED = {"cost_usd_llm": 0.007718, "speed_llm_seconds": 12.5}
 
 
 def _stored(provider_id: str, model: dict) -> dict:
@@ -54,7 +52,7 @@ def test_release_hides_measured_speed_where_it_hides_the_speed_label():
 
     release = shown(False)
     assert not {"speed_label", "speed_llm_seconds", "speed_vision_seconds"} & set(release)
-    assert (release["cost_usd_llm"], release["cost_usd_vision"]) == (0.007718, 0.001309)
+    assert release["cost_usd_llm"] == 0.007718 and "cost_usd_vision" not in release
     assert shown(True)["speed_llm_seconds"] == 12.5
 
 

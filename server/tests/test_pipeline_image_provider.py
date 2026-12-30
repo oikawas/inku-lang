@@ -127,7 +127,7 @@ def test_image_rejection_never_logs_or_captures_echoed_image_or_svg(monkeypatch,
         assert ORIGINAL not in repr(capture.__dict__) and "private-review-svg" not in repr(capture.__dict__)
 
 
-def _chatgpt(monkeypatch, purposes):
+def _chatgpt(monkeypatch, *, enabled=True):
     from inku_server import chatgpt_runtime
     monkeypatch.setattr(chatgpt_runtime, "_stopping", __import__("threading").Event())
     class Store:
@@ -139,7 +139,7 @@ def _chatgpt(monkeypatch, purposes):
     monkeypatch.setattr(chatgpt_provider, "pin", lambda owner: ("profile", 1))
 
     async def catalog(*args, **kwargs):
-        return [{"id": "sight", "enabled": True, "purposes": purposes}]
+        return [{"id": "sight", "enabled": enabled}]
 
     async def token(*args):
         return "fixture-token"
@@ -154,7 +154,7 @@ def _event(value):
 
 def test_chatgpt_image_effect_uses_vision_admission_structured_request_and_decoder(monkeypatch):
     # Failure: purpose=vision uses the plain-text Vision path, loses its tool schema, or captures private bodies.
-    _chatgpt(monkeypatch, ["vision"])
+    _chatgpt(monkeypatch)
     action = _action("review_image_ddl", [ORIGINAL_REF, DRAWING_REF])
     call = {"id": "call", "type": "function_call", "name": "submit_pipeline_response", "namespace": "inku",
             "arguments": '{"normalized_ddl":"墨を置く。"}', "status": "completed"}
@@ -186,9 +186,9 @@ def test_chatgpt_image_effect_uses_vision_admission_structured_request_and_decod
     assert capture.responses[0][1]["decoded"] is None
 
 
-def test_chatgpt_image_effect_requires_vision_and_matching_references_before_http(monkeypatch):
-    # Failure: LLM-only admission or mismatched image bytes reach a personal Responses endpoint.
-    _chatgpt(monkeypatch, ["llm"])
+def test_chatgpt_image_effect_requires_publication_and_matching_references_before_http(monkeypatch):
+    # Failure: Unpublished models or mismatched image bytes reach a personal Responses endpoint.
+    _chatgpt(monkeypatch, enabled=False)
     action = _action("write_image_ddl", [ORIGINAL_REF])
 
     def unexpected(_request):
@@ -212,7 +212,7 @@ def test_chatgpt_image_effect_requires_vision_and_matching_references_before_htt
 
 def test_chatgpt_image_rejection_keeps_only_safe_diagnostic_and_digest(monkeypatch, caplog):
     # Failure: a personal provider echoes image/SVG bytes into its recorded error fields or response capture.
-    _chatgpt(monkeypatch, ["vision"])
+    _chatgpt(monkeypatch)
     private = ORIGINAL + "<svg>private-review-svg</svg>"
     raw = json.dumps({"error": {"message": private, "param": private, "code": private}}).encode()
     capture = Capture()

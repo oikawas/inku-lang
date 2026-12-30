@@ -141,20 +141,16 @@ fn kind<'a>(value: &'a Value, host: &str) -> &'a str {
         .unwrap_or("openai_compatible")
 }
 pub(super) const METADATA: &[&str] = &[
-    "purposes",
     "not_supported",
     "legacy",
     "recommendation_llm",
-    "recommendation_vision",
     "recommendation_stage1",
     "recommendation_stage2",
     "recommendation_level",
     "speed_class",
     "speed_label",
     "cost_usd_llm",
-    "cost_usd_vision",
     "speed_llm_seconds",
-    "speed_vision_seconds",
     "comment_ja",
     "comment_en",
     "drawing_quality_llm",

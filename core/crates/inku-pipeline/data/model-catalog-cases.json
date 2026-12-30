@@ -7,7 +7,7 @@
   {"name": "never measured, purposes absent", "model": {}, "labels": ["unmeasured"], "fold": null, "publishable": true},
   {"name": "a comment is a measurement", "model": {"comment_ja": "描画は速い。"}, "labels": ["measured"], "fold": null, "publishable": true},
   {"name": "an empty comment is no measurement", "model": {"comment_ja": ""}, "labels": ["unmeasured"], "fold": null, "publishable": true},
-  {"name": "Vision only", "model": {"purposes": ["vision"]}, "labels": ["unmeasured"], "fold": null, "publishable": true},
+  {"name": "legacy Vision-only row", "model": {"purposes": ["vision"]}, "labels": ["unmeasured"], "fold": null, "publishable": true},
   {"name": "retired and never measured", "model": {"labels": ["eol"]}, "labels": ["unmeasured", "eol"], "fold": "eol", "publishable": false},
   {"name": "retired and measured", "model": {"purposes": ["llm"], "labels": ["eol"], "comment_ja": "描画は遅い。"}, "labels": ["measured", "eol"], "fold": "eol", "publishable": false},
   {"name": "labels no longer written in the catalog are not shown", "model": {"labels": ["legacy", "not_supported", "subscription"]}, "labels": ["unmeasured"], "fold": null, "publishable": true}
@@ -27,23 +27,23 @@
   {"name":"it does not order the list", "model":{"id":"x", "label":"x", "recommendation_llm":1, "drawing_quality_llm":5}, "level":5, "tier":3, "llm_level":1}
  ],
  "cost_cases": [
-  {"name": "NVIDIA NIM: no cost written is 0, the label stays unmeasured", "provider": "nvidia", "model": {"id": "example/free-vision", "purposes": ["llm", "vision"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
-  {"name": "local Ollama: an LLM-only model gets the LLM cost alone", "provider": "ollama", "model": {"id": "example:local", "purposes": ["llm"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
-  {"name": "Mac local MLX (the catalog's provider entry): 0", "provider": "local-mlx", "model": {"id": "example-mlx", "purposes": ["llm"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
-  {"name": "Android LiteRT-LM: 0", "provider": "local-litert-lm", "model": {"id": "gemma-4-e2b", "purposes": ["llm"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
-  {"name": "a written cost is kept on a free provider", "provider": "nvidia", "model": {"id": "example/written", "purposes": ["llm"], "cost_usd_llm": 0.25}, "cost_usd_llm": 0.25, "cost_usd_vision": null, "labels": ["measured"]},
-  {"name": "Gemini API: a Gemma row the catalog marks cost_free is 0, the label stays unmeasured", "provider": "gemini", "model": {"id": "gemma-4-31b-it", "purposes": ["llm", "vision"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
-  {"name": "Gemini API without a cost or the mark stays absent (shown N/A)", "provider": "gemini", "model": {"id": "gemini-3.8-flash", "purposes": ["llm", "vision"]}, "cost_usd_llm": null, "cost_usd_vision": null, "labels": ["unmeasured"]},
-  {"name": "Ollama Cloud is not free: absent (shown N/A)", "provider": "ollama-cloud", "model": {"id": "example:cloud", "purposes": ["llm"]}, "cost_usd_llm": null, "cost_usd_vision": null, "labels": ["unmeasured"]}
+  {"name": "NVIDIA NIM: no cost written is 0, the label stays unmeasured", "provider": "nvidia", "model": {"id": "example/free-vision", "purposes": ["llm", "vision"]}, "cost_usd_llm": 0, "labels": ["unmeasured"]},
+  {"name": "local Ollama: an LLM-only model gets the LLM cost alone", "provider": "ollama", "model": {"id": "example:local", "purposes": ["llm"]}, "cost_usd_llm": 0, "labels": ["unmeasured"]},
+  {"name": "Mac local MLX (the catalog's provider entry): 0", "provider": "local-mlx", "model": {"id": "example-mlx", "purposes": ["llm"]}, "cost_usd_llm": 0, "labels": ["unmeasured"]},
+  {"name": "Android LiteRT-LM: 0", "provider": "local-litert-lm", "model": {"id": "gemma-4-e2b", "purposes": ["llm"]}, "cost_usd_llm": 0, "labels": ["unmeasured"]},
+  {"name": "a written cost is kept on a free provider", "provider": "nvidia", "model": {"id": "example/written", "purposes": ["llm"], "cost_usd_llm": 0.25}, "cost_usd_llm": 0.25, "labels": ["measured"]},
+  {"name": "Gemini API: a Gemma row the catalog marks cost_free is 0, the label stays unmeasured", "provider": "gemini", "model": {"id": "gemma-4-31b-it", "purposes": ["llm", "vision"]}, "cost_usd_llm": 0, "labels": ["unmeasured"]},
+  {"name": "Gemini API without a cost or the mark stays absent (shown N/A)", "provider": "gemini", "model": {"id": "gemini-3.8-flash", "purposes": ["llm", "vision"]}, "cost_usd_llm": null, "labels": ["unmeasured"]},
+  {"name": "Ollama Cloud is not free: absent (shown N/A)", "provider": "ollama-cloud", "model": {"id": "example:cloud", "purposes": ["llm"]}, "cost_usd_llm": null, "labels": ["unmeasured"]}
  ],
  "cost_row_cases": [
   {"name": "a row marked cost_free is free inside a provider that is not", "catalog": {"schema": "inku.model-catalog.v2", "labels": [], "providers": {"gemini": {"defaults": [], "models": [{"id": "free-one", "purposes": ["llm"], "cost_free": true}, {"id": "paid-one", "purposes": ["llm"]}]}}}, "provider": "gemini", "model": "free-one", "cost_free": true},
   {"name": "an unmarked row of the same provider is not", "catalog": {"schema": "inku.model-catalog.v2", "labels": [], "providers": {"gemini": {"defaults": [], "models": [{"id": "free-one", "purposes": ["llm"], "cost_free": true}, {"id": "paid-one", "purposes": ["llm"]}]}}}, "provider": "gemini", "model": "paid-one", "cost_free": false}
  ],
  "normalize_cost_cases": [
-  {"name": "saving a shown row drops the 0 the list gave", "model": {"id": "m", "purposes": ["llm", "vision"], "cost_free": true, "cost_usd_llm": 0, "cost_usd_vision": 0}, "stored": {"id": "m", "label": "m", "purposes": ["llm", "vision"]}},
-  {"name": "a written cost on a free row is stored", "model": {"id": "m", "purposes": ["llm"], "cost_free": true, "cost_usd_llm": 0.25}, "stored": {"id": "m", "label": "m", "purposes": ["llm", "vision"], "cost_usd_llm": 0.25}},
-  {"name": "a 0 without the mark is stored", "model": {"id": "m", "purposes": ["llm"], "cost_usd_llm": 0}, "stored": {"id": "m", "label": "m", "purposes": ["llm", "vision"], "cost_usd_llm": 0.0}}
+  {"name": "saving a shown row drops the 0 the list gave", "model": {"id": "m", "purposes": ["llm", "vision"], "cost_free": true, "cost_usd_llm": 0, "cost_usd_vision": 0}, "stored": {"id": "m", "label": "m"}},
+  {"name": "a written cost on a free row is stored", "model": {"id": "m", "purposes": ["llm"], "cost_free": true, "cost_usd_llm": 0.25}, "stored": {"id": "m", "label": "m", "cost_usd_llm": 0.25}},
+  {"name": "a 0 without the mark is stored", "model": {"id": "m", "purposes": ["llm"], "cost_usd_llm": 0}, "stored": {"id": "m", "label": "m", "cost_usd_llm": 0.0}}
  ],
  "tier_cases": [
   {"level":0, "tier":0}, {"level":0.5, "tier":0}, {"level":0.99, "tier":0}, {"level":1, "tier":1}, {"level":2, "tier":1}, {"level":2.5, "tier":1},
@@ -58,7 +58,7 @@
  "problem_cases": [
   {"name": "cost_free that is not true", "catalog": {"schema": "inku.model-catalog.v2", "labels": [{"id": "eol", "ja": "終了", "en": "end", "publishable": false}], "providers": {"example": {"defaults": [], "models": [{"id": "one", "cost_free": "yes"}, {"id": "two", "cost_free": true}]}}}, "problems": ["example/one: cost_free is not true"]},
   {"name":"wrong schema and no labels", "catalog":{"schema":"bad", "labels":[], "providers":{}}, "problems":["schema 'bad'", "stored label eol missing from the table"]},
-  {"name":"bad provider entry", "catalog":{"schema":"inku.model-catalog.v2", "labels":[{"id":"eol","ja":"終了","en":"end","publishable":false}], "providers":{"example":{"defaults":["absent"],"models":[{"id":"one","unexpected":1,"labels":["wrong"],"purposes":["audio"]}]} }}, "problems":["example: default absent has no entry", "example/one: unknown keys ['unexpected']", "example/one: label wrong is not written in the catalog", "example/one: purposes"]},
+  {"name":"bad provider entry", "catalog":{"schema":"inku.model-catalog.v2", "labels":[{"id":"eol","ja":"終了","en":"end","publishable":false}], "providers":{"example":{"defaults":["absent"],"models":[{"id":"one","unexpected":1,"labels":["wrong"],"purposes":["audio"]}]} }}, "problems":["example: default absent has no entry", "example/one: unknown keys ['purposes', 'unexpected']", "example/one: label wrong is not written in the catalog"]},
   {"name":"boolean schema and provider order", "catalog":{"schema":false, "labels":[], "providers":{"z":{"defaults":["z-missing"],"models":[]},"a":{"defaults":["a-missing"],"models":[]}}}, "provider_order":["z","a"], "problems":["schema False", "stored label eol missing from the table", "z: default z-missing has no entry", "a: default a-missing has no entry"]}
  ]
 }

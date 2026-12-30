@@ -307,13 +307,14 @@ def test_an_edited_reading_is_written_from_without_a_request(host):
     assert view["description_ddl"]["reading_state"] == "supplied"
 
 
-def test_a_model_that_reads_no_image_commits_the_written_ddl_unseen(host):
+def test_a_model_previously_offered_only_for_text_also_reviews_the_drawing(host):
     client, service, _, sent = host
     view = _wait(service, _start(client, model="openai:fixture-text", sketch="on")["execution_id"])
     assert view["phase"]["tag"] == "score_ready", view
-    assert [entry["tag"] for entry in sent] == ["read_description", "write_description_ddl"]
+    assert [(entry["tag"], entry["images"]) for entry in sent] == [
+        ("read_description", 0), ("write_description_ddl", 0), ("review_description_ddl", 1)]
     # The colors come only after a composition, so this run asks for none.
-    assert service.execution("owner", view["execution_id"]).config["description_ddl"] == {"review": False, "colors": True, "placement": "words"}
+    assert service.execution("owner", view["execution_id"]).config["description_ddl"] == {"review": True, "colors": True, "placement": "words"}
 
 
 def test_a_child_takes_its_parents_route_and_the_stages_send_what_they_sent(host):

@@ -46,7 +46,7 @@ def test_a_stage_level_survives_normalisation_and_is_clamped(key):
 
 
 def test_a_stage_level_is_not_filled_in_from_the_legacy_key():
-    """recommendation_level feeds the purpose keys, not the stage keys.
+    """recommendation_level feeds the shared rating, not the stage keys.
 
     Reading it here would turn "not measured for this stage" into a number nobody
     measured, which is the distinction the em dash exists to keep.
@@ -97,7 +97,6 @@ def test_every_place_that_lists_metadata_keys_knows_the_recommendation_keys():
 
     expected = (
         "recommendation_llm",
-        "recommendation_vision",
         "recommendation_stage1",
         "recommendation_stage2",
         "recommendation_level",

@@ -3,13 +3,13 @@
   "base": {
     "schema":"inku.model-catalog-request.v1", "action":"send_target", "host":"server", "operation":"pipeline", "effect":"generate_normalized_ddl", "stage":"stage1", "ref":"alpha",
     "providers": {
-      "openai":{"kind":"openai_compatible","active":true,"models":[{"id":"alpha","purposes":["llm","vision"]},{"id":"shared","purposes":["llm"]}],"enabled_models":{},"rate_limits":{"rpm":8}},
-      "ollama":{"kind":"openai_compatible","base_url":"http://localhost:11434/v1","active":true,"models":[{"id":"shared","purposes":["llm"]},{"id":"gpt-oss:20b","purposes":["llm"]}],"enabled_models":{}},
-      "custom":{"label":"Custom","kind":"openai_compatible","base_url":"https://example.test/v1","active":true,"models":[{"id":"custom-model","purposes":["llm"]}],"enabled_models":{}}
+      "openai":{"kind":"openai_compatible","active":true,"models":[{"id":"alpha"},{"id":"shared"}],"enabled_models":{},"rate_limits":{"rpm":8}},
+      "ollama":{"kind":"openai_compatible","base_url":"http://localhost:11434/v1","active":true,"models":[{"id":"shared"},{"id":"gpt-oss:20b"}],"enabled_models":{}},
+      "custom":{"label":"Custom","kind":"openai_compatible","base_url":"https://example.test/v1","active":true,"models":[{"id":"custom-model"}],"enabled_models":{}}
     },
     "keys":{"openai":true},
     "user_settings":{"stage1_provider":"openai","stage1_model":"alpha","stage2_provider":"ollama","stage2_model":"gpt-oss:20b","vision_provider":"openai","vision_model":"alpha"},
-    "sign_in":{"connected":true,"eligible":true,"owner":"user-1","active_owner":"user-1","profile_id":"profile-1","active_profile_id":"profile-1","generation":1,"active_generation":1,"models":[{"id":"planonly","enabled":true,"purposes":["llm","vision"]},{"id":"withheld","enabled":false,"purposes":["llm"]}]}
+    "sign_in":{"connected":true,"eligible":true,"owner":"user-1","active_owner":"user-1","profile_id":"profile-1","active_profile_id":"profile-1","generation":1,"active_generation":1,"models":[{"id":"planonly","enabled":true},{"id":"withheld","enabled":false}]}
   },
   "cases": [
     {"name":"sole provider", "request":{}, "expected":{"outcome":"ok","provider":"openai","model":"alpha","purpose":"llm","offered":true,"available":true,"reason":null,"connection":{"kind":"openai_compatible","api_profile":"openai_compatible","base_url":"https://api.openai.com/v1","requires_api_key":true,"rate_limits":{"rpm":8,"tpm":0,"rpd":0},"max_concurrency":0}}},
@@ -40,7 +40,7 @@
     {"name":"inspection choices still respect publication", "request":{"action":"model_choices","operation":"model_inspection","inspection_kind":"text","providers":{"openai":{"enabled_models":{"alpha":false}}}}, "expected":{"groups":{"openai":{"models":[{"id":"alpha","offered":false,"available":false,"reason":"model_not_offered"},{"id":"shared","offered":true}]}}}},
     {"name":"disabled provider", "request":{"ref":"openai:alpha","providers":{"openai":{"active":false}}}, "expected":{"offered":false,"reason":"provider_not_found"}},
     {"name":"null active uses default", "request":{"providers":{"openai":{"active":null}}}, "expected":{"provider":"openai","offered":true,"available":true}},
-    {"name":"unpublishable model", "request":{"providers":{"openai":{"models":[{"id":"alpha","purposes":["llm"],"eol":true}]}}}, "expected":{"offered":false,"reason":"model_not_offered"}},
+    {"name":"unpublishable model", "request":{"providers":{"openai":{"models":[{"id":"alpha","eol":true}]}}}, "expected":{"offered":false,"reason":"model_not_offered"}},
     {"name":"malformed model refused", "request":{"providers":{"openai":{"models":["alpha"]}}}, "expected":{"outcome":"refused","reason":"invalid_providers"}},
     {"name":"plaintext key refused", "request":{"providers":{"openai":{"api_key":"fixture-secret"}}}, "expected":{"outcome":"refused","reason":"secret_not_allowed"}},
     {"name":"userinfo never returned", "request":{"providers":{"openai":{"base_url":"https://user:password@example.test/v1"}}}, "expected":{"available":false,"reason":"provider_url_invalid","connection":{"base_url":null}}},

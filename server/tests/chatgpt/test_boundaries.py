@@ -405,7 +405,7 @@ def test_sealed_handoff_rejects_changed_owner_and_is_one_time(isolated, tmp_path
     assert isolated.profile("owner")["refresh_owner"] == "runtime"
     assert isolated.profile("owner")["refresh_token"] == "fixture-refresh"
     assert isolated.profile("owner")["published_models"] == ["local-model"]
-    assert isolated.profile("owner")["model_purposes"] == {"local-model": ["vision"]}
+    assert "model_purposes" not in isolated.profile("owner")
     assert isolated.profile("owner")["model_metadata"] == {"local-model": {"recommendation_stage1": 4, "comment_ja": "本人の評価"}}
     assert asyncio.run(transfer.import_profile(envelope))["replayed"]
     with pytest.raises(ChatGPTError):

@@ -4,7 +4,7 @@
 //! wording tables and the windows.
 
 use super::sign_in;
-use super::{ASSESSMENT, array, compatibility_purposes, truthy};
+use super::{ASSESSMENT, array, truthy};
 use serde_json::{Map, Value, json};
 
 fn action(name: &str, enabled: bool) -> Value {
@@ -136,14 +136,12 @@ fn publication_draft(request: &Value) -> Value {
         return json!({"outcome":"refused","reason":"invalid_publication"});
     };
     let mut initial_selected = Map::new();
-    let mut purposes = Map::new();
     for row in rows {
         let id = row["id"].as_str().unwrap_or("").to_owned();
         initial_selected.insert(
             id.clone(),
             json!(truthy(&publication["enabled_models"][id.as_str()])),
         );
-        purposes.insert(id, compatibility_purposes());
     }
     let draft = &request["draft"];
     let mut selected = draft["selected"]
@@ -162,7 +160,6 @@ fn publication_draft(request: &Value) -> Value {
                 selected.insert(id.into(), json!(truthy(&edit["selected"])));
             }
         }
-        "toggle_purpose" => {}
         "select_all" => {
             let on = truthy(&edit["selected"]);
             for id in array(edit.get("ids")).iter().filter_map(Value::as_str) {
@@ -179,7 +176,7 @@ fn publication_draft(request: &Value) -> Value {
         .map(|row| {
             let id = row["id"].as_str().unwrap_or("");
             json!({"id": id, "selected": !unselectable(row) && truthy(&selected[id]),
-                "can_toggle": !unselectable(row), "purposes": compatibility_purposes()})
+                "can_toggle": !unselectable(row)})
         })
         .collect();
     let dirty = selected != initial_selected;
@@ -218,10 +215,10 @@ fn publication_draft(request: &Value) -> Value {
     // A changed assessment is unsaved too, as on the Web (its draft signature);
     // only an administrator edits them.
     let dirty = dirty || !changed.is_empty();
-    json!({"draft": {"selected": selected, "purposes": purposes}, "rows": shown,
+    json!({"draft": {"selected": selected}, "rows": shown,
         "dirty": dirty, "can_refresh": !dirty, "can_save": true,
         "save": {"profile_id": publication["profile_id"], "generation": publication["generation"],
-            "published_models": published, "model_purposes": purposes},
+            "published_models": published},
         "assessments": changed})
 }
 

@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed a jump in the Web Exhibit backdrop when switching viewing styles.
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.
 - On Mac and iPad, press the same dotted words in the instructions again to hide the numbers you opened.
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.

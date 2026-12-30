@@ -13,7 +13,7 @@ import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Mp4OutputFo
 	Output, StreamTarget, canEncodeAudio, canEncodeVideo } from 'mediabunny';
 
 type Source={
-	work:PaintResult; viewer:string; music:string; originalScore:string; cycle:number;
+	work:PaintResult; viewer:string; music:string; originalScore:string; quietLength:number; cycle:number;
 	title:string; description:string; sky:Sky; style:MuseumStyle; view:View;
 };
 
@@ -113,7 +113,7 @@ export async function saveMovie(source:Source,options:MovieOptions,signal:AbortS
 				try {await audio.add(sample);} finally {sample.close();}
 				audioAt+=data.length/2;
 			}
-			scene.draw(at,source.sky,skyPhase(at,source.cycle,rate),[width,height]);
+			scene.draw(at,source.sky,skyPhase(at,source.cycle,rate,source.quietLength),[width,height]);
 			ctx.drawImage(surface,0,0);
 			if(plate && at<7.5*rate){
 				ctx.globalAlpha=Math.min(1,7.5-at/rate);

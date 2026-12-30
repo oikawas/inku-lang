@@ -17,10 +17,33 @@ test('automatic scenery follows the ground selected for pigment contrast',()=>{
 
 test('the sky follows playback, wraps cleanly and handles an empty cycle',()=>{
 	const length=48000*179;
-	const at=(n:number)=>skyPhase(n,length,48000);
+	const at=(n:number)=>skyPhase(n,length,48000,length);
 	assert.equal(at(0),at(length));
 	assert.equal(at(12345),at(length+12345));
 	assert.ok(at(length-1)>.9999);
 	assert.notEqual(at(1),at(48000));
-	assert.equal(skyPhase(48000,0,48000),0);
+	assert.equal(skyPhase(48000,0,48000,length),0);
+});
+
+test('the sky keeps the Quiet repeat count at equal positions in all viewing styles',()=>{
+	const rate=48000, quiet=162*rate;
+	for(const seconds of [162,137.286,148.626]){
+		const length=Math.round(seconds*rate);
+		for(let i=0;i<=96;i++){
+			const frame=i*length/96;
+			assert.equal(skyPhase(frame,length,rate,quiet),(i*5/96)%1);
+		}
+		assert.equal(skyPhase(length,length,rate,quiet),skyPhase(0,length,rate,quiet));
+	}
+	assert.equal(skyPhase(rate,quiet,rate,0),0);
+});
+
+test('Quiet retains the original sky phase at every sampled frame',()=>{
+	const rate=48000;
+	for(const length of [12,80,162,179].map(seconds=>seconds*rate)){
+		const periods=Math.max(1,Math.round(length/(rate*32)));
+		for(let frame=0;frame<2*length;frame+=3571){
+			assert.equal(skyPhase(frame,length,rate,length),((frame%length)*periods/length)%1);
+		}
+	}
 });

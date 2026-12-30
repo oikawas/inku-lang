@@ -31,11 +31,10 @@ export function skyChoice(choice:Sky, tone:number) {
 	return tone>.68?'mist':tone<.32?'stars':'water';
 }
 
-// Use an integral number of periods per performance. Seeking, pausing and
-// wrapping the audio clock leave the scenery in exactly the same position.
-export function skyPhase(frame:number,length:number,rate:number){
-	if(length<=0) return 0;
-	const periods=Math.max(1,Math.round(length/(rate*32)));
+// Quiet sets the repeat count. The playing mix sets the position in the loop.
+export function skyPhase(frame:number,length:number,rate:number,quietLength:number){
+	if(length<=0 || quietLength<=0) return 0;
+	const periods=Math.max(1,Math.round(quietLength/(rate*32)));
 	return ((frame%length)*periods/length)%1;
 }
 

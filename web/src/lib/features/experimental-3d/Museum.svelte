@@ -20,6 +20,11 @@
 	let chosen = $state<Look>({style:'quiet',view:'auto'});
 	let switching = $state(false), switchFailed = $state(false);
 	let originalScore = '';
+	let quietLength=0;
+	function setOriginalScore(text:string){
+		originalScore=text;
+		quietLength=text?JSON.parse(text).cycle?.length_samples??0:0;
+	}
 	import { historyListDescription } from '../../historyManagerPresentation';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 	import type { InkuIconName } from '$lib/icons/inkuIconShapes';
@@ -96,7 +101,7 @@
 		for(const id of [...boards]) removeBoard(id);
 		if(owned && player.snapshot.workId===workId) player.endExhibition();
 		owned=false;
-		originalScore='';
+		setOriginalScore('');
 		switching=switchFailed=false;
 		URL.revokeObjectURL(original);
 		original='';
@@ -130,7 +135,7 @@
 	}
 	function drawNow(on:Scenes, position:number){
 		const length=player.snapshot.cycleLength, sample=Math.floor(position*length);
-		on.draw(sample,background,skyPhase(sample,length,SYNTH_RATE));
+		on.draw(sample,background,skyPhase(sample,length,SYNTH_RATE,quietLength));
 	}
 	function draw(){
 		cancelAnimationFrame(frame);
@@ -242,7 +247,7 @@
 		standard=false;
 		if(!preview && player.snapshot.workId===workId && ['playing','paused'].includes(player.snapshot.status)){
 			if(player.snapshot.status==='paused') player.resume();
-			originalScore=player.scoreText;
+			setOriginalScore(player.scoreText);
 			const text=exhibitionMix(originalScore,mode);
 			const signal=abort!.signal;
 			owned=true;
@@ -265,19 +270,21 @@
 				if(signal.aborted) return;
 				void prepare(text,prepared);
 			},async text=>{
-				originalScore=text;
-				if(music==='off' || (music==='painting' && keepPerformance(text))) return exhibitionMix(text,mode);
+				if(music==='off' || (music==='painting' && keepPerformance(text))){
+					setOriginalScore(text);
+					return exhibitionMix(text,mode);
+				}
 				try {
 					const song=await chamber(result,viewerUrl,text,signal,music==='painting');
 					signal.throwIfAborted();
 					prepared=song.scene;
 					standard=song.text===text;
-					originalScore=song.text;
+					setOriginalScore(song.text);
 					return exhibitionMix(song.text,mode);
 				} catch {
 					signal.throwIfAborted();
 					standard=true;
-					originalScore=text;
+					setOriginalScore(text);
 					return exhibitionMix(text,mode);
 				}
 			},(pcm,at)=>colour?.(pcm,at));
@@ -359,7 +366,7 @@
 		</Tooltip>
 		{#if stage==='show'}
 			<MoviePanel disabled={!ready || switching || !performing || player.snapshot.workId!==workId} pause={()=>player.pause()} source={()=>({
-				work:result,viewer:viewerUrl,music:player.scoreText,originalScore,cycle:player.snapshot.cycleLength,
+				work:result,viewer:viewerUrl,music:player.scoreText,originalScore,quietLength,cycle:player.snapshot.cycleLength,
 				title,description,sky:background,style,view:exhibit.scene!.shown
 			})}/>
 		{/if}

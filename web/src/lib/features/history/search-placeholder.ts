@@ -1,5 +1,5 @@
 // Both search boxes can shrink independently of the viewport. Keep the full
-// list in the accessible name and hint even when only the title fits.
+// list in the accessible name and hint even when only the short search prompt fits.
 export function searchPlaceholder(input: HTMLInputElement | null, width: number, full: string, short: string): string {
 	if (!input || !width) return full;
 	const style = getComputedStyle(input);

@@ -14,7 +14,7 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let pending = $state(false);
 	let width = $state(0);
-	const placeholder = $derived(searchPlaceholder(inputEl, width, t().canvasSearchPlaceholder, t().workSearchPlaceholderShort));
+	const placeholder = $derived(searchPlaceholder(inputEl, width, t().canvasSearchPlaceholder, t().canvasSearchPlaceholderShort));
 	function search(): void {
 		clearTimeout(timer);
 		pending = false;

@@ -1970,7 +1970,7 @@ export const ja: LangPack = {
 	historySearchActive: (query) => `検索中「${query}」`,
 	canvasSearchLabel: '作品名・記述・ハッシュ・作品IDで検索',
 	canvasSearchPlaceholder: '作品名・記述・ハッシュ・作品ID',
-	workSearchPlaceholderShort: '作品名',
+	canvasSearchPlaceholderShort: '検索',
 	canvasSearchHint: '作品名と記述は部分一致、作品IDとハッシュは前方・後方・全文一致で検索します。作品IDの全文を入れると、その作品だけを表示します。',
 	canvasSearchFailed: '検索できませんでした。もう一度検索してください。',
 	historyNewer: '新しい',

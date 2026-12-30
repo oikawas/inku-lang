@@ -69,11 +69,11 @@ test('a page field that does not move puts the page shown back into itself', () 
 });
 
 test('the library and strip both name titles in the search box, accessible name and hint', () => {
-	for (const [words, title] of [[ja, /作品名/], [en, /title/i]] as const) {
+	for (const [words, title, short] of [[ja, /作品名/, '検索'], [en, /title/i, 'Search']] as const) {
+		assert.equal(words.canvasSearchPlaceholderShort, short);
 		for (const text of [
 			words.historySearchPlaceholder, words.historySearchLabel, words.historySearchHint,
-			words.canvasSearchPlaceholder, words.canvasSearchLabel, words.canvasSearchHint,
-			words.workSearchPlaceholderShort
+			words.canvasSearchPlaceholder, words.canvasSearchLabel, words.canvasSearchHint
 		]) assert.match(text, title);
 	}
 });

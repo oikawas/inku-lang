@@ -246,7 +246,7 @@
 	let pendingArrow = $state<{ offset: number; position: number; query: string; tab: 'thumbs' | 'list'; pageSize: number; event: KeyboardEvent } | null>(null);
 	let searchInputEl = $state<HTMLInputElement | null>(null);
 	let searchWidth = $state(0);
-	const placeholder = $derived(searchPlaceholder(searchInputEl, searchWidth, t().historySearchPlaceholder, t().workSearchPlaceholderShort));
+	const placeholder = $derived(searchPlaceholder(searchInputEl, searchWidth, t().historySearchPlaceholder, t().canvasSearchPlaceholderShort));
 	let visibleLineageCounts = $state<Record<string, number>>({});
 	let lineageGroups = $state<LineageHistoryGroup[]>([]);
 	let lineageGroupTotal = $state(0);

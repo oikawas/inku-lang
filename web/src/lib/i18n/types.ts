@@ -1723,7 +1723,7 @@ export interface LangPack {
 	historySearchActive: (query: string) => string;
 	canvasSearchLabel: string;
 	canvasSearchPlaceholder: string;
-	workSearchPlaceholderShort: string;
+	canvasSearchPlaceholderShort: string;
 	canvasSearchHint: string;
 	canvasSearchFailed: string;
 	historyNewer: string;

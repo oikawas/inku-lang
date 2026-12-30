@@ -13,7 +13,7 @@ import InkuPersistence
         let app = AppModel(databaseURL: databaseURL, transport: provider)
         await app.initialize()
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-                                       models: [ProviderModelSettings(id: "model", purposes: ["llm"])])
+                                       models: [ProviderModelSettings(id: "model")])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         try? await app.selectSharedDrawingModel("fixture:model")
         // Core 8be980267 made the default catalog "auto"; the fixture does not answer the catalog selection send.

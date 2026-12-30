@@ -79,7 +79,7 @@ import InkuPersistence
         await app.initialize()
         var settings = await app.hostSettings()
         settings.providers = [ProviderSettings(id: "fixture", kind: .anthropic, baseURL: URL(string: "https://example.invalid")!,
-            requiresAPIKey: false, models: [ProviderModelSettings(id: "vision", purposes: ["vision"])])]
+            requiresAPIKey: false, models: [ProviderModelSettings(id: "vision")])]
         settings.models.stage1Model = "fixture:vision"; settings.models.stage2Model = "fixture:vision"
         try await app.updateHostSettings(settings)
         app.activeDrawTab = "batch_image"

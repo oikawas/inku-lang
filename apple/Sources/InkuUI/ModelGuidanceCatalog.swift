@@ -25,7 +25,7 @@ public struct ModelGuidanceCatalog: Decodable, Sendable {
         return catalog
     }
 
-    /// Decode the shared Server record format, including absent purposes and measurement keys.
+    /// Decode the shared Server record format, including absent measurement keys.
     public static func modelSettings(recordData: Data) throws -> ProviderModelSettings {
         try JSONDecoder().decode(GuidanceModel.self, from: recordData).settings
     }
@@ -41,7 +41,6 @@ public struct ModelGuidanceCatalog: Decodable, Sendable {
         guard let source = knownProvider(providerID, kind: kind)?.models.first(where: { $0.id == model.id })?.settings else { return model }
         var result = source
         result.label = model.label
-        result.purposes = model.purposes
         result.eol = model.eol
         result.eolDate = model.eol == false ? nil : model.eolDate ?? source.eolDate
         return result
@@ -53,7 +52,7 @@ public struct ModelGuidanceCatalog: Decodable, Sendable {
 
     public func registeredModels(for connection: ProviderSettings) -> [ProviderModelInfo] {
         registeredModelSettings(for: connection).filter {
-            $0.isSelectable && $0.purposes.contains("llm") && connection.enabledModels?[$0.id] != false
+            $0.isSelectable && connection.enabledModels?[$0.id] != false
         }.map {
             ProviderModelInfo(id: connection.id + ":" + $0.id, name: $0.label, contextLimit: nil, capabilities: [])
         }
@@ -91,7 +90,6 @@ public struct ModelGuidance: Sendable {
     public let providerID: String
     public let modelID: String
     public let label: String
-    public let purposes: [String]
     private let stage1: Int?
     private let stage2: Int?
     private let levels: SharedModelCatalog.Decision.Selection
@@ -105,33 +103,30 @@ public struct ModelGuidance: Sendable {
     public let resolvedLabels: [ModelCatalogLabelDefinition]
     public let modelFold: String?
     public let speedLLMSeconds: Double?
-    public let speedVisionSeconds: Double?
     public let costUSDLLM: Double?
-    public let costUSDVision: Double?
     public let hasEvaluation: Bool
 
     fileprivate init(providerID: String, model: ProviderModelSettings, speedHidden: Bool) {
-        self.providerID = providerID; self.modelID = model.id; self.label = model.label; self.purposes = model.purposes
+        self.providerID = providerID; self.modelID = model.id; self.label = model.label
         self.stage1 = model.recommendationStage1; self.stage2 = model.recommendationStage2
         self.levels = SharedModelCatalog.decision(for: model).selection
         self.speedLabel = speedHidden ? nil : model.speedLabel; self.speedClass = speedHidden ? nil : model.speedClass
         self.speedHidden = speedHidden; self.japaneseComment = model.commentJA; self.englishComment = model.commentEN
         self.resolvedLabels = model.resolvedLabels; self.modelFold = model.modelFold
         self.endOfLife = model.resolvedLabels.contains { $0.id == "eol" }; self.endOfLifeDate = model.eolDate
-        self.speedLLMSeconds = model.speedLLMSeconds; self.speedVisionSeconds = model.speedVisionSeconds
-        self.costUSDLLM = model.costUSDLLM; self.costUSDVision = model.costUSDVision
+        self.speedLLMSeconds = model.speedLLMSeconds
+        self.costUSDLLM = model.costUSDLLM
         self.hasEvaluation = model.hasCatalogMeasurement
     }
 
     public var hasStageRecommendations: Bool { stage1 != nil || stage2 != nil }
-    private func level(_ purpose: String, _ stage: String) -> Int? {
-        guard let value = levels.levels[purpose]?[stage], value > 0 else { return nil }
+    private func level(_ stage: String) -> Int? {
+        guard let value = levels.levels["llm"]?[stage], value > 0 else { return nil }
         return Int(value)
     }
-    public var stage1Level: Int? { level("llm", "stage1") }
-    public var stage2Level: Int? { level("llm", "stage2") }
-    public var bothStagesLevel: Int? { level("llm", "both") }
-    public var visionLevel: Int? { level("vision", "none") }
+    public var stage1Level: Int? { level("stage1") }
+    public var stage2Level: Int? { level("stage2") }
+    public var bothStagesLevel: Int? { level("both") }
 
     public func comment(language: String) -> String? {
         let preferred = language == "en" ? englishComment : japaneseComment
@@ -172,11 +167,9 @@ private struct GuidanceProvider: Decodable, Sendable {
 private struct GuidanceModel: Decodable, Sendable {
     let id: String
     let label: String
-    let purposes: [String]?
     let labels: [String]
     let eol: Bool?
     let recommendationLLM: Int?
-    let recommendationVision: Int?
     let drawingQualityLLM: Int?
     let recommendationStage1: Int?
     let recommendationStage2: Int?
@@ -187,20 +180,18 @@ private struct GuidanceModel: Decodable, Sendable {
     let commentEN: String?
     let eolDate: String?
     let speedLLMSeconds: Double?
-    let speedVisionSeconds: Double?
     let costUSDLLM: Double?
-    let costUSDVision: Double?
     let measurementPresent: Bool
 
     var settings: ProviderModelSettings {
-        .init(id: id, label: label, purposes: purposes ?? ["llm"],
+        .init(id: id, label: label,
               recommendationLevel: recommendationLevel, recommendationLLM: recommendationLLM,
-              recommendationVision: recommendationVision, recommendationStage1: recommendationStage1,
+              recommendationStage1: recommendationStage1,
               recommendationStage2: recommendationStage2, speedClass: speedClass, speedLabel: speedLabel,
               commentJA: commentJA, commentEN: commentEN, eol: eol, eolDate: eolDate,
               labels: labels,
-              speedLLMSeconds: speedLLMSeconds, speedVisionSeconds: speedVisionSeconds,
-              costUSDLLM: costUSDLLM, costUSDVision: costUSDVision, drawingQualityLLM: drawingQualityLLM,
+              speedLLMSeconds: speedLLMSeconds,
+              costUSDLLM: costUSDLLM, drawingQualityLLM: drawingQualityLLM,
               catalogMeasurementPresent: measurementPresent)
     }
 
@@ -208,14 +199,12 @@ private struct GuidanceModel: Decodable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decodeIfPresent(String.self, forKey: .id) ?? "catalog-case"
         label = try values.decodeIfPresent(String.self, forKey: .label) ?? id
-        purposes = try values.decodeIfPresent([String].self, forKey: .purposes)
         var storedLabels = try values.decodeIfPresent([String].self, forKey: .labels) ?? []
         if try values.decodeIfPresent(Bool.self, forKey: .legacy) == true { storedLabels.append("legacy") }
         if try values.decodeIfPresent(Bool.self, forKey: .notSupported) == true { storedLabels.append("not_supported") }
         labels = storedLabels
         eol = try values.decodeIfPresent(Bool.self, forKey: .eol)
         recommendationLLM = try values.decodeIfPresent(Int.self, forKey: .recommendationLLM)
-        recommendationVision = try values.decodeIfPresent(Int.self, forKey: .recommendationVision)
         recommendationStage1 = try values.decodeIfPresent(Int.self, forKey: .recommendationStage1)
         recommendationStage2 = try values.decodeIfPresent(Int.self, forKey: .recommendationStage2)
         recommendationLevel = try values.decodeIfPresent(Int.self, forKey: .recommendationLevel)
@@ -225,24 +214,22 @@ private struct GuidanceModel: Decodable, Sendable {
         commentEN = try values.decodeIfPresent(String.self, forKey: .commentEN)
         eolDate = try values.decodeIfPresent(String.self, forKey: .eolDate)
         speedLLMSeconds = try values.decodeIfPresent(Double.self, forKey: .speedLLMSeconds)
-        speedVisionSeconds = try values.decodeIfPresent(Double.self, forKey: .speedVisionSeconds)
         costUSDLLM = try values.decodeIfPresent(Double.self, forKey: .costUSDLLM)
-        costUSDVision = try values.decodeIfPresent(Double.self, forKey: .costUSDVision)
         drawingQualityLLM = try values.decodeIfPresent(Int.self, forKey: .drawingQualityLLM)
-        measurementPresent = [CodingKeys.recommendationLLM, .recommendationVision, .recommendationStage1,
+        measurementPresent = [CodingKeys.recommendationLLM, .recommendationStage1,
                               .recommendationStage2, .recommendationLevel, .speedLabel, .speedClass,
-                              .commentJA, .commentEN, .speedLLMSeconds, .speedVisionSeconds,
-                              .costUSDLLM, .costUSDVision, .drawingQualityLLM].contains { values.contains($0) }
+                              .commentJA, .commentEN, .speedLLMSeconds,
+                              .costUSDLLM, .drawingQualityLLM].contains { values.contains($0) }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, label, purposes, labels, eol, legacy
+        case id, label, labels, eol, legacy
         case notSupported = "not_supported"
-        case recommendationLLM = "recommendation_llm", recommendationVision = "recommendation_vision", drawingQualityLLM = "drawing_quality_llm"
+        case recommendationLLM = "recommendation_llm", drawingQualityLLM = "drawing_quality_llm"
         case recommendationStage1 = "recommendation_stage1", recommendationStage2 = "recommendation_stage2"
         case recommendationLevel = "recommendation_level", speedLabel = "speed_label", speedClass = "speed_class"
         case commentJA = "comment_ja", commentEN = "comment_en", eolDate = "eol_date"
-        case speedLLMSeconds = "speed_llm_seconds", speedVisionSeconds = "speed_vision_seconds"
-        case costUSDLLM = "cost_usd_llm", costUSDVision = "cost_usd_vision"
+        case speedLLMSeconds = "speed_llm_seconds"
+        case costUSDLLM = "cost_usd_llm"
     }
 }

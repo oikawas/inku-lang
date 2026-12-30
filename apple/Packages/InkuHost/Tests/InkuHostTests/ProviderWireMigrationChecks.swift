@@ -166,7 +166,7 @@ final class ProviderWireMigrationChecks: XCTestCase {
             let provider = ProviderSettings(id: "wire-\(index)", kind: kind,
                 baseURL: URL(string: format == "openai_responses" ? "https://api.openai.com/v1" : "https://fixture.invalid/v1")!,
                 requiresAPIKey: false, rateLimits: .init(requestsPerMinute: 0, tokensPerMinute: 0, requestsPerDay: 0),
-                models: [.init(id: "fixture", purposes: ["llm", "vision"])])
+                models: [.init(id: "fixture")])
             let transport = URLSessionProviderTransport(http: WireFixtureHTTP(status: status, body: Data(input["body"].string!.utf8)),
                 database: try InkuDatabase(url: folder.appendingPathComponent("\(index).sqlite")))
             let models = ModelSelection(stage1Model: provider.id + ":fixture", stage2Model: provider.id + ":fixture")

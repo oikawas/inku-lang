@@ -163,14 +163,12 @@ final class ChatGPTPlanRuntimeChecks: XCTestCase {
         let fixture = try RuntimeFixture(expired: false)
         defer { fixture.remove() }
         let runtime = ChatGPTPlanRuntime(store: fixture.store, http: RuntimeHTTP(blockRefresh: false))
-        for (id, generation, purposes, expected) in [
-            ("", Int64(1), [String: [String]](), "chatgpt_session_changed"),
-            (String(repeating: "x", count: 129), Int64(1), [:], "chatgpt_session_changed"),
-            (fixture.activeID, Int64(0), [:], "chatgpt_session_changed"),
-            (fixture.activeID, Int64(1), ["": ["llm"]], "chatgpt_model_not_offered"),
-            (fixture.activeID, Int64(1), [String(repeating: "x", count: 257): ["vision"]], "chatgpt_model_not_offered"),
+        for (id, generation, expected) in [
+            ("", Int64(1), "chatgpt_session_changed"),
+            (String(repeating: "x", count: 129), Int64(1), "chatgpt_session_changed"),
+            (fixture.activeID, Int64(0), "chatgpt_session_changed"),
         ] {
-            do { _ = try await runtime.savePublication(profileID: id, generation: generation, models: ["offered"], purposes: purposes)
+            do { _ = try await runtime.savePublication(profileID: id, generation: generation, models: ["offered"])
                 XCTFail("Invalid publication input was saved")
             } catch { XCTAssertEqual((error as? HostError)?.code, expected) }
         }
@@ -178,15 +176,15 @@ final class ChatGPTPlanRuntimeChecks: XCTestCase {
 
     // Previously unsupported description and image effects must reach the mock Responses endpoint with the right purpose.
     func testCoreOperationAllowsDescriptionAndVisionImageEffects() async throws {
-        for (tag, purpose, images) in [("read_description", "llm", [String]()),
-                                       ("write_image_ddl", "vision", ["data:image/png;base64,iVBORw0KGgo="])] {
+        for (tag, images) in [("read_description", [String]()),
+                                       ("write_image_ddl", ["data:image/png;base64,iVBORw0KGgo="])] {
             let fixture = try RuntimeFixture(expired: false)
             defer { fixture.remove() }
             let client = RuntimeHTTP(blockRefresh: false)
             let runtime = ChatGPTPlanRuntime(store: fixture.store, http: client)
             let opened = try await runtime.publication()
             _ = try await runtime.savePublication(profileID: opened.profileID, generation: opened.generation,
-                                                  models: ["offered"], purposes: ["offered": [purpose]])
+                                                  models: ["offered"])
             let session = try await runtime.pin()
             do { _ = try await runtime.perform(action: Self.action(tag: tag, images: images), session: session,
                                                model: "offered", argumentLimit: 4096, onBytes: { _ in }) }
@@ -200,11 +198,11 @@ final class ChatGPTPlanRuntimeChecks: XCTestCase {
         let runtime = ChatGPTPlanRuntime(store: fixture.store, http: client)
         let opened = try await runtime.publication()
         _ = try await runtime.savePublication(profileID: opened.profileID, generation: opened.generation,
-                                              models: ["offered"], purposes: ["offered": ["llm"]])
+                                              models: ["second"])
         let session = try await runtime.pin()
         do { _ = try await runtime.perform(action: Self.action(tag: "write_image_ddl", images: ["data:image/png;base64,iVBORw0KGgo="]),
                                            session: session, model: "offered", argumentLimit: 4096, onBytes: { _ in })
-            XCTFail("A model without Vision was sent an image effect")
+            XCTFail("An unpublished model was sent an image effect")
         } catch { XCTAssertEqual(ChatGPTPlanRuntime.diagnostic(error).code, "chatgpt_model_not_offered") }
         let refusedCount = await client.responseCount()
         XCTAssertEqual(refusedCount, 0)
@@ -250,43 +248,20 @@ final class ChatGPTPlanRuntimeChecks: XCTestCase {
         XCTAssertEqual(old.models?.map(\.id), ["offered", "second"])
     }
 
-    // Failure: a model chosen for one purpose served the other, or a model without a purpose was published.
-    func testPurposesDefaultToBothAndGateEachRequest() async throws {
+    func testPublicationControlsBothOperations() async throws {
         let fixture = try RuntimeFixture(expired: false)
         defer { fixture.remove() }
         let client = VisionHTTP(answer: "観察")
         let runtime = ChatGPTPlanRuntime(store: fixture.store, http: client)
         let session = try await runtime.pin()
         let opened = try await runtime.publication()
-        XCTAssertEqual(opened.purposes(of: "offered"), ["llm", "vision"])
-        XCTAssertEqual(opened.purposes(of: "second"), ["llm", "vision"])
-        let visionOnly = try await runtime.savePublication(profileID: opened.profileID, generation: opened.generation,
-                                                           models: ["offered"], purposes: ["offered": ["vision"]])
-        XCTAssertEqual(visionOnly.purposes(of: "offered"), ["vision"])
-        do {
-            _ = try await runtime.savePublication(profileID: opened.profileID, generation: opened.generation,
-                                                  models: ["offered", "second"], purposes: ["second": []])
-            XCTFail("A model without a purpose was published")
-        } catch { XCTAssertEqual((error as? HostError)?.code, "chatgpt_model_not_offered") }
-        do {
-            _ = try await runtime.savePublication(profileID: opened.profileID, generation: opened.generation,
-                                                  models: ["offered"], purposes: ["offered": ["draw"]])
-            XCTFail("A purpose other than LLM or Vision was saved")
-        } catch { XCTAssertEqual((error as? HostError)?.code, "chatgpt_model_not_offered") }
+        let published = try await runtime.savePublication(profileID: opened.profileID, generation: opened.generation, models: ["offered"])
+        XCTAssertEqual(published.published, ["offered"])
         XCTAssertEqual(try fixture.store.load().profiles[fixture.activeID]?.publishedModels, ["offered"])
-        do {
-            _ = try await runtime.perform(action: Self.action, session: session, model: "offered", argumentLimit: 4096, onBytes: { _ in })
-            XCTFail("A Vision-only model drew")
-        } catch { XCTAssertEqual(ChatGPTPlanRuntime.diagnostic(error).code, "chatgpt_model_not_offered") }
-        _ = try await runtime.savePublication(profileID: opened.profileID, generation: opened.generation,
-                                              models: ["offered"], purposes: ["offered": ["llm"]])
-        do {
-            _ = try await runtime.visionText(session: session, model: "offered", system: "s", message: "m", images: [],
-                                             timeoutSeconds: 5, onBytes: { _ in })
-            XCTFail("An LLM-only model answered Vision")
-        } catch { XCTAssertEqual(ChatGPTPlanRuntime.diagnostic(error).code, "chatgpt_model_not_offered") }
+        _ = try await runtime.visionText(session: session, model: "offered", system: "s", message: "m", images: [],
+                                         timeoutSeconds: 5, onBytes: { _ in })
         let sent = await client.requests()
-        XCTAssertEqual(sent.count, 0)
+        XCTAssertEqual(sent.count, 1)
     }
     // Failure: Vision on the plan sent tools, a temperature or an output limit, lost the image, or read no answer.
     func testVisionSendsImagesWithoutToolsAndReadsTheAnswer() async throws {
@@ -415,14 +390,14 @@ final class ChatGPTPlanRuntimeChecks: XCTestCase {
         XCTAssertEqual(reconnected, first * 2)
         let run = try await routed.beginAuxiliaryRun(modelReference: "chatgpt:offered", settings: settings)
         XCTAssertEqual(run.chatGPTSession, ChatGPTPlanSession(profileID: fixture.activeID, generation: 2))
-        _ = try await runtime.savePublication(profileID: fixture.activeID, generation: 2, models: ["offered"], purposes: ["offered": ["llm"]])
+        _ = try await runtime.savePublication(profileID: fixture.activeID, generation: 2, models: ["second"])
         do {
             try await routed.checkAuxiliaryRun(run, modelReference: "chatgpt:offered", settings: settings)
-            XCTFail("A reading was reusable after the model stopped serving Vision")
+            XCTFail("A reading was reusable after the model was unpublished")
         } catch { XCTAssertEqual(ChatGPTPlanRuntime.diagnostic(error).code, "chatgpt_model_not_offered") }
         do {
             try await colophon()
-            XCTFail("A colophon ran on a model not published for Vision")
+            XCTFail("A colophon ran on a model not published")
         } catch { XCTAssertEqual(ChatGPTPlanRuntime.diagnostic(error).code, "chatgpt_model_not_offered") }
         let refused = await client.requests().count
         XCTAssertEqual(refused, reconnected)

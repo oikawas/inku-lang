@@ -85,7 +85,6 @@ public final class AppModel {
     private struct DrawingAvailability {
         let drawing: Bool
         let batch: Bool
-        let vision: Bool
     }
     private var drawingAvailability: [String: DrawingAvailability] = [:]
     struct RecordedOptionsKey: Hashable { let workID: String; let isImage: Bool }
@@ -124,13 +123,9 @@ public final class AppModel {
     private func refreshDrawingAvailability() {
         let references = Set((Array(drawSelections.values) + Array(drawDefaults.values)).compactMap { $0.models.stage1 })
         drawingAvailability = Dictionary(uniqueKeysWithValues: references.map { reference in
-            var visionSettings = settings
-            visionSettings.models.stage1Model = reference
-            visionSettings.models.stage2Model = reference
             return (reference, DrawingAvailability(
                 drawing: SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts),
-                batch: SettingsModel.isBatchModelAvailable(reference, settings: settings, facts: routingFacts),
-                vision: SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: visionSettings, facts: routingFacts)))
+                batch: SettingsModel.isBatchModelAvailable(reference, settings: settings, facts: routingFacts)))
         })
     }
     private var currentDrawOptions: DrawOptions {
@@ -198,15 +193,15 @@ public final class AppModel {
         drawRoute = route
     }
     public var descriptionCanReview: Bool {
-        drawingAvailability[nextDrawingModelReference]?.vision ?? false
+        drawRoute == "read_and_draw"
     }
     /// A parent's process-words record carried to its child (Server `pipeline_product.py`): "1" on, else off.
     static func koteiRecorded(_ work: SavedWork?) -> Bool { work?.koteiRequested == "1" }
-    private func applyDescriptionRoute(_ request: inout GenerationRequest, settings: HostSettings) {
+    private func applyDescriptionRoute(_ request: inout GenerationRequest) {
         guard case .description = request.authoring, drawRoute == "read_and_draw" else { return }
         request.drawRoute = "read_and_draw"
         request.descriptionComposition = descriptionComposition
-        request.descriptionReview = SettingsModel.isRegisteredModelAvailable(request.models.stage1Model, purpose: "vision", settings: settings, facts: routingFacts)
+        request.descriptionReview = true
     }
     public var sketchText = ""
     public private(set) var works: [SavedWork] = []
@@ -1269,6 +1264,7 @@ public final class AppModel {
         let plan = try? await personalRuntime?.routingPlan()
         guard current == settings else { return }
         routingFacts = .init(keys: keys, plan: plan ?? nil)
+        resolveImageModels()
         refreshDrawingAvailability()
     }
 
@@ -1677,7 +1673,7 @@ public final class AppModel {
         let savedConfig = parentWorkID == selectedWorkID && parentWorkID != nil ? selectedContext?.configuration : nil
         let parent = parentWorkID == selectedWorkID ? selectedWork : nil
         let route = mode == "description" ? drawRoute : "stages"
-        let review = route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(nextGenerationHostSettings.models.stage1Model, purpose: "vision", settings: nextGenerationHostSettings, facts: routingFacts)
+        let review = route == "read_and_draw"
         // The process words (P9, 2026-12-06): a new work takes the tab's choice (its default; opening a work keeps
         // it), a child its parent's record, as the Server carries a parent's to a request that leaves them out.
         let kotei = mode == "description" && (parentWorkID == nil ? currentDrawOptions.kotei == "on"
@@ -1695,7 +1691,7 @@ public final class AppModel {
             parentRenderOptions: parent == nil ? nil : selectedContext?.renderOptions,
             parentClipPolicy: parent == nil ? nil : selectedContext?.clipPolicy, kotei: kotei,
             placement: positionNotation)
-        if mode == "description" { applyDescriptionRoute(&request, settings: nextGenerationHostSettings) }
+        if mode == "description" { applyDescriptionRoute(&request) }
         // A description records the route, sketch, composition and process words it is drawn with, a child of an
         // opened work too (the Server records every run's `host_options`); without it core records "stages".
         request.recordsDrawOptions = mode == "description" && (parentWorkID != nil || derivationKind == "new") ? true : nil
@@ -1786,7 +1782,6 @@ public final class AppModel {
         // The batch tab's process words, fixed for the whole batch (Web `drawChoices.batch_text.kotei`).
         let kotei = currentDrawOptions.kotei == "on"
         let placement = drawSelections["batch_text"]?.placement ?? "words"
-        let review = SettingsModel.isRegisteredModelAvailable(capturedSettings.models.stage1Model, purpose: "vision", settings: capturedSettings, facts: routingFacts)
         let captureIO = developerModeEnabled && display.preferences.captureProviderIO == true
         let autoTitleSetting = display.preferences.autoTitle
         let catalogChoices = bootstrap.catalogs.map(\.id).filter { $0 != chosenCatalog }
@@ -1815,10 +1810,10 @@ public final class AppModel {
                         language: key.language, catalogID: chosenCatalog, canvasID: selectedCanvas, seed: actualSeed,
                         wild: useWild, settings: capturedSettings, catalogMode: mode,
                         sketch: sketchMode == "on" ? .on : .off, batchInvariant: invariant,
-                        batchSelectedCatalog: mode == "random" ? selected : nil, route: route, readsImages: route == "read_and_draw" && review,
+                        batchSelectedCatalog: mode == "random" ? selected : nil, route: route, readsImages: route == "read_and_draw",
                         kotei: kotei, placement: placement)
                     if route == "read_and_draw" {
-                        request.drawRoute = route; request.descriptionComposition = composition; request.descriptionReview = review
+                        request.drawRoute = route; request.descriptionComposition = composition; request.descriptionReview = true
                     }
                     request.recordsDrawOptions = true; request.captureProviderIO = captureIO
                     request.autoTitle = autoTitleSetting
@@ -1846,8 +1841,8 @@ public final class AppModel {
             language: instructionLanguage(for: description), catalogID: catalogID, canvasID: canvasID, seed: seedText, wild: false,
             settings: settings, parentWorkID: nil, derivationKind: "new",
             catalogMode: catalogMode == "auto" ? "auto" : "fixed", sketch: sketchMode == "on" ? .on : .off,
-            route: drawRoute, readsImages: drawRoute == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(settings.models.stage1Model, purpose: "vision", settings: settings, facts: routingFacts))
-        applyDescriptionRoute(&request, settings: settings)
+            route: drawRoute, readsImages: drawRoute == "read_and_draw")
+        applyDescriptionRoute(&request)
         request.autoTitle = display.preferences.autoTitle
         return request
     }
@@ -2149,7 +2144,7 @@ public final class AppModel {
         let sketch: SketchRequest = work.sketchText.flatMap { $0.isEmpty ? nil : SketchRequest.supplied($0) }
             ?? ((formChange || (kind == "model_comparison" && savedSketch == true)) ? .on : .off)
         let route = formChange ? "read_and_draw" : (kind == "model_comparison" ? (work.drawRoute ?? saved.drawRoute ?? "stages") : "stages")
-        let review = kind == "model_comparison" && config["description_ddl"]["review"].bool == true
+        let review = kind == "model_comparison" && route == "read_and_draw"
         var request = try bootstrap.request(inputMode: reading ? "description" : "ddl", source: work.ddl ?? "", description: description,
             language: language, catalogID: chosenCatalog, canvasID: canvasID, seed: renderSeed, wild: wildOverride ?? work.renderWild ?? false,
             settings: nextGenerationHostSettings, parentWorkID: work.id, derivationKind: kind,
@@ -2165,7 +2160,7 @@ public final class AppModel {
             request.drawRoute = work.drawRoute ?? saved.drawRoute ?? "stages"
             request.descriptionComposition = work.compositionRequested.map { $0 == "1" || $0 == "on" }
                 ?? (saved.descriptionDDL.flatMap { try? ExactJSON(data: $0) }?["composition"].object != nil)
-            request.descriptionReview = config["description_ddl"]["review"].bool ?? false
+            request.descriptionReview = review
         }
         if formChange {
             request.recordsDrawOptions = true
@@ -2256,7 +2251,7 @@ public final class AppModel {
         } else if let prose = work.sketchText, !prose.isEmpty {
             sketch = text == work.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace) ? .supplied(prose) : .on
         } else { sketch = .off }
-        let review = chosen.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(drawing.models.stage1Model, purpose: "vision", settings: drawing, facts: routingFacts)
+        let review = chosen.route == "read_and_draw"
         var request = try bootstrap.request(inputMode: "description", source: "", description: text,
             language: selectedLanguage, catalogID: chosen.catalog.id, canvasID: canvas, seed: seed,
             wild: wildOverride ?? work.renderWild ?? options["wild"].bool ?? false, settings: drawing, parentWorkID: work.id,
@@ -2276,7 +2271,7 @@ public final class AppModel {
         request.drawRoute = chosen.route == "read_and_draw" ? "read_and_draw" : "stages"
         if chosen.route == "read_and_draw" {
             request.descriptionComposition = chosen.composition == "on"
-            request.descriptionReview = SettingsModel.isRegisteredModelAvailable(request.models.stage1Model, purpose: "vision", settings: drawing, facts: routingFacts)
+            request.descriptionReview = true
         }
         let pinned = try await pinPersonalPlanRequests([request])[0]
         try Task.checkCancellation()
@@ -3488,11 +3483,11 @@ public final class AppModel {
         let availability = await phoneDrawingAvailability()
         let runtime = try personalPlanRuntime()
         let publication = try await runtime.publication()
-        let candidate = PhoneChatGPTDefault.pick(publication.models, purposes: publication.purposes(of:), wanted: "llm")
+        let candidate = PhoneChatGPTDefault.pick(publication.models)
         guard let modelID = candidate?.id,
               Self.shouldAdoptPhoneChatGPTDefault(available: availability.available, keyMissing: availability.keyMissing,
                                                   candidateInCatalog: true) else { return }
-        try await publishPhoneChatGPTModel(modelID, purpose: "llm", runtime: runtime, publication: publication)
+        try await publishPhoneChatGPTModel(modelID, runtime: runtime, publication: publication)
         await refreshRoutingFacts()
         guard SettingsModel.isModelAvailable("chatgpt:" + modelID, settings: settings, facts: routingFacts) else { return }
         var defaults = drawDefaults
@@ -3501,15 +3496,13 @@ public final class AppModel {
         try saveDrawDefaults(defaults)
     }
 
-    /// Publishes a ChatGPT model for a purpose (keeping what is published) and mirrors it into the connection.
-    private func publishPhoneChatGPTModel(_ modelID: String, purpose: String, runtime: ChatGPTPlanRuntime,
+    /// Publishes a ChatGPT model (keeping what is published) and mirrors it into the connection.
+    private func publishPhoneChatGPTModel(_ modelID: String, runtime: ChatGPTPlanRuntime,
                                           publication: ChatGPTPlanPublication) async throws {
         var selected = publication.published
         selected.insert(modelID)
-        var purposes = publication.purposes
-        purposes[modelID] = Array(Set((purposes[modelID] ?? []) + [purpose]))
         _ = try await runtime.savePublication(profileID: publication.profileID, generation: publication.generation,
-                                              models: selected.sorted(), purposes: purposes)
+                                              models: selected.sorted())
         await synchronizePersonalPlanModels()
     }
 
@@ -3546,12 +3539,11 @@ public final class AppModel {
                 // The catalog fetch after sign-in failed once and never retries: offer to fetch it first.
                 shortcut = .init(reference: PhoneChatGPTDefault.preferredReference, modelName: "ChatGPT", publishes: true, fetchesCatalog: true)
             }
-            let wanted = camera ? "vision" : "llm"
             let terra = PhoneChatGPTDefault.preferredModelID
             let pick = publication.models.first { $0.id == terra }
-                ?? publication.models.first { publication.published.contains($0.id) && publication.purposes(of: $0.id).contains(wanted) }
+                ?? publication.models.first { publication.published.contains($0.id) }
             if let pick {
-                let usable = publication.published.contains(pick.id) && publication.purposes(of: pick.id).contains(wanted)
+                let usable = publication.published.contains(pick.id)
                 let label = pick.label.isEmpty ? pick.id : pick.label
                 shortcut = .init(reference: "chatgpt:" + pick.id, modelName: "ChatGPT / " + label, publishes: !usable)
             }
@@ -3559,28 +3551,26 @@ public final class AppModel {
         return PhoneDrawGuide(purpose: purpose, facts: facts, shortcut: shortcut)
     }
 
-    /// "このモデルで描く": publishes the model when it is not yet (for this purpose), then makes it the draw default.
+    /// "このモデルで描く": publishes the model when it is not yet, then makes it the draw default.
     /// Returns the reference chosen (a catalog fetch picks it only now).
     @discardableResult
     func usePhoneDrawShortcut(_ shortcut: PhoneDrawGuide.Shortcut, purpose: PhoneDrawPurpose) async throws -> String {
-        let camera = purpose == .camera
-        let wanted = camera ? "vision" : "llm"
         var reference = shortcut.reference
         if shortcut.fetchesCatalog {
             let runtime = try personalPlanRuntime()
             let publication = try await runtime.refreshPublication()
-            guard let pick = PhoneChatGPTDefault.pick(publication.models, purposes: publication.purposes(of:), wanted: wanted) else {
+            guard let pick = PhoneChatGPTDefault.pick(publication.models) else {
                 throw HostError("chatgpt_models_unavailable")
             }
             reference = "chatgpt:" + pick.id
-            if !(publication.published.contains(pick.id) && publication.purposes(of: pick.id).contains(wanted)) {
-                try await publishPhoneChatGPTModel(pick.id, purpose: wanted, runtime: runtime, publication: publication)
+            if !publication.published.contains(pick.id) {
+                try await publishPhoneChatGPTModel(pick.id, runtime: runtime, publication: publication)
             }
         } else if shortcut.publishes {
             let runtime = try personalPlanRuntime()
             let publication = try await runtime.publication()
             try await publishPhoneChatGPTModel(String(shortcut.reference.dropFirst("chatgpt:".count)),
-                                               purpose: wanted, runtime: runtime, publication: publication)
+                                               runtime: runtime, publication: publication)
         }
         try setPhoneDrawModel(reference, purpose: purpose)
         return reference
@@ -3608,12 +3598,12 @@ public final class AppModel {
             language: instructionLanguage(for: text), catalogID: options.catalog.id, canvasID: options.canvasAspect,
             seed: "", wild: options.wild == "on", settings: requestSettings, parentWorkID: nil,
             derivationKind: "new", catalogMode: options.catalog.mode, sketch: options.sketch == "on" ? .on : .off,
-            route: options.route, readsImages: options.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings, facts: routingFacts),
+            route: options.route, readsImages: options.route == "read_and_draw",
             kotei: options.kotei == "on", placement: options.placement)
         if options.route == "read_and_draw" {
             request.drawRoute = "read_and_draw"
             request.descriptionComposition = options.composition == "on"
-            request.descriptionReview = SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings, facts: routingFacts)
+            request.descriptionReview = true
         }
         request.recordsDrawOptions = true
         request.autoTitle = !usesDrawDefaults && display.preferences.autoTitle
@@ -3822,11 +3812,37 @@ public final class AppModel {
     func markPhoneBackgroundStop() { if hasActiveRun { phoneBackgroundStopped = true } }
     func clearPhoneDrawFailure() { phoneDrawFailure = nil; phoneBackgroundStopped = false; errorText = nil }
 
+    /// Resolve only the live choices. A temporary missing key must not rewrite saved preferences.
+    private func resolveImageModels(defaultsOnly: Bool = false) {
+        let drawing = drawDefaults["describe"]?.models.stage1
+        for tab in ["image", "batch_image"] {
+            let saved = display.preferences.drawDefaults?[tab]?.models.vision
+                ?? display.preferences.legacyImageVisionModelReference ?? display.preferences.visionModelReference
+            let previous = drawDefaults[tab]?.models.vision
+            let resolved = AuxiliaryModel.defaultVisionModel(saved: saved, settings: settings, facts: routingFacts, drawing: drawing)
+            drawDefaults[tab]?.models.vision = resolved
+            if !defaultsOnly {
+                let selected = drawSelections[tab]?.models.vision
+                drawSelections[tab]?.models.vision = selected == previous ? resolved :
+                    AuxiliaryModel.defaultVisionModel(saved: selected, settings: settings, facts: routingFacts, drawing: drawing)
+            }
+        }
+    }
+
     public func saveDrawDefaults(_ defaults: [String: DrawOptions]) throws {
+        var defaults = defaults
+        // Resolve an empty choice before core fills it, so an implicit shipping model
+        // cannot be mistaken for the user's explicit sign-in selection.
+        for tab in ["image", "batch_image"] where defaults[tab]?.models.vision?.isEmpty != false {
+            let resolved = AuxiliaryModel.defaultVisionModel(saved: nil, settings: settings, facts: routingFacts,
+                                                             drawing: defaults["describe"]?.models.stage1)
+            defaults[tab]?.models.vision = resolved
+        }
         let updated = try DrawOptionsCore.update(defaults, settings: settings, preferences: display.preferences,
                                                  colorIDs: catalogs.map(\.id))
         drawDefaults = updated
         display.saveDrawDefaults(updated)
+        resolveImageModels(defaultsOnly: true)
         for (tab, options) in updated {
             drawSelections[tab]?.placement = options.placement
         }
@@ -3859,6 +3875,9 @@ public final class AppModel {
                 reason = display.webCopy("placementFailed", "置きを更新できませんでした。")
             case "model_not_offered", "drawing_model_not_available":
                 reason = display.webCopy("drawingModelUnavailable", "選択した描画モデルは利用できません。使えるモデルを選んでください。")
+            case "colophon_image_rejected":
+                reason = display.label("モデルの提供元が要求を断りました。画像を読めないモデルの場合もあります。別のモデルを選んでください。",
+                                       "The model provider refused the request. The model may not read images; choose another model.")
             case "api_key_missing":
                 reason = display.webCopy("drawingKeyMissingAdmin", "描画モデルの接続先にAPIキーがありません。設定の「モデル設定」でAPIキーを入力すると描けます。")
             case "saved_authoring_context_unavailable":
@@ -4013,7 +4032,7 @@ extension AppModel {
 enum PhoneChatGPTDefault {
     static let preferredModelID = "gpt-6.1-terra"
     static var preferredReference: String { "chatgpt:" + preferredModelID }
-    static func pick(_ models: [ChatGPTPlanModel], purposes: (String) -> [String], wanted: String) -> ChatGPTPlanModel? {
-        models.first { $0.id == preferredModelID } ?? models.first { purposes($0.id).contains(wanted) }
+    static func pick(_ models: [ChatGPTPlanModel]) -> ChatGPTPlanModel? {
+        models.first { $0.id == preferredModelID } ?? models.first
     }
 }

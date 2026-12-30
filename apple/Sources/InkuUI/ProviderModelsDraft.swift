@@ -2,18 +2,17 @@ import Foundation
 import InkuHost
 
 public enum ProviderModelFilter: String, CaseIterable, Sendable, Identifiable {
-    case all, enabled, disabled, llm, vision
+    case all, enabled, disabled
     public var id: String { rawValue }
 }
 
 /// The drawing picker preserves the ChatGPT publication order and otherwise uses core sort keys.
 public enum ProviderModelOrdering {
-    public static func picker(_ models: [ProviderModelSettings], purpose: String, chatGPT: Bool) -> [ProviderModelSettings] {
+    public static func picker(_ models: [ProviderModelSettings], chatGPT: Bool) -> [ProviderModelSettings] {
         if chatGPT { return models }
-        let stage = purpose == "vision" ? "none" : "both"
         return models.enumerated().sorted { first, second in
-            let left = first.element.catalogSortKey(purpose: purpose, stage: stage)
-            let right = second.element.catalogSortKey(purpose: purpose, stage: stage)
+            let left = first.element.catalogSortKey(stage: "both")
+            let right = second.element.catalogSortKey(stage: "both")
             return left == right ? first.offset < second.offset : left < right
         }.map(\.element)
     }
@@ -69,8 +68,6 @@ public struct ProviderModelsDraft: Sendable, Equatable {
             case .all: return true
             case .enabled: return isEnabled(modelID: model.id)
             case .disabled: return !isEnabled(modelID: model.id)
-            case .llm: return model.purposes.contains("llm")
-            case .vision: return model.purposes.contains("vision")
             }
         }.sorted { lhs, rhs in
             let left = lhs.element.catalogSortKey(), right = rhs.element.catalogSortKey()
@@ -81,25 +78,6 @@ public struct ProviderModelsDraft: Sendable, Equatable {
     public mutating func setEnabled(modelID: String, enabled value: Bool) {
         guard let model = model(modelID: modelID), !value || model.isPublishable else { return }
         enabled[modelID] = value
-    }
-
-    public mutating func togglePurpose(modelID: String, purpose: String) {
-        guard ["llm", "vision"].contains(purpose),
-              let index = models.firstIndex(where: { $0.id == modelID }),
-              Self.canEditPurposes(models[index]) else { return }
-        updating = true
-        defer { updating = false; refreshOffered() }
-        if models[index].purposes.contains(purpose) {
-            models[index].purposes.removeAll { $0 == purpose }
-        } else {
-            models[index].purposes.append(purpose)
-        }
-        enabled[modelID] = !models[index].purposes.isEmpty
-    }
-
-    /// An author can restore a locally cleared purpose without publishing a blocked model.
-    public static func canEditPurposes(_ model: ProviderModelSettings) -> Bool {
-        model.resolvedLabels.allSatisfy { $0.publishable }
     }
 
     public mutating func setVisible(models visible: [ProviderModelSettings], enabled value: Bool) {

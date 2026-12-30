@@ -21,10 +21,11 @@ func runImageChecks(realOpus: Bool = false) async throws {
     let providerID = realOpus ? "anthropic" : "fixture"
     let modelID = realOpus ? "claude-opus-5-5" : "vision"
     let reference = providerID + ":" + modelID
+    let entry = realOpus ? ProviderModelSettings(id: modelID) :
+        try JSONDecoder().decode(ProviderModelSettings.self, from: Data(#"{"id":"vision","purposes":["llm"]}"#.utf8))
     settings.providers = [ProviderSettings(id: providerID, kind: .anthropic,
         baseURL: URL(string: realOpus ? "https://api.anthropic.com" : "https://example.invalid")!, requiresAPIKey: realOpus,
-        // The fixture model also draws the DDL child below (llm), now that the default model is chatgpt (8be980267).
-        models: [ProviderModelSettings(id: modelID, purposes: realOpus ? ["vision"] : ["llm", "vision"])])]
+        models: [entry])]
     settings.models.stage1Model = reference; settings.models.stage2Model = reference
     try await app.updateHostSettings(settings)
     app.activeDrawTab = "image"

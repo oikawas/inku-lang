@@ -19,11 +19,11 @@ public enum ProviderCoreSettings {
         (try? call("providers", ["host": "macos"])["providers"] as? [[String: Any]]) ?? []
     public static func model(_ row: [String: Any]) throws -> ProviderModelSettings {
         let names: [String: String] = ["recommendation_level":"recommendationLevel", "recommendation_llm":"recommendationLLM",
-            "recommendation_vision":"recommendationVision", "recommendation_stage1":"recommendationStage1", "recommendation_stage2":"recommendationStage2",
+            "recommendation_stage1":"recommendationStage1", "recommendation_stage2":"recommendationStage2",
             "speed_class":"speedClass", "speed_label":"speedLabel", "comment_ja":"commentJA", "comment_en":"commentEN",
             "eol_date":"eolDate",
-            "speed_llm_seconds":"speedLLMSeconds", "speed_vision_seconds":"speedVisionSeconds",
-            "cost_usd_llm":"costUSDLLM", "cost_usd_vision":"costUSDVision", "drawing_quality_llm":"drawingQualityLLM",
+            "speed_llm_seconds":"speedLLMSeconds",
+            "cost_usd_llm":"costUSDLLM", "drawing_quality_llm":"drawingQualityLLM",
             "cost_free":"costFree"]
         var mapped = row
         for (key, destination) in names { if let value = row[key] { mapped[destination] = value } }
@@ -33,9 +33,11 @@ public enum ProviderCoreSettings {
         }
         mapped["labels"] = labels.sorted()
         // A 0 the list gave to a cost_free row is no measurement (core provider_catalog).
-        let given = row["cost_free"] as? Bool == true
-            ? Set(["cost_usd_llm", "cost_usd_vision"].filter { (row[$0] as? NSNumber)?.doubleValue == 0 }) : []
-        mapped["catalogMeasurementPresent"] = !SharedModelCatalog.measurementKeys.isDisjoint(with: Set(row.keys).subtracting(given))
+        var fields = Set(row.keys).intersection(names.keys)
+        if row["cost_free"] as? Bool == true, (row["cost_usd_llm"] as? NSNumber)?.doubleValue == 0 {
+            fields.remove("cost_usd_llm")
+        }
+        mapped["catalogMeasurementPresent"] = !SharedModelCatalog.measurementKeys.isDisjoint(with: fields)
         return try JSONDecoder().decode(ProviderModelSettings.self, from: JSONSerialization.data(withJSONObject: mapped))
     }
 

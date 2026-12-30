@@ -658,7 +658,7 @@ binding／protocolの版は同梱Rust coreのversion report、描画層の版は
 - 未完了の登録は、登録の一覧の前に、client idを添えて出す。使用量の頁は、状態を読めていない時も上の操作に出す。
 - サインアウトは、削除と同じく、押すと確かめの文と「サインアウトする」「やめる」を出し、確かめで実行する（作者の答え）。
 - 「ChatGPT でサインインを有効にする」のトグルと、登録8件で新しい接続のボタンを止める所を外した（作者の答え、Webに揃える）。サインインの操作が接続を有効にし、予約の`chatgpt`のサービスを足す。登録の上限の確かめ（`chatgpt_profile_limit`）は残る。
-- 公開の選び（`ChatGPTModelsSheet`）：選び・用途・未保存・取り直しを押せるか・保存を押せるか・保存の本文を、coreの答え（`SignInPublicationDraft`）から出す。用途を外して空になれば公開から外し、全選択は選べて用途のある物だけ、保存は変更が無くても押せ、保存の本文は一覧の順の公開と全てのモデルの用途（Webと同じ）。評価は、同梱のカタログから作り直さず、公開の行（coreの`sign_in_publication`。step 6 までは`chatgpt_publication`）だけから読む。
+- `ChatGPTModelsSheet` は `SignInPublicationDraft` から選択・未保存・取り直しと保存の可否を取得する。全選択は公開可能なモデルだけを選び、変更がなくても一覧順の公開モデルを保存できる。評価は `sign_in_publication` の行から読む。
 - 確かめ：`InkuAppCheck --sign-in-only`が共通の試験データの48行と、Swiftが作る要求（見せ方・編集）をcoreで照らす。
 
 ## 2026-11-14 ChatGPT でサインイン（step 1）
@@ -701,7 +701,7 @@ iPhone の一覧・作品・指示書・歳時記・推敲の頁と、そこか�
 - 入口は記述の窓（`PhoneDrawSheet`）の右上。窓を閉じ終えてから `PhoneCameraFlow` を始める。
 - 使う条件：設定「描くときのデフォルト」の「画像」の値（画像を読むモデル・色カタログ・キャンバス）。カメラにモデル選択は付けない。
 - 押した時の確かめ（`PhoneCameraFlow`、この順。Androidと同じく撮影の前にモデルを確かめる）：描いている間・バッチの間・別の窓の間は「描いている間は撮影できません」。確かめ待ちなら確かめの窓を開く。既定の画像を読むモデルが空・使えない・APIキーが無い時は、窓の代わりに「描く準備」の頁（`PhoneDrawGuideView`、画像を読むモデル）を開く。「描けます」になったら「撮影する」で撮影の確かめをやり直す。起動して初めて画像を送る時は、送信の注意の窓。カメラを使えない機器（シミュレータ、スクリーンタイムで止めた機器）は「この機器ではカメラを使えません。」。通れば標準のカメラの画面（`UIImagePickerController`）を全面に出す。
-  - 既定の画像を読むモデルを空にして保存しても、共通coreが出荷時のVisionのモデル（`nvidia:meta/llama-3.2-90b-vision-instruct`）で埋める。そのため実際に出るのは「このモデルを使えません」か「APIキーがありません」の窓で、「空」の理由（`CameraDrawRefusal.noModel`）は守りとして残す。
+  - カメラは画像タブの一時選択とは別に画像の既定を使う。保存した ChatGPT モデルが使えなければ、その名前と使えないことを示す。
   - 注意の窓の「了解して描画する」の後のカメラ（またはカメラを使えない窓）は、注意の窓が閉じてから0.45秒おいて開く。窓が閉じる途中に次を出すとSwiftUIが捨てる（2026-11-13の画面の確かめ、Build 146で次の窓が出なかった）。撮った後に出す窓も、カメラの覆いが閉じてから出す。
 - 撮った後はすぐ描く：描かれる様子の頁を開き、「画像」の既定の条件の頼みを直に送る（`AppModel.drawPhonePhoto`）。言葉の代わりに写真を場面に出す。写真の来歴は Exif だけで、ファイル名は入らない。カメラを開いている間に描けなくなった時、停止や失敗で終わった時は、写真を残して理由を出し、同じ写真で描き直せる。写真を読めない時は失敗の文を出す。
 - 確かめ：送信なしの試験`CameraDrawTests`（既定の画像の条件、使えない既定とほかの実行の時の断り、失敗の後に写真が残る事）。2026-11-13 に実機 iPhone 14 Pro Max（Release Build 149）で撮影から描くまでを確かめた。
@@ -928,7 +928,7 @@ ChatGPTプラン設定では接続状態を再確認でき、接続解除とは�
 ## 2026-10-21 AI自動推敲を共有coreの法則の手・取り合わせの手にする
 
 - AI自動推敲プロセスは、UniFFIの`autonomous_refine`（`inku.autonomous-refine.v1`）を呼ぶ。`next`が手番と終端、`measure`が親子のSVGの見える差、`record`が子の辺の`ai_move`を決める。端末は送信・描画・保存・画面だけを担当し、Server APIは呼ばない。
-- 手数は1〜10（既定5）、使う手は法則・取り合わせの1つ以上、方向性は前後を除いて1,000 UTF-16単位以内。モデルは既存の取り合わせと同じVision用途のpickerで1つ選び、一文の選択・指示書を書く送信・補完・法則の段をそのモデルに固定する。言語は画面の言語。「筆致制限を外す」は指定しなければ親のまま。手数・使う手・方向性を`interface.json`の`autonomousRefine`に覚える。
+- 手数は1〜10（既定5）、使う手は法則・取り合わせの1つ以上、方向性は前後を除いて1,000 UTF-16単位以内。モデルは既存の取り合わせと同じモデル一覧で1つ選び、一文の選択・指示書を書く送信・補完・法則の段をそのモデルに固定する。言語は画面の言語。「筆致制限を外す」は指定しなければ親のまま。手数・使う手・方向性を`interface.json`の`autonomousRefine`に覚える。
 - 法則の手は親の指示書・記述・placement_record・laws_layers・laws_basisを共有pipelineの`saved_laws`へ渡す。親の保存条件・種・palette・キャンバス・限りを使い、子は記述固定で`laws_change`（札は「法則」／Laws）になる。取り合わせの手は既存の`juxtaposition`を使い、coreの`rank`・`reuse`・除外文と系譜ですでに足した文を尊重して`joined`から描く。子は`description_edit`で、辺に`edited_from_history_id`・`juxtaposition`とcoreの`ai_move`を残す。
 - 法則の手は指示書を書く送信と構図の読みを再送しない。親の保存設定に`colors`があれば`choose_laws`の後に`choose_colors`も送り、無ければ`choose_laws`だけを送る。段を選ぶのは共有coreで、端末は保存設定を保つ。
 - 子はすべて通常の履歴に保存する。`kept`だけを次の親にし、差が小さい子も系譜に残す。終端は`moves_done`・`nothing_available`・`stalled`・`stopped`・`interrupted`・`failed`。停止時は進行中の送信・描画を取り消す。可視差は品質・順位・採否の判定ではなく、スター等は作者が決める。
@@ -1573,11 +1573,11 @@ macOSのバッチ入力はNSScrollView、NSClipView、NSRulerViewとSwiftUI host
 
 ## 2026-10-04 モデル設定UIのWebへの追随
 
-モデル設定はサービスcardから接続を選び、名前とID、使用モデル数、LLM／Vision別のmodel chips、モデル選択、折りたたみのレート制限と接続設定、サービス追加の順に表示する。Ollama CloudとOllamaを優先して並べる。単一利用者の端末設定なので、Webの公開設定は「使用するモデル」と表示する。名前変更・メモ・追加は独立sheet、削除は対象IDを保持した確認操作とする。URL、レート制限、APIキー、描画の既定値はそれぞれ個別に保存し、他の未保存draftを含めない。
+モデル設定はサービスcardから接続を選び、名前とID、使用モデル数、使用中のモデルの一覧、モデル選択、折りたたみのレート制限と接続設定、サービス追加の順に表示する。Ollama CloudとOllamaを優先して並べる。単一利用者の端末設定なので、Webの公開設定は「使用するモデル」と表示する。名前変更・メモ・追加は独立sheet、削除は対象IDを保持した確認操作とする。URL、レート制限、APIキー、描画の既定値はそれぞれ個別に保存し、他の未保存draftを含めない。
 
-モデル選択sheetは検索、使用／不使用・LLM／Visionの絞り込み、表示中の一括使用／解除、用途と評価・速度・日英commentの編集、取消・保存を持つ。検索と取消は設定を変更せず、保存成功時だけ閉じる。モデル一覧と使用設定・サービスメモは`providers.json`の後方互換optional fieldへ保存する。保存済みcatalogをその接続の正本とし、未保存の標準接続は同じIDと方式の同梱catalogを使用する。明示したモデルリスト取得は新しい候補をその時点で併合・保存し、既存metadataと使用設定を保持する。未保存の編集がある間は取得を抑止する。
+モデル選択sheetは検索、使用／不使用の絞り込み、表示中の一括使用／解除、評価・速度・日英commentの編集、取消・保存を持つ。検索と取消は設定を変更せず、保存成功時だけ閉じる。モデル一覧と使用設定・サービスメモは`providers.json`の後方互換optional fieldへ保存する。保存済みcatalogをその接続の正本とし、未保存の標準接続は同じIDと方式の同梱catalogを使用する。明示したモデルリスト取得は新しい候補をその時点で併合・保存し、既存metadataと使用設定を保持する。未保存の編集がある間は取得を抑止する。
 
-非使用、LLM用途を持たない、提供終了、契約専用の登録モデルを新しい描画候補から除く。保存済みモデル参照と作品の記録は保持するが、そのモデルを非使用にした後の記述描画は別の使用中LLMモデルを選ぶまで開始しない。未登録の手入力model IDは登録済み接続のcustom参照として保持し、適性を推測しない。直接DDLの描画はこの使用設定に依存しない。
+非使用、提供終了、契約専用の登録モデルを新しい描画候補から除く。保存済みモデル参照と作品の記録は保持するが、そのモデルを非使用にした後の記述描画は別の使用中のモデルを選ぶまで開始しない。未登録の手入力model IDは登録済み接続のcustom参照として保持し、適性を推測しない。直接DDLの描画はこの使用設定に依存しない。
 
 APIキーの存在は秘密値を取得せず照会する。設定済みキーを表示・再入力せず、変更は明示した削除確認後に新しいキーを保存する。接続・model・名前・メモ・rateの通常保存はKeychainを読み書きしない。サービス削除は、そのサービスのKeychain項目と描画既定参照も消す（Webと同じ）。ほかのサービスが同じ項目を使う時は、その項目を残す。項目を先に消し、消せなかった時はサービスも残るので、同じ操作をやり直せる。描画中は削除できない。APIキーと設定JSONは別資源なので、キー書込後に設定保存が失敗した場合はKeychain項目だけ残りうる。状態を再確認して同じ操作を完了する。取得・推論・OAuthを起動時に自動実行しない。
 
@@ -1647,11 +1647,13 @@ DB指定は`--database`、任意のbundle設定`InkuDatabasePath`、従来のApp
 
 制作画面で登録済みのserviceと描画modelを選択する。設定したmodelと明示取得したmodel一覧を表示し、一覧取得は利用者のbutton操作だけで始める。選択した次のmodelは記述解釈と構造化の両段へ渡し、設定画面の保存defaultや親作品のmodelを書き換えない。新しい生成要求・推敲・比較の初期選択は次のmodelを使い、開始済みbatch／demoのmodelはそのsnapshotへ固定する。未接続時はモデル設定へ案内する。
 
-制作とモデル設定の「モデルの適性・用途」は`core/crates/inku-pipeline/data/model_catalog.json`（`inku.model-catalog.v2`）を埋め込んだcoreからUniFFIで受け取り、ChatGPTプランも同じ正本から読む。用途、解釈／構造化と両段の評価、Visionの評価、日英comment、平均秒数・概算USD費用、更新日時と提供状態を表示する。概算USD費用はAndroidと同じくLLMとVisionの両方を必ず出し、利用者が払う額としてセントまでの小数2桁のドル（10進の形から四捨五入。例「$0.01」、1セント未満は「$0.00」、小数点は言語の設定によらず「.」）で出す。欄の無い用途（無償のプロバイダーで画像を読めないモデルのVisionなど）は「N/A」、coreの一覧が`cost_free`の印とともに入れた0は単位を付けずに「無償」（英語「Free」）と出す。その0は札を決める入力にも保存にも送らない（2026-12-08 作者）。両段の評価は弱い段階の値、段階別評価がない場合はLLM評価を使う。正確なcatalog service ID・接続方式・model IDで照合し、Ollama tagの`:`を保持する。custom serviceや未登録modelを名前やURLから推測で評価しない。Serverのdeveloper専用速度情報は公開環境と同じく表示しない。登録資料と接続先から明示取得した入力上限・対応機能は別欄にし、案内を読むだけで選択・保存default・開始時snapshotを変更しない。
+制作とモデル設定は共有 core の `model_catalog.json` から評価、日英コメント、平均秒数、概算費用、更新日時と提供状態を得る。描画と画像のモデルを別々に選べる。どちらも公開中で選べるモデルを同じ順に並べ、「速くて安い度」と費用、秒数は共通とする。画像の一覧には描画力を出さない。`levels`・`tiers`・`sort_keys` は `llm` のみを読む。概算費用は利用者が払う額としてセントまでの小数2桁のドル（10進の形から四捨五入。例「$0.01」、1セント未満は「$0.00」、小数点は言語の設定によらず「.」）で出す。値がないときは「N/A」、coreの一覧が`cost_free`の印とともに入れた0は単位を付けずに「無償」（英語「Free」）と出す。その0は札を決める入力にも保存にも送らない（2026-12-08 作者）。両段の評価は弱い段階の値、段階別評価がない場合はLLM評価を使う。正確なcatalog service ID・接続方式・model IDで照合し、Ollama tagの`:`を保持する。custom serviceや未登録modelを名前やURLから推測で評価しない。Serverのdeveloper専用速度情報は公開環境と同じく表示しない。登録資料と接続先から明示取得した入力上限・対応機能は別欄にし、案内を読むだけで選択・保存default・開始時snapshotを変更しない。
 
-札の名前・順序・公開可否、段階と並べ順はcoreの答えを使い、端末のeolの観測を入力に重ねる。空配列・nullでも計測欄の存在として数える。設定の一覧はWebと同じ字の順で並べる。モデル設定・ChatGPTプランの公開選択・描画選択・比較は非空の折りたたみを表の順に件数付きで初期は閉じて表示し、行と詳細にすべての札を出す。公開できない札は警告色、ほかは控えめな色にする。保存済みの名前・用途・明示的な利用可否補正を保ち、正本にあるモデルの評価と非アクセス札は最新正本で置き換える。正本評価は読取表示、カスタムモデルは端末で編集できる。ChatGPTプランの公開と用途は本人の保存値を使い、正本defaultsから自動公開しない。`InkuAppCheck --model-catalog-only <core/crates/inku-pipeline/data/model-catalog-cases.json>`で共通の札・選択・並べ順とcoreの一覧、保存値との重ね合わせを確かめる。
+札の名前・順序・公開可否、段階と並べ順はcoreの答えを使い、端末のeolの観測を入力に重ねる。空配列・nullでも計測欄の存在として数える。設定の一覧はWebと同じ字の順で並べる。モデル設定・ChatGPTプランの公開選択・描画選択・比較は非空の折りたたみを表の順に件数付きで初期は閉じて表示し、行と詳細にすべての札を出す。公開できない札は警告色、ほかは控えめな色にする。保存済みの名前・明示的な利用可否補正を保ち、正本にあるモデルの評価と非アクセス札は最新正本で置き換える。正本評価は読取表示、カスタムモデルは端末で編集できる。ChatGPTプランの公開は本人の保存値を使い、正本defaultsから自動公開しない。`InkuAppCheck --model-catalog-only <core/crates/inku-pipeline/data/model-catalog-cases.json>`で共通の札・選択・並べ順とcoreの一覧、保存値との重ね合わせを確かめる。
 
-モデルが何の用途に出るかは`purposes`だけで決める（2026-12-05作者、catalog 4.2.0）。計測で応答の無かった用途の考え（`unsupported_purposes`・`allowedUnsupportedPurposes`）は無くなり、赤枠も「推奨しません」の注記も、応答したモデルの後に並べる順も無い。`ProviderModelSettings`は2つの欄を持たず、保存済みの行にあっても読み込む時に捨てる。用途の無いモデルは公開せず、「表示中を全て選択」でも公開しない。
+旧設定の `purposes` と `model_purposes` は読み飛ばし、次の保存では用途を書かない。公開の選択は保つ。画像のモデルは保存した選択、出荷時の既定、利用者の描画モデル、一覧の先頭の順に使えるものを選ぶ。保存した ChatGPT のモデルは使えなくても他に替えない。電話の近道は描画と画像で同じモデルを勧める。
+
+新規と描き直しでは `read_and_draw` ならモデルを問わず見比べる。中断後の再開は保存した設定を使う。作品情報は `description_ddl` の回と停止理由を基に見比べの結果を示す。画像を送って提供元が断り、詳しい理由や ChatGPT の診断がなければ、画像を読めない可能性を画像タブ・画像フォルダ・カメラ・奥書で知らせる。
 
 状態欄は共通coreの試行回数とhostの開始時刻を用い、providerの段階、固定要求の呼出しmodel、試行／再試行、段階全体と今回の経過時間を表示する。同じ段階の再試行は段階の時計を保持し、今回の時計を開始し直す。完了・失敗・確認待ち・停止で時計を確定し、停止は遅い応答の終了を待つ。入力／出力token数はproviderが返した実usageを使い、未取得は「記録なし」、明示0は0と表示する。文字数や予算用の推定tokenを実usageへ置き換えない。通常生成と比較候補は同じ表示を使い、古いtokenの応答を除外する。新規・新しい処理開始は古い表示を消す。保存作品の選択とprovider不要の再現比較は、当該作品の保存時recordを読む。
 
@@ -1757,13 +1759,13 @@ Personal ChatGPTは通常のAPI key接続と別に扱い、既定は無効とす
 
 設定の導線はServer／Webに合わせる（2026-10-12）。ChatGPTプランの設定は接続だけを扱い（有効化、接続・再認証・同意の更新・選択・接続解除・利用枠の後の再試行、利用状況）、選択中の登録が接続済みでプラン利用の許可があれば、案内と「モデル設定を開く」を出す。modelは「モデル」設定の「ChatGPTプラン」で選ぶ。開くだけでは外部取得せず保存済みの一覧を読み、「モデル一覧を更新」で取得し、チェックしたmodelを登録ごとの公開として保存する。一覧にないmodelと選択中でない登録への保存は拒否し、同じ本人の再認証は公開を保つ。公開したmodelだけが、描画のモデル選択・比較・描画の既定値の候補に「ChatGPTプラン」として出る（予約provider `chatgpt`のmodelsへ写す。名前・rate・URL・API keyの設定は無い）。描画の要求は、一覧にあって公開したmodelだけを送り、ほかは要求を送らず`chatgpt_model_not_offered`で止める。既存の接続でも公開を一度保存する。
 
-ChatGPTプランのmodelはVisionにも使う（作者裁定、2026-10-12。契約はswiftが提案し、Serverが採った形。Serverの`chatgpt_models.py`・`chatgpt_provider.py`・`vision_client.py`と同じ判定にする）。選択画面は他のサービスと同じ絞り込み（すべて／使用中／不使用／LLM 用／Vision 用）と各modelのLLM／Visionの用途を持ち、用途は登録ごと・modelごとに保存する。保存の無いmodelはLLMとVisionの両方とし、用途が空のmodelの公開と、LLM／Vision以外の用途の保存は`chatgpt_model_not_offered`で拒む。LLMの用途を持つ公開modelが描画の候補、Visionの用途を持つ公開modelがVision推敲と奥書の候補になる。Vision推敲は1回の助言ごと、奥書は1回の奥書ごとに、開始時の選択中の登録（profile ID／generation）を固定し、途中で選択を変えても付け替えない。要求は同じResponsesへ`input_text`と`input_image`（data URL）を送り、toolsと温度・出力の上限は送らない。答えは完了したassistantのitemの`output_text`をつないだもの（UTF-8で512 KiBまで）で、断片だけの答え・未完了・拒否・toolは採らない。奥書のキャッシュは固定した登録ごとに分け、キャッシュを使う前にも、そのmodelがその登録でVisionに公開されているかを確かめる。要求の前に、一覧にあり・公開し・その用途を持つmodelかを確かめ（描画もLLMの用途を確かめる）、違えば要求を送らず`chatgpt_model_not_offered`で止める。デモの記述とmodel調査は対応しない。
+ChatGPT の公開画面はすべて／使用中／不使用で絞り込む。描画にも画像にも同じ公開一覧を使う。送信前と奥書のキャッシュ利用前に固定した登録での公開を確かめ、公開されていない場合は `chatgpt_model_not_offered` で止める。奥書のキャッシュは登録ごとに分ける。画像は Responses へ `input_text` と `input_image`（data URL）で送り、tools・温度・出力上限を付けない。完了した assistant の `output_text` だけをつなぎ、UTF-8 で 512 KiB まで受け取る。
 
 本人認証は127.0.0.1の一時listenerと`/auth/callback`、state／nonce／PKCE、発行済みclient ID、検証したidentityと許可scopeを使用する。資格情報は最大1MiBのAES-GCM暗号化vaultへ原子的に保存し、device-localの32byte keyをKeychainへ置く。平文token fallbackを持たず、SQLite backupに資格情報を含めない。初期無効状態で認証や推論を開始しない。
 
 開始時にprofile ID／generationを固定し、queued要求やbatch／demoの再開で接続を付け替えない。接続解除・切替・quota後は古いrefreshや遅延応答を採用せず、別providerへ暗黙に切り替えない。共有Rustの記述解釈、写生、自動配色、構図の読み、DDL補完と、Vision推敲・奥書をResponses／SSEへ接続する。要求本文、SSEの読み、失敗の分類、モデル一覧の読みは共有coreの`provider_wire`が行う（2026-10-17）。demo用記述とmodel検査はこの接続では未対応として表示する。実本人OAuth、model取得、推論の受入はoffline確認と分ける。
 
-ChatGPT プランの操作判定が共有 core に揃い、言葉で描く4操作と画像から描く3操作も送信できる。画像の操作は Vision 用途に公開したモデルを使い、画像を含む要求本文をモデル一覧取得や token 更新より先に検査する。画像を含む送信の生の記録は残さない。
+ChatGPT プランの操作判定が共有 core に揃い、言葉で描く4操作と画像から描く3操作も送信できる。画像の操作は 公開したモデルを使い、画像を含む要求本文をモデル一覧取得や token 更新より先に検査する。画像を含む送信の生の記録は残さない。
 
 ### 保存作品の書出しとnative raster
 
@@ -1797,7 +1799,7 @@ ChatGPT プランの操作判定が共有 core に揃い、言葉で描く4操�
 
 Rust 1.95のmacOS host proc-macro stripによるLINKEDIT alignment失敗は、release buildのhost build dependencyだけ`strip="none"`へ変更して回避した。target archiveの最適化とstrip設定は保持し、最新Mac coreとunsigned Release Universal appの両CPU buildが成功した。最低OS14を保持する。これはIntel実機、macOS14実機、最新iOS artifactやRelease性能の受入ではない。
 
-追加の`--provider-progress-only`は実Rustとmockで最初の失敗後の1回の再試行、固定model・段階／試行時計・未記録usage、完了／停止の時間確定、比較callback・終了待ち・古いtoken拒否と表示解除を確認した。`--model-guidance-only`は一時DBとprovider0件でServerの段階別評価、LLM／Visionの区別、日英comment、速度の公開範囲、未登録境界、両画面のIDと選択・保存default・既存snapshot保持を確認した。更新したRelease Universalの隔離画面では制作と設定の評価5／2・両段2、登録資料と未取得の接続先情報、loopback模擬providerの429後の再試行2／4と経過表示を確認した。停止後に時計が確定し、新規で状態cardが消え、history2件・節点2件・edge1件の全行が一致した。これは実providerの性能・model取得・推論や全幅の受入ではない。
+追加の`--provider-progress-only`は実Rustとmockで最初の失敗後の1回の再試行、固定model・段階／試行時計・未記録usage、完了／停止の時間確定、比較callback・終了待ち・古いtoken拒否と表示解除を確認した。`--model-guidance-only`は一時DBとprovider0件でServerの段階別評価、共通評価、日英comment、速度の公開範囲、未登録境界、両画面のIDと選択・保存default・既存snapshot保持を確認した。更新したRelease Universalの隔離画面では制作と設定の評価5／2・両段2、登録資料と未取得の接続先情報、loopback模擬providerの429後の再試行2／4と経過表示を確認した。停止後に時計が確定し、新規で状態cardが消え、history2件・節点2件・edge1件の全行が一致した。これは実providerの性能・model取得・推論や全幅の受入ではない。
 
 構図のhost確認は実Rust／mock／一時DBでStage 1から構図・保存への接続、modelと上限、schemaの`propertyOrdering`、有限retry／fallback、欠落／`read:false`設定と保存Score再生の保持を確認した。最終Personal ChatGPT guardは非UUIDのfixtureを修正し、`--composition-personal-plan-gate-only`だけで未接続の拒否、action identity保持とHTTP／credential呼出し0件を確認した。`--composition-progress-only`は段階切替、構図の再試行、日英表示、prompt履歴からの除外と停止後の遅延応答拒否を確認した。更新したRelease Universalの別隔離画面ではloopback mockの2要求で構図の応答待ち・完了、固定model、構図印と明示した場所を含むDDL、作品と履歴への保存を確認した。historyとnodeは2件から3件へ、edgeは1件のままで、既存全行と既存execution2件を保持した。この構図接続確認の時点では、実ChatGPT／API providerの受入と段階別usage／raw SSE保存は未完了だった。
 

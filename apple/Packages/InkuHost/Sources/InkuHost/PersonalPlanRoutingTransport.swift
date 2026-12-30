@@ -187,7 +187,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         try await performAuxiliary(prompt: prompt, modelReference: modelReference, settings: settings, credentials: credentials,
                                    run: .unpinned, onBytes: onBytes)
     }
-    /// A Vision operation on the plan fixes the active profile once and checks that it publishes the model for Vision
+    /// A Vision operation on the plan fixes the active profile once and checks that it publishes the model
     /// before any image is read (Server prepare_vision_settings); a later profile switch does not move the operation.
     public func beginAuxiliaryRun(modelReference: String, settings: HostSettings) async throws -> AuxiliaryRun {
         guard let model = try Self.personalModel(modelReference, providers: settings.providers, models: settings.models, stage: "vision", operation: "vision_advice") else {

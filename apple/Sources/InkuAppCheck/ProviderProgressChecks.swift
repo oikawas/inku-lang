@@ -15,7 +15,7 @@ func runProviderProgressChecks() async throws {
     await app.initialize()
     app.selectDrawRoute("stages"); app.sketchMode = "off"
     let service = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
-                                   models: ["pinned", "changed"].map { ProviderModelSettings(id: $0, purposes: ["llm"]) })
+                                   models: ["pinned", "changed"].map { ProviderModelSettings(id: $0) })
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:pinned")))
     try? await app.selectSharedDrawingModel("check:pinned")

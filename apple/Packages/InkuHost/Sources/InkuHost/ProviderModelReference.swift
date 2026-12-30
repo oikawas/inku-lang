@@ -7,17 +7,15 @@ public struct ProviderRoutingFacts: Sendable, Equatable {
         public let activeSession: ChatGPTPlanSession
         public let models: [ChatGPTPlanModel]
         public let published: Set<String>
-        public let purposes: [String: [String]]
         public init(session: ChatGPTPlanSession, activeSession: ChatGPTPlanSession, publication: ChatGPTPlanPublication) {
             self.session = session; self.activeSession = activeSession; self.models = publication.models
             self.published = publication.published
-            self.purposes = Dictionary(publication.models.map { ($0.id, publication.purposes(of: $0.id)) }, uniquingKeysWith: { first, _ in first })
         }
         var core: [String: Any] {
             ["connected": true, "eligible": true, "owner": "local", "active_owner": "local",
              "profile_id": session.profileID, "generation": session.generation,
              "active_profile_id": activeSession.profileID, "active_generation": activeSession.generation,
-             "models": models.map { ["id": $0.id, "enabled": published.contains($0.id), "purposes": purposes[$0.id] ?? []] as [String: Any] }]
+             "models": models.map { ["id": $0.id, "enabled": published.contains($0.id)] as [String: Any] }]
         }
     }
     public var keys: [String: Bool]

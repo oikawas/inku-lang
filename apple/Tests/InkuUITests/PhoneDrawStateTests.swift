@@ -88,11 +88,10 @@ import InkuPersistence
     func testPhoneChatGPTDefaultFallsBackToTheCatalog() {
         let sol = ChatGPTPlanModel(id: "gpt-6.1-sol", label: "Sol"), terra = ChatGPTPlanModel(id: PhoneChatGPTDefault.preferredModelID, label: "Terra")
         let vision = ChatGPTPlanModel(id: "vision-only", label: "V")
-        let purposes: (String) -> [String] = { $0 == "vision-only" ? ["vision"] : ["llm", "vision"] }
-        XCTAssertEqual(PhoneChatGPTDefault.pick([sol, terra], purposes: purposes, wanted: "llm")?.id, PhoneChatGPTDefault.preferredModelID)
-        XCTAssertEqual(PhoneChatGPTDefault.pick([vision, sol], purposes: purposes, wanted: "llm")?.id, "gpt-6.1-sol")
-        XCTAssertNil(PhoneChatGPTDefault.pick([vision], purposes: purposes, wanted: "llm"))
-        XCTAssertNil(PhoneChatGPTDefault.pick([], purposes: purposes, wanted: "llm"))
+        XCTAssertEqual(PhoneChatGPTDefault.pick([sol, terra])?.id, PhoneChatGPTDefault.preferredModelID)
+        XCTAssertEqual(PhoneChatGPTDefault.pick([vision, sol])?.id, vision.id)
+        XCTAssertEqual(PhoneChatGPTDefault.pick([vision])?.id, vision.id)
+        XCTAssertNil(PhoneChatGPTDefault.pick([]))
     }
 
     func testPhoneDrawingUsesDefaultsAndPreservesWorkspace() async throws {
@@ -152,7 +151,7 @@ import InkuPersistence
         let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"), transport: transport)
         await app.initialize()
         let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-                                        models: [.init(id: "model", purposes: ["llm"])])
+                                        models: [.init(id: "model")])
         try await app.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         var defaults = app.drawDefaults
         defaults["describe"]?.models.stage1 = "fixture:model"; defaults["describe"]?.models.stage2 = "fixture:model"
@@ -185,7 +184,7 @@ import InkuPersistence
         let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"), transport: transport)
         await app.initialize()
         let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-                                        models: [.init(id: "model", purposes: ["llm"])])
+                                        models: [.init(id: "model")])
         try await app.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         var defaults = app.drawDefaults
         defaults["describe"]?.models.stage1 = "fixture:model"; defaults["describe"]?.models.stage2 = "fixture:model"
@@ -263,7 +262,7 @@ import InkuPersistence
         let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"), transport: transport)
         await app.initialize()
         let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-                                        models: [.init(id: "model", purposes: ["llm"])])
+                                        models: [.init(id: "model")])
         try await app.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         var defaults = app.drawDefaults
         defaults["describe"]?.models.stage1 = "fixture:model"; defaults["describe"]?.models.stage2 = "fixture:model"

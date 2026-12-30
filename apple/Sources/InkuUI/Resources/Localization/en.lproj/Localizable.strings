@@ -478,7 +478,6 @@
 "本人のChatGPTプランで描画できます。APIキー接続とは別に、使うアカウントを接続します。描画に使うモデルはモデル設定で選びます。保存作品はこのMacの同じライブラリに残ります。" = "Draw using your ChatGPT plan. Connect the account separately from API key connections; choose drawing models in model settings. Saved works remain in this Mac's Library.";
 "本人のChatGPTプランで描画できます。APIキー接続とは別に、使うアカウントを接続します。描画に使うモデルはモデル設定で選びます。保存作品はこの端末の同じライブラリに残ります。" = "Draw using your ChatGPT plan. Connect the account separately from API key connections; choose drawing models in model settings. Saved works remain in this device's Library.";
 "新しい登録でサインイン" = "Sign in with a new registration";
-"接続済みです。モデル設定で用途と公開するモデルを選んで保存すると、描画やVisionに使えます。" = "Connected. In model settings, choose uses and models to publish and save them to use them for drawing or Vision.";
 "認証を停止" = "Stop authorization";
 "選択" = "Select";
 "モデル一覧を更新" = "Refresh model list";
@@ -755,9 +754,7 @@
 "AIサービス名を編集" = "Edit AI service name";
 "APIキーを保存できませんでした。" = "The API key could not be saved.";
 "APIキー（任意）" = "API key (optional)";
-"LLM 用" = "LLM";
 "OpenAI互換" = "OpenAI compatible";
-"Vision 用" = "Vision";
 "このサービスIDは予約されています。" = "This service ID is reserved.";
 "すべて" = "All models";
 "速くて安い度" = "Fast & cheap";
@@ -890,7 +887,6 @@
 "バッチの記録を読み込めませんでした: %@" = "Could not load the batch records: %@";
 "保存された制作状態を取得できません。記述を読み直す操作は使えません。" = "Could not retrieve the saved authoring state. Its description cannot be read again.";
 "補助モデルの接続がありません。" = "No auxiliary model connection is available.";
-"画像を扱える登録モデルを選択してください。" = "Choose a registered model that can read images.";
 "系譜を持つ保存作品を選択してください。" = "Choose a saved work with a lineage.";
 "奥書を追記しました。" = "Appended the colophon.";
 "補助モデルの処理を完了できませんでした。" = "The auxiliary model operation could not be completed.";

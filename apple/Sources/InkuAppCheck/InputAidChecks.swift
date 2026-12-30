@@ -105,7 +105,7 @@ func runInputAidChecks() async throws {
     // Failure: a description made only of numbers and comments could be drawn.
     try await relaunched.updateHostSettings(HostSettings(
         providers: [ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
-                                     label: "Offline input-aid fixture", models: [ProviderModelSettings(id: "aid", label: "LLM", purposes: ["llm"])])],
+                                     label: "Offline input-aid fixture", models: [ProviderModelSettings(id: "aid", label: "LLM")])],
         models: ModelSelection(stage1Model: "check:aid", stage2Model: "check:aid")))
     try? await relaunched.selectSharedDrawingModel("check:aid")
     relaunched.inputMode = "description"

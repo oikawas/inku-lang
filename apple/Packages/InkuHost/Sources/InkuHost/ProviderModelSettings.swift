@@ -4,10 +4,8 @@ import Foundation
 public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var label: String
-    public var purposes: [String]
     public var recommendationLevel: Int?
     public var recommendationLLM: Int?
-    public var recommendationVision: Int?
     public var recommendationStage1: Int?
     public var recommendationStage2: Int?
     public var drawingQualityLLM: Int?
@@ -19,35 +17,33 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     public var eolDate: String?
     public var labels: [String]
     public var speedLLMSeconds: Double?
-    public var speedVisionSeconds: Double?
     public var costUSDLLM: Double?
-    public var costUSDVision: Double?
     /// The core's list gave this row's 0 costs (a `cost_free` provider or row, the author 2026-12-08).
     /// Such a 0 is no measurement: it is neither sent back for labels nor stored, as the core's `normalize_models` drops it.
     public var costFree: Bool?
     public var catalogMeasurementPresent: Bool?
 
-    public init(id: String, label: String? = nil, purposes: [String] = ["llm"],
+    public init(id: String, label: String? = nil,
                 recommendationLevel: Int? = nil, recommendationLLM: Int? = nil,
-                recommendationVision: Int? = nil, recommendationStage1: Int? = nil,
+                recommendationStage1: Int? = nil,
                 recommendationStage2: Int? = nil, speedClass: String? = nil,
                 speedLabel: String? = nil, commentJA: String? = nil, commentEN: String? = nil,
                 eol: Bool? = nil, eolDate: String? = nil,
                 labels: [String] = [],
-                speedLLMSeconds: Double? = nil, speedVisionSeconds: Double? = nil,
-                costUSDLLM: Double? = nil, costUSDVision: Double? = nil,
+                speedLLMSeconds: Double? = nil,
+                costUSDLLM: Double? = nil,
                 drawingQualityLLM: Int? = nil, costFree: Bool? = nil,
                 catalogMeasurementPresent: Bool? = nil) {
         self.drawingQualityLLM = drawingQualityLLM
-        self.id = id; self.label = label ?? id; self.purposes = purposes
+        self.id = id; self.label = label ?? id
         self.recommendationLevel = recommendationLevel; self.recommendationLLM = recommendationLLM
-        self.recommendationVision = recommendationVision; self.recommendationStage1 = recommendationStage1
+        self.recommendationStage1 = recommendationStage1
         self.recommendationStage2 = recommendationStage2; self.speedClass = speedClass
         self.speedLabel = speedLabel; self.commentJA = commentJA; self.commentEN = commentEN
         self.eol = eol; self.eolDate = eolDate
         self.labels = labels
-        self.speedLLMSeconds = speedLLMSeconds; self.speedVisionSeconds = speedVisionSeconds
-        self.costUSDLLM = costUSDLLM; self.costUSDVision = costUSDVision
+        self.speedLLMSeconds = speedLLMSeconds
+        self.costUSDLLM = costUSDLLM
         self.costFree = costFree
         self.catalogMeasurementPresent = catalogMeasurementPresent
     }
@@ -55,27 +51,24 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     public var resolvedLabels: [ModelCatalogLabelDefinition] { ModelCatalogLabels.resolve(for: self) }
     public var modelFold: String? { SharedModelCatalog.decision(for: self).fold }
     public var isSelectable: Bool { !SharedModelCatalog.decision(for: self).selection.unselectable }
-    /// A model offered for no purpose is never published, nor turned on by "select all".
-    public var isPublishable: Bool { isSelectable && !purposes.isEmpty }
+    public var isPublishable: Bool { isSelectable }
 
-    /// Offered for the purpose: the model's `purposes` alone decide.
-    public func offers(_ purpose: String) -> Bool { purposes.contains(purpose) }
     public var hasCatalogMeasurement: Bool { !SharedModelCatalog.measurementKeys.isDisjoint(with: coreCatalogRecord.keys) }
 
     /// Translate stored labels and local observations into the Server-shaped core input.
     public var coreCatalogRecord: [String: Any] {
-        var record: [String: Any] = ["id": id, "label": label, "purposes": purposes]
+        var record: [String: Any] = ["id": id, "label": label]
         var stored = Set(labels)
         if let eol { if eol { stored.insert("eol") } else { stored.remove("eol") } }
         for (label, key) in [("legacy", "legacy"), ("not_supported", "not_supported"), ("eol", "eol")] where stored.contains(label) { record[key] = true }
         let given = { (value: Double?) -> Double? in costFree == true && value == 0 ? nil : value }
         let measurements: [(String, Any?)] = [
             ("recommendation_level", recommendationLevel), ("recommendation_llm", recommendationLLM),
-            ("recommendation_vision", recommendationVision), ("recommendation_stage1", recommendationStage1),
+            ("recommendation_stage1", recommendationStage1),
             ("recommendation_stage2", recommendationStage2), ("speed_class", speedClass), ("speed_label", speedLabel),
             ("comment_ja", commentJA), ("comment_en", commentEN),
-            ("speed_llm_seconds", speedLLMSeconds), ("speed_vision_seconds", speedVisionSeconds),
-            ("cost_usd_llm", given(costUSDLLM)), ("cost_usd_vision", given(costUSDVision)), ("drawing_quality_llm", drawingQualityLLM)]
+            ("speed_llm_seconds", speedLLMSeconds),
+            ("cost_usd_llm", given(costUSDLLM)), ("drawing_quality_llm", drawingQualityLLM)]
         for (key, value) in measurements { if let value { record[key] = value } }
         if let eolDate { record["eol_date"] = eolDate }
         if let eol { record["eol"] = eol }
@@ -83,12 +76,12 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         return record
     }
 
-    public func catalogLevel(purpose: String, stage: String = "none") -> Int? {
-        guard let value = SharedModelCatalog.decision(for: self).selection.levels[purpose]?[stage], value > 0 else { return nil }
+    public func catalogLevel(stage: String = "none") -> Int? {
+        guard let value = SharedModelCatalog.decision(for: self).selection.levels["llm"]?[stage], value > 0 else { return nil }
         return Int(value)
     }
-    public func catalogTier(purpose: String, stage: String = "none") -> Int? {
-        guard let value = SharedModelCatalog.decision(for: self).selection.tiers[purpose]?[stage], value > 0 else { return nil }
+    public func catalogTier(stage: String = "none") -> Int? {
+        guard let value = SharedModelCatalog.decision(for: self).selection.tiers["llm"]?[stage], value > 0 else { return nil }
         return value
     }
     /// Drawing quality's tier (the author and Fable's marks, 2026-12-05); it never orders the list.
@@ -96,8 +89,8 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         let tier = SharedModelCatalog.decision(for: self).selection.drawing?.tier ?? 0
         return tier > 0 ? tier : nil
     }
-    public func catalogSortKey(purpose: String = "none", stage: String = "none") -> String {
-        guard let key = SharedModelCatalog.decision(for: self).selection.sortKeys[purpose]?[stage] else {
+    public func catalogSortKey(stage: String = "none") -> String {
+        guard let key = SharedModelCatalog.decision(for: self).selection.sortKeys["llm"]?[stage] else {
             preconditionFailure("Core model catalog sort key unavailable")
         }
         return key
@@ -109,10 +102,10 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, label, purposes, recommendationLevel, recommendationLLM, recommendationVision
+        case id, label, recommendationLevel, recommendationLLM
         case recommendationStage1, recommendationStage2, drawingQualityLLM, speedClass, speedLabel, commentJA, commentEN
         case eol, eolDate
-        case labels, speedLLMSeconds, speedVisionSeconds, costUSDLLM, costUSDVision, costFree
+        case labels, speedLLMSeconds, costUSDLLM, costFree
         case catalogMeasurementPresent
     }
 
@@ -120,10 +113,8 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(String.self, forKey: .id)
         label = try values.decodeIfPresent(String.self, forKey: .label) ?? id
-        purposes = try values.decodeIfPresent([String].self, forKey: .purposes) ?? ["llm"]
         recommendationLevel = try values.decodeIfPresent(Int.self, forKey: .recommendationLevel)
         recommendationLLM = try values.decodeIfPresent(Int.self, forKey: .recommendationLLM)
-        recommendationVision = try values.decodeIfPresent(Int.self, forKey: .recommendationVision)
         recommendationStage1 = try values.decodeIfPresent(Int.self, forKey: .recommendationStage1)
         recommendationStage2 = try values.decodeIfPresent(Int.self, forKey: .recommendationStage2)
         drawingQualityLLM = try values.decodeIfPresent(Int.self, forKey: .drawingQualityLLM)
@@ -135,9 +126,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         eolDate = try values.decodeIfPresent(String.self, forKey: .eolDate)
         labels = try values.decodeIfPresent([String].self, forKey: .labels) ?? []
         speedLLMSeconds = try values.decodeIfPresent(Double.self, forKey: .speedLLMSeconds)
-        speedVisionSeconds = try values.decodeIfPresent(Double.self, forKey: .speedVisionSeconds)
         costUSDLLM = try values.decodeIfPresent(Double.self, forKey: .costUSDLLM)
-        costUSDVision = try values.decodeIfPresent(Double.self, forKey: .costUSDVision)
         costFree = try values.decodeIfPresent(Bool.self, forKey: .costFree)
         catalogMeasurementPresent = try values.decodeIfPresent(Bool.self, forKey: .catalogMeasurementPresent)
     }

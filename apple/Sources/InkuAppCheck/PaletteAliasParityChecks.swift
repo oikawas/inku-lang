@@ -15,7 +15,7 @@ func runPaletteAliasParityChecks(expectedMap: Data, fixtureDirectory: URL?, lega
     let app = AppModel(databaseURL: databaseURL, transport: PaletteAliasNoProvider())
     await app.initialize()
     let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
-        label: "Offline palette alias fixture", models: [ProviderModelSettings(id: "alpha", label: "LLM A", purposes: ["llm"])])
+        label: "Offline palette alias fixture", models: [ProviderModelSettings(id: "alpha", label: "LLM A")])
     try await app.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:alpha", stage2Model: "fixture:alpha")))
     app.seedText = "43"
     app.catalogMode = "fixed"

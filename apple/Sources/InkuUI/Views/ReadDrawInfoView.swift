@@ -41,7 +41,7 @@ struct ReadDrawInfoView: View {
         return items + quotes
     }
     func round(_ r: ExactJSON) -> String {
-        let name = r["stage"].string == "review_description_ddl" ? l("見比べ", "Review") : l("書く", "Writing")
+        let name = r["stage"].string == "review_description_ddl" || r["stage"].string == "review_image_ddl" ? l("見比べ", "Review") : l("書く", "Writing")
         let again = r["asked_again"].bool == true ? l("（聞き直し）", " (asked again)") : ""
         let instructions = r["instructions"].number ?? "0", problems = r["problems"].number ?? "0"
         let count = l("指示 \(instructions)・直す行 \(problems)", "\(instructions) \(instructions == "1" ? "instruction" : "instructions"), \(problems) \(problems == "1" ? "line" : "lines") to fix")
@@ -101,15 +101,44 @@ struct ReadDrawInfoView: View {
     private func pre(_ value: String) -> some View {
         Text(value).inkuFont(12, design: .monospaced, fixedSizeOutsidePhone: 12).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8).background(InkuColor.bg2)
     }
+    static func reviewStateNote(_ record: ExactJSON, japanese: Bool) -> String {
+        func review(_ row: ExactJSON) -> Bool {
+            row["stage"].string == "review_description_ddl" || row["stage"].string == "review_image_ddl"
+        }
+        let answers = (record["rounds"].array ?? []).filter(review)
+        let stops = (record["stops"].array ?? []).filter(review)
+        if answers.count > stops.filter({ $0["reason"].string == "undrawable" }).count {
+            return japanese ? "描いた画を見て一度直した" : "Corrected once beside its drawing"
+        }
+        guard let stop = stops.last else { return japanese ? "見比べなし" : "Not reviewed" }
+        let reason: String
+        switch stop["reason"].string ?? "" {
+        case "input_over_budget": reason = japanese ? "入力が長く、モデル設定の TPM の枠に収まらないので単独で送ったが、提供元に断られた。少し待って描き直すか、契約の枠を確かめるか、ほかのモデルを選ぶ" : "the input is too long for the TPM set for the model service, so it was sent by itself, and the provider refused it; paint again a little later, check your plan's limit or choose another model"
+        case "rate_limited": reason = japanese ? "提供元の制限か、モデル設定の RPM・TPM・RPD の枠で送れなかった" : "the provider's limit, or the RPM, TPM or RPD set for the model service, stopped it"
+        case "transport_timeout": reason = japanese ? "モデルの答えが時間内に返らなかった" : "the model did not answer in time"
+        case "transport_unavailable": reason = japanese ? "モデルに接続できなかった" : "the model could not be reached"
+        case "provider_rejected": reason = japanese ? "提供元が要求を断った。画像を読めないモデルの場合もある" : "the provider refused the request; the model may not read images"
+        case "malformed_payload": reason = japanese ? "モデルの答えを読めなかった" : "the model's answer could not be read"
+        case "schema_violation": reason = japanese ? "モデルの答えが決まった形でなかった" : "the model's answer was not in the expected form"
+        case "semantic_violation": reason = japanese ? "モデルの答えを描画に使えなかった" : "the model's answer could not be used"
+        case "undrawable": reason = japanese ? "モデルの答えを描けなかった" : "the model's answer could not be drawn"
+        case "undrawn": reason = japanese ? "見比べる画を描けなかった" : "its drawing could not be made"
+        case "prompt": reason = japanese ? "頼む文を作れなかった" : "the request could not be made"
+        case "output_limit_reached": reason = japanese ? "モデルの出力が上限の長さに達した" : "the model's output reached its length limit"
+        case "nothing_to_choose": reason = japanese ? "記述が全ての色を言うので、塗り替えない" : "the description names every color, so nothing is recolored"
+        case let other: reason = other
+        }
+        return japanese ? "見比べて直せなかった（\(reason)）" : "Could not be corrected beside its drawing (\(reason))"
+    }
+
     var body: some View {
         let rounds = record["rounds"].array ?? []
-        let reviewed = rounds.contains { $0["stage"].string == "review_description_ddl" }
         let labels = record["source_labels"].array?.compactMap(\.string) ?? []
         VStack(alignment: .leading, spacing: 16) {
             if showsReading { group(l("言葉で描く", "In words")) {
                 row(l("描き方", "Drawing"), l("言葉で描く", "In words"), "provenanceHintDrawRoute")
                 row(l("読み", "Reading"), reading, "provenanceHintReading")
-                row(l("見比べ", "Review"), reviewed ? l("描いた画を見て一度直した", "Corrected once beside its drawing") : l("見比べなし", "Not reviewed"), "provenanceHintReadReview")
+                row(l("見比べ", "Review"), Self.reviewStateNote(record, japanese: ja), "provenanceHintReadReview")
                 if !labels.isEmpty { row(l("札", "Labels"), labels.joined(separator: " / "), "provenanceHintReadLabels") }
                 if let text = record["reading_text"].string, !text.isEmpty { pre(text) }
                 list(l("記述と札に無いため落とした項目", "Dropped: not in the description or its labels"), dropped)

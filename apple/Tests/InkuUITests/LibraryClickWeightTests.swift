@@ -100,12 +100,12 @@ import XCTest
         let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"))
         await app.initialize()
         var provider = ProviderSettings(id: "test", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-            models: [.init(id: "drawing"), .init(id: "vision", purposes: ["llm", "vision"])])
+            models: [.init(id: "drawing"), .init(id: "vision")])
         try await app.updateHostSettings(HostSettings(providers: [provider]))
         try? await app.selectSharedDrawingModel("test:drawing")
         XCTAssertTrue(app.hasAvailableNextDrawingModel)
         XCTAssertTrue(app.hasAvailableBatchDrawingModel)
-        XCTAssertFalse(app.descriptionCanReview)
+        XCTAssertTrue(app.descriptionCanReview)
         try? await app.selectSharedDrawingModel("test:vision")
         XCTAssertTrue(app.hasAvailableNextDrawingModel)
         XCTAssertTrue(app.descriptionCanReview)
@@ -113,6 +113,8 @@ import XCTest
         try await app.updateHostSettings(HostSettings(providers: [provider]))
         XCTAssertFalse(app.hasAvailableNextDrawingModel)
         XCTAssertFalse(app.hasAvailableBatchDrawingModel)
+        XCTAssertTrue(app.descriptionCanReview)
+        app.selectDrawRoute("stages")
         XCTAssertFalse(app.descriptionCanReview)
     }
 

@@ -18,7 +18,7 @@ import XCTest
         let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"), transport: transport)
         await app.initialize()
         let service = ProviderSettings(id: "camera", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-            models: [.init(id: "drawing"), .init(id: "default-eye", purposes: ["vision"]), .init(id: "tab-eye", purposes: ["vision"])])
+            models: [.init(id: "drawing"), .init(id: "default-eye"), .init(id: "tab-eye")])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "camera:drawing", stage2Model: "camera:drawing")))
         return (app, directory)
     }
@@ -101,9 +101,9 @@ import XCTest
     func testAPhotoRefusedAfterTheShotIsKeptUntilDismissed() async throws {
         let (app, directory) = try await makeApp()
         defer { try? FileManager.default.removeItem(at: directory) }
-        try setDefaultVision("camera:gone-eye", app: app)
+        try setDefaultVision("chatgpt:gone-eye", app: app)
         let refusal = await app.drawPhonePhoto(try photoInput(app))
-        XCTAssertEqual(refusal, .modelUnavailable("camera:gone-eye"))
+        XCTAssertEqual(refusal, .modelUnavailable("chatgpt:gone-eye"))
         XCTAssertNotNil(app.phoneDrawingWait?.photo)
         XCTAssertEqual(app.phoneDrawingWait?.visible, false)
         XCTAssertEqual(app.phoneBands.count, 1)
@@ -114,20 +114,17 @@ import XCTest
     func testCameraRefusesBeforeThePhotoWhenTheDefaultCannotDraw() async throws {
         let (app, directory) = try await makeApp()
         defer { try? FileManager.default.removeItem(at: directory) }
-        // The core fills an empty default with the release one, whose service is not connected here.
         try setDefaultVision("", app: app)
-        let filled = try XCTUnwrap(app.drawDefaults["image"]?.models.vision)
-        XCTAssertFalse(filled.isEmpty)
-        XCTAssertFalse(filled.hasPrefix("camera:"))
-        let empty = await app.cameraDrawRefusal(otherRunActive: false)
-        XCTAssertEqual(empty, .modelUnavailable(filled))
+        XCTAssertEqual(app.drawDefaults["image"]?.models.vision, "camera:drawing")
+        let fallback = await app.cameraDrawRefusal(otherRunActive: false)
+        XCTAssertNil(fallback)
         // A model the image tab can still pick does not make the camera's default drawable.
         app.activeDrawTab = "image"
         app.selectImageVisionModel("camera:tab-eye")
-        try setDefaultVision("camera:gone-eye", app: app)
-        XCTAssertEqual(app.drawDefaults["image"]?.models.vision, "camera:gone-eye")
+        try setDefaultVision("chatgpt:gone-eye", app: app)
+        XCTAssertEqual(app.drawDefaults["image"]?.models.vision, "chatgpt:gone-eye")
         let gone = await app.cameraDrawRefusal(otherRunActive: false)
-        XCTAssertEqual(gone, .modelUnavailable("camera:gone-eye"))
+        XCTAssertEqual(gone, .modelUnavailable("chatgpt:gone-eye"))
         try setDefaultVision("camera:default-eye", app: app)
         let busy = await app.cameraDrawRefusal(otherRunActive: true)
         XCTAssertEqual(busy, .busy)

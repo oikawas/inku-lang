@@ -9,7 +9,7 @@ import XCTest
 final class ProviderHTTPFailureChecks: XCTestCase, @unchecked Sendable {
     private let secret = "fixture-secret-0123456789"
     private let remote = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid/v1")!,
-                                          models: [.init(id: "first", purposes: ["llm", "vision"])])
+                                          models: [.init(id: "first")])
     private let models = ModelSelection(stage1Model: "fixture:first", stage2Model: "fixture:first")
 
     // Failure: a text send's 401 drops its status and reason, or leaks the key that was sent

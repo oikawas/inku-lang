@@ -69,25 +69,18 @@ func runSignInStep2HostChecks(cases: [[String: Any]]) throws {
     }
 
     guard let opened = cases.first(where: { $0["name"] as? String == "draft: opened as published" }),
-          let source = (opened["request"] as? [String: Any])?["publication"] else {
+          var source = (opened["request"] as? [String: Any])?["publication"] as? [String: Any] else {
         throw CheckFailure.message("Shared draft row unavailable")
     }
+    source["models"] = (source["models"] as? [[String: Any]])?.map { $0.filter { $0.key != "purposes" } }
     let publication = ChatGPTPlanPublication(profileID: "profile-aaaa1111", generation: 3, models: [], published: [],
                                              coreAnswer: try JSONSerialization.data(withJSONObject: source))
     guard var draft = SignInPublicationDraft(publication: publication), !draft.dirty, draft.canSave,
           draft.savedModels == ["gpt-6.1-sol", "gpt-6-luna"] else {
         throw CheckFailure.message("Draft opened differently from the publication")
     }
-    draft.togglePurpose("gpt-6-luna", purpose: "llm")
-    guard draft.row("gpt-6-luna")?.selected == true, !draft.dirty, draft.canRefresh, draft.savedModels == ["gpt-6.1-sol", "gpt-6-luna"] else {
-        throw CheckFailure.message("A legacy purpose toggle changed publication")
-    }
-    draft.togglePurpose("gpt-6-luna", purpose: "vision")
-    guard draft.row("gpt-6-luna")?.purposes == ["llm", "vision"] else { throw CheckFailure.message("The legacy draft lost a compatibility value") }
     draft.select(["gpt-6.1-sol", "gpt-6-luna", "gpt-5-old", "gpt-6.1-terra"], selected: true)
-    guard draft.savedModels == ["gpt-6.1-sol", "gpt-6-luna", "gpt-6.1-terra"],
-          draft.savedPurposes == ["gpt-6.1-sol": ["llm", "vision"], "gpt-6-luna": ["llm", "vision"], "gpt-5-old": ["llm", "vision"],
-                                  "gpt-6.1-terra": ["llm", "vision"]] else {
+    guard draft.savedModels == ["gpt-6.1-sol", "gpt-6-luna", "gpt-6.1-terra"] else {
         throw CheckFailure.message("Select all or the save body differs from the Web")
     }
 }

@@ -14,7 +14,7 @@ import XCTest
         app.usesDrawDefaults = true
         await app.initialize()
         let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-                                        models: [.init(id: "model", purposes: ["llm"]), .init(id: "other", purposes: ["llm"])])
+                                        models: [.init(id: "model"), .init(id: "other")])
         try await app.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         var defaults = app.drawDefaults
         defaults["describe"]?.models.stage1 = "fixture:model"; defaults["describe"]?.models.stage2 = "fixture:model"

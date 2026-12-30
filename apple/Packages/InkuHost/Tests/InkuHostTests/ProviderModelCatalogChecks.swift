@@ -79,7 +79,7 @@ final class ProviderModelCatalogChecks: XCTestCase, @unchecked Sendable {
         let merged = try ProviderModelCatalog.merge(fetched: fetched, previous: previous, previousEnabled: ["off": false], today: "2026-10-05")
         XCTAssertEqual(merged.models.map(\.id), ["keep", "off", "new-vision", "gone"])
         XCTAssertEqual(merged.models.map(\.label), ["Keep Label", "Off", "new-vision", "Gone"])
-        XCTAssertEqual(merged.models.map(\.purposes), [["llm"], ["llm"], ["vision"], ["llm"]])
+        XCTAssertTrue(merged.models.allSatisfy { $0.coreCatalogRecord["purposes"] == nil })
         XCTAssertEqual(merged.models[0].recommendationLLM, 4)
         XCTAssertEqual(merged.models.map { $0.eol == true }, [false, false, false, true])
         XCTAssertEqual(merged.models[3].eolDate, "2026-10-05")

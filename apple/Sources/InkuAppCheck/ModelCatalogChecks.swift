@@ -40,14 +40,14 @@ import InkuUI
         throw CheckFailure.message("Shared model selection cases unavailable")
     }
     for item in selectionCases {
-        guard let record = item["model"] as? [String: Any], let purpose = item["purpose"] as? String,
+        guard let record = item["model"] as? [String: Any],
               let stage = item["stage"] as? String, let level = item["level"] as? Int,
               let unselectable = item["unselectable"] as? Bool else {
             throw CheckFailure.message("Shared model selection case malformed")
         }
         let model = try ModelGuidanceCatalog.modelSettings(recordData: JSONSerialization.data(withJSONObject: record))
         guard !model.isSelectable == unselectable,
-              (model.catalogLevel(purpose: purpose, stage: stage) ?? 0) == level else {
+              (model.catalogLevel(stage: stage) ?? 0) == level else {
             throw CheckFailure.message("Model selection disagrees: \(item["name"] as? String ?? "unnamed")")
         }
     }
@@ -57,7 +57,7 @@ import InkuUI
         }
         let models = try records.map { try ModelGuidanceCatalog.modelSettings(recordData: JSONSerialization.data(withJSONObject: $0)) }
         let sorted = models.enumerated().sorted { left, right in
-            let a = left.element.catalogSortKey(purpose: "llm"), b = right.element.catalogSortKey(purpose: "llm")
+            let a = left.element.catalogSortKey(), b = right.element.catalogSortKey()
             return a == b ? left.offset < right.offset : a < b
         }.map { $0.element.id }
         guard sorted == order else { throw CheckFailure.message("Model sort disagrees: \(item["name"] as? String ?? "unnamed")") }
@@ -82,12 +82,11 @@ import InkuUI
     let emptyUnsupported = try ModelGuidanceCatalog.modelSettings(recordData: Data(#"{"unsupported_purposes":[]}"#.utf8))
     let nullMeasurement = try ModelGuidanceCatalog.modelSettings(recordData: Data(#"{"speed_llm_seconds":null}"#.utf8))
     guard emptyUnsupported.resolvedLabels.map(\.id) == ["unmeasured"], nullMeasurement.resolvedLabels.map(\.id) == ["unmeasured"] else {
-        throw CheckFailure.message("An empty or null measurement key became measured")
+        throw CheckFailure.message("A legacy flag or null measurement became measured")
     }
-    // A stored unsupported_purposes is dropped (2026-12-05): the purposes alone decide.
     let storedUnsupported = try ModelGuidanceCatalog.modelSettings(
         recordData: Data(#"{"purposes":["llm","vision"],"unsupported_purposes":["vision"]}"#.utf8))
-    guard storedUnsupported.purposes == ["llm", "vision"], storedUnsupported.offers("vision"),
+    guard storedUnsupported.isPublishable,
           storedUnsupported.resolvedLabels.map(\.id) == ["unmeasured"] else {
         throw CheckFailure.message("A stored unsupported_purposes still decided the purposes")
     }
@@ -104,23 +103,22 @@ import InkuUI
         throw CheckFailure.message("Canonical measured ChatGPT or Ollama Cloud records unavailable")
     }
     let expectedPlan = try ModelGuidanceCatalog.modelSettings(recordData: JSONSerialization.data(withJSONObject: measuredPlanRecord))
-    let saved = ProviderModelSettings(id: expectedPlan.id, label: "My selected plan model", purposes: ["vision"],
+    let saved = ProviderModelSettings(id: expectedPlan.id, label: "My selected plan model",
                                       recommendationLLM: 1, labels: ["legacy", "not_supported"])
     let plan = ProviderSettings(id: "chatgpt", kind: .chatGPTPlan, baseURL: endpoint,
                                 requiresAPIKey: false, models: [saved], enabledModels: [saved.id: false])
     let updated = catalog.registeredModelSettings(for: plan)
     guard updated.count == 1, let chatGPT = updated.first,
-          chatGPT.label == saved.label, chatGPT.purposes == saved.purposes,
+          chatGPT.label == saved.label,
           chatGPT.recommendationLLM == expectedPlan.recommendationLLM,
-          chatGPT.recommendationVision == expectedPlan.recommendationVision,
-          chatGPT.speedLLMSeconds == expectedPlan.speedLLMSeconds, chatGPT.speedVisionSeconds == expectedPlan.speedVisionSeconds,
-          chatGPT.costUSDLLM == expectedPlan.costUSDLLM, chatGPT.costUSDVision == expectedPlan.costUSDVision,
+          chatGPT.speedLLMSeconds == expectedPlan.speedLLMSeconds,
+          chatGPT.costUSDLLM == expectedPlan.costUSDLLM,
           chatGPT.commentJA == expectedPlan.commentJA, chatGPT.commentEN == expectedPlan.commentEN,
           chatGPT.labels == expectedPlan.labels,
           catalog.registeredModelSettings(for: .personalPlan).isEmpty,
           catalog.registeredModels(for: plan).isEmpty,
-          catalog.guidance(for: "chatgpt:\(saved.id)", providers: [plan])?.visionLevel == expectedPlan.recommendationVision else {
-        throw CheckFailure.message("ChatGPT metadata, local label/purposes, stale source labels or unpublished defaults changed")
+          catalog.guidance(for: "chatgpt:\(saved.id)", providers: [plan]) != nil else {
+        throw CheckFailure.message("ChatGPT metadata, local label, stale source labels or unpublished defaults changed")
     }
 
     let paid = ProviderModelSettings(id: paidID)
@@ -145,27 +143,14 @@ import InkuUI
           try JSONDecoder().decode(ProviderModelSettings.self, from: JSONEncoder().encode(reoffered)) == reoffered else {
         throw CheckFailure.message("Old settings compatibility or persistent access corrections failed")
     }
-    // Clearing the last local purpose must not trap its editor.
-    let cleared = ProviderModelSettings(id: "local", purposes: [])
-    let plain = ProviderModelSettings(id: "plain", purposes: ["llm"])
-    var draft = ProviderModelsDraft(models: [cleared, plain], enabled: [:])
+    let cleared = try JSONDecoder().decode(ProviderModelSettings.self, from: Data(#"{"id":"local","purposes":[]}"#.utf8))
+    var draft = ProviderModelsDraft(models: [cleared, old], enabled: [:])
     draft.setVisible(models: draft.models, enabled: true)
-    guard !draft.isEnabled(modelID: cleared.id), draft.isEnabled(modelID: plain.id), cleared.isSelectable, !cleared.isPublishable else {
-        throw CheckFailure.message("Selecting everything published a model offered for no purpose")
+    guard draft.enabledCount == 2, cleared.isPublishable,
+          !String(decoding: try JSONEncoder().encode(old), as: UTF8.self).contains("purposes") else {
+        throw CheckFailure.message("Legacy purposes restricted publication or survived a save")
     }
-    draft.togglePurpose(modelID: cleared.id, purpose: "llm")
-    draft.togglePurpose(modelID: plain.id, purpose: "vision")
-    guard let chosenCleared = draft.model(modelID: cleared.id), let chosenPlain = draft.model(modelID: plain.id),
-          chosenCleared.purposes == ["llm"], chosenCleared.offers("llm"), draft.isEnabled(modelID: cleared.id),
-          chosenPlain.purposes == ["llm", "vision"], chosenPlain.offers("vision") else {
-        throw CheckFailure.message("Purpose editing trapped a local empty model or refused a purpose")
-    }
-    draft.togglePurpose(modelID: plain.id, purpose: "vision")
-    guard draft.model(modelID: plain.id)?.purposes == ["llm"] else {
-        throw CheckFailure.message("Clearing a chosen purpose left it chosen")
-    }
-    // Shared normalization drops a stored unsupported_purposes and keeps the purposes as written.
-    let chosen = ProviderModelSettings(id: "gpt-4", purposes: ["llm", "vision"])
+    let chosen = ProviderModelSettings(id: "gpt-4")
     var storedRecord = chosen.coreCatalogRecord
     storedRecord["unsupported_purposes"] = ["vision"]
     storedRecord["allowed_unsupported_purposes"] = ["vision"]
@@ -174,7 +159,6 @@ import InkuUI
     let kept = try ProviderCoreSettings.model(keptRow)
     let keptProvider = ProviderSettings(id: "openai", kind: .openAICompatible, baseURL: endpoint, models: [kept])
     guard keptRow["unsupported_purposes"] == nil, keptRow["allowed_unsupported_purposes"] == nil,
-          kept.purposes == ["llm", "vision"],
           catalog.applyingCatalog(to: kept, providerID: "openai", kind: .openAICompatible) == kept,
           SettingsModel.registeredModels(for: keptProvider, purpose: "vision").map(\.id) == ["gpt-4"],
           SettingsModel.isRegisteredModelAvailable("openai:gpt-4", purpose: "vision", settings: HostSettings(providers: [keptProvider]), facts: .init(keys: ["openai": true])),
@@ -187,29 +171,25 @@ import InkuUI
           ModelGuidance.recommendation(nil) == "N/A" else {
         throw CheckFailure.message("Model recommendations diverged from the Web three-tier presentation")
     }
-    let measured = ProviderModelSettings(id: "measured", purposes: ["llm"],
-        speedLLMSeconds: 12.34, costUSDLLM: 0, costUSDVision: 0.00001)
-    guard ModelMetadataPresentation.speed(measured, language: "ja") == "LLM 平均 12.3秒（参考値）",
-          ModelMetadataPresentation.speed(measured, language: "en") == "LLM mean 12.3 s (reference)",
+    let measured = ProviderModelSettings(id: "measured",
+        speedLLMSeconds: 12.34, costUSDLLM: 0)
+    guard ModelMetadataPresentation.speed(measured, language: "ja") == "平均 12.3秒（参考値）",
+          ModelMetadataPresentation.speed(measured, language: "en") == "mean 12.3 s (reference)",
           ModelMetadataPresentation.speed(measured, hidden: true, language: "en") == "—",
-          ModelMetadataPresentation.cost(measured, language: "en") == "LLM $0.00 per drawing / Vision $0.00 per picture",
-          ModelMetadataPresentation.cost(.init(id: "unknown"), language: "en") == "LLM N/A / Vision N/A",
-          ModelMetadataPresentation.cost(.init(id: "unknown"), language: "ja") == "LLM N/A / Vision N/A",
-          ModelMetadataPresentation.cost(.init(id: "cents", costUSDLLM: 0.0102, costUSDVision: 1.1205), language: "en")
-            == "LLM $0.01 per drawing / Vision $1.12 per picture",
-          ModelMetadataPresentation.cost(.init(id: "cents", costUSDLLM: 0.0102, costUSDVision: 1.1205), language: "ja")
-            == "LLM $0.01（描画1回） / Vision $1.12（画像1枚）",
-          ModelMetadataPresentation.cost(.init(id: "half-up", costUSDLLM: 1.125, costUSDVision: 0.005), language: "en")
-            == "LLM $1.13 per drawing / Vision $0.01 per picture",
-          ModelMetadataPresentation.cost(.init(id: "subcent", costUSDLLM: 0.004, costUSDVision: 0), language: "ja")
-            == "LLM $0.00（描画1回） / Vision $0.00（画像1枚）",
-          ModelMetadataPresentation.cost(.init(id: "free", costUSDLLM: 0, costUSDVision: 0, costFree: true), language: "en") == "LLM Free / Vision Free",
-          // A free provider's model without a purpose has no cost there (NVIDIA laguna-xs-2.1 reads no pictures).
-          ModelMetadataPresentation.cost(.init(id: "laguna-xs-2.1", costUSDLLM: 0, costFree: true), language: "ja") == "LLM 無償 / Vision N/A",
-          ModelMetadataPresentation.cost(.init(id: "laguna-xs-2.1", costUSDLLM: 0, costFree: true), language: "en") == "LLM Free / Vision N/A",
-          ModelMetadataPresentation.supports(measured, purpose: "llm"),
-          !ModelMetadataPresentation.supports(measured, purpose: "vision") else {
-        throw CheckFailure.message("Model metadata lost purpose availability, free or cent costs, missing values or mean/reference units")
+          ModelMetadataPresentation.cost(measured, language: "en") == "$0.00 per drawing",
+          ModelMetadataPresentation.cost(.init(id: "unknown"), language: "en") == "N/A",
+          ModelMetadataPresentation.cost(.init(id: "unknown"), language: "ja") == "N/A",
+          ModelMetadataPresentation.cost(.init(id: "cents", costUSDLLM: 0.0102), language: "en")
+            == "$0.01 per drawing",
+          ModelMetadataPresentation.cost(.init(id: "cents", costUSDLLM: 0.0102), language: "ja")
+            == "$0.01（描画1回）",
+          ModelMetadataPresentation.cost(.init(id: "half-up", costUSDLLM: 1.125), language: "en")
+            == "$1.13 per drawing",
+          ModelMetadataPresentation.cost(.init(id: "subcent", costUSDLLM: 0.004), language: "ja")
+            == "$0.00（描画1回）",
+          ModelMetadataPresentation.cost(.init(id: "free", costUSDLLM: 0, costFree: true), language: "en") == "Free",
+          ModelMetadataPresentation.cost(.init(id: "free", costUSDLLM: 0, costFree: true), language: "ja") == "無償" else {
+        throw CheckFailure.message("Model metadata lost free or cent costs, missing values or mean/reference units")
     }
     // The core's list gives a cost_free provider's models 0 after their labels (the author, 2026-12-08).
     // Swift works the labels out again from its record and saves that record, so the given 0 must not
@@ -229,14 +209,12 @@ import InkuUI
             as? [[String: Any]])?.first.map(ProviderCoreSettings.model)
         guard let shown, let saved,
               shown.costUSDLLM == (item["cost_usd_llm"] as? NSNumber)?.doubleValue,
-              shown.costUSDVision == (item["cost_usd_vision"] as? NSNumber)?.doubleValue,
               shown.resolvedLabels.map(\.id) == expectedLabels,
               saved.resolvedLabels.map(\.id) == expectedLabels else {
             throw CheckFailure.message("Model cost disagrees: \(item["name"] as? String ?? "unnamed")")
         }
-        // An LLM-only model of a free provider, through the core's list: no Vision cost there (the author, 2026-12-08).
-        if providerID == "ollama", ModelMetadataPresentation.cost(shown, language: "en") != "LLM Free / Vision N/A" {
-            throw CheckFailure.message("A free provider's LLM-only model shows \(ModelMetadataPresentation.cost(shown, language: "en"))")
+        if providerID == "ollama", ModelMetadataPresentation.cost(shown, language: "en") != "Free" {
+            throw CheckFailure.message("A free provider's model shows \(ModelMetadataPresentation.cost(shown, language: "en"))")
         }
     }
     let noRegisteredModels = ProviderSettings(id: "anthropic", kind: .anthropic, baseURL: endpoint, models: [])

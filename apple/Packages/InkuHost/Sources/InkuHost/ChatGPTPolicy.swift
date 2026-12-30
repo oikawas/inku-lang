@@ -55,7 +55,6 @@ public enum ChatGPTPolicy {
             "refresh_owner": .string("runtime"), "expires_at": number(profile.expiresAt.timeIntervalSince1970),
             "earliest_refresh_at": number(profile.earliestRefreshAt.timeIntervalSince1970),
             "published_models": .array((profile.publishedModels ?? []).map(ExactJSON.string)),
-            "model_purposes": .object((profile.modelPurposes ?? [:]).mapValues { .array($0.map(ExactJSON.string)) }),
             "catalog": .object(["models": .array(models), "expires_at": number(profile.modelsExpireAt?.timeIntervalSince1970 ?? 0)])]
         // Members only core reads go back as core wrote them.
         for (key, member) in (profile.coreExtras.flatMap { try? ExactJSON(data: Data($0.utf8)) }?.object ?? [:]) where value[key] == nil || key == "refresh_owner" {
@@ -88,7 +87,6 @@ public enum ChatGPTPolicy {
             earliestRefreshAt: try time(value["earliest_refresh_at"]),
             models: hasCatalog ? listed : nil, modelsExpireAt: hasCatalog ? Date(timeIntervalSince1970: listExpiry) : nil,
             publishedModels: value["published_models"].array?.compactMap(\.string),
-            modelPurposes: value["model_purposes"].object?.mapValues { $0.array?.compactMap(\.string) ?? [] },
             coreExtras: extras.isEmpty ? nil : ExactJSON.object(extras).text)
     }
 

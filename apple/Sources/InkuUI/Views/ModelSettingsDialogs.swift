@@ -335,8 +335,6 @@ struct ProviderModelsSheet: View {
                     Text(model.display.localized("すべて")).tag(ProviderModelFilter.all)
                     Text(model.display.webCopy("settingsModelFilterPublished", "公開中")).tag(ProviderModelFilter.enabled)
                     Text(model.display.webCopy("settingsModelFilterUnpublished", "非公開")).tag(ProviderModelFilter.disabled)
-                    Text(model.display.localized("LLM 用")).tag(ProviderModelFilter.llm)
-                    Text(model.display.localized("Vision 用")).tag(ProviderModelFilter.vision)
                 }.frame(width: 200)
             }
             HStack(spacing: 10) {
@@ -363,10 +361,6 @@ struct ProviderModelsSheet: View {
                         .textSelection(.enabled)
                     ModelLabelsView(labels: item.resolvedLabels, display: model.display, endOfLifeDate: item.eolDate)
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 6) {
-                    purposeButton("LLM", purpose: "llm", item: item)
-                    purposeButton("Vision", purpose: "vision", item: item)
-                }
             }
             DisclosureGroup(model.display.localized("モデル詳細")) { metadataFields(item) }
                 .inkuFont(13)
@@ -382,21 +376,6 @@ struct ProviderModelsSheet: View {
             set: { draft.setEnabled(modelID: item.id, enabled: $0) }))
             .labelsHidden().disabled(!item.isPublishable)
         toggle.inkuCheckboxStyle(switchOnIOS: true)
-    }
-
-    private func purposeButton(_ label: String, purpose: String, item: ProviderModelSettings) -> some View {
-        let selected = item.purposes.contains(purpose)
-        let tint = Color.accentColor
-        return Button(label) { draft.togglePurpose(modelID: item.id, purpose: purpose) }
-            .buttonStyle(.plain)
-            .inkuFont(12, weight: .medium)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .foregroundStyle(selected ? tint : Color.secondary)
-            .background(selected ? tint.opacity(0.14) : Color.secondary.opacity(0.08), in: Capsule())
-            .overlay(Capsule().stroke(selected ? Color.accentColor.opacity(0.4) : Color.secondary.opacity(0.2)))
-            .accessibilityLabel(item.id + " " + label)
-            .accessibilityValue(model.display.localized(selected ? "選択中" : "未選択"))
-            .disabled(!ProviderModelsDraft.canEditPurposes(item))
     }
 
     @ViewBuilder

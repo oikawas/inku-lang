@@ -21,7 +21,7 @@ import XCTest
         app.usesDrawDefaults = true
         await app.initialize()
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-                                       models: ["own", "a", "b", "c", "d", "e"].map { .init(id: $0, purposes: ["llm"]) })
+                                       models: ["own", "a", "b", "c", "d", "e"].map { .init(id: $0) })
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:own", stage2Model: "fixture:own")))
         var defaults = app.drawDefaults
         defaults["describe"]?.models.stage1 = "fixture:own"; defaults["describe"]?.models.stage2 = "fixture:own"
@@ -339,8 +339,8 @@ actor RefineFixture: ProviderTransport {
             result = "description_composed"
             let form = (try? ExactJSON(data: Data(message.utf8)))?["composition_form"].string ?? "one_corner"
             response = #"{"thesis":"紫の妹を左上に置く。","form":""# + form + #"","things":[{"thing":1,"what":"妹","role":"focal","kind":"cluster","quote":"妹"},{"thing":2,"what":"紫の影","role":"accent","kind":"cluster","quote":"紫"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"point_ul"}]}},"reason":"妹を画の中心にする。"}"#
-        case "write_description_ddl":
-            result = "description_ddl_written"
+        case "write_description_ddl", "review_description_ddl":
+            result = tag == "write_description_ddl" ? "description_ddl_written" : "description_ddl_reviewed"
             response = #"{"sentences":[{"thing":0,"text":"背景を白で埋める。"},{"thing":1,"text":"画面の横0.381966、縦0.381966の位置に、直径0.3の紫の塗りの円を1個置く。"},{"thing":2,"text":"画面の横0.6、縦0.6の位置に、幅0.2、高さ0.15の青の薄い塗りの三角を1個置く。"}],"figures":[]}"#
         case "choose_colors":
             result = "colors_chosen"

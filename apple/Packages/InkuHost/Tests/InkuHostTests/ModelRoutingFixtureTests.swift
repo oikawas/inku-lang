@@ -53,7 +53,7 @@ final class ModelRoutingFixtureTests: XCTestCase {
 
     func testHostAdapterUsesCurrentKeysAndSettings() throws {
         var provider = ProviderSettings(id: "custom", baseURL: URL(string: "https://example.test/v1")!,
-            requiresAPIKey: true, models: [.init(id: "example", purposes: ["llm", "vision"])])
+            requiresAPIKey: true, models: [.init(id: "example")])
         let selection = ModelSelection(stage1Model: "custom:example", stage2Model: "custom:example")
         func route(_ key: Bool) throws -> [String: Any] {
             try ProviderModelReference.target("custom:example", providers: [provider], models: selection, keys: ["custom": key])

@@ -50,7 +50,7 @@ public struct ChatGPTPlanSettingsView: View {
             if view?.guide == true {
                 Section {
                     // The present state, not a past event (Web chatgptModelSettingsGuide, changed with it on 2026-11-14).
-                    Text(app.display.localized("接続済みです。モデル設定で用途と公開するモデルを選んで保存すると、描画やVisionに使えます。"))
+                    Text(app.display.webCopy("chatgptModelSettingsGuide", "接続済みです。モデル設定で公開するモデルを選んで保存すると、描画にも画像の読み取りにも使えます。"))
                         .foregroundStyle(.secondary)
                     Button(action: onOpenModelSettings) { InkuIconLabel(icon: .drawingModel, title: app.display.webCopy("chatgptOpenModelSettings", "モデル設定を開く")) }
                 }

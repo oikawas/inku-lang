@@ -180,7 +180,7 @@ import XCTest
         let app = AppModel(databaseURL: folder.appendingPathComponent("test.sqlite"))
         await app.initialize()
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!,
-                                       requiresAPIKey: false, models: [.init(id: "writer", purposes: ["llm"])])
+                                       requiresAPIKey: false, models: [.init(id: "writer")])
         try await app.updateHostSettings(HostSettings(providers: [service],
             models: .init(stage1Model: "fixture:writer", stage2Model: "fixture:writer")))
         var defaults = app.drawDefaults
@@ -257,7 +257,7 @@ import XCTest
         let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"))
         await app.initialize()
         let service = ProviderSettings(id: "choice", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-            models: [.init(id: "drawing"), .init(id: "saved"), .init(id: "vision", purposes: ["vision"])])
+            models: [.init(id: "drawing"), .init(id: "saved"), .init(id: "vision")])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "choice:saved", stage2Model: "choice:saved")))
         try? await app.selectSharedDrawingModel("choice:drawing")
         app.wild = true

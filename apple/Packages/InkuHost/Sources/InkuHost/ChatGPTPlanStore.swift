@@ -48,29 +48,20 @@ public struct ChatGPTPlanModel: Identifiable, Codable, Sendable, Equatable {
 
 /// Server chatgpt_models.publication: the active profile's saved catalog with its published marks.
 public struct ChatGPTPlanPublication: Sendable, Equatable {
-    /// A ChatGPT plan model takes images, so a model without a saved choice serves both purposes.
-    public static let defaultPurposes: [String] = {
-        (try? ChatGPTPolicy.call("sign_in_usable", ["profile": .object([:]), "model": .string("")])["purposes"].array?.compactMap(\.string)) ?? []
-    }()
     public let profileID: String
     public let generation: Int64
     public let models: [ChatGPTPlanModel]
     public let published: Set<String>
-    /// Every catalog model's purposes, in `llm`, `vision` order.
-    public let purposes: [String: [String]]
     public let assessedModels: [String: ProviderModelSettings]
     /// Core `chatgpt_publication`'s answer as it came, for core `sign_in_publication_draft` (empty when not from core).
     public let coreAnswer: Data
     public init(profileID: String, generation: Int64, models: [ChatGPTPlanModel], published: Set<String>,
-                purposes: [String: [String]] = [:], assessedModels: [String: ProviderModelSettings] = [:], coreAnswer: Data = Data()) {
+                assessedModels: [String: ProviderModelSettings] = [:], coreAnswer: Data = Data()) {
         self.profileID = profileID; self.generation = generation; self.models = models; self.published = published
         self.assessedModels = assessedModels; self.coreAnswer = coreAnswer
-        self.purposes = Dictionary(uniqueKeysWithValues: models.map { ($0.id, Self.ordered(purposes[$0.id] ?? Self.defaultPurposes)) })
     }
     /// In catalog order, as Server's drawing and Vision catalogs list them.
     public var publishedModels: [ChatGPTPlanModel] { models.filter { published.contains($0.id) } }
-    public func purposes(of id: String) -> [String] { purposes[id] ?? Self.defaultPurposes }
-    static func ordered(_ purposes: [String]) -> [String] { defaultPurposes.filter(purposes.contains) }
 }
 
 struct ChatGPTStoredProfile: Codable, Sendable {
@@ -92,8 +83,6 @@ struct ChatGPTStoredProfile: Codable, Sendable {
     var modelsExpireAt: Date?
     /// Server `published_models`: the models this profile publishes for drawing. Absent in a vault saved before it.
     var publishedModels: [String]?
-    /// The purposes chosen per model (`llm`, `vision`); a model without an entry serves both.
-    var modelPurposes: [String: [String]]?
     /// The members core keeps that Swift does not read (`oidc_nonce`, `model_metadata`, ...), as a JSON object, so a
     /// sign-in flow's write keeps them (step 5).
     var coreExtras: String?

@@ -13,7 +13,7 @@ import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Mp4OutputFo
 	Output, StreamTarget, canEncodeAudio, canEncodeVideo } from 'mediabunny';
 
 type Source={
-	work:PaintResult; viewer:string; music:string; cycle:number;
+	work:PaintResult; viewer:string; music:string; originalScore:string; cycle:number;
 	title:string; description:string; sky:Sky; style:MuseumStyle; view:View;
 };
 
@@ -77,7 +77,7 @@ export async function saveMovie(source:Source,options:MovieOptions,signal:AbortS
 	const ctx=composite.getContext('2d',{alpha:false})!;
 	const plate=options.words && (source.title.trim()||source.description.trim())?
 		titlePlate(width,height,source.title,source.description):null;
-	const scene=await prepareMuseum(surface,source.work,source.viewer,source.music,signal,undefined,source.style,source.view);
+	const scene=await prepareMuseum(surface,source.work,source.viewer,source.music,source.originalScore,signal,undefined,source.style,source.view);
 	const pcm=options.music?sound(source,options.loop,signal):null;
 	let file:FileSystemWritableFileStream|undefined, output:Output|undefined;
 	try {

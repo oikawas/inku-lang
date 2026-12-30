@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyMotion, museumBody, perspective, tilted } from './museumBody';
+import { bodyMotion, museumBody, perspective, sharedBodyMotion, tilted } from './museumBody';
+import { exhibitionMix } from './museumStyle';
+import { movementTracks } from './museumMovement';
 import type { Movement } from './museumStage';
 
 const canvas=[100,120];
@@ -161,4 +163,37 @@ test('silence and lines without balls leave the original positions alone',()=>{
 			assert.deepEqual(move(m,0,1,m.x,m.y),move(m,13*beat,1,m.x,m.y));
 		}
 	}
+});
+
+test('Quiet, Beat and Festival share the quiet bead and sphere paths at equal loop fractions',()=>{
+	const body=arrange([line(0,0,30,0),shape(7,0),...dots])!;
+	const sources=body.members.map((_,i)=>i);
+	const original=JSON.stringify({cycle,layers:[1,4].map(id=>({
+		origin:{instruction_index:id},role:'Pulse',voice_id:'membrane.low',gain_cdb:-1200,pan_milli:0,
+		window:[0,cycle.length_samples],events:[4,12,20].map(t=>({at:t*beat,dur:beat,velocity_milli:700,degree:1}))
+	}))});
+	const quiet=JSON.parse(exhibitionMix(original,'quiet'));
+	const still=57600;
+	const before=bodyMotion(cycle,body,sources,movementTracks(quiet),still);
+	const paths=sharedBodyMotion(quiet,body,sources,still);
+	const lengths=new Set<number>();
+	const moved=new Set<string>();
+	for(const style of ['beat','quiet','festival'] as const){
+		const length=JSON.parse(exhibitionMix(original,style)).cycle.length_samples;
+		lengths.add(length);
+		const at=paths(length);
+		for(const m of body.members){
+			assert.ok(m);
+			assert.deepEqual(at(m,still,1,m.x,m.y),at(m,0,1,m.x,m.y));
+			for(let f=0;f<cycle.length_samples;f+=17771){
+				const p=at(m,f*length/cycle.length_samples,1,m.x,m.y);
+				const q=before(m,f,1,m.x,m.y);
+				if(style==='quiet') assert.deepEqual(p,q);
+				close(p.x,q.x);close(p.y,q.y);close(p.z,q.z);
+				if(Math.abs(p.x-m.x)>1e-6) moved.add(m.kind);
+			}
+		}
+	}
+	assert.equal(lengths.size,3);
+	assert.ok(moved.has('bead') && moved.has('surface'));
 });

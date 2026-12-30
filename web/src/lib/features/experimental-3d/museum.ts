@@ -1,7 +1,7 @@
-import { bodyMotion, museumBody, type Body } from './museumBody';
+import { sharedBodyMotion, museumBody, type Body } from './museumBody';
 import { scoreMarks } from './painting';
-import { movement, movementTracks } from './museumMovement';
-import { accentMotion, type MuseumStyle } from './museumStyle';
+import { movement } from './museumMovement';
+import { accentMotion, exhibitionMix, type MuseumStyle } from './museumStyle';
 import { base } from '$app/paths';
 import { ONPU_WEB_BUILD } from '../onpu/build.generated';
 import type { PaintResult } from '../run/current-work';
@@ -159,19 +159,38 @@ export async function chamber(work:PaintResult,viewer:string,text:string,signal:
 
 // The movement of the whole work. It is chosen once from the marks as shown,
 // then timed again for each mix, because a style changes the tempo.
-type Broad={body?:Body;kind:Movement|null;pieces:Piece[];short:number};
+type Broad={body?:Body;paths?:ReturnType<typeof sharedBodyMotion>;kind:Movement|null;pieces:Piece[];short:number};
 
-async function choreography(text: string, score: string, signal: AbortSignal, style: MuseumStyle) {
+async function choreography(text: string, score: string, signal: AbortSignal, style: MuseumStyle, originalScore:string) {
 	const {api,write}=await engine(signal);
-	const music = write(text), drawing = write(score);
-	if (!api.museum_prepare(...music,...drawing)) throw Error('different score');
-	api.onpu_dealloc(...music);
-	api.onpu_dealloc(...drawing);
+	// The same WASM instance can measure the quiet opening before loading
+	// the selected mix. Create the long-lived views only after both loads.
+	function prepare(mix:string,length:number,out:number){
+		const music=write(mix),drawing=write(score);
+		if(!api.museum_prepare(...music,...drawing)) throw Error('different score');
+		api.onpu_dealloc(...music);
+		api.onpu_dealloc(...drawing);
+		const view=new Float32Array(api.memory.buffer,out,6);
+		let still=0;
+		for(;still<length/2;still+=2400){
+			api.museum_frame(still,out);
+			if(view[0]>=1) break;
+		}
+		return still;
+	}
 	const cycle:Cycle=JSON.parse(text).cycle;
 	return (broad:Broad):Motion => sources => {
 		const n=sources.length;
 		const extended=n<=1024 && typeof api.museum_finish==='function' && typeof api.museum_light==='function';
 		const out = Math.ceil(api.onpu_alloc(4*(18+6*n+48))/4)*4;
+		let still:number;
+		if(broad.body && !broad.paths){
+			const quiet=exhibitionMix(originalScore,'quiet');
+			const song=JSON.parse(quiet);
+			const opening=prepare(quiet,song.cycle.length_samples,out);
+			broad.paths=sharedBodyMotion(song,broad.body,broad.pieces.map(p=>p.source),opening);
+			still=quiet===text?opening:prepare(text,cycle.length_samples,out);
+		}else still=prepare(text,cycle.length_samples,out);
 		const extra=out+4*(9+2*n);
 		const lights=new Float32Array(api.memory.buffer,extra,8+4*n);
 		const offset=extra+lights.byteLength;
@@ -186,12 +205,6 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 		const light=lights.subarray(0,8);
 		const notes=sources.map((_,i)=>lights.subarray(8+i*4,12+i*4));
 		const view=new Float32Array(api.memory.buffer,out,9);
-		// How long the original still shows at the seam.
-		let still=0;
-		for(;still<cycle.length_samples/2;still+=2400){
-			api.museum_frame(still,out);
-			if(view[0]>=1) break;
-		}
 		let stage;
 		if(broad.kind){
 			const holds=findHolds(frame=>{
@@ -201,7 +214,7 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 			},cycle.length_samples);
 			stage=makeStage(broad.kind,broad.pieces,broad.short,cycle,holds);
 		}
-		return {finishes,light,notes,dialogue,counter,stage,bodyAt:broad.body?bodyMotion(cycle,broad.body,broad.pieces.map(p=>p.source),movementTracks(JSON.parse(text)),still):undefined,move:movement(text,style,still),pose(frame:number) {
+		return {finishes,light,notes,dialogue,counter,stage,bodyAt:broad.paths?.(cycle.length_samples),move:movement(text,style,still),pose(frame:number) {
 			const data = new Float32Array(api.memory.buffer, out, 9+2*sources.length);
 			data.set(sources,9);
 			data.set(sources,9+sources.length);
@@ -321,14 +334,14 @@ function quickly(image:HTMLImageElement) {
 }
 
 /** `running`: the exhibition goes on meanwhile and must not halt. */
-export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, signal: AbortSignal, prepared?: Scene, style: MuseumStyle='quiet', view: View='auto', running=false) {
+export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, originalScore:string, signal: AbortSignal, prepared?: Scene, style: MuseumStyle='quiet', view: View='auto', running=false) {
 	const version = JSON.parse(music).provenance.render_engine_version;
 	const score=JSON.stringify(work.score), pause=pacer(signal);
 	// Opening it later would wait for all the paint queued by then.
 	const gl=open3d(canvas);
 	const [scene, original, pose] = await Promise.all([
 		prepared ?? geometry(request(work), viewer, signal), image(work.svg),
-		choreography(music, score, signal, style)
+		choreography(music, score, signal, style, originalScore)
 	]);
 	if (!samePerformanceEngine(scene.engineVersion,version))
 		throw Error('different render version');
@@ -375,6 +388,6 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 		return {broad,drawing:await relief(gl, flat, scene.background, scene.canvas, sheets, pose(broad), pause, space, broad.body)};
 	});
 	return {...drawing, scene, shown, async prepareMix(text:string, next:MuseumStyle) {
-		return drawing.prepareMotion((await choreography(text,score,signal,next))(broad));
+		return drawing.prepareMotion((await choreography(text,score,signal,next,originalScore))(broad));
 	}};
 }

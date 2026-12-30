@@ -154,7 +154,7 @@
 			const id=await addBoard();
 			if(signal.aborted) return;
 			showBoard(id);
-			const next=await prepareMuseum(canvases.get(id)!,result,viewerUrl,text,signal,prepared,style,view);
+			const next=await prepareMuseum(canvases.get(id)!,result,viewerUrl,text,originalScore,signal,prepared,style,view);
 			if(signal.aborted) {next.dispose();return;}
 			exhibit.show(next);
 			shapes=next.scene;
@@ -192,7 +192,7 @@
 				if(!exhibit.shows(next==='auto'?suited:next)){
 					id=await addBoard();
 					signal.throwIfAborted();
-					made=await wait(prepareMuseum(canvases.get(id)!,result,viewerUrl,player.scoreText,signal,shapes,style,next,true));
+					made=await wait(prepareMuseum(canvases.get(id)!,result,viewerUrl,player.scoreText,originalScore,signal,shapes,style,next,true));
 					signal.throwIfAborted();
 					const position=player.position(true);
 					if(position===null) throw Error('performance ended');
@@ -359,7 +359,7 @@
 		</Tooltip>
 		{#if stage==='show'}
 			<MoviePanel disabled={!ready || switching || !performing || player.snapshot.workId!==workId} pause={()=>player.pause()} source={()=>({
-				work:result,viewer:viewerUrl,music:player.scoreText,cycle:player.snapshot.cycleLength,
+				work:result,viewer:viewerUrl,music:player.scoreText,originalScore,cycle:player.snapshot.cycleLength,
 				title,description,sky:background,style,view:exhibit.scene!.shown
 			})}/>
 		{/if}

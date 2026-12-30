@@ -1,5 +1,6 @@
 // Geometry is in the paper's units, with y down as in the vertex shader.
 // Keep the mesh and the paint pivot untouched, including at the loop seam.
+import { movementTracks } from './museumMovement';
 import { songPaths, type Tracks } from './museumBodySong';
 import type { Cycle, Movement } from './museumStage';
 import type { Solid } from './relief';
@@ -126,6 +127,14 @@ export function bodyMotion(cycle:Cycle,body:Body,sources:number[],tracks:Tracks,
 		}
 		return {x,y,z:(p?.z??m.depth)*open,lean:undefined};
 	};
+}
+
+// Keep the quiet path even when a different mix is playing or being exported.
+export function sharedBodyMotion(quiet:Parameters<typeof movementTracks>[0] & {cycle:Cycle},body:Body,sources:number[],still:number){
+	const at=bodyMotion(quiet.cycle,body,sources,movementTracks(quiet),still);
+	const length=quiet.cycle.length_samples;
+	return (playing:number):typeof at=>playing===length?at:
+		(m,frame,open,x,y)=>at(m,frame*length/playing,open,x,y);
 }
 
 export function perspective(m:Member,depth:number,open:number){

@@ -1,6 +1,7 @@
 package app.inku.mobile.ui.phone
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,9 +23,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import app.inku.mobile.ui.DdlRangeEdit
 import androidx.compose.ui.platform.testTag
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
@@ -55,17 +60,21 @@ internal fun PhoneReviewSheet(session: PhoneSession, state: InkuUiState, viewMod
         LaunchedEffect(Unit) { session.navigation.closeSheet() }
         return
     }
+    val phrases = remember(now.executionId, now.stage) { ReviewPhrases() }
     ModalBottomSheet(onDismissRequest = { if (!held) session.navigation.closeSheet() }, sheetState = sheet) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.spaceL).padding(bottom = Dimens.spaceXl)
-                .testTag("PhoneSheet:Review"),
+                .testTag("PhoneSheet:Review")
+                .pointerInput(phrases, phrases.isOpen) {
+                    if (phrases.isOpen) detectTapGestures(onLongPress = {}, onTap = { phrases.close() })
+                },
             Arrangement.spacedBy(Dimens.spaceM),
         ) {
             Text(texts.review, style = MaterialTheme.typography.titleMedium)
             if (now.answering) Answering(session, state)
             now.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             when (now.stage) {
-                PhoneReviewStage.Proposal -> Proposal(now, review, state)
+                PhoneReviewStage.Proposal -> Proposal(now, review, state, phrases)
                 PhoneReviewStage.Continue -> {
                     Text(if (now.view.phaseTag == "completed") texts.drawnNotSaved else texts.canContinue,
                         style = MaterialTheme.typography.bodyLarge)
@@ -96,15 +105,26 @@ private fun Answering(session: PhoneSession, state: InkuUiState) {
     }
 }
 
+private class ReviewPhrases {
+    val original = mutableStateOf<DdlRangeEdit?>(null)
+    val proposed = mutableStateOf<DdlRangeEdit?>(null)
+    val isOpen get() = original.value != null || proposed.value != null
+
+    fun close() {
+        original.value = null
+        proposed.value = null
+    }
+}
+
 @Composable
-private fun Proposal(now: PhoneReviewState, review: PhoneReview, state: InkuUiState) {
+private fun Proposal(now: PhoneReviewState, review: PhoneReview, state: InkuUiState, phrases: ReviewPhrases) {
     val strings = LocalStrings.current
     val proposal = now.view.patchProposal ?: return
     Text(strings.pipelineProposal, style = MaterialTheme.typography.titleSmall)
     Text(strings.pipelineOriginalDdl, style = MaterialTheme.typography.labelSmall)
-    RangeDdlText(now.view.visibleDdl.orEmpty())
+    RangeDdlText(now.view.visibleDdl.orEmpty(), editState = phrases.original, onTextTap = { phrases.proposed.value = null })
     Text(strings.pipelineProposedDdl, style = MaterialTheme.typography.labelSmall)
-    RangeDdlText(proposal.candidateDdl)
+    RangeDdlText(proposal.candidateDdl, editState = phrases.proposed, onTextTap = { phrases.original.value = null })
     if (proposal.unreadWordsNotKept.isNotEmpty()) {
         Text(strings.pipelineUnreadNotKeptTitle, style = MaterialTheme.typography.labelMedium)
         Text(strings.pipelineUnreadNotKeptHint, style = MaterialTheme.typography.bodySmall)

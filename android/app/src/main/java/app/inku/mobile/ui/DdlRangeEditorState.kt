@@ -73,6 +73,16 @@ internal data class DdlSourceChange(val start: Int, val end: Int, val replacemen
 
 internal data class DdlEditorLabel(val range: DdlNamedRange, val start: Int, val end: Int, val dotted: Boolean)
 
+internal fun DdlNamedRange.tapSelection(wasOpen: Boolean) =
+    TextRange(if (wasOpen) end else end - numbers.length + 1)
+
+internal fun DdlNamedRange.selectedWord(source: String, selection: TextRange): TextRange {
+    val from = nameStart(source)
+    val to = from + name.length
+    if (selection.min !in from until to || selection.max < end) return selection
+    return if (selection.reversed) TextRange(to, selection.min) else TextRange(selection.min, to)
+}
+
 internal data class DdlEditorPlacementTag(val offset: Int, val text: String, val markIndex: Int? = null, val start: Int = offset, val label: String = "")
 
 /** Display only. Cached offsets never authorize a move, a draw or a provider call. */

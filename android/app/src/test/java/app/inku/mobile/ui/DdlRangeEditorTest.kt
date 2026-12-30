@@ -7,6 +7,67 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DdlRangeEditorTest {
+    private val phrases = "「円の左」（横0.3、縦0.5）に、点を置く。\n右下（横2/3〜1、縦2/3〜1）に、円。"
+
+    @Test fun readingTogglesBothNamesAndKeepsNumbersOpen() {
+        val ranges = ddlNamedRanges(phrases, table, allQuotes = true)
+        assertEquals(listOf(true, false), ranges.map { it.quoted })
+        var edit: DdlRangeEdit? = null
+        fun tap(index: Int, number: Boolean = false) {
+            val span = displayDdlRanges(phrases, table, edit?.range?.start, ranges).spans[index]
+            edit = span.tap(phrases, edit, if (number) span.end - 2 else span.start)
+        }
+        for (index in ranges.indices) {
+            tap(index)
+            assertEquals(ranges[index], edit?.range)
+            tap(index, number = true)
+            assertEquals(ranges[index], edit?.range)
+            tap(index)
+            assertNull(edit)
+            tap(index)
+            assertEquals(ranges[index], edit?.range)
+        }
+    }
+
+    @Test fun editorTogglesBothNamesWithoutChangingSource() {
+        val ranges = ddlNamedRanges(phrases, table, allQuotes = true)
+        assertEquals(2, ranges.size)
+        var selection = TextRange(phrases.length)
+        for (range in ranges) {
+            for (open in listOf(true, false, true)) {
+                selection = range.tapSelection(range.contains(selection))
+                val view = ddlEditorProjection(DdlEditorSnapshot(phrases, selection), table, ranges = ranges)
+                assertEquals(phrases, view.source)
+                assertEquals(if (open) listOf(range) else emptyList(), ranges.filter { it.contains(selection) })
+                assertEquals(if (open) 1 else 2, view.deletions.size)
+            }
+        }
+    }
+
+    @Test fun doubleTapExcludesCoordinatesMappedFromTheFoldedWordBoundary() {
+        val range = ddlNamedRanges(phrases, table, allQuotes = true).last()
+        val start = phrases.indexOf("右下")
+        val word = TextRange(start, start + 2)
+        assertEquals(word, range.selectedWord(phrases, TextRange(start, range.end + 1)))
+        assertEquals(word, range.selectedWord(phrases, word))
+        val outside = TextRange(range.end, phrases.length)
+        assertEquals(outside, range.selectedWord(phrases, outside))
+    }
+
+    @Test fun tappingEditedNameFollowsNumbersOnce() {
+        val source = "右下（横2/3〜1、縦2/3〜1）に、円。"
+        val session = DdlRangeEditorSession(table)
+        session.update(DdlEditorSnapshot(source, TextRange(5)))
+        val edited = source.replace("2/3〜1", "0〜1/3")
+        val typing = session.update(DdlEditorSnapshot(edited, TextRange(5)))
+        val range = requireNotNull(typing.status.active)
+        val left = session.update(typing.snapshot.copy(selection = range.tapSelection(true)))
+        assertEquals(1, left.names.size)
+        assertEquals(edited.replace("右下", "左上"), left.snapshot.source)
+        assertNull(left.status.active)
+        assertTrue(session.update(left.snapshot).names.isEmpty())
+    }
+
     @Test
     fun pluginCompletionMatchesEitherLanguageWithCompatibilityNormalizationAndConsumesOneCloser() {
         val entry = org.json.JSONObject()

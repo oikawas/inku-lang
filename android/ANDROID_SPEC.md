@@ -83,6 +83,7 @@ Successful repositioning creates a child work. Change layout uses the compositio
 The editor reads badges and counts from JNI `placement_states`. Editing just the words shows “words edited” and “Uses an LLM”. With ordinary holes, placement is evaluated again after approval of their completion. Editing numbers, even together with words, shows “moved from the words” and does not send automatically. Bind again runs locally. Named ranges without records still have draggable marks and support explicit repositioning in saved works. Ranges without words are excluded.
 
 Only matching names and numbers fold and receive dotted underlines. The core supplies marker spans, fold positions and name changes following numeric edits. Keep tags out of the source, clipboard, selection and IME input.
+For quoted positions and named ranges, tapping a dotted word shows its numbers, tapping it again or outside the phrase hides them, and tapping another dotted word opens only that phrase.
 
 Prefer a readable `placement_record`. Keep `completion_ranges` for legacy input. Avoid dual writes in new snapshots, saved contexts, derivatives and work packs. Preserve Room tables and original packs. The JNI `completion_range_states` export was removed (no host called it); display `range_words_not_kept` only in historical records.
 

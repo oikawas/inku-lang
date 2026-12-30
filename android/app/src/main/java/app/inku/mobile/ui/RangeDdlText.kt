@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,14 @@ import app.inku.mobile.ui.theme.PillInkOnLight
 internal val LocalCompositionRangeTable = staticCompositionLocalOf { CompositionRangeTable.Empty }
 internal val LocalDdlRangePreview = staticCompositionLocalOf<(DdlRangePreview?) -> Unit> { {} }
 
+/** The nearest caret can be on either side of the glyph under the finger. */
+internal fun TextLayoutResult.ddlCharacterAt(point: Offset): Int? {
+    val caret = getOffsetForPosition(point)
+    return (caret downTo caret - 1).firstOrNull { index ->
+        index in layoutInput.text.indices && getBoundingBox(index).contains(point)
+    }
+}
+
 /** A display projection; the copy/export/full editor keep using [source]. */
 @Composable
 internal fun RangeDdlText(
@@ -49,6 +58,8 @@ internal fun RangeDdlText(
     onEditSource: ((String) -> Unit)? = null,
     onOpenEditor: (() -> Unit)? = null,
     enabled: Boolean = true,
+    editState: MutableState<DdlRangeEdit?> = remember(workKey) { mutableStateOf(null) },
+    onTextTap: () -> Unit = {},
     preview: @Composable ((DdlRangeBounds?) -> Unit)? = null,
 ) {
     val table = LocalCompositionRangeTable.current
@@ -58,7 +69,7 @@ internal fun RangeDdlText(
     val placeColor = app.inku.mobile.ui.theme.SaijikiGroupMoss
     val placeInk = if (isLightColor(placeColor)) PillInkOnLight else PillInkOnDark
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    var edit by remember(workKey) { mutableStateOf<DdlRangeEdit?>(null) }
+    var edit by editState
     var hoveredBounds by remember { mutableStateOf<DdlRangeBounds?>(null) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     LaunchedEffect(source) {
@@ -99,13 +110,7 @@ internal fun RangeDdlText(
             }
         }.toAnnotatedString()
     }
-    fun at(position: Offset): RangeDisplaySpan? {
-        val result = layout ?: return null
-        if (position.y < 0 || position.y > result.size.height) return null
-        val offset = result.getOffsetForPosition(position)
-        return display.spans.firstOrNull { offset in it.start until it.end &&
-            result.getBoundingBox(offset).let { box -> position.x >= box.left && position.x <= box.right && position.y >= box.top && position.y <= box.bottom } }
-    }
+    fun at(offset: Int) = display.spans.firstOrNull { offset in it.start until it.end }
     fun show(bounds: DdlRangeBounds?, draft: String = source) {
         showPreview(bounds?.let { DdlRangePreview(draft, it) })
     }
@@ -129,13 +134,23 @@ internal fun RangeDdlText(
             text = text,
             style = style,
             modifier = Modifier.fillMaxWidth()
-                .pointerInput(display, enabled) {
-                    detectTapGestures(onTap = { position ->
-                        val range = at(position)?.range
-                        if (range != null && enabled) {
-                            edit = DdlRangeEdit.open(source, range)
-                            show(range.bounds)
-                        } else if (enabled) onOpenEditor?.invoke()
+                .pointerInput(display, enabled, editState) {
+                    if (!enabled) return@pointerInput
+                    detectTapGestures(onLongPress = {}, onTap = { position ->
+                        onTextTap()
+                        val offset = layout?.ddlCharacterAt(position)
+                        val span = offset?.let { at(it) }
+                        if (span == null && edit == null) {
+                            onOpenEditor?.invoke()
+                        } else {
+                            val next = if (offset == null) null else span?.tap(source, edit, offset)
+                            if (next != edit) {
+                                pending = null
+                                hoveredBounds = null
+                                edit = next
+                                show(next?.lastValidBounds)
+                            }
+                        }
                     })
                 }
                 .pointerInput(display) {
@@ -144,7 +159,8 @@ internal fun RangeDdlText(
                             val event = awaitPointerEvent()
                             when (event.type) {
                                 PointerEventType.Enter, PointerEventType.Move -> {
-                                    hoveredBounds = event.changes.firstOrNull()?.position?.let { at(it)?.range?.bounds }
+                                    hoveredBounds = event.changes.firstOrNull()?.position?.let { layout?.ddlCharacterAt(it) }
+                                        ?.let { at(it)?.range?.bounds }
                                     show(hoveredBounds ?: edit?.lastValidBounds)
                                 }
                                 PointerEventType.Exit -> {

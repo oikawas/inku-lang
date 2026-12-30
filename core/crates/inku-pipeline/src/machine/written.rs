@@ -534,7 +534,7 @@ impl PipelineSnapshot {
                 }
             }
         }
-        let after = measure(
+        let after = crate::description_laws::measure_after_cards(
             &mut resolved(
                 ThingDocument::new_with_locks(
                     &current,
@@ -549,7 +549,7 @@ impl PipelineSnapshot {
                 &current,
             ),
             &answer,
-            false,
+            &cards,
         );
         let source = joined(&current);
         record_law_writers(

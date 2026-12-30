@@ -708,7 +708,7 @@ fn the_tool_refuses_cards_it_cannot_lay() {
                 json!([]),
             ),
             "invisible_color",
-            "文様の色 black・blue は地 black と明るさが 0.15 未満しか違わず見えない".to_owned(),
+            "盤の色 black, blue はどれも地 black と明るさの差が 0.15 未満で、色差（CIE76）も 30 未満のため見えない".to_owned(),
         ),
         (
             "ja-12",

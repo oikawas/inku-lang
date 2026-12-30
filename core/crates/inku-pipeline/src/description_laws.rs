@@ -1137,11 +1137,20 @@ fn move_parts(doc: &mut ThingDocument, moves: &[(Vec<usize>, f64, f64)]) -> Fit 
 /// measured, never fitted.
 #[allow(clippy::too_many_lines)]
 pub fn measure(doc: &mut ThingDocument, answer: &CompositionAnswer, fit: bool) -> Vec<LawMeasure> {
-    measure_mode(doc, answer, fit, false)
+    measure_mode(doc, answer, fit, false, &[])
+}
+
+/// Only the final measure knows which cards survived the compile check.
+pub(crate) fn measure_after_cards(
+    doc: &mut ThingDocument,
+    answer: &CompositionAnswer,
+    cards: &[CardRecord],
+) -> Vec<LawMeasure> {
+    measure_mode(doc, answer, false, false, cards)
 }
 
 pub(crate) fn refit(doc: &mut ThingDocument, answer: &CompositionAnswer) {
-    measure_mode(doc, answer, true, true);
+    measure_mode(doc, answer, true, true, &[]);
 }
 
 #[allow(clippy::too_many_lines)]
@@ -1150,6 +1159,7 @@ fn measure_mode(
     answer: &CompositionAnswer,
     fit: bool,
     explicit: bool,
+    cards: &[CardRecord],
 ) -> Vec<LawMeasure> {
     let mut m = Measurer {
         explicit,
@@ -1546,6 +1556,16 @@ fn measure_mode(
         m.hold_broken(law, &start);
     }
 
+    let card_detail = |law: &str, thing| {
+        if cards
+            .iter()
+            .any(|card| card.built && card.law == law && card.things.contains(&thing))
+        {
+            "built by the tool"
+        } else {
+            ""
+        }
+    };
     if let Some(value) = laws.get("C1") {
         // The dense place is the tool's: its distance from the spot is
         // recorded, never fitted.
@@ -1570,18 +1590,18 @@ fn measure_mode(
                 Some(deviation),
                 "place",
                 state,
-                "built by the tool",
+                card_detail("C1", thing),
             );
         }
     }
     for law in ["B15", "B21", "C2", "C3", "C4", "C5", "C6"] {
         if let Some(value) = laws.get(law) {
-            let detail = if CARDS.contains(&law) {
-                "built by the tool"
-            } else {
-                "drawn by the writer"
-            };
             for (thing, _) in law_things(law, value) {
+                let detail = if CARDS.contains(&law) {
+                    card_detail(law, thing)
+                } else {
+                    "drawn by the writer"
+                };
                 m.record(law, thing, None, "", MeasureState::NotMeasured, detail);
             }
         }
@@ -2955,12 +2975,23 @@ mod tests {
         colors: &[&str],
         area: &str,
     ) -> Result<Vec<String>, String> {
+        tiled_with_palette(
+            ground,
+            pattern,
+            colors,
+            area,
+            &crate::laws::board_test_palette(false),
+        )
+    }
+
+    fn tiled_with_palette(
+        ground: &str,
+        pattern: &str,
+        colors: &[&str],
+        area: &str,
+        palette: &ResolvedPaletteDto,
+    ) -> Result<Vec<String>, String> {
         let config = crate::focused_flow::config();
-        let fixture: Value =
-            serde_json::from_str(include_str!("../tests/data/laws-port-v1.json")).unwrap();
-        let palette: ResolvedPaletteDto =
-            serde_json::from_value(fixture["cases"][0]["compiler"]["host"]["palette"].clone())
-                .unwrap();
         let answer: CompositionAnswer = serde_json::from_value(json!({
             "thesis": "x", "form": "grid",
             "things": [{"thing": 1, "what": "board", "role": "field", "kind": "surface", "quote": "board"}],
@@ -2981,7 +3012,7 @@ mod tests {
             "Aspect ratio 1:1.",
             &answer,
             &CardGround {
-                palette: &palette,
+                palette,
                 canvas_format_id: config.compiler.host.canvas_format_id(),
                 limits: crate::laws::ScoreLimits::of(&config.compiler),
             },
@@ -3002,6 +3033,75 @@ mod tests {
             Ok(built[1..].iter().map(|item| item.text.clone()).collect())
         } else {
             Err(records[0].reason.clone())
+        }
+    }
+
+    #[test]
+    fn neon_tiles_are_visible_by_color_but_line_patterns_need_lightness() {
+        let palette = crate::laws::board_test_palette(true);
+        for ground in ["blue", "green"] {
+            for pattern in ["ichimatsu", "uroko"] {
+                let rows =
+                    tiled_with_palette(ground, pattern, &["blue", "green"], "whole", &palette)
+                        .unwrap();
+                assert!(rows.len() > 1);
+                assert!(
+                    rows.iter()
+                        .all(|row| row.contains("blue") && row.contains("green"))
+                );
+            }
+            let other = if ground == "blue" { "green" } else { "blue" };
+            for pattern in ["seigaiha", "shippo", "kikko"] {
+                assert_eq!(
+                    tiled_with_palette(ground, pattern, &[other], "whole", &palette),
+                    Err("invisible_color".to_owned())
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn card_measures_only_credit_a_successful_build() {
+        let written = sentences(&[(
+            1,
+            "画面の横0.4、縦0.4の位置に、直径0.3の紫の塗りの円を1個置く。",
+        )]);
+        for (law, value) in [
+            (
+                "C1",
+                json!({"targets":[{"thing":1,"count":20}],"spot":"golden_lr","extent":"0.15"}),
+            ),
+            (
+                "C2",
+                json!({"thing":1,"pattern":"ichimatsu","area":"whole","unit":"1/8","colors":["green","blue"]}),
+            ),
+        ] {
+            let answer:CompositionAnswer = serde_json::from_value(json!({
+                "thesis":"x","form":"grid","things":[{"thing":1,"what":"tile","role":"field","kind":"surface","quote":"tile"}],
+                "main_law":law,"laws":{(law):value},"reason":"r"
+            })).unwrap();
+            let mut doc = ThingDocument::new(&written, ResolvedInstructionLanguage::Ja, [1.0, 1.0]);
+            for fit in [false, true] {
+                assert!(measure(&mut doc, &answer, fit)[0].detail.is_empty());
+            }
+            for built in [false, true] {
+                let card = CardRecord {
+                    law: law.to_owned(),
+                    things: vec![1],
+                    motif: written.clone(),
+                    built,
+                    reason: if built {
+                        String::new()
+                    } else {
+                        "compile".into()
+                    },
+                };
+                let after = measure_after_cards(&mut doc, &answer, &[card]);
+                assert_eq!(
+                    after[0].detail,
+                    if built { "built by the tool" } else { "" }
+                );
+            }
         }
     }
 

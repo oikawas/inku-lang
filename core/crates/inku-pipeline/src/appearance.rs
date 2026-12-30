@@ -302,7 +302,8 @@ fn unit(rgb: [u8; 3]) -> [f64; 3] {
     rgb.map(|channel| f64::from(channel) / 255.0)
 }
 
-fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+/// CIE76 distance between two CIELAB colors.
+pub(crate) fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 

@@ -127,7 +127,8 @@ const FIT_FLOOR: f64 = 0.25;
 /// A stretched arrangement stays inside this frame.
 const INNER: (f64, f64) = (0.118, 0.882);
 /// A recolored layer and the ground must differ this much in lightness.
-const VISIBLE: f64 = 0.15;
+pub(crate) const VISIBLE: f64 = 0.15;
+const TILE_DIFFERENCE: f64 = 30.0;
 /// Aerial perspective keeps a cool color or gray this far from the ground.
 const AERIAL_DIFFERENCE: f64 = 0.2;
 /// The cool colors and gray aerial perspective chooses from, in its order.
@@ -1483,8 +1484,8 @@ impl ComposedPlan {
 pub struct LawsContext {
     score: Score,
     units: Units,
-    /// The CIELAB lightness of each of the nine colors the run's palette draws.
-    lightness: Option<BTreeMap<&'static str, f64>>,
+    /// The actual paints selected for this run, in CIELAB.
+    labs: Option<BTreeMap<&'static str, [f64; 3]>>,
     /// The nine colors as the request's table shows them.
     colors: Option<Vec<ColorRow>>,
     summaries: Vec<LayerSummary>,
@@ -1507,37 +1508,37 @@ pub struct ColorRow {
 
 /// The CIELAB lightness (0 to 1), chroma and hue angle (degrees) of an sRGB
 /// color under D65, as the prototype measured it (`model.lch`).
-pub(crate) fn lch_of([r, g, b]: [u8; 3]) -> (f64, f64, f64) {
-    let linear = |channel: u8| {
-        let c = f64::from(channel) / 255.0;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).dpowf(2.4)
-        }
-    };
-    let lin = [linear(r), linear(g), linear(b)];
-    let x = (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047;
-    let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-    let z = (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883;
-    let f = |t: f64| {
-        if t > 0.008856 {
-            t.dpowf(1.0 / 3.0)
-        } else {
-            7.787 * t + 16.0 / 116.0
-        }
-    };
-    let (a, b) = (500.0 * (f(x) - f(y)), 200.0 * (f(y) - f(z)));
+pub(crate) fn lch_of(rgb: [u8; 3]) -> (f64, f64, f64) {
+    let [l, a, b] = crate::appearance::lab_of(rgb);
     (
-        (116.0 * f(y) - 16.0) / 100.0,
+        l / 100.0,
         hypot(a, b),
         b.datan2(a).to_degrees().rem_euclid(360.0),
     )
 }
 
-/// The CIELAB lightness (0 to 1) of an sRGB color, as the prototype measured it.
-fn lightness_of(rgb: [u8; 3]) -> f64 {
-    lch_of(rgb).0
+/// A filled tile can stand out by color alone. Give it just the visibility
+/// threshold in that case, never the stronger contrast required by B19.
+pub(crate) fn tile_contrast(ink: [f64; 3], ground: [f64; 3]) -> f64 {
+    let lightness = (ink[0] / 100.0 - ground[0] / 100.0).abs();
+    if lightness < VISIBLE && crate::appearance::distance(ink, ground) >= TILE_DIFFERENCE {
+        VISIBLE
+    } else {
+        lightness
+    }
+}
+
+fn invisible_board(ground: Color, colors: &str) -> Refusal {
+    let ground = ground.as_str();
+    refusal(
+        "invisible_color",
+        format!(
+            "盤の色 {colors} はどれも地 {ground} と明るさの差が {VISIBLE} 未満で、色差（CIE76）も {TILE_DIFFERENCE} 未満のため見えない"
+        ),
+        format!(
+            "no tile color ({colors}) is visible on {ground}: each differs by less than {VISIBLE} in lightness and less than {TILE_DIFFERENCE} in CIE76 color difference"
+        ),
+    )
 }
 
 impl LawsContext {
@@ -1574,13 +1575,13 @@ impl LawsContext {
         limits: ScoreLimits,
     ) -> Option<Self> {
         let units = Units::of(canvas_format_id)?;
-        let lightness = palette.observations.map(|observations| {
+        let labs = palette.observations.map(|observations| {
             observations
                 .iter()
                 .map(|color| {
                     (
                         color.abstract_color.as_str(),
-                        lightness_of(color.concrete_rgb),
+                        crate::appearance::lab_of(color.concrete_rgb),
                     )
                 })
                 .collect()
@@ -1639,7 +1640,7 @@ impl LawsContext {
         Some(Self {
             score,
             units,
-            lightness,
+            labs,
             colors,
             summaries,
             object_layers,
@@ -4360,12 +4361,18 @@ impl Compiler<'_> {
         }
     }
 
+    fn lab(&self, color: Color) -> Option<[f64; 3]> {
+        self.context.labs.as_ref()?.get(color.as_str()).copied()
+    }
+
     fn lightness(&self, color: Color) -> Option<f64> {
-        self.context
-            .lightness
-            .as_ref()?
-            .get(color.as_str())
-            .copied()
+        self.lab(color).map(|lab| lab[0] / 100.0)
+    }
+
+    fn tile_seen(&self, color: Color) -> bool {
+        self.lab(color)
+            .zip(self.lab(self.score.background))
+            .is_none_or(|(ink, ground)| tile_contrast(ink, ground) >= VISIBLE)
     }
 
     fn aerial_color(&mut self) {
@@ -4469,10 +4476,12 @@ impl Compiler<'_> {
                     Some((name, *color))
                 })
                 .collect();
-            if self.boards.contains(&layer)
-                && colors.iter().any(|(_, color)| !self.near_ground(*color))
-            {
-                continue;
+            if self.boards.contains(&layer) {
+                if colors.iter().any(|(_, color)| self.tile_seen(*color)) {
+                    continue;
+                }
+                let names = colors.iter().map(|(name, _)| *name).collect::<Vec<_>>();
+                return Err(invisible_board(self.score.background, &names.join(", ")));
             }
             for (name, color) in colors {
                 if self.near_ground(color) {
@@ -4722,22 +4731,20 @@ impl Compiler<'_> {
         // A board is read when one of its two colors is seen; the patterns of
         // lines draw the first color only.
         let board = matches!(pattern, "ichimatsu" | "uroko");
-        if self.near_ground(first) && (!board || self.near_ground(second)) {
+        if board {
+            if !self.tile_seen(first) && !self.tile_seen(second) {
+                return Err(invisible_board(
+                    ground,
+                    &format!("{}, {}", first.as_str(), second.as_str()),
+                ));
+            }
+        } else if self.near_ground(first) {
             let (first, ground) = (first.as_str(), ground.as_str());
-            let (ja, en) = if board {
-                let second = second.as_str();
-                (
-                    format!("{first}・{second}"),
-                    format!("{first} and {second}"),
-                )
-            } else {
-                (first.to_owned(), first.to_owned())
-            };
             return Err(refusal(
                 "invisible_color",
-                format!("文様の色 {ja} は地 {ground} と明るさが 0.15 未満しか違わず見えない"),
+                format!("文様の色 {first} は地 {ground} と明るさが 0.15 未満しか違わず見えない"),
                 format!(
-                    "a pattern in {en} differs from the ground {ground} by less than 0.15 in lightness and is not seen"
+                    "a pattern in {first} differs from the ground {ground} by less than 0.15 in lightness and is not seen"
                 ),
             ));
         }
@@ -4761,7 +4768,7 @@ impl Compiler<'_> {
             self.note("pattern_unit_widened", Some(layer), Some(unit));
         }
         let cycle = (board && second != first).then_some([first, second]);
-        if cycle.is_some() {
+        if board {
             self.boards.insert(layer);
         }
         let mut built = Vec::new();
@@ -6295,11 +6302,40 @@ pub(crate) fn apply_cards(
 }
 
 #[cfg(test)]
+pub(crate) fn board_test_palette(neon: bool) -> ResolvedPaletteDto {
+    let fixture: Value =
+        serde_json::from_str(include_str!("../tests/data/laws-port-v1.json")).unwrap();
+    let mut palette: ResolvedPaletteDto =
+        serde_json::from_value(fixture["cases"][0]["compiler"]["host"]["palette"].clone()).unwrap();
+    if neon {
+        for paint in palette.observations.as_mut().unwrap() {
+            paint.concrete_rgb = match paint.abstract_color {
+                Color::Blue => [0, 183, 235],
+                Color::Green => [0, 200, 83],
+                _ => continue,
+            };
+        }
+    }
+    palette
+}
+
+#[cfg(test)]
 mod tests {
     use inku_ddl::NormalizedDdlDocument;
 
     use super::*;
     use crate::core_boundary::{CompilerOptions, compile_committed};
+
+    #[test]
+    fn tile_visibility_includes_both_boundaries() {
+        let ground = [0.0; 3];
+        assert!(tile_contrast([14.99, 0.0, 0.0], ground) < VISIBLE);
+        assert_eq!(tile_contrast([15.0, 0.0, 0.0], ground), VISIBLE);
+        assert_eq!(tile_contrast([0.0, 29.99, 0.0], ground), 0.0);
+        assert_eq!(tile_contrast([0.0, 18.0, 24.0], ground), VISIBLE);
+        assert_eq!(tile_contrast([40.0, 18.0, 24.0], ground), 0.4);
+        assert_eq!(tile_contrast([0.0, 90.0, 0.0], ground), VISIBLE);
+    }
 
     /// A grid the laws lay anew carries its cells and centroid as the core
     /// tiles them: short-edge units, the centroid from the domain's corner.

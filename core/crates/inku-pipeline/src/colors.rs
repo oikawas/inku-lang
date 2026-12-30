@@ -36,8 +36,8 @@ use serde_json::{Map, Value, json};
 use crate::appearance::{Drawing, Look, Painter, Seeds, Shares, lab_of};
 use crate::core_boundary::ResolvedPaletteDto;
 use crate::laws::{
-    self, COLORS, Chosen, ComposedPlan, LawsPrint, Refusal, ScoreLimits, Units, conform, count_of,
-    layer_number, refusal,
+    self, COLORS, Chosen, ComposedPlan, LawsPrint, Refusal, ScoreLimits, Units, VISIBLE, conform,
+    count_of, layer_number, refusal,
 };
 use crate::prompts::{LlmPrompt, LlmStage, PromptError, PromptLimits};
 
@@ -60,8 +60,6 @@ const SOURCE_LAWS: [&str; 4] = ["B17", "B18", "B19", "B20"];
 /// The laws whose layer colors the tool decides.
 const TOOL_LAWS: [&str; 3] = ["D1", "D5", "D7"];
 
-/// A drawn lightness difference from the ground at least this is seen.
-const VISIBLE: f64 = 0.15;
 /// B19: the main layer's drawn difference from the ground at least this.
 const B19_MAIN: f64 = 0.35;
 /// A drawn color of at least this chroma reads as chromatic.
@@ -1294,8 +1292,7 @@ impl ColorsContext {
             })
             .collect();
         let (mut now, mut by_color) = drawings(&painter, &score, &colorable, &object_sources)?;
-        see_boards(&boards, &score, &paints, std::slice::from_mut(&mut now));
-        see_boards(&boards, &score, &paints, &mut by_color);
+        see_boards(&boards, &score, &paints, &mut now, &mut by_color);
         let by = |layer: usize| summaries.iter().find(|summary| summary.layer == layer);
         let movable = |layer: &usize| {
             by(*layer).is_some_and(|summary| !matches!(summary.arranged, Some("plugin" | "fill")))
@@ -1379,13 +1376,7 @@ impl ColorsContext {
         score.background = ground;
         let (mut now, mut by_color) =
             drawings(&self.painter, &score, &self.colorable, &self.object_sources)?;
-        see_boards(
-            &self.boards,
-            &score,
-            &self.paints,
-            std::slice::from_mut(&mut now),
-        );
-        see_boards(&self.boards, &score, &self.paints, &mut by_color);
+        see_boards(&self.boards, &score, &self.paints, &mut now, &mut by_color);
         let mut context = Self {
             score,
             printed: self.printed.clone(),
@@ -1610,7 +1601,13 @@ impl ColorsContext {
             "B19" => {
                 let looks = &self.now.looks;
                 looks.values().any(|look| look.contrast >= B19_MAIN)
-                    && looks.values().all(|look| look.contrast >= VISIBLE)
+                    && looks.iter().all(|(&layer, look)| {
+                        look.contrast >= VISIBLE
+                            || (self.boards.contains(&layer)
+                                && self
+                                    .look(layer, self.ground())
+                                    .is_some_and(|row| row.contrast >= VISIBLE))
+                    })
             }
             "B17" => {
                 let counted = self
@@ -3652,22 +3649,44 @@ fn board_rows(score: &Score) -> BTreeSet<usize> {
     found
 }
 
-/// The estimate reads one color a layer, the median of its ink; a row of a
-/// board is as far from the ground as the farther of its two colors, so that
-/// it is seen while one of them is.
-fn see_boards(boards: &BTreeSet<usize>, score: &Score, paints: &[Paint], drawings: &mut [Drawing]) {
-    let ground = paints[index_of(score.background)].lightness;
+fn filled_tile(mark: &Instruction) -> bool {
+    mark.filled && matches!(mark.primitive, Primitive::Square | Primitive::Triangle)
+}
+
+/// Keep actual lightness in the prompt. The per-paint estimates used for
+/// checks can credit color separation on the fixed rows of a filled board.
+fn see_boards(
+    boards: &BTreeSet<usize>,
+    score: &Score,
+    paints: &[Paint],
+    now: &mut Drawing,
+    by_color: &mut [Drawing],
+) {
+    let ground = &paints[index_of(score.background)];
     let layers = laws::layers(score);
     for layer in boards {
-        let positions = layers.get(layer).map_or(&[][..], Vec::as_slice);
-        let contrast = layer_colors(score, positions)
+        let positions = &layers[layer];
+        let tiles = positions
+            .iter()
+            .all(|&p| filled_tile(&score.instructions[p]));
+        let mut lightness = 0.0_f64;
+        let mut contrast = 0.0_f64;
+        for color in layer_colors(score, positions)
             .into_iter()
             .filter_map(color_named)
-            .map(|color| (paints[index_of(color)].lightness - ground).abs())
-            .fold(0.0, f64::max);
-        for drawing in &mut *drawings {
+        {
+            let paint = &paints[index_of(color)];
+            lightness = lightness.max((paint.lightness - ground.lightness).abs());
+            if tiles {
+                contrast = contrast.max(laws::tile_contrast(paint.lab, ground.lab));
+            }
+        }
+        if let Some(look) = now.looks.get_mut(layer) {
+            look.contrast = lightness;
+        }
+        for drawing in &mut *by_color {
             if let Some(look) = drawing.looks.get_mut(layer) {
-                look.contrast = contrast;
+                look.contrast = contrast.max(lightness);
             }
         }
     }
@@ -5393,21 +5412,31 @@ impl<'a> Painting<'a> {
     /// two seen: the other is the ground between them.
     fn board_seen(&self, layer: usize) -> bool {
         let positions = self.positions(layer);
-        !positions.is_empty()
-            && positions.iter().all(|position| {
-                let instruction = &self.out.score.instructions[*position];
+        if positions.is_empty()
+            || !positions.iter().all(|&position| {
+                let instruction = &self.out.score.instructions[position];
                 matches!(
                     laws::recipe(instruction),
                     Some(inku_score::ResolvedPlacementRecipe::Grid { .. })
                 ) && instruction
                     .arrangement
                     .as_ref()
-                    .is_some_and(|arrangement| arrangement.color_cycle.len() == 2)
+                    .is_some_and(|a| a.color_cycle.len() == 2)
             })
-            && self
-                .colors_of(layer)
-                .into_iter()
-                .any(|color| self.seen(layer, color) >= VISIBLE)
+        {
+            return false;
+        }
+        let tiles = positions
+            .iter()
+            .all(|&p| filled_tile(&self.out.score.instructions[p]));
+        let ground = self.context.paint(self.ground()).lab;
+        self.colors_of(layer).into_iter().any(|color| {
+            if tiles {
+                laws::tile_contrast(self.context.paint(color).lab, ground) >= VISIBLE
+            } else {
+                self.seen(layer, color) >= VISIBLE
+            }
+        })
     }
 
     fn visible_fix(&mut self) -> Result<(), Refusal> {

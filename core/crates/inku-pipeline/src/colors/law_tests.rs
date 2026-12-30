@@ -23,11 +23,15 @@ fn compiled(source: &str, language: ResolvedInstructionLanguage) -> inku_score::
 
 /// The colors' context of a written DDL, and its plan.
 fn context(source: &str, language: ResolvedInstructionLanguage) -> (ColorsContext, DescribedPlan) {
+    context_with_palette(source, language, &crate::laws::board_test_palette(false))
+}
+
+fn context_with_palette(
+    source: &str,
+    language: ResolvedInstructionLanguage,
+    palette: &crate::core_boundary::ResolvedPaletteDto,
+) -> (ColorsContext, DescribedPlan) {
     let config = crate::focused_flow::config();
-    let fixture: Value =
-        serde_json::from_str(include_str!("../../tests/data/laws-port-v1.json")).unwrap();
-    let palette: crate::core_boundary::ResolvedPaletteDto =
-        serde_json::from_value(fixture["cases"][0]["compiler"]["host"]["palette"].clone()).unwrap();
     let (score, drawn) = drawn_layers(&compiled(source, language));
     let plan = plan_of(source, language)
         .and_then(|plan| plan.drawn(&drawn))
@@ -36,7 +40,7 @@ fn context(source: &str, language: ResolvedInstructionLanguage) -> (ColorsContex
         score: &score,
         printed: &plan.printed,
         handoff: &LawsHandoff::default(),
-        palette: &palette,
+        palette,
         canvas_format_id: config.compiler.host.canvas_format_id(),
         seeds: crate::appearance::Seeds::default(),
         error_policy: config.compiler.error_policy,
@@ -261,4 +265,43 @@ fn the_rows_of_a_board_keep_their_colors() {
         row("0.625 to 0.75", "red and black")
     );
     assert!(super::board_rows(&compiled(&apart, En)).is_empty());
+}
+
+#[test]
+fn one_row_keeps_two_inks_of_similar_lightness() {
+    let palette = crate::laws::board_test_palette(true);
+    let tiles = "Tile 8 flat squares side length 0.125 in the range horizontal 0 to 1, vertical 0 to 0.125, alternating blue and green.";
+    let circle = "Place one red flat circle diameter 0.3 at horizontal 0.3, vertical 0.6.";
+    let source = format!("Aspect ratio 1:1.\nFill the background with blue.\n{circle}\n{tiles}");
+    let (context, plan) = context_with_palette(&source, En, &palette);
+    assert!(context.boards.is_empty());
+    assert!(context.colorable.contains(&1));
+    let answer = json!({"main_law":"C7","laws":{"C7":kasane("none","small")},"reason":""});
+    let chosen = apply_colors(&answer, &context).unwrap();
+    let (after, _) = apply_colors_with_definitions(&source, &plan, &chosen, En, &[]);
+    assert_eq!(
+        after.lines().last(),
+        Some(tiles),
+        "{after} {:?}",
+        chosen.notes
+    );
+}
+
+#[test]
+fn board_visibility_does_not_inflate_main_contrast_or_prompt_lightness() {
+    let palette = crate::laws::board_test_palette(true);
+    let source = "Aspect ratio 1:1.\nFill the background with blue.\nTile 8 flat squares side length 0.125 in the range horizontal 0 to 1, vertical 0 to 0.125, alternating blue and green.\nTile 8 flat squares side length 0.125 in the range horizontal 0 to 1, vertical 0.125 to 0.25, alternating green and blue.\nPlace one red flat circle diameter 0.3 at horizontal 0.3, vertical 0.6.";
+    let (context, _) = context_with_palette(source, En, &palette);
+    for ground in [inku_score::Color::Blue, inku_score::Color::Green] {
+        let on = context.regrounded(ground).unwrap();
+        for layer in [0, 1] {
+            assert!(on.boards.contains(&layer));
+            assert!(on.now.looks[&layer].contrast < super::VISIBLE);
+            for drawing in &on.by_color {
+                assert_eq!(drawing.looks[&layer].contrast, super::VISIBLE);
+            }
+        }
+        assert!(!on.boards.contains(&2));
+        assert!(on.look(2, ground).unwrap().contrast < super::VISIBLE);
+    }
 }

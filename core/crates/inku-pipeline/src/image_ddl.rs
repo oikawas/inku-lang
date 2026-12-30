@@ -1453,6 +1453,79 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_japanese_repetition_example_scatters_eight_point_and_circle_groups() {
+        use inku_score::{GroupLayout, Primitive, SymbolicMemberKind};
+        let ja = ResolvedInstructionLanguage::Ja;
+        let compiler = a4_compiler();
+        let line = "直径0.02の黒い点と直径0.1の白い円の組を順に繰り返して、8個散らす。";
+        let source = image_ddl_source(line, w003(), ja);
+        let document = NormalizedDdlDocument::new(&source, ja, Vec::new()).unwrap();
+        let result = compile_with_resources(document.clone(), &[], &compiler).unwrap();
+        let check =
+            check_image_document_with_compilation(&document, &[], &compiler, &result).unwrap();
+        assert!(check.problems.is_empty(), "{:?}", check.problems);
+
+        // The Score stores one two-shape template and repeats it as a unit.
+        let score = result.score().unwrap();
+        let [placement] = score.placement_groups.as_slice() else {
+            panic!("expected one placement");
+        };
+        assert_eq!(placement.layout, GroupLayout::Scatter);
+        assert_eq!(placement.resolved.as_ref().unwrap().logical_count, 8);
+        assert_eq!(
+            placement.cycle_members.as_ref().unwrap().occurrence_count,
+            8
+        );
+        let [member] = placement.members.as_slice() else {
+            panic!("expected one group per repetition");
+        };
+        assert_eq!(
+            member.symbolic.as_ref().unwrap().kind,
+            SymbolicMemberKind::OrdinaryGroup
+        );
+        let [point, circle] = &score.instructions[member.start..member.end] else {
+            panic!("expected a point and a circle");
+        };
+        assert_eq!(point.primitive, Primitive::Point);
+        assert_eq!(circle.primitive, Primitive::Circle);
+    }
+
+    #[test]
+    fn japanese_alternation_on_a_range_and_a_single_shape_on_a_path_are_drawable() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let compiler = a4_compiler();
+        for line in [
+            "画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。",
+            "「列」（横0.1、縦0.5から横0.5、縦0.2から横0.9、縦0.5まで）に、直径0.1の赤い円を6個並べる。",
+        ] {
+            let source = image_ddl_source(line, w003(), ja);
+            let check = check_image_ddl(&source, ja, &compiler).unwrap();
+            assert!(check.problems.is_empty(), "{line}: {:?}", check.problems);
+            assert!(check.instructions > 0, "{line}");
+        }
+    }
+
+    #[test]
+    fn japanese_alternation_with_rotation_or_a_path_and_groups_without_repetition_are_ambiguous() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let compiler = a4_compiler();
+        for line in [
+            "画面の横0.1、縦0.5から横0.9、縦0.5まで、幅0.1、高さ0.05の回転30度の赤い楕円と幅0.05、高さ0.1の青い四角を交互に6個並べる。",
+            "赤い円と青い線の組を3個並べる。",
+            "直径0.02の黒い点と直径0.1の白い円の組を8個散らす。",
+            "「列」（横0.1、縦0.5から横0.5、縦0.2から横0.9、縦0.5まで）に、直径0.1の赤い円と直径0.05の青い円を交互に6個並べる。",
+        ] {
+            let source = image_ddl_source(line, w003(), ja);
+            let check = check_image_ddl(&source, ja, &compiler).unwrap();
+            assert_eq!(check.problems.len(), 1, "{line}: {:?}", check.problems);
+            assert_eq!(
+                check.problems[0].kind, "ambiguous_entity_ownership",
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
     fn the_polygon_example_and_group_in_the_writing_grammar_are_drawable() {
         let tail = writing_tail(ResolvedInstructionLanguage::En).unwrap();
         assert!(tail.contains(r#""yellow gouache flat sides 6" + "polygon""#));

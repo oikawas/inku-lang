@@ -2383,55 +2383,56 @@ mod tests {
     /// Re-measured for the v5 numeric size and direction grammar, then for
     /// the approved technical pen guidance and vocabulary (2026-12-22),
     /// then for polygon dimensions, English word order, row endpoints and
-    /// the English draw and place guidance.
+    /// the English draw and place guidance. Japanese rows were refreshed
+    /// for the group and rotation rules.
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "abbe11c48574f65a2c6246c3fd50425dd4e8d4d38af2d7500aee5157cc6affab",
+            "fad1d91a670086ed6e3aa480227e68b0d87737343215d190c63fff02bc8b1b55",
         ),
         (
             "plain/Ja/read=true/review",
-            "85809eaaaa3bc84fdd2bb60a860146dcb57d76c7ac772ae41ce7c297716d38ea",
+            "1135b6ec65b29243cc81cf34012a7200f2bf94a6de7b30b884a8dd773630e467",
         ),
         (
             "plain/Ja/read=true/again",
-            "c9a384de0092bb1d45c23b9ea65e80a9ab7deeb454b517b2accdfa83544dbff1",
+            "09bd3f9429a3af08ba164bd054c6acd56f5ea257a350fa2ac08a1fe0bae660c2",
         ),
         (
             "composed/Ja/read=true/write",
-            "521cf5754063fb8e4e0e6257c8cca0756e7ece3f54469dd8f0461e6f8bfc0afd",
+            "0e2e87607e7bb6db06643a8d8f9af27d283b4db943cf15a488137b27971c78fa",
         ),
         (
             "composed/Ja/read=true/review",
-            "9530fe04005f477fcc3c911c6199962216eb28a3e675063eb9682b5284619242",
+            "b24a56bbdd6d7fe8e095f05ed4588f49d406c508c7312bd7ac5c1d3bf8b55b7a",
         ),
         (
             "composed/Ja/read=true/again",
-            "b07ac256d3355b1af19f27d9d00d2d041ca614f7814e14ab669ad781d76171fc",
+            "4cf7d6535ed5024af1d700563cf4a44ce70ff6b1c769b2f39af67d7e32a85af6",
         ),
         (
             "plain/Ja/read=false/write",
-            "93f660fcf7c4ad25757bd90ca52d73ac8966a1c9bfbf0b009002c96c1d1934e0",
+            "f50fc55aa10c99110580850b8677797c4f04af0dc3023a19e47f980b45e41188",
         ),
         (
             "plain/Ja/read=false/review",
-            "5f2cbabde7089d799b7ef448f0635334c2ef4e2648b3c037ae9f345604f2f6fe",
+            "a05e623a91cf08623dd1419bbb8ce74eee35df1181f3bb218da6ee7381276a73",
         ),
         (
             "plain/Ja/read=false/again",
-            "24d1ec9eb4daa0331811d8215848988cafe1f8bb6f4a2d4a7825499188e8f855",
+            "4363a9b79c258f24db1a64a92571767d64c859e78892d6863b1928beedd6460e",
         ),
         (
             "composed/Ja/read=false/write",
-            "e167aeb950ea790792626101b6bbd5087662791355fab8b12c51dcb2fa2bad69",
+            "586d47e10b7d5e90d49b009c7e6c165cf348e6c080007e8b1a4ef484be8b9d47",
         ),
         (
             "composed/Ja/read=false/review",
-            "ec49771c20e741a7f9550937a0d7587cbcff5e668eb4f36b5e8a12e81a2b7bc6",
+            "7bb7bd5588df7cf55c991126d77fa1e47e2236f066caa55f10c055e1355094e9",
         ),
         (
             "composed/Ja/read=false/again",
-            "48504a81920fa1308d6b5fb5b83619c729d3deb814bc223fc2e98ae0d290904e",
+            "f9f3e8125140088dbef491984d4b2d9b7dbefd153e4a3a44cf82e228e31d93c7",
         ),
         (
             "plain/En/read=true/write",

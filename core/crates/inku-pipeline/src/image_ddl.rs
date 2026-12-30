@@ -1453,6 +1453,34 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_japanese_single_group_example_is_drawable() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let line = "赤い円と青い線の組を置く。";
+        let source = image_ddl_source(line, w003(), ja);
+        let check = check_image_ddl(&source, ja, &a4_compiler()).unwrap();
+        assert!(check.problems.is_empty(), "{:?}", check.problems);
+        assert!(check.instructions > 0);
+    }
+
+    #[test]
+    fn japanese_rotated_alternation_and_counted_groups_remain_ambiguous() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let compiler = a4_compiler();
+        for line in [
+            "画面の横0.1、縦0.5から横0.9、縦0.5まで、幅0.1、高さ0.05の回転30度の赤い楕円と幅0.05、高さ0.1の青い四角を交互に6個並べる。",
+            "赤い円と青い線の組を3個並べる。",
+        ] {
+            let source = image_ddl_source(line, w003(), ja);
+            let check = check_image_ddl(&source, ja, &compiler).unwrap();
+            assert_eq!(check.problems.len(), 1, "{line}: {:?}", check.problems);
+            assert_eq!(
+                check.problems[0].kind, "ambiguous_entity_ownership",
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
     fn the_polygon_example_and_group_in_the_writing_grammar_are_drawable() {
         let tail = writing_tail(ResolvedInstructionLanguage::En).unwrap();
         assert!(tail.contains(r#""yellow gouache flat sides 6" + "polygon""#));

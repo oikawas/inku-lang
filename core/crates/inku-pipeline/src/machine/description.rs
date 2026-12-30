@@ -4837,69 +4837,70 @@ mod tests {
     /// with rules 13 and 17 replaced (the pin was made again for it). Both
     /// were refreshed for the approved technical pen guidance (2026-12-22)
     /// and for polygon dimensions, English word order, row endpoints and
-    /// the English draw and place guidance.
+    /// the English draw and place guidance. Japanese rows were refreshed
+    /// for the group and rotation rules.
     #[test]
     fn the_requests_of_the_placement_writings_are_pinned() {
         const PINS: [(&str, &str, &str); 24] = [
             (
                 "Ja/Numbers/plain/write",
-                "705cfc67a921f000b557c9c386793c9cf4e36dc96cd47155cdc26951fb3ad242",
-                "d540bb0e52a287bc481d6980ee3f9c9ca072c59970637860ef2dafb0fb67f0c0",
+                "ef1864e25409e9ada82b450e4d7aa7bdf5173018dd54bda5e24dc4a5ca8f463a",
+                "2001d17a1b2667b94891710d8b8af781dd626a19769cce5de7b041b0c9f8ef3f",
             ),
             (
                 "Ja/Numbers/plain/again",
-                "484732cd5e520dc949cc4dbb32cb00e4edef656699667708a90ae6168198602c",
-                "33ed11f17f6feff93d8681f9d17fcb3a25ff7196b16ff6dee00756d53195a699",
+                "3dfb17dde174fd581508231efc6135429979db5c84684bb9fad2bf444c083943",
+                "f2644f417e40c61e819b5487ec16905b0f7d0584c647592a3a75a31593063d70",
             ),
             (
                 "Ja/Numbers/plain/review",
-                "f311899d483884bc9afa9e0d975663fa9017d33f53f21d27df696019a116e413",
-                "6e5769f531da89ce62998abb4892b4d8aa3c1c934f91f3d931bcb97fd4b57b20",
+                "d499f7e0afde339c41ef0a3ab479724d2f699cb7355da0c935b3dc856000ca4b",
+                "a0dc2d474267e7114817ba3e8bd8a53f2352c0dda8210c5bfc5b9fd602e649f7",
             ),
             (
                 "Ja/Numbers/composed/write",
-                "a9b1f07c7459e40b80e7ff49aef89dc2da311352defb9730f4071ab917769b12",
-                "b0c465c8a51cdad3252df63c8134334de0e6c8cda201382dc7b0ba990233ea1f",
+                "eeb72cc6f146166f84bbda75a07c9767baa72f4b0a0c6361a5af1ac1ad161b82",
+                "7ff5c8a0021e1c384fc334a33a0dfadd6e2275b9ef243d4113a7ee087b6db0a4",
             ),
             (
                 "Ja/Numbers/composed/again",
-                "03dc5ca0fd4b158e7374aac6f3eefef9c9e78058506f8fac25383d22595b28fe",
-                "d27f645028965f232b68d5491c612b5644301a2992f2876c7cf2af814af5955d",
+                "745194a25577a8939ae349cafcfe2e4dcd5eb47c0c40b7d5f791a1dae0948f0e",
+                "63be022952b610d3e426a4a73caeaf53542d01188b1a240e75c42843059aaaf5",
             ),
             (
                 "Ja/Numbers/composed/review",
-                "9f1fe60c10cd072c50eb6b8beb6a1e5dfab4d53c33570d8d9f30168eb89bf124",
-                "67c6ea5d8f1aafa33be745347143b81731ff7c38bd5b00a12c995f525e2474eb",
+                "816f68003c3ec8f7ead84138857b8956ad967d1c4baefe2a6d98598aa23fe997",
+                "a1695bc5c97b042ad4be3d72aee304e9fae5aac616f60591c5fef7c25d815f53",
             ),
             (
                 "Ja/Words/plain/write",
-                "6ccc1f4be4757b9ba988debff9f59b6e2454655a035023de08812d2f75e2e2d3",
-                "dc0e1fa576695858d48116fa21e990176723791d5f2163734f45d91f1252f04b",
+                "f91e5bbf306ca79309d9e7285db1273b906eee3d1049a907c45321b6cc3278f3",
+                "ac22e54fd39b041576dd8eb848ea881af573c16ae483009d471b5785a1330623",
             ),
             (
                 "Ja/Words/plain/again",
-                "26ece42dacf17541c8dea419a75aa6dde4b721751bb89aae0ed6f5b58e687b4a",
-                "6a93971ced16dd5c4bcb47b4f27854ce81c691b4650c380d5d91b6a62b0781d3",
+                "da34bef16bdd540f0469bd20bcc73dcf789f78a3cd4c5b528db7252f4aecb7e8",
+                "c1c3926151026b1e62b9473c774b4d7c19ee672fe0c4de92ffb1918b6669f7bd",
             ),
             (
                 "Ja/Words/plain/review",
-                "7e13587624ff684d793ac1edf9e87a16f1b8b22473ceac84e7e3dfd34c7d9396",
-                "53c9b8b1696ae02e83b77c73c100ce2ea35292c299381b184a695b4da42245ce",
+                "7c453cc417cbab4855a3b7333a419207ca1106f762a32647f735fb653613c238",
+                "c39c8d85778834693e822147af75efb8e66377e048a83f607ae7b980ef6fd5d6",
             ),
             (
                 "Ja/Words/composed/write",
-                "3faaea12b71f1851c4c30cf8a6b2e4d3e259fb6d4e665d0f5f064394973a092c",
-                "1e61123e39bc5cb0f666859dceb5d6797965a6ad15329f4432aae77cf90bad05",
+                "46661d264540cbc36dca407959e52fef73b9f8c2db7d53eea01943de4546cf5a",
+                "8e2f09fdf390591c0d638162ceba502b85a0cd1640eed8e5b4ca7b7ce16954ed",
             ),
             (
                 "Ja/Words/composed/again",
-                "421699db9e427a526a17a6504bd49791ef3e4289d9ecdc0ea87a6c442270c507",
-                "9186b442380c749e1a9b9e1712384d774bc317b8cc5f84715c6fdb775888b4b1",
+                "c52ddb79bc7ba92465c598de1d519d030494bd8cd7436538556f0ea66d22b7b6",
+                "ecb2b16675f56ca1131e3977a5b31360467e6b468be0b344962fa9a1d54170d9",
             ),
             (
                 "Ja/Words/composed/review",
-                "6da435bf79cf62861cb7c0b9d8be26535f16e78b6e0ec9749c0ed95839f074a6",
-                "7e6aafc7fff9cdbf51b0abad77d2c14fd76982c36e18c4593faa82e5e5c70ef6",
+                "d132b88004509668f5486768f5357b0b9aa6007e2f626cd5ed0c873c15e63860",
+                "b226129e018bf8fa65b706a68411169dc5a0ea9d301d6e8704ad29103486edd0",
             ),
             (
                 "En/Numbers/plain/write",

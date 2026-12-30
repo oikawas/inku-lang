@@ -2226,11 +2226,10 @@ pub(crate) const UNARRANGED: [&str; 2] = [
     r#"However, the message's unarranged gives the numbers of card things the tool could not arrange; the drawing shows them just as their sentences were written. For those things, do not apply the card rules in rules 28 and 29, the targets' "in one sentence", "in one or two sentences", "the tool makes" and "the tool draws the degrees", or "Correct a card's thing as one sentence" above. Write the whole arrangement yourself, its repeats too, within max_sentences. Keep the counts, extents, colors, and patterns the targets give; for a C4 thing, follow the description's counts, places, and sizes. The tool will not arrange it again."#,
 ];
 
-/// What follows [`REVIEW_MORE`] when the tool arranged C4 and the author did
-/// not fix it.
+/// What follows [`REVIEW_MORE`] whenever the tool arranged C4 during writing.
 pub(crate) const REVIEW_MOTIF: [&str; 2] = [
-    r#"ただし、C4 の物で、道具の作った並びが記述の言う置き場・大きさと合わない時は、その物を、同じ番号のまま、並びの全部を 2 文以上で書く。その時、道具は並べ直さない。上から塗って隠さない。"#,
-    r#"However, when the arrangement the tool made for the C4 thing does not match the places or sizes the description gives, write that thing's whole arrangement yourself, under its own number, in two or more sentences; the tool then leaves it alone. Do not paint over it."#,
+    r#"ただし、C4 の物で、道具の作った並びが、記述の言う数・置き場・高さ・大きさに反する時は、その物を、同じ番号のまま、並びの全部を 2 文以上で書く。入れ子の物、置き場か大きさを順に言う物、ほかの物の角・辺・中に合わせる物は、一つずつ記述と照らす。書き直す物には、決まり 28 と 29 のカードの決まり、targets の回数・道筋・「1 文で書く」「道具がその文から」、上の「1 文のまま直す」を当てない。道具は並べ直さない。置き場と大きさは記述の言うとおりにし、その内で、同じ形が大きさか向きを順に変えながら繰り返す事が読めるようにする。記述に反していない並びは、好みで並べ替えず、1 文のまま直す。反する並びを、上から塗って隠したり、下に色を敷いて補ったり、別の物や番号 0 の文で書き足したりしない。"#,
+    r#"However, when the arrangement the tool made for the C4 thing goes against the count, places, heights, or sizes the description gives, write that thing's whole arrangement yourself, under its own number, in two or more sentences. For a nested thing, one whose places or sizes the description gives in order, or one that must meet the corners, edges, or insides of other things, check each repeat against the description. For a thing you write out this way, do not apply the card rules in rules 28 and 29, the targets' repeats and path, their "in one sentence" and "the tool makes", or "Correct a card's thing as one sentence" above; the tool leaves it alone. Follow the places and sizes the description gives, and within them let it be read that one shape repeats, changing its size or direction in turn. Do not rearrange to your taste an arrangement that does not go against the description; correct it as one sentence. Do not hide an arrangement that goes against it by painting over it, make up for it with a color laid under it, or add to it in sentences of another thing or of thing 0."#,
 ];
 
 /// The review's section for a composed work, after the review's own: the

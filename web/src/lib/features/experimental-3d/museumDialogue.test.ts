@@ -110,3 +110,17 @@ test('a mark that only turns part of the way is lit on its own face',()=>{
 	const {px:flat,d:near}=project({...line,thin:.1},view);
 	assert.ok(Math.abs(flat*near-.01)<1e-8);
 });
+
+test('a tilted tip and its partner exchange light without moving the body',()=>{
+	const tip=new Float32Array(21);tip.set([22,-5,0],18);
+	const a={...actor(-.22),x:.52,y:.55,member:{},lean:{u:1,v:0,angle:Math.PI/3},end:{continuous:true,tip}};
+	const b={...actor(.22),member:{}};
+	const p=project(a,view);
+	assert.ok(Math.abs(p.px-(-.22+.1)/(1-.27*.2*Math.sin(Math.PI/3)))<1e-6);
+	assert.ok(Math.abs(p.py)<1e-6);
+	const data=pair.slice();data.set([1.2,1,.7,.9,1],8);
+	const wakes=new Float32Array(16);
+	const lights=interact(data,new Map([[0,a],[1,b]]),view,thread(),1,wakes);
+	assert.deepEqual([a.sx,a.sy,b.sx,b.sy],[-.22,0,.22,0]);
+	assert.ok(lights.has(a) && lights.has(b) && wakes[3]>0);
+});

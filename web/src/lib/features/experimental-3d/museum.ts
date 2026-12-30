@@ -1,3 +1,4 @@
+import { bodyMotion, museumBody, type Body } from './museumBody';
 import { scoreMarks } from './painting';
 import { movement } from './museumMovement';
 import { accentMotion, type MuseumStyle } from './museumStyle';
@@ -158,7 +159,7 @@ export async function chamber(work:PaintResult,viewer:string,text:string,signal:
 
 // The movement of the whole work. It is chosen once from the marks as shown,
 // then timed again for each mix, because a style changes the tempo.
-type Broad={kind:Movement|null;pieces:Piece[];short:number};
+type Broad={body?:Body;kind:Movement|null;pieces:Piece[];short:number};
 
 async function choreography(text: string, score: string, signal: AbortSignal, style: MuseumStyle) {
 	const {api,write}=await engine(signal);
@@ -200,7 +201,7 @@ async function choreography(text: string, score: string, signal: AbortSignal, st
 			},cycle.length_samples);
 			stage=makeStage(broad.kind,broad.pieces,broad.short,cycle,holds);
 		}
-		return {finishes,light,notes,dialogue,counter,stage,move:movement(text,style,still),pose(frame:number) {
+		return {finishes,light,notes,dialogue,counter,stage,bodyAt:broad.body?bodyMotion(cycle):undefined,move:movement(text,style,still),pose(frame:number) {
 			const data = new Float32Array(api.memory.buffer, out, 9+2*sources.length);
 			data.set(sources,9);
 			data.set(sources,9+sources.length);
@@ -362,10 +363,16 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 			dropUnused(saved ?? all,sheets);
 			inherit(sheets,folded);
 			broad.kind=chooseMovement(sheets,work.score.instructions as Instruction[]);
+			const circles=new Set(scene.meshes.flatMap(mesh=>{
+				const round=opened.get(mesh);
+				return mesh.primitive==='circle' && round?.rim?[round]:[];
+			}));
+			broad.body=museumBody(sheets,scene.canvas,circles,broad.kind);
+			if(broad.body) broad.kind=null;
 			broad.pieces=sheets.map(({source,mesh,w,h})=>({source,mesh,w,h}));
 		}
 		const flat=()=>space || running?quickly(original):original;
-		return {broad,drawing:await relief(gl, flat, scene.background, scene.canvas, sheets, pose(broad), pause, space)};
+		return {broad,drawing:await relief(gl, flat, scene.background, scene.canvas, sheets, pose(broad), pause, space, broad.body)};
 	});
 	return {...drawing, scene, shown, async prepareMix(text:string, next:MuseumStyle) {
 		return drawing.prepareMotion((await choreography(text,score,signal,next))(broad));

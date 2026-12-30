@@ -1,3 +1,4 @@
+import { tilted, type Lean } from './museumBody';
 import type { RGB } from './museumColor';
 import type { Link } from './museumLight';
 
@@ -7,7 +8,7 @@ type Actor={
 	end:{continuous:boolean;tip:Float32Array}|null;
 	rim?:Float32Array;
 	/** Its own turn from the visitor, when it does not share the room's. */
-	turn?:Turn; thin?:number;
+	turn?:Turn; thin?:number; member?:unknown; lean?:Lean;
 };
 export type Turn={ca:number;sa:number;ce:number;se:number};
 type View=Turn & {w:number;h:number;scale:number;vw:number;vh:number};
@@ -20,8 +21,9 @@ function locate(m:Actor,v:View,point?:[number,number,number]){
 	if(point){
 		const c=Math.cos(m.angle),s=Math.sin(m.angle);
 		const a=point[0]-(m.x-.5)*v.w,b=-point[1]-(m.y-.5)*v.h;
-		const dx=c*a-s*b,dy=s*a+c*b;
-		const k=v.scale*m.scale,{ca,sa,ce,se}=m.turn??v,out=point[2]*(m.thin??1);
+		const pointAt=m.lean?tilted(a,b,point[2],m.lean):{x:a,y:b,z:point[2]};
+		const dx=c*pointAt.x-s*pointAt.y,dy=s*pointAt.x+c*pointAt.y;
+		const k=v.scale*m.scale,{ca,sa,ce,se}=m.turn??v,out=pointAt.z*(m.thin??1);
 		const f=out*ca-dx*sa;
 		x=k*(dx*ca+out*sa);
 		y=k*(dy*ce-f*se);
@@ -121,7 +123,7 @@ export function interact(data:Float32Array,cast:Map<number,Actor>,v:View,link:Li
 			p.dx+=group*(.66*u-p.px)*.09;
 			p.dy+=group*(.16-1.1*u*u-p.py)*.09;
 		}
-		const scale=Math.min(1,.037/Math.max(.001,Math.hypot(p.dx,p.dy)));
+		const scale=p.m.member?0:Math.min(1,.037/Math.max(.001,Math.hypot(p.dx,p.dy)));
 		const dx=p.dx*scale,dy=p.dy*scale;
 		p.m.sx+=dx*p.d; p.m.sy-=dy*p.d;
 		p.px+=dx;p.py+=dy;

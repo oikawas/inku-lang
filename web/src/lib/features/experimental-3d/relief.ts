@@ -1,3 +1,4 @@
+import { perspective, type bodyMotion, type Body, type Lean } from './museumBody';
 import { exhibitionGround, type RGB } from './museumColor';
 import { makeSky, skyChoice, skyTone, type Sky } from './museumSky';
 import { COURSE, paintBounds, strokeCourse, strokeTip } from './museumBrush';
@@ -13,13 +14,18 @@ import type { Stage } from './museumStage';
 
 // The same object coordinates drive paint on every face. No longitude cut,
 // per-face UV islands or discontinuous normals enter the texture lookup.
-const vertex = (space:boolean) => `#version 300 es
+export const vertex = (space:boolean, body=false) => `#version 300 es
 precision highp float;
 layout(location=0) in vec3 point;
 layout(location=1) in vec3 normal;
 uniform vec4 rect, camera, voice;
 uniform vec2 size, viewport, paper;
-uniform vec3 pivot;
+uniform vec3 pivot;${body?`
+uniform vec3 lean;
+vec3 tilted(vec3 p){
+	float along=dot(p.xy,lean.xy), c=cos(lean.z), s=sin(lean.z);
+	return vec3(p.xy+lean.xy*(along*(c-1.)-p.z*s),along*s+p.z*c);
+}`:''}
 uniform ivec2 cut;
 uniform vec3 tip[7];
 uniform vec4 bounds;
@@ -59,9 +65,9 @@ void main(){
 		${space?'onPaper=vec2(p.x,-p.y)/paper+.5;':''}
 		vec3 offset=vec3(p.x,-p.y,p.z${space?'*thin':''})-pivot;
 		brush=vec3(offset.xy/(rect.zw*paper)+.5,offset.z/max(.0001,min(rect.z*paper.x,rect.w*paper.y)));
-		offset.xy=spin*offset.xy;
+		${body?'offset=tilted(offset);':''}offset.xy=spin*offset.xy;
 		local=orbit(offset)*(size.x/paper.x)*factor;
-		eyeNormal=${space?'facing(vec3(spin*vec2(normal.x,-normal.y)*thin,normal.z))':'orbit(vec3(spin*vec2(normal.x,-normal.y),normal.z))'};
+		eyeNormal=${space?'facing(vec3(spin*vec2(normal.x,-normal.y)*thin,normal.z))':body?'orbit(tilted(vec3(normal.x,-normal.y,normal.z)))':'orbit(vec3(spin*vec2(normal.x,-normal.y),normal.z))'};
 	}else{
 		brush=vec3(float(gl_VertexID&1),float(gl_VertexID>>1),0.);
 		local=vec3(spin*((brush.xy-.5)*rect.zw*size)*factor,0.);
@@ -186,7 +192,7 @@ export type Motion = (sources:number[]) => {
 	finishes:Float32Array[]; notes:Float32Array[]; light:Float32Array;
 	dialogue:Float32Array|null;
 	counter:Float32Array|null;
-	stage?:Stage;
+	stage?:Stage; bodyAt?:ReturnType<typeof bodyMotion>;
 };
 
 /** What each mark is to the picture and where it stands, in the order of the sheets. */
@@ -213,7 +219,7 @@ export async function painted(gl:WebGL2RenderingContext, pause:Pause) {
 }
 
 export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImageElement|HTMLCanvasElement,
-	background:string, [w,h]:number[], sheets:Sheet[], prepare:Motion, pause:Pause, space?:Space) {
+	background:string, [w,h]:number[], sheets:Sheet[], prepare:Motion, pause:Pause, space?:Space, body?:Body) {
 	const canvas=gl.canvas as HTMLCanvasElement;
 	let program=gl.createProgram()!;
 	let sky:ReturnType<typeof makeSky>;
@@ -272,7 +278,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		while(gl.getError()!==gl.NO_ERROR);
 		const cards=!!space || sheets.some(({mesh})=>mesh?.drawing);
 		for(const enhanced of [true,false]){
-			for(const [kind,src] of [[gl.VERTEX_SHADER,vertex(!!space)],[gl.FRAGMENT_SHADER,fragment(enhanced,!!space,cards)]] as const){
+			for(const [kind,src] of [[gl.VERTEX_SHADER,vertex(!!space,!!body)],[gl.FRAGMENT_SHADER,fragment(enhanced,!!space,cards)]] as const){
 				const shader=gl.createShader(kind)!;
 				gl.shaderSource(shader,src);
 				gl.compileShader(shader);
@@ -291,6 +297,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		const camera=loc('camera'), viewport=loc('viewport'), rect=loc('rect');
 		const voice=loc('voice'), opacity=loc('opacity');
 		const size=loc('size');
+		const lean=body?loc('lean'):null;
 		const pivot=loc('pivot'), solid=loc('solid'), pigment=loc('pigment');
 		const cut=loc('cut'), tip=loc('tip[0]'), wash=loc('wash'), bounds=loc('bounds'), part=loc('part');
 		const thin=loc('thin'), keep=loc('keep'), extent=loc('extent'), flatSheet=loc('sheet'), course=loc('course[0]');
@@ -332,12 +339,13 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		const empty=new Float32Array(8), still=new Float32Array(4);
 		const short=Math.min(w,h);
 		const layer=({tile,part,source,voices=[],gain=1,x,y,w:width,h:height,mesh}:Sheet,i:number)=>{
-			const own=space?.parts[i], stand=space?.stands[i], place=own?.role==='place', card=!mesh || !!mesh.drawing || !!stand?.card;
+			const member=body?.members[i];
+			const own=space?.parts[i], stand=space?.stands[i]??member?.stand, place=own?.role==='place', card=!mesh || !!mesh.drawing || !!stand?.card;
 			const texture=place?null:upload(tile);
 			tile.width=tile.height=0;
 			const index=sources.indexOf(source);
 			return {texture,part,source,voices,parts:[index,...voices.map(id=>sources.indexOf(id))],
-				x,y,w:width,h:height,index,rim:mesh?.rim,finish:finishes[index]??empty,own,stand,place,flat:card,drawing:!!mesh?.drawing,
+				x,y,w:width,h:height,index,rim:mesh?.rim,finish:finishes[index]??empty,own,stand,member,lean:undefined as Lean|undefined,place,flat:card,drawing:!!mesh?.drawing,
 				stroke:mesh && !place?strokeTip(mesh.positions,mesh.axis,mesh.indices):null,
 				course:mesh && card && !place?strokeCourse([(x-.5)*w,(.5-y)*h],mesh.positions,mesh.axis,mesh.indices):null,
 				fill:mesh?.filled && !mesh.axis?paintBounds(mesh.positions):null,
@@ -413,31 +421,38 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 						m.sx=at.x*sw; m.sy=at.y*sh; m.opacity=at.clear;
 						continue;
 					}
-					m.amount=m.index<0?0:open*data[9+sources.length+m.index];
+					const {stand,member}=m;
+					m.amount=m.index<0?0:open*data[9+sources.length+m.index]*(member?.kind==='line'?.1:1);
 					m.end=m.stroke && (m.amount>0 || dialogue?.[7]) ? m.stroke(1-.86*m.amount):null;
-					const {stand}=m;
 					const g=stage?.at(m.order,frame);
 					const x=((stand?.x??m.x)-.5)*(stand?sw+(roomW-sw)*stand.spread:roomW)+(g?.x??0)*open*roomW;
-					const y=((stand?.y??m.y)-.5)*roomH+(g?.y??0)*open*roomW;
+					const y=((stand?.y??m.y)-.5)*(member?sh:roomH)+(g?.y??0)*open*roomW;
 					m.glow=(g?.glow??0)*open;
 					const moved=motion.move(m.source,frame,m.energy), path=soften(moved,stand?.calm??1,stand?.turns??mayTurn(m.w,m.h));
 					m.angle=(path?.angle??0)+(g?.angle??0)*open;
 					m.scale=(path?.scale??1)*(1+((g?.scale??1)-1)*open);
 					m.opacity=path?.opacity??1;
-					const z=((stand?.z??m.depth)+(g?.z??0))*open*roomW+.055*m.energy*(stand?.calm??1)+(path?.z??0);
+					const z=member?0:((stand?.z??m.depth)+(g?.z??0))*open*roomW+.055*m.energy*(stand?.calm??1)+(path?.z??0);
 					const forward=z*ca-x*sa;
-					m.sx=x*ca+z*sa+(path?.x??0);
-					m.sy=y*ce-forward*se+(path?.y??0);
+					m.sx=x*ca+z*sa+(member?0:path?.x??0);
+					m.sy=y*ce-forward*se+(member?0:path?.y??0);
 					m.forward=forward*ce+y*se;
 					if(stand){
 						// Groups pass each other whole. Within one, marks keep the
 						// spacing of the picture and turn only part of the way.
 						m.near=(stand.z*open*roomW*ca-x*sa)*ce+y*se;
-						const part=stand.limit>0, layered=1+.6*sa*sa;
+						const part=stand.limit>0, layered=member?1:1+.6*sa*sa;
 						m.yaw=part?stand.limit*sa:yaw; m.pitch=part?.3*pitch:pitch; m.lamp=part?.7:0;
 						const a=m.yaw*Math.PI/180, b=m.pitch*Math.PI/180;
 						const turn=m.turn={ca:Math.cos(a),sa:Math.sin(a),ce:Math.cos(b),se:Math.sin(b)};
-						const lx=(m.x-stand.x)*sw, ly=(m.y-stand.y)*sh, lz=stand.rise*open*sw*layered;
+						let lx=(m.x-stand.x)*sw, ly=(m.y-stand.y)*sh, lz=stand.rise*open*sw*layered;
+						if(member && motion.bodyAt){
+							const at=motion.bodyAt(member,frame,open,(m.x-stand.x)*w,(m.y-stand.y)*h);
+							m.lean=at.lean;
+							lx=at.x*fit; ly=at.y*fit; lz=at.z*fit;
+							const depth=(at.z*ca-at.x*sa)*ce+at.y*se;
+							m.scale*=perspective(member,depth,open);
+						}
 						const f=lz*turn.ca-lx*turn.sa;
 						m.sx+=lx*turn.ca+lz*turn.sa;
 						m.sy+=ly*turn.ce-f*turn.se;
@@ -446,7 +461,8 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 				}
 				// Transparent paint must be composited back to front from
 				// the current eye, including the return behind the work.
-				things.sort((a,b)=>Number(b.source<0)-Number(a.source<0) ||
+				const opaque=(m:typeof things[number])=>!!m.vao && m.alpha*m.opacity>.85;
+				things.sort((a,b)=>(body?Number(opaque(b))-Number(opaque(a)):0) || Number(b.source<0)-Number(a.source<0) ||
 					(space?a.near-b.near:a.forward-b.forward) || a.order-b.order);
 				const from=dialogue?undefined:cast.get(light[1]), to=dialogue?undefined:cast.get(light[2]);
 				link.power=reply.power=0;
@@ -458,8 +474,8 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 					const u=light[3], strength=light[4]*open;
 					const dx=to.sx-from.sx,dy=to.sy-from.sy;
 					const pull=.035*strength*Math.sin(Math.PI*u);
-					from.sx+=dx*pull; from.sy+=dy*pull;
-					to.sx-=dx*pull; to.sy-=dy*pull;
+					if(!from.member){from.sx+=dx*pull; from.sy+=dy*pull;}
+					if(!to.member){to.sx-=dx*pull; to.sy-=dy*pull;}
 					for(const [i,m] of [from,to].entries()){
 						const d=Math.max(.65,1.-m.forward*.27);
 						link.path[2*i]=m.sx/d;
@@ -528,7 +544,10 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 						if(m.fill) gl.uniform4fv(bounds,m.fill);
 						gl.enable(gl.DEPTH_TEST);
 						// Clear paint must not hide the pieces of its group behind it.
-						if(m.own) gl.depthMask(m.alpha*m.opacity>.85 && !(m.own.role==='mass' && m.own.firm<.8));
+						if(body){
+							gl.depthMask(opaque(m));
+							gl.uniform3f(lean,m.lean?.u??0,m.lean?.v??0,m.lean?.angle??0);
+						}else if(m.own) gl.depthMask(m.alpha*m.opacity>.85 && !(m.own.role==='mass' && m.own.firm<.8));
 						// Closed solids contribute the camera-facing shell once.
 						// Blending rear triangles too leaves stripes on washes.
 						gl.enable(gl.CULL_FACE);
@@ -552,7 +571,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 						}
 					}
 				}
-				if(space){
+				if(space || body){
 					gl.depthMask(true);
 					gl.uniform3f(flatSheet,0,-1,0);
 				}

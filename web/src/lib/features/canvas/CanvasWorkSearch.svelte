@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { searchPlaceholder } from '$lib/features/history/search-placeholder';
 	import { onDestroy } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
@@ -9,21 +10,11 @@
 		onSearch: (value: string) => void;
 	};
 	let { value = $bindable(''), busy, failed, onSearch }: Props = $props();
-	let inputEl: HTMLInputElement;
+	let inputEl = $state<HTMLInputElement | null>(null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let pending = $state(false);
-	// Words that do not fit the box would be cut off in the middle, so a narrow box says less.
 	let width = $state(0);
-	const placeholder = $derived.by(() => {
-		const full = t().canvasSearchPlaceholder;
-		if (!width || !inputEl) return full;
-		const style = getComputedStyle(inputEl);
-		const ruler = document.createElement('canvas').getContext('2d');
-		if (!ruler) return full;
-		ruler.font = `${style.fontSize} ${style.fontFamily}`;
-		const room = width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-		return ruler.measureText(full).width <= room ? full : t().canvasSearchPlaceholderShort;
-	});
+	const placeholder = $derived(searchPlaceholder(inputEl, width, t().canvasSearchPlaceholder, t().workSearchPlaceholderShort));
 	function search(): void {
 		clearTimeout(timer);
 		pending = false;
@@ -37,7 +28,7 @@
 	function clear(): void {
 		value = '';
 		search();
-		inputEl.focus();
+		inputEl?.focus();
 	}
 	onDestroy(() => clearTimeout(timer));
 </script>

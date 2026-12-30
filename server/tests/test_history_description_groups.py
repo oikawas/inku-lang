@@ -266,3 +266,51 @@ def test_moving_to_the_anchor_builds_the_groups_once(monkeypatch: pytest.MonkeyP
     finally:
         _cleanup(user, token, group_id)
         _cleanup(owner, owner_token, owner_group)
+
+
+def test_title_search_in_both_lists_groups_and_positions():
+    owner, _, token, group = _user("title-search")
+    other, _, other_token, other_group = _user("private-title")
+    uid = owner["id"]
+    try:
+        work = db.add_item(_item(uid, 100, "波"))
+        untitled = db.add_item(_item(uid, 200, "山"))
+        private = db.add_item(_item(other["id"], 300, "森"))
+        key = work["id"]
+        title = "夕暮れ Blue%_Bay"
+
+        def matches(query, expected):
+            for canvas in (True, False):
+                rows, total = db.list_items(uid, query_text=query, canvas_search=canvas)
+                assert total == len(expected)
+                assert [row["id"] for row in rows] == expected
+            for groups in (db.list_lineage_groups, db.list_description_groups):
+                rows, total = groups(uid, query_text=query)
+                assert total == len(expected)
+                assert [row["representative"]["id"] for row in rows] == expected
+            for position in (db.item_position, db.lineage_group_position, db.description_group_position):
+                assert position(uid, key, query_text=query) == (0 if expected else None)
+                for excluded in (untitled, private):
+                    assert position(uid, excluded["id"], query_text=query) is None
+
+        db.set_item_title(other["id"], private["id"], title)
+        matches("blue", [])
+        db.set_item_title(uid, key, title)
+        for term in ("bLuE", "夕暮", "%", "_", "E%_b"):
+            matches(term, [key])
+        db.set_item_title(uid, key, "BlueXXBay")
+        matches("Blue%_Bay", [])
+        matches("xxbay", [key])
+        db.set_item_title(uid, key, None)
+        matches("xxbay", [])
+        with db.engine.begin() as conn:
+            conn.exec_driver_sql("UPDATE history SET title=? WHERE id=?", ("RawTitle", key))
+            assert conn.exec_driver_sql("SELECT 1 FROM history_search WHERE history_id=?", (key,)).first() is None
+        assert db.description_group_position(uid, key, query_text="rawtitle") == 0
+        matches("rawtitle", [key])
+        db.set_item_title(uid, untitled["id"], key)
+        rows, total = db.list_items(uid, query_text=key.upper(), canvas_search=True)
+        assert total == 1 and rows[0]["id"] == key
+    finally:
+        _cleanup(other, other_token, other_group)
+        _cleanup(owner, token, group)

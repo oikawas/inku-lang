@@ -2067,7 +2067,8 @@ fn library_search_fields() -> Value {
         {"name":"stage2_model", "record":"history", "keys":["stage2_model"]},
         {"name":"color_catalog_id", "record":"history", "keys":["catalog_id"]},
         {"name":"canvas_aspect", "record":"history", "keys":["render_canvas_aspect"]},
-        {"name":"annotation_note", "record":"annotation", "keys":["note"]}
+        {"name":"annotation_note", "record":"annotation", "keys":["note"]},
+        {"name":"title", "record":"history", "keys":["title"]}
     ])
 }
 

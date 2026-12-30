@@ -88,7 +88,10 @@ def _canvas_history_search_clause(search: str):
     if _history_id_matches(search)["exact"]:
         return func.lower(HistoryRow.id) == search.lower()
     literal = search.replace("/", "//").replace("%", "/%").replace("_", "/_")
-    clauses = [func.coalesce(HistoryRow.source_text, HistoryRow.input).ilike(f"%{literal}%", escape="/")]
+    clauses = [
+        func.coalesce(HistoryRow.source_text, HistoryRow.input).ilike(f"%{literal}%", escape="/"),
+        HistoryRow.title.ilike(f"%{literal}%", escape="/"),
+    ]
     for column in (HistoryRow.render_hash, HistoryRow.description_hash):
         clauses.extend([
             column.ilike(f"{literal}%", escape="/"),

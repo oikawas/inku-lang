@@ -4807,129 +4807,130 @@ mod tests {
     /// they were before S6 (2026-12-19); they are also what a host that gives
     /// no way of writing positions sends. The words' requests are the numbers'
     /// with rules 13 and 17 replaced (the pin was made again for it). Both
-    /// were refreshed for the approved technical pen guidance (2026-12-22).
+    /// were refreshed for the approved technical pen guidance (2026-12-22)
+    /// and for polygon dimensions and English word order.
     #[test]
     fn the_requests_of_the_placement_writings_are_pinned() {
         const PINS: [(&str, &str, &str); 24] = [
             (
                 "Ja/Numbers/plain/write",
-                "e36d7fc6b9a8de2a1df8db115e62759c7105d0d8f4e1c34848c0ba20bda24bbe",
-                "55d9cf43996de7e93238e1163eb2c5cbb7edb8b702ca14267dad3cbb9195f9a3",
+                "705cfc67a921f000b557c9c386793c9cf4e36dc96cd47155cdc26951fb3ad242",
+                "d540bb0e52a287bc481d6980ee3f9c9ca072c59970637860ef2dafb0fb67f0c0",
             ),
             (
                 "Ja/Numbers/plain/again",
-                "2ecdc87ad6e6718f6d62e4e77698ceb22ccdbb33010711ca338c557a2631a813",
-                "5bef31e6a639904887d15a02e7826e1819f2acd3e945c38c1d8c0372ceb8dd0c",
+                "484732cd5e520dc949cc4dbb32cb00e4edef656699667708a90ae6168198602c",
+                "33ed11f17f6feff93d8681f9d17fcb3a25ff7196b16ff6dee00756d53195a699",
             ),
             (
                 "Ja/Numbers/plain/review",
-                "aa83e6e36efc4b0552f5af3eb2975b970015e54dda644a214ab4831bae9849b4",
-                "2c62165e69db3b50de98cbadb405ec4b8fc35d0e0b8f8cc8078e943ce6a1e389",
+                "f311899d483884bc9afa9e0d975663fa9017d33f53f21d27df696019a116e413",
+                "6e5769f531da89ce62998abb4892b4d8aa3c1c934f91f3d931bcb97fd4b57b20",
             ),
             (
                 "Ja/Numbers/composed/write",
-                "3d1ef91e356c51aae18c1a79450bfa8d88abe73032678fb23392729be104849e",
-                "ddac53037d6b0a47efc38ae72fc0618331f8908b0f5371499e71b5e62a145020",
+                "a9b1f07c7459e40b80e7ff49aef89dc2da311352defb9730f4071ab917769b12",
+                "b0c465c8a51cdad3252df63c8134334de0e6c8cda201382dc7b0ba990233ea1f",
             ),
             (
                 "Ja/Numbers/composed/again",
-                "58281f4d1988a4ea50b7ccd36c70d803076e3382ae8d605436cb7ff4cfe774e6",
-                "513efa3f4ff8be97760e3a753720f7b39fc23000a7e9a8bc5b5d807f970d6c18",
+                "03dc5ca0fd4b158e7374aac6f3eefef9c9e78058506f8fac25383d22595b28fe",
+                "d27f645028965f232b68d5491c612b5644301a2992f2876c7cf2af814af5955d",
             ),
             (
                 "Ja/Numbers/composed/review",
-                "bdddec18d4cb94a98ad885627ba16b428b6e7f42feee02b2b5fe678bf361343c",
-                "3628376609bf441609a73d1ff0c07d9b0e791ecc02e308d0b8a2e1053b4b20d8",
+                "9f1fe60c10cd072c50eb6b8beb6a1e5dfab4d53c33570d8d9f30168eb89bf124",
+                "67c6ea5d8f1aafa33be745347143b81731ff7c38bd5b00a12c995f525e2474eb",
             ),
             (
                 "Ja/Words/plain/write",
-                "a3b6287cc62519f5aff5bfbd075623deab45405e25a2163492b95cc9cd9e3a27",
-                "a3ce672336ecbb267a781b1d2081064c993ce986a11c81f7e5a228977e6c9830",
+                "6ccc1f4be4757b9ba988debff9f59b6e2454655a035023de08812d2f75e2e2d3",
+                "dc0e1fa576695858d48116fa21e990176723791d5f2163734f45d91f1252f04b",
             ),
             (
                 "Ja/Words/plain/again",
-                "e9005dbfca81ea5f131eaa328bb9833c519986029cec429fe620b5fd28243736",
-                "0a4c324de7fd3a46defe1b4c912c7d561bfb3368a66663983bf1f9bceaa14250",
+                "26ece42dacf17541c8dea419a75aa6dde4b721751bb89aae0ed6f5b58e687b4a",
+                "6a93971ced16dd5c4bcb47b4f27854ce81c691b4650c380d5d91b6a62b0781d3",
             ),
             (
                 "Ja/Words/plain/review",
-                "11190b770db846bac9b8df7c550fcc605909fa2f6716b4c21f75ac7decaba233",
-                "baf888d5ee735c5ebf98e1e99c735edc2f49a03089ce65c3b98c3e7e1566ef58",
+                "7e13587624ff684d793ac1edf9e87a16f1b8b22473ceac84e7e3dfd34c7d9396",
+                "53c9b8b1696ae02e83b77c73c100ce2ea35292c299381b184a695b4da42245ce",
             ),
             (
                 "Ja/Words/composed/write",
-                "35363563cb827a72ca8e3cc46d3b5fac5ed0e088b0188f25365e191664f03a34",
-                "385a413bb6369bbf8c0a790ec5a07ca23d659fa450359f726953f19ad90eff2f",
+                "3faaea12b71f1851c4c30cf8a6b2e4d3e259fb6d4e665d0f5f064394973a092c",
+                "1e61123e39bc5cb0f666859dceb5d6797965a6ad15329f4432aae77cf90bad05",
             ),
             (
                 "Ja/Words/composed/again",
-                "2fceb6c51b2bb9b8d19818f8cc9551c070c583e059e1163cbdca0e05206621b6",
-                "aa3b57bb156c9cfc82b8064322accc203fd3e40e995a05df3f73b0c39e383918",
+                "421699db9e427a526a17a6504bd49791ef3e4289d9ecdc0ea87a6c442270c507",
+                "9186b442380c749e1a9b9e1712384d774bc317b8cc5f84715c6fdb775888b4b1",
             ),
             (
                 "Ja/Words/composed/review",
-                "c7bd07da7230582fb44229d129b09895edb6e5ab7bcf9b28b7ed37178b4014db",
-                "0a6cb935f24648402d11d28c20bac07a82403240a28669248f44cb1f6fe03276",
+                "6da435bf79cf62861cb7c0b9d8be26535f16e78b6e0ec9749c0ed95839f074a6",
+                "7e6aafc7fff9cdbf51b0abad77d2c14fd76982c36e18c4593faa82e5e5c70ef6",
             ),
             (
                 "En/Numbers/plain/write",
-                "0c22fb31ea4f364a7560eec6d0b537c732a33e3f57091ef17afac9d8fe5f45f8",
-                "eee2bd24950a20ea90aa6251c92301afcb5554ea9f40593ad8638cba77c1e2d3",
+                "11fbb49d25198ed6adbefb740efebc86604843dfd2cd3bb93377fefa70f47284",
+                "5b68bf9ad4413f7c0f7fcd29b8c94a72af9c4c7c3f135766639c722f9ac65479",
             ),
             (
                 "En/Numbers/plain/again",
-                "f39c13f6a3d5fad4feeb7a502a69a50b5a7d96f50c0118df4c2f8413c2736430",
-                "bcd3be60b8cc836899424857e84650fb926687c41e68b75e18dbda0bfa69eec7",
+                "2a6b3b620b14d43ecc33109f99dc6a1de0b8c31e3e3f7ef56d53d90cd98fcb18",
+                "a11c395eb159b4e32342166d24a8cdac8cfaa6c784e72a0c3658f084ca6606b7",
             ),
             (
                 "En/Numbers/plain/review",
-                "b7237d24d8e3212619a8b0cb947625d094dd2c79c81ded9da0d5d2bccdef1bec",
-                "39c796a6702d9a21b5c145dfbf49ca5c5572f5cde4d66dfcb11d4b9d0a561994",
+                "38a47fd309f726e2c8ded67ca04ccb70f2006f23b5a2f1c4a91ff7f8837e6d25",
+                "4e464a5acda30874ecfc633f91b98e8dd095d42723662b48e49dfdadb02df947",
             ),
             (
                 "En/Numbers/composed/write",
-                "c432120625a9d06a46c7581d6c4566bfe96fc0938c11ac518d4dc0709e0117de",
-                "640ee19957a8c58512ec6ee9877db4750e07f715126244e4d7a6f02fa74b2134",
+                "fefb1be648d45acc0d43b92c91205e8046507a571b35fcb5df5eeea661844734",
+                "3fb368f093b15316df703c762d8747bd27c7490a9328adcbc51e729629c7f9f5",
             ),
             (
                 "En/Numbers/composed/again",
-                "dd08a37fe29ea9934b4f930f5d9b208f495c93f65e8f514896604e1c36d0ab5b",
-                "5bdb54491c464c78034ab7a015c2ac6e0e4d94d60b6e40cf46b9cffb11dc31d1",
+                "74b0501ee5534d80ef5807b356c42d8ac04f750ef04ec43157e26422a245baed",
+                "d9c4242c851f91a5592d37b05399d2f174ccfcece63b1a3a704610391fc0846b",
             ),
             (
                 "En/Numbers/composed/review",
-                "35fa5598ca8f3092f1a91840b3cedb9756b3203b3ec0cb4e37c0037f382d2b41",
-                "354d4ecc566bf19faa5dc3f3e847f5dff2d094dfebdbfd9ffd841186d9b497e2",
+                "8b588d9b63e535d93af6532a40531692af142e414dbced9f10f61afe1cf5cae2",
+                "7349f2f52bc7d7abdcf1e81a909f8482b71f0e9b724b4c96246080f6a5ec20fa",
             ),
             (
                 "En/Words/plain/write",
-                "2c31fa45ce7e157279709e1c178fe6affa29d6c7931fac61b6089badd2e4e179",
-                "c2e047d05445d9b3ecc6fa67b89d1f60c34bc83bc3961282df3e35145fea8332",
+                "2b3084f16f66f891f05a332ca8d1fac72cd7582a6ce97ffd8bd7666eb501af88",
+                "60889d8fc9c3d6743eefa6ac5606d4260cb4ef4e1379a8327c99c6d62bb364ef",
             ),
             (
                 "En/Words/plain/again",
-                "3d03149a6cc7b38cae07f545aa161ec8f97dbd582a6bce84434314de02ce019b",
-                "100c3bac9903771e3ceef2a590bc18631d8e147cf969183530ef3fa8e2a9f97c",
+                "c8f93758e71939e87e479fcc7f70938471f07b3392de5435011c94eb7764bbb9",
+                "97a4ec6d80d11e3d397adca1290105d549bfa4be77a1160c0ca3aa24c6957ad0",
             ),
             (
                 "En/Words/plain/review",
-                "45132077f68720da2616c7c5a1d642847895b2ee15f7f716a361bb4c03939e85",
-                "495813f2d1fe08bb9c738d8113269957ec3de3b085131c45c79569a290f441a5",
+                "45baf4a369409bcf5ea9d8363a2de4aee54c42132a6416f9e53b83a1ea916a9f",
+                "d518fbb115d9d9b31a7a2a0f175ec89f947c7d5fea141a6bf41a7769e441ae4b",
             ),
             (
                 "En/Words/composed/write",
-                "7beb4ffac180642fd6a7f196aced11ecf499b46c7ff4ab9f596b4d0bd38e8958",
-                "0b07188c80a6811c64d7a3dfe73f1dc21605220e382b9f1ef563e09c62cdc651",
+                "29f206d6b501d30e232edee8cda6ac439b120c500f4287e61f0fd1c1cac983a7",
+                "83602b5ae23505669e0986bf1996722f048ecea80ef9522b20ef3c90b4ac4232",
             ),
             (
                 "En/Words/composed/again",
-                "220f33fbca224f6bc79aef755172fb93c32f5d9cd2fe4a7bd19e6cc82120dcb9",
-                "7021a137dc8ed04d375a67957cb0c5816c60a3f397640be65b12786c60b7ba67",
+                "359f7f1e0b22c61cd518f225be70530a221324439495e87ea1b49ac662ba9f16",
+                "36abc89adfdc0805f2b05e00f37d382b6c2f0bcc3903c65927d03e7c262aa328",
             ),
             (
                 "En/Words/composed/review",
-                "9b03e743cc7ebf8316ce38dc17f9f1edfa6f61b1b666f401cf5471cb5b44fc10",
-                "8bbdacc6d7562e3176e9a2190ab89cdc2736184f46f1fc74ca6c878dae0dacd7",
+                "d4e5b4c9739aa6be2265d7aa02c0115b8ec94ff9f75bf11f0309537990de1686",
+                "7178ef173dfc5211af7139dadc45f6cbce464ac6ca57cb98680e7cac14715d91",
             ),
         ];
         let mut seen = 0;

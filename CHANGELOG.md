@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Updated the English examples and retry guidance for side counts and rotation to help prevent shapes and colors from being lost when a drawing command cannot be read. Both languages now specify a diameter or radius for polygons.
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.

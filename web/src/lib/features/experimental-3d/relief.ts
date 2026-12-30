@@ -203,6 +203,19 @@ export type Space={parts:Part[]; stands:Stand[]; plate:Plate};
 const sceneryLight:Partial<Record<Sky,readonly [number,number]>>={mist:[1.25,5],stars:[1.25,0],water:[.9,1.6]};
 const lightOf=(sky:Sky)=>sceneryLight[sky] ?? [1.25,0] as const;
 
+type PaintLayer={
+	source:number; vao:WebGLVertexArrayObject|null; alpha:number; opacity:number;
+	near:number; forward:number; order:number;
+};
+const opaque=(m:PaintLayer)=>!!m.vao && m.alpha*m.opacity>.85;
+
+export function paintOrder(body:boolean,space:boolean){
+	// The presence sheet draws without depth testing and must go under every mark.
+	return (a:PaintLayer,b:PaintLayer)=>Number(b.source<0)-Number(a.source<0) ||
+		(body?Number(opaque(b))-Number(opaque(a)):0) ||
+		(space?a.near-b.near:a.forward-b.forward) || a.order-b.order;
+}
+
 export function open3d(canvas:HTMLCanvasElement) {
 	const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
 	if (!gl) throw Error('WebGL2 unavailable');
@@ -369,6 +382,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		const places=layers.filter(m=>m.place), things=layers.filter(m=>!m.place);
 		const {cast,glass,tilt}=composition(things,places);
+		const compare=paintOrder(!!body,!!space);
 		const link:Link={path:new Float32Array(4),color:[0,0,0],power:0,progress:0,bend:0,reunion:false};
 		const reply:Link={...link,path:new Float32Array(4),color:[0,0,0]};
 		const wakes=new Float32Array(16), calm=new Float32Array(16), unlit:Link={...link,path:new Float32Array(4)};
@@ -461,9 +475,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 				}
 				// Transparent paint must be composited back to front from
 				// the current eye, including the return behind the work.
-				const opaque=(m:typeof things[number])=>!!m.vao && m.alpha*m.opacity>.85;
-				things.sort((a,b)=>(body?Number(opaque(b))-Number(opaque(a)):0) || Number(b.source<0)-Number(a.source<0) ||
-					(space?a.near-b.near:a.forward-b.forward) || a.order-b.order);
+				things.sort(compare);
 				const from=dialogue?undefined:cast.get(light[1]), to=dialogue?undefined:cast.get(light[2]);
 				link.power=reply.power=0;
 				wakes.fill(0);

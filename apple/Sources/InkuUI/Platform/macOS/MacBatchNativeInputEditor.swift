@@ -566,10 +566,8 @@ struct BatchNativeInputEditor: NSViewRepresentable {
 @MainActor
 final class BatchEditorTextView: NSTextView {
     var phraseCaret: ((Int, String) -> Int?)?
-    private var phraseClick: Task<Void, Never>?
 
     override func mouseDown(with event: NSEvent) {
-        phraseClick?.cancel()
         let point = convert(event.locationInWindow, from: nil)
         let hit = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
         guard event.clickCount == 1, event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty,
@@ -582,20 +580,15 @@ final class BatchEditorTextView: NSTextView {
         let source = string
         let began = ProcessInfo.processInfo.systemUptime
         super.mouseDown(with: event)
-        let selection = selectedRange()
-        guard selection.length == 0, string == source, !hasMarkedText(),
-              ProcessInfo.processInfo.systemUptime - began < NSEvent.doubleClickInterval else { return }
-        if let up = NSApp.currentEvent, up.type == .leftMouseUp,
-           up.locationInWindow != event.locationInWindow { return }
-        // Let AppKit finish word selection on a second click before folding.
-        phraseClick = Task { @MainActor [weak self] in
-            if caret <= index {
-                try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
-            }
-            guard !Task.isCancelled, let self, window?.firstResponder === self,
-                  !hasMarkedText(), string == source, selectedRange() == selection else { return }
-            setSelectedRange(NSRange(location: caret, length: 0))
-        }
+        guard window?.firstResponder === self, string == source,
+              !hasMarkedText(), ProcessInfo.processInfo.systemUptime - began < 0.5 else { return }
+        // A small drift can select a single glyph when it crosses the glyph's midpoint.
+        if let up = NSApp.currentEvent, up.type == .leftMouseUp {
+            guard abs(up.locationInWindow.x - event.locationInWindow.x) <= 4,
+                  abs(up.locationInWindow.y - event.locationInWindow.y) <= 4 else { return }
+        } else if selectedRange().length != 0 { return }
+        // A second click goes straight to AppKit for native word selection.
+        setSelectedRange(NSRange(location: caret, length: 0))
     }
 
     var focusOnAttach = false

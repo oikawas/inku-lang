@@ -140,11 +140,6 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                               shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
-            (other as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
-        }
-
         @objc private func tappedPhrase() {
             guard let target = tapTarget else { return }
             tapTarget = nil

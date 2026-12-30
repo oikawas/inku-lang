@@ -31,7 +31,7 @@ import InkuPersistence
         let layout = try XCTUnwrap(view.layoutManager)
         let container = try XCTUnwrap(view.textContainer)
         window.makeFirstResponder(view)
-        func click(_ word: String) throws {
+        func click(_ word: String, drift: CGFloat = 0, count: Int = 1) throws {
             layout.ensureLayout(for: container)
             let index = (source as NSString).range(of: word).location
             let rect = layout.boundingRect(forGlyphRange: NSRange(location: layout.glyphIndexForCharacter(at: index),
@@ -39,13 +39,13 @@ import InkuPersistence
             let point = view.convert(NSPoint(x: rect.midX + view.textContainerOrigin.x,
                                              y: rect.midY + view.textContainerOrigin.y), to: nil)
             func event(_ type: NSEvent.EventType) throws -> NSEvent {
-                try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                let location = type == .leftMouseUp ? NSPoint(x: point.x + drift, y: point.y - drift) : point
+                return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+                    context: nil, eventNumber: 1, clickCount: count, pressure: 1))
             }
             NSApp.postEvent(try event(.leftMouseUp), atStart: true)
             view.mouseDown(with: try event(.leftMouseDown))
-            RunLoop.main.run(until: Date().addingTimeInterval(NSEvent.doubleClickInterval + 0.05))
         }
         func folded(_ word: String) -> Bool {
             layout.ensureLayout(for: container)
@@ -58,12 +58,18 @@ import InkuPersistence
             XCTAssertFalse(folded(body))
             try click(body)
             XCTAssertFalse(folded(body))
-            try click(word)
+            try click(word, drift: 4)
             XCTAssertTrue(folded(body), "Second click should fold \(word)")
             try click(word)
             XCTAssertFalse(folded(body))
         }
         XCTAssertTrue(folded("横2"))
+        try click("上", drift: 5)
+        XCTAssertFalse(folded("横0"))
+        try click("上")
+        XCTAssertTrue(folded("横0"))
+        try click("上", count: 2)
+        XCTAssertGreaterThan(view.selectedRange().length, 0)
         try click("赤い")
         XCTAssertTrue(folded("横0"))
         XCTAssertTrue(window.firstResponder === view)

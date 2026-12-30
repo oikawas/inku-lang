@@ -70,13 +70,23 @@ class SharedC2FixtureTest {
             listOf("stage1_model", "history", "stage1_model", ""), listOf("stage2_model", "history", "stage2_model", ""),
             listOf("color_catalog_id", "history", "catalog_id", ""),
             listOf("canvas_aspect", "history", "render_canvas_aspect", ""), listOf("annotation_note", "annotation", "note", ""),
+            listOf("title", "history", "title", ""),
         ), fields)
-        assertEquals("abc12345\n朝の海\n線\naabbccdd\nccdd\nclaude\ngemini\nsora\n16:9\n青い空", items[0].searchText)
+        assertEquals("abc12345\n朝の海\n線\naabbccdd\nccdd\nclaude\ngemini\nsora\n16:9\n青い空\n", items[0].searchText)
+        val unknown = plan.fields.last().copy(keys = listOf("unknown"))
+        val error = runCatching { items.first().searchText(listOf(unknown)) }.exceptionOrNull()
+        assertEquals("Unknown library search record/key: history/unknown", error?.message)
         val cases = data.getJSONArray("cases")
         for (i in 0 until cases.length()) {
             val row = cases.getJSONObject(i)
             val query = row.getString("query")
-            val expected = row.getJSONArray("ids").strings().sorted()
+            val shared = row.getJSONArray("ids").strings().sorted()
+            // Android has no titles. Only abc12345 matches these queries by title alone.
+            // The percent and underscore also occur in def45678's note, which must still match.
+            val expected = when (query) {
+                "夕凪", "bLuE%_bAy", "%", "_" -> shared - "abc12345"
+                else -> shared
+            }
             assertEquals(query, expected, items.filter { LibrarySearchPlan.forQuery(query).matches(it) }.map { it.id }.sorted())
             assertEquals(query, expected, filterAndSortLibraryItems(items, query, false, HistorySortOrder.NewestFirst).map { it.id }.sorted())
         }

@@ -63,6 +63,7 @@ data class HistoryListItem(
 
     private fun storedSearchValue(record: String, key: String): String? = when (record to key) {
         "history" to "id" -> id
+        "history" to "title" -> null // Android does not store work titles.
         "history" to "input" -> originalInput
         "history" to "ddl" -> normalizedDdl
         "history" to "render_hash" -> renderHash

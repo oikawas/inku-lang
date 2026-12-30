@@ -1,7 +1,7 @@
 //! How the hand sways the members of placed groups: their sizes and tilts.
 //!
-//! A statement's members sway one by one, except on a horizontal or vertical
-//! line, where these rules keep a drawn thing whole (render engine 118):
+//! A statement's members sway one by one, except on a straight
+//! line, where these rules keep a drawn thing whole (render engine 119):
 //!
 //! - A bar (a box at least four times as long as it is wide) does not sway: keys,
 //!   rungs and pillars keep their length and stand straight.
@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use inku_score::ResolvedPlacementRecipe;
+use inku_score::math::DetFloat;
 
 use crate::determinism::hash01;
 use crate::geometry::{point_from_short_side_units, point_to_short_side_units};
@@ -50,10 +51,12 @@ pub(crate) struct Layer<'a> {
     pub seed: Seed,
 }
 
-#[derive(Clone, Copy, Eq, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 enum LineAxis {
     Horizontal,
     Vertical,
+    /// A unit vector in short-side units.
+    Slant(f64, f64),
 }
 
 impl LineAxis {
@@ -62,7 +65,28 @@ impl LineAxis {
         match stated.arrangement.as_ref()?.resolved.as_ref()?.recipe {
             ResolvedPlacementRecipe::HorizontalLine { .. } => Some(Self::Horizontal),
             ResolvedPlacementRecipe::VerticalLine { .. } => Some(Self::Vertical),
+            ResolvedPlacementRecipe::DiagonalLine { step } => {
+                // The step is already in short-side units (`segment_span`).
+                let length = step.x.dhypot(step.y);
+                if length <= 0.0 {
+                    None
+                } else if step.y.abs() <= 1e-9 * length {
+                    Some(Self::Horizontal)
+                } else if step.x.abs() <= 1e-9 * length {
+                    Some(Self::Vertical)
+                } else {
+                    let sign = if step.x < 0.0 { -1.0 } else { 1.0 };
+                    Some(Self::Slant(sign * step.x / length, sign * step.y / length))
+                }
+            }
             _ => None,
+        }
+    }
+
+    fn same(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Slant(a, b), Self::Slant(c, d)) => (a * d - b * c).abs() <= 0.02,
+            _ => self == other,
         }
     }
 
@@ -70,6 +94,7 @@ impl LineAxis {
         match self {
             Self::Horizontal => point.x,
             Self::Vertical => point.y,
+            Self::Slant(x, y) => point.x * x + point.y * y,
         }
     }
 }
@@ -94,7 +119,14 @@ impl Placed {
     }
 
     fn extent(&self, axis: LineAxis) -> f64 {
-        axis.along(self.bounds.max) - axis.along(self.bounds.min)
+        let (w, h) = (
+            self.bounds.max.x - self.bounds.min.x,
+            self.bounds.max.y - self.bounds.min.y,
+        );
+        match axis {
+            LineAxis::Slant(x, y) => w * x.abs() + h * y.abs(),
+            _ => axis.along(self.bounds.max) - axis.along(self.bounds.min),
+        }
     }
 
     fn area(&self) -> f64 {
@@ -146,7 +178,13 @@ fn fills_frame(
     canvas: Option<CanvasSize>,
 ) -> bool {
     let row = &layers[index];
-    if row.members.len() < 2 || !upright_square(row.stated) || LineAxis::of(row.stated).is_none() {
+    if row.members.len() < 2
+        || !upright_square(row.stated)
+        || !matches!(
+            LineAxis::of(row.stated),
+            Some(LineAxis::Horizontal | LineAxis::Vertical)
+        )
+    {
         return false;
     }
     let bounds = |i: usize| Placed::of(&instructions[i], canvas).bounds;
@@ -262,7 +300,7 @@ fn gather_things(
         let mine = &placed[&index];
         let joined = found.iter_mut().find_map(|things| {
             let first = things.layers[0].0;
-            if things.axis != axis || layers[first].context != layer.context {
+            if !things.axis.same(axis) || layers[first].context != layer.context {
                 return None;
             }
             // The same shape laid exactly on itself shows its other color only
@@ -332,6 +370,13 @@ fn stand_off(
     if left.len() != right.len() {
         return StandOff::Apart;
     }
+    // A reversed row counts the same places from the other end.
+    let ordered = |row: &[Placed]| {
+        let mut row = row.to_vec();
+        row.sort_by(|a, b| axis.along(a.center).total_cmp(&axis.along(b.center)));
+        row
+    };
+    let (left, right) = (&ordered(left)[..], &ordered(right)[..]);
     let within = |limit: f64| {
         left.iter()
             .zip(right)

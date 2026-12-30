@@ -264,6 +264,28 @@ pub(crate) fn surface_contour(
         )),
         MarkGeometry::Line { .. } | MarkGeometry::FreeLine { .. } | MarkGeometry::Arc(_) => None,
     };
+    let contour = contour.map(|points| {
+        if matches!(
+            geometry,
+            MarkGeometry::Cloudform { .. } | MarkGeometry::Crescent { .. }
+        ) {
+            return points;
+        }
+        let Some(variation) = instruction
+            .variation
+            .as_ref()
+            .filter(|variation| crate::determinism::needs_contour_variation(variation))
+        else {
+            return points;
+        };
+        let length = crate::mark_paths::measured_path_length(&points, true);
+        crate::geometry::bent_outline(
+            &points,
+            variation,
+            context.seed_for(instruction),
+            crate::mark_paths::amplitude_for_length(instruction, canvas, length),
+        )
+    });
     contour.map(|points| {
         if !context.geometry_transform.is_identity() {
             geometry_points(instruction, context, &points)

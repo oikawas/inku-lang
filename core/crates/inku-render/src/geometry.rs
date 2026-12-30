@@ -295,7 +295,8 @@ pub fn closed_contour_with_variation(
     let axis_x = variation.dimensions.contains(&Dimension::PositionX);
     let axis_y = variation.dimensions.contains(&Dimension::PositionY);
     let count = points.len();
-    points
+    let (amplitude, bend) = split_amplitude(points, variation, amplitude);
+    let varied: Vec<Point> = points
         .iter()
         .enumerate()
         .map(|(index, point)| {
@@ -308,7 +309,88 @@ pub fn closed_contour_with_variation(
             );
             offset_contour_point(*point, offset, center, axis_x, axis_y)
         })
-        .collect()
+        .collect();
+    bend_whole(points, varied, variation, seed, bend)
+}
+
+/// How much of a closed shape's sway its two sides may do
+/// against each other, and how much bends the shape as a whole.
+fn split_amplitude(points: &[Point], variation: &Variation, amplitude: f64) -> (f64, f64) {
+    let (w, h) = extent(points);
+    let (axis_x, axis_y) = (
+        variation.dimensions.contains(&Dimension::PositionX),
+        variation.dimensions.contains(&Dimension::PositionY),
+    );
+    // A sway along the length alone leaves the width as it is.
+    if axis_x != axis_y && axis_x == (w > h) {
+        return (amplitude, 0.0);
+    }
+    let cap = 0.4 * w.min(h);
+    if amplitude <= cap {
+        return (amplitude, 0.0);
+    }
+    let line = amplitude * w.max(h) / (2.0 * (w + h));
+    (cap, line * (1.0 - cap / amplitude))
+}
+
+fn extent(points: &[Point]) -> (f64, f64) {
+    let f = |g: fn(&Point) -> f64| {
+        let v = points.iter().map(g);
+        v.clone().fold(f64::MIN, f64::max) - v.fold(f64::MAX, f64::min)
+    };
+    (f(|p| p.x), f(|p| p.y))
+}
+
+/// The stated outline moved by its bend alone: what a surface fills.
+pub(crate) fn bent_outline(
+    corners: &[Point],
+    variation: &Variation,
+    seed: Seed,
+    amplitude: f64,
+) -> Vec<Point> {
+    let (_, bend) = split_amplitude(corners, variation, amplitude);
+    if bend <= 0.0 {
+        return corners.to_vec();
+    }
+    let steps = if corners.len() <= 12 { 48 } else { 1 };
+    let mut base = Vec::with_capacity(corners.len() * steps);
+    for index in 0..corners.len() {
+        let (a, b) = (corners[index], corners[(index + 1) % corners.len()]);
+        for step in 0..steps {
+            let t = step as f64 / steps as f64;
+            base.push(Point::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
+        }
+    }
+    bend_whole(&base, base.clone(), variation, seed, bend)
+}
+
+fn bend_whole(
+    base: &[Point],
+    mut varied: Vec<Point>,
+    variation: &Variation,
+    seed: Seed,
+    bend: f64,
+) -> Vec<Point> {
+    if bend <= 0.0 {
+        return varied;
+    }
+    let (w, h) = extent(base);
+    let tall = h > w;
+    let at = |p: &Point| if tall { p.y } else { p.x };
+    let low = base.iter().map(at).fold(f64::MAX, f64::min);
+    let length = w.max(h);
+    let span = settle_span(variation);
+    for (point, from) in varied.iter_mut().zip(base) {
+        let t = ((at(from) - low) / length).clamp(0.0, 1.0);
+        let offset =
+            sample_offset(t, variation, seed ^ 0x5eed, (t * 97.0) as usize, bend) * settle(t, span);
+        if tall {
+            point.x += offset;
+        } else {
+            point.y += offset;
+        }
+    }
+    varied
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -335,6 +417,10 @@ pub fn edge_contour_with_anchors(
 ) -> AnchoredContour {
     let mut points = Vec::new();
     let mut anchors = BTreeSet::new();
+    let (amplitude, bend) = variation.map_or((amplitude, 0.0), |variation| {
+        split_amplitude(corners, variation, amplitude)
+    });
+    let mut base = Vec::new();
     for index in 0..corners.len() {
         let start = corners[index];
         let end = corners[(index + 1) % corners.len()];
@@ -360,7 +446,20 @@ pub fn edge_contour_with_anchors(
                 })
                 .collect()
         };
-        points.extend_from_slice(&edge[..edge.len().saturating_sub(1)]);
+        let n = edge.len().saturating_sub(1);
+        if bend > 0.0 {
+            for step in 0..n {
+                let t = step as f64 / n as f64;
+                base.push(Point::new(
+                    start.x + (end.x - start.x) * t,
+                    start.y + (end.y - start.y) * t,
+                ));
+            }
+        }
+        points.extend_from_slice(&edge[..n]);
+    }
+    if let Some(variation) = variation {
+        points = bend_whole(&base, points, variation, seed, bend);
     }
     AnchoredContour { points, anchors }
 }
@@ -645,6 +744,203 @@ mod tests {
                         "{seed}: the middle keeps the full variation"
                     );
                 }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod thin_sway {
+    use super::*;
+    use crate::mark_paths::{amplitude_for_length, measured_path_length};
+    use crate::types::Instruction;
+
+    fn mark(level: &str) -> Instruction {
+        serde_json::from_value(serde_json::json!({
+            "primitive":"square","position":[0.2,0.4],"size":[0.48,0.005],
+            "weight":"pencil","filled":true,"rotation":31.,
+            "variation":{"amplitude":level,"frequency":"medium","quality":"perlin",
+                "dimensions":["position_x","position_y"]}
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn cap_is_continuous_and_longitudinal_sway_is_unchanged() {
+        for tall in [true, false] {
+            let center = Point::new(0., 0.);
+            let (rx, ry) = if tall { (2.5, 240.) } else { (240., 2.5) };
+            let base = circle_points(center, rx, ry, 96);
+            let mut v = mark("medium").variation.unwrap();
+            for x in [true, false] {
+                v.dimensions = vec![if x {
+                    Dimension::PositionX
+                } else {
+                    Dimension::PositionY
+                }];
+                let draw = |amp| closed_contour_with_variation(&base, center, &v, 7, amp);
+                for amp in [1., 2., 20.] {
+                    let varied = draw(amp);
+                    let (local, bend) = split_amplitude(&base, &v, amp);
+                    if x == tall && amp > 2. {
+                        assert_eq!(local, 2.);
+                        assert!(bend > 0.);
+                        assert_ne!(bent_outline(&base, &v, 7, amp), base);
+                    } else {
+                        for (i, p) in base.iter().enumerate() {
+                            let off = sample_offset_periodic(i as f64 / 96., &v, 7, i, amp);
+                            assert_eq!(varied[i], offset_contour_point(*p, off, center, x, !x));
+                        }
+                    }
+                }
+                for (a, b) in draw(2.).iter().zip(draw(2. + 1e-9)) {
+                    assert!((a.x - b.x).abs() + (a.y - b.y).abs() < 2e-9);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn thin_ellipses_boxes_and_triangles_keep_their_middle_width() {
+        let canvas = CanvasSize::new(1000., 1000.);
+        let center = Point::new(440., 402.5);
+        let ellipse = circle_points(center, 240., 2.5, 96);
+        for level in ["fine", "medium"] {
+            let m = mark(level);
+            let v = m.variation.as_ref().unwrap();
+            let amp = |p: &[Point]| amplitude_for_length(&m, canvas, measured_path_length(p, true));
+            assert!(amp(&ellipse) > 2.);
+            for seed in [3, 7, 23, 91] {
+                let e = closed_contour_with_variation(&ellipse, center, v, seed, amp(&ellipse));
+                for i in 20..=28 {
+                    assert!((0.0..=9.).contains(&(e[i].y - e[96 - i].y)));
+                }
+                for triangle in [false, true] {
+                    let mut corners = vec![
+                        Point::new(200., 400.),
+                        Point::new(680., if triangle { 402.5 } else { 400. }),
+                        Point::new(200., 405.),
+                    ];
+                    if !triangle {
+                        corners.insert(2, Point::new(680., 405.));
+                    }
+                    let edge =
+                        edge_contour_with_anchors(&corners, Some(v), seed, amp(&corners), canvas);
+                    let last = *edge.anchors.last().unwrap();
+                    for i in 18..=30 {
+                        let width = edge.points[last - i].y - edge.points[i].y;
+                        let stated = if triangle {
+                            5. * (1. - i as f64 / 48.)
+                        } else {
+                            5.
+                        };
+                        assert!((width - stated).abs() <= 4. + 1e-9);
+                        if !triangle {
+                            assert!(width > 0.);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rotating_and_stretching_preserves_the_width_limit_in_the_local_frame() {
+        use crate::affine::AffineTransform;
+        let center = Point::new(440., 402.5);
+        let canvas = CanvasSize::new(1000., 1000.);
+        let ellipse = circle_points(center, 240., 2.5, 96);
+        let corners = [
+            Point::new(200., 400.),
+            Point::new(680., 400.),
+            Point::new(680., 405.),
+            Point::new(200., 405.),
+        ];
+        for level in ["fine", "medium"] {
+            let m = mark(level);
+            let v = m.variation.as_ref().unwrap();
+            let amp = |p: &[Point]| amplitude_for_length(&m, canvas, measured_path_length(p, true));
+            let e = closed_contour_with_variation(&ellipse, center, v, 23, amp(&ellipse));
+            let b = edge_contour_with_anchors(&corners, Some(v), 23, amp(&corners), canvas);
+            let last = *b.anchors.last().unwrap();
+            for (sx, sy) in [(1., 1.), (1.2, 0.8)] {
+                let transform = AffineTransform::around(
+                    center,
+                    sx,
+                    sy,
+                    m.rotation.unwrap(),
+                    Point::new(20., 30.),
+                );
+                let axis = transform.vector(Point::new(0., 1.));
+                let check = |top, bottom| {
+                    let a = transform.apply(top);
+                    let b = transform.apply(bottom);
+                    let width = ((b.x - a.x) * axis.x + (b.y - a.y) * axis.y) / sy;
+                    assert!(width > 0. && width <= 1.8 * 5. * sy + 1e-9);
+                };
+                for i in 20..=28 {
+                    check(e[96 - i], e[i]);
+                    check(b.points[i], b.points[last - i]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn surface_follows_the_same_bend_before_rotation_and_affine_transform() {
+        use crate::affine::AffineTransform;
+        use crate::marks::{MarkContext, geometry_points};
+        let m = mark("medium");
+        let colors = std::collections::BTreeMap::new();
+        let canvas = CanvasSize::new(1000., 1000.);
+        let v = m.variation.as_ref().unwrap();
+        let corners = [
+            Point::new(200., 400.),
+            Point::new(680., 400.),
+            Point::new(680., 405.),
+            Point::new(200., 405.),
+        ];
+        let amp = amplitude_for_length(&m, canvas, measured_path_length(&corners, true));
+        for transform in [
+            AffineTransform::translation(Point::new(1., 0.)),
+            AffineTransform::around(Point::new(440., 402.5), 1.2, 0.8, 17., Point::new(2., 5.)),
+        ] {
+            let context = MarkContext {
+                canvas,
+                clip_canvas: None,
+                color_map: &colors,
+                work_assignment: &colors,
+                render_seed: Some(1),
+                instruction_seed_override: None,
+                instruction_index: 0,
+                mark_index: 0,
+                wild: false,
+                use_filters: false,
+                profile: crate::types::SvgProfile::Display,
+                support: crate::support::DEFAULT_SUPPORT,
+                geometry_transform: transform,
+                oil_fill_pass_limit: crate::fills::MAX_OIL_FILL_PASSES,
+                effects: Default::default(),
+            };
+            let surface = crate::surface_geometry::surface_contour(
+                crate::mark_geometry::MarkGeometry::Square {
+                    position: Point::new(0.2, 0.4),
+                    size: Point::new(0.48, 0.005),
+                },
+                &m,
+                context,
+            )
+            .unwrap();
+            let seed = context.seed_for(&m);
+            let edge = edge_contour_with_anchors(&corners, Some(v), seed, amp, canvas);
+            let mut shared = edge.points[..48].to_vec();
+            let local = line_with_variation(corners[0], corners[1], v, seed + 7919, 2., canvas);
+            for (p, q) in shared.iter_mut().zip(local) {
+                p.y -= q.y - 400.;
+            }
+            assert!(shared.iter().any(|p| (p.y - 400.).abs() > 0.1));
+            for (a, b) in geometry_points(&m, context, &shared).iter().zip(&surface) {
+                assert!((a.x - b.x).abs() + (a.y - b.y).abs() < 1e-9);
             }
         }
     }

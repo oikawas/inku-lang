@@ -171,8 +171,8 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `118` | **the same Score and seed perform differently, or the performable vocabulary grows** |
-| `onpu_engine_version` | Onpu generation and synthesis | `13` | the same input produces a different Onpu or sound |
+| `render_engine_version` | the drawing engine | `119` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `onpu_engine_version` | Onpu generation and synthesis | `17` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `89` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `42` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
 | Score `version` | the JSON Score schema | `0.27.0` | the schema's structure changes |
@@ -455,6 +455,12 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 119 — Row direction and bending thin shapes
+
+In reversed or diagonal rows, comb teeth could tilt and highlights drift away from their bodies. Projecting centers and widths onto the row applies the same alignment rules in either direction. The frame rule remains horizontal and vertical only. To keep hair and bamboo blinds from swelling, each edge can sway by up to 0.4 times the shorter side. The whole shape bends in proportion to the excess.
+
+Only versions and provenance changed in the twelve fixed Onpu examples. Three examples with affected rows changed both the material and the song layers for the same Score and seed, so Onpu advances to 17. DDL and the Score format are unchanged.
 
 ## engine 118 — Shallow arcs and framed rectangles
 

@@ -1,4 +1,4 @@
-//! How the hand sways the members of a horizontal or vertical line (render engine 113):
+//! How the hand sways the members of a straight row (render engine 119):
 //! bars stay as placed, and the parts of one thing sway as one body.
 
 mod typed_score;
@@ -180,7 +180,7 @@ fn arc_still(i: &Instruction) -> bool {
 #[test]
 fn shallow_arcs_off_a_line_still_sway() {
     for recipe in [
-        json!({"kind":"diagonal_line","step":[0.1,0.05]}),
+        json!({"kind":"polyline","points":[[0.1,0.2],[0.5,0.5],[0.9,0.2]]}),
         json!({"kind":"scatter_uniform_with_centroid_translation"}),
     ] {
         let rows = members(vec![placed(0, 4, 0.5, 0.5, recipe, arc(60.))]);
@@ -357,7 +357,31 @@ fn stout_members_and_bars_off_a_line_sway_as_before() {
         step,
         mark("square", 0.04, 0.4, "black"),
     )]);
-    assert!(sways(&blades[0]));
+    assert!(
+        blades[0]
+            .iter()
+            .all(|b| turn(b) == 0. && (width(b) - 0.04).abs() < 1e-10)
+    );
+    for recipe in [
+        json!({"kind":"scatter_uniform_with_centroid_translation"}),
+        json!({"kind":"place"}),
+        json!({"kind":"polyline","points":[[0.1,0.2],[0.5,0.5],[0.9,0.2]]}),
+        json!({"kind":"grid","columns":3,"rows":2,"filled_count":6,"cell_width":0.2,"cell_height":0.25,"centroid":[0.3,0.25],"translate_to_numeric_anchor":false}),
+    ] {
+        let bars = members(vec![placed(
+            0,
+            6,
+            0.5,
+            0.5,
+            recipe.clone(),
+            mark("square", 0.04, 0.4, "black"),
+        )]);
+        if recipe["kind"] == "grid" {
+            assert!(bars[0].iter().all(|b| width(b) == 0.04 && turn(b) == 0.));
+        } else {
+            assert!(sways(&bars[0]));
+        }
+    }
 }
 
 #[test]
@@ -556,5 +580,112 @@ fn both_exports_place_the_marks_where_the_drawing_does() {
             assert!((at.y - center.y).abs() < 1.0e-9);
             assert!((radii[0] - eye.radius.expect("a radius")).abs() < 1.0e-9);
         }
+    }
+}
+
+#[test]
+fn reversing_a_row_or_counting_from_the_fading_end_keeps_it_straight() {
+    for step in [
+        [-0.15, 0.],
+        [0., -0.15],
+        [0.15, 0.],
+        [0., 0.15],
+        [-0.12, 0.08],
+    ] {
+        let recipe = json!({"kind":"diagonal_line","step":step});
+        for fade in ["none", "directional"] {
+            let row = |shape| {
+                let mut line = placed(0, 5, 0.5, 0.5, recipe.clone(), shape);
+                line["arrangement"]["fade"] = json!(fade);
+                members(vec![line]).remove(0)
+            };
+            let bars = row(mark("square", 0.02, 0.16, "black"));
+            assert_eq!(bars.len(), 5);
+            assert!(
+                bars.iter()
+                    .all(|b| turn(b) == 0. && (width(b) - 0.02).abs() < 1e-10)
+            );
+            assert!(row(arc(60.)).iter().all(arc_still));
+            assert!(sways(&row(mark("square", 0.1, 0.1, "blue"))));
+        }
+    }
+}
+
+#[test]
+fn coincident_colors_counted_from_opposite_ends_still_show_the_lower_color() {
+    for (forward, step) in [
+        (
+            json!({"kind":"horizontal_line","cell_width":0.15}),
+            [-0.15, 0.],
+        ),
+        (
+            json!({"kind":"vertical_line","cell_height":0.15}),
+            [0., -0.15],
+        ),
+        (
+            json!({"kind":"diagonal_line","step":[0.12,-0.08]}),
+            [-0.12, 0.08],
+        ),
+    ] {
+        let rows = members(vec![
+            placed(0, 5, 0.5, 0.5, forward, mark("ellipse", 0.12, 0.1, "red")),
+            placed(
+                1,
+                5,
+                0.5,
+                0.5,
+                json!({"kind":"diagonal_line","step":step}),
+                mark("ellipse", 0.12, 0.1, "blue"),
+            ),
+        ]);
+        let mut visible = false;
+        for (lower, upper) in rows[0].iter().zip(rows[1].iter().rev()) {
+            assert!(close(instruction_anchor(lower), instruction_anchor(upper)));
+            visible |= width(lower) > width(upper) + 1e-6;
+        }
+        assert!(visible);
+    }
+}
+
+#[test]
+fn diagonal_highlights_and_outlines_follow_the_body_on_any_paper() {
+    for (w, h) in [(1000., 1000.), (2000., 1000.), (1000., 2000.)] {
+        let line = |i, x, y, m| {
+            placed(
+                i,
+                5,
+                x,
+                y,
+                json!({"kind":"diagonal_line","step":[0.12,-0.09]}),
+                m,
+            )
+        };
+        let mut outline = mark("ellipse", 0.12, 0.12, "black");
+        outline["filled"] = json!(false);
+        // The highlight offset is perpendicular to the step in short-side units.
+        let plan = on_paper(
+            vec![
+                line(0, 0.5, 0.5, mark("ellipse", 0.12, 0.12, "red")),
+                line(
+                    1,
+                    0.5 + 18. / w,
+                    0.5 + 24. / h,
+                    mark("ellipse", 0.03, 0.03, "white"),
+                ),
+                line(2, 0.5, 0.5, outline),
+            ],
+            json!([]),
+            CanvasSize::new(w, h),
+        );
+        let mut rows = [vec![], vec![], vec![]];
+        for (i, e) in plan.performed_instructions() {
+            let mut m = i.clone();
+            let a = instruction_anchor(i);
+            m.center = Some(Point::new(a.x * w / 1000., a.y * h / 1000.));
+            rows[e.original_instruction_index].push(m);
+        }
+        assert!(sways(&rows[0]));
+        assert_one_body(&rows[0], &rows[1], Point::new(0.018, 0.024), 0.25);
+        assert_one_body(&rows[0], &rows[2], Point::new(0., 0.), 1.);
     }
 }

@@ -157,6 +157,9 @@
 //!
 //! Engine 16 (2026-12-30) follows render 118. All twelve change only in
 //! provenance and version. The default 4:1 arcs of w12 still sway.
+//!
+//! Engine 17 (2026-12-31) follows render 119. Straight rows can change
+//! the music. These twelve fixtures change only in version and provenance.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -165,62 +168,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "4db8d24c428b415cca389221ab61e29429a6011e3b44be2e26fa050a4044cd88",
+        "915bf036230d0e5dd02797e2778313c56f598d94e91dc461af6c4ca2b391abf3",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "3d3326138a642d8bdfc79459d87bc0298246860597e583aeb8249c56c7e5acc8",
+        "0f338c4efba7fe7d318d15295dcf6622149e113cd819ee300b6d5f6f6ac70b26",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "9a276972ee32489025ff5e1d2cba11868a17c896e1776781006ca6a10d900dab",
+        "de4e051072332897c6350aa5771289c7e49778041b6813e9c4f1c1cd31438a9f",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "2eeeafb170fe8c6c7e53e1ac6e810d974c1ec34a20c738b62f95543d78970ce6",
+        "ad24b9382859f4ea78e53a4f9844f7c4290442fbe237dd0b472ea9c83050b072",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "8167c3db72d7b2cdd6a69ff90fc8061be93733a87f24317a27ab1ac6cb9cf898",
+        "3db5baaa42c6a9b967d3dc7c6085400c7f5053d3f9410c96e15824aa4524cec8",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "efce731d9d6c3e7ba5a85dfbf651bdb156e6915128691ffe1fac96e987427623",
+        "d7863cdeefb35667587effb448f66a85ee6c579e335403f6922f146b0aa56159",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "75ba5a564bd8af808ef041221e8245aeffb320fb2d223434a354b657aec5722d",
+        "d62e8a13ccbcce477f87b66b74d386d975b424ed22c293ee45766f0a87a7b3a3",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "61bfa06cce522ea0abd5ccb76dd930e8a2639b71b636fb3e661ebdddcdd7e34b",
+        "75a515c820aead59f75f0531937a00f6775b437428c737ce75c9f1ca60b1df8a",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "17606e50aa3a3496b26299c707ce0403ab6deb5679d5e5f2d2e972bf9e3005c7",
+        "cd849ef886d8c2a14f01abecfcab837916e2268df8e48890c4d22eb45ff5fc79",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "f8c4de35a5a190764aaae3f0a0461bfb8e68082e20c3f1f02811a33ff19ba2ad",
+        "c6969e72d6da87235b03197e85fa8aebee795b792eebdb39629eaf62d31c8838",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "1449865a6e19dd083c874b2fec3a36afc05932b0a246e1d2c46e33eafc6f029c",
+        "c1a4ab37d0afbb7663579362e3577cfdd5d3ac4ce0d270a798c7de725a02de5c",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "a503aaa5a1ba297ba12c9b0e55b2f669b5f3ab217de95be07ed1e05618dad45e",
+        "19788a8cd799d4bc9bebc72ad93bbf81826a79c8c0b2e0a469bf5b89f7207ed3",
     ),
 ];
 

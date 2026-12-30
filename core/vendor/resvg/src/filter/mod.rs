@@ -16,6 +16,7 @@ mod displacement_map;
 mod iir_blur;
 mod lighting;
 mod morphology;
+mod sparse;
 mod turbulence;
 
 // TODO: apply single primitive filters in-place
@@ -383,6 +384,19 @@ fn apply_inner(
     let ts = ts.post_translate(-region.x() as f32, -region.y() as f32);
     let region = region.translate_to(0, 0).ok_or(Error::InvalidRegion)?;
 
+    let image = match sparse::apply(filter, ts, region, source) {
+        Some(image) => image,
+        None => apply_primitives(filter, ts, region, source)?,
+    };
+    Ok((image, output_region))
+}
+
+fn apply_primitives(
+    filter: &usvg::filter::Filter,
+    ts: usvg::Transform,
+    region: IntRect,
+    source: &tiny_skia::Pixmap,
+) -> Result<Image, Error> {
     let mut results: Vec<FilterResult> = Vec::new();
 
     for primitive in filter.primitives() {
@@ -525,7 +539,7 @@ fn apply_inner(
     }
 
     if let Some(res) = results.pop() {
-        Ok((res.image, output_region))
+        Ok(res.image)
     } else {
         Err(Error::NoResults)
     }
@@ -1002,6 +1016,16 @@ fn apply_displacement_map(
     Ok(Image::from_image(pixmap, cs))
 }
 
+// Read the noise at the pixel centre plus half a user unit, as Skia does.
+fn noise_origin(region: IntRect, ts: usvg::Transform) -> (f64, f64) {
+    let (sx, sy) = ts.get_scale();
+    let offset = |scale: f32| 0.5 + 0.5 * scale as f64;
+    (
+        region.x() as f64 - ts.tx as f64 + offset(sx),
+        region.y() as f64 - ts.ty as f64 + offset(sy),
+    )
+}
+
 fn apply_turbulence(
     fe: &usvg::filter::Turbulence,
     region: IntRect,
@@ -1015,13 +1039,10 @@ fn apply_turbulence(
         return Ok(Image::from_image(pixmap, cs));
     }
 
-    // inku: read the noise where Skia (Chrome and the apps' screens) reads it:
-    // at the pixel's centre, half a user unit further. See INKU_PATCHES.md.
-    let offset = |scale: f32| 0.5 + 0.5 * scale as f64;
-
+    let (x, y) = noise_origin(region, ts);
     turbulence::apply(
-        region.x() as f64 - ts.tx as f64 + offset(sx),
-        region.y() as f64 - ts.ty as f64 + offset(sy),
+        x,
+        y,
         sx as f64,
         sy as f64,
         fe.base_frequency_x().get() as f64,

@@ -9,8 +9,9 @@ standalone lockfile are omitted; `core/Cargo.lock` pins dependencies.
 The README's chart links point to the upstream commit because the published
 crate does not include those images.
 
-There are five local patches. They are the turbulence patch, the mask layer
-patch, the clipped blur patch, the noise position patch and the turned grid patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
+There are six local patches. They are the turbulence patch, the mask layer
+patch, the clipped blur patch, the noise position patch, the turned grid patch and the
+sparse filter patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
 gone: it backported upstream's fix #1157 ("`feDisplacementMap` no longer applies
 `scale` twice", and the map is read with non-premultiplied colors), which resvg
 0.50.0 contains. Upstream 0.50.0's `src/filter/displacement_map.rs` and
@@ -135,7 +136,7 @@ Parsing and rasterizing these 21 at 1000 px took 156 s before and 9 s after, and
 the work with 283 fills 53.1 s before and 0.5 s after (one run each, five at a
 time, macOS, load average 7 to 8). `mask_layer_size` checks the size of this layer too.
 
-The noise position patch (2026-12-29, I-725) is confined to `apply_turbulence` in
+The noise position patch (2026-12-29, I-725) uses `noise_origin` in
 `src/filter/mod.rs`. Upstream reads the noise at the pixel's corner. Skia, which
 draws the screens (Chrome and the apps), reads it at the pixel's centre and half
 a unit of noise space further (`SkRasterPipeline`'s perlin noise stage), so the two
@@ -154,6 +155,38 @@ The patch leaves the translation to the second step as Skia does. A group that i
 turned keeps upstream's layer, and so does one turned by 180 degrees, as in Skia. Against Skia, of two filters under three turns and a skew
 at 200, 203 and 300 px, 0.4% to 12% of the pixels were beyond 32 levels before, and at
 most 0.06% after.
+
+The sparse filter patch (2026-12-30, I-823) changes the work done inside
+`src/filter`. The four IIR passes keep the original sequence of additions
+within each column. Adding adjacent rows in contiguous spans improves
+locality. The horizontal passes skip empty spans and the vertical passes
+skip empty channels. A standalone library test retains the earlier column
+recurrence for byte comparisons.
+
+`sparse.rs` handles only an unstitched `feTurbulence` used as the map of
+an `feDisplacementMap` of `SourceGraphic`, optionally followed by a
+`feGaussianBlur` of that result with both device sigmas below 2 px.
+Every primitive must use sRGB and cover the same device region as the
+filter. Other chains, degenerate scales, oversized axis tables and a
+displacement reach above 128 px use the general path. The last bound
+limits the number of neighbouring rows scanned per cell.
+
+Each occupied 16 px square is extended by half the largest absolute device
+scale of the displacement plus one pixel for rounding, rounded up to whole
+cells. The blur adds another 16 times the larger sigma plus 8 px, rounded
+up separately. Spans use full-image noise coordinates, the same bounded
+row pool (serial on Android), both intermediate alpha conversions and the
+same displacement sampler as the general path. Layer bounds stay unchanged.
+
+On macOS, the old and new release builds produced identical raw RGBA
+digests at a 1024 px long edge for 205 saved drawings and 411 sample SVGs.
+Four of these drawings also matched at 256, 512, 1000 and 2160 px.
+For nine drawings, one pair at a time, both builds started rendering
+the same SVG together. The two slowest inputs by previous render time
+went from 129.4 to 10.3 s and from 89.8 to 6.1 s at 1024 px.
+The one-minute load average at the start of each pair ranged from
+12.0 to 15.9. These timings exclude parsing and PNG encoding.
+The upstream comparison passed on macOS and Linux amd64.
 
 The seed is not a patch of this crate. `inku_svg_raster::screen_noise_seeds` writes
 each `feTurbulence` seed of 2^24 or more as the one the screens draw before resvg
@@ -201,6 +234,6 @@ wheel (`inku_render.svg_to_png`). The CLI records
 `inku_render.raster_identity_json()` beside its PNGs; the Server writes it
 only to its startup log, and its saved PNGs and thumbnails carry no record of
 the rasterizer. The identity is this crate's version and `inku.N`, N being the count of local
-patches above (`0.50.0+inku.5`). A new version or a new patch changes
+patches above (`0.50.0+inku.6`). A new version or a new patch changes
 `RASTER_IDENTITY` in `inku-render-python/src/lib.rs` in the same commit; its
 test reads this file and the vendored `Cargo.toml`.

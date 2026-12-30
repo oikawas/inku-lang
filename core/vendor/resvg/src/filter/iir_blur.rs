@@ -27,116 +27,91 @@
 
 use super::ImageRefMut;
 
-struct BlurData {
-    width: usize,
-    height: usize,
-    sigma_x: f64,
-    sigma_y: f64,
-    steps: usize,
-}
+use super::sparse::Bands;
 
-/// Applies an IIR blur.
-///
-/// Input image pixels should have a **premultiplied alpha**.
-///
-/// A negative or zero `sigma_x`/`sigma_y` will disable the blur along that axis.
-///
-/// # Allocations
-///
-/// This method will allocate a 2x `src` buffer.
+const STEPS: usize = 4;
+
+/// Applies an IIR blur to premultiplied pixels. A nonpositive sigma disables that axis.
 pub fn apply(sigma_x: f64, sigma_y: f64, src: ImageRefMut) {
-    let buf_size = (src.width * src.height) as usize;
-    let mut buf = vec![0.0; buf_size];
-    let buf = &mut buf;
+    let bands = Bands::full(src.width as usize);
+    apply_bands(sigma_x, sigma_y, src, &bands);
+}
 
-    let d = BlurData {
-        width: src.width as usize,
-        height: src.height as usize,
-        sigma_x,
-        sigma_y,
-        steps: 4,
+pub(super) fn apply_bands(sigma_x: f64, sigma_y: f64, src: ImageRefMut, bands: &Bands) {
+    let (w, h) = (src.width as usize, src.height as usize);
+    let coefficients = |s| {
+        if s > 0.0 {
+            gen_coefficients(s, STEPS)
+        } else {
+            (1.0, 1.0)
+        }
     };
-
-    let data = bytemuck::cast_slice_mut(src.data);
-    gaussian_channel(data, &d, 0, buf);
-    gaussian_channel(data, &d, 1, buf);
-    gaussian_channel(data, &d, 2, buf);
-    gaussian_channel(data, &d, 3, buf);
-}
-
-fn gaussian_channel(data: &mut [u8], d: &BlurData, channel: usize, buf: &mut [f64]) {
-    for i in 0..data.len() / 4 {
-        buf[i] = data[i * 4 + channel] as f64 / 255.0;
-    }
-
-    gaussianiir2d(d, buf);
-
-    for i in 0..data.len() / 4 {
-        data[i * 4 + channel] = (buf[i] * 255.0) as u8;
-    }
-}
-
-fn gaussianiir2d(d: &BlurData, buf: &mut [f64]) {
-    // Filter horizontally along each row.
-    let (lambda_x, dnu_x) = if d.sigma_x > 0.0 {
-        let (lambda, dnu) = gen_coefficients(d.sigma_x, d.steps);
-
-        for y in 0..d.height {
-            for _ in 0..d.steps {
-                let idx = d.width * y;
-
-                // Filter rightwards.
-                for x in 1..d.width {
-                    buf[idx + x] += dnu * buf[idx + x - 1];
+    let (lx, nx) = coefficients(sigma_x);
+    let (ly, ny) = coefficients(sigma_y);
+    let post_scale = ((nx * ny).sqrt() / (lx * ly).sqrt()).powi(2 * STEPS as i32);
+    // Outside the bands the buffer stays zero through every pass and channel.
+    let mut buf = vec![0.0; w * h];
+    let data: &mut [u8] = bytemuck::cast_slice_mut(src.data);
+    for channel in 0..4 {
+        let mut any = false;
+        for (y, row) in buf.chunks_exact_mut(w).enumerate() {
+            for span in bands.row(y) {
+                let start = (y * w + span.start) * 4;
+                let row = &mut row[span.clone()];
+                let mut filled = false;
+                for (out, pixel) in row.iter_mut().zip(data[start..].chunks_exact(4)) {
+                    filled |= pixel[channel] != 0;
+                    *out = pixel[channel] as f64 / 255.0;
                 }
-
-                let mut x = d.width - 1;
-
-                // Filter leftwards.
-                while x > 0 {
-                    buf[idx + x - 1] += dnu * buf[idx + x];
-                    x -= 1;
+                any |= filled;
+                if filled && sigma_x > 0.0 {
+                    for _ in 0..STEPS {
+                        for x in 1..row.len() {
+                            row[x] += nx * row[x - 1];
+                        }
+                        for x in (1..row.len()).rev() {
+                            row[x - 1] += nx * row[x];
+                        }
+                    }
                 }
             }
         }
-
-        (lambda, dnu)
-    } else {
-        (1.0, 1.0)
-    };
-
-    // Filter vertically along each column.
-    let (lambda_y, dnu_y) = if d.sigma_y > 0.0 {
-        let (lambda, dnu) = gen_coefficients(d.sigma_y, d.steps);
-        for x in 0..d.width {
-            for _ in 0..d.steps {
-                let idx = x;
-
-                // Filter downwards.
-                let mut y = d.width;
-                while y < buf.len() {
-                    buf[idx + y] += dnu * buf[idx + y - d.width];
-                    y += d.width;
+        if !any {
+            continue;
+        }
+        if sigma_y > 0.0 {
+            // Columns are independent. Keep each column's operation order,
+            // adding adjacent rows contiguously in each direction.
+            let add = |y, dst: &mut [f64], from: &[f64]| {
+                for span in bands.row(y) {
+                    for (to, value) in dst[span.clone()].iter_mut().zip(&from[span.clone()]) {
+                        *to += ny * value;
+                    }
                 }
-
-                y = buf.len() - d.width;
-
-                // Filter upwards.
-                while y > 0 {
-                    buf[idx + y - d.width] += dnu * buf[idx + y];
-                    y -= d.width;
+            };
+            for _ in 0..STEPS {
+                for y in 1..h {
+                    let (above, below) = buf.split_at_mut(w * y);
+                    add(y, below, &above[w * (y - 1)..]);
+                }
+                for y in (1..h).rev() {
+                    let (above, below) = buf.split_at_mut(w * y);
+                    add(y - 1, &mut above[w * (y - 1)..], below);
                 }
             }
         }
-
-        (lambda, dnu)
-    } else {
-        (1.0, 1.0)
-    };
-
-    let post_scale =
-        ((dnu_x * dnu_y).sqrt() / (lambda_x * lambda_y).sqrt()).powi(2 * d.steps as i32);
-    buf.iter_mut().for_each(|v| *v *= post_scale);
+        for (y, row) in buf.chunks_exact(w).enumerate() {
+            for span in bands.row(y) {
+                let start = (y * w + span.start) * 4;
+                for (v, pixel) in row[span.clone()]
+                    .iter()
+                    .zip(data[start..].chunks_exact_mut(4))
+                {
+                    pixel[channel] = (v * post_scale * 255.0) as u8;
+                }
+            }
+        }
+    }
 }
 
 fn gen_coefficients(sigma: f64, steps: usize) -> (f64, f64) {
@@ -144,3 +119,6 @@ fn gen_coefficients(sigma: f64, steps: usize) -> (f64, f64) {
     let dnu = (1.0 + 2.0 * lambda - (1.0 + 4.0 * lambda).sqrt()) / (2.0 * lambda);
     (lambda, dnu)
 }
+
+#[cfg(test)]
+mod tests;

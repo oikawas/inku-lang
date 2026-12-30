@@ -28,8 +28,8 @@ const PARALLEL_MIN_OCTAVE_PIXELS: usize = 65_536;
 
 // Keep the four channels adjacent. They share lattice points and interpolation
 // weights, so each octave can compute those once and interpolate all channels.
-type Gradient = [[f64; 4]; 2];
-type Lattice = (Vec<usize>, Vec<Gradient>);
+pub(super) type Gradient = [[f64; 4]; 2];
+pub(super) type Lattice = (Vec<usize>, Vec<Gradient>);
 
 static LATTICES: OnceLock<Mutex<VecDeque<(i32, Arc<Lattice>)>>> = OnceLock::new();
 static ROW_POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
@@ -49,7 +49,7 @@ struct AxisStitch {
     wrap: i32,
 }
 
-struct Coordinates {
+pub(super) struct Coordinates {
     x: Vec<Axis>,
     y: Vec<Axis>,
     ratios: Vec<f64>,
@@ -109,6 +109,7 @@ pub fn apply(
         let render = |(row_index, row): (usize, &mut [RGBA8])| {
             render_row(
                 row_index,
+                0,
                 row,
                 &coordinates,
                 num_octaves as usize,
@@ -117,33 +118,13 @@ pub fn apply(
                 gradient,
             );
         };
-        let pixel_count = width_usize.saturating_mul(height_usize);
-        // Row workers regressed preview latency on Pixel 9. Android retains
-        // prepared coordinates but executes rows on the calling render thread.
-        let parallel = !cfg!(target_os = "android")
-            && height_usize >= 16
-            && pixel_count >= PARALLEL_MIN_PIXELS
-            && pixel_count.saturating_mul(num_octaves as usize) >= PARALLEL_MIN_OCTAVE_PIXELS;
-        if parallel {
-            if let Some(pool) = row_pool() {
-                pool.install(|| {
-                    dest.data
-                        .par_chunks_mut(width_usize)
-                        .enumerate()
-                        .for_each(&render)
-                });
-            } else {
-                dest.data
-                    .chunks_mut(width_usize)
-                    .enumerate()
-                    .for_each(&render);
-            }
-        } else {
-            dest.data
-                .chunks_mut(width_usize)
-                .enumerate()
-                .for_each(&render);
-        }
+        rows(
+            dest.data,
+            width_usize,
+            width_usize.saturating_mul(height_usize),
+            num_octaves,
+            render,
+        );
         return;
     }
 
@@ -190,7 +171,7 @@ pub fn apply(
     }
 }
 
-fn lattice_for_seed(seed: i32) -> Arc<Lattice> {
+pub(super) fn lattice_for_seed(seed: i32) -> Arc<Lattice> {
     let cache = LATTICES.get_or_init(|| Mutex::new(VecDeque::new()));
     {
         let mut entries = cache
@@ -221,6 +202,25 @@ fn lattice_for_seed(seed: i32) -> Arc<Lattice> {
     computed
 }
 
+// Both the full and sparse paths use the same bounded pool and Android policy.
+pub(super) fn rows(
+    data: &mut [RGBA8],
+    width: usize,
+    pixels: usize,
+    octaves: u32,
+    render: impl Fn((usize, &mut [RGBA8])) + Sync + Send,
+) {
+    let parallel = !cfg!(target_os = "android")
+        && data.len() / width >= 16
+        && pixels >= PARALLEL_MIN_PIXELS
+        && pixels.saturating_mul(octaves as usize) >= PARALLEL_MIN_OCTAVE_PIXELS;
+    if let Some(pool) = parallel.then(row_pool).flatten() {
+        pool.install(|| data.par_chunks_mut(width).enumerate().for_each(render));
+    } else {
+        data.chunks_mut(width).enumerate().for_each(render);
+    }
+}
+
 fn row_pool() -> Option<&'static rayon::ThreadPool> {
     ROW_POOL
         .get_or_init(|| {
@@ -240,7 +240,7 @@ fn row_pool() -> Option<&'static rayon::ThreadPool> {
 }
 
 impl Coordinates {
-    fn new(
+    pub(super) fn new(
         width: usize,
         height: usize,
         offset_x: f64,
@@ -346,8 +346,9 @@ fn axis(point: f64, stitch: Option<AxisStitch>) -> Axis {
     }
 }
 
-fn render_row(
+pub(super) fn render_row(
     row_index: usize,
+    first: usize,
     row: &mut [RGBA8],
     coordinates: &Coordinates,
     octaves: usize,
@@ -357,7 +358,7 @@ fn render_row(
 ) {
     let y_start = row_index * octaves;
     for (x, pixel) in row.iter_mut().enumerate() {
-        let x_start = x * octaves;
+        let x_start = (first + x) * octaves;
         let mut sum = [0.0; 4];
         for octave in 0..octaves {
             let noise = noise2_prepared(

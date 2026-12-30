@@ -24,40 +24,42 @@ pub fn apply(
     debug_assert!(src.width == map.width && src.width == dest.width);
     debug_assert!(src.height == map.height && src.height == dest.height);
 
-    let w = src.width as i32;
-    let h = src.height as i32;
+    for (i, row) in map.data.chunks_exact(src.width as usize).enumerate() {
+        let start = i * src.width as usize;
+        for (x, pixel) in row.iter().enumerate() {
+            dest.data[start + x] = sample(fe, (scale_x, scale_y), src, pixel, x, i);
+        }
+    }
+}
 
-    let mut x: u32 = 0;
-    let mut y: u32 = 0;
-    for pixel in map.data.iter() {
-        let calc_offset = |channel| {
-            let c = match channel {
-                ColorChannel::B => pixel.b,
-                ColorChannel::G => pixel.g,
-                ColorChannel::R => pixel.r,
-                ColorChannel::A => pixel.a,
-            };
-
-            c as f32 / 255.0 - 0.5
+#[inline]
+pub(super) fn sample(
+    fe: &DisplacementMap,
+    (scale_x, scale_y): (f32, f32),
+    src: ImageRef,
+    pixel: &rgb::RGBA8,
+    x: usize,
+    y: usize,
+) -> rgb::RGBA8 {
+    let calc_offset = |channel| {
+        let c = match channel {
+            ColorChannel::B => pixel.b,
+            ColorChannel::G => pixel.g,
+            ColorChannel::R => pixel.r,
+            ColorChannel::A => pixel.a,
         };
 
-        let dx = calc_offset(fe.x_channel_selector());
-        let dy = calc_offset(fe.y_channel_selector());
-        let ox = (x as f32 + dx * scale_x).round() as i32;
-        let oy = (y as f32 + dy * scale_y).round() as i32;
+        c as f32 / 255.0 - 0.5
+    };
 
-        // TODO: we should use some kind of anti-aliasing when offset is on a pixel border
+    let dx = calc_offset(fe.x_channel_selector());
+    let dy = calc_offset(fe.y_channel_selector());
+    let ox = (x as f32 + dx * scale_x).round() as i32;
+    let oy = (y as f32 + dy * scale_y).round() as i32;
 
-        if x < w as u32 && y < h as u32 && ox >= 0 && ox < w && oy >= 0 && oy < h {
-            let idx = (oy * w + ox) as usize;
-            let idx1 = (y * w as u32 + x) as usize;
-            dest.data[idx1] = src.data[idx];
-        }
-
-        x += 1;
-        if x == src.width {
-            x = 0;
-            y += 1;
-        }
+    if ox >= 0 && ox < src.width as i32 && oy >= 0 && oy < src.height as i32 {
+        src.data[oy as usize * src.width as usize + ox as usize]
+    } else {
+        rgb::RGBA8::default()
     }
 }

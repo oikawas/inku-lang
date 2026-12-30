@@ -8,7 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Fixed a jump in the Web Exhibit backdrop when switching viewing styles.
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.
 - On Mac and iPad, press the same dotted words in the instructions again to hide the numbers you opened.
 - On Android, refining a work, such as changing its composition, draws with the stroke limit recorded in the original work, and within the limit when nothing is recorded. Before, changing the composition and laws and redrawing with a sketch used the app's setting.
@@ -1231,6 +1230,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.703 (2026-12-30 / Build 1796)
+
+- Fixed a jump in the Web Exhibit backdrop when switching viewing styles.
 
 ## v2.15.702 (2026-12-30 / Build 1795)
 

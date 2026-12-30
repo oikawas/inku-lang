@@ -29,7 +29,7 @@ private final class StartupGate: @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: root) }
         let reference = "fixture:model"
         let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!,
-                                        requiresAPIKey: false, models: [.init(id: "model", purposes: ["llm"])])
+                                        requiresAPIKey: false, models: [.init(id: "model")])
         let store = ProviderSettingsStore(url: root.appendingPathComponent("providers.json"))
         try await store.save(.init(providers: [provider], models: .init(stage1Model: reference, stage2Model: reference)))
         var preferences = DisplayPreferences()

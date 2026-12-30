@@ -80,7 +80,6 @@ public struct SignInPublicationDraft {
         public let id: String
         public let selected: Bool
         public let canToggle: Bool
-        public let purposes: [String]
     }
     private let publication: [String: Any]
     private var draft: [String: Any]?
@@ -88,9 +87,8 @@ public struct SignInPublicationDraft {
     public private(set) var dirty = false
     public private(set) var canRefresh = true
     public private(set) var canSave = true
-    /// The `published_models` (catalog order) and every model's `model_purposes` to save.
+    /// Published models in catalog order.
     public private(set) var savedModels: [String] = []
-    public private(set) var savedPurposes: [String: [String]] = [:]
 
     public init?(publication: ChatGPTPlanPublication) {
         guard let answer = try? JSONSerialization.jsonObject(with: publication.coreAnswer) as? [String: Any] else { return nil }
@@ -103,9 +101,6 @@ public struct SignInPublicationDraft {
     public mutating func toggleModel(_ id: String, selected: Bool) {
         apply(["kind": "toggle_model", "id": id, "selected": selected])
     }
-    public mutating func togglePurpose(_ id: String, purpose: String) {
-        apply(["kind": "toggle_purpose", "id": id, "purpose": purpose])
-    }
     /// Select or clear the given models; selecting skips those core cannot publish.
     public mutating func select(_ ids: [String], selected: Bool) {
         apply(["kind": "select_all", "ids": ids, "selected": selected])
@@ -117,18 +112,20 @@ public struct SignInPublicationDraft {
         if let edit { request["edit"] = edit }
         guard let answer = try? ProviderCoreSettings.call("sign_in_publication_draft", request),
               answer["outcome"] as? String == "ok" else { return false }
+        update(from: answer)
+        return true
+    }
+
+    mutating func update(from answer: [String: Any]) {
         draft = answer["draft"] as? [String: Any]
         rows = (answer["rows"] as? [[String: Any]] ?? []).compactMap { row in
             guard let id = row["id"] as? String else { return nil }
-            return Row(id: id, selected: row["selected"] as? Bool ?? false, canToggle: row["can_toggle"] as? Bool ?? false,
-                       purposes: row["purposes"] as? [String] ?? [])
+            return Row(id: id, selected: row["selected"] as? Bool ?? false, canToggle: row["can_toggle"] as? Bool ?? false)
         }
         dirty = answer["dirty"] as? Bool ?? false
         canRefresh = answer["can_refresh"] as? Bool ?? !dirty
         canSave = answer["can_save"] as? Bool ?? true
         let save = answer["save"] as? [String: Any] ?? [:]
         savedModels = save["published_models"] as? [String] ?? []
-        savedPurposes = save["model_purposes"] as? [String: [String]] ?? [:]
-        return true
     }
 }

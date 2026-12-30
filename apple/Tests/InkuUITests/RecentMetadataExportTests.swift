@@ -12,7 +12,7 @@ import XCTest
         await app.initialize()
         // Drawing needs a selected provider; a local one that is never contacted (a DDL draw sends nothing).
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-                                       models: [ProviderModelSettings(id: "model", purposes: ["llm"])])
+                                       models: [ProviderModelSettings(id: "model")])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         try? await app.selectSharedDrawingModel("fixture:model")
         app.inputMode = "ddl"

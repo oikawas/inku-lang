@@ -14,7 +14,7 @@ import InkuUI
         throw CheckFailure.message("Model selection fixture did not load its bundled Bootstrap: \(app.errorText ?? app.status)")
     }
     let provider = ProviderSettings(id: "selection-check", baseURL: URL(string: "http://127.0.0.1:1/v1")!, requiresAPIKey: false,
-        models: ["settings-default", "next-drawing", "later-drawing"].map { ProviderModelSettings(id: $0, purposes: ["llm"]) })
+        models: ["settings-default", "next-drawing", "later-drawing"].map { ProviderModelSettings(id: $0) })
     let configured = "selection-check:settings-default"
     let chosen = "selection-check:next-drawing"
     let subsequent = "selection-check:later-drawing"

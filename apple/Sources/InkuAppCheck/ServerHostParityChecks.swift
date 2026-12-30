@@ -57,7 +57,7 @@ func runServerHostParityChecks() async throws {
         }
     }
     let vision = ProviderSettings(id: "vision", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
-        models: [.init(id: "model", purposes: ["vision"])])
+        models: [.init(id: "model")])
     try await app.updateHostSettings(HostSettings(providers: [service, vision], models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:pinned")))
     app.display.preferences.visionModelReference = "vision:model"
     guard let context = CGContext(data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,

@@ -21,7 +21,7 @@ func runProviderObservationChecks() async throws {
     await app.initialize()
     app.selectDrawRoute("stages"); app.sketchMode = "off"
     let service = ProviderSettings(id: "check", baseURL: URL(string: "http://127.0.0.1:1/v1")!, requiresAPIKey: false,
-                                   models: ["pinned", "holes"].map { ProviderModelSettings(id: $0, purposes: ["llm"]) })
+                                   models: ["pinned", "holes"].map { ProviderModelSettings(id: $0) })
     try await app.updateHostSettings(HostSettings(providers: [service], models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:holes")))
     try? await app.selectSharedDrawingModel("check:pinned")
     app.inputMode = "description"; app.catalogMode = "fixed"; app.descriptionText = "A red circle above black dots scattered at the bottom"

@@ -20,7 +20,7 @@ func runResourcePolicyParityChecks(fixtureDirectory: URL? = nil) async throws {
     }
     let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://localhost:1/v1")!,
         requiresAPIKey: false, label: "Offline resource policy fixture",
-        models: [ProviderModelSettings(id: "alpha", label: "LLM A", purposes: ["llm"])])
+        models: [ProviderModelSettings(id: "alpha", label: "LLM A")])
     var settings = HostSettings(providers: [provider], models: .init(stage1Model: "fixture:alpha", stage2Model: "fixture:alpha"))
     try await app.updateHostSettings(settings)
     app.seedText = "42"

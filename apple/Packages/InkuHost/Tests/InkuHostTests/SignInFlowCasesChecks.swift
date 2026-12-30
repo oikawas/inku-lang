@@ -30,6 +30,7 @@ final class SignInFlowCasesChecks: XCTestCase {
         XCTAssertEqual(read["retained_id_token"], .string("header.payload.signature"))
         XCTAssertEqual(read["oidc_nonce"], .string("n"))
         XCTAssertEqual(read["client_id"], .string("client-1"))
+        XCTAssertNil(read.object?["model_purposes"])
         XCTAssertEqual(read["published_models"], written["published_models"])
     }
 }

@@ -12,6 +12,7 @@ import UniformTypeIdentifiers
 @Observable
 public final class AuxiliaryModel {
     public var modelReference = ""
+    private(set) var modelUnavailable = false
     public var language = "ja"
     public var draftText = ""
     public private(set) var colophonDraft: ColophonDraft?
@@ -50,7 +51,10 @@ public final class AuxiliaryModel {
         sourceWork = work
         let settings = await app.hostSettings()
         let savedReference = app.display.preferences.colophonModelReference
-        if modelReference.isEmpty { modelReference = Self.defaultVisionModel(saved: savedReference, settings: settings, facts: app.routingFacts) }
+        modelReference = Self.defaultVisionModel(saved: modelReference.isEmpty ? savedReference : modelReference,
+            settings: settings, facts: app.routingFacts, drawing: app.drawDefaults["describe"]?.models.stage1)
+        modelUnavailable = !modelReference.isEmpty && !SettingsModel.isRegisteredModelAvailable(
+            modelReference, purpose: "vision", settings: settings, facts: app.routingFacts)
         language = app.display.preferences.language
         do { database = try app.auxiliaryDatabase() }
         catch { errorText = error.localizedDescription; return }
@@ -68,12 +72,23 @@ public final class AuxiliaryModel {
         await reloadStored(app: app)
     }
 
-    /// The saved Vision model while it is still registered, else the first selectable Vision model.
-    static func defaultVisionModel(saved: String?, settings: HostSettings, facts: ProviderRoutingFacts = .init()) -> String {
-        if let saved, SettingsModel.isRegisteredModelAvailable(saved, purpose: "vision", settings: settings, facts: facts) { return saved }
-        return settings.providers.lazy.compactMap { provider in
-            SettingsModel.registeredModels(for: provider, purpose: "vision", facts: facts).first(where: \.isSelectable).map { provider.id + ":" + $0.id }
-        }.first ?? ""
+    /// Keep an explicit personal-plan choice visible even while signed out.
+    static func defaultVisionModel(saved: String?, settings: HostSettings, facts: ProviderRoutingFacts = .init(),
+                                   drawing: String? = nil) -> String {
+        func available(_ ref: String) -> Bool {
+            !ref.isEmpty && SettingsModel.isRegisteredModelAvailable(ref, purpose: "vision", settings: settings, facts: facts)
+        }
+        if let saved, saved.hasPrefix("chatgpt:") || available(saved) { return saved }
+        let shipping = DrawOptionsCore.release["image"]?.models.vision
+        for ref in [shipping, drawing, settings.models.stage1Model].compactMap({ $0 }) where available(ref) { return ref }
+        for provider in ProviderCoreSettings.orderedBySignIn(settings.providers) {
+            let models = SettingsModel.registeredModels(for: provider, purpose: "vision", facts: facts)
+            for entry in ProviderModelOrdering.picker(models, chatGPT: provider.kind == .chatGPTPlan) where entry.isSelectable {
+                let ref = provider.id + ":" + entry.id
+                if available(ref) { return ref }
+            }
+        }
+        return ""
     }
 
     /// The displayed count and the reading use the same fixed root-to-target snapshot.
@@ -108,6 +123,7 @@ public final class AuxiliaryModel {
             throw HostError("vision_model_not_available")
         }
         modelReference = reference
+        modelUnavailable = false
         app.display.preferences.colophonModelReference = reference
     }
 
@@ -122,7 +138,8 @@ public final class AuxiliaryModel {
         let reference = modelReference
         let language = language
         guard SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: await app.hostSettings(), facts: app.routingFacts) else {
-            errorText = "画像を扱える登録モデルを選択してください。"; return
+            modelUnavailable = true
+            errorText = app.display.webCopy("imageVisionUnavailableShort", "画像に使えません"); return
         }
         await run(app: app, message: "奥書を読む準備をしています") { [self] runToken in
             let settings = await app.hostSettings()

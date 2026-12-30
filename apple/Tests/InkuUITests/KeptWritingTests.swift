@@ -270,7 +270,7 @@ actor WritingFixture: ProviderTransport {
         app.usesDrawDefaults = phone
         await app.initialize()
         let provider = ProviderSettings(id: "fixture", kind: phone ? .openAICompatible : .anthropic, baseURL: URL(string: "http://127.0.0.1:1")!,
-                                        requiresAPIKey: false, models: [.init(id: "model", purposes: ["llm", "vision"])])
+                                        requiresAPIKey: false, models: [.init(id: "model")])
         try await app.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         if phone {
             var defaults = app.drawDefaults

@@ -84,6 +84,9 @@ public struct AuxiliaryView: View {
             Button { showModels = true } label: {
                 Label(model.modelDisplayName(auxiliary.modelReference, empty: model.display.localized("Visionモデルを選択")), systemImage: "eye")
             }.inkuTooltip(model.display.tooltip("画像を扱える登録モデルから選択します。", serverKey: "modelSelectionVisionHint"))
+            if auxiliary.modelUnavailable {
+                Text(model.display.webCopy("imageVisionUnavailableShort", "画像に使えません")).foregroundStyle(.red)
+            }
             HStack(spacing: 8) {
                 Text(model.display.localized("応答の言語")).inkuFont(12).foregroundStyle(.secondary)
                 InkuSegmentedButtons(options: [("ja", model.display.localized("日本語")), ("en", "English")], selection: $auxiliary.language)
@@ -108,7 +111,7 @@ public struct AuxiliaryView: View {
                         .disabled(auxiliary.running || model.isBusy)
                 }
                 Button(model.display.localized("奥書を追記"), systemImage: "text.book.closed") { Task { await auxiliary.generateColophon(app: model) } }
-                    .disabled(auxiliary.running || model.isBusy || auxiliary.loadingColophonPath || auxiliary.colophonPathCount == nil || auxiliary.modelReference.isEmpty)
+                    .disabled(auxiliary.running || model.isBusy || auxiliary.loadingColophonPath || auxiliary.colophonPathCount == nil || auxiliary.modelReference.isEmpty || auxiliary.modelUnavailable)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
         }
     }

@@ -187,7 +187,6 @@ struct BatchModelPickerView: View {
                 }
                 ModelLabelsView(labels: entry.resolvedLabels, display: model.display, endOfLifeDate: entry.eolDate)
                 HStack {
-                    ModelPurposeBadgesView(entry: entry, language: model.display.preferences.language)
                     Spacer(minLength: 0)
                     Text(ModelGuidance.recommendationForTier(sharedRecommendationLevel(entry)))
                         .inkuFont(11).foregroundStyle(.secondary)
@@ -198,7 +197,6 @@ struct BatchModelPickerView: View {
             .background(selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.035),
                         in: RoundedRectangle(cornerRadius: 8))
             .overlay {
-                // Published for a purpose it did not answer when measured: choosable, framed in red (2026-10-26).
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(selected ? Color.accentColor : Color.primary.opacity(0.18),
                             lineWidth: selected ? 2 : 1)
@@ -245,24 +243,16 @@ struct BatchModelPickerView: View {
     }
 
     private func sharedRecommendationLevel(_ entry: ProviderModelSettings) -> Int {
-        entry.catalogTier(purpose: selectedPurpose, stage: selectedPurpose == "vision" ? "none" : "both") ?? 0
+        entry.catalogTier(stage: "both") ?? 0
     }
 
     private func recommendationRows(_ entry: ProviderModelSettings) -> [(String, String)] {
-        if selectedPurpose == "vision" { return [("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "vision")))] }
-        let drawing = (model.display.label("描画力", "Drawing quality"), ModelGuidance.recommendationForTier(entry.catalogDrawingTier()))
+        let drawing = selectedPurpose == "vision" ? [] : [(model.display.label("描画力", "Drawing quality"), ModelGuidance.recommendationForTier(entry.catalogDrawingTier()))]
         if entry.recommendationStage1 != nil || entry.recommendationStage2 != nil {
-            return [(model.display.label("指示書を書く工程の速くて安い度", "Fast & cheap for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1"))),
-                    (model.display.label("補完の速くて安い度", "Fast & cheap for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2"))), drawing]
+            return [(model.display.label("指示書を書く工程の速くて安い度", "Fast & cheap for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(stage: "stage1"))),
+                    (model.display.label("補完の速くて安い度", "Fast & cheap for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(stage: "stage2")))] + drawing
         }
-        return [("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm"))), drawing]
-    }
-
-    private func purposes(_ entry: ProviderModelSettings) -> String {
-        ["llm", "vision"].map { purpose in
-            let label = purpose == "llm" ? "LLM" : "Vision"
-            return label + (ModelMetadataPresentation.supports(entry, purpose: purpose) ? "" : model.display.preferences.language == "en" ? " (not selectable)" : "（選べません）")
-        }.joined(separator: " / ")
+        return [("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier()))] + drawing
     }
 
     private func speed(_ entry: ProviderModelSettings, provider: ProviderSettings) -> String {
@@ -278,7 +268,7 @@ struct BatchModelPickerView: View {
     }
 
     private func metadataText(_ entry: ProviderModelSettings, provider: ProviderSettings) -> String {
-        let rows = [("用途", purposes(entry))] + recommendationRows(entry)
+        let rows = recommendationRows(entry)
             + [("概算コスト", ModelMetadataPresentation.cost(entry, language: model.display.preferences.language)),
                ("速度", speed(entry, provider: provider)), ("評価コメント", comment(entry))]
         return (entry.resolvedLabels.map { $0.name(language: model.display.preferences.language) }
@@ -317,7 +307,7 @@ final class PickerTable {
         for provider in settings?.providers ?? [] {
             let models = SettingsModel.registeredModels(for: provider, purpose: purpose, facts: facts)
             registered[provider.id] = models
-            sorted[provider.id] = ProviderModelOrdering.picker(models, purpose: purpose, chatGPT: provider.kind == .chatGPTPlan)
+            sorted[provider.id] = ProviderModelOrdering.picker(models, chatGPT: provider.kind == .chatGPTPlan)
         }
         self.registered = registered
         self.sorted = sorted

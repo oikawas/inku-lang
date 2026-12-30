@@ -12,6 +12,16 @@ enum DrawingStopAvailability {
 
 /// Projects only closed failure facts from one execution's terminal view, without reading logs or raw IO.
 enum DrawingFailureMessage {
+    static func imageFailure(_ refusal: ExactJSON, english: Bool, hasDiagnostic: Bool) -> String {
+        let message = english ? "Instructions could not be written from the image. Choose another model and paint again."
+            : "画像から指示書を書けませんでした。モデルを変えて、もう一度描いてください。"
+        guard (refusal["failure"].string ?? refusal["reason"].string) == "provider_rejected",
+              refusal["detail"] == .null, refusal["chatgpt"] == .null, !hasDiagnostic else { return message }
+        return message + (english
+            ? " The model provider refused the request. The model may not read images."
+            : "モデルの提供元が要求を断りました。画像を読めないモデルの場合もあります。")
+    }
+
     /// Web's pipelineAttentionText first ("Review the result… Reason: … (cause; tried N times)"), then the
     /// native diagnosis (stage, network/host reason, operation, HTTP status, URL error code) as details.
     /// `chatGPTCode` is the ChatGPT plan diagnostic this execution reported; Web `pipelineAttentionText` then names it
@@ -33,8 +43,9 @@ enum DrawingFailureMessage {
         let reason = projection == nil ? eventReason : (projection?["display_provider_failure"]["failure"].string
             ?? (eventReason == "svg_too_large" ? eventReason : nil))
         if projection?["message_key"].string == "imageDdlFailed" || (projection == nil && (action == "write_image_ddl" || reason == "image_ddl_failed" || reason == "image_ddl_undrawable")) {
-            return english ? "Instructions could not be written from the image. Choose another model and paint again."
-                : "画像から指示書を書けませんでした。モデルを変えて、もう一度描いてください。"
+            let missingKey = view.providerMetrics.last(where: { $0.action == "write_image_ddl" })?.diagnostic?.hostCode == "credentials_unavailable"
+            return imageFailure(projection?["provider_failure"] ?? failure ?? .null, english: english,
+                                hasDiagnostic: chatGPTCode != nil || missingKey)
         }
         if let limit = svgRefusalLimit(projection: projection, failure: failure) {
             return svgLimitText(limit, language: language)

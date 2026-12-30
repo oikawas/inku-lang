@@ -62,11 +62,8 @@ public final class SettingsModel {
         provider.kind == .chatGPTPlan ? (provider.models ?? []) : ProviderCoreSettings.catalogModels(provider, includeDisabled: true)
     }
 
-    public func publishedModels(for provider: ProviderSettings, purpose: String? = nil) -> [ProviderModelSettings] {
-        if let purpose { return Self.registeredModels(for: provider, purpose: purpose, facts: routingFacts) }
-        let allowed = Set((Self.registeredModels(for: provider, purpose: "llm", facts: routingFacts)
-            + Self.registeredModels(for: provider, purpose: "vision", facts: routingFacts)).map(\.id))
-        return catalogModels(for: provider).filter { allowed.contains($0.id) }
+    public func publishedModels(for provider: ProviderSettings) -> [ProviderModelSettings] {
+        Self.registeredModels(for: provider, purpose: "llm", facts: routingFacts)
     }
 
     public func isModelAvailable(_ reference: String) -> Bool {
@@ -85,7 +82,7 @@ public final class SettingsModel {
     public nonisolated static func mirroringPersonalPlan(_ settings: HostSettings, publication: ChatGPTPlanPublication?) -> HostSettings {
         var next = settings
         let models = (publication?.publishedModels ?? []).map {
-            publication?.assessedModels[$0.id] ?? ProviderModelSettings(id: $0.id, label: $0.label, purposes: publication?.purposes(of: $0.id) ?? ChatGPTPlanPublication.defaultPurposes)
+            publication?.assessedModels[$0.id] ?? ProviderModelSettings(id: $0.id, label: $0.label)
         }
         if let index = next.providers.firstIndex(where: { $0.kind == .chatGPTPlan }) {
             // A plan that never published anything keeps its settings file unchanged.

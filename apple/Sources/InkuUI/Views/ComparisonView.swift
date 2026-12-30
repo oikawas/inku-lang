@@ -205,18 +205,13 @@ public struct ComparisonView: View {
     private func modelMetadata(_ entry: ProviderModelSettings, provider: ProviderSettings) -> String {
         let language = model.display.preferences.language
         let guidance = ModelGuidanceCatalog.bundled?.guidance(for: provider.id + ":" + entry.id, providers: comparison.modelProviders)
-        let purpose = ["llm", "vision"].map { purpose in
-            let label = purpose == "llm" ? "LLM" : "Vision"
-            return label + (ModelMetadataPresentation.supports(entry, purpose: purpose) ? ""
-                : language == "en" ? " (not selectable)" : "（選べません）")
-        }.joined(separator: " / ")
         let comments = language == "en" ? [entry.commentEN, entry.commentJA] : [entry.commentJA, entry.commentEN]
         let recommendations = entry.recommendationStage1 != nil || entry.recommendationStage2 != nil
-            ? [(model.display.label("指示書を書く工程の速くて安い度", "Fast & cheap for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1"))),
-               (model.display.label("補完の速くて安い度", "Fast & cheap for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2")))]
-            : [("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))]
+            ? [(model.display.label("指示書を書く工程の速くて安い度", "Fast & cheap for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(stage: "stage1"))),
+               (model.display.label("補完の速くて安い度", "Fast & cheap for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(stage: "stage2")))]
+            : [("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier()))]
         let drawing = [(model.display.label("描画力", "Drawing quality"), ModelGuidance.recommendationForTier(entry.catalogDrawingTier()))]
-        let rows = [("用途", purpose)] + recommendations + drawing
+        let rows = recommendations + drawing
             + [("概算コスト", ModelMetadataPresentation.cost(entry, language: language)),
                ("速度", ModelMetadataPresentation.speed(entry, hidden: guidance?.speedHidden == true, language: language)),
                ("評価コメント", comments.compactMap { $0 }.first { !$0.isEmpty } ?? "—")]

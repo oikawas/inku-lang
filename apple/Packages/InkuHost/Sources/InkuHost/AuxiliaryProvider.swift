@@ -150,8 +150,13 @@ public actor AuxiliaryProvider {
             try await transport.checkAuxiliaryRun(run, modelReference: model, settings: settings)
             return cached.response
         }
-        let response = try await transport.performAuxiliary(prompt: prompt, modelReference: model,
-            settings: settings, credentials: credentials, run: run, onBytes: { _ in })
+        let response: String
+        do {
+            response = try await transport.performAuxiliary(prompt: prompt, modelReference: model,
+                settings: settings, credentials: credentials, run: run, onBytes: { _ in })
+        } catch let error as HostError where error.code == "provider_rejected" && !prompt.images.isEmpty && run.chatGPTSession == nil {
+            throw HostError("colophon_image_rejected")
+        }
         try Task.checkCancellation()
         if !response.isEmpty {
             observationsCache[key] = CacheValue(at: Date(), response: response)

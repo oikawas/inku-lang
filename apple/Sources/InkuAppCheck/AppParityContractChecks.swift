@@ -22,8 +22,8 @@ func runAppParityContractChecks(fixtureDirectory: URL? = nil) async throws {
     }
     let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://localhost:1/v1")!,
         requiresAPIKey: false, label: "Offline parity fixture", models: [
-            ProviderModelSettings(id: "alpha", label: "LLM A", purposes: ["llm"]),
-            ProviderModelSettings(id: "beta", label: "LLM B", purposes: ["llm"]),
+            ProviderModelSettings(id: "alpha", label: "LLM A"),
+            ProviderModelSettings(id: "beta", label: "LLM B"),
         ])
     try await model.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:alpha", stage2Model: "fixture:alpha")))
     try await model.selectSharedDrawingModel("fixture:alpha")

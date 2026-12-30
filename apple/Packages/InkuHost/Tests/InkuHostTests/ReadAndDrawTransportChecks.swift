@@ -12,7 +12,7 @@ final class ReadAndDrawTransportChecks: XCTestCase, @unchecked Sendable {
         let http = ReadAndDrawWireHTTP()
         let transport = URLSessionProviderTransport(http: http, database: db)
         let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false,
-                                        models: [.init(id: "first", purposes: ["llm", "vision"]), .init(id: "second", purposes: ["llm", "vision"])])
+                                        models: [.init(id: "first"), .init(id: "second")])
         let models = ModelSelection(stage1Model: "fixture:first", stage2Model: "fixture:second", stage1MaxTokens: 123, holeMaxTokens: 456)
         let cases = [("read_description", "description_read"), ("compose_description", "description_composed"),
                      ("write_description_ddl", "description_ddl_written"), ("review_description_ddl", "description_ddl_reviewed")]
@@ -44,7 +44,7 @@ final class ReadAndDrawTransportChecks: XCTestCase, @unchecked Sendable {
         let http = ReadAndDrawWireHTTP(answer: cut)
         let transport = URLSessionProviderTransport(http: http, database: db)
         let provider = ProviderSettings(id: "anthropic", kind: .anthropic, baseURL: URL(string: "https://api.anthropic.com")!, requiresAPIKey: false,
-                                        models: [.init(id: "claude-opus-5-5", purposes: ["llm", "vision"])])
+                                        models: [.init(id: "claude-opus-5-5")])
         let models = ModelSelection(stage1Model: "anthropic:claude-opus-5-5", stage2Model: "anthropic:claude-opus-5-5")
         var action: ExactJSON = .object(["tag": .string("write_description_ddl"),
             "identity": .object(["action_id": .string("a"), "attempt": .integer(1), "request_digest": .string("r")]),

@@ -192,24 +192,19 @@ public actor ChatGPTPlanRuntime {
         guard value.activeProfileID == session.profileID else { throw HostError("chatgpt_session_changed") }
         return try Self.publication(try checkedProfile(session, value: value))
     }
-    /// Server chatgpt_models.save_publication: only the active profile, only models in its saved catalog. `purposes`
-    /// replaces the named models' purposes and keeps the others; a published model needs at least one purpose.
-    public func savePublication(profileID: String, generation: Int64, models selected: [String],
-                                purposes: [String: [String]] = [:]) async throws -> ChatGPTPlanPublication {
+    /// Update the active profile’s published models in catalog order.
+    public func savePublication(profileID: String, generation: Int64, models selected: [String]) async throws -> ChatGPTPlanPublication {
         try checkOpen()
         _ = try ChatGPTPolicy.call("sign_in_auth_publication_input", ["profile_id": .string(profileID),
-            "generation": .number(String(generation)), "selected": .array(selected.map(ExactJSON.string)),
-            "model_purposes": .object(purposes.mapValues { .array($0.map(ExactJSON.string)) })])
+            "generation": .number(String(generation)), "selected": .array(selected.map(ExactJSON.string))])
         let session = ChatGPTPlanSession(profileID: profileID, generation: generation)
         return try await mutate { value in
             var profile = try self.checkedProfile(session, value: value)
             _ = try ChatGPTPolicy.call("sign_in_auth_publication_active", ["active": ChatGPTPolicy.string(value.activeProfileID), "profile_id": .string(profileID)])
             let result = try ChatGPTPolicy.call("sign_in_publication_update", ["profile": ChatGPTPolicy.profile(profile),
                 "selected": .array(selected.map(ExactJSON.string)),
-                "model_purposes": .object(purposes.mapValues { .array($0.map(ExactJSON.string)) }),
                 "assessments": try ChatGPTPolicy.assessments()])["profile"]
             profile.publishedModels = result["published_models"].array?.compactMap(\.string)
-            profile.modelPurposes = result["model_purposes"].object?.mapValues { $0.array?.compactMap(\.string) ?? [] }
             value.profiles[profileID] = profile
             return try Self.publication(profile)
         }
@@ -218,17 +213,16 @@ public actor ChatGPTPlanRuntime {
         let answer = try ChatGPTPolicy.call("sign_in_publication", ["profile": ChatGPTPolicy.profile(profile),
             "assessments": try ChatGPTPolicy.assessments()])["publication"]
         let rows = answer["models"].array ?? []
-        var models: [ChatGPTPlanModel] = [], published = Set<String>(), purposes: [String: [String]] = [:]
+        var models: [ChatGPTPlanModel] = [], published = Set<String>()
         var assessed: [String: ProviderModelSettings] = [:]
         for row in rows {
             let id = try row.requiredString("id"), label = try row.requiredString("label")
             models.append(.init(id: id, label: label))
             if row["enabled"].bool == true { published.insert(id) }
-            purposes[id] = row["purposes"].array?.compactMap(\.string) ?? []
             if let object = try JSONSerialization.jsonObject(with: row.data) as? [String: Any] { assessed[id] = try ProviderCoreSettings.model(object) }
         }
         return .init(profileID: profile.id, generation: profile.generation, models: models, published: published,
-                     purposes: purposes, assessedModels: assessed, coreAnswer: answer.data)
+                     assessedModels: assessed, coreAnswer: answer.data)
     }
     /// The caller holds `wire` for the request.
     private func checkOffered(_ model: String, purpose: String, session: ChatGPTPlanSession, deadline: Date, operationEpoch: UInt64) async throws {
@@ -237,8 +231,7 @@ public actor ChatGPTPlanRuntime {
         try Self.requireOffered(model, purpose: purpose, publication: publication)
     }
     private static func requireOffered(_ model: String, purpose: String, publication: ChatGPTPlanPublication) throws {
-        let rows = publication.models.map { ExactJSON.object(["id": .string($0.id), "enabled": .bool(publication.published.contains($0.id)),
-            "purposes": .array(publication.purposes(of: $0.id).map(ExactJSON.string))]) }
+        let rows = publication.models.map { ExactJSON.object(["id": .string($0.id), "enabled": .bool(publication.published.contains($0.id))]) }
         let result = try ChatGPTPolicy.call("sign_in_offered", ["models": .array(rows), "model": .string(model), "purpose": .string(purpose)])
         guard result["offered"].bool == true else { throw HostError("chatgpt_model_not_offered") }
     }
@@ -334,7 +327,7 @@ public actor ChatGPTPlanRuntime {
 
     /// Vision advice and colophons on the plan: one text answer about images through the same Responses endpoint,
     /// without tools, temperature or an output limit (the drawing body sends neither). The model must be offered,
-    /// published and chosen for Vision; otherwise nothing is sent.
+    /// published; otherwise nothing is sent.
     public func visionText(session: ChatGPTPlanSession, model: String, system: String, message: String, images: [String],
                            timeoutSeconds: Double, onBytes: @escaping @Sendable (Int) -> Void) async throws -> String {
         _ = try ChatGPTPolicy.call("sign_in_auth_operation", ["purpose": .string("vision"), "tag": .string("vision")])

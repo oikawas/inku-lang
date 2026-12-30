@@ -8,11 +8,11 @@ import InkuUI
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-read-draw-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
-    for (composed, vision) in [(false, true), (true, true), (false, false)] {
+    for composed in [false, true] {
         let provider = ReadAndDrawCheckProvider(composed: composed)
-        let app = AppModel(databaseURL: folder.appendingPathComponent("\(composed)-\(vision).sqlite"), transport: provider)
+        let app = AppModel(databaseURL: folder.appendingPathComponent("\(composed).sqlite"), transport: provider)
         await app.initialize()
-        let model = ProviderModelSettings(id: "fixture", purposes: vision ? ["llm", "vision"] : ["llm"])
+        let model = ProviderModelSettings(id: "fixture")
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false, models: [model])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
         try? await app.selectSharedDrawingModel("fixture:fixture")
@@ -21,7 +21,7 @@ import InkuUI
         app.descriptionComposition = composed
         guard app.drawRoute == "read_and_draw", app.sketchMode == "on" else { throw CheckFailure.message("read and draw defaults") }
         let request = try app.requestForCurrentInput()
-        guard request.descriptionReview == true else { throw CheckFailure.message("Vision review availability") }
+        guard request.descriptionReview == true else { throw CheckFailure.message("Missing route-based review") }
         await app.generate()
         let calls = await provider.actions
         let tags = calls.compactMap { $0["tag"].string }
@@ -41,14 +41,14 @@ import InkuUI
         let context = try await app.savedConfiguration(workID: work.id)
         guard context.drawRoute == "read_and_draw", let data = context.descriptionDDL,
               try ExactJSON(data: data)["reading_text"].string != nil, work.sketchText != nil else { throw CheckFailure.message("read and draw saved record") }
-        let database = try InkuDatabase(url: folder.appendingPathComponent("\(composed)-\(vision).sqlite"))
+        let database = try InkuDatabase(url: folder.appendingPathComponent("\(composed).sqlite"))
         let before = try await database.work(id: work.id)
         guard let separator = work.id.lastIndex(of: "_"),
               let ack = try await database.acknowledgement(executionID: String(work.id[..<separator]), effectID: "save-render:" + String(work.id[work.id.index(after: separator)...])) else { throw CheckFailure.message("missing saved performance") }
         let performance = try ExactJSON(data: ack)["performance"]
         let expectedElapsed = composed ? "4" : "3"
         guard performance["host"]["elapsed_read_and_draw_ms"].number == expectedElapsed else { throw CheckFailure.message("read and draw elapsed not saved") }
-        if !composed && !vision {
+        if !composed {
             let host = PipelineHost(database: database, transport: provider)
             let axis: ExactJSON = .object(["value": .string("none"), "quote": .string("")])
             let reading: ExactJSON = .object(["reading": .object(["note": .string(""), "brightness": axis,
@@ -96,6 +96,8 @@ import InkuUI
         await app.selectWork(work)
         guard app.drawRoute == "read_and_draw", app.descriptionComposition == composed,
               try await database.work(id: work.id) == before else { throw CheckFailure.message("opening changed saved work or route") }
+        let comparison = try await app.makeRefinementRequest(work: work, kind: "model_comparison", modelReference: "fixture:fixture")
+        guard comparison.descriptionReview == true else { throw CheckFailure.message("Missing comparison review") }
         let batch = try app.requestForCurrentInput(inputMode: "description", source: "", description: "紫の にほへる妹", catalogModeOverride: app.catalogMode, sketchOverride: .on)
         let demo = try app.requestForDemoDescription("紫の にほへる妹", sketchMode: "on")
         guard batch.drawRoute == "read_and_draw", batch.descriptionComposition == composed,
@@ -105,11 +107,11 @@ import InkuUI
         guard nextDemo.drawRoute == "read_and_draw", nextDemo.descriptionComposition == composed else { throw CheckFailure.message("demo template did not retain drawing conditions") }
         let stages = try app.requestForCurrentInput(parentWorkID: nil)
         guard stages.drawRoute == nil, stages.descriptionComposition == nil, stages.descriptionReview == nil else { throw CheckFailure.message("legacy stages gained route settings") }
-        if composed && vision { try await checkCompositionForm(app: app, work: work, provider: provider, database: database) }
+        if composed { try await checkCompositionForm(app: app, work: work, provider: provider, database: database) }
     }
     try await checkProcessWords(folder: folder)
     try await checkLegacyBatchNotation(folder: folder.appendingPathComponent("legacy-batch"))
-    print("Read and draw: 3/5 fake calls including legacy LLM-only rows, review PNG, saved reading and route, reopening; no provider calls.")
+    print("Read and draw: 3/5 fake calls without model-purpose fields, review PNG, saved reading and route, reopening; no provider calls.")
 }
 
 /// Reopen a pre-A20 journal with one pending request and a current preference of words.
@@ -119,7 +121,7 @@ import InkuUI
     let app = AppModel(databaseURL: url, transport: ReadAndDrawCheckProvider(composed: false))
     await app.initialize()
     let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!,
-        requiresAPIKey: false, models: [.init(id: "writer", purposes: ["llm"])])
+        requiresAPIKey: false, models: [.init(id: "writer")])
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: .init(stage1Model: "fixture:writer", stage2Model: "fixture:writer")))
     app.activeDrawTab = "batch_text"
@@ -163,7 +165,7 @@ import InkuUI
     let provider = ReadAndDrawCheckProvider(composed: false)
     let app = AppModel(databaseURL: folder.appendingPathComponent("kotei.sqlite"), transport: provider)
     await app.initialize()
-    let model = ProviderModelSettings(id: "fixture", purposes: ["llm"])
+    let model = ProviderModelSettings(id: "fixture")
     let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false, models: [model])
     try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
     try? await app.selectSharedDrawingModel("fixture:fixture")

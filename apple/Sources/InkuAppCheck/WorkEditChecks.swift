@@ -15,7 +15,7 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     await app.initialize()
     app.selectDrawRoute("stages"); app.sketchMode = "off"
     let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
-                                   models: ["original", "pinned-drawing"].map { ProviderModelSettings(id: $0, purposes: ["llm"]) })
+                                   models: ["original", "pinned-drawing"].map { ProviderModelSettings(id: $0) })
     let settings = HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:original", stage2Model: "check:original"))
     try await app.updateHostSettings(settings)
     try? await app.selectSharedDrawingModel("check:original")
@@ -352,7 +352,7 @@ private actor WorkEditProvider: ProviderTransport {
         let provider = ReadAndDrawCheckProvider(composed: composed)
         let app = AppModel(databaseURL: folder.appendingPathComponent("\(composed).sqlite"), transport: provider)
         await app.initialize()
-        let model = ProviderModelSettings(id: "fixture", purposes: ["llm", "vision"])
+        let model = ProviderModelSettings(id: "fixture")
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false, models: [model])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
         try? await app.selectSharedDrawingModel("fixture:fixture")

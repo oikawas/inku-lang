@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On Mac, iPad and iPhone, choose drawing and image-reading models separately from the same published list. Drawing in words attempts review with any model. Work information explains why a review could not correct the drawing.
+
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.

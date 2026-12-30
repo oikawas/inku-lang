@@ -89,7 +89,7 @@ func runProviderDefaultsChecks() async throws {
     let openAI = fresh.providers.first { $0.id == "openai" }!
     let candidates = SettingsModel.registeredModels(for: openAI, purpose: "llm")
     // The catalog's defaults decide the offline candidates (gpt-5.1 left them on 2026-10-13, 403f2e179).
-    let catalogDefaults = (ModelGuidanceCatalog.bundled?.registeredModelSettings(for: openAI) ?? []).filter { $0.offers("llm") }
+    let catalogDefaults = (ModelGuidanceCatalog.bundled?.registeredModelSettings(for: openAI) ?? [])
     guard !catalogDefaults.isEmpty,
           catalogDefaults.allSatisfy({ model in candidates.contains { $0.id == model.id && $0.label == model.label } }),
           !candidates.contains(where: { $0.id == "gpt-5.1" }),

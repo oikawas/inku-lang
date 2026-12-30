@@ -57,7 +57,7 @@ struct ChatGPTModelsSheet: View {
     let onChange: @MainActor (ChatGPTPlanPublication) async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var publication: ChatGPTPlanPublication
-    /// Core `sign_in_publication_draft`: the selection, purposes, dirty state and save body (Web model-administration).
+    /// Core `sign_in_publication_draft`: the selection, dirty state and save body (Web model-administration).
     @State private var draft: SignInPublicationDraft?
     @State private var search = ""
     @State private var filter: ProviderModelFilter = .all
@@ -76,14 +76,11 @@ struct ChatGPTModelsSheet: View {
     private var display: DisplaySettings { model.display }
     private var dirty: Bool { draft?.dirty ?? false }
     private func isSelected(_ id: String) -> Bool { draft?.row(id)?.selected ?? false }
-    private func purposes(of id: String) -> [String] { draft?.row(id)?.purposes ?? [] }
     /// The same filter as the other services' picker; the catalog keeps ChatGPT's order. Assessments come from the
     /// publication's own rows (core `chatgpt_publication`) only, not from the bundled catalog.
     private var catalogModels: [ProviderModelSettings] {
         publication.models.map { item in
-            var model = publication.assessedModels[item.id] ?? ProviderModelSettings(id: item.id, label: item.label)
-            model.purposes = purposes(of: item.id)
-            return model
+            publication.assessedModels[item.id] ?? ProviderModelSettings(id: item.id, label: item.label)
         }
     }
     private var visibleModels: [ProviderModelSettings] {
@@ -94,8 +91,6 @@ struct ChatGPTModelsSheet: View {
             case .all: return true
             case .enabled: return isSelected(item.id)
             case .disabled: return !isSelected(item.id)
-            case .llm: return purposes(of: item.id).contains("llm")
-            case .vision: return purposes(of: item.id).contains("vision")
             }
         }
     }
@@ -150,8 +145,6 @@ struct ChatGPTModelsSheet: View {
                     Text(display.localized("すべて")).tag(ProviderModelFilter.all)
                     Text(display.webCopy("settingsModelFilterPublished", "公開中")).tag(ProviderModelFilter.enabled)
                     Text(display.webCopy("settingsModelFilterUnpublished", "非公開")).tag(ProviderModelFilter.disabled)
-                    Text(display.localized("LLM 用")).tag(ProviderModelFilter.llm)
-                    Text(display.localized("Vision 用")).tag(ProviderModelFilter.vision)
                 }.frame(width: 200)
             }
             HStack(spacing: 10) {
@@ -180,13 +173,8 @@ struct ChatGPTModelsSheet: View {
                 }
             }
             .inkuCheckboxStyle()
-            // core: a model it cannot publish, or one with no purpose, is not toggled (a purpose publishes it again).
             .disabled(!(draft?.row(item.id)?.canToggle ?? false) && !isSelected(item.id))
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 6) {
-                purposeButton("LLM", purpose: "llm", item: item)
-                purposeButton("Vision", purpose: "vision", item: item)
-            }
         }
         DisclosureGroup(display.localized("モデル詳細")) {
             RegisteredModelMetadataView(entry: item, provider: metadataProvider, display: display)
@@ -198,27 +186,10 @@ struct ChatGPTModelsSheet: View {
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(.secondary.opacity(0.18)))
     }
 
-    /// The other services' purpose capsule (ProviderModelsSheet).
     private var metadataProvider: ProviderSettings {
         var provider = ProviderSettings.personalPlan
         provider.models = catalogModels
         return provider
-    }
-
-    private func purposeButton(_ label: String, purpose: String, item: ProviderModelSettings) -> some View {
-        let on = purposes(of: item.id).contains(purpose)
-        // A model the sign-in answer does not list cannot be pressed.
-        let locked = draft?.row(item.id) == nil
-        return Button(label) { draft?.togglePurpose(item.id, purpose: purpose) }
-            .buttonStyle(.plain)
-            .disabled(locked)
-            .inkuFont(12, weight: .medium)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .foregroundStyle(on ? Color.accentColor : Color.secondary)
-            .background(on ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.08), in: Capsule())
-            .overlay(Capsule().stroke(on ? Color.accentColor.opacity(0.4) : Color.secondary.opacity(0.2)))
-            .accessibilityLabel(item.id + " " + label)
-            .accessibilityValue(display.localized(on ? "選択中" : "未選択"))
     }
 
     private var footer: some View {
@@ -260,10 +231,9 @@ struct ChatGPTModelsSheet: View {
     private func save() async {
         working = true; errorMessage = nil; statusMessage = nil
         do {
-            // core's save body: the catalog order, and every model's purposes (Web model-administration).
             guard let draft else { throw HostError("chatgpt_publication_invalid") }
             let next = try await model.personalPlanRuntime().savePublication(
-                profileID: publication.profileID, generation: publication.generation, models: draft.savedModels, purposes: draft.savedPurposes)
+                profileID: publication.profileID, generation: publication.generation, models: draft.savedModels)
             publication = next; self.draft = SignInPublicationDraft(publication: next)
             await onChange(next)
             working = false

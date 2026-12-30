@@ -37,7 +37,7 @@ import InkuUI
     let configured = [local, nvidia, cloud, openAI, custom]
     let selected = "ollama:qwen3.5:4b-q4_K_M"
     guard let qwen = catalog.guidance(for: selected, providers: configured),
-          qwen.modelID == qwenRecord.id, qwen.purposes == qwenRecord.purposes,
+          qwen.modelID == qwenRecord.id,
           qwen.hasStageRecommendations == (qwenRecord.recommendationStage1 != nil || qwenRecord.recommendationStage2 != nil),
           qwen.stage1Level == (qwenRecord.recommendationStage1 ?? qwenRecord.recommendationLLM ?? qwenRecord.recommendationLevel),
           qwen.stage2Level == (qwenRecord.recommendationStage2 ?? qwenRecord.recommendationLLM ?? qwenRecord.recommendationLevel),
@@ -50,28 +50,21 @@ import InkuUI
     guard let gemma = catalog.guidance(for: "nvidia:google/gemma-4-31b-it", providers: configured),
           gemma.hasStageRecommendations == (gemmaRecord.recommendationStage1 != nil || gemmaRecord.recommendationStage2 != nil),
           gemma.bothStagesLevel == sourceBothLevel(gemmaRecord),
-          gemma.visionLevel == (gemmaRecord.recommendationVision ?? gemmaRecord.recommendationLevel),
-          gemma.purposes == gemmaRecord.purposes, !gemma.speedHidden,
+          !gemma.speedHidden,
           gemma.speedLabel == gemmaRecord.speedLabel, gemma.speedClass == gemmaRecord.speedClass,
           gemma.comment(language: "ja") == gemmaRecord.commentJA,
           gemma.comment(language: "en") == gemmaRecord.commentEN,
           let cloudModel = catalog.guidance(for: "ollama-cloud:gemma4:31b", providers: configured),
-          cloudModel.speedHidden, cloudModel.speedLabel == nil, cloudModel.purposes == cloudRecord.purposes,
+          cloudModel.speedHidden, cloudModel.speedLabel == nil,
           cloudModel.bothStagesLevel == sourceBothLevel(cloudRecord),
-          cloudModel.visionLevel == (cloudRecord.recommendationVision ?? cloudRecord.recommendationLevel),
           cloudModel.speedLLMSeconds == cloudRecord.speedLLMSeconds,
-          cloudModel.speedVisionSeconds == cloudRecord.speedVisionSeconds,
           cloudModel.comment(language: "ja") == cloudRecord.commentJA,
           cloudModel.comment(language: "en") == cloudRecord.commentEN,
           let openAIModel = catalog.guidance(for: "openai:gpt-5.1", providers: configured),
           openAIModel.hasEvaluation == openAIRecord.hasCatalogMeasurement,
           openAIModel.bothStagesLevel == sourceBothLevel(openAIRecord),
-          openAIModel.visionLevel == (openAIRecord.recommendationVision ?? openAIRecord.recommendationLevel),
-          openAIModel.purposes == openAIRecord.purposes,
           openAIModel.speedLLMSeconds == openAIRecord.speedLLMSeconds,
-          openAIModel.speedVisionSeconds == openAIRecord.speedVisionSeconds,
           openAIModel.costUSDLLM == openAIRecord.costUSDLLM,
-          openAIModel.costUSDVision == openAIRecord.costUSDVision,
           openAIModel.resolvedLabels == openAIRecord.resolvedLabels,
           openAIModel.comment(language: "ja") == openAIRecord.commentJA,
           openAIModel.comment(language: "en") == openAIRecord.commentEN else {
@@ -126,7 +119,7 @@ import InkuUI
           app.works.isEmpty, await transport.calls == 0 else {
         throw CheckFailure.message("Reading model guidance changed selection, saved defaults, an earlier request snapshot, or invoked a provider")
     }
-    print("Model guidance passed: canonical v2 stage/LLM/Vision ratings, measurements, costs, labels and JA/EN comments; release speed visibility; unknown boundaries; Creation/Settings IDs map independently; selected models, saved defaults and earlier request snapshot preserved; zero provider calls. Temporary DB only.")
+    print("Model guidance passed: canonical v2 stage and overall ratings, measurements, costs, labels and JA/EN comments; release speed visibility; unknown boundaries; Creation/Settings IDs map independently; selected models, saved defaults and earlier request snapshot preserved; zero provider calls. Temporary DB only.")
 }
 
 private actor ModelGuidanceNoCallProvider: ProviderTransport {

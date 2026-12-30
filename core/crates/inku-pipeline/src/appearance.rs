@@ -79,11 +79,13 @@ pub struct Look {
     pub cover: &'static str,
 }
 
-/// The layers of one drawing: how each looks and which touch.
+/// Appearance, adjacent layers and layers supported by earlier marks.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Drawing {
     pub looks: BTreeMap<usize, Look>,
     pub neighbors: BTreeMap<usize, BTreeSet<usize>>,
+    /// At least half of this layer’s marked cells overlap earlier marks.
+    pub resting: BTreeSet<usize>,
 }
 
 /// What a run draws with: its nine paints, its canvas and its seeds.
@@ -193,8 +195,12 @@ impl Painter {
             );
             looks.insert(layer, look);
         }
-        let neighbors = touching(&drawn, self.canvas, scale);
-        Ok(Drawing { looks, neighbors })
+        let (neighbors, resting) = touching(&drawn, self.canvas, scale);
+        Ok(Drawing {
+            looks,
+            neighbors,
+            resting,
+        })
     }
 
     /// The Score's editable SVG as this painter draws it, and the layer each
@@ -1736,12 +1742,13 @@ impl Cells {
     }
 }
 
-/// Which layers touch: their marks' cells, each grown by a cell, meet.
+/// Which layers touch: their marks' cells, each grown by a cell, meet. And
+/// which rest on the layers before them.
 fn touching(
     drawn: &BTreeMap<usize, Vec<Mark>>,
     canvas: CanvasSize,
     scale: f64,
-) -> BTreeMap<usize, BTreeSet<usize>> {
+) -> (BTreeMap<usize, BTreeSet<usize>>, BTreeSet<usize>) {
     let size = TOUCH_CELL / scale;
     #[allow(clippy::cast_possible_truncation)]
     let grid = Cells {
@@ -1750,6 +1757,8 @@ fn touching(
         size,
     };
     let mut grown: BTreeMap<usize, BTreeSet<(i64, i64)>> = BTreeMap::new();
+    let mut under: BTreeSet<(i64, i64)> = BTreeSet::new();
+    let mut resting = BTreeSet::new();
     for (layer, marks) in drawn {
         let mut cells = BTreeSet::new();
         for element in marks.iter().flatten() {
@@ -1757,6 +1766,11 @@ fn touching(
                 grid.mark(element, &mut cells);
             }
         }
+        let covered = cells.intersection(&under).count();
+        if !cells.is_empty() && covered >= cells.len().div_ceil(2) {
+            resting.insert(*layer);
+        }
+        under.extend(&cells);
         let mut wide = cells.clone();
         for (column, row) in cells {
             for (dc, dr) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
@@ -1778,5 +1792,37 @@ fn touching(
             }
         }
     }
-    out
+    (out, resting)
+}
+
+#[test]
+fn half_the_cells_before_growth_is_enough_to_rest_on_earlier_marks() {
+    // Two disjoint layers cover cells 0 and 2. Together they support
+    // exactly half of the four-cell line but less than half of the five-cell line.
+    let line = |first: f64, last: f64| {
+        vec![vec![Element {
+            filled: false,
+            paint: "#000000".into(),
+            opacity: 0.1,
+            class: None,
+            runs: vec![vec![[first, 1.0], [last, 1.0]]],
+            area: 0.0,
+            length: last - first,
+            width: 1.0,
+            dash: 1.0,
+            grain: None,
+            holder: None,
+        }]]
+    };
+    for (cells, expected) in [(4, true), (5, false)] {
+        let drawn = BTreeMap::from([
+            (0, line(0.1, 0.2)),
+            (1, line(2.0 * TOUCH_CELL + 0.1, 2.0 * TOUCH_CELL + 0.2)),
+            (2, line(0.1, f64::from(cells) * TOUCH_CELL - 0.1)),
+            (3, Vec::new()),
+        ]);
+        let (_, resting) = touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0);
+        assert_eq!(resting.contains(&2), expected);
+        assert!(!resting.contains(&3));
+    }
 }

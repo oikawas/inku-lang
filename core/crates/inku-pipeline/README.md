@@ -190,8 +190,17 @@ law that works on a layer names it in its values (C9, D1, D2 and D5 `layer`,
 B19 `layers`, B20 the base `layer`), and an answer may choose a ground the
 description does not state; such an answer is checked and painted on the Score
 drawn again on that ground, and the background sentence is printed with it. The
-core keeps the colors the description states, plugged-in layers and a stated
-ground, refuses a new ground that hides a layer it keeps, recolors a layer the
+core recognizes 61 Japanese color terms and 51 whole English words. A term
+can protect multiple colors on layers and on the ground. A new ground that
+hides a protected layer is refused unless that layer rests on earlier marks.
+At least half of its marked cells must overlap earlier marks, counted before
+the adjacency grid expands. A faint wash counts too.
+
+On those layers, the visibility check and C9's `keep` leave unnamed colors
+alone unless the answer uses C8, B17 or B19 or the layer is distant in B15.
+Explicit colors are still checked against the ground. C9's `neutral` and
+the tool's choices under D1, D2, D5 and D7 are unchanged. The core keeps
+plugged-in layers and stated colors, recolors a layer the
 laws stage colored (aerial perspective, a pattern) only in colors that keep its
 law, checks the laws of lightness by the drawn lightness and D2 once every law
 is applied, fades only a layer of three marks or more, refuses an answer that

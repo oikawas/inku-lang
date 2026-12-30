@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- When drawing from a description, shadows on objects and other details are less likely to turn white or change color just because they resemble the background. The color stage now recognizes 38 more Japanese terms and 32 more English words, including 山吹色, 葡萄色, ivory and turquoise, to preserve the requested colors on layers and backgrounds.
+
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.

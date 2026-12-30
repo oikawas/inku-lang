@@ -31,6 +31,15 @@ fn context_with_palette(
     language: ResolvedInstructionLanguage,
     palette: &crate::core_boundary::ResolvedPaletteDto,
 ) -> (ColorsContext, DescribedPlan) {
+    described_context(source, language, palette, "a quiet scene")
+}
+
+pub(super) fn described_context(
+    source: &str,
+    language: ResolvedInstructionLanguage,
+    palette: &crate::core_boundary::ResolvedPaletteDto,
+    description: &str,
+) -> (ColorsContext, DescribedPlan) {
     let config = crate::focused_flow::config();
     let (score, drawn) = drawn_layers(&compiled(source, language));
     let plan = plan_of(source, language)
@@ -44,7 +53,7 @@ fn context_with_palette(
         canvas_format_id: config.compiler.host.canvas_format_id(),
         seeds: crate::appearance::Seeds::default(),
         error_policy: config.compiler.error_policy,
-        description: "a quiet scene",
+        description,
         plugins: &[],
         limits: crate::laws::ScoreLimits::of(&config.compiler),
     })

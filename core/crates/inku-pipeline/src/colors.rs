@@ -580,7 +580,7 @@ fn warm(place: f64) -> bool {
 // --- the colors the description states (F0) -----------------------------------------------------
 
 /// The Japanese color words, found anywhere, and the names each is drawn with.
-const JA_WORDS: [(&str, &[Color]); 23] = [
+const JA_WORDS: [(&str, &[Color]); 61] = [
     ("白", &[Color::White]),
     ("黒", &[Color::Black]),
     ("灰", &[Color::Gray]),
@@ -604,10 +604,48 @@ const JA_WORDS: [(&str, &[Color]); 23] = [
     ("紫", &[Color::Purple]),
     ("銀", &[Color::White, Color::Gray]),
     ("桃", &[Color::Red, Color::Purple]),
+    ("山吹色", &[Color::Yellow, Color::Orange]),
+    ("レモン色", &[Color::Yellow]),
+    ("檸檬色", &[Color::Yellow]),
+    ("クリーム色", &[Color::White, Color::Yellow]),
+    ("生成り", &[Color::White, Color::Yellow]),
+    ("象牙色", &[Color::White, Color::Yellow]),
+    ("アイボリー", &[Color::White, Color::Yellow]),
+    ("飴色", &[Color::Orange, Color::Yellow]),
+    ("琥珀色", &[Color::Orange, Color::Yellow]),
+    ("蜂蜜色", &[Color::Orange, Color::Yellow]),
+    ("真鍮", &[Color::Orange, Color::Yellow]),
+    ("葡萄色", &[Color::Red, Color::Purple]),
+    ("ぶどう色", &[Color::Red, Color::Purple]),
+    ("小豆色", &[Color::Red, Color::Purple]),
+    ("薔薇色", &[Color::Red, Color::Purple]),
+    ("バラ色", &[Color::Red, Color::Purple]),
+    ("ピンク", &[Color::Red, Color::Purple]),
+    ("藤色", &[Color::Purple]),
+    ("菫色", &[Color::Purple]),
+    ("すみれ色", &[Color::Purple]),
+    ("ラベンダー色", &[Color::Purple]),
+    ("臙脂", &[Color::Red]),
+    ("若草色", &[Color::Green, Color::Yellow]),
+    ("萌黄", &[Color::Green, Color::Yellow]),
+    ("エメラルド", &[Color::Green]),
+    ("ターコイズ", &[Color::Blue, Color::Green]),
+    ("水色", &[Color::Blue]),
+    ("空色", &[Color::Blue]),
+    ("瑠璃", &[Color::Blue]),
+    ("墨色", &[Color::Black, Color::Gray]),
+    ("オレンジ", &[Color::Orange]),
+    ("栗色", &[Color::Orange]),
+    ("赤銅", &[Color::Red, Color::Orange]),
+    ("柿色", &[Color::Red, Color::Orange]),
+    ("煉瓦色", &[Color::Red, Color::Orange]),
+    ("錆色", &[Color::Red, Color::Orange]),
+    ("珊瑚色", &[Color::Red, Color::Orange]),
+    ("ベージュ", &[Color::White, Color::Yellow, Color::Orange]),
 ];
 
 /// The English color words, found as whole words in any case.
-const EN_WORDS: [(&str, &[Color]); 19] = [
+const EN_WORDS: [(&str, &[Color]); 51] = [
     ("white", &[Color::White]),
     ("black", &[Color::Black]),
     ("gray", &[Color::Gray]),
@@ -627,6 +665,38 @@ const EN_WORDS: [(&str, &[Color]); 19] = [
     ("violet", &[Color::Purple]),
     ("silver", &[Color::White, Color::Gray]),
     ("pink", &[Color::Red, Color::Purple]),
+    ("turquoise", &[Color::Blue, Color::Green]),
+    ("teal", &[Color::Blue, Color::Green]),
+    ("ivory", &[Color::White, Color::Yellow]),
+    ("cream", &[Color::White, Color::Yellow]),
+    ("lemon", &[Color::Yellow]),
+    ("amber", &[Color::Orange, Color::Yellow]),
+    ("honey", &[Color::Orange, Color::Yellow]),
+    ("brass", &[Color::Orange, Color::Yellow]),
+    ("bronze", &[Color::Orange, Color::Yellow]),
+    ("ochre", &[Color::Orange, Color::Yellow]),
+    ("copper", &[Color::Red, Color::Orange]),
+    ("rust", &[Color::Red, Color::Orange]),
+    ("rusty", &[Color::Red, Color::Orange]),
+    ("terracotta", &[Color::Red, Color::Orange]),
+    ("coral", &[Color::Red, Color::Orange]),
+    ("vermilion", &[Color::Red, Color::Orange]),
+    ("apricot", &[Color::Orange]),
+    ("plum", &[Color::Purple]),
+    ("lavender", &[Color::Purple]),
+    ("lilac", &[Color::Purple]),
+    ("mauve", &[Color::Purple]),
+    ("magenta", &[Color::Red, Color::Purple]),
+    ("indigo", &[Color::Blue, Color::Purple]),
+    ("cobalt", &[Color::Blue]),
+    ("ultramarine", &[Color::Blue]),
+    ("emerald", &[Color::Green]),
+    ("jade", &[Color::Green]),
+    ("olive", &[Color::Green, Color::Yellow]),
+    ("maroon", &[Color::Red]),
+    ("burgundy", &[Color::Red]),
+    ("charcoal", &[Color::Black, Color::Gray]),
+    ("beige", &[Color::White, Color::Yellow, Color::Orange]),
 ];
 
 fn word_character(character: char) -> bool {
@@ -3870,6 +3940,10 @@ fn ground_hides(
     let named = named(answer);
     let positions = laws::layers(&context.score);
     for layer in context.layers() {
+        // A layer on other layers is seen against them.
+        if context.now.resting.contains(&layer) {
+            continue;
+        }
         let pattern = context.fixed.get(&layer).is_some_and(|law| law == "C2");
         let reason = match kept_because(context, layer) {
             Some(reason) => reason,
@@ -4643,6 +4717,9 @@ impl<'a> Painting<'a> {
             // A layer whose color is kept keeps it (the prototype turned a stated
             // color neutral and then refused the answer for it).
             if self.protected(layer) {
+                continue;
+            }
+            if !neutralize && self.stays_on_layers(layer) {
                 continue;
             }
             let mut changed = false;
@@ -5467,6 +5544,21 @@ impl<'a> Painting<'a> {
         })
     }
 
+    /// Whether a layer the answer does not name rests on other layers, and so
+    /// is seen against them: the ground says nothing of it. Not under a law
+    /// that reads every layer against the ground or by its hue.
+    fn stays_on_layers(&self, layer: usize) -> bool {
+        self.context.now.resting.contains(&layer)
+            && !self
+                .context
+                .fixed
+                .get(&layer)
+                .is_some_and(|law| law == "B15")
+            && ["B17", "B19", "C8"]
+                .iter()
+                .all(|law| self.law(law).is_none())
+    }
+
     fn visible_fix(&mut self) -> Result<(), Refusal> {
         let named = named(self.answer);
         let layers: Vec<usize> = self.context.layers().collect();
@@ -5485,7 +5577,8 @@ impl<'a> Painting<'a> {
             if named.contains_key(&layer) || self.chosen_by_answer.contains(&layer) {
                 return Err(self.unseen(layer, unseen));
             }
-            if self.board_seen(layer) {
+            // A layer on other layers is seen against them, not the ground.
+            if self.stays_on_layers(layer) || self.board_seen(layer) {
                 continue;
             }
             let fixed: BTreeMap<usize, Vec<Color>> = self
@@ -6375,6 +6468,8 @@ pub fn reprinted_record(
     out
 }
 
+#[cfg(test)]
+mod kept_tests;
 #[cfg(test)]
 mod law_tests;
 

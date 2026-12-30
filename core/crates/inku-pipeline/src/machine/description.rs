@@ -524,7 +524,6 @@ impl PipelineSnapshot {
                         crate::description_ddl::with_review_cards(
                             prompt,
                             &composition.cards,
-                            composition.requested_main_law.as_deref(),
                             language,
                             limits,
                         )
@@ -2350,6 +2349,14 @@ mod tests {
     }
 
     fn composed_start_with(sketch: SketchRequest, main_law: Option<&str>) -> StepOutput {
+        composed_start_config(sketch, main_law, read_config(true))
+    }
+
+    fn composed_start_config(
+        sketch: SketchRequest,
+        main_law: Option<&str>,
+        config: PipelineConfig,
+    ) -> StepOutput {
         let AuthoringInput::Description {
             description,
             auto_catalog,
@@ -2362,7 +2369,7 @@ mod tests {
             unreachable!()
         };
         start_with(
-            read_config(true),
+            config,
             AuthoringInput::Description {
                 description,
                 auto_catalog,
@@ -3768,15 +3775,40 @@ mod tests {
     }
 
     fn motif_review(failed: bool) -> PipelineSnapshot {
-        let start = composed_start(SketchRequest::Off).snapshot;
+        motif_review_with(failed, None, read_config(true))
+    }
+
+    fn motif_review_with(
+        failed: bool,
+        law: Option<&str>,
+        config: PipelineConfig,
+    ) -> PipelineSnapshot {
+        let start = composed_start_config(SketchRequest::Off, law, config).snapshot;
         let mut choice = composition(
             json!({"C4":{"thing":1,"repeats":4,"sequence":["shrink"],"path":"golden_spiral"}}),
         );
-        choice["main_law"] = json!("C4");
+        choice["main_law"] = json!(law.unwrap_or("C4"));
+        if law == Some("B1") {
+            choice["laws"]["B1"] = json!({"targets":[{"thing":2,"at":"point_ul"}]});
+        }
         let writer = answer_text(&start, &choice.to_string()).snapshot;
-        let mut lines = vec![(0, "背景を白で埋める。"), (1, WOMAN), (2, SHADE)];
+        assert_eq!(
+            tag(&writer),
+            "write_description_ddl",
+            "{law:?} {:?}",
+            message(&writer)["composition_feedback"]
+        );
+        let (background, woman, shade) = match start.config.language {
+            ResolvedInstructionLanguage::Ja => ("背景を白で埋める。", WOMAN, SHADE),
+            ResolvedInstructionLanguage::En => (
+                "Fill the background with white.",
+                "Place one purple circle diameter 0.3 at horizontal 0.4, vertical 0.4.",
+                "Place one gray triangle width 0.2, height 0.15 at horizontal 0.6, vertical 0.6.",
+            ),
+        };
+        let mut lines = vec![(0, background), (1, woman), (2, shade)];
         if failed {
-            lines.push((1, SHADE));
+            lines.push((1, shade));
         }
         let mut written = sentences(&writer, &lines).snapshot;
         if written.action.as_ref().unwrap().tag != DRAW_IMAGE_REVIEW {
@@ -3818,7 +3850,7 @@ mod tests {
             prompt(&state)["system"]
                 .as_str()
                 .unwrap()
-                .contains("上から塗って隠さない")
+                .contains("上から塗って隠したり、下に色を敷いて補ったり")
         );
         for (lines, reason) in [
             (vec![(1, WOMAN), (2, SHADE)], ""),
@@ -3832,6 +3864,64 @@ mod tests {
             let card = &composition_record(&done).cards[0];
             assert_eq!(card.reason, reason);
             assert_eq!(card.built, reason.is_empty());
+        }
+    }
+
+    #[test]
+    fn built_motif_review_uses_the_same_exception_for_every_main_law() {
+        use crate::description_composition::{REVIEW_MOTIF, UNARRANGED};
+        for (at, language) in [
+            ResolvedInstructionLanguage::Ja,
+            ResolvedInstructionLanguage::En,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut config = read_config(true);
+            config.language = language;
+            for law in [None, Some("C4"), Some("B1")] {
+                let state = motif_review_with(false, law, config.clone());
+                let system = &prompt(&state)["system"];
+                assert!(system.as_str().unwrap().contains(REVIEW_MOTIF[at]));
+                assert!(!system.as_str().unwrap().contains(UNARRANGED[at]));
+            }
+            let state = motif_review_with(true, Some("C4"), config);
+            let system = &prompt(&state)["system"];
+            assert!(system.as_str().unwrap().contains(UNARRANGED[at]));
+            assert!(!system.as_str().unwrap().contains(REVIEW_MOTIF[at]));
+        }
+    }
+
+    #[test]
+    fn fixed_motif_review_rebuilds_one_sentence_and_keeps_a_rewritten_arrangement() {
+        let state = motif_review_with(false, Some("C4"), read_config(true));
+        assert!(
+            prompt(&state)["system"]
+                .as_str()
+                .unwrap()
+                .contains("記述の言う数・置き場・高さ・大きさ")
+        );
+        for (lines, reason, count) in [
+            (vec![(1, WOMAN), (2, SHADE)], "", 4),
+            (
+                vec![(1, WOMAN), (1, FITTED), (2, SHADE)],
+                "rewritten_in_review",
+                2,
+            ),
+        ] {
+            let done = sentences(&state, &lines).snapshot;
+            let record = composition_record(&done);
+            assert_eq!(record.cards[0].reason, reason);
+            assert_eq!(record.cards[0].built, reason.is_empty());
+            let source = committed_source(&done);
+            if reason.is_empty() {
+                let built: Vec<_> = record.drawn.iter().filter(|s| s.thing == 1).collect();
+                assert_eq!(built.len(), count);
+                assert!(built.iter().all(|s| source.contains(&s.text)));
+            } else {
+                assert!(source.contains(WOMAN) && source.contains(FITTED));
+                assert_eq!(record.cards[0].motif.len(), count);
+            }
         }
     }
 

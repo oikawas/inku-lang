@@ -652,7 +652,6 @@ pub fn build_composed_description_ddl_review_prompt(
 pub(crate) fn with_review_cards(
     mut prompt: LlmPrompt,
     cards: &[crate::description_laws::CardRecord],
-    fixed_law: Option<&str>,
     language: ResolvedInstructionLanguage,
     limits: PromptLimits,
 ) -> Result<LlmPrompt, PromptError> {
@@ -661,7 +660,7 @@ pub(crate) fn with_review_cards(
         .filter(|c| c.unarranged())
         .flat_map(|c| &c.things)
         .collect();
-    let motif = fixed_law != Some("C4") && cards.iter().any(|c| c.built && c.law == "C4");
+    let motif = cards.iter().any(|c| c.built && c.law == "C4");
     if numbers.is_empty() && !motif {
         return Ok(prompt);
     }
@@ -2190,15 +2189,15 @@ mod tests {
                 ResolvedInstructionLanguage::En
             };
             let at = composition_index(lang);
-            let run = |cards: &[CardRecord], fixed| {
-                with_review_cards(base.clone(), cards, fixed, lang, limits()).unwrap()
+            let run = |cards: &[CardRecord]| {
+                with_review_cards(base.clone(), cards, lang, limits()).unwrap()
             };
             for cards in [
                 vec![],
                 vec![card("C1", "unchanged", vec![1, 2])],
                 vec![card("C3", "", vec![2, 3])],
             ] {
-                let p = run(&cards, None);
+                let p = run(&cards);
                 assert_eq!(
                     (&p.system, &p.message, &p.prompt_digest),
                     (&base.system, &base.message, &base.prompt_digest)
@@ -2206,20 +2205,21 @@ mod tests {
             }
             for law in ["C1", "C3"] {
                 let cards = [card(law, "compile", vec![2, 3]), card("C4", "", vec![1])];
-                for fixed in [None, Some("C4")] {
-                    let p = run(&cards, fixed);
-                    assert!(p.system.contains(composition::UNARRANGED[at]));
-                    assert_eq!(
-                        p.system.contains(composition::REVIEW_MOTIF[at]),
-                        fixed.is_none()
-                    );
-                    let mut msg: Value = serde_json::from_str(&p.message).unwrap();
-                    assert_eq!(
-                        msg.as_object_mut().unwrap().remove("unarranged"),
-                        Some(json!([2, 3]))
-                    );
-                    assert_eq!(msg, serde_json::from_str::<Value>(&base.message).unwrap());
-                }
+                let p = run(&cards);
+                assert!(p.system.contains(composition::UNARRANGED[at]));
+                assert!(p.system.contains(composition::REVIEW_MOTIF[at]));
+                let mut msg: Value = serde_json::from_str(&p.message).unwrap();
+                assert_eq!(
+                    msg.as_object_mut().unwrap().remove("unarranged"),
+                    Some(json!([2, 3]))
+                );
+                assert_eq!(msg, serde_json::from_str::<Value>(&base.message).unwrap());
+                let other = run(&cards[..1]);
+                assert_eq!(other.message, p.message);
+                assert_eq!(
+                    other.system,
+                    format!("{}\n{}", base.system, composition::UNARRANGED[at])
+                );
             }
         }
     }

@@ -1164,11 +1164,15 @@ pub(crate) fn known_hint(
         "resource_limit" => {
             "The marks or sentences exceed the limits. Reduce the counts or merge sentences."
         }
+        "ShapeConstraintMismatch" if ja => "多角形の大きさは、幅と高さでなく、直径か半径で書く。",
+        "ShapeConstraintMismatch" => {
+            "Write a polygon's size as a diameter or radius, not as a width and height."
+        }
         "GeometryDimensionMismatch" if ja => {
-            "この形に合わない寸法の語を使った。円・点は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高で書く。"
+            "この形に合わない寸法の語を使った。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高で書く。"
         }
         "GeometryDimensionMismatch" => {
-            "A size word that this shape does not take. Circles and points take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take a length or two points; arcs take a chord and a sagitta."
+            "A size word that this shape does not take. Circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take a length or two points; arcs take a chord and a sagitta."
         }
         "UnsupportedSurfaceIdentity" if ja => {
             "この形はその面の語を持てない。点・線・弧・自由線に塗り・空などの面の語を付けない。"
@@ -1203,10 +1207,10 @@ pub(crate) fn known_hint(
             "This sentence kept the work from being drawn. Make a forms word its head; do not use a surface, tool, or fluctuation word as a shape."
         }
         kind if kind.starts_with("ambiguous") && ja => {
-            "語がどの形に掛かるかが一つに決まらない。1 文に形を一つ書き、代名詞を使わない。"
+            "語がどの形に掛かるかが一つに決まらない。1 文に形を一つ書き、代名詞を使わない。形の語を二つ以上書く文では、形に回転を付けない。"
         }
         kind if kind.starts_with("ambiguous") => {
-            "It is unclear which shape a word belongs to. Write one shape per sentence and do not use pronouns."
+            "It is unclear which shape a word belongs to. Write one shape per sentence and do not use pronouns. Check the order: \"sides N\" goes before polygon; the size, then the rotation, go after the shape word. In a sentence that names two or more shapes, put the position first and each size before its own shape, and write no rotation."
         }
         _ => return None,
     })
@@ -1235,7 +1239,7 @@ const WRITING_JA: &str = r#"あなたは inku の写し手である。添えた�
 # 画面と数
 1. 画面は添えた画像と同じ比である。画面比の文は core が 1 文目に書くので、書かない。
 2. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
-3. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。長い辺の向きの寸法は 1.0 を超えてよい。寸法の語は形で決まる。円・点は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高。
+3. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。長い辺の向きの寸法は 1.0 を超えてよい。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高。
 4. 数は小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。
 5. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 6. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
@@ -1254,7 +1258,7 @@ const WRITING_EN: &str = r#"You are inku's tracer. Draw the attached image in in
 # Canvas and numbers
 1. The canvas has the attached image's ratio. The core writes the aspect ratio sentence first; do not write one.
 2. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
-3. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. A size along the long side may exceed 1.0. The size words depend on the shape: circles and points take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take a length or two points; arcs take a chord and a sagitta.
+3. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. A size along the long side may exceed 1.0. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take a length or two points; arcs take a chord and a sagitta.
 4. Write numbers as decimals with a point (0.0, 0.5, 1.0), at most six decimal places.
 5. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 6. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.
@@ -1406,6 +1410,185 @@ pub(crate) mod tests {
             canvas.declared_ratio,
             CanvasRatio::reduced(1568, 1097).unwrap()
         );
+    }
+
+    fn reads_shape(line: &str) {
+        let en = ResolvedInstructionLanguage::En;
+        let source = image_ddl_source(line, w003(), en);
+        let check = check_image_ddl(&source, en, &a4_compiler()).unwrap();
+        assert!(check.problems.is_empty(), "{line}: {:?}", check.problems);
+        assert!(check.instructions > 0, "{line}");
+    }
+
+    #[test]
+    fn the_polygon_example_and_group_in_the_writing_grammar_are_drawable() {
+        let tail = writing_tail(ResolvedInstructionLanguage::En).unwrap();
+        assert!(tail.contains(r#""yellow gouache flat sides 6" + "polygon""#));
+        assert!(tail.contains(r#""polygon" + "diameter 0.1 rotated 30 degrees""#));
+        reads_shape(
+            "Place one yellow gouache flat sides 6 polygon diameter 0.1 rotated 30 degrees at horizontal 0.5, vertical 0.5.",
+        );
+        let group = "In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.";
+        assert!(tail.contains(group));
+        reads_shape(group);
+    }
+
+    #[test]
+    fn ordered_placement_examples_start_with_the_row_endpoints() {
+        let tail = writing_tail(ResolvedInstructionLanguage::En).unwrap();
+        assert!(tail.contains("Line up five circles, alternating red and gray."));
+        for line in [
+            "From horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, line up eight, repeating a red circle, a blue line, and a gray arc in order.",
+            "From horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, line up five, alternating a group of a red circle and a blue line with a gray arc.",
+        ] {
+            assert!(tail.contains(line));
+            reads_shape(line);
+        }
+    }
+
+    #[test]
+    fn row_endpoints_after_a_repeating_list_are_still_ambiguous() {
+        let en = ResolvedInstructionLanguage::En;
+        let line = "Line up eight, repeating a red circle, a blue line, and a gray arc in order from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.";
+        let source = image_ddl_source(line, w003(), en);
+        let check = check_image_ddl(&source, en, &a4_compiler()).unwrap();
+        assert_eq!(check.problems.len(), 1);
+        assert_eq!(check.problems[0].kind, "ambiguous_entity_ownership");
+    }
+
+    #[test]
+    fn english_shapes_take_size_then_rotation_in_all_four_placements() {
+        for shape in [
+            "circle diameter 0.1",
+            "ellipse width 0.1, height 0.05",
+            "square side length 0.1",
+            "triangle width 0.1, height 0.05",
+            "cloudform width 0.1, height 0.05",
+            "sides 6 polygon diameter 0.1",
+            "line length 0.1",
+            "free line length 0.1",
+            "arc chord 0.1 sagitta 0.02",
+            "semicircle arc chord 0.1 sagitta 0.05",
+            "crescent arc width 0.1",
+        ] {
+            for (action, position) in [
+                ("Place one", "at horizontal 0.5, vertical 0.5"),
+                (
+                    "Line up 3",
+                    "from horizontal 0.2, vertical 0.5 to horizontal 0.8, vertical 0.5",
+                ),
+                (
+                    "Scatter 4",
+                    "in the range horizontal 0 to 1, vertical 0 to 1",
+                ),
+                ("Tile 4", "in the range horizontal 0 to 1, vertical 0 to 1"),
+            ] {
+                reads_shape(&format!("{action} {shape} rotated 30 degrees {position}."));
+            }
+        }
+    }
+
+    #[test]
+    fn both_writers_retry_shape_order_and_polygon_sizes_with_the_compiler_reason() {
+        use crate::description_ddl::{
+            DescriptionDdlContext, build_description_ddl_prompt, with_description_ddl_feedback,
+        };
+        use ResolvedInstructionLanguage::{En, Ja};
+        let order = r#"Check the order: "sides N" goes before polygon; the size, then the rotation, go after the shape word. In a sentence that names two or more shapes, put the position first and each size before its own shape, and write no rotation."#;
+        let ambiguous = "ambiguous_entity_ownership";
+        let size = "ShapeConstraintMismatch";
+        let compiler = a4_compiler();
+        let palette = palette();
+        let limits = PromptLimits {
+            max_source_bytes: 400_000,
+            max_response_bytes: 1_000_000,
+            ..crate::focused_flow::config().prompt_limits
+        };
+        let photo = ImageDdlContext {
+            image: &image('a'),
+            canvas: w003(),
+            palette: &palette,
+            limits: ImageDdlLimits::of(&compiler),
+        };
+        let description = DescriptionDdlContext {
+            description: "六角形",
+            reading: None,
+            canvas: inku_score::CanvasRatio::reduced(3, 4).unwrap(),
+            palette: &palette,
+            limits: ImageDdlLimits::of(&compiler),
+            kotei: false,
+            placement_words: false,
+        };
+        for (lang, line, kind, expected) in [
+            (
+                En,
+                "Place one yellow gouache flat polygon sides 6 diameter 0.1 rotated 30 degrees at horizontal 0.5, vertical 0.5.",
+                ambiguous,
+                order,
+            ),
+            (
+                En,
+                "Place one yellow gouache flat sides 6 diameter 0.1 rotated 30 degrees polygon at horizontal 0.5, vertical 0.5.",
+                ambiguous,
+                order,
+            ),
+            (
+                En,
+                "In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle rotated 30 degrees.",
+                ambiguous,
+                order,
+            ),
+            (
+                En,
+                "Place one yellow gouache flat sides 6 polygon width 0.1, height 0.1 at horizontal 0.5, vertical 0.5.",
+                size,
+                "Write a polygon's size as a diameter or radius, not as a width and height.",
+            ),
+            (
+                Ja,
+                "画面の横0.5、縦0.5の位置に、幅0.1、高さ0.1の多角形を1個置く。",
+                size,
+                "多角形の大きさは、幅と高さでなく、直径か半径で書く。",
+            ),
+            (
+                Ja,
+                "画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の回転30度の白い円を交互に10個並べる。",
+                ambiguous,
+                "形の語を二つ以上書く文では、形に回転を付けない。",
+            ),
+        ] {
+            let source = image_ddl_source(line, w003(), lang);
+            let check = check_image_ddl(&source, lang, &compiler).unwrap();
+            assert_eq!(check.problems.len(), 1, "{line}");
+            assert_eq!(check.problems[0].kind, kind, "{line}");
+            let from_image = with_image_ddl_feedback(
+                build_image_ddl_prompt(&photo, lang, limits).unwrap(),
+                &source,
+                &check.problems,
+                limits,
+            )
+            .unwrap();
+            let from_description = with_description_ddl_feedback(
+                build_description_ddl_prompt(&description, lang, limits).unwrap(),
+                &source,
+                &check.problems,
+                &check.unread,
+                &check.lines,
+                false,
+                limits,
+                None,
+            )
+            .unwrap();
+            for retry in [from_image, from_description] {
+                let message: Value = serde_json::from_str(&retry.message).unwrap();
+                let problem = &message["compiler_feedback"]["problems"][0];
+                assert_eq!(problem["kind"], kind, "{line}");
+                assert!(
+                    problem["hint"].as_str().unwrap().contains(expected),
+                    "{line}: {problem}"
+                );
+            }
+        }
     }
 
     #[test]

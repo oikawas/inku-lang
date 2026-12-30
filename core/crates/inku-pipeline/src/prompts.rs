@@ -2183,7 +2183,7 @@ fn stage1_ordered_placement_grammar_en() -> String {
     let group = MarkerId::EnGroupOf.surface();
     let with = MarkerId::EnWith.surface();
     format!(
-        "Write explicitly ordered placements as \"Line up five circles, alternating red {and} gray.\" or \"Line up eight, {repeating} {article} red circle, {article} blue line, {and} {article} gray arc in order.\" Describe a group as a noun phrase without parenthesized commands: \"Line up five, alternating {article} {group} {article} red circle {and} {article} blue line {with} {article} gray arc.\" Five is the total number of groups and individual shapes, producing three circle-and-line groups and two arcs. Alternating takes two entries; in order takes a nonempty finite list. Preserve entry order and duplicates. The same sequences apply to scatter, tile, and fill. Do not multiply the total count by the list length or the number of shapes inside a group. Do not infer alternation or cycling without an explicit order."
+        "Write explicitly ordered placements as \"Line up five circles, alternating red {and} gray.\" or \"From horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, line up eight, {repeating} {article} red circle, {article} blue line, {and} {article} gray arc in order.\" Describe a group as a noun phrase without parenthesized commands: \"From horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, line up five, alternating {article} {group} {article} red circle {and} {article} blue line {with} {article} gray arc.\" Five is the total number of groups and individual shapes, producing three circle-and-line groups and two arcs. Alternating takes two entries; in order takes a nonempty finite list. Preserve entry order and duplicates. The same sequences apply to scatter, tile, and fill. Do not multiply the total count by the list length or the number of shapes inside a group. Do not infer alternation or cycling without an explicit order."
     )
 }
 
@@ -2274,8 +2274,8 @@ fn modifier_forms(language: ResolvedInstructionLanguage) -> ModifierForms {
 
 /// The standalone shape grammar the DDL-writing requests read: the meaning of
 /// `standalone_shape_grammar`, said shorter (BIII ②-1, 2026-12-09). Hole
-/// completion (`hole_attachment_grammar`) keeps the older wording, so its
-/// prompt id need not change; the two must not be shared again by mistake
+/// completion (`hole_attachment_grammar`) has its own wording. Wording alone
+/// does not change a prompt ID. Keep the two grammars separate
 /// (`the_writing_requests_and_hole_completion_keep_their_own_shape_grammar`).
 fn writing_shape_grammar(language: ResolvedInstructionLanguage) -> String {
     let assembly = match language {
@@ -2311,9 +2311,9 @@ fn writing_shape_grammar_ja() -> String {
     )
 }
 
-const WRITING_SHAPE_GRAMMAR_EN: &str = r#"Build each standalone drawing command as <action> [<quantity>] [<pre-head modifiers>] <head> [<position phrase>]. The quantity is one complete count, the head one drawing subject, the position phrase one position preposition with an accepted place, and the action an accepted motions word. Do not repeat a connector or count part when joining these slots.
-Put color, tool, continuity, shape angle, surface, fluctuation, numeric dimensions, thinness, shape form, and sides in the pre-head modifiers, which exclude the head: "red pen solid empty" + "circle", "blue chalk flat" + "square". Add no connector at this boundary and do not turn a surface noun into a relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
-For grouped, alternating or repeating shapes, put the position of the whole group first. Put each size before its own shape. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.
+const WRITING_SHAPE_GRAMMAR_EN: &str = r#"Build each standalone drawing command as <action> [<quantity>] [<pre-head modifiers>] <head> [<size>] [<rotation>] [<position phrase>]. The quantity is one complete count, the head one drawing subject, the position phrase one position preposition with an accepted place, and the action an accepted motions word. Do not repeat a connector or count part when joining these slots.
+Put color, tool, continuity, surface, fluctuation, thinness, shape form, and sides in the pre-head modifiers, which exclude the head: "red pen solid empty" + "circle", "yellow gouache flat sides 6" + "polygon". Write the size after the head and the rotation after the size: "polygon" + "diameter 0.1 rotated 30 degrees". Add no connector at this boundary and do not turn a surface noun into a relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
+Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.
 An arc-form word in the forms row (semicircle, crescent) is never a head: attach one directly before an arc head as "<arc-form word> arc" to set that arc's arc_form, and never to another head. Only a crescent arc takes width alone, as in "crescent arc width 0.36". Its aspect ratio determines its height.
 Use degrees for rotation. Fluctuation modifies the head; do not add fluctuation as wording around the action. Use two endpoints for a row. Groups, ordered placements, and mirroring keep their own grammar; do not reduce them to this form. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure, and do not output the checks."#;
 
@@ -2330,9 +2330,9 @@ accepted_saijiki_vocabularyのかたち行で弧形を表す語（半円・三�
     )
 }
 
-const STANDALONE_SHAPE_GRAMMAR_EN: &str = r#"Assemble every standalone drawing command as <action> [<quantity>] [<pre-head modifier phrase>] <head> [<position phrase>]. A quantity is one complete count expression, the head names one drawing subject, and a position phrase contains one position preposition and the accepted place. Do not repeat a connector or count component when joining complete slots. Use an accepted movement word as the command's action.
-Keep color, tool, continuity, shape angle, surface, fluctuation, numeric dimensions, thinness, shape form, and sides in the pre-head modifier phrase. That phrase excludes the final head: "red pen solid empty" + "circle", or "blue chalk flat" + "square". Do not insert another connector at this boundary or expand a surface noun into a verbal relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
-For grouped, alternating or repeating shapes, put the position of the whole group first. Put each size before its own shape. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.
+const STANDALONE_SHAPE_GRAMMAR_EN: &str = r#"Assemble every standalone drawing command as <action> [<quantity>] [<pre-head modifier phrase>] <head> [<size>] [<rotation>] [<position phrase>]. A quantity is one complete count expression, the head names one drawing subject, and a position phrase contains one position preposition and the accepted place. Do not repeat a connector or count component when joining complete slots. Use an accepted movement word as the command's action.
+Keep color, tool, continuity, surface, fluctuation, thinness, shape form, and sides in the pre-head modifier phrase. That phrase excludes the final head: "red pen solid empty" + "circle", or "yellow gouache flat sides 6" + "polygon". Write the size after the head and the rotation after the size: "polygon" + "diameter 0.1 rotated 30 degrees". Do not insert another connector at this boundary or expand a surface noun into a verbal relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
+Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.
 An arc-form term in the forms row of accepted_saijiki_vocabulary (semicircle, crescent) is never an independent head. Attach one immediately before its corresponding arc head as an accepted noun modifier, in the form "<accepted arc-form term> arc"; it selects that arc's existing arc_form. Do not attach it to a non-arc head. Only a crescent arc takes width alone, as in "crescent arc width 0.36". Its aspect ratio determines its height.
 Write rotation in degrees and use two endpoints for a row. Fluctuation also modifies the head rather than becoming extra wording around the action. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure. Groups, ordered placements, and mirroring retain their own existing grammar and must not be reduced to this standalone form. Do not output the checks."#;
 
@@ -2998,7 +2998,7 @@ mod tests {
     }
 
     /// BIII ②-1 (2026-12-09): the DDL-writing requests read the standalone
-    /// shape grammar said shorter, and hole completion keeps the older wording
+    /// shape grammar said shorter, and hole completion keeps its own wording
     /// under the same prompt id. Sharing one of them again would change the
     /// other's text unseen.
     #[test]

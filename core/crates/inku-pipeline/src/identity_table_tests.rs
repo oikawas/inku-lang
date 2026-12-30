@@ -5,8 +5,8 @@
 //! and the acknowledgement were refreshed for the v5 vocabulary and group syntax.
 //! The acknowledgement for "at center" now carries the v7 completion request.
 //! Its fourth digest was refreshed when that request's vocabulary gained the
-//! technical pen and again for English polygon word order. The other four
-//! byte baselines remain unchanged.
+//! technical pen, then for English polygon word order and draw and place
+//! guidance. The other four byte baselines remain unchanged.
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -164,6 +164,6 @@ const EXPECTED: [&str; 5] = [
     "7865156b0519a9e5babf56110d9814376f0dc677fd8409c63e8d974ae004b73a",
     "bf25353a8d478351d3b88cbd9e2657e008696607f3e60c5eafe60c220ce85ee0",
     "98be1f10a190ebd9ff9b9c60f244e70fbefa9940c8667823441dce38561c4f80",
-    "f29a8032e0c89de1ead912c7e108c997fbefefb301d6c1e98bcbe715cfb1d7c2",
+    "6a957806402f38c31c7ac47b9ddd3a59770322154600c773e78d5ff3090fd6d0",
     "7865156b0519a9e5babf56110d9814376f0dc677fd8409c63e8d974ae004b73a",
 ];

@@ -1434,6 +1434,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn ordered_placement_examples_start_with_the_row_endpoints() {
+        let tail = writing_tail(ResolvedInstructionLanguage::En).unwrap();
+        assert!(tail.contains("Line up five circles, alternating red and gray."));
+        for line in [
+            "From horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, line up eight, repeating a red circle, a blue line, and a gray arc in order.",
+            "From horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, line up five, alternating a group of a red circle and a blue line with a gray arc.",
+        ] {
+            assert!(tail.contains(line));
+            reads_shape(line);
+        }
+    }
+
+    #[test]
+    fn row_endpoints_after_a_repeating_list_are_still_ambiguous() {
+        let en = ResolvedInstructionLanguage::En;
+        let line = "Line up eight, repeating a red circle, a blue line, and a gray arc in order from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.";
+        let source = image_ddl_source(line, w003(), en);
+        let check = check_image_ddl(&source, en, &a4_compiler()).unwrap();
+        assert_eq!(check.problems.len(), 1);
+        assert_eq!(check.problems[0].kind, "ambiguous_entity_ownership");
+    }
+
+    #[test]
     fn english_shapes_take_size_then_rotation_in_all_four_placements() {
         for shape in [
             "circle diameter 0.1",

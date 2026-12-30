@@ -2382,7 +2382,7 @@ mod tests {
     /// their system text gained the sentence on `unread` too.
     /// Re-measured for the v5 numeric size and direction grammar, then for
     /// the approved technical pen guidance and vocabulary (2026-12-22),
-    /// then for polygon dimensions and English word order.
+    /// then for polygon dimensions, English word order and row endpoints.
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
@@ -2434,51 +2434,51 @@ mod tests {
         ),
         (
             "plain/En/read=true/write",
-            "410188c489b683f4be86dc97a0b9cbd7a18ac697fd1362c7021e0caa29b9f09e",
+            "f7af1a77712cd10f290cea2f97ffa8df809a20861fbf350792bb9de1a7e29adf",
         ),
         (
             "plain/En/read=true/review",
-            "f94a3d2e9a51aa7596144cbebdaef20141aeb7bcb9bc8743b00f01cf8cc24dd8",
+            "c3d61da7379296036f74959d84244203613d5ec976d0b43ed29ae3005fa93271",
         ),
         (
             "plain/En/read=true/again",
-            "40dac4ccdc3c36b2b444ba6266bfa33f99cdfe202edf7cc39e5318d73d1f0e9b",
+            "0a97f03554a8bb1df0cb345ff2d1a5edfae230842461b48dd5c4b599152a58b2",
         ),
         (
             "composed/En/read=true/write",
-            "7ace59a1d8c2297b6256544308f55bfd869d41572d3485258836610787fdd650",
+            "2b432697324668cfb130dc38ea11e6e54de7f9cb41d7d576603327ba4233652f",
         ),
         (
             "composed/En/read=true/review",
-            "6c1fef61622cabba2d68f7ae0cb8c215be9228cfa9934a31a38ff432f8ef6945",
+            "c204ee03ab72e4c29c784d064923f7011c08e580e1e651eebc01e108b8074d69",
         ),
         (
             "composed/En/read=true/again",
-            "3d6b8ed2f2a73415dbae74bff3b5d48c32ea24a38c0e73ffa5a569067027c796",
+            "541987f4612630a3f398b19c07f2454f3900f752877c85730061ce86204c3077",
         ),
         (
             "plain/En/read=false/write",
-            "5fbeebf2c5da8c4af74190263805cb38284ac9196d3d1a97c4c683517b1de142",
+            "1459f55723cd80849711a7a419d4540a39210819d9bf2683611d06a13ffbccdb",
         ),
         (
             "plain/En/read=false/review",
-            "f0589aea91545e15c51ba5ecdf6a86269798b8ce19d742156df2403cc3c08e4a",
+            "07ca4fbe2ec745528d7dbfd5f3507fd4660e38d459e1942fc106070503147921",
         ),
         (
             "plain/En/read=false/again",
-            "f3ea18b13319f8343d53449661019f69a54de67965b499ecffe8a1484b457295",
+            "2485abf77d820f728a99a297bd9a2be350ebae5095ecbeb8e9013327a6a87244",
         ),
         (
             "composed/En/read=false/write",
-            "13f4d22a53f5ae1cd0a1a14bc6a611414fe2440615d34f4df42f53e6586d1c55",
+            "0d31c000a36be38c8a34f554c0ad4f3993afc632411b85517eeb6f607844792a",
         ),
         (
             "composed/En/read=false/review",
-            "10a5fa1714fc20aa840310131a5ad0375b40cbc7ce210a57ee657dec683c8335",
+            "122624b3e5d39c4fde139c24c729f825f3cc12784c3d2f2a882be4920ac36ad8",
         ),
         (
             "composed/En/read=false/again",
-            "f08b82ca740834c8f98da5885c44e287f5dd6463fc4b15823e0054a652cefaf9",
+            "088d3cacb9fc335f494587d69a4aae3450a8a6cdc077fda326fbcc8d578975cd",
         ),
     ];
 

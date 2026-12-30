@@ -3,6 +3,35 @@ import InkuHost
 @testable import InkuUI
 
 @MainActor final class ReadDrawPresentationTests: XCTestCase {
+    func testCardShowsReviewReasonAndMotifInRecordedOrder() {
+        let display = DisplaySettings()
+        let view = ReadDrawInfoView(record: .null, display: display)
+        let card = ExactJSON.object([
+            "law": .string("C4"), "built": .bool(false), "reason": .string("rewritten_in_review"),
+            "motif": .array([
+                .object(["thing": .number("3"), "text": .string("一つ目の文。")]),
+                .object(["thing": .number("1"), "text": .string("二つ目の文。")])
+            ])
+        ])
+        display.preferences.language = "ja"
+        XCTAssertEqual(view.card(card), "C4 · 作らなかった（見直しで描き手が書き直した） · 一つ目の文。 二つ目の文。")
+        display.preferences.language = "en"
+        XCTAssertEqual(view.card(card), "C4 · not built (rewritten in review) · 一つ目の文。 二つ目の文。")
+    }
+
+    func testCardKeepsStringMotifAndOmitsEmptyMotifs() {
+        let display = DisplaySettings()
+        display.preferences.language = "ja"
+        let view = ReadDrawInfoView(record: .null, display: display)
+        let built = ExactJSON.object(["law": .string("C1"), "built": .bool(true), "motif": .string("波を重ねる。")])
+        XCTAssertEqual(view.card(built), "C1 · 作った · 波を重ねる。")
+        var fields: [String: ExactJSON] = ["law": .string("C4"), "built": .bool(false), "reason": .string("other_reason")]
+        for motif: ExactJSON? in [nil, .null, .string(""), .array([])] {
+            fields["motif"] = motif
+            XCTAssertEqual(view.card(.object(fields)), "C4 · 作らなかった（other_reason）")
+        }
+    }
+
     func testModelDisplayNamesUseCoreAndKeepEmptyPlaceholder() {
         let app = AppModel()
         XCTAssertEqual(app.modelDisplayName("chatgpt:gpt-6.1-sol"), "SIWC / gpt-6.1-sol")

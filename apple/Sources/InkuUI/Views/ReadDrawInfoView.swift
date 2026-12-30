@@ -48,6 +48,19 @@ struct ReadDrawInfoView: View {
         let list = (r["figures"].array ?? []).map { label($0["who"].string, figures) + ": " + ($0["what"].string ?? "") }.joined(separator: sep)
         return name + again + " · " + count + (list.isEmpty ? "" : " · " + list)
     }
+    func card(_ card: ExactJSON) -> String {
+        let built = card["built"].bool == true
+        var status = built ? l("作った", "built") : l("作らなかった", "not built")
+        if !built, let reason = card["reason"].string, !reason.isEmpty {
+            let text = reason == "rewritten_in_review"
+                ? l("見直しで描き手が書き直した", "rewritten in review") : reason
+            status += display.inParentheses(text)
+        }
+        let motif = card["motif"]
+        let text = motif.string ?? motif.array?.compactMap { $0["text"].string }.joined(separator: " ") ?? ""
+        let row = (card["law"].string ?? "") + " · " + status
+        return text.isEmpty ? row : row + " · " + text
+    }
     func compositionState(_ c: ExactJSON) -> String {
         if c["state"].string == "used" { return l("構図と法則を決め、それに沿って書いた", "A composition and laws were decided, and the DDL was written toward them") }
         if c["state"].string == "fallback" {
@@ -141,9 +154,7 @@ struct ReadDrawInfoView: View {
                 let thing = things.first { $0["thing"].number == number }.map { number + display.inParentheses($0["what"].string ?? "") } ?? number
                 return (m["law"].string ?? "") + " · " + l("物", "thing") + " " + thing + " · " + label(m["state"].string, measures)
             })
-            list(l("カード", "Cards"), (c["cards"].array ?? []).map { card in
-                (card["law"].string ?? "") + " · " + (card["built"].bool == true ? l("作った", "built") : l("作らなかった", "not built") + (card["reason"].string.map(display.inParentheses) ?? "")) + (card["motif"].string.map { " · \($0)" } ?? "")
-            })
+            list(l("カード", "Cards"), (c["cards"].array ?? []).map(card))
             if colors.object != nil {
                 Text(l("配色", "Colors")).inkuFont(12).foregroundStyle(.secondary)
                 row(l("状態", "State"), colorsState(colors), "provenanceHintCompositionColors")

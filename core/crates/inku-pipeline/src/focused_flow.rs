@@ -4276,7 +4276,7 @@ fn printed_colors_the_run_cannot_take_commit_the_document_the_laws_left() {
     let output = colors_answer(&asked, &warm_accent);
     assert_eq!(
         event(&output, "colors_fallback"),
-        Some(&json!({"failure": "compile"})),
+        Some(&json!({"failure": "compile", "detail": "not_compiled"})),
         "{:?}",
         tags(&output)
     );

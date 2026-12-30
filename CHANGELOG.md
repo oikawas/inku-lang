@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed a bug that discarded chosen colors in drawings with words such as “mist” or “sea”, with fades, after a background change, or when recoloring an object word. Colors can also be chosen when a word follows an omitted sentence. Lower copies in a kasane now share the top layer’s fade.
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.

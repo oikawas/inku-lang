@@ -1929,6 +1929,23 @@ fn shortfalls(compiled: &CompilerResourceExecutionResult) -> usize {
         + compiled.relation_omissions().len()
 }
 
+fn check_colors(matches: bool, after: usize, before: usize) -> Result<(), &'static str> {
+    if !matches {
+        Err("colors_differ")
+    } else if after > before {
+        Err("more_shortfalls")
+    } else {
+        Ok(())
+    }
+}
+
+#[test]
+fn color_check_distinguishes_a_mismatch_from_new_shortfalls() {
+    assert_eq!(check_colors(false, 0, 0), Err("colors_differ"));
+    assert_eq!(check_colors(true, 2, 1), Err("more_shortfalls"));
+    assert_eq!(check_colors(true, 1, 1), Ok(()));
+}
+
 /// Whether an effect's prompt message carries `field`: the feedback a request
 /// that asks once more adds.
 fn message_names(payload: &serde_json::Value, field: &str) -> bool {
@@ -3086,6 +3103,47 @@ impl PipelineSnapshot {
         })
     }
 
+    // Recompile the original sentences on a newly chosen ground. A word
+    // or an implicit ink can legitimately change even when its line did not.
+    fn colors_document(
+        &self,
+        source: String,
+        pending: &PendingColors,
+        chosen: &colors::ColorsChosen,
+        before: usize,
+        described: Option<(&ColorsContext, &std::collections::BTreeSet<usize>)>,
+    ) -> Result<VisibleDocument, &'static str> {
+        let result = self.laws_document(source).ok_or("not_compiled")?;
+        let score = result.1.score().ok_or("not_compiled")?;
+        let ground = chosen
+            .ground
+            .map(|color| {
+                let source = crate::description_colors::with_ground(
+                    &pending.document.source,
+                    self.config.language,
+                    color,
+                );
+                self.laws_document(source).ok_or("not_compiled")
+            })
+            .transpose()?;
+        let baseline = ground
+            .as_ref()
+            .map(|(_, c)| c.score().ok_or("not_compiled"))
+            .transpose()?;
+        let matches = if let Some((context, retained)) = described {
+            let drawn = baseline.map(|s| crate::description_colors::drawn_layers(s).0);
+            chosen.compiled_with_retained(
+                &crate::description_colors::drawn_layers(score).0,
+                (!retained.is_empty()).then_some((context, retained)),
+                drawn.as_ref(),
+            )
+        } else {
+            chosen.compiled_with_retained(score, None, baseline)
+        };
+        check_colors(matches, shortfalls(&result.1), before)?;
+        Ok(result.0)
+    }
+
     /// Read the colors reply, apply it and commit the document the colors
     /// printed. A reply the tool refuses is asked again with the reason within
     /// the stage's budget. When the budget is spent, or the printed document
@@ -3124,18 +3182,18 @@ impl PipelineSnapshot {
             return self.colors_fallback(json!({"failure":"joint_partner"}), events);
         }
         let plugins = crate::prompts::work_plan_plugins(&self.config.definitions);
-        let Some((document, compiled)) =
-            self.laws_document(chosen.print.printed.source(self.config.language, &plugins))
-        else {
-            return self.colors_fallback(json!({"failure": "compile"}), events);
+        let document = match self.colors_document(
+            chosen.print.printed.source(self.config.language, &plugins),
+            pending,
+            &chosen,
+            before_shortfalls,
+            None,
+        ) {
+            Ok(result) => result,
+            Err(detail) => {
+                return self.colors_fallback(json!({"failure":"compile","detail":detail}), events);
+            }
         };
-        if compiled
-            .score()
-            .is_none_or(|score| !chosen.compiled_as_chosen(score))
-            || shortfalls(&compiled) > before_shortfalls
-        {
-            return self.colors_fallback(json!({"failure": "compile"}), events);
-        }
         self.action = None;
         let pending = self.colors.take().ok_or(ProtocolError::InternalInvariant)?;
         ColorsContext::forget(&pending.printed, &pending.handoff);

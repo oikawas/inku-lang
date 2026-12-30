@@ -228,7 +228,7 @@ provider attempt, but not a delay already accounted for by the core.
 | Colors answer refused by the core's rules (its schema, a law it cannot take, a color not seen when drawn) | Request the colors again with the original message and the reason, using a new logical action within the same colors `max_attempts` and `total_timeout_ms` budget |
 | No law the work can take as the main one (the description states every layer's color, for one) | Send no colors request; commit the document the laws left (`colors_fallback` with `failure: "nothing_to_choose"`, from 2026-12-07) |
 | A colors request that cannot be built otherwise | Commit the document the laws left (`colors_fallback` with `failure: "prompt"` and the kind of the failure in `cause`) |
-| Colors exhausted, or a colors document that does not compile to the colors chosen or compiles to more diagnostics or omissions than the document the laws left | Commit the document the laws left (`colors_fallback`) |
+| Colors exhausted, or a colors document that does not compile to the colors chosen or compiles to more diagnostics or omissions than the document the laws left | Commit the document the laws left (`colors_fallback`). For `failure: compile`, `detail` is `not_compiled` (including no Score), `colors_differ` (including fade or ground), or `more_shortfalls` (more diagnostics and omissions in total) |
 | Hole completion exhausted or rejected | Keep committed DDL and require user editing |
 | Host commit failure | Fail and retain the last acknowledged document and authority |
 | Cancellation | Invalidate the outstanding action; later results are stale |

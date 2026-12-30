@@ -679,6 +679,34 @@ fn layer_colors(score: &Score, positions: &[usize]) -> BTreeSet<&'static str> {
     found
 }
 
+fn layer_fade(score: &Score, positions: &[usize]) -> Fade {
+    positions
+        .iter()
+        .find_map(|&i| score.instructions[i].arrangement.as_ref())
+        .map_or(Fade::None, |a| a.fade)
+}
+
+// An object instruction places a template. Its own ink is a placeholder.
+fn template_colors(score: &Score, positions: &[usize]) -> Option<BTreeSet<&'static str>> {
+    let [index] = positions else { return None };
+    let template = score
+        .object_templates
+        .iter()
+        .find(|t| t.instruction_index == *index)?;
+    Some(
+        template
+            .body
+            .instructions
+            .iter()
+            .map(|i| i.color.as_str())
+            .collect(),
+    )
+}
+
+fn compiled_colors(score: &Score, positions: &[usize]) -> BTreeSet<&'static str> {
+    template_colors(score, positions).unwrap_or_else(|| layer_colors(score, positions))
+}
+
 /// The layers and the ground whose color a word of the description states: a
 /// layer whose colors are all names of one word, the ground when its color is.
 fn stated(description: &str, score: &Score) -> (BTreeMap<usize, String>, Option<String>) {
@@ -5996,6 +6024,7 @@ fn print_colors(context: &ColorsContext, painted: &Painted) -> Option<ColorsPrin
                 size: numeric.size,
                 turn: numeric.turn,
                 sides: numeric.sides,
+                fade: numeric.fade,
                 ..NumericWriting::default()
             };
             out.under.insert(out.printed.plan.layers.len());
@@ -6027,7 +6056,7 @@ pub struct ColorsChosen {
     pub print: ColorsPrint,
     /// For each printed layer of the plan after the colors, the colors its
     /// instructions should compile to and its fade.
-    expected: Vec<(BTreeSet<&'static str>, Option<FadeDirection>)>,
+    expected: Vec<(BTreeSet<&'static str>, Fade)>,
 }
 
 impl ColorsChosen {
@@ -6047,7 +6076,7 @@ impl ColorsChosen {
     /// chose: the ground they chose, and each printed layer's colors and fade.
     #[must_use]
     pub fn compiled_as_chosen(&self, score: &Score) -> bool {
-        self.compiled_with_retained(score, None)
+        self.compiled_with_retained(score, None, None)
     }
 
     /// A rejected print leaves one original layer in place, including when
@@ -6056,23 +6085,25 @@ impl ColorsChosen {
         &self,
         score: &Score,
         retained: Option<(&ColorsContext, &BTreeSet<usize>)>,
+        regrounded: Option<&Score>,
     ) -> bool {
         if self.ground.is_some_and(|ground| score.background != ground) {
             return false;
         }
         let layers = laws::layers(score);
         let first = self.print.printed.first_plan_layer();
-        let original = retained.map(|(context, _)| laws::layers(&context.score));
+        let baseline = regrounded.or_else(|| retained.map(|(context, _)| &context.score));
+        let original = baseline.map(laws::layers);
         let mut next = first;
         self.expected.iter().enumerate().all(|(k, (colors, fade))| {
             let source = self.print.from[k];
-            if let Some((context, skipped)) = retained
-                && skipped.contains(&source)
-            {
+            if retained.is_some_and(|(_, skipped)| skipped.contains(&source)) {
                 if self.print.under.contains(&k) {
                     return true;
                 }
-                let Some(before) = original.as_ref().and_then(|m| m.get(&(first + source))) else {
+                let Some((base, before)) =
+                    baseline.zip(original.as_ref().and_then(|m| m.get(&(first + source))))
+                else {
                     return false;
                 };
                 let current = layers.get(&next);
@@ -6085,29 +6116,26 @@ impl ColorsChosen {
                             .map(|i| s.instructions[*i].arrangement.as_ref().map(|a| a.fade))
                             .collect::<Vec<_>>()
                     };
-                    layer_colors(&context.score, before) == layer_colors(score, after)
-                        && fades(&context.score, before) == fades(score, after)
+                    compiled_colors(base, before) == compiled_colors(score, after)
+                        && fades(base, before) == fades(score, after)
                 });
             }
             let Some(positions) = layers.get(&next) else {
                 return false;
             };
             next += 1;
-            let compiled_fade = positions
-                .iter()
-                .find_map(|position| {
-                    score.instructions[*position]
-                        .arrangement
-                        .as_ref()
-                        .map(|arrangement| arrangement.fade)
-                })
-                .unwrap_or(Fade::None);
-            let wanted_fade = match fade {
-                None => Fade::None,
-                Some(FadeDirection::Outward) => Fade::Outward,
-                Some(_) => Fade::Directional,
-            };
-            layer_colors(score, positions) == *colors && compiled_fade == wanted_fade
+            if let Some(base) = regrounded
+                && !self.print.changed.contains(&k)
+            {
+                // A leaf word can draw a different number of marks when another
+                // line changes. Compare the layer's ink and fade, not its count.
+                let Some(before) = original.as_ref().and_then(|m| m.get(&(first + source))) else {
+                    return false;
+                };
+                return compiled_colors(score, positions) == compiled_colors(base, before)
+                    && layer_fade(score, positions) == layer_fade(base, before);
+            }
+            compiled_colors(score, positions) == *colors && layer_fade(score, positions) == *fade
         })
     }
 }
@@ -6195,35 +6223,38 @@ pub fn apply_colors(answer: &Value, context: &ColorsContext) -> Result<ColorsCho
         print.printed.plan.background = Some(ground.as_str().to_owned());
     }
     let first = context.first_plan_layer();
+    let before = laws::layers(&context.score);
     let after = laws::layers(&painted.score);
     let mut expected = Vec::new();
-    for (j, k) in print.from.iter().enumerate() {
+    let mut copy = 0;
+    for (j, &k) in print.from.iter().enumerate() {
         let layer = first + k;
-        let positions = after.get(&layer).cloned().unwrap_or_default();
+        // print_colors emits the lower copies in order before the layer itself.
+        let positions = &after[&layer];
         let colors = if print.under.contains(&j) {
-            // A lower copy is the instruction before the top of its layer.
-            let lower: Vec<usize> = print
-                .from
-                .iter()
-                .enumerate()
-                .filter(|(other, from)| *from == k && print.under.contains(other))
-                .map(|(other, _)| other)
-                .collect();
-            let index = lower.iter().position(|other| *other == j).unwrap_or(0);
-            positions
-                .get(index)
-                .map(|position| layer_colors(&painted.score, &[*position]))
-                .unwrap_or_default()
+            let color = layer_colors(&painted.score, &positions[copy..=copy]);
+            copy += 1;
+            color
         } else {
-            positions
-                .last()
-                .map(|position| layer_colors(&painted.score, &[*position]))
-                .unwrap_or_default()
+            let lower = painted.kasane.get(&layer).map_or(0, Vec::len);
+            copy = 0;
+            // Templates in the painted score can have stale indices after a copy.
+            if let Some(mut colors) = template_colors(&context.score, &before[&layer]) {
+                if print.changed.contains(&j)
+                    && let Some(from) = context.object_sources.get(&layer)
+                    && colors.remove(from.as_str())
+                {
+                    colors.insert(painted.score.instructions[positions[lower]].color.as_str());
+                }
+                colors
+            } else {
+                layer_colors(&painted.score, &positions[lower..])
+            }
         };
-        let fade = if print.under.contains(&j) {
-            None
-        } else {
-            painted.fades.get(&layer).copied()
+        let fade = match painted.fades.get(&layer) {
+            Some(FadeDirection::Outward) => Fade::Outward,
+            Some(_) => Fade::Directional,
+            None => layer_fade(&painted.score, positions),
         };
         expected.push((colors, fade));
     }
@@ -6287,6 +6318,9 @@ pub fn reprinted_record(
 
 #[cfg(test)]
 mod law_tests;
+
+#[cfg(test)]
+pub(crate) mod verification_tests;
 
 #[cfg(test)]
 mod regrounded_tests;

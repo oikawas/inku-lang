@@ -724,9 +724,6 @@ impl PipelineSnapshot {
             language,
             &self.config.definitions,
         );
-        let Some((document, compiled)) = self.laws_document(source) else {
-            return self.colors_fallback(json!({"failure": "compile"}), events);
-        };
         let retained = chosen
             .print
             .changed
@@ -738,17 +735,18 @@ impl PipelineSnapshot {
                     .any(|change| change.line == Some(plan.lines[layer]))
             })
             .collect::<std::collections::BTreeSet<_>>();
-        // The written DDL keeps the sentences left out: its drawn layers are
-        // numbered as the colors numbered them.
-        if compiled.score().is_none_or(|score| {
-            !chosen.compiled_with_retained(
-                &drawn_layers(score).0,
-                (!retained.is_empty()).then_some((&context, &retained)),
-            )
-        }) || super::shortfalls(&compiled) > before
-        {
-            return self.colors_fallback(json!({"failure": "compile"}), events);
-        }
+        let document = match self.colors_document(
+            source,
+            pending,
+            &chosen,
+            before,
+            Some((&context, &retained)),
+        ) {
+            Ok(result) => result,
+            Err(detail) => {
+                return self.colors_fallback(json!({"failure":"compile","detail":detail}), events);
+            }
+        };
         self.action = None;
         if let Some(pending) = self.colors.take() {
             crate::colors::ColorsContext::forget(&pending.printed, &pending.handoff);
@@ -4472,6 +4470,74 @@ mod tests {
     /// A genuinely invalid sagitta, beyond the decimal-rounding tolerance of
     /// DDL engine 77, keeps this omitted-sentence test exercising its purpose.
     const LEFT_OUT: &str = "画面の横0.0〜1.0、縦0.618〜1.0の範囲に、弦長0.083333、矢高0.042の灰の小さくゆるやかに揺れる細い半円の弧を60個敷き詰める。";
+
+    #[test]
+    fn colors_are_used_with_scene_words_even_after_an_omitted_sentence() {
+        for omitted in [false, true] {
+            let mut config = colored_config();
+            config.definitions = crate::colors::verification_tests::public_words()
+                .into_iter()
+                .filter(|d| {
+                    let name =
+                        crate::plugin_offer::primary_name(d, ResolvedInstructionLanguage::Ja);
+                    name.contains('霞') || (!omitted && name.contains('海'))
+                })
+                .collect();
+            config.macro_summaries = vec!["語。".to_owned(); config.definitions.len()];
+            let mut state = composed_with(config);
+            let mut plan = composition(golden());
+            for thing in plan["things"].as_array_mut().unwrap() {
+                thing["word"] = json!("");
+            }
+            state = answer_text(&state, &plan.to_string()).snapshot;
+            let lines = |circle| {
+                let mut lines = vec![(0, "背景を白で埋める。"), (1, circle)];
+                if omitted {
+                    lines.push((0, LEFT_OUT));
+                }
+                lines.extend([
+                    (
+                        2,
+                        "画面の横0.7、縦0.6の位置に、直径0.2の灰の塗りの円を1個置く。",
+                    ),
+                    (2, "｛霞｝。"),
+                ]);
+                if !omitted {
+                    lines.push((2, "｛海｝。"));
+                }
+                lines
+            };
+            loop {
+                state = match tag(&state) {
+                    "write_description_ddl" => sentences(&state, &lines(WOMAN)).snapshot,
+                    DRAW_IMAGE_REVIEW => reply(&state, drawn(&state)).snapshot,
+                    "review_description_ddl" => sentences(&state, &lines(FITTED)).snapshot,
+                    _ => break,
+                };
+            }
+            assert_eq!(tag(&state), "choose_colors", "omitted={omitted}");
+            let answer = crate::colors::verification_tests::kasane(1, None);
+            let output = colors_answer(&state, &answer);
+            assert!(
+                event(&output, "colors_chosen").is_some(),
+                "omitted={omitted} {:?} {:?}",
+                event(&output, "colors_fallback"),
+                event(&output, "retry_scheduled")
+            );
+            assert_eq!(
+                colors_record(&output.snapshot).state,
+                CompositionState::Used
+            );
+            let source = committed_source(&output.snapshot);
+            assert!(source.lines().any(|line| line == "｛霞｝。"));
+            assert!(
+                source
+                    .lines()
+                    .any(|line| line == if omitted { LEFT_OUT } else { "｛海｝。" })
+            );
+            assert!(source.contains("赤の塗りの円"), "{source}");
+        }
+    }
 
     #[test]
     fn a_sentence_the_compile_leaves_out_keeps_its_words_and_takes_no_colors() {

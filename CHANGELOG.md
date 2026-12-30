@@ -11,6 +11,7 @@ This file records changes chronologically. If a historical note conflicts with t
 - On Android, every published model is available in both the drawing and image model pickers. Read and draw now asks every model to review the drawing. Work information explains why a correction could not be made.
 - On Mac, iPad and iPhone, choose drawing and image-reading models separately from the same published list. Drawing in words attempts review with any model. Work information explains why a review could not correct the drawing.
 
+- English drawing instructions now reserve `draw` for lines, free lines, and arcs, and recommend `place` for other shapes at a single location to avoid unnecessary retries.
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.

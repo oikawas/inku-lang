@@ -1421,6 +1421,38 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn place_accepts_the_circle_example_and_draw_accepts_lines_and_arcs() {
+        reads_shape("place one red circle.");
+        for shape in ["line", "free line", "arc"] {
+            reads_shape(&format!("draw one red {shape}."));
+        }
+    }
+
+    #[test]
+    fn draw_still_refuses_closed_shapes_and_points() {
+        let en = ResolvedInstructionLanguage::En;
+        let compiler = a4_compiler();
+        for shape in [
+            "circle",
+            "ellipse",
+            "square",
+            "triangle",
+            "polygon",
+            "cloudform",
+            "point",
+        ] {
+            let line = format!("draw one red {shape}.");
+            let source = image_ddl_source(&line, w003(), en);
+            let check = check_image_ddl(&source, en, &compiler).unwrap();
+            assert_eq!(check.problems.len(), 1, "{line}: {:?}", check.problems);
+            assert_eq!(
+                check.problems[0].kind, "UnsupportedActionIdentity",
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
     fn the_polygon_example_and_group_in_the_writing_grammar_are_drawable() {
         let tail = writing_tail(ResolvedInstructionLanguage::En).unwrap();
         assert!(tail.contains(r#""yellow gouache flat sides 6" + "polygon""#));

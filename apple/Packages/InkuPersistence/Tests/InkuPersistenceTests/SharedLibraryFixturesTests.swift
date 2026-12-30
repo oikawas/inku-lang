@@ -26,7 +26,7 @@ struct SharedLibraryFixturesTests {
                 stage1Model: row["stage1_model"] as? String, stage2Model: row["stage2_model"] as? String,
                 catalogID: row["catalog_id"] as? String, renderColorCatalogID: row["render_color_catalog_id"] as? String,
                 renderCanvasAspect: row["render_canvas_aspect"] as? String, renderCanvasAspectID: row["render_canvas_aspect_id"] as? String,
-                renderHash: row["render_hash"] as? String, lineageNodeID: nodeID)
+                renderHash: row["render_hash"] as? String, lineageNodeID: nodeID, title: row["title"] as? String)
             try await db.save(work, node: LineageNode(id: nodeID, historyID: id, at: 1, rootNodeID: nodeID))
             try await db.setAnnotation(id: id, note: annotation["note"] as? String)
         }

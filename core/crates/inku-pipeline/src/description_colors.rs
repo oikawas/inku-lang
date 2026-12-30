@@ -108,20 +108,38 @@ pub fn drawn_layers(score: &Score) -> (Score, BTreeSet<usize>) {
         .map(|(rank, index)| (*index, rank))
         .collect();
     let mut renumbered = score.clone();
-    for resolved in renumbered
+    let instructions = renumbered
         .instructions
         .iter_mut()
-        .filter_map(|instruction| instruction.arrangement.as_mut()?.resolved.as_mut())
-    {
-        match &mut resolved.owner {
+        .filter_map(|i| Some(&mut i.arrangement.as_mut()?.resolved.as_mut()?.owner));
+    let members = renumbered
+        .placement_groups
+        .iter_mut()
+        .flat_map(|g| &mut g.members)
+        .chain(
+            renumbered
+                .repetition_groups
+                .iter_mut()
+                .map(|g| &mut g.member),
+        )
+        .filter_map(|m| Some(&mut m.symbolic.as_mut()?.owner));
+    for owner in instructions.chain(members) {
+        let indices = match owner {
             ScoreSourceOwner::SourceInstruction { instruction_index } => {
-                *instruction_index = rank[&*instruction_index];
+                std::slice::from_mut(instruction_index)
             }
             ScoreSourceOwner::MacroEmit {
                 source_instruction_index,
                 ..
-            } => *source_instruction_index = rank[&*source_instruction_index],
-            ScoreSourceOwner::OrdinaryGroup { .. } => {}
+            } => std::slice::from_mut(source_instruction_index),
+            ScoreSourceOwner::OrdinaryGroup {
+                source_instruction_indices,
+            } => source_instruction_indices.as_mut_slice(),
+        };
+        for index in indices {
+            if let Some(&new) = rank.get(index) {
+                *index = new;
+            }
         }
     }
     (renumbered, drawn)
@@ -271,7 +289,18 @@ fn layer_of(instruction: &SemanticInstruction) -> Option<WorkPlanLayer> {
     let mut cleared = instruction.clone();
     cleared.entity.numeric_range = None;
     cleared.entity.fade = None;
-    layer_without_numbers(&cleared)
+    let mut layer = layer_without_numbers(&cleared)?;
+    // A color argument belongs to the invocation, not to the outer entity.
+    if let SemanticHead::MacroInvocation(head) = &instruction.entity.head
+        && head.object_aspect.is_some()
+        && let Some(color) = head.parameters.iter().find_map(|p| match &p.value {
+            SemanticMacroParameterValue::SemanticRef(id) if id.category == "color" => Some(&id.id),
+            _ => None,
+        })
+    {
+        layer.attributes.insert(WorkPlanSlot::Color, color.clone());
+    }
+    Some(layer)
 }
 
 /// The DDL read as the color stage reads a printed plan: one layer for each
@@ -506,6 +535,21 @@ fn printed_line(
     )
     .trim()
     .to_owned()
+}
+
+pub(crate) fn with_ground(
+    source: &str,
+    language: ResolvedInstructionLanguage,
+    ground: Color,
+) -> String {
+    let mut lines: Vec<_> = source.lines().collect();
+    let sentence = background_sentence(ground, language);
+    if let Some(index) = background_line_of(source, language) {
+        lines[index] = &sentence;
+    } else {
+        lines.insert(1.min(lines.len()), &sentence);
+    }
+    lines.join("\n")
 }
 
 fn background_sentence(color: Color, language: ResolvedInstructionLanguage) -> String {

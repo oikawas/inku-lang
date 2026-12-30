@@ -68,12 +68,20 @@ internal fun descriptionDetails(record: JSONObject, strings: InkuStrings): List<
         else -> strings.readingOff
     }
     rows += strings.readingLabel to reading
+    fun review(row: JSONObject) = row.string("stage") in setOf("review_description_ddl", "review_image_ddl")
+    val rounds = arrayItems(record.optJSONArray("rounds"))
+    val stops = arrayItems(record.optJSONArray("stops")).filter(::review)
+    rows += strings.flowReview to when {
+        rounds.count(::review) > stops.count { it.string("reason") == "undrawable" } -> strings.reviewCorrected
+        stops.isEmpty() -> strings.reviewAbsent
+        else -> strings.reviewStopped(stops.last().string("reason"))
+    }
     record.string("reading_text").takeIf(String::isNotEmpty)?.let { rows += strings.readingText to it }
     val dropped = arrayItems(record.optJSONArray("dropped_items")).map { listOf(it.string("kind"), it.string("quote"), it.string("image")).filter(String::isNotEmpty).joinToString(" · ") }.toMutableList()
     record.optJSONObject("dropped_quotes")?.let { quotes -> quotes.keys().forEach { dropped += "$it: ${quotes.optString(it)}" } }
     if (dropped.isNotEmpty()) rows += strings.readingDropped to dropped.joinToString("\n")
-    arrayItems(record.optJSONArray("rounds")).forEachIndexed { index, round ->
-        val stage = if (round.string("stage") == "review_description_ddl") strings.roundReviewed else strings.roundWritten
+    rounds.forEachIndexed { index, round ->
+        val stage = if (review(round)) strings.roundReviewed else strings.roundWritten
         val again = if (round.optBoolean("asked_again")) strings.roundAskedAgain else ""
         val figures = arrayItems(round.optJSONArray("figures")).joinToString(", ") { "${it.string("who")}: ${it.string("what")}" }
         rows += "${strings.roundLabel} ${index + 1}" to "$stage$again · ${strings.roundInstructions} ${round.optInt("instructions")} · ${strings.roundProblems} ${round.optInt("problems")}${if (figures.isEmpty()) "" else " · $figures"}"

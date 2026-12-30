@@ -70,7 +70,6 @@ internal class RepositoryPhoneRunner(private val repository: InkuRepository) : P
             renderWild = request.renderWild,
             readAndDraw = request.readAndDraw,
             descriptionComposition = request.descriptionComposition,
-            descriptionReview = request.descriptionReview,
             kotei = request.kotei,
             placement = request.placement,
         ).id

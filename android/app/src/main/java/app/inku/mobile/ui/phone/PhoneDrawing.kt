@@ -32,7 +32,6 @@ import app.inku.mobile.ui.resolvedDrawDefaultModel
 import app.inku.mobile.ui.settings.DrawDefaultPurpose
 import app.inku.mobile.ui.settings.resolveImageCanvasAspect
 import app.inku.mobile.ui.trimDescription
-import app.inku.mobile.ui.visionModelIds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -137,7 +136,6 @@ internal fun phoneWordsRequest(state: InkuUiState, words: String, modelId: Strin
         // An on-device model draws by stages, whatever the default says.
         readAndDraw = defaults.drawRoute == DrawRoute.ReadAndDraw && !isLocalVisionModel(modelId),
         descriptionComposition = defaults.descriptionComposition,
-        descriptionReview = modelId in visionModelIds(state),
         kotei = defaults.kotei,
         placement = defaults.placement,
     )

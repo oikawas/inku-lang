@@ -63,6 +63,13 @@ class PipelineStatusPlacementTest {
         assertEquals("処理の結果を確認してください。 理由: 写真から書いた指示書では何も描けませんでした", pipelineAttentionFromView(base, InkuStringsJa))
         assertEquals("処理の結果を確認してください。 理由: 写真から指示書を書けませんでした",
             pipelineAttentionFromView(base.copy(phaseReason = "image_ddl_failed"), InkuStringsJa))
+        val rejection = failure.copy(failure = "provider_rejected")
+        val image = base.copy(phaseReason = "image_ddl_failed", providerFailure = rejection)
+        val original = pipelineAttentionFromView(image.copy(providerFailure = null), InkuStringsJa)
+        assertEquals("$original ${InkuStringsJa.imageProviderRejected}", pipelineAttentionFromView(image, InkuStringsJa))
+        assertEquals(original, pipelineAttentionFromView(image, InkuStringsJa, "chatgpt_quota"))
+        assertEquals(original, pipelineAttentionFromView(image.copy(providerFailure = rejection.copy(detail = "quota")), InkuStringsJa))
+        assertEquals(original, pipelineAttentionFromView(image.copy(providerFailure = failure.copy(failure = "api_key_missing")), InkuStringsJa))
         val description = base.copy(phaseReason = "description_ddl_failed", coreMessageKey = "description_ddl_failed",
             coreShowProviderCause = true, providerFailure = failure.copy(stage = "read_and_draw"))
         assertTrue(pipelineAttentionFromView(description, InkuStringsJa).contains("モデルの応答が制限時間内に返りませんでした"))

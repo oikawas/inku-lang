@@ -31,9 +31,8 @@ class ModelCatalogTest {
         for (index in 0 until cases.length()) {
             val case = cases.getJSONObject(index)
             val model = catalog.classify(case.getJSONObject("model"))
-            val purpose = case.getString("purpose")
             assertEquals(case.getString("name"), case.getBoolean("unselectable"), isModelUnselectable(model))
-            assertEquals(case.getString("name"), case.getDouble("level"), modelRecommendationLevel(model, purpose, case.getString("stage")), 0.0)
+            assertEquals(case.getString("name"), case.getDouble("level"), modelRecommendationLevel(model, case.getString("stage")), 0.0)
         }
     }
 
@@ -44,7 +43,7 @@ class ModelCatalogTest {
             val model = catalog.classify(JSONObject().put("id", "tier").put("label", "tier").put("recommendation_llm", case.getDouble("level")))
             val tier = case.getInt("tier")
             assertEquals("level ${case.get("level")}", if (tier == 0) "N/A" else "★".repeat(tier) + "☆".repeat(3 - tier),
-                app.inku.mobile.ui.modelRecommendationStars(model, "llm"))
+                app.inku.mobile.ui.modelRecommendationStars(model))
         }
     }
 
@@ -55,7 +54,7 @@ class ModelCatalogTest {
             val input = case.getJSONArray("models")
             val models = (0 until input.length()).map { catalog.classify(input.getJSONObject(it)) }
             assertEquals(case.getString("name"), case.getJSONArray("order").strings(),
-                sortModels(models, "none", { it }, { it.name }).map { it.id })
+                sortModels(models, { it }).map { it.id })
         }
     }
 

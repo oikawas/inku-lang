@@ -371,7 +371,6 @@ class ChatGptPlanBoundaryTest {
             val ref = ChatGptSessionRef("a", 1)
             rejected("chatgpt_model_not_offered") { manager.publishModels(ref, List(1025) { "m$it" }) }
             rejected("chatgpt_model_not_offered") { manager.publishModels(ref, listOf("x".repeat(257))) }
-            rejected("chatgpt_model_not_offered") { manager.publishModels(ref, listOf("m"), JSONObject().put("m", JSONArray().put("other"))) }
             manager.tidy()
             assertFalse(store.read().getJSONObject("profiles").has("b"))
             assertEquals("a", store.read().getString("active"))

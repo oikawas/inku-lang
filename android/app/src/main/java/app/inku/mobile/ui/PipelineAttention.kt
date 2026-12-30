@@ -59,7 +59,12 @@ internal fun savedPipelineRevision(state: InkuUiState): Boolean = runCatching {
 internal fun pipelineAttentionFromView(view: PipelineView, strings: InkuStrings, chatGptCode: String? = null): String {
     val reason = view.phaseReason ?: return strings.pipelineNeedsAttention
     if (reason == "placement_failed" || reason == "no_placement_targets") return strings.pipelineAttentionReason(reason)
-    if (view.coreMessageKey == "imageDdlFailed") return "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(reason)}"
+    if (view.coreMessageKey == "imageDdlFailed") {
+        val text = "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(reason)}"
+        val failure = view.providerFailure
+        return if (failure?.failure == "provider_rejected" && failure.detail == null && chatGptCode == null)
+            "$text ${strings.imageProviderRejected}" else text
+    }
     if (reason == "svg_output_too_large" && view.svgOutputLimitMiB != null) return strings.svgOutputTooLarge(view.svgOutputLimitMiB)
     if (view.coreShowProviderCause == null) return pipelineAttentionText(reason, null, strings, view.svgOutputLimitMiB)
     val text = "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(view.coreMessageKey ?: reason)}"

@@ -177,23 +177,6 @@ const val SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL = "generation_info_token_deta
  */
 const val SETTING_KEY_RENDER_WILD = "render_wild"
 
-/**
- * The purposes the author ticked per published model, as Server's
- * `model_purposes`: `{"<connection>": {"<model id>": ["llm", "vision"]}}`.
- */
-const val SETTING_KEY_MODEL_PURPOSES = "model_purposes"
-
-/** [SETTING_KEY_MODEL_PURPOSES] read back; anything unreadable is no tick at all. */
-internal fun parseModelPurposes(json: String?): Map<String, Map<String, List<String>>> = runCatching {
-    val root = JSONObject(json ?: "{}")
-    root.keys().asSequence().associateWith { provider ->
-        val models = root.getJSONObject(provider)
-        models.keys().asSequence().associateWith { model ->
-            val array = models.getJSONArray(model)
-            (0 until array.length()).map(array::getString).filter { it == "llm" || it == "vision" }
-        }
-    }
-}.getOrDefault(emptyMap())
 /** Said by every generating entry point that refuses while candidates are drawn. */
 val REFINEMENT_IN_PROGRESS: (InkuStrings) -> String = { it.refinementInProgress }
 /** Up to four explicitly chosen models, each used for both stages (SPEC §7.8). */
@@ -470,8 +453,6 @@ data class InkuUiState(
     val replaySavedHistoryId: String? = null,
     val replayError: String? = null,
     val replayComparison: app.inku.mobile.data.refinement.ReplayComparison? = null,
-    /** [SETTING_KEY_MODEL_PURPOSES]: which published models serve LLM and which Vision. */
-    val modelPurposes: Map<String, Map<String, List<String>>> = emptyMap(),
     val drawDefaults: DrawDefaultsState = DrawDefaultsState(),
     val imageUploadNoticeAcknowledged: Boolean = false,
     val pendingImageUploadConfirm: PendingImageUploadAction? = null,
@@ -2551,17 +2532,10 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
-    /**
-     * Saves the core's `sign_in_publication_draft` body: [models] in the list's
-     * order and [purposes] for every model (Web's `/api/me/chatgpt/models/settings`).
-     * The purposes are also kept in `model_purposes`, which the drawing choices read.
-     */
-    fun publishChatGptModels(session: app.inku.mobile.llm.ChatGptSessionRef, models: List<String>, purposes: Map<String, List<String>>) {
+    fun publishChatGptModels(session: app.inku.mobile.llm.ChatGptSessionRef, models: List<String>) {
         guardedScope.launch {
             try {
-                val json = JSONObject().apply { purposes.forEach { (id, items) -> put(id, JSONArray(items)) } }
-                withContext(Dispatchers.IO) { repository.chatGptPlan.publishModels(session, models, json) }
-                saveModelPurposes("chatgpt", purposes)
+                withContext(Dispatchers.IO) { repository.chatGptPlan.publishModels(session, models) }
                 localState.value = localState.value.copy(message = strings().modelSettingsSaved)
             } catch (error: app.inku.mobile.llm.ChatGptException) { localState.value = localState.value.copy(message = strings().chatGptError(error.code)) }
         }
@@ -2579,7 +2553,7 @@ class InkuViewModel @JvmOverloads constructor(
         val unifiedModelId = current.selectedModelId
         val selectedState = state.value
         val selectedProvider = app.inku.mobile.llm.ModelRouting(selectedState.providerSettings,
-            selectedState.providerModelCandidates, selectedState.modelCatalogObservations, selectedState.modelPurposes,
+            selectedState.providerModelCandidates, selectedState.modelCatalogObservations,
             selectedState.chatGptPlan).target(unifiedModelId, "pipeline", "stage1", "generate_sketch").optString("provider")
         persistSetting("model_selection", JSONObject()
             .put("stage1_model", unifiedModelId)
@@ -3723,7 +3697,6 @@ class InkuViewModel @JvmOverloads constructor(
                         // default; a child leaves them out and takes its parent's.
                         placement = current.drawDefaults.describe.placement,
                         kotei = if (descriptionParent == null) current.drawDefaults.describe.kotei else null,
-                        descriptionReview = stage1ModelId in visionModelIds(current),
                         onPerformanceSaved = {
                             withContext(Dispatchers.Main.immediate) { descriptionPerformanceSaved(runId) }
                         },
@@ -3972,7 +3945,6 @@ class InkuViewModel @JvmOverloads constructor(
                 current.selectedModelId, current.selectedStage2ModelId, current.uiLanguage.code, current.renderWild,
                 current.drawRoute == DrawRoute.ReadAndDraw && !app.inku.mobile.llm.isLocalVisionModel(current.selectedModelId),
                 current.descriptionComposition, current.sketchMode == SketchMode.On,
-                current.selectedModelId in visionModelIds(current),
                 // The batch tab's process words, fixed when the batch starts (Web `drawChoices.batch_text`).
                 kotei = current.drawDefaults.batchText.kotei,
                 placement = current.drawDefaults.batchText.placement))
@@ -4058,7 +4030,6 @@ class InkuViewModel @JvmOverloads constructor(
                                 descriptionComposition = conditions.composition,
                                 kotei = conditions.kotei,
                                 placement = conditions.placement,
-                                descriptionReview = conditions.review,
                             )
                         }
                     }.onSuccess { item ->
@@ -5558,7 +5529,6 @@ class InkuViewModel @JvmOverloads constructor(
             batchPromptHistory = batchHistory,
             batchRetryLimit = settings["batch_retry_limit"]?.let { JSONObject(it).optInt("value", 0).coerceIn(0, 5) } ?: 0,
             refinementElement = refinementElement,
-            modelPurposes = parseModelPurposes(settings[SETTING_KEY_MODEL_PURPOSES]),
             selectedModelId = restoredUnifiedModel,
             selectedStage2ModelId = restoredUnifiedModel,
         )
@@ -5598,22 +5568,6 @@ class InkuViewModel @JvmOverloads constructor(
      * message written after the switch come out in the new language.
      */
     private fun strings(): InkuStrings = stringsFor(localState.value.uiLanguage)
-
-    /**
-     * The purposes ticked in a connection's model picker (Server's
-     * `model_purposes`). They replace that connection's earlier ticks; a model
-     * with neither ticked is not published, so it is not kept here.
-     */
-    fun saveModelPurposes(providerId: String, purposes: Map<String, List<String>>) {
-        val kept = purposes.filterValues { it.isNotEmpty() }
-        val next = localState.value.modelPurposes - providerId + (providerId to kept)
-        localState.value = localState.value.copy(modelPurposes = next)
-        val json = JSONObject()
-        next.forEach { (provider, models) ->
-            json.put(provider, JSONObject().apply { models.forEach { (model, list) -> put(model, JSONArray(list)) } })
-        }
-        persistSetting(SETTING_KEY_MODEL_PURPOSES, json.toString())
-    }
 
     private fun persistSetting(key: String, valueJson: String) {
         guardedScope.launch {

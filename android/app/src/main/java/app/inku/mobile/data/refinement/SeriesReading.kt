@@ -74,8 +74,7 @@ internal fun seriesReadingRequest(
         // An on-device model draws by stages, whatever the work was drawn by.
         readAndDraw = composition != null || (item.drawRoute == "read_and_draw" && !isLocalVisionModel(modelId)),
         descriptionComposition = composition != null || (item.compositionRequested ?: (record?.optJSONObject("composition") != null)),
-        descriptionReview = composition == null &&
-            context?.optJSONObject("config")?.optJSONObject("description_ddl")?.optBoolean("review") == true,
+        descriptionReview = composition == null && item.drawRoute == "read_and_draw" && !isLocalVisionModel(modelId),
         placement = placement,
         compositionForm = (reading as? SeriesReading.Form)?.form ?: (reading as? SeriesReading.MainLaw)?.form,
         compositionMainLaw = (reading as? SeriesReading.MainLaw)?.law,

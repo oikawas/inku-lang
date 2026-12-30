@@ -11,7 +11,6 @@ internal data class BatchConditions(
     val readAndDraw: Boolean = false,
     val composition: Boolean = false,
     val sketch: Boolean = false,
-    val review: Boolean = false,
     /** The process words of the batch tab (P9). */
     val kotei: Boolean = false,
     // Only legacy snapshots omit this. New batches always freeze the batch tab's choice.

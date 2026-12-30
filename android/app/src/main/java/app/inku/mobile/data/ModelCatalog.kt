@@ -28,7 +28,7 @@ data class ModelCatalogObservation(val seen: List<String> = emptyList(),
             val value = JSONObject(json ?: "{}")
             val records = value.optJSONObject("records") ?: JSONObject()
             ModelCatalogObservation(value.optJSONArray("seen").strings(),
-                records.keys().asSequence().associateWith(records::getJSONObject))
+                records.keys().asSequence().associateWith { records.getJSONObject(it).apply { remove("purposes") } })
         }.getOrDefault(ModelCatalogObservation())
     }
     fun json(): String = JSONObject().put("seen", JSONArray(seen))

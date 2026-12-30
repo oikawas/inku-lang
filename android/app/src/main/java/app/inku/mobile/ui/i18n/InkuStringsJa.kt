@@ -56,6 +56,28 @@ object InkuStringsJa : InkuStrings {
     override val flowColors = "配色"
     override val flowWrite = "書く"
     override val flowReview = "見比べ"
+    override val imageProviderRejected = "モデルの提供元が要求を断りました。画像を読めないモデルの場合もあります。"
+    override val reviewCorrected = "描いた画を見て一度直した"
+    override val reviewAbsent = "見比べなし"
+    override fun reviewStopped(reason: String): String {
+        val cause = when (reason) {
+            "input_over_budget" -> "入力が長く、モデル設定の TPM の枠に収まらないので単独で送ったが、提供元に断られた。少し待って描き直すか、契約の枠を確かめるか、ほかのモデルを選ぶ"
+            "rate_limited" -> "提供元の制限か、モデル設定の RPM・TPM・RPD の枠で送れなかった"
+            "transport_timeout" -> "モデルの答えが時間内に返らなかった"
+            "transport_unavailable" -> "モデルに接続できなかった"
+            "provider_rejected" -> "提供元が要求を断った。画像を読めないモデルの場合もある"
+            "malformed_payload" -> "モデルの答えを読めなかった"
+            "schema_violation" -> "モデルの答えが決まった形でなかった"
+            "semantic_violation" -> "モデルの答えを描画に使えなかった"
+            "undrawable" -> "モデルの答えを描けなかった"
+            "undrawn" -> "見比べる画を描けなかった"
+            "prompt" -> "頼む文を作れなかった"
+            "output_limit_reached" -> "モデルの出力が上限の長さに達した"
+            "nothing_to_choose" -> "記述が全ての色を言うので、塗り替えない"
+            else -> reason
+        }
+        return "見比べて直せなかった（$cause）"
+    }
     override val flowPicture = "画"
     override val readingRead = "記述を読み、その読みで書いた"
     override val readingSupplied = "作者が直した読みで書いた"
@@ -105,7 +127,7 @@ object InkuStringsJa : InkuStrings {
     override val chatGptDisconnectInSettings = "ChatGPT の設定で inku の接続を外せます。外した後のサインインは、新しい登録になります。"
     override val chatGptNewSignIn = "新しい登録でサインイン"
     override val chatGptRetry = "利用枠を確認して再試行"
-    override val chatGptModelSettingsGuide = "接続済みです。モデル設定で用途と公開するモデルを選んで保存すると、描画やVisionに使えます。"
+    override val chatGptModelSettingsGuide = "接続済みです。モデル設定で公開するモデルを選んで保存すると、描画にも画像の読み取りにも使えます。"
     override val chatGptExported = "この登録の更新は移送先が担当します。"
     override val chatGptScopeRequiredStatus = "接続済みですが、プラン利用の許可が必要です。"
     override val chatGptRevocationUnconfirmed = "この端末の認証情報は削除しました。OpenAI側の切断は確認できなかったため、ChatGPTの設定でも接続を確認してください。"

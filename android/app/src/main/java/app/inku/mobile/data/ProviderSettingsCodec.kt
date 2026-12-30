@@ -70,7 +70,6 @@ internal object ProviderSettingsCodec {
             (record?.let { JSONObject(it.toString()) } ?: JSONObject()).apply {
                 put("id", id)
                 if (!has("label")) put("label", id)
-                if (row.isDefaultLocal) put("purposes", JSONArray(listOf("llm", "vision")))
             }
         })
         return JSONObject().put("id", row.providerId).put("label", row.displayName)

@@ -87,8 +87,10 @@ class PipelineViewJniTest {
                 val fake = PipelineView("run", "variation", "1", "1", "origin", "authority", "failed", null,
                     null, null, null, null, false, true, "[]", phaseReason = reason, providerFailure = failure,
                     coreMessageKey = row.getString("expected_message_key"), coreShowProviderCause = false)
-                assertEquals(row.getString("id"), "${app.inku.mobile.ui.i18n.InkuStringsJa.pipelineNeedsAttention} ${app.inku.mobile.ui.i18n.InkuStringsJa.pipelineAttentionReason(reason)}",
-                    app.inku.mobile.ui.pipelineAttentionFromView(fake, app.inku.mobile.ui.i18n.InkuStringsJa))
+                val strings = app.inku.mobile.ui.i18n.InkuStringsJa
+                val suffix = if (fake.coreMessageKey == "imageDdlFailed") " ${strings.imageProviderRejected}" else ""
+                assertEquals(row.getString("id"), "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(reason)}$suffix",
+                    app.inku.mobile.ui.pipelineAttentionFromView(fake, strings))
             }
             if (row.has("expected_stage")) {
                 val stage = row.getString("expected_stage")

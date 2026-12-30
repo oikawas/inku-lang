@@ -1,16 +1,13 @@
 package app.inku.mobile.ui
 
-import app.inku.mobile.data.CatalogModel
 import app.inku.mobile.data.ModelCatalogLabel
 import app.inku.mobile.data.ModelCatalog
-import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A published model's purposes, selectability and order follow Web's `modelMeta`. */
 class ModelPurposesTest {
     private val eol = ModelCatalogLabel("eol", "提供終了", "End of life", publishable = false)
     private val old = ModelCatalogLabel("legacy", "旧世代", "Older", publishable = true)
@@ -18,12 +15,9 @@ class ModelPurposesTest {
     private fun model(id: String, record: String, vararg labels: ModelCatalogLabel) =
         ModelCatalog.EMPTY.classify(JSONObject(record).put("id", id).put("labels", org.json.JSONArray(labels.map { it.id })))
 
-    @Test
-    fun allPublishedModelsServeBothOperations() {
-        assertEquals(listOf("llm", "vision"), modelPurposes(model("a", """{"purposes":["vision"]}""")))
-        assertEquals(listOf("llm", "vision"), modelPurposes(model("b", """{"purposes":["llm","vision"]}""")))
-        assertEquals(listOf("llm", "vision"), modelPurposes(model("c", """{"purposes":["llm","vision"],"unsupported_purposes":["vision"]}""")))
-        assertEquals(listOf("llm", "vision"), modelPurposes(model("d", "{}")))
+    @Test fun publishingNeedsOnlyTheOrderedListOfModels() {
+        val draft = JSONObject("""{"save":{"published_models":["other","first"]}}""")
+        assertEquals(listOf("other", "first"), publishedModelIds(draft))
     }
 
     @Test
@@ -42,55 +36,19 @@ class ModelPurposesTest {
             model("alpha", """{"purposes":["vision"],"recommendation_vision":2}"""),
         )
         assertEquals(listOf("legacy", "best", "alpha", "modest", "retired"),
-            sortModels(models, "vision", { it }, { it.id }).map { it.id })
-        assertEquals("★☆☆", modelRecommendationStars(models[3], "vision"))
-        assertEquals("★☆☆", modelRecommendationStars(models[3], "llm"))
+            sortModels(models, { it }).map { it.id })
+        assertEquals("★☆☆", modelRecommendationStars(models[3]))
     }
 
-    @Test
-    fun legacyTicksDoNotLimitPublishedModels() {
-        val both = model("a", """{"purposes":["llm","vision"]}""")
-        assertEquals(listOf("llm", "vision"), modelPurposes(both))
-        assertEquals(listOf("llm", "vision"), modelPurposes(both, listOf("vision")))
-        assertEquals(listOf("llm", "vision"), modelPurposes(both, emptyList()))
-        val llmOnly = model("b", """{"purposes":["llm"]}""")
-        assertEquals(listOf("llm", "vision"), modelPurposes(llmOnly))
-        assertEquals(listOf("llm", "vision"), modelPurposes(llmOnly, listOf("llm", "vision")))
-        assertEquals(listOf("llm", "vision"), modelPurposes(model("c", """{"purposes":[]}""")))
-    }
-
-    @Test
-    fun theTicksReadBackPerConnectionAndAnythingElseIsNoTick() {
-        assertEquals(mapOf("openai" to mapOf("gpt-vision" to listOf("vision"), "gpt-text" to listOf("llm", "vision"))),
-            parseModelPurposes("""{"openai":{"gpt-vision":["vision","other"],"gpt-text":["llm","vision"]}}"""))
-        assertEquals(emptyMap<String, Map<String, List<String>>>(), parseModelPurposes("not json"))
-        assertEquals(emptyMap<String, Map<String, List<String>>>(), parseModelPurposes(null))
-    }
-
-    @Test
-    fun theSettingsPickerTicksPurposesAndTheListsFollowThem() {
-        fun source(name: String): String {
-            val relative = "app/src/main/java/app/inku/mobile/ui/$name"
-            val candidates = listOf(File(relative), File(relative.removePrefix("app/")), File("android", relative))
-            return (candidates.firstOrNull(File::isFile) ?: candidates.first()).readText()
+    @Test fun choicesNeedOnlyTheSharedSelectionKeys() {
+        val row = model("a", """{"recommendation_llm":5}""")
+        for (key in listOf("tiers", "levels", "sort_keys")) {
+            val values = row.selection.getJSONObject(key)
+            values.remove("none")
+            values.remove("vision")
         }
-        val app = source("InkuApp.kt")
-        val picker = app.substring(app.indexOf("private fun ProviderModelPickerDialog("), app.indexOf("private fun LocalModelManagementDialog("))
-        assertTrue(picker.contains("purposes = purposes,"))
-        assertTrue(picker.contains("selected = if (next.isNotEmpty()) selected + id else selected - id"))
-        assertTrue(picker.contains("onSave(published, published.associateWith { purposes[it].orEmpty() })"))
-        // Select-all never takes a model with no purpose (2026-10-26).
-        assertTrue(picker.contains("it.id in candidateIds && hasPurpose(it)"))
-        assertEquals(1, Regex("saveModelPurposes\\(").findAll(app).count())
-        assertTrue(app.contains("publishChatGptModels(session, models, purposes)"))
-        // Since 2026-12-01 (4d9d534f8) the Vision list is the shared core's `model_choices` for the "vision" purpose,
-        // read for the enabled remote services only (never the on-device ones).
-        val vision = app.substring(app.indexOf("private fun visionModelChoicesFor("), app.indexOf("private fun servedPurposes("))
-        assertTrue(vision.contains("routingChoices(state, \"vision_advice\", \"vision\")"))
-        assertTrue(vision.contains("it.isEnabled && !it.isDefaultLocal"))
-        // The drawing model chooser offers the models the shared core's `model_choices` gives for the drawing
-        // stage (since 2026-12-01, 4d9d534f8); the camera's own chooser went with the in-app camera.
-        assertTrue(app.contains("routingChoices(state, \"pipeline\", \"stage1\", \"generate_sketch\")[providerId].orEmpty()"))
-        assertTrue(app.contains("testTag(\"PublishedPurpose:\${provider.providerId}:\$purpose\")"))
+        assertEquals("★★★", modelRecommendationStars(row))
+        assertEquals(5.0, modelRecommendationLevel(row), 0.0)
+        assertEquals(2, sortModels(listOf(row, row), { it }).size)
     }
 }

@@ -582,7 +582,6 @@ class PhoneRunTest {
             message = null,
             providerSettings = listOf(ProviderSettingEntity("openai", "OpenAI", "openai", "https://api.openai.com/v1", "kept",
                 """["gpt-6.1-terra"]""", isEnabled = true, isDefaultLocal = false, updatedAt = 0)),
-            modelPurposes = mapOf("openai" to mapOf("gpt-6.1-terra" to listOf("llm", "vision"))),
             drawDefaults = DrawDefaultsState(
                 describe = DrawDefaultEntry(modelId = MODEL, drawRoute = DrawRoute.Stages, sketchMode = SketchMode.Off),
                 image = DrawDefaultEntry(modelId = MODEL, sketchMode = SketchMode.Off, canvasAspect = IMAGE_CANVAS_MATCH_ID)),

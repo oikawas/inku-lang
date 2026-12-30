@@ -70,16 +70,8 @@ class ModelCostTextTest {
     fun freeCostOnlyAppliesToSharedRating() {
         val catalog = ModelCatalog(app.inku.mobile.data.catalogRequest("catalog").getJSONObject("catalog"))
         val gemma = catalog.resolve("nvidia", "google/gemma-4-31b-it")
-        fun cost(key: String, ticked: List<String>?) = modelCostText(modelCostRecord(gemma, "nvidia", ticked), key, "N/A", "Free")
-        // Ticked for both in the picker, as the Server's stored settings carry it.
-        assertEquals("Free", cost("cost_usd_llm", listOf("llm", "vision")))
-        assertEquals("N/A", cost("cost_usd_vision", listOf("llm", "vision")))
-        // Nothing saved: the catalog row serves Vision only.
-        assertEquals("Free", cost("cost_usd_llm", null))
-        assertEquals("N/A", cost("cost_usd_vision", null))
-        // An explicit empty selection serves nothing.
-        assertEquals("Free", cost("cost_usd_llm", emptyList()))
-        assertEquals("N/A", cost("cost_usd_vision", emptyList()))
+        val record = modelCostRecord(gemma, "nvidia")
+        assertEquals("Free", modelCostText(record, "cost_usd_llm", "N/A", "Free"))
     }
 
     @Test

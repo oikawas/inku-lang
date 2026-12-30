@@ -27,8 +27,7 @@ class AndroidD1LocalProbeTest {
     @Test fun unpublishedCandidateCanBeInspectedThroughAndroidAdapter() {
         val provider = ProviderSettingEntity("ollama-cloud", "Ollama Cloud", "openai-compatible",
             "https://ollama.com/v1", "encrypted", "[]", true, false, 0)
-        val routing = ModelRouting(listOf(provider), available = mapOf("ollama-cloud" to listOf("candidate")),
-            purposes = mapOf("ollama-cloud" to mapOf("candidate" to listOf("llm"))))
+        val routing = ModelRouting(listOf(provider), available = mapOf("ollama-cloud" to listOf("candidate")))
         val target = routing.target("ollama-cloud:candidate", "model_inspection", "stage1", inspectionKind = "text")
         assertEquals(false, target.getBoolean("offered"))
         assertEquals(true, target.getBoolean("available"))
@@ -37,8 +36,7 @@ class AndroidD1LocalProbeTest {
     @Test fun choicesAndSendTargetReflectUpdatedPublicationAndCredentials() {
         val row = ProviderSettingEntity("openai", "OpenAI", "openai-compatible", "https://api.openai.com/v1", "encrypted",
             "[\"test-d1\"]", true, false, 0)
-        fun decision(provider: ProviderSettingEntity) = ModelRouting(listOf(provider), purposes =
-            mapOf("openai" to mapOf("test-d1" to listOf("llm", "vision"))))
+        fun decision(provider: ProviderSettingEntity) = ModelRouting(listOf(provider))
         val before = decision(row)
         assertTrue(before.target("openai:test-d1", "camera", "vision").getBoolean("available"))
         val choices = before.choices("camera", "vision").getJSONObject("groups")

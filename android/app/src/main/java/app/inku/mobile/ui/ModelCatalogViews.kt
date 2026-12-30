@@ -9,7 +9,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -35,30 +33,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import app.inku.mobile.data.CatalogModel
 import app.inku.mobile.data.ModelCatalog
 import app.inku.mobile.data.catalogRequest
-import app.inku.mobile.data.strings
 import app.inku.mobile.ui.i18n.InkuStrings
 import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.theme.LocalInkuColors
 import app.inku.mobile.ui.theme.Dimens
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Matches the Web picker: purpose first, then the legacy score for old catalog rows. */
-internal fun modelRecommendationStars(model: CatalogModel, purpose: String? = null, stage: String? = null): String {
+internal fun modelRecommendationStars(model: CatalogModel, stage: String? = null): String {
     // The 0-3 tier is the core's (`selection.tiers`, same shape as `levels`).
-    val p = purpose.takeIf { it == "llm" || it == "vision" } ?: "none"
     val s = stage.takeIf { it == "stage1" || it == "stage2" || it == "both" } ?: "none"
-    val tier = model.selection.getJSONObject("tiers").getJSONObject(p).getInt(s)
+    val tier = model.selection.getJSONObject("tiers").getJSONObject("llm").getInt(s)
     return if (tier == 0) "N/A" else "★".repeat(tier) + "☆".repeat(3 - tier)
 }
 
@@ -69,13 +61,11 @@ internal fun modelDrawingStars(model: CatalogModel): String {
 }
 
 /** Web `modelRecommendationLevel`: the stored 0-5 level that also orders the cards. */
-internal fun modelRecommendationLevel(model: CatalogModel, purpose: String? = null, stage: String? = null): Double {
-    val p = purpose.takeIf { it == "llm" || it == "vision" } ?: "none"
+internal fun modelRecommendationLevel(model: CatalogModel, stage: String? = null): Double {
     val s = stage.takeIf { it == "stage1" || it == "stage2" || it == "both" } ?: "none"
-    return model.selection.getJSONObject("levels").getJSONObject(p).getDouble(s)
+    return model.selection.getJSONObject("levels").getJSONObject("llm").getDouble(s)
 }
 
-private val purposeCache = ConcurrentHashMap<String, List<String>>()
 private val costCache = ConcurrentHashMap<String, JSONObject>()
 
 /**
@@ -83,19 +73,12 @@ private val costCache = ConcurrentHashMap<String, JSONObject>()
  * for its cost fields: a free or local provider's absent cost comes back 0 (the
  * author, 2026-12-08). The device never decides by the provider itself. For
  * display only, never saved. Without a provider, or a row there, the record's own.
- * The core gives 0 only for the purposes the row serves, so the author's saved
- * [ticked] purposes go in as [modelPurposes] puts them, matching the settings
- * the Server passes.
  */
-internal fun modelCostRecord(model: CatalogModel, providerId: String?, ticked: List<String>? = null): JSONObject {
+internal fun modelCostRecord(model: CatalogModel, providerId: String?): JSONObject {
     val record = model.record
     if (providerId.isNullOrBlank()) return record
-    return costCache.computeIfAbsent("$providerId\u0000$ticked\u0000$record") {
-        val input = JSONObject(record.toString())
-        if (ticked != null) input.put("purposes", JSONArray(ticked))
-        val normalized = catalogRequest("normalize_models", JSONObject().put("models", JSONArray().put(input))).getJSONArray("models")
-        // An explicit empty selection is a host preference, not missing catalog metadata.
-        if (ticked != null && ticked.isEmpty()) normalized.getJSONObject(0).put("purposes", JSONArray())
+    return costCache.computeIfAbsent("$providerId\u0000$record") {
+        val normalized = catalogRequest("normalize_models", JSONObject().put("models", JSONArray().put(record))).getJSONArray("models")
         val provider = JSONObject().put("id", providerId).put("active", true).put("models", normalized)
         val settings = JSONObject().put("providers", JSONObject().put(providerId, provider))
         val groups = catalogRequest("provider_catalog", JSONObject().put("settings", settings)
@@ -121,46 +104,21 @@ internal fun modelCostText(record: JSONObject, key: String, notAvailable: String
 }
 
 /**
- * The purposes a published model serves, as Server normalises them: the ones
- * the author [ticked] in the model picker, or the catalog's when none were.
- * A catalog row with neither purpose and nothing measured serves LLM.
- */
-internal fun modelPurposes(model: CatalogModel, ticked: List<String>? = null): List<String> {
-    val record = JSONObject(model.record.toString())
-    if (ticked != null) record.put("purposes", JSONArray(ticked))
-    return purposeCache.computeIfAbsent(record.toString()) {
-        val normalized = catalogRequest("normalize_models", JSONObject().put("models", JSONArray().put(record))).getJSONArray("models")
-        // An explicit empty selection is a host preference, not missing catalog metadata.
-        if (ticked != null && ticked.isEmpty()) normalized.getJSONObject(0).put("purposes", JSONArray())
-        val provider = JSONObject().put("id", "android").put("active", true).put("models", normalized)
-        val settings = JSONObject().put("providers", JSONObject().put("android", provider))
-        val groups = catalogRequest("provider_catalog", JSONObject().put("settings", settings)
-            .put("order", JSONArray().put("android"))).getJSONArray("providers")
-        groups.getJSONObject(0).getJSONArray("models").getJSONObject(0).optJSONArray("purposes").strings()
-    }
-}
-
-/**
  * Web `isModelUnselectable`: a label that keeps it from publication. No
  * response when measured no longer does (2026-10-26).
  */
 internal fun isModelUnselectable(model: CatalogModel): Boolean = model.selection.getBoolean("unselectable")
 
-/**
- * Web `sortModels`: selectable first, then those that answered the purpose when
- * measured, then by the purpose's level, then by name.
- */
-internal fun <T> sortModels(models: List<T>, purpose: String, catalog: (T) -> CatalogModel, @Suppress("UNUSED_PARAMETER") name: (T) -> String, stage: String? = null): List<T> {
-    val key = purpose.takeIf { it == "llm" || it == "vision" } ?: "none"
+internal fun <T> sortModels(models: List<T>, catalog: (T) -> CatalogModel, stage: String? = null): List<T> {
     val stageKey = stage.takeIf { it == "stage1" || it == "stage2" || it == "both" } ?: "none"
-    return models.sortedBy { catalog(it).selection.getJSONObject("sort_keys").getJSONObject(key).getString(stageKey) }
+    return models.sortedBy { catalog(it).selection.getJSONObject("sort_keys").getJSONObject("llm").getString(stageKey) }
 }
 
 /** Place beside ModelLabelWithSupportMark in a model choice heading. */
 @Composable
 internal fun ModelRecommendationStars(model: CatalogModel, purpose: String, modifier: Modifier = Modifier) {
     val drawing = if (purpose == "vision") "" else "  ${LocalStrings.current.modelDrawingQuality} ${modelDrawingStars(model)}"
-    Text("${LocalStrings.current.modelRecommendation} ${modelRecommendationStars(model, purpose)}" + drawing, modifier = modifier.testTag("ModelRecommendation:${model.id}"),
+    Text("${LocalStrings.current.modelRecommendation} ${modelRecommendationStars(model)}" + drawing, modifier = modifier.testTag("ModelRecommendation:${model.id}"),
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
 }
 
@@ -220,19 +178,16 @@ private fun ModelLabelText(label: app.inku.mobile.data.ModelCatalogLabel, string
 
 /** Web's `model-metadata-editor` figures: recommendation, seconds, cost and comment. */
 @Composable
-private fun ModelCatalogFigures(model: CatalogModel, strings: InkuStrings, providerId: String?, ticked: List<String>?) {
+private fun ModelCatalogFigures(model: CatalogModel, strings: InkuStrings, providerId: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
         val record = model.record
-        val costs = remember(model, providerId, ticked) { modelCostRecord(model, providerId, ticked) }
-        listOf("llm" to "LLM", "stage1" to strings.modelInstructionsStage, "stage2" to strings.modelCompletionStage, "vision" to "Vision").forEach { (key, name) ->
-            if (record.has("recommendation_$key")) Text("${strings.modelRecommendation} $name: ${"★".repeat(record.optInt("recommendation_$key").coerceIn(0, 5))}", style = MaterialTheme.typography.labelSmall)
+        val costs = remember(model, providerId) { modelCostRecord(model, providerId) }
+        Text("${strings.modelRecommendation}: ${modelRecommendationStars(model)}", style = MaterialTheme.typography.labelSmall)
+        listOf("stage1" to strings.modelInstructionsStage, "stage2" to strings.modelCompletionStage).forEach { (key, name) ->
+            if (record.has("recommendation_$key")) Text("${strings.modelRecommendation} $name: ${modelRecommendationStars(model, key)}", style = MaterialTheme.typography.labelSmall)
         }
-        if (record.has("recommendation_level")) Text("${strings.modelRecommendation}: ${record.get("recommendation_level")}", style = MaterialTheme.typography.labelSmall)
-        listOf("llm" to "LLM", "vision" to "Vision").forEach { (key, name) ->
-            if (record.has("speed_${key}_seconds")) Text("${strings.modelAverageSeconds} $name: ${record.get("speed_${key}_seconds")} s", style = MaterialTheme.typography.labelSmall)
-            // Web shows both cost fields for every model, N/A when one is absent.
-            Text("${strings.modelEstimatedCost} $name: ${modelCostText(costs, "cost_usd_$key", strings.modelCostNotAvailable, strings.modelCostFree)}", style = MaterialTheme.typography.labelSmall)
-        }
+        if (record.has("speed_llm_seconds")) Text("${strings.modelAverageSeconds}: ${record.get("speed_llm_seconds")} s", style = MaterialTheme.typography.labelSmall)
+        Text("${strings.modelEstimatedCost}: ${modelCostText(costs, "cost_usd_llm", strings.modelCostNotAvailable, strings.modelCostFree)}", style = MaterialTheme.typography.labelSmall)
         val speed = record.optString("speed_label")
         if (speed.isNotBlank()) Text(speed, style = MaterialTheme.typography.labelSmall)
         val comment = record.optString(if (strings.code == "en") "comment_en" else "comment_ja")
@@ -240,48 +195,6 @@ private fun ModelCatalogFigures(model: CatalogModel, strings: InkuStrings, provi
     }
 }
 
-/**
- * Web's `model-purpose-controls`: LLM and Vision pressed or not for one model.
- * A pressed one is filled and ticked, an unpressed one only outlined, so the
- * two cannot be mistaken at a glance (the author, 2026-10-26: Material's tinted
- * FilterChip was hard to read).
- */
-@Composable
-internal fun ModelPurposeToggles(model: CatalogModel, ticked: List<String>, enabled: Boolean, strings: InkuStrings,
-                                 modifier: Modifier = Modifier, onToggle: (String) -> Unit) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-        listOf("llm" to "LLM", "vision" to "Vision").forEach { (purpose, label) ->
-            PurposeToggle(label, pressed = purpose in ticked, enabled = enabled,
-                modifier = Modifier.testTag("CatalogPurpose:${model.id}:$purpose")) { onToggle(purpose) }
-        }
-    }
-}
-
-@Composable
-private fun PurposeToggle(label: String, pressed: Boolean, enabled: Boolean,
-                          modifier: Modifier = Modifier, onToggle: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val accent = scheme.primary
-    Surface(
-        shape = RoundedCornerShape(Dimens.radiusPill),
-        color = if (pressed) accent else Color.Transparent,
-        contentColor = if (pressed) scheme.onPrimary else scheme.onSurfaceVariant,
-        border = BorderStroke(Dimens.hairline, if (pressed) accent else scheme.outline),
-        modifier = modifier.heightIn(min = Dimens.controlSizeSmall).alpha(if (enabled) 1f else 0.4f)
-            .toggleable(value = pressed, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() }),
-    ) {
-        Box(Modifier.padding(horizontal = Dimens.spaceL), contentAlignment = Alignment.Center) {
-            Text(if (pressed) "✓ $label" else label, style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (pressed) FontWeight.Bold else FontWeight.Normal)
-        }
-    }
-}
-
-/**
- * One model of the publication picker, as Web's `model-picker-entry`: a card
- * with the publish box, the name, its ID and labels, then the purpose toggles
- * and the folded model details (figures).
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ModelCatalogEntry(
@@ -293,9 +206,7 @@ private fun ModelCatalogEntry(
     onSelect: (Boolean) -> Unit,
     detailsOpen: Boolean,
     onToggleDetails: () -> Unit,
-    toggles: (@Composable (Modifier) -> Unit)?,
     providerId: String?,
-    savedPurposes: List<String>?,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
@@ -321,14 +232,13 @@ private fun ModelCatalogEntry(
             }
             Column(Modifier.padding(start = Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    toggles?.invoke(Modifier.weight(1f))
-                    if (toggles == null) Box(Modifier.weight(1f))
+                Box(Modifier.weight(1f))
                     TextButton(onClick = onToggleDetails, modifier = Modifier.testTag("CatalogMore:${model.id}")) {
                         Text("${strings.modelDetails} ${if (detailsOpen) "▾" else "▸"}", style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 if (detailsOpen) {
-                    ModelCatalogFigures(model, strings, providerId, savedPurposes)
+                    ModelCatalogFigures(model, strings, providerId)
                 }
             }
         }
@@ -347,13 +257,8 @@ internal fun ModelCatalogRows(
     enabled: Boolean = true,
     names: Map<String, String> = emptyMap(),
     offeredForSelection: Set<String>? = null,
-    /** The purposes ticked per model (Server's model picker); null leaves the toggles out. */
-    purposes: Map<String, List<String>>? = null,
-    onTogglePurpose: ((String, String) -> Unit)? = null,
     /** The provider whose costs the core gives in the details (display only). */
     providerId: String? = null,
-    /** The author's saved purposes per model, as the Server's stored settings carry them (costs only). */
-    savedPurposes: Map<String, List<String>> = emptyMap(),
 ) {
     var expanded by remember(catalog) { mutableStateOf(emptySet<String>()) }
     // Web folds each model's details away; they open one model at a time here too.
@@ -364,21 +269,13 @@ internal fun ModelCatalogRows(
             items(rows, key = { "model:${it.id}" }) { model ->
                 val checked = model.id in selected
                 val offered = enabled && model.publishable && (offeredForSelection == null || model.id in offeredForSelection)
-                // Web: a model with no purpose to serve is not published.
-                val hasPurpose = purposes == null || purposes[model.id].orEmpty().isNotEmpty() || modelPurposes(model).isNotEmpty()
-                val withToggles = purposes != null && onTogglePurpose != null
                 ModelCatalogEntry(
                     model = model, name = names[model.id] ?: model.name, checked = checked,
-                    selectable = offered && hasPurpose, strings = strings,
+                    selectable = offered, strings = strings,
                     onSelect = { onSelect(model.id, it) },
                     detailsOpen = model.id in detailsOpen,
                     onToggleDetails = { detailsOpen = if (model.id in detailsOpen) detailsOpen - model.id else detailsOpen + model.id },
-                    toggles = if (withToggles) { rowModifier ->
-                        ModelPurposeToggles(model, purposes!![model.id].orEmpty(), enabled = offered, strings = strings,
-                            modifier = rowModifier) { purpose -> onTogglePurpose!!(model.id, purpose) }
-                    } else null,
                     providerId = providerId,
-                    savedPurposes = savedPurposes[model.id],
                 )
             }
         }

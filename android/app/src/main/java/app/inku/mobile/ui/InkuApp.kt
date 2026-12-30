@@ -2080,25 +2080,27 @@ private fun drawDefaultChoiceIds(state: InkuUiState, purpose: String): Set<Strin
     drawDefaultModelGroups(state, purpose, stringsFor(state.uiLanguage))
         .flatMap { it.second }.mapTo(linkedSetOf()) { it.qualifiedId }
 
-/**
- * The model a drawing defaults tab draws with (author 2026-11-27: "core ＋使えなければ未設定"):
- * the tab's own choice, or else the core's default. Null when that model is
- * not one this device can choose for the tab's purpose; the row then reads
- * "Not set" and a drawing from an image stops before it starts.
- */
 internal fun resolvedDrawDefaultModel(
     state: InkuUiState,
     purpose: app.inku.mobile.ui.settings.DrawDefaultPurpose,
 ): String? {
-    val chosen = state.drawDefaults.forPurpose(purpose).modelId.ifBlank { coreDrawDefaultModel(state, purpose).orEmpty() }
-    return chosen.takeIf { it.isNotBlank() && it in drawDefaultChoiceIds(state, if (purpose.isImageBased) "vision" else "llm") }
+    val saved = state.drawDefaults.forPurpose(purpose).modelId
+    if (purpose.isImageBased) {
+        val available = app.inku.mobile.ui.phone.phoneUsableModels(state, purpose)
+            .flatMap { it.models }.filter { it.ready }.map { it.id }
+        if (saved in available) return saved
+        if (saved.startsWith("chatgpt:")) return null
+        return coreDrawDefaultModel(state, purpose)?.takeIf { it in available }
+    }
+    val chosen = saved.ifBlank { coreDrawDefaultModel(state, purpose).orEmpty() }
+    return chosen.takeIf { it.isNotBlank() && it in drawDefaultChoiceIds(state, "llm") }
 }
 
 /** The drawing defaults' model row: the resolved model's name, or "Not set". */
 @Composable
 internal fun drawDefaultModelName(state: InkuUiState, purpose: app.inku.mobile.ui.settings.DrawDefaultPurpose): String {
     val resolved = remember(state.drawDefaults, state.selectedModelId, state.providerSettings, state.modelAssets,
-        state.modelCatalog, state.modelPurposes, state.chatGptPlan, purpose) { resolvedDrawDefaultModel(state, purpose) }
+        state.modelCatalog, state.providerModelCandidates, state.modelCatalogObservations, state.chatGptPlan, purpose) { resolvedDrawDefaultModel(state, purpose) }
     return resolved?.let { modelLabelFor(state, it) } ?: S.modelUnset
 }
 
@@ -2119,7 +2121,7 @@ internal fun DrawDefaultModelPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val strings = S
-    val groups = remember(state.providerSettings, state.modelAssets, state.modelCatalog, state.modelPurposes,
+    val groups = remember(state.providerSettings, state.modelAssets, state.modelCatalog,
         state.modelCatalogObservations, state.chatGptPlan, purpose) {
         usableModelGroups(state, if (purpose == "vision") DrawDefaultPurpose.Image else DrawDefaultPurpose.Describe)
     }
@@ -6549,10 +6551,10 @@ private fun ChatGptModelCard(state: InkuUiState, viewModel: InkuViewModel) {
             candidateLabels = plan.models?.associate { it.id to it.label }.orEmpty(),
             onDismiss = { picker = false }, onFetchModels = { viewModel.fetchProviderModels("chatgpt") },
             fetchState = state.providerModelFetchStates["chatgpt"],
-            publication = remember(plan, state.modelPurposes, state.modelCatalogObservations) { chatGptPublication(state) },
-            onSave = { models, purposes ->
+            publication = remember(plan, state.modelCatalogObservations) { chatGptPublication(state) },
+            onSave = { models ->
                 picker = false
-                viewModel.publishChatGptModels(session, models, purposes)
+                viewModel.publishChatGptModels(session, models)
             },
         )
     }
@@ -6587,7 +6589,6 @@ internal fun ModelSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
                     candidateModelIds = state.providerModelCandidates[provider.providerId],
                     modelAssets = state.modelAssets,
                     onSave = viewModel::saveProviderSetting,
-                    onSavePurposes = { viewModel.saveModelPurposes(provider.providerId, it) },
                     onClearApiKey = { viewModel.clearProviderApiKey(provider.providerId) },
                     onDelete = { viewModel.deleteProvider(provider.providerId) },
                     onFetchModels = { viewModel.fetchProviderModels(provider.providerId) },
@@ -6622,7 +6623,6 @@ private fun ProviderConnectionCard(
     candidateModelIds: List<String>?,
     modelAssets: List<app.inku.mobile.data.db.ModelAssetEntity>,
     onSave: (String, String, String, String, String, String, (String?) -> Unit) -> Unit,
-    onSavePurposes: (Map<String, List<String>>) -> Unit,
     onClearApiKey: () -> Unit,
     onDelete: () -> Unit,
     onFetchModels: () -> Unit,
@@ -6687,22 +6687,10 @@ private fun ProviderConnectionCard(
                 }
                 if (publishedModelIds.isEmpty()) {
                     Text(S.noPublishedModels, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else if (provider.isDefaultLocal) {
+                } else {
                     WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
                         publishedModelIds.forEach { modelId ->
                             PublishedModelChip(modelDisplayName(modelId, provider.providerId))
-                        }
-                    }
-                } else {
-                    // One row per purpose, as Server's summary: the purpose is read once, not on every model.
-                    listOf("llm" to "LLM", "vision" to "Vision").forEach { (purpose, label) ->
-                        val models = publishedModelIds.filter { purpose in servedPurposes(state, provider.providerId, it) }
-                        if (models.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-                            modifier = Modifier.testTag("PublishedPurpose:${provider.providerId}:$purpose")) {
-                            Text("$label ${models.size}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
-                                models.forEach { modelId -> PublishedModelChip(modelDisplayName(modelId, provider.providerId)) }
-                            }
                         }
                     }
                 }
@@ -6822,10 +6810,9 @@ private fun ProviderConnectionCard(
                 onDismiss = { modelPickerOpen = false },
                 onFetchModels = onFetchModels,
                 fetchState = fetchState,
-                onSave = { selected, purposes ->
+                onSave = { selected ->
                     modelPickerOpen = false
                     save(displayName, baseUrl, "", selected.joinToString("\n"))
-                    onSavePurposes(purposes)
                 },
             )
         }
@@ -6943,8 +6930,7 @@ private fun ProviderModelPickerDialog(
      * core's `sign_in_publication_draft` (Web's picker, 2026-11-14 step 2).
      */
     publication: JSONObject? = null,
-    /** Saves the published models and, as Server's `model_purposes`, what each is used for. */
-    onSave: (List<String>, Map<String, List<String>>) -> Unit,
+    onSave: (List<String>) -> Unit,
 ) {
     var search by remember(provider.providerId) { mutableStateOf("") }
     val normalizedSelection = selectedModels.map { app.inku.mobile.data.ModelCatalog.rawId(provider.providerId, it) }.toSet()
@@ -6969,26 +6955,10 @@ private fun ProviderModelPickerDialog(
     }
     val offeredForSelection = if (provider.providerId == "chatgpt") candidateModelIds.orEmpty().toSet() else null
     val candidateIds = candidateModels.filter { it.publishable && (offeredForSelection == null || it.id in offeredForSelection) }.map { it.id }.toSet()
-    // Server's picker starts each model at its saved purposes, or the catalog's.
-    val savedPurposes = state.modelPurposes[provider.providerId].orEmpty()
-    val initialPurposes = remember(candidateModels, savedPurposes) {
-        candidateModels.associate { it.id to modelPurposes(it, savedPurposes[it.id]) }
-    }
-    // Only the author's own ticks are state. A fetched list changes the
-    // starting purposes; kept as a whole map, that read as a draft change the
-    // author never made and disabled the fetch button.
-    var purposeEdits by remember(provider.providerId, provider.publishedModelsJson, savedPurposes) {
-        mutableStateOf(emptyMap<String, List<String>>())
-    }
-    val purposes = if (shownDraft != null) draftRows.associate { it.getString("id") to it.optJSONArray("purposes").strings() }
-        else initialPurposes + purposeEdits
     val chosen: Set<String> = if (shownDraft != null) draftRows.filter { it.optBoolean("selected") }.mapTo(linkedSetOf()) { it.getString("id") }
         else selected
-    // Web: publishing everything never chooses a purpose the model did not answer,
-    // so a model with none from the catalog is left out unless one was ticked.
-    fun hasPurpose(model: app.inku.mobile.data.CatalogModel) = purposes[model.id].orEmpty().isNotEmpty() || modelPurposes(model).isNotEmpty()
     val selectionChanged = if (shownDraft != null) shownDraft.optBoolean("dirty")
-        else selected != normalizedSelection || purposeEdits.any { (id, value) -> initialPurposes[id].orEmpty() != value }
+        else selected != normalizedSelection
     val fetching = fetchState?.loading == true
     val english = S.code == "en"
     val searchTexts = remember(candidateModels, candidateLabels, english) {
@@ -7037,7 +7007,7 @@ private fun ProviderModelPickerDialog(
                     )
                     ModelPickerActionButton(text = S.selectAll, onClick = {
                         if (shownDraft != null) editDraft(JSONObject().put("kind", "select_all").put("selected", true).put("ids", JSONArray(filtered.map { it.id })))
-                        else selected = filtered.filter { it.id in candidateIds && hasPurpose(it) }.map { it.id }.toSet()
+                        else selected = filtered.filter { it.id in candidateIds }.map { it.id }.toSet()
                     }, modifier = Modifier.weight(1f), enabled = !fetching)
                     ModelPickerActionButton(text = S.selectNone, onClick = {
                         if (shownDraft != null) editDraft(JSONObject().put("kind", "select_all").put("selected", false).put("ids", JSONArray(candidateModels.map { it.id })))
@@ -7053,25 +7023,10 @@ private fun ProviderModelPickerDialog(
                             return@ModelCatalogRows
                         }
                         selected = if (checked) selected + id else selected - id
-                        // Published with neither purpose, it would appear nowhere: take the catalog's back.
-                        val model = candidateModels.firstOrNull { it.id == id }
-                        if (checked && model != null && purposes[id].isNullOrEmpty()) purposeEdits = purposeEdits + (id to modelPurposes(model))
                     },
                     modifier = Modifier.fillMaxWidth().weight(1f), enabled = !fetching, names = candidateLabels,
                     offeredForSelection = offeredForSelection,
-                    purposes = purposes,
-                    onTogglePurpose = { id, purpose ->
-                        if (shownDraft != null) {
-                            editDraft(JSONObject().put("kind", "toggle_purpose").put("id", id).put("purpose", purpose))
-                            return@ModelCatalogRows
-                        }
-                        // Web `toggleModelPurpose`: a model with no purpose left is not published.
-                        val current = purposes[id].orEmpty()
-                        val next = if (purpose in current) current - purpose else listOf("llm", "vision").filter { it in current || it == purpose }
-                        purposeEdits = purposeEdits + (id to next)
-                        selected = if (next.isNotEmpty()) selected + id else selected - id
-                    },
-                    providerId = provider.providerId, savedPurposes = savedPurposes)
+                    providerId = provider.providerId)
                 fetchState?.let {
                     Text(
                         it.message,
@@ -7093,16 +7048,7 @@ private fun ProviderModelPickerDialog(
                     }
                     TextButton(onClick = onDismiss) { Text(S.cancel) }
                     PrimarySmallButton(text = S.save, icon = "btn-save", onClick = {
-                        val body = shownDraft?.getJSONObject("save")
-                        if (body != null) {
-                            // The core's body: the published models in the list's order and every model's purposes.
-                            val usesByModel = body.getJSONObject("model_purposes")
-                            onSave(body.getJSONArray("published_models").strings(),
-                                usesByModel.keys().asSequence().associateWith { usesByModel.getJSONArray(it).strings() })
-                        } else {
-                            val published = selected.filter { it in candidateIds }
-                            onSave(published, published.associateWith { purposes[it].orEmpty() })
-                        }
+                    onSave(shownDraft?.let(::publishedModelIds) ?: selected.filter { it in candidateIds })
                     }, enabled = !fetching && shownDraft?.optBoolean("can_save") != false)
                 }
             }
@@ -7546,7 +7492,7 @@ private fun catalogModelFor(state: InkuUiState, providerId: String, modelId: Str
  */
 private fun modelListInputs(state: InkuUiState, vararg extra: Any?): List<Any?> = listOf(
     state.modelAssets, state.providerSettings, state.providerModelCandidates, state.modelCatalog,
-    state.modelCatalogObservations, state.modelPurposes, state.chatGptPlan, state.uiLanguage, *extra,
+    state.modelCatalogObservations, state.chatGptPlan, state.uiLanguage, *extra,
 )
 
 private class ModelListMemo<T>(val inputs: List<Any?>, val value: T)
@@ -7574,7 +7520,7 @@ private fun modelChoicesFor(state: InkuUiState, includeChatGpt: Boolean = true):
 internal fun routingForState(state: InkuUiState): app.inku.mobile.llm.ModelRouting {
     val available = state.providerModelCandidates + ("local-litert-lm" to state.modelAssets.map { it.modelId })
     return app.inku.mobile.llm.ModelRouting(state.providerSettings, available, state.modelCatalogObservations,
-        state.modelPurposes, state.chatGptPlan)
+        state.chatGptPlan)
 }
 
 internal fun routingChoices(state: InkuUiState, operation: String, stage: String, effect: String? = null): Map<String, List<JSONObject>> {
@@ -7610,27 +7556,6 @@ internal fun providerGroupLabel(provider: app.inku.mobile.data.db.ProviderSettin
         app.inku.mobile.data.SignInServices.label(provider.providerId, language.code)
     } else provider.displayName
 
-private fun visionModelChoicesFor(state: InkuUiState): List<ModelChoice> {
-    val choices = routingChoices(state, "vision_advice", "vision")
-    val groups = state.providerSettings.filter { it.isEnabled && !it.isDefaultLocal }.map { provider ->
-        provider.providerId to choices[provider.providerId].orEmpty().map { row ->
-            ModelChoice(row.getString("ref"), modelDisplayName(row.getString("id"), provider.providerId),
-                providerGroupLabel(provider, state.uiLanguage))
-        }
-    }
-    return app.inku.mobile.data.SignInServices.order(groups.distinctBy { it.first }) { it.first }
-        .flatMap { it.second }.distinctBy { it.id }
-}
-
-/** The purposes a published model serves: the author's ticks (Server's `model_purposes`), else the catalog's. */
-private fun servedPurposes(state: InkuUiState, providerId: String, modelId: String): List<String> =
-    modelPurposes(catalogModelFor(state, providerId, modelId),
-        state.modelPurposes[providerId]?.get(app.inku.mobile.data.ModelCatalog.rawId(providerId, modelId)))
-
-/** The published remote models that serve Vision (Server's `vision_catalog`), by qualified ID. */
-internal fun visionModelIds(state: InkuUiState): Set<String> =
-    visionModelChoicesFor(state).mapTo(linkedSetOf()) { it.id }
-
 internal fun modelProviderGroupsFor(state: InkuUiState): List<app.inku.mobile.data.db.ProviderSettingEntity> {
     val local = state.providerSettings.filter { it.isDefaultLocal }
     val remote = state.providerSettings.filter { it.isEnabled && !it.isDefaultLocal }
@@ -7665,19 +7590,15 @@ internal fun providerOfModelId(modelId: String, state: InkuUiState): String {
         .put("ref", modelId).put("default_provider", "local-litert-lm")).getString("provider")
 }
 
-/**
- * The core's `sign_in_publication` for the chosen registration
- * (`ChatGptCore.publication`): its rows are the only source of each model's
- * assessment, selectability and purposes, for the drawing choices and for the
- * publishing picker alike.
- */
+internal fun publishedModelIds(draft: JSONObject): List<String> =
+    draft.getJSONObject("save").getJSONArray("published_models").strings()
+
 internal fun chatGptPublication(state: InkuUiState, published: List<String> = state.chatGptPlan.publishedModels): JSONObject {
     val plan = state.chatGptPlan
     val profile = JSONObject().put("published_models", JSONArray(published))
     plan.activeSession?.let { profile.put("id", it.profileId).put("generation", it.generation) }
     val models = JSONArray().apply { plan.models.orEmpty().forEach { put(JSONObject().put("id", it.id).put("label", it.label)) } }
-    val purposes = JSONObject().apply { state.modelPurposes["chatgpt"].orEmpty().forEach { (id, purposes) -> put(id, JSONArray(purposes)) } }
-    val policy = app.inku.mobile.llm.ChatGptModelPolicy.of(purposes, state.modelCatalogObservations["chatgpt"]?.records.orEmpty())
+    val policy = app.inku.mobile.llm.ChatGptModelPolicy.of(state.modelCatalogObservations["chatgpt"]?.records.orEmpty())
     return app.inku.mobile.llm.ChatGptCore.publication(profile, policy, models)
 }
 

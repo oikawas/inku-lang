@@ -124,8 +124,10 @@ data class PhoneDrawGuide(
 }
 
 internal fun phoneDrawGuide(state: InkuUiState, purpose: DrawDefaultPurpose): PhoneDrawGuide {
-    // Not the resolved default: a model that cannot draw is what the guide names.
-    val modelId = state.drawDefaults.forPurpose(purpose).modelId.ifBlank { coreDrawDefaultModel(state, purpose).orEmpty() }
+    // Keep the saved choice visible when no usable default resolves.
+    val saved = state.drawDefaults.forPurpose(purpose).modelId
+    val resolved = if (purpose.isImageBased) app.inku.mobile.ui.resolvedDrawDefaultModel(state, purpose) else null
+    val modelId = resolved ?: saved.ifBlank { coreDrawDefaultModel(state, purpose).orEmpty() }
     if (modelId.isBlank()) return PhoneDrawGuide.of(purpose, PhoneDrawGuide.Facts(), firstReadyModel(state, purpose, ""))
     val providerId = providerOfModelId(modelId, state)
     val provider = state.providerSettings.firstOrNull { it.providerId == providerId }
@@ -146,7 +148,10 @@ internal fun phoneDrawGuide(state: InkuUiState, purpose: DrawDefaultPurpose): Ph
 }
 
 private fun firstReadyModel(state: InkuUiState, purpose: DrawDefaultPurpose, except: String): PhoneModel? =
-    phoneUsableModels(state, purpose).firstNotNullOfOrNull { group -> group.models.firstOrNull { it.ready && it.id != except } }
+    phoneUsableModels(state, purpose).flatMap { it.models }.filter { it.ready && it.id != except }.let { ready ->
+        val drawing = state.drawDefaults.describe.modelId.ifBlank { coreDrawDefaultModel(state, DrawDefaultPurpose.Describe).orEmpty() }
+        ready.firstOrNull { purpose.isImageBased && it.id == drawing } ?: ready.firstOrNull()
+    }
 
 private fun downloadedModels(state: InkuUiState): Set<String> =
     state.modelAssets.filter { it.downloadState == "ready" }.mapTo(HashSet()) { it.modelId }

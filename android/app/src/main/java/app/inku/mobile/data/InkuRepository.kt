@@ -1279,7 +1279,7 @@ class InkuRepository(
         companion object Key : CoroutineContext.Key<PerformanceSaveObserver>
     }
 
-    suspend fun paint(description: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, historyInput: String? = null, litertStage1PromptOptimization: Boolean = false, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), instructionLang: String? = null, uiLang: String? = null, sourceText: String? = null, sketch: SketchInput = SketchInput(), parentHistoryId: String? = null, inputProvenance: CameraInputProvenance? = null, renderWild: Boolean? = null, readAndDraw: Boolean = false, descriptionComposition: Boolean = false, compositionForm: String? = null, compositionMainLaw: String? = null, descriptionReview: Boolean = false, kotei: Boolean? = null, placement: app.inku.mobile.pipeline.PositionNotation = app.inku.mobile.pipeline.PositionNotation.Words, onPerformanceSaved: suspend () -> Unit = {}): HistoryItemEntity {
+    suspend fun paint(description: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, historyInput: String? = null, litertStage1PromptOptimization: Boolean = false, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), instructionLang: String? = null, uiLang: String? = null, sourceText: String? = null, sketch: SketchInput = SketchInput(), parentHistoryId: String? = null, inputProvenance: CameraInputProvenance? = null, renderWild: Boolean? = null, readAndDraw: Boolean = false, descriptionComposition: Boolean = false, compositionForm: String? = null, compositionMainLaw: String? = null, kotei: Boolean? = null, placement: app.inku.mobile.pipeline.PositionNotation = app.inku.mobile.pipeline.PositionNotation.Words, onPerformanceSaved: suspend () -> Unit = {}): HistoryItemEntity {
         val started = System.currentTimeMillis()
         val stage1Text = trimDescription(description)
         val result = withContext(PerformanceSaveObserver(onPerformanceSaved)) {
@@ -1301,12 +1301,13 @@ class InkuRepository(
                     uiLang = uiLang,
                     sketch = sketch,
                     readAndDraw = readAndDraw,
+                    // A composition comparison keeps its original no-review route, as in seriesReadingRequest.
+                    descriptionReview = readAndDraw && lineage.derivationKind != app.inku.mobile.pipeline.CompositionEdgeMetadata.COMPOSITION_FORM_CHANGE,
                     descriptionComposition = descriptionComposition,
                     kotei = kotei,
                     placement = placement,
                     compositionForm = compositionForm,
                     compositionMainLaw = compositionMainLaw,
-                    descriptionReview = descriptionReview,
                     parentHistoryId = parentHistoryId,
                     inputProvenance = inputProvenance,
                     renderWild = renderWild,
@@ -1927,7 +1928,6 @@ class InkuRepository(
             renderWild = request.renderWild,
             readAndDraw = request.readAndDraw,
             descriptionComposition = request.descriptionComposition,
-            descriptionReview = request.descriptionReview,
             kotei = request.kotei,
             placement = request.placement,
         )

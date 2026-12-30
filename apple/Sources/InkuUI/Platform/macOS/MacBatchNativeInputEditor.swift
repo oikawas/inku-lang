@@ -167,6 +167,10 @@ struct BatchNativeInputEditor: NSViewRepresentable {
                 DispatchQueue.main.async { [weak self] in self?.compositionEnded() }
             }
             editor.onFocusChanged = { [weak self] in self?.refreshRanges() }
+            editor.phraseCaret = { [weak self] index, text in
+                guard let self, settings?.rangeTable != nil else { return nil }
+                return rangeState.phraseCaret(at: index, text: text)
+            }
             editor.onHover = { [weak self] index in self?.hover(at: index) }
             scroll.contentView.postsBoundsChangedNotifications = true
             boundsObservation = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
@@ -192,6 +196,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
             editor?.layoutManager?.delegate = nil
             editor?.onCompositionEnded = nil
             editor?.onFocusChanged = nil
+            editor?.phraseCaret = nil
             editor?.onHover = nil
             editor?.completionRange = nil
             editor?.normalizeCompletion = nil
@@ -560,6 +565,39 @@ struct BatchNativeInputEditor: NSViewRepresentable {
 
 @MainActor
 final class BatchEditorTextView: NSTextView {
+    var phraseCaret: ((Int, String) -> Int?)?
+    private var phraseClick: Task<Void, Never>?
+
+    override func mouseDown(with event: NSEvent) {
+        phraseClick?.cancel()
+        let point = convert(event.locationInWindow, from: nil)
+        let hit = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        guard event.clickCount == 1, event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty,
+              !hasMarkedText(), let container = textContainer, let layout = layoutManager as? PlacementTextLayout,
+              let index = layout.phraseCharacter(at: hit, in: container),
+              let caret = phraseCaret?(index, string) else {
+            super.mouseDown(with: event)
+            return
+        }
+        let source = string
+        let began = ProcessInfo.processInfo.systemUptime
+        super.mouseDown(with: event)
+        let selection = selectedRange()
+        guard selection.length == 0, string == source, !hasMarkedText(),
+              ProcessInfo.processInfo.systemUptime - began < NSEvent.doubleClickInterval else { return }
+        if let up = NSApp.currentEvent, up.type == .leftMouseUp,
+           up.locationInWindow != event.locationInWindow { return }
+        // Let AppKit finish word selection on a second click before folding.
+        phraseClick = Task { @MainActor [weak self] in
+            if caret <= index {
+                try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+            }
+            guard !Task.isCancelled, let self, window?.firstResponder === self,
+                  !hasMarkedText(), string == source, selectedRange() == selection else { return }
+            setSelectedRange(NSRange(location: caret, length: 0))
+        }
+    }
+
     var focusOnAttach = false
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()

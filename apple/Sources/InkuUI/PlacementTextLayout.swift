@@ -54,6 +54,15 @@ final class PlacementTextLayout: NSLayoutManager, NSLayoutManagerDelegate {
     private var pointSize: CGFloat = 0
     var badgeCount: Int { slots.count }
 
+    /// TextKit snaps insertion points to word edges. Hit-test the displayed glyph instead.
+    func phraseCharacter(at point: CGPoint, in container: NSTextContainer) -> Int? {
+        let glyph = glyphIndex(for: point, in: container)
+        guard glyph < numberOfGlyphs,
+              boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).contains(point)
+        else { return nil }
+        return characterIndexForGlyph(at: glyph)
+    }
+
     func hideForComposition() {
         if !slots.isEmpty || !folded.isEmpty { update(folds: [], badges: [], size: pointSize) }
     }

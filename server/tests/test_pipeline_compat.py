@@ -132,7 +132,7 @@ def test_compose_projects_opaque_score_and_never_approves_a_hole(monkeypatch) ->
         def get(self, owner, variation_id):
             return self.view
 
-        def command(self, owner, execution_id, command):
+        def command(self, owner, execution_id, command, *, reader_left=None):
             commands.append(command)
             assert command == {"tag": "perform"}
             self.view["result"] = {

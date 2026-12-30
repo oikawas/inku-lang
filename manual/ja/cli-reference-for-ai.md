@@ -153,6 +153,7 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
 
 ### 2.6 `execution`
 * **`execution show <VARIATION_ID>`**・**`execution approve|decline|edit|perform|cancel <EXECUTION_ID>`**
+  * 描画の順番や枠を待ち切れずに503になり、メッセージに `execution_id` があれば、表示されたIDで `inku-cli execution perform EXECUTION_ID` を実行します。同じ依頼を送り直すと、新しい実行でAIをもう一度使います。CLIは自動で再送しません。`execution perform` は結果をJSONで出力します。元の依頼に `--save-history` を付けなかった場合は、`result.svg` から絵を取り出します。
   * `paint`／`batch` が承認待ち・作者編集待ちの409で止まったとき、同じ生成を再送せずに続けます。409のメッセージの末尾に `variation_id`・`execution_id`・`revision` が出ます。`approve` は `--revision R --digest D`、`decline` は `--digest D`、`edit` は `--revision R --file DDL`、全てに `--wait`（busy が false になるまで待つ）。revision と digest は `execution show` で読んだ値を使い、`authority_conflict`／`stale_result` の409では読み直します。
 
 ### 2.7 `history mark`・`history trash`・`history restore`

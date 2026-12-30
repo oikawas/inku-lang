@@ -121,10 +121,10 @@ def test_a_stream_ends_without_a_work(host, monkeypatch, when):
         host.answer.set()
         command = host.service.command
 
-        def signed_out_first(owner, execution_id, payload):
+        def signed_out_first(owner, execution_id, payload, *, reader_left=None):
             if payload["tag"] == "perform":
                 assert client.post("/api/auth/logout").status_code == 200
-            return command(owner, execution_id, payload)
+            return command(owner, execution_id, payload, reader_left=reader_left)
 
         monkeypatch.setattr(host.service, "command", signed_out_first)
     else:

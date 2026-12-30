@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import logging
+import threading
 import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor, wait
+from functools import partial
 from typing import Any
 
 from fastapi import HTTPException
@@ -115,7 +119,8 @@ def _settled(owner: str, view: dict, *, perform: bool, reader_left: Callable[[],
             raise _interaction(view)
         return view
     if view.get("result") is None and (view.get("next") or {}).get("kind") == "render":
-        view = _wait(owner, _service().command(owner, view["execution_id"], {"tag": "perform"}), reader_left)
+        view = _wait(owner, _service().command(
+            owner, view["execution_id"], {"tag": "perform"}, reader_left=reader_left), reader_left)
     if view.get("result") is None:
         raise _interaction(view)
     return view
@@ -565,7 +570,19 @@ def paint_events(owner: str, data: dict[str, Any], idempotency_key: str | None) 
             base = json.loads(latest.removeprefix("progress:")) if latest else None
             if base is not None:
                 yield {**base, "run_progress": {**base["run_progress"], "current": {"kind": "local", "action": "render"}}}
-        view = _settled(owner, view, perform=True)
+        # Drawn on a thread of its own, so that the lines go on while it waits.
+        left = threading.Event()
+        with ThreadPoolExecutor(1, thread_name_prefix="inku-stream") as pool:
+            drawn = pool.submit(contextvars.copy_context().run, partial(
+                _settled, owner, view, perform=True, reader_left=left.is_set))
+            try:
+                while not drawn.done():
+                    wait([drawn], timeout=_WAIT_EVENT_SECONDS)
+                    if not drawn.done():
+                        yield {"event": "wait", "elapsed_ms": int((time.monotonic() - started) * 1000)}
+            finally:
+                left.set()
+        view = drawn.result()
         yield from _progress(owner, view, started, sent)
     except GeneratorExit:
         _end_abandoned_run(owner, view)

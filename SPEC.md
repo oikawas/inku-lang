@@ -2663,13 +2663,13 @@ implementation order.
 layer ran), `stage1`, `score`, and `done`. It also sends `attempt` whenever a
 model-call attempt begins and once the last one has ended; its
 `provider_attempt` holds `action`, `attempt`, and `max_attempts`, and is null
-at the end. While nothing settles it still sends `wait`, with the elapsed time
+at the end. While progress is unchanged, including the wait for a render turn or slot, it sends `wait`, with the elapsed time
 only, every 10 seconds: a proxy in front may drop a silent body, and a reader's
 leaving is noticed only when a line is written.
-The run of a reader that has left (a stop, a closed page) is cancelled.
+When a reader leaves, the server cancels work still in progress.
 The plain `/api/paint`, `/api/interpret`, and `/api/compose` ask every second
 while they wait whether their reader is still there, and cancel the run of one
-that has gone (answering 499). The Web's proxy aborts its API request once the
+that has gone (answering 499). In both modes, if only the final render is waiting, the server stops waiting and keeps the execution for a later `perform`. The Web's proxy aborts its API request once the
 browser's connection closes. It sets no limit on how long it waits for an answer
 (2026-12-26; Node's `fetch` gave up after 300 seconds without one, so a
 `/api/paint`, which answers only when the work is drawn, ended in HTTP 500).
@@ -2683,7 +2683,7 @@ not part of the current contract.
 
 Pipeline JSON views include the same payload in `progress`. While Web waits for the final `perform` response, it shows rendering as local work.
 
-`GET /api/pipeline/activity` reports the caller's pipeline drawings and registered batches, including their planned and completed counts. Only an administrator may use `all_users=true` to see all users' entries and this process's active render-slot count. A batch obtains a lease on start, reports liveness every 15 seconds, and reports completion, an explicit stop, or interruption. A lease without a heartbeat for 90 seconds expires; a matching drawing still running makes the state uncertain. Expiration does not prove the client stopped. Resumption issues a new lease and refuses new drawings with the old one. Observed drawings belong to the responding server process; older unregistered clients and other processes remain outside this observation.
+`GET /api/pipeline/activity` reports the caller's pipeline drawings and registered batches, including their planned and completed counts. A `perform` appears once per execution with action `render` and state `waiting` for a turn or slot, then `rendering` during drawing. Only an administrator may use `all_users=true` to see all users' entries and this process's active render-slot count. A batch obtains a lease on start, reports liveness every 15 seconds, and reports completion, an explicit stop, or interruption. A lease without a heartbeat for 90 seconds expires; a matching drawing still running makes the state uncertain. Expiration does not prove the client stopped. Resumption issues a new lease and refuses new drawings with the old one. Observed drawings belong to the responding server process; older unregistered clients and other processes remain outside this observation.
 
 Signing out stops the running work that the same login (one session) started, by the same cancellation as a `tag=cancel` command (2026-12-25). This covers `/api/pipeline` work (single drawings, pictures, the running lines of picture folders and batches, instructions, refinement options, repositioning) and `/api/paint`, `/api/paint/stream`, `/api/interpret`, `/api/compose` and `/api/composition/theses`. A send that is out is ended, no further stage or retry begins, and no work is saved. A request received before the sign-out is also stopped when it goes on to start a drawing or its next stage. A final drawing already under way finishes and saves its whole work. An execution waiting for its author is not running and is not cancelled. The sign-out answers without waiting for the work to stop. Work of the same user's other logins (another browser, device or CLI) goes on, except work that sends through Sign in with ChatGPT, which stops whichever login started it. A session that expires stops nothing. Which login owns the work is remembered only inside the Server process, and is written neither to the database nor to the log. Work read back and resumed after a Server restart belongs to the login that first reads it. In single-user mode, requests without a Bearer token all act as one user and have no session to end, so signing out does not stop their work, except work that sends through Sign in with ChatGPT.
 
@@ -5408,10 +5408,10 @@ finite budget of §12.8. The effects one run may advance are bounded as well (32
 by default), so no backlog grows without limit. The installation's pipeline
 manifest holds these limits.
 
-**One render at a time per account (2026-09-26).**  Apart from the server's
-render slots (2 by default; a full server answers 503 at once), a second render
-from the same account waits up to 30 seconds for the first to finish and then
-gets the same 503.  One render of an extreme shape takes gigabytes, so an account
+**One render at a time per account.** Each account renders one drawing at a time in arrival order. After AI processing, a drawing waits up to 180 seconds in total for its turn and a server slot. Exports and replays of saved Scores wait up to 30 seconds for their turn and return 503 immediately if no slot is free.
+The server has two slots by default. When a non-batch `perform` times out,
+the 503 (`render_capacity_full`) includes `pipeline_variation_id` and `pipeline_execution_id` in `detail`, including in a stream error line. Repeat `perform` on that execution without calling the AI again. Batch lines and background failures omit these IDs.
+One render of an extreme shape takes gigabytes, so an account
 holding every slot stopped everyone else's drawing too.  It waits rather than
 being refused because the Web asks for four candidates at once.
 

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- After AI processing, drawings now wait up to 180 seconds for their turn and a free server slot. If the wait expires with a 503 and an execution ID, the CLI shows how to draw without calling the AI again.
+
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.

@@ -424,6 +424,10 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 
     uv run inku-cli api POST /api/history --file work.json --header Idempotency-Key=import-20260715-001
 
+### 描画待ちの503から続ける
+
+描画の順番や枠を待ち切れずに503になり、メッセージに `execution_id` があれば、表示されたIDで `inku-cli execution perform EXECUTION_ID` を実行します。同じ依頼を送り直すと、新しい実行でAIをもう一度使います。CLIは自動で再送しません。`execution perform` は結果をJSONで出力します。元の依頼に `--save-history` を付けなかった場合は、`result.svg` から絵を取り出します。
+
 ### 409の承認・作者編集待ちから続ける
 
 `paint`／`batch`が`pipeline_patch_approval_required`または`pipeline_author_action_required`で409になったら、同じ生成を再送せず、止まった実行を `execution` で続けます。409のメッセージの末尾に、対象の `variation_id`・`execution_id`・`revision` と `inku-cli execution show VARIATION_ID` の案内が出ます（`detail.current_view` と `pipeline_variation_id`／`pipeline_execution_id` からの写しです）。以下の`VARIATION_ID`／`EXECUTION_ID`と`REVISION`は、それらまたは最新viewの`variation_id`／`execution_id`／`authority.revision`へ置き換えます。revisionは10進文字列のまま使います。`execution` の各コマンドは、Web の同じボタンが送る pipeline の呼び出しを一つずつ送るだけで、CLIは何も足しません。

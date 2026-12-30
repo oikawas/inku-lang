@@ -344,6 +344,9 @@ def test_hole_provider_runs_after_current_safe_render_is_persisted(monkeypatch) 
         def __init__(self):
             self.saved: list[dict] = []
 
+        def execution_sequence(self, _owner, _execution_id):
+            return self.saved[-1]["snapshot"]["sequence"]
+
         def mark_provider_send(self, _owner, _execution_id, *, expected_sequence):
             assert self.saved[-1]["snapshot"]["sequence"] == expected_sequence
 
@@ -1226,10 +1229,12 @@ def test_snapshot_reuses_render_digest_until_render_or_ranges_change(monkeypatch
     from inku_server import pipeline_api
 
     class Store:
-        def create_execution(self, *args):
-            pass
+        def create_execution(self, owner, execution_id, variation_id, sequence, state):
+            self.sequence = sequence
+        def execution_sequence(self, owner, execution_id):
+            return self.sequence
         def compare_and_set_execution(self, *args, **kwargs):
-            pass
+            self.sequence = kwargs["next_sequence"]
 
     service = PipelineService(None, Store(), config_for=None, provider_for=None, render_for=None,
                               project_result=lambda *args: {}, max_workers=1,

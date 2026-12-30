@@ -365,7 +365,7 @@ class CandidateExecution:
             })
 
     def command(self, payload: dict, *, context_updates: dict | None = None,
-                unwanted: Callable[[], bool] | None = None) -> dict | None:
+                unwanted: Callable[[], bool] | None = None, capacity=None) -> dict | None:
         """Forward only author actions; expected revisions remain Rust inputs.
 
         `unwanted` is asked once the run is held, after any wait for a render
@@ -379,10 +379,10 @@ class CandidateExecution:
             raise CandidateHostError("unsupported_author_action")
         if payload["tag"] == "render":
             # Wait for the account's turn and a render slot before taking this
-            # run's lock: the wait can last 30 seconds, and every reader of the
-            # run (view, wait_for_change, a discard) needs the lock.
-            from .api_core.rendering import _render_capacity
-            capacity = _render_capacity(self.owner_id)
+            # run's lock: readers (view, wait_for_change, discard) need it too.
+            if capacity is None:
+                from .api_core.rendering import _render_capacity
+                capacity = _render_capacity(self.owner_id)
         else:
             capacity = nullcontext()
         with capacity, self._lock:

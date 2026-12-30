@@ -49,7 +49,7 @@ flowchart LR
 | Owner | Capacity | On full queue or timeout |
 |---|---|---|
 | HTTP middleware | In-flight request limit and request body cap (16 MiB default / 256 MiB + 64 KiB workpack) | 503 with `Retry-After`, or 413 |
-| Render capacity | Concurrent render limit, mutable through DB settings. Replay of saved Scores goes through the same limit | Immediate 503 |
+| Render capacity | Concurrent render limit, mutable through DB settings. Replay of saved Scores goes through the same limit | After AI processing, up to 180 seconds total for turn and slot. Replay waits up to 30 seconds for a turn only. Failure to acquire returns 503 |
 | Pipeline worker pool | `max_workers` threads (default 4), retained runs `max_retained_runs` (default 8), effects advanced per run `max_effect_steps` (default 32) | 429 `pipeline_capacity_reached` when every retained run is busy. The effect-step cap stops as `pipeline_effect_limit` (it is not a replacement retry policy) |
 | Pipeline envelope | 16 MiB input, 32 MiB snapshot, 64 MiB output, 1 MiB provider response | The core rejects oversize input before any state change |
 | Image intake | 32 MiB per image, 15 minutes waiting to start, pixels in the worker's memory until the run ends | 413 `image_too_large` when over; a start after expiry stops with `image_missing` |

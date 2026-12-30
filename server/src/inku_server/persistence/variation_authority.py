@@ -1406,6 +1406,15 @@ class VariationAuthorityStore:
             ).mappings().one_or_none()
         return None if row is None else _execution_record(row)
 
+    def execution_sequence(self, owner_id: str, execution_id: str) -> str | None:
+        """The saved sequence of an execution, without loading its snapshot."""
+        with self.engine.connect() as connection:
+            return connection.execute(
+                select(pipeline_candidate_executions.c.sequence)
+                .where(and_(pipeline_candidate_executions.c.owner_id == owner_id,
+                            pipeline_candidate_executions.c.execution_id == execution_id))
+            ).scalar_one_or_none()
+
     def read_latest_execution_for_variation(
         self, owner_id: str, variation_id: str
     ) -> PipelineExecutionRecord | None:

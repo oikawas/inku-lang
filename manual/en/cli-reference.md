@@ -421,6 +421,10 @@ When retrying a write API, passing the same Idempotency-Key prevents a work and 
 
     uv run inku-cli api POST /api/history --file work.json --header Idempotency-Key=import-20260715-001
 
+### Continuing after a render capacity 503
+
+If a 503 reports that the render wait expired and includes an `execution_id`, run `inku-cli execution perform EXECUTION_ID` with that ID. Do not resubmit the original request. That starts a new run and calls the AI again. The CLI never resubmits it automatically. `execution perform` prints JSON. If the original request omitted `--save-history`, read the drawing from `result.svg` in that JSON.
+
 ### Continuing after a 409 approval / author-edit response
 
 When `paint` / `batch` returns 409 with `pipeline_patch_approval_required` or `pipeline_author_action_required`, do not submit the generation again; continue the stopped run with `execution`. The end of the 409 message names the target `variation_id`, `execution_id` and `revision` and points at `inku-cli execution show VARIATION_ID` (copied from `detail.current_view` and `pipeline_variation_id` / `pipeline_execution_id`). Replace `VARIATION_ID`, `EXECUTION_ID`, and `REVISION` below with those values, or with `variation_id`, `execution_id`, and `authority.revision` from the latest view. Keep the revision as a decimal string. Each `execution` command sends the one pipeline call the Web's matching button sends; the CLI adds nothing to it.

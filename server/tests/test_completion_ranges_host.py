@@ -266,8 +266,20 @@ def test_same_svg_with_updated_record_is_saved_as_a_distinct_performance(monkeyp
                 "snapshot": snapshot, "rendered": rendered, "events": [],
             }}}).encode()
 
-    store = SimpleNamespace(create_execution=lambda *_: None, compare_and_set_execution=lambda *_, **__: None,
-                            mark_provider_send=lambda *_, **__: None)
+    class Store:
+        def create_execution(self, owner, execution_id, variation_id, sequence, state):
+            self.sequence = sequence
+
+        def execution_sequence(self, owner, execution_id):
+            return self.sequence
+
+        def compare_and_set_execution(self, *args, **kwargs):
+            self.sequence = kwargs["next_sequence"]
+
+        def mark_provider_send(self, *args, **kwargs):
+            pass
+
+    store = Store()
     service = make_service(store, Binding())
 
     def project(_owner, snapshot, _context, rendered):

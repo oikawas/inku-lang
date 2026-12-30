@@ -190,6 +190,27 @@ def _http_error(monkeypatch, code, detail):
     return str(error.value)
 
 
+@pytest.mark.parametrize("resumable", [True, False])
+def test_render_capacity_reports_retry_after_without_resending(monkeypatch, resumable):
+    calls = []
+    detail = {"code": "render_capacity_full", "message": "render capacity is full"}
+    if resumable:
+        detail.update(pipeline_variation_id="v1", pipeline_execution_id="e1")
+
+    def fail(request, **kwargs):
+        calls.append(request.full_url)
+        raise urllib.error.HTTPError(request.full_url, 503, "full", {"Retry-After": "1"},
+                                     io.BytesIO(json.dumps({"detail": detail}).encode()))
+
+    monkeypatch.setattr(cli.urllib.request, "urlopen", fail)
+    with pytest.raises(cli.CliError) as error:
+        cli.ApiClient("http://x").request("POST", "/api/paint", data={})
+    hint = (" [variation_id=v1 execution_id=e1; the run is kept: draw it with "
+            "`inku-cli execution perform e1` instead of sending the request again]") if resumable else ""
+    assert str(error.value) == f"HTTP 503: render capacity is full{hint} (Retry-After: 1)"
+    assert calls == ["http://x/api/paint"]
+
+
 def test_description_locked_is_shown_as_the_server_says_it(monkeypatch):
     message = _http_error(monkeypatch, 409, {"code": "description_locked", "message": "The parent work is held by its edited DDL."})
     assert message == "HTTP 409: The parent work is held by its edited DDL."

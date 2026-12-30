@@ -98,7 +98,7 @@ inku-cli api PUT /api/settings/render-concurrency --data '{"server_limit":2,"cli
 inku-cli api GET /api/settings/render-concurrency
 ```
 
-Requests beyond the server limit are refused with 503 rather than queued, and the client retries at a short interval. One account renders one picture at a time: a second render waits up to 30 seconds for the first to finish, then gets the same 503.
+Each account renders one drawing at a time in arrival order. After AI processing, a drawing waits up to 180 seconds in total for its turn and a server slot. Exports and replays of saved Scores wait up to 30 seconds for their turn and return 503 immediately if no slot is free.
 
 The pipeline effect pool is separate. Set the manifest's `host_limits`: `max_workers` (default 4), `max_effect_steps` (effects advanced in one drain, 32), and `max_retained_runs` (retained executions, 8). The old `INKU_STAGE_WORKERS` / `INKU_STAGE_QUEUE_LIMIT` do not change this pool.
 
@@ -490,7 +490,7 @@ A 401 response for the wrong password confirms the path from Web to API. Monitor
 | A work appears but artifacts do not | Queue skip, output permissions, and worker count |
 | Provider key cannot decrypt | Confirm the same recovery-point `INKU_SECRET_KEY_FILE` |
 | DB fails after startup | Migration logs, DB backup, and concurrent mixed backend versions |
-| Painting is refused with 503 | The server concurrency setting. The DB setting is canonical, not the environment variable. Whether one account's render has run past 30 seconds |
+| Painting is refused with 503 | Check the server concurrency setting in the DB and the log field `waited_for`. `turn` means the account queue and `slot` means server capacity |
 | No administrator can sign in | A forgotten password: `inku-admin reset-password` in 2.2. Local sign-in turned off: 13.1 |
 | A stated count reaches a ceiling | Resource diagnostics, the four limits in §5.1, and the manifest's structural budget; check compatibility settings only for an old Score |
 | The sketch layer seems not to run | The work's `sketch_state`. `fallback` points at the sketch-from-life timeout and the provider |

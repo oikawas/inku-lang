@@ -160,7 +160,7 @@ class PendingImages:
             self._schedule_expiry()
 
 
-def review_drawing(binding, snapshot: dict, render: dict, *, owner: str) -> tuple[dict, str] | None:
+def review_drawing(binding, snapshot: dict, render: dict, *, owner: str, capacity=None) -> tuple[dict, str] | None:
     """Use the core's pending review canvas and the work's actual paint settings."""
     from inku_analysis.rasterizer import svg_to_png
     from .api_core.rendering import _generated_svg_limit_bytes, _render_capacity
@@ -171,7 +171,7 @@ def review_drawing(binding, snapshot: dict, render: dict, *, owner: str) -> tupl
     payload = snapshot["action"]["payload"]
     limit = _generated_svg_limit_bytes()
     request = {**render, "max_svg_bytes": limit}
-    with _render_capacity(owner):
+    with capacity if capacity is not None else _render_capacity(owner):
         answer = json.loads(draw(_bytes(snapshot), _bytes(request)))
         if not isinstance(answer.get("svg"), str):
             return None

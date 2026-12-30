@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import request_login
+from .api_core.state import RenderWaitStopped
 from .error_detail import DESCRIPTION_ONLY_LABELS_DETAIL, detail_code
 from .description_labels import pipeline_description, source_labels
 from .description_whitespace import trim_description_whitespace
@@ -406,6 +407,9 @@ class PipelineService:
         from .pipeline_images import PendingImages
         self._images = PendingImages(max_retained_runs)
         self._runs: OrderedDict[tuple[str, str], CandidateExecution] = OrderedDict()
+        # One entry per perform call. An idle run can leave _runs while it
+        # waits, and a later command may then see another copy of that run.
+        self._performing: dict[tuple[str, str], list[CandidateExecution]] = {}
         self._jobs: dict[tuple[str, str], Future] = {}
         # Runs asked to work while their job was still finishing; the job's
         # done callback schedules them again (see _schedule).
@@ -449,23 +453,27 @@ class PipelineService:
     def activity(self, owner: str | None) -> list[dict]:
         """Observe this process's live work without acquiring a rendering run's lock."""
         with self._lock:
-            entries = list(self._runs.items())
+            entries = dict(self._runs)
+            performing = set(self._performing)
+            for key, calls in self._performing.items():
+                entries[key] = next((call for call in calls if call._render_in_flight), calls[0])
             jobs = dict(self._jobs)
         active = []
-        for (run_owner, execution_id), run in entries:
+        for (run_owner, execution_id), run in entries.items():
             if owner is not None and run_owner != owner:
                 continue
             job = jobs.get((run_owner, execution_id))
             rendering = run._render_in_flight
-            if not rendering and (job is None or job.done()):
+            waiting = (run_owner, execution_id) in performing
+            if not rendering and not waiting and (job is None or job.done()):
                 continue
             state = run._snapshot or {}
             options = run.context.get("host_options") or {}
             action = state.get("action") or {}
             active.append({
                 "execution_id": execution_id, "variation_id": state.get("variation_id"),
-                "state": "rendering" if rendering else ("running" if job.running() else "queued"),
-                "action": "render" if rendering else action.get("tag"),
+                "state": "rendering" if rendering else "waiting" if waiting else "running" if job.running() else "queued",
+                "action": "render" if rendering or waiting else action.get("tag"),
                 "batch_run_id": options.get("batch_run_id"),
                 "batch_line_number": options.get("batch_line_number"),
             })
@@ -538,6 +546,12 @@ class PipelineService:
                     digest = hashlib.sha256(json.dumps(projection, sort_keys=True).encode()).hexdigest()
                     last_rendered, last_ranges, last_digest = rendered, deepcopy(ranges), digest
                 if digest != host_context.get("render_digest"):
+                    if previous is not None:
+                        # The work is saved before the snapshot: a run cancelled or
+                        # drawn through another copy must not save one here.
+                        saved = self.store.execution_sequence(owner, snapshot["execution_id"])
+                        if saved != previous["sequence"]:
+                            raise ExecutionSnapshotConflict(saved)
                     host_context["result"] = self.project_result(owner, snapshot, host_context, rendered)
                     host_context["render_digest"] = digest
             state_bytes = _OwnedExecutionState(snapshot, _context_without_result_svg(host_context, rendered), rendered)
@@ -655,11 +669,14 @@ class PipelineService:
             return result
         try:
             snapshot = run.snapshot()
-            drawing = _wait_for_render_capacity(lambda: review_drawing(self.binding, snapshot, self.image_review_options(snapshot, run.context), owner=run.owner_id))
+            drawing = review_drawing(self.binding, snapshot, self.image_review_options(snapshot, run.context),
+                                     owner=run.owner_id, capacity=self._job_capacity(run))
             if drawing is not None:
                 reference, data_url = drawing
                 run.image_data[reference["sha256"]] = data_url
                 return {"tag": "image_review_drawn", "identity": action["identity"], "drawing": reference}
+        except RenderWaitStopped:
+            return result
         except HTTPException as error:
             if error.status_code == 503 and detail_code(error.detail) == "render_capacity_full":
                 run.context["image_review_skipped"] = "render_capacity"
@@ -668,6 +685,12 @@ class PipelineService:
             # Neither an SVG nor an input image can enter this diagnostic.
             _logger.warning("pipeline_image_review_undrawn execution_id=%s", run.view()["execution_id"])
         return result
+
+    @staticmethod
+    def _job_capacity(run: CandidateExecution):
+        from .api_core.state import _finished_run_capacity
+        from .chatgpt_runtime import execution_cancel
+        return _finished_run_capacity(run.owner_id, execution_cancel(run.owner_id, run.view()["execution_id"]).is_set)
 
     def start(self, owner: str, kind: str, text: str, *, parent: dict | None = None, source_work: dict | None = None,
               canvas_format_id: str | None = None, canvas_aspect: str | None = None,
@@ -1104,7 +1127,11 @@ class PipelineService:
                 if payload is not None:
                     # Persist the acknowledged source's safe performance before
                     # bounded provider I/O can fail or produce a declined patch.
-                    _wait_for_render_capacity(lambda: run.command(payload))
+                    try:
+                        run.command(payload, capacity=self._job_capacity(run))
+                    except RenderWaitStopped:
+                        run.cancel_if_busy()
+                        return
                 else:
                     raise CandidateHostError("pipeline_render_unavailable")
                 continue
@@ -1380,26 +1407,36 @@ class PipelineService:
         run.wait_for_change(view.get("sequence"), timeout)
         return self.get(owner, view["variation_id"])
 
-    def command(self, owner: str, execution_id: str, payload: dict) -> dict:
-        if payload.get("tag") == "perform":
-            run = self.execution(owner, execution_id)
-            lease = run.context.get("batch_lease")
-            if lease:
-                from .persistence.batch_runs import BatchRuns
-                with self._lock:
-                    BatchRuns(self.store.engine).require(owner, run.context["host_options"]["batch_run_id"], lease)
-                    run._render_in_flight = True
-                try:
-                    return self._command(owner, execution_id, payload)
-                finally:
-                    run._render_in_flight = False
-        return self._command(owner, execution_id, payload)
-
-    def _command(self, owner: str, execution_id: str, payload: dict) -> dict:
+    def command(self, owner: str, execution_id: str, payload: dict, *,
+                reader_left: Callable[[], bool] | None = None) -> dict:
+        key = (owner, execution_id)
         if payload.get("tag") == "cancel":
-            self._forget_work((owner, execution_id))
+            self._forget_work(key)
         run = self.execution(owner, execution_id)
+        if payload.get("tag") != "perform":
+            return self._command(key, run, payload)
+
+        # A batch resume must see this line as active as soon as its lease
+        # is accepted, even while the line waits for its turn.
+        with self._lock:
+            if lease := run.context.get("batch_lease"):
+                from .persistence.batch_runs import BatchRuns
+                BatchRuns(self.store.engine).require(owner, run.context["host_options"]["batch_run_id"], lease)
+            self._performing.setdefault(key, []).append(run)
+        try:
+            return self._command(key, run, payload, reader_left)
+        finally:
+            with self._lock:
+                calls = self._performing[key]
+                calls.remove(run)
+                if not calls:
+                    del self._performing[key]
+
+    def _command(self, key: tuple[str, str], run: CandidateExecution, payload: dict,
+                 reader_left: Callable[[], bool] | None = None) -> dict:
+        owner, execution_id = key
         if payload.get("tag") == "perform":
+            sequence = run.snapshot()["sequence"]
             payload = self._render_payload(run, payload)
             if payload is None:
                 raise HTTPException(422, "performance_unavailable")
@@ -1418,14 +1455,29 @@ class PipelineService:
             sketch = run.context.get("sketch_request") or {"mode": "off"}
             if sketch["mode"] != "off":
                 payload["sketch"] = sketch
-        key = (owner, execution_id)
         if payload.get("tag") == "cancel":
             run.command(payload)
         elif payload.get("tag") == "render":
             # The render is done, and saved, when the command returns. A login
             # that signs out while it waits for a render slot draws nothing.
             login = request_login.current()
-            run.command(payload, unwanted=lambda: request_login.signed_out(login))
+
+            def unwanted() -> bool:
+                # Signed out, or cancelled, edited or drawn by another request meanwhile.
+                return request_login.signed_out(login) or run._snapshot["sequence"] != sequence
+
+            from .api_core.state import _finished_run_capacity
+            try:
+                run.command(payload, unwanted=unwanted, capacity=_finished_run_capacity(
+                    owner, lambda: unwanted() or (reader_left is not None and reader_left())))
+            except RenderWaitStopped:
+                pass
+            except HTTPException as error:
+                if error.status_code != 503 or detail_code(error.detail) != "render_capacity_full" or run.context.get("batch_lease"):
+                    raise
+                raise HTTPException(error.status_code, {
+                    **error.detail, "pipeline_variation_id": run.snapshot()["variation_id"],
+                    "pipeline_execution_id": execution_id}, headers=error.headers) from None
             if login == run.login and request_login.signed_out(login):
                 self._cancel_signed_out(key, run)
         else:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from inku_server.error_detail import RENDER_CAPACITY_FULL_DETAIL
 import base64
 import hashlib
 import json
@@ -28,7 +27,8 @@ from inku_server.pipeline_product import ProductPipelineEffects, record_system_p
 
 def test_image_review_waits_for_capacity_and_records_timeout(monkeypatch):
     from types import SimpleNamespace
-    from fastapi import HTTPException
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
     from inku_server import pipeline_images
     from inku_server.api_core import state
 
@@ -36,21 +36,38 @@ def test_image_review_waits_for_capacity_and_records_timeout(monkeypatch):
     service = PipelineService(None, None, config_for=None, provider_for=None, render_for=None,
                               max_workers=1, max_effect_steps=1, max_retained_runs=1,
                               image_review_options=lambda *_: {})
-    calls = []
-    def review(*args, **kwargs):
+    calls, started = [], Event()
+    slots = state._RenderCapacity(1)
+    monkeypatch.setattr(state, "_render_slots", slots)
+    monkeypatch.setattr(state, "_RENDER_TURN_WAIT_SECONDS", 0.01)
+    monkeypatch.setattr(state, "_FINISHED_RUN_RENDER_WAIT_SECONDS", 2)
+
+    def review(*args, capacity, **kwargs):
         calls.append(1)
-        if len(calls) == 1:
-            raise HTTPException(503, RENDER_CAPACITY_FULL_DETAIL)
-        return ({"sha256": "image"}, "data")
+        started.set()
+        with capacity:
+            return ({"sha256": "image"}, "data")
+
     monkeypatch.setattr(pipeline_images, "review_drawing", review)
     action = {"identity": {"action_id": "a"}}
     try:
-        assert service._image_review(run, action)["tag"] == "image_review_drawn"
-        assert len(calls) == 2
-        monkeypatch.setattr(state, "_RENDER_TURN_WAIT_SECONDS", 0)
-        monkeypatch.setattr(pipeline_images, "review_drawing", lambda *a, **k: (_ for _ in ()).throw(HTTPException(503, RENDER_CAPACITY_FULL_DETAIL)))
-        assert service._image_review(run, action)["tag"] == "image_review_undrawn"
-        assert run.context["image_review_skipped"] == "render_capacity"
+        with ThreadPoolExecutor(1) as pool:
+            assert slots.acquire()
+            drawing = pool.submit(service._image_review, run, action)
+            assert started.wait(1)
+            time.sleep(0.04)
+            assert not drawing.done()
+            slots.release()
+            assert drawing.result(1)["tag"] == "image_review_drawn"
+        assert len(calls) == 1
+        monkeypatch.setattr(state, "_FINISHED_RUN_RENDER_WAIT_SECONDS", 0.02)
+        assert slots.acquire()
+        try:
+            assert service._image_review(run, action)["tag"] == "image_review_undrawn"
+            assert run.context["image_review_skipped"] == "render_capacity"
+            assert len(calls) == 2
+        finally:
+            slots.release()
     finally:
         service.close()
 
@@ -59,7 +76,7 @@ def test_image_review_waits_for_capacity_and_records_timeout(monkeypatch):
 def test_image_review_core_svg_refusal_stays_undrawn(monkeypatch, measured):
     from contextlib import nullcontext
     from types import SimpleNamespace
-    from inku_server.api_core import rendering
+    from inku_server.api_core import rendering, state
 
     answers = []
     def image_review_svg(_snapshot, request):
@@ -71,7 +88,7 @@ def test_image_review_core_svg_refusal_stays_undrawn(monkeypatch, measured):
     run = SimpleNamespace(owner_id="owner", context={}, image_data={}, snapshot=lambda: snapshot,
                           view=lambda: {"execution_id": "run"})
     monkeypatch.setattr(rendering, "_generated_svg_limit_bytes", lambda: 5)
-    monkeypatch.setattr(rendering, "_render_capacity", lambda _: nullcontext())
+    monkeypatch.setattr(state, "_finished_run_capacity", lambda owner, stop: nullcontext())
     service = PipelineService(binding, None, config_for=None, provider_for=None, render_for=None,
                               max_workers=1, max_effect_steps=1, max_retained_runs=1,
                               image_review_options=lambda *_: {})

@@ -154,6 +154,7 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement cov
 
 ### 2.6 `execution`
 * **`execution show <VARIATION_ID>`**, **`execution approve|decline|edit|perform|cancel <EXECUTION_ID>`**
+  * If a 503 reports that the render wait expired and includes an `execution_id`, run `inku-cli execution perform EXECUTION_ID` with that ID. Do not resubmit the original request. That starts a new run and calls the AI again. The CLI never resubmits it automatically. `execution perform` prints JSON. If the original request omitted `--save-history`, read the drawing from `result.svg` in that JSON.
   * When `paint` / `batch` stops on a 409 for a patch approval or the author's DDL, continue the run instead of sending the generation again. The end of the 409 message names `variation_id`, `execution_id` and `revision`. `approve` takes `--revision R --digest D`, `decline` takes `--digest D`, `edit` takes `--revision R --file DDL`, and every one takes `--wait` (poll until busy is false). Use the revision and digest you read with `execution show`; reread after a 409 `authority_conflict` / `stale_result`.
 
 ### 2.7 `history mark`, `history trash`, `history restore`

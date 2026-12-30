@@ -274,6 +274,10 @@ so a drawing made under one configuration can still be told apart from the same
 description drawn under another. A work saved before this column existed carries
 no value at all, which is not the same as carrying the defaults.
 
+## Resume a drawing with execution perform
+
+If a 503 reports that the render wait expired and includes an `execution_id`, run `inku-cli execution perform EXECUTION_ID` with that ID. Do not resubmit the original request. That starts a new run and calls the AI again. The CLI never resubmits it automatically. `execution perform` prints JSON. If the original request omitted `--save-history`, read the drawing from `result.svg` in that JSON.
+
 ## Command Line Help Reference
 
 <!-- HELP_START -->
@@ -336,8 +340,8 @@ positional arguments:
     lineage             show or control the lineage of a work
     colophon            recite one root-to-target lineage branch as an append-
                         only reading
-    execution           continue a run that stopped for a patch approval or
-                        the author's DDL (the 409 of paint and batch)
+    execution           continue a run after a 409 from paint or batch, or a
+                        render capacity 503 with an execution ID
     refine              refine an existing work
     inspect             run several models one after another on the same
                         description and compare their DDL and drawings
@@ -1899,7 +1903,7 @@ options:
 usage: inku-cli execution show [-h] [--wait] variation_id
 
 positional arguments:
-  variation_id  the run's variation_id (printed with the 409)
+  variation_id  the run's variation_id (printed with a 409 or a resumable 503)
 
 options:
   -h, --help    show this help message and exit
@@ -1916,7 +1920,8 @@ usage: inku-cli execution approve [-h] [--wait] --revision REVISION --digest
                                   execution_id
 
 positional arguments:
-  execution_id         the run's execution_id (printed with the 409)
+  execution_id         the run's execution_id (printed with a 409 or a
+                       resumable 503)
 
 options:
   -h, --help           show this help message and exit
@@ -1933,7 +1938,8 @@ options:
 usage: inku-cli execution decline [-h] [--wait] --digest DIGEST execution_id
 
 positional arguments:
-  execution_id     the run's execution_id (printed with the 409)
+  execution_id     the run's execution_id (printed with a 409 or a resumable
+                   503)
 
 options:
   -h, --help       show this help message and exit
@@ -1950,7 +1956,8 @@ usage: inku-cli execution edit [-h] [--wait] --revision REVISION --file FILE
                                execution_id
 
 positional arguments:
-  execution_id         the run's execution_id (printed with the 409)
+  execution_id         the run's execution_id (printed with a 409 or a
+                       resumable 503)
 
 options:
   -h, --help           show this help message and exit
@@ -1967,7 +1974,7 @@ options:
 usage: inku-cli execution perform [-h] [--wait] execution_id
 
 positional arguments:
-  execution_id  the run's execution_id (printed with the 409)
+  execution_id  the run's execution_id (printed with a 409 or a resumable 503)
 
 options:
   -h, --help    show this help message and exit
@@ -1982,7 +1989,7 @@ options:
 usage: inku-cli execution cancel [-h] [--wait] execution_id
 
 positional arguments:
-  execution_id  the run's execution_id (printed with the 409)
+  execution_id  the run's execution_id (printed with a 409 or a resumable 503)
 
 options:
   -h, --help    show this help message and exit

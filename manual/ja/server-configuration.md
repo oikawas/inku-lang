@@ -98,7 +98,7 @@ inku-cli api PUT /api/settings/render-concurrency --data '{"server_limit":2,"cli
 inku-cli api GET /api/settings/render-concurrency
 ```
 
-サーバー同時描画数を超えた要求は待たずに503で拒否され、クライアントが短い間隔で再試行します。同じアカウントの描画は1件ずつ行い、2件目以降は前の描画が終わるまで最大30秒待ちます（過ぎたら同じ503）。
+同じアカウントの描画は先着順に1件ずつ行います。AIの処理が済んだ描画は、アカウントの順番とサーバー全体の枠を合わせて最大180秒待ちます。書き出しや保存済みのScoreの再演は順番を最大30秒待ち、全体の枠が空いていなければすぐに503を返します。
 
 pipelineのeffect実行poolはこれとは別です。manifestの`host_limits`に`max_workers`（既定4）、`max_effect_steps`（1回のdrainで進めるeffect数、32）、`max_retained_runs`（保持する実行数、8）を指定します。旧`INKU_STAGE_WORKERS`／`INKU_STAGE_QUEUE_LIMIT`ではこのpoolを変更できません。
 
@@ -479,7 +479,7 @@ curl -sS -i --max-time 5 \
 | 画像は出るがartifactがない | queue skip、出力先権限、worker数 |
 | provider keyを復号できない | `INKU_SECRET_KEY_FILE`が同じ復旧点か |
 | 起動後にDB error | migration log、DB backup、複数version同時起動を確認 |
-| 描画が503で拒否される | サーバー同時描画数の設定。環境変数ではなくDBの設定が正本。同じアカウントの描画が30秒を超えて続いていないか |
+| 描画が503で拒否される | DBのサーバー同時描画数と、ログの `waited_for` を確認します。`turn` は同じアカウントの順番、`slot` は全体の枠です |
 | 管理者が誰もログインできない | passwordを忘れた → 2.2の`inku-admin reset-password`。ローカルログインが止まっている → 13.1 |
 | 数の指定が上限に達する | resource診断、§5.1の四つの上限とmanifestのstructural budget。旧Scoreの場合だけ互換設定も確認 |
 | 写生が効いていない | 作品の`sketch_state`。`fallback`なら写生のtimeoutとprovider |

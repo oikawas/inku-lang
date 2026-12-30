@@ -64,7 +64,7 @@ class _Service:
     def execution(self, owner, execution_id):
         return SimpleNamespace(context={"host_options": {"stage1_model": "model-1", "stage2_model": "model-2"}})
 
-    def command(self, owner, execution_id, command):
+    def command(self, owner, execution_id, command, *, reader_left=None):
         self.commands.append(command)
         if command == {"tag": "cancel"}:
             self.last = {**self.last, "busy": False}
@@ -114,7 +114,7 @@ def test_progress_reports_each_send_and_totals_without_changing_saved_usage(monk
             self.context["provider_sends"] = [{"action": "read_description", "attempt": 1, **used}]
             return self.with_progress(super().get(owner, variation_id))
 
-        def command(self, owner, execution_id, command):
+        def command(self, owner, execution_id, command, *, reader_left=None):
             return self.with_progress(super().command(owner, execution_id, command))
 
     service = ProgressService()

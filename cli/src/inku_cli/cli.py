@@ -267,6 +267,16 @@ def _pipeline_continue_hint(detail: dict[str, Any]) -> str:
     DDL names its run in `current_view`; without the ids the author could only
     read them out of a raw response.
     """
+    if detail.get("code") == "render_capacity_full":
+        execution = detail.get("pipeline_execution_id")
+        if not execution:
+            return ""
+        variation = detail.get("pipeline_variation_id")
+        prefix = f"variation_id={variation} " if variation else ""
+        return (
+            f"[{prefix}execution_id={execution}; the run is kept: draw it with "
+            f"`inku-cli execution perform {execution}` instead of sending the request again]"
+        )
     view = detail.get("current_view")
     if not isinstance(view, dict):
         return ""
@@ -386,7 +396,7 @@ class ApiClient:
                         message = f"{message} {hint}"
             except Exception:
                 pass
-            retry_after = exc.headers.get("Retry-After") if exc.code == 429 else None
+            retry_after = exc.headers.get("Retry-After") if exc.code in (429, 503) else None
             suffix = f" (Retry-After: {retry_after})" if retry_after else ""
             raise CliError(f"HTTP {exc.code}: {message}{suffix}") from exc
         except urllib.error.URLError as exc:
@@ -6386,7 +6396,7 @@ def build_parser() -> argparse.ArgumentParser:
     # execution: take up a run that stopped for the author
     execution = subparsers.add_parser(
         "execution",
-        help="continue a run that stopped for a patch approval or the author's DDL (the 409 of paint and batch)",
+        help="continue a run after a 409 from paint or batch, or a render capacity 503 with an execution ID",
     )
     _add_common_server_args(execution)
     execution_sub = execution.add_subparsers(dest="execution_action", required=True)
@@ -6394,9 +6404,9 @@ def build_parser() -> argparse.ArgumentParser:
     def add_execution_command(name: str, help_text: str, *, by_variation: bool = False) -> argparse.ArgumentParser:
         command = execution_sub.add_parser(name, help=help_text)
         if by_variation:
-            command.add_argument("variation_id", help="the run's variation_id (printed with the 409)")
+            command.add_argument("variation_id", help="the run's variation_id (printed with a 409 or a resumable 503)")
         else:
-            command.add_argument("execution_id", help="the run's execution_id (printed with the 409)")
+            command.add_argument("execution_id", help="the run's execution_id (printed with a 409 or a resumable 503)")
         command.add_argument("--wait", action="store_true", help="after the command, poll until the run is no longer busy and print that view")
         command.set_defaults(func=command_execution)
         return command

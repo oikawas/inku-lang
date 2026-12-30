@@ -196,6 +196,11 @@ fn render_pattern_pixmap(
     let sx = img_size.width() as f32 / rect.width();
     let sy = img_size.height() as f32 / rect.height();
     let transform = tiny_skia::Transform::from_scale(sx, sy);
+    // inku: the tile is a canvas of its own (INKU_PATCHES.md).
+    let ctx = &Context {
+        max_bbox: crate::max_filter_bbox(pixmap.width(), pixmap.height()),
+        ..*ctx
+    };
     crate::render::render_nodes(pattern.root(), ctx, transform, &mut pixmap.as_mut());
 
     let mut ts = tiny_skia::Transform::default();

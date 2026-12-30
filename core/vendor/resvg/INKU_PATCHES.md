@@ -9,9 +9,9 @@ standalone lockfile are omitted; `core/Cargo.lock` pins dependencies.
 The README's chart links point to the upstream commit because the published
 crate does not include those images.
 
-There are six local patches. They are the turbulence patch, the mask layer
-patch, the clipped blur patch, the noise position patch, the turned grid patch and the
-sparse filter patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
+There are seven local patches. They are the turbulence patch, the mask layer
+patch, the clipped blur patch, the noise position patch, the turned grid patch,
+the sparse filter patch and the layer limit patch below. The displacement patch that the vendored 0.48.1 carried (2026-10-31) is
 gone: it backported upstream's fix #1157 ("`feDisplacementMap` no longer applies
 `scale` twice", and the map is read with non-premultiplied colors), which resvg
 0.50.0 contains. Upstream 0.50.0's `src/filter/displacement_map.rs` and
@@ -83,7 +83,7 @@ visible. It is not applied:
   the saved works below by more than 8 levels, one by 151;
 - to a group with a filter on it or below it (its masks and SVG images
   included), nor to the groups below a filter: a filter reads pixels outside the
-  target, and its region is bounded relative to its layer's origin.
+  target, so clipping its input can change the result.
 
 The flag reaches a mask's mask, a group's mask and a pattern inside a mask: each
 layer is cut to the pixmap that receives it. A clip path draws its
@@ -188,6 +188,15 @@ The one-minute load average at the start of each pair ranged from
 12.0 to 15.9. These timings exclude parsing and PNG encoding.
 The upstream comparison passed on macOS and Linux amd64.
 
+The layer limit patch (2026-12-30, I-824) backports upstream
+[#1238](https://github.com/linebender/resvg/pull/1238) in `src/render.rs`.
+Each nested layer translates the canvas limit into its own coordinates.
+This keeps the fivefold size limit while preventing gaps in large groups
+and in tiles of large exports. In `src/path.rs`, inku also computes a fresh
+limit for each pattern tile from its own pixmap dimensions. Review both
+changes when upgrading to 0.51.0. That release includes #1238 but still
+needs the pattern fix. See `inku-svg-raster/tests/oversized_layers.rs`.
+
 The seed is not a patch of this crate. `inku_svg_raster::screen_noise_seeds` writes
 each `feTurbulence` seed of 2^24 or more as the one the screens draw before resvg
 parses the SVG: Blink reads the digits into another float than the correctly rounded
@@ -234,6 +243,6 @@ wheel (`inku_render.svg_to_png`). The CLI records
 `inku_render.raster_identity_json()` beside its PNGs; the Server writes it
 only to its startup log, and its saved PNGs and thumbnails carry no record of
 the rasterizer. The identity is this crate's version and `inku.N`, N being the count of local
-patches above (`0.50.0+inku.6`). A new version or a new patch changes
+patches above (`0.50.0+inku.7`). A new version or a new patch changes
 `RASTER_IDENTITY` in `inku-render-python/src/lib.rs` in the same commit; its
 test reads this file and the vendored `Cargo.toml`.

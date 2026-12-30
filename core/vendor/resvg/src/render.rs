@@ -95,7 +95,7 @@ fn render_group(
     let inv_rest = rest.invert()?;
 
     let max_bbox = ctx.max_bbox.to_rect().transform(inv_rest)?.round_out()?;
-    // A filter reads pixels outside the target and depends on its layer's origin,
+    // A filter can sample pixels beyond the target,
     // so a group with a filter on it, above it or below it keeps upstream's layer.
     let pixmap_rect = tiny_skia::IntRect::from_xywh(0, 0, pixmap.width(), pixmap.height());
     let target = if ctx.clip_layers && !has_filter(group) {
@@ -254,6 +254,11 @@ fn render_layer(
     };
 
     let transform = shift_ts.pre_concat(transform);
+    // inku: Express the canvas limit in the same coordinates as the child nodes.
+    let ctx = &Context {
+        max_bbox: ctx.max_bbox.translate(-ibbox.x(), -ibbox.y())?,
+        ..*ctx
+    };
 
     let mut sub_pixmap = tiny_skia::Pixmap::new(ibbox.width(), ibbox.height())
         .log_none(|| log::warn!("Failed to allocate a group layer for: {:?}.", ibbox))?;

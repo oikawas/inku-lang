@@ -2575,27 +2575,28 @@ mod tests {
         // (2026-12-09 BIII 2-2: no sources, fewer examples, the targets line);
         // the message, the schema and the record did not. They changed again
         // with C4 kept from a thing of ten or more (2026-12-26) and its
-        // single-shape and placement conditions (2026-12-30).
+        // single-shape and placement conditions (2026-12-30). The edge span
+        // changes the system, schema and snapshot (2026-12-31).
         let expected = [
             [
-                "56ba16ea55c0617697e18125dcbf7375d2ca6503d03270bea1cfb06aaa522543",
+                "4f70f746b7dfd8a51aac6861db218e7e99ff4d9c18c22cf50bc84bad39041290",
                 "98b75c87f921452e3c2e5ae22e0a49e4d3b31a876f67744c1bd016d7d75789af",
-                "7d08dd43363be4e98d60f70f16f2277ec08aa5885e38243c87dfb9348ace1b5b",
+                "4951183214207239d9cf71eeddf30ab46732379e42a1811d47a08475da2dee3b",
             ],
             [
-                "5a17f130a8420cd12ea4576df2fd0dde1522ab46bfbe4b58eecd9d658bde0dc3",
+                "fd07d58f0c3a553830ec2de10962e8f21d23d3b409583b2e0134076598943857",
                 "50b52d6b19f33a7f20ce1a119eb67744bbcaddc80f9b3d9d76277c3aae319afc",
-                "678a053c4fc7442e2b500f71777d609d20bdb5eb6582b197bfa9f04e175eacb4",
+                "8a15c77a241f0c25a8deb16f1fcfc4cc4259b7ec3bf560cf3485819d4809c1f5",
             ],
             [
-                "86db2eace1e58897c50b8b62e3d64e346536bf04ac3c2d29a8b3f092d96a3dd9",
+                "f01f496c96aedcb039bc0ec4023df65d1cfbb1ee6f764b5e077f91f8b722e724",
                 "8c698e36a4323515d5f4f70227a8c7c5f84fc404d30efd0e60c5f31a970cc2a5",
-                "6436a26c75b1974bc9fb848fe16cad9956e270ddb02d6496659da5aad02d95c4",
+                "1f826eabd506740efaef50ab4185e7bdf4c8f16978c6c3f355f7624cd7b12781",
             ],
             [
-                "1f9db05e2cfb7765e889fdfe6362e5386020bc994662a6cadc9249f57ac2ff90",
+                "5d83c0a75140f0aab9f09140f7faa01c46f334d358de221768b5470ab2e4e604",
                 "332401119613fd6bd84bf793aea2eb9cd53f598bcfbc964ab46f556cafce8feb",
-                "e0e02ef3f34128990f316bdd406767e42ea39edbd55bd7fa1f9ebb2a1a4830a1",
+                "6fe7883a91e24bbb9b3d9a77a8abac7cf495753098f480ba1299bdcb53b8d765",
             ],
         ];
         let mut index = 0;
@@ -2641,7 +2642,7 @@ mod tests {
                 );
                 assert_eq!(
                     hash(&serde_json::to_vec(&p["response_schema"]).unwrap()),
-                    "feb9c305a434ced1147b6d784a5bb63da9d93bb51ba97626e69e6da6e238238f"
+                    "a6b2ae51f6c0e4e8fbfcc74cf36fdcdf6127696de7d053000762213816e3f4ae"
                 );
                 assert_eq!(
                     hash(&serde_json::to_vec(record).unwrap()),

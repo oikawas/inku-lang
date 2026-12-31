@@ -1808,7 +1808,7 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
                 "for each layer, at (and span for a line).",
             ],
             example: Some(
-                r#"{"targets":[{"layer":0,"at":"point_ur"},{"layer":1,"at":"line_bottom","span":"full"}]}"#,
+                r#"{"targets":[{"layer":0,"at":"point_ur"},{"layer":1,"at":"line_bottom","span":"edge"}]}"#,
             ),
         },
     ),
@@ -2144,8 +2144,8 @@ const LAYER_COLUMNS: &str =
     "layer | shape | tool | count | color | filled | arranged | box | mark_size";
 
 const AT_NOTE: [&str; 2] = [
-    "比例（B1〜B4）の at: point_ul・point_ur・point_ll・point_lr は4つの交点（左上・右上・左下・右下）、line_left・line_right は左と右の縦の線、line_top・line_bottom は上と下の横の線。span（線に置く時だけ）: full は全幅（端から 0.118 の余白）、current は今の長さ。線の層は線に沿わせ、複数の物は線の上に並ぶ。交点に置くと、閉じた形は中心がそこに来て、複数の物は今の並びのまま寄る。",
-    "at for the proportion laws (B1 to B4): point_ul, point_ur, point_ll and point_lr are the four crossings (upper left, upper right, lower left, lower right); line_left and line_right are the left and right vertical lines; line_top and line_bottom are the upper and lower horizontal lines. span (only when placing on a line): full is the full width (a margin of 0.118 from the edges), current keeps the current length. A line layer is laid along the line, and several things are lined up on it. At a crossing, a closed shape is centered there and several things move there in their current arrangement.",
+    "比例（B1〜B4）の at: point_ul・point_ur・point_ll・point_lr は4つの交点（左上・右上・左下・右下）、line_left・line_right は左と右の縦の線、line_top・line_bottom は上と下の横の線。span（層を線に置く時だけ。線の両端がどこに来るかで選ぶ）: edge は紙の端から端まで（画面を分ける線と、両端とも画面の外へ続く物。水平線・岸・卓の縁・画面を横切る綱など）、full は両端に 0.118 の余白を残した長さ（両端とも画面の中にある長い物。竿・櫛の背など）、current は今の長さのまま（片方の端だけが画面の外へ出る物や、短い物）。複数の物は full か current。線の層は線に沿わせ、複数の物は線の上に並ぶ。交点に置くと、閉じた形は中心がそこに来て、複数の物は今の並びのまま寄る。",
+    "at for the proportion laws (B1 to B4): point_ul, point_ur, point_ll and point_lr are the four crossings (upper left, upper right, lower left, lower right); line_left and line_right are the left and right vertical lines; line_top and line_bottom are the upper and lower horizontal lines. span (only when placing a layer on a line; choose it by where the two ends come): edge runs from one edge of the paper to the other (a line that divides the canvas, or a thing that goes on past it at both ends: a horizon, a shore, a table's far edge, a rope crossing the canvas), full leaves a margin of 0.118 at both ends (a long thing with both ends inside the canvas: a pole, the back of a comb), current keeps the current length (a thing with only one end past the edge, or a short one). Several things take full or current. A line layer is laid along the line, and several things are lined up on it. At a crossing, a closed shape is centered there and several things move there in their current arrangement.",
 ];
 
 /// How the values a law chooses "for each layer" are written: B1's example
@@ -2172,8 +2172,8 @@ const EXAMPLE_LAYERS: [&str; 4] = [
 /// The prototype's example answer with the laws of this stage only, its
 /// description_counts quoting the example's words (2026-10-21).
 const EXAMPLE_ANSWER: [&str; 2] = [
-    r#"{"main_law":"B1","description_counts":[{"layer":0,"words":"一本の木"}],"laws":{"B1":{"targets":[{"layer":0,"at":"line_left","span":"full"}]},"C1":{"targets":[{"layer":1,"count":21}],"spot":"golden_ul","extent":"0.15"},"B21":{"targets":[{"layer":2,"hand":"fine"}]}},"reason":"「一本の木が立っていた」の木を画の骨にするため、幹を黄金分割の左の線に全幅で立てた。"}"#,
-    r#"{"main_law":"B1","description_counts":[{"layer":0,"words":"a single tree"}],"laws":{"B1":{"targets":[{"layer":0,"at":"line_left","span":"full"}]},"C1":{"targets":[{"layer":1,"count":21}],"spot":"golden_ul","extent":"0.15"},"B21":{"targets":[{"layer":2,"hand":"fine"}]}},"reason":"To make the tree of “a single tree … stood” the bone of the picture, its trunk stands at full length on the golden section's left line."}"#,
+    r#"{"main_law":"B1","description_counts":[{"layer":0,"words":"一本の木"}],"laws":{"B1":{"targets":[{"layer":0,"at":"line_left","span":"full"}]},"C1":{"targets":[{"layer":1,"count":21}],"spot":"golden_ul","extent":"0.15"},"B21":{"targets":[{"layer":2,"hand":"fine"}]}},"reason":"「一本の木が立っていた」の木を画の骨にするため、幹を黄金分割の左の線に両端に余白を残して立てた。"}"#,
+    r#"{"main_law":"B1","description_counts":[{"layer":0,"words":"a single tree"}],"laws":{"B1":{"targets":[{"layer":0,"at":"line_left","span":"full"}]},"C1":{"targets":[{"layer":1,"count":21}],"spot":"golden_ul","extent":"0.15"},"B21":{"targets":[{"layer":2,"hand":"fine"}]}},"reason":"To make the tree of “a single tree … stood” the bone of the picture, its trunk stands tall on the golden section's left line with a margin at both ends."}"#,
 ];
 
 /// The head of the table of the work's nine colors, shown when the run's
@@ -2462,7 +2462,7 @@ fn law_shape(law: &str, choices: &Choices) -> Option<Value> {
         "properties": {
             "layer": layer,
             "at": {"type": "string", "enum": ["point_ul", "point_ur", "point_ll", "point_lr", "line_left", "line_right", "line_top", "line_bottom"]},
-            "span": {"type": "string", "enum": ["full", "current"]}
+            "span": {"type": "string", "enum": ["edge", "full", "current"]}
         },
         "required": ["layer", "at"]
     });
@@ -3610,17 +3610,19 @@ impl Compiler<'_> {
         self.arranged_by.insert(layer, law);
     }
 
-    /// The ends of a run along a guide line: the full width (the margin from the
-    /// edges) or the current length, centered where the arrangement is now.
+    /// The ends of a run along a guide line: the paper edges, the
+    /// margins, or the current length centered on the present arrangement.
     fn span_on(
         &self,
         axis: Axis,
         value: f64,
-        current: bool,
+        span: GuideSpan,
         instruction: &Instruction,
     ) -> ([f64; 2], [f64; 2]) {
         let units = self.units();
-        let (start, end) = if current {
+        let (start, end) = if span == GuideSpan::Edge {
+            (0.0, 1.0)
+        } else if span == GuideSpan::Current {
             let length = if is_row(instruction) || count_of(instruction) >= 2 {
                 let (a, b) = current_span(instruction, units);
                 units.distance(a, b)
@@ -3658,7 +3660,7 @@ impl Compiler<'_> {
         layer: usize,
         law: &'static str,
         guide: Guide,
-        current: bool,
+        span: &str,
     ) -> Result<(), Refusal> {
         let position = self.only(layer, law)?;
         let units = self.units();
@@ -3676,8 +3678,9 @@ impl Compiler<'_> {
                 }
             }
             Guide::Line(axis, value) => {
+                let span = GuideSpan::resolve(span, count == 1 && is_line(shape));
                 if count >= 2 {
-                    let (p0, p1) = self.span_on(axis, value, current, &instruction);
+                    let (p0, p1) = self.span_on(axis, value, span, &instruction);
                     let target = &mut self.score.instructions[position];
                     moved(target);
                     apply_row(target, p0, p1, units);
@@ -3685,7 +3688,7 @@ impl Compiler<'_> {
                     self.rows.insert(layer, row);
                     self.arrange(layer, Arranged::Row(row), law);
                 } else if is_line(shape) {
-                    let (p0, p1) = self.span_on(axis, value, current, &instruction);
+                    let (p0, p1) = self.span_on(axis, value, span, &instruction);
                     let target = &mut self.score.instructions[position];
                     moved(target);
                     apply_line(target, p0, p1);
@@ -3725,8 +3728,8 @@ impl Compiler<'_> {
                 "line_top" => Guide::Line(Axis::Y, d),
                 _ => Guide::Line(Axis::Y, 1.0 - d),
             };
-            let current = target["span"].as_str() == Some("current");
-            self.place_on(layer_number(&target["layer"]), law, guide, current)?;
+            let span = target["span"].as_str().unwrap_or("full");
+            self.place_on(layer_number(&target["layer"]), law, guide, span)?;
         }
         Ok(())
     }
@@ -5316,6 +5319,24 @@ impl Compiler<'_> {
             opened: self.opened,
             rebuilt: self.rebuilt,
         })
+    }
+}
+
+/// Only a line may reach the paper edges. A row needs room for its end marks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GuideSpan {
+    Edge,
+    Full,
+    Current,
+}
+
+impl GuideSpan {
+    pub(crate) fn resolve(span: &str, line: bool) -> Self {
+        match span {
+            "edge" if line => Self::Edge,
+            "edge" | "full" => Self::Full,
+            _ => Self::Current,
+        }
     }
 }
 

@@ -14,6 +14,9 @@
 //!
 //! The works with a large noise seed (w01, w03 to w06, w09, w10) were taken again at
 //! render engine 116, which writes those seeds below 2^24.
+//!
+//! At engine 121 only w02's watercolor filter region and displacement scale
+//! changed. The circle and its exported geometry are unchanged.
 
 use inku_render::geometry_export::{GeometryScene, export_geometry, export_geometry_marks};
 use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
@@ -134,7 +137,7 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w02",
-        "0e147e0f6ccdb63343d4ad1e6f5a3dc5d5d1ee10349b508b3bea11e2c9b7f0d8",
+        "9a6a3aed60a8f1d6c2bf63102c359671296f7d40372cfd5e9e867d779d908236",
     ),
     (
         "w03",

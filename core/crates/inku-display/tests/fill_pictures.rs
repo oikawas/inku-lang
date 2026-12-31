@@ -189,3 +189,43 @@ fn a_faint_oil_fill_lets_the_paper_through() {
         }
     }
 }
+
+/// Count four-connected patches of at least six pixels, ignoring isolated
+/// specks at the edge of the wash.
+#[test]
+fn a_large_watercolor_square_keeps_its_edge_on_the_body() {
+    let square = json!([{"primitive":"square", "position":[0.2,0.2], "size":[0.6,0.6],
+                         "color":"blue", "weight":"watercolor", "filled":true}]);
+    let mut wet: Vec<_> = ink(&square, SvgProfile::Display, 11)
+        .into_iter()
+        .map(|darkness| darkness > 16.0)
+        .collect();
+    let mut patches = Vec::new();
+    for i in 0..wet.len() {
+        if !std::mem::take(&mut wet[i]) {
+            continue;
+        }
+        let mut stack = vec![i];
+        let mut area = 0;
+        while let Some(p) = stack.pop() {
+            area += 1;
+            for q in [
+                p.checked_sub(SIDE),
+                (p + SIDE < wet.len()).then_some(p + SIDE),
+                (p % SIDE != 0).then(|| p - 1),
+                (p % SIDE + 1 < SIDE).then_some(p + 1),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if std::mem::take(&mut wet[q]) {
+                    stack.push(q);
+                }
+            }
+        }
+        if area >= 6 {
+            patches.push(area);
+        }
+    }
+    assert_eq!(patches.len(), 1, "patch areas: {patches:?}");
+}

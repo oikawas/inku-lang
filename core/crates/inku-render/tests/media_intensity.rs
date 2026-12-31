@@ -1,3 +1,5 @@
+mod typed_score;
+
 use std::collections::BTreeMap;
 
 use inku_render::render::render;
@@ -42,8 +44,9 @@ fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
     // hash moved at engine 111 and only by the drypoint's texture filter, which no mark
     // refers to and the SVG no longer carries. The watercolour's moved when its wash was
     // brought back onto its shape: one attribute (`k4`) of the wobble's map.
+    // Engine 121 changes just the large wash's displacement scale and filter region.
     for (weight, expected) in [
-        ("watercolor", 17611908072699680508),
+        ("watercolor", 5003133065864053831),
         ("oil_pastel", 7949877720939916216),
         ("painting_knife", 6131614728404689312),
         ("etching", 13096086933348698276),
@@ -59,6 +62,14 @@ fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
         assert_ne!(dense, normal, "{weight}");
         assert_ne!(faint, dense, "{weight}");
     }
+}
+
+#[test]
+fn watercolor_line_keeps_its_original_svg() {
+    assert_eq!(
+        hash(&render(request("watercolor", false)).unwrap().svg),
+        1321280270861077194
+    );
 }
 
 #[test]
@@ -160,4 +171,100 @@ fn dense_fill_layers_keep_pigment_in_bounded_oklch() {
             }
         }
     }
+}
+
+/// Read the wash's own filter, skipping the displacement of the page as a whole.
+fn wash_scales(svg: &str) -> Vec<f64> {
+    svg.split("<filter id=\"")
+        .skip(1)
+        .filter(|filter| filter.split('"').next().unwrap().contains("wc-wobble"))
+        .map(|filter| {
+            let (body, _) = filter.split_once("</filter>").unwrap();
+            let (_, map) = body.split_once("<feDisplacementMap ").unwrap();
+            map.split_once("scale=\"")
+                .unwrap()
+                .1
+                .split('"')
+                .next()
+                .unwrap()
+                .parse()
+                .unwrap()
+        })
+        .collect()
+}
+
+fn wash(x: f64, w: f64, h: f64) -> serde_json::Value {
+    serde_json::json!({"primitive":"square", "position":[x,0.1],
+        "size":[w,h], "weight":"watercolor", "color":"blue", "filled":true})
+}
+
+#[test]
+fn watercolor_edges_change_from_quadratic_to_linear_at_one_hundred_pixels() {
+    for (width, scales) in [
+        (1000., [2.25, 9., 18., 36., 72.]),
+        (1618., [2.25, 9., 18., 36., 72.]),
+        (562., [0.710649, 2.842596, 10.116, 20.232, 40.464]),
+        (200., [0.09, 0.36, 1.44, 5.76, 14.4]),
+    ] {
+        for (size, expected) in [0.05, 0.1, 0.2, 0.4, 0.8].into_iter().zip(scales) {
+            let mut req = request("watercolor", true);
+            req.options.canvas = CanvasSize::new(width, 1000.);
+            req.score.instructions[0] = serde_json::from_value(wash(0.1, size, size)).unwrap();
+            assert_eq!(
+                wash_scales(&render(req).unwrap().svg),
+                [expected],
+                "width {width}, size {size}"
+            );
+        }
+    }
+    let mut strip = request("watercolor", true);
+    strip.score.instructions[0] = serde_json::from_value(wash(0.1, 0.8, 0.1)).unwrap();
+    assert_eq!(wash_scales(&render(strip).unwrap().svg), [9.]);
+}
+
+#[test]
+fn a_mirrored_wash_keeps_the_same_edge_displacement() {
+    use inku_render::compat_clip::ClipLimits;
+    use inku_render::render::{CompatFillClipPolicy, render_with_resources};
+    use serde_json::json;
+
+    let mut req = request("watercolor", true);
+    let placed = |owner, x, width| {
+        let mut mark = wash(0.1, width, 0.4);
+        mark["arrangement"] = typed_score::arrangement(
+            owner,
+            1,
+            json!({"kind":"numeric","point":[x,0.5]}),
+            json!({"kind":"horizontal_line","cell_width":0.4}),
+        );
+        mark
+    };
+    // The follower starts narrower. Only a performed mirror gives it
+    // the original's 300-pixel breadth and hence the same displacement.
+    req.score = serde_json::from_value(json!({
+        "version":"0.27.0",
+        "resource_policy": typed_score::unlimited("test"),
+        "instructions":[placed(0,0.25,0.3),placed(1,0.75,0.2)],
+        "mirror_relations":[{
+            "target":{"kind":"instruction","instruction_index":0},
+            "follower":{"kind":"instruction","instruction_index":1},
+            "follower_facts":{"dimensions_fixed":false}
+        }]
+    }))
+    .unwrap();
+    let policy = req.score.resource_policy.clone().unwrap();
+    let clip = CompatFillClipPolicy {
+        tolerance_pixels: 0.1,
+        limits: ClipLimits {
+            max_nodes: 50_000,
+            max_path_elements: 200_000,
+            max_flattened_points: 200_000,
+            max_work: 10_000_000,
+            max_output_vertices: 200_000,
+        },
+    };
+    let svg = render_with_resources(req, &policy.hard_policy, policy.operational_budget, clip)
+        .unwrap()
+        .svg;
+    assert_eq!(wash_scales(&svg), [27., 27.]);
 }

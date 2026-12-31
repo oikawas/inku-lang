@@ -48,4 +48,4 @@ def test_vertical_saved_work_uses_even_rounding():
     assert answer["seed"] == "14315741823210067899"
     data = json.dumps(answer, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     digest = hashlib.sha256(b"inku.onpu.v1\0" + len(data).to_bytes(8, "big") + data).hexdigest()
-    assert digest == "3ff9b28ef00dbbab6521575cf0e9f43f7c77539c1eb635d9f37e801d81a2c74f"
+    assert digest == "2351fd4657983561548210a02b8443cf02a3e7a3dd7df25c6c68b1def3775ddf"

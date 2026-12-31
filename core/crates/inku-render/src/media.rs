@@ -609,6 +609,14 @@ impl Displacement {
         }
     }
 
+    /// The same displacement on a mark drawn `factor` times as large.
+    fn enlarged(self, factor: f64) -> Self {
+        Self {
+            k: self.k * factor,
+            ..self
+        }
+    }
+
     /// How far it can move a pixel, in canvas units.
     fn reach(self) -> f64 {
         0.5 * self.k
@@ -1800,6 +1808,24 @@ pub(crate) fn fill(
     }
 }
 
+/// The largest wash (pixels) whose edge wobbles by the square of its size:
+/// a tenth of the page's height.
+const WASH_WOBBLE_SIZE: f64 = 100.0;
+
+/// The wobble of a wash's edge. By the square of its size alone, a wide wash
+/// tore into islands and holes; past `WASH_WOBBLE_SIZE` it frays as the wash
+/// of that size does, enlarged (the author's choice, 2026-12-31). The square
+/// is of pixels, so the limit is too: a share of the shorter side would leave
+/// a tall page's washes smoother than a square page's.
+fn wash_wobble(size: f64) -> Displacement {
+    let wobble = Displacement::of_scale(size.min(WASH_WOBBLE_SIZE) * 0.03).centred();
+    if size > WASH_WOBBLE_SIZE {
+        wobble.enlarged(size / WASH_WOBBLE_SIZE)
+    } else {
+        wobble
+    }
+}
+
 fn watercolor_fill(
     contour: &[Point],
     color: &str,
@@ -1839,7 +1865,7 @@ fn watercolor_fill(
     // The edge's wobble, with the look of the Server's PNG (`Displacement`).
     // Everything in the group is kept inside the shape; the wobble moves it by
     // the displacement's reach at most.
-    let shake = Displacement::of_scale(size * 0.03).centred();
+    let shake = wash_wobble(size);
     let mut wobble_filter = filter(&wobble, Region::around(contour, shake.reach(), unit));
     wobble_filter.push(turbulence(
         1.0 / (size * 0.12),

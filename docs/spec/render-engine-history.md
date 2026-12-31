@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `120` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `121` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `18` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `89` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `42` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,12 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 121 — Edges of large watercolor washes
+
+Edge displacement used to grow with the square of the wash size, breaking large washes into islands and holes. The previous rule still applies up to a shorter contour bounding-box side of 100 pixels. Beyond that point the displacement scale is 9% of that side. The threshold stays at 100 pixels on tall pages. The interior of a large wash also looks calmer.
+
+The displacement filter region changes, as does the bleed filter region when present. The same rule applies to the appearance used in 3D. Watercolor lines and sweeps, other media, and the positions and dimensions of shapes are unchanged. Only the render version and material digest changed in the songs and layered performances of the twelve fixed examples. Onpu stays at 18. The DDL and Score formats are unchanged.
 
 ## engine 120 — Stacks and parts that meet at an edge
 

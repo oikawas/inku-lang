@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- Render 121 and Onpu 18 — Large watercolor washes are less likely to break into small islands or leave holes along their edges.
 - Render 120 and Onpu 18 — Stacks of similar shapes now sway one tier at a time. A roof and wall or a head and body that meet at the edge can sway together.
 - Render 119 and Onpu 17 — Keep bars and shallow arcs aligned in reversed and diagonal rows. Highlights move with their bodies. Thin shapes bend without excessive widening.
 - Render 118 and Onpu 16 — Keep rows of shallow arcs and panes filling a frame aligned. Onpu uses the resulting positions and sizes.

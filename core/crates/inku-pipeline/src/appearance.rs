@@ -2108,7 +2108,7 @@ fn textured_look(
             let mut column = 0.0;
             // The parts this row of pixels can meet.
             let middle = top + (row + 0.5) / rows * (bottom - top);
-            let band: Vec<(&Laid<'_>, Vec<(&Part<'_>, f64, f64)>)> = near
+            let band: Vec<_> = near
                 .iter()
                 .map(|mark| {
                     let meets = |part| {

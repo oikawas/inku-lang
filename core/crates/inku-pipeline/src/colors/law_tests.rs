@@ -668,7 +668,7 @@ fn c9_refuses_the_ground_paint_even_on_an_unreadable_digital_fill() {
         .find(|p| p.abstract_color == Color::Blue)
         .unwrap();
     blue.concrete_rgb = [0, 0, 255];
-    palette.background = blue.clone();
+    palette.background = *blue;
     let source = textured_square("digital flat").replace("with white", "with blue");
     let ctx = context_with_palette(&source, En, &palette).0;
     assert!(ctx.vivid.contains(&Color::Blue));

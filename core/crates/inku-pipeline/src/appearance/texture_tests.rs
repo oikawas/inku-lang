@@ -130,7 +130,8 @@ fn sampled_faces_follow_the_display_pixels() {
         ("brush_thick", "hatch", "square", true, 0.2536, 0.1795),
         ("technical_pen", "aquatint", "square", true, 1.0, 0.5116),
         ("pencil", "under brushmarks", "small", false, 1.0, 0.8097),
-        ("pen faint", "flat", "square", true, 1.0, 0.5236),
+        // Measured L* difference, normalized to the unit interval.
+        ("pen faint", "flat", "square", true, 1.0, 52.36 / 100.0),
         ("watercolor", "flat", "square", true, 0.3707, 0.2853),
         ("etching", "flat", "square", true, 1.0, 0.4407),
         ("painting_knife faint", "flat", "square", true, 1.0, 0.6512),

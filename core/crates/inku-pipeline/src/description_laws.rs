@@ -1664,7 +1664,7 @@ fn measure_edge(
                 goal[end] = place;
             }
         } else {
-            for point in goal.chunks_exact_mut(2) {
+            for point in goal.as_chunks_mut::<2>().0 {
                 if width > 0.0 {
                     point[along_axis] = (point[along_axis] - start) / width;
                 }
@@ -3558,7 +3558,7 @@ mod tests {
                 );
                 let rows = stages(&text, "left_to_right", "color", "4", "3:2:1", format).unwrap();
                 check_ends(&rows, [0.2, 0.2, a, b]);
-                let run = ((a - 0.2) * x).hypot((b - 0.2) * y);
+                let run = ((a - 0.2) * x).dhypot((b - 0.2) * y);
                 let gap = run / 24.0 / (1.0 - 0.5 / 6.0 - 0.5 / 24.0);
                 let expected = if 0.06 > gap {
                     gap * 0.8_f64.max(0.06 * 11.0 / run)

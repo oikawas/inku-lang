@@ -1320,8 +1320,8 @@ fn fit_ratio(origin: f64) -> (f64, f64) {
 fn run_width(mark: &Instruction, from: [f64; 2], to: [f64; 2], units: Units) -> f64 {
     let dx = (to[0] - from[0]) * units.x;
     let dy = (to[1] - from[1]) * units.y;
-    let angle = dy.atan2(dx) - mark.rotation.unwrap_or_default().to_radians();
-    let (sin, cos) = angle.sin_cos();
+    let angle = dy.datan2(dx) - mark.rotation.unwrap_or_default().to_radians();
+    let (sin, cos) = angle.dsin_cos();
     let (w, h) = match numeric_size(mark, units) {
         Some(NumericSize::ChordSagitta { chord, sagitta }) => (chord, sagitta),
         _ => {

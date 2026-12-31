@@ -5525,8 +5525,6 @@ def command_plugin_preview(args: argparse.Namespace) -> int:
     if args.before:
         cases = [(label, f"{args.before.rstrip()}\n{ddl}") for label, ddl in cases]
     seeds = args.seed or list(PLUGIN_PREVIEW_SEEDS)
-    if args.png and rasterizer_backend() is None:
-        raise CliError("PNG output requires the inku_render core wheel")
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     config = load_config()
@@ -6650,10 +6648,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     return parser
 
+def _check_png_output(args: argparse.Namespace) -> None:
+    # A drawing may already be saved by the time its output files are written.
+    if getattr(args, "png", False) and rasterizer_backend() is None:
+        raise CliError("PNG output requires the inku_render core wheel")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        _check_png_output(args)
         return int(args.func(args) or 0)
     except CliError as exc:
         print(f"inku-cli: {exc}", file=sys.stderr)

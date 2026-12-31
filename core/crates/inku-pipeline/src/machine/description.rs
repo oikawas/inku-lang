@@ -4439,8 +4439,9 @@ mod tests {
         // The yellow triangle is a little larger than the green one, so the
         // picture is not marked as holding B18; both are far smaller than the
         // purple circle.
-        let green = SHADE.replace('灰', "緑");
-        let yellow = SHADE
+        let solid = SHADE.replace("薄い塗り", "塗り");
+        let green = solid.replace('灰', "緑");
+        let yellow = solid
             .replace('灰', "黄")
             .replace("横0.6、縦0.6", "横0.75、縦0.8")
             .replace("高さ0.15", "高さ0.2");
@@ -4466,7 +4467,7 @@ mod tests {
     #[test]
     fn a_chosen_ground_prints_the_background_sentence() {
         let state = reviewed(colored_config()).snapshot;
-        let answer = json!({"main_law": "D5", "laws": {"D5": {"hue": "blue", "layer": 1}},
+        let answer = json!({"main_law": "D5", "laws": {"D5": {"hue": "orange", "layer": 1}},
                             "ground": "black", "reason": "夜の地にする。"});
         let state = colors_answer(&state, &answer).snapshot;
         let source = committed_source(&state);

@@ -1,7 +1,7 @@
 //! The work on another ground, and an answer that chooses the ground, come out
 //! as they did before the trials shared their starting point (PIPE-C5). The
-//! v5 fixture uses quoted regions. Its digests were measured on the v4 reader
-//! with the same regions and numbers before the vocabulary change.
+//! v5 fixture uses quoted regions. The digests include the sampled
+//! appearance of each layer and the D5 colors chosen on each ground.
 
 use inku_ddl::ResolvedInstructionLanguage;
 use inku_ddl::work_plan::{WorkPlan, WorkPlanLayer};
@@ -123,23 +123,23 @@ fn a_regrounded_work_and_a_ground_answer_come_out_as_before() {
 }
 
 const EXPECTED: [&str; 17] = [
-    "a2d1228afe571eb8f8cc2303dba3ce04b47749155a085587d686328c3e687248",
-    "6ecd074c32d86ffb3936ee2cc80479af80af8c0573dcad28e0534f26242e1f3e",
-    "1d4250a0c980d84ab596b35e4f43e4a3d98afc992cd72a4dbce65b8ee04ec133",
-    "4eab69d3e5f9a683a21a122c33368eb22001c62fcb9cfa47c4fe1e003d49a28d",
-    "94677ce2c53bb7a03530140ea5715e0eb4d7271b2d1fbb0d2f6db17e4ad8bbd7",
-    "65f18ba18973219ca2b7e2f0f8a9018118857186499441fa1120d5f89f621386",
-    "7b02b4bb948aeba3d64003553ec16f698c45ebf92cef69b81db0d57949661661",
-    "4add5094862ce9e677443ec76f14bf26b11a2a3eb74f6ea2740dcabfccb23656",
-    "c56236c3f8eff9578a87863d2394c850f399ccd0c6a5c2a667719719a4cefddc",
-    "80e9dd10745524b7c384dc3c5a80ce804ae2599b8b0b5ccf3a4aeba949beb2c7",
+    "0ed7aa954a858f225556a6f000040724430038b7a88c66523860e6fcf320e049",
+    "5360d3584ecdd41560d333a72dc38c1ee15ac8ff402f309e77062fe7c031ce97",
+    "1a3da40b91eab9cc56262499b5da898bebefe0b0aa6b636e1fdd92a8d0bb678d",
+    "45319ed5690345abfadf3451165e0adb8414111eab4c7a9b9f86f6fff5ffa3b8",
+    "3005b7f2749b41edbe5c92bf01466f3cd9af9219ce8eb9ad94a5782305a5eda4",
+    "e00ecd8c85874890177bd46645aa46b941c07d0de1c958b778c19da6ff761c78",
+    "f5414fbd39d336e902ebbf20d13162f9d2f044db760956f317b9505840834622",
+    "89a304e1844c90f8d30ad0dbd176250464845667861d0317b1838f1f895c35ec",
+    "18dd77c77ad51ffbab326309032cc8d8ee995acb5aec748601db2bbd17979159",
+    "bcbcf85de83f1c6d8269a1f15a3f66471f88b49ebaca6a11d85a4e645ce3f4b3",
     "76ff397629abd8adc57cd8ebdecbe20f56a5dc88bacd55e61544846f30f97639",
-    "3c2fa3b2d74e8758b4745c4fbb37ddd21e3ff02d5ca36346cc02e0b3219d82b5",
-    "386288d8ad2ca08f05f4a57b43e9636c53a22404e0168d86bad39f9af87b2d76",
-    "3444ee2e7ed3ca63976986c5f08da2a1a9f90877c37da917cbef6ba6b8bc09b5",
-    "21b03f8da8b78745a824ca7b2c85710f1186452f1c93c0e8a868dff994fc64ae",
-    "fe2247d894c84dbbc1f844abff5f56885ae81dcfae58313434dab44819f0fbb1",
-    "d7fe2fe9e1f5ef467d6491375c593fb1f0f74b1a9b80116b304b9bbf5230c969",
+    "1b0a754e2ee8ca2a1c9e7c0aa260dd522ee868a86f51aa3829818395678e2fd0",
+    "004ce34503d8f1fc7dd5d9d8b2e46996f00b375f70bf14d78b13c60481773d64",
+    "d3fb96a451ede95fbb94dd790038b8b67396dc248a62408619e0a14162ab69c2",
+    "0a8a5044d2654cf991c140936975f204770c5a70691bae983960bf80bf135de3",
+    "c415901bd458c7551459b08dea59bbc78c3c6f567805bca96f8628ef4a807534",
+    "fb4d5a83bd0ac8bae86034e4a5951579b024fcd4ea87337950a8516e398f3f78",
 ];
 
 /// The stage checks the Score it leaves against the run's limits, the ones the

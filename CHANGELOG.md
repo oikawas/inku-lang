@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Color suggestions now account for overlapping marks in grain, stipple, brushwork and other textures. This gives a closer estimate of how well textured surfaces and fills such as watercolor stand out from the ground. Saved works render as before.
+
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
 
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.

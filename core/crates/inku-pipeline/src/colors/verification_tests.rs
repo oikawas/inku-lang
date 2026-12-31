@@ -168,7 +168,7 @@ fn every_lower_copy_keeps_the_rows_fade() {
 #[test]
 fn unchanged_words_and_implicit_ink_follow_the_new_ground() {
     let source = format!(
-        "{HEAD}{CIRCLE}｛海｝。\n｛川｝。\n{REEDS}\n画面の横0.7、縦0.7の位置に、直径0.2の塗りの円を1個置く。"
+        "{HEAD}{CIRCLE}｛青葉｝。\n｛雲｝。\n{REEDS}\n画面の横0.7、縦0.7の位置に、直径0.2の塗りの円を1個置く。"
     );
     let mut answer = kasane(0, None);
     answer["ground"] = json!("purple");

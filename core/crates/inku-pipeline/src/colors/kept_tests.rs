@@ -433,7 +433,7 @@ fn an_inkless_wash_counts_as_ground() {
 fn handling_changes_recheck_even_the_present_color() {
     for ink in ["黒", "黄"] {
         let ctx = written(&format!(
-            "画面比1:1。\n背景を黒で埋める。\n画面の横0.5、縦0.5の位置に、直径0.8の灰の塗りの円を1個置く。\n画面の横0.4、縦0.5の位置に、直径0.1の{ink}の水彩の塗りの円を1個置く。\n画面の横0.6、縦0.5の位置に、直径0.1の黄の塗りの円を1個置く。\n{ROW}"
+            "画面比1:1。\n背景を黒で埋める。\n画面の横0.5、縦0.5の位置に、直径0.8の橙の塗りの円を1個置く。\n画面の横0.4、縦0.5の位置に、直径0.1の{ink}の水彩の塗りの円を1個置く。\n画面の横0.6、縦0.5の位置に、直径0.1の黄の塗りの円を1個置く。\n{ROW}"
         ));
         for handling in ["dense", "faint"] {
             let a = json!({"main_law":"B14","laws":{"B14":{"layers":[3]},"D4":{"color":"black","layers":[{"layer":1,"handling":handling},{"layer":2,"handling":"temperate"}]}},"reason":""});

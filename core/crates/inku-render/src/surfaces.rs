@@ -830,13 +830,50 @@ fn noise_spec(kind: NoiseKind, scale: f64, density: f64) -> NoiseSpec {
     }
 }
 
+/// The noise a named texture's face is cut with, as numbers: a profile without
+/// filters lays the face as a flat tone of its cover, which does not tell how
+/// strong the paint is where it lies.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfaceNoise {
+    /// The share of the face the paint keeps, which the flat tone carries.
+    pub cover: f64,
+    /// The spread of the noise about one half.
+    pub spread: f64,
+    /// The linear cut: `slope * noise + intercept`, within 0 and 1.
+    pub slope: f64,
+    pub intercept: f64,
+}
+
+/// The noise a surface's face is cut with, if its texture is one.
+#[must_use]
+pub fn surface_noise(surface: &inku_score::SurfaceSpec) -> Option<SurfaceNoise> {
+    let kind = match surface.texture {
+        SurfaceTexture::Grain => NoiseKind::Grain,
+        SurfaceTexture::Aquatint => NoiseKind::Rocker,
+        _ => return None,
+    };
+    Some(noise_cut(&noise_spec(kind, surface.scale, surface.density)))
+}
+
+/// Keep the editable face's estimated distribution and the display filter
+/// on the same linear cut, before rounding its coefficients for SVG.
+fn noise_cut(spec: &NoiseSpec) -> SurfaceNoise {
+    let spread = if spec.tooth.is_some() { 0.083 } else { 0.118 };
+    let cut = 0.5 + spread * cover_quantile(spec.cover);
+    let slope = 1.0 / spec.edge;
+    SurfaceNoise {
+        cover: spec.cover,
+        spread,
+        slope,
+        intercept: -slope * (cut - spec.edge / 2.0),
+    }
+}
+
 /// The filter that keeps the face's colour only where the noise rises above
 /// the cut. Its id names its content, so the faces of one instruction share it.
 fn noise_filter(spec: &NoiseSpec, context: MarkContext<'_>, seed: i64) -> Element {
     let unit = mm(context);
-    let spread = if spec.tooth.is_some() { 0.083 } else { 0.118 };
-    let cut = 0.5 + spread * cover_quantile(spec.cover);
-    let slope = 1.0 / spec.edge;
+    let noise = noise_cut(spec);
     // A renderer computes the noise at the canvas's own unit (0.33 mm at a 30 cm
     // sheet), so a finer period draws no texture at all: the fine words keep
     // the finest the canvas shows.
@@ -915,8 +952,8 @@ fn noise_filter(spec: &NoiseSpec, context: MarkContext<'_>, seed: i64) -> Elemen
     transfer.push(
         Element::new("feFuncA")
             .attr("type", "linear")
-            .attr("slope", format_number(slope))
-            .attr("intercept", format_number(-slope * (cut - spec.edge / 2.0))),
+            .attr("slope", format_number(noise.slope))
+            .attr("intercept", format_number(noise.intercept)),
     );
     filter.push(transfer);
     filter.push(

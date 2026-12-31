@@ -10,8 +10,10 @@
 //! ink, and the ink pixel of median L* is the layer's drawn color. A band
 //! covers the pixels it crosses by the shares of a coverage table, a stroke
 //! thinner than a pixel is a hairline whose strength its width scales, and a
-//! point is a disc. On the prototype's 25 pictures this estimate came within
-//! 0.05 of the measured lightness difference for 48 of the 56 layers it read.
+//! point can be a disc. For textured surfaces, watercolor washes, knife and
+//! etching fills, sample the elements in drawing order at scattered points.
+//! Clip each part and apply group opacity once. Recover the distribution of
+//! grain and mezzotint from the renderer before measuring contrast and area.
 //!
 //! The SVG numbers each instruction group by the renderer's performed order;
 //! the renderer's performance plan names the Score instruction each one draws.
@@ -73,7 +75,7 @@ pub struct Look {
     pub read: bool,
     /// What the estimate read: the opacity the own paint is mostly drawn
     /// with, the marks' width in the picture's pixels and how they cover
-    /// (`band`, `stroke` or `disc`; `none` for a layer not read).
+    /// (`band`, `stroke`, `disc` or a sampled `face`; `none` for a layer not read).
     pub opacity: f64,
     pub width: f64,
     pub cover: &'static str,
@@ -177,13 +179,35 @@ impl Painter {
         }
         let ground = self.rgb(score.background);
         let scale = PICTURE_WIDTH / self.canvas.width;
-        let canvas_area = self.canvas.width * self.canvas.height;
         let mut looks = BTreeMap::new();
         for (layer, positions) in crate::laws::layers(score) {
             let first = &score.instructions[positions[0]];
             let points = positions
                 .iter()
                 .all(|position| score.instructions[*position].primitive == Primitive::Point);
+            if let Some(noise) = first
+                .surface
+                .as_ref()
+                .and_then(inku_render::surfaces::surface_noise)
+            {
+                for element in drawn.get_mut(&layer).into_iter().flatten().flatten() {
+                    if matches!(
+                        element.class.as_deref(),
+                        Some("surface-grain-noise-v1" | "surface-aquatint-tone-v2")
+                    ) {
+                        element.opacity /= noise.cover;
+                        element.grain = Some(Grain {
+                            mean: 0.5,
+                            fine: noise.spread,
+                            coarse: 0.0,
+                            slope: noise.slope,
+                            intercept: noise.intercept,
+                            film: None,
+                            granule: None,
+                        });
+                    }
+                }
+            }
             let marks = drawn.get(&layer).map_or(&[][..], Vec::as_slice);
             let look = layer_look(
                 marks,
@@ -191,7 +215,7 @@ impl Painter {
                 ground,
                 points,
                 scale,
-                canvas_area,
+                self.canvas,
                 shares,
             );
             looks.insert(layer, look);
@@ -567,6 +591,9 @@ struct Grain {
     intercept: f64,
     /// The film under two crossing passes; `None` for a single pass.
     film: Option<f64>,
+    /// A second noise's own cut, taken out of the paint after the first (the
+    /// watercolor wash's granulation); `None` for a tool's grain.
+    granule: Option<(f64, f64)>,
 }
 
 impl Grain {
@@ -576,13 +603,24 @@ impl Grain {
     /// same within 0.01.
     fn of(filter: roxmltree::Node<'_, '_>) -> Option<Self> {
         named(filter, "feTurbulence").next()?;
+        if let Some(wash) = Self::of_wash(filter) {
+            return Some(wash);
+        }
         let mut mixes = named(filter, "feComposite")
             .filter(|node| node.attribute("operator") == Some("arithmetic"));
-        let mix = mixes.next()?;
+        let mix = mixes.next();
         let mut transfers =
             named(filter, "feFuncA").filter(|node| node.attribute("type") == Some("linear"));
         let transfer = transfers.next()?;
-        let (fine, coarse) = (attribute(mix, "k2")?, attribute(mix, "k3")?);
+        // One noise alone is cut as it is.
+        let (fine, coarse, level) = match mix {
+            Some(mix) => (
+                attribute(mix, "k2")?,
+                attribute(mix, "k3")?,
+                attribute(mix, "k4").unwrap_or(0.0),
+            ),
+            None => (1.0, 0.0, 0.0),
+        };
         // Two passes pile up where a composite takes them as a union
         // (a + b - ab); the last transfer then lays the film under them.
         let film = if mixes.any(|node| attribute(node, "k1") == Some(-1.0)) {
@@ -591,12 +629,37 @@ impl Grain {
             None
         };
         Some(Self {
-            mean: 0.5 * (fine + coarse) + attribute(mix, "k4").unwrap_or(0.0),
+            mean: 0.5 * (fine + coarse) + level,
             fine: NOISE_SPREAD * fine,
             coarse: NOISE_SPREAD * coarse,
             slope: attribute(transfer, "slope")?,
             intercept: attribute(transfer, "intercept").unwrap_or(0.0),
             film,
+            granule: None,
+        })
+    }
+
+    /// The watercolor wash's: two noises, each cut by a color matrix, taken
+    /// out of the paint's alpha as a product.
+    fn of_wash(filter: roxmltree::Node<'_, '_>) -> Option<Self> {
+        named(filter, "feComposite").find(|node| attribute(*node, "k1") == Some(1.0))?;
+        let mut cuts = named(filter, "feColorMatrix").filter_map(|matrix| {
+            let row: Vec<f64> = matrix
+                .attribute("values")?
+                .split_whitespace()
+                .filter_map(|value| value.parse().ok())
+                .collect();
+            Some((*row.get(15)?, *row.get(19)?))
+        });
+        let (slope, intercept) = cuts.next()?;
+        Some(Self {
+            mean: 0.5,
+            fine: NOISE_SPREAD,
+            coarse: 0.0,
+            slope,
+            intercept,
+            film: None,
+            granule: Some(cuts.next()?),
         })
     }
 
@@ -605,6 +668,19 @@ impl Grain {
         let laid = |noise: f64| (self.slope * noise + self.intercept).clamp(0.0, 1.0);
         let quantile =
             |k: u32, steps: u32| normal_quantile((f64::from(k) + 0.5) / f64::from(steps));
+        if let Some((slope, intercept)) = self.granule {
+            let mut left: Vec<f64> = (0..40)
+                .flat_map(|bloom| {
+                    let bloom = laid(self.mean + self.fine * quantile(bloom, 40));
+                    (0..10).map(move |granule| {
+                        let noise = 0.5 + NOISE_SPREAD * quantile(granule, 10);
+                        bloom * (slope * noise + intercept).clamp(0.0, 1.0)
+                    })
+                })
+                .collect();
+            left.sort_by(f64::total_cmp);
+            return left.iter().skip(5).step_by(10).copied().collect();
+        }
         let Some(film) = self.film else {
             let spread = (self.fine * self.fine + self.coarse * self.coarse).sqrt();
             return (0..40)
@@ -704,6 +780,95 @@ struct Element {
     /// elements of one such group do not lay their paint twice where they
     /// overlap.
     holder: Option<roxmltree::NodeId>,
+    /// That group's opacity (1 without one).
+    held: f64,
+    /// The dots a stipple face is laid with, if any.
+    dots: Option<Dots>,
+    /// The tone a mezzotint face is filled with, if any.
+    tone: Option<Tone>,
+    /// Whether it is a texture's own, laid over the face.
+    texture: bool,
+    /// Whether it is part of a face its tool builds of many parts (the
+    /// watercolor's wash, the knife's and the etching's faces).
+    built: bool,
+    clip: Option<std::rc::Rc<Vec<Vec<[f64; 2]>>>>,
+}
+
+/// A radial tone over a face: the paint, the center and radius in the canvas's
+/// units (an ellipse, as the gradient is written over the face's box) and the
+/// opacity at even steps from the center out.
+#[derive(Clone, Debug, PartialEq)]
+struct Tone {
+    paint: [u8; 3],
+    center: [f64; 2],
+    radii: [f64; 2],
+    steps: Vec<f64>,
+}
+
+impl Tone {
+    /// The gradient of a face with these bounds, when it is one.
+    fn of(gradient: roxmltree::Node<'_, '_>, [l, t, r, b]: [f64; 4]) -> Option<Self> {
+        if gradient.tag_name().name() == "linearGradient" {
+            // A knife's stroke thins along itself: its middle strength.
+            let stops: Vec<f64> = named(gradient, "stop")
+                .map(|stop| attribute(stop, "stop-opacity").unwrap_or(1.0))
+                .collect();
+            let first = named(gradient, "stop").next()?;
+            #[allow(clippy::cast_precision_loss)]
+            let strength = stops.iter().sum::<f64>() / stops.len() as f64;
+            return Some(Self::even(
+                hex_rgb(&paint_of(first.attribute("stop-color"))?)?,
+                strength,
+            ));
+        }
+        let part = |name: &str| {
+            let text = gradient.attribute(name)?.trim().strip_suffix('%')?;
+            Some(text.parse::<f64>().ok()? / 100.0)
+        };
+        let radius = part("r")?;
+        let steps: Vec<f64> = named(gradient, "stop")
+            .map(|stop| attribute(stop, "stop-opacity").unwrap_or(1.0))
+            .collect();
+        let paint = hex_rgb(&paint_of(
+            named(gradient, "stop").next()?.attribute("stop-color"),
+        )?)?;
+        Some(Self {
+            paint,
+            center: [l + part("cx")? * (r - l), t + part("cy")? * (b - t)],
+            radii: [radius * (r - l), radius * (b - t)],
+            steps,
+        })
+    }
+
+    /// One strength everywhere.
+    fn even(paint: [u8; 3], strength: f64) -> Self {
+        Self {
+            paint,
+            center: [0.0; 2],
+            radii: [1.0; 2],
+            steps: vec![strength],
+        }
+    }
+
+    fn at(&self, point: [f64; 2]) -> f64 {
+        let away = ((point[0] - self.center[0]) / self.radii[0])
+            .dhypot((point[1] - self.center[1]) / self.radii[1]);
+        #[allow(clippy::cast_precision_loss)]
+        let place = away.min(1.0) * (self.steps.len() - 1) as f64;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let step = place as usize;
+        let next = self.steps[(step + 1).min(self.steps.len() - 1)];
+        self.steps[step] + (next - self.steps[step]) * place.fract()
+    }
+}
+
+/// The dots of a stipple tile: their paint, the share of the tile they cover
+/// and one dot's diameter in canvas units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Dots {
+    paint: [u8; 3],
+    cover: f64,
+    diameter: f64,
 }
 
 /// The elements of one instruction group.
@@ -1071,6 +1236,9 @@ fn geometry(node: roxmltree::Node<'_, '_>) -> Option<(Runs, Option<f64>)> {
 struct Walk<'a> {
     masks: &'a BTreeMap<String, f64>,
     grains: &'a BTreeMap<String, Grain>,
+    dots: &'a BTreeMap<String, Dots>,
+    tones: &'a BTreeMap<String, roxmltree::Node<'a, 'a>>,
+    clips: &'a BTreeMap<String, Runs>,
 }
 
 /// The id an attribute's `url(#id)` names.
@@ -1085,7 +1253,9 @@ impl Walk<'_> {
     /// The grain a node's filter deposits its paint with, else the one around it.
     fn grain(&self, node: roxmltree::Node<'_, '_>, around: Option<Grain>) -> Option<Grain> {
         match reference(node.attribute("filter")) {
-            Some(id) if id.starts_with("tool-fill") => self.grains.get(id).copied(),
+            Some(id) if id.starts_with("tool-fill") || id.starts_with("wc-wash") => {
+                self.grains.get(id).copied()
+            }
             _ => around,
         }
     }
@@ -1098,6 +1268,34 @@ impl Walk<'_> {
         let holder = match around.holder {
             None if own < 1.0 && node.tag_name().name() == "g" => Some(node.id()),
             holder => holder,
+        };
+        let held = if around.holder.is_none() && holder.is_some() {
+            here
+        } else {
+            around.held
+        };
+        let textured = around.textured
+            || node
+                .attribute("id")
+                .is_some_and(|id| id.starts_with("surface_"))
+            || node
+                .attribute("clip-path")
+                .is_some_and(|clip| clip.contains("wc-clip"));
+        let built = around.built
+            || node
+                .attribute("id")
+                .is_some_and(|id| id.starts_with("surface_"))
+            || matches!(
+                node.attribute("class"),
+                Some("media-watercolor-wash" | "proto-knife-face" | "proto-etching-face")
+            );
+        let fill = if built && node.tag_name().name() == "g" {
+            paint_of(node.attribute("fill"))
+                .and_then(|paint| hex_rgb(&paint))
+                .map(|paint| (paint, attribute(node, "fill-opacity").unwrap_or(1.0)))
+                .or(around.fill)
+        } else {
+            around.fill
         };
         let grain = self.grain(node, around.grain);
         let mask = match node.attribute("mask") {
@@ -1126,10 +1324,12 @@ impl Walk<'_> {
                 .collect();
             let class = node.attribute("class").map(str::to_owned);
             let mask = round4(mask);
+            let texture = textured && class.as_deref() != Some("surface-base-wash-v1");
             // A fill drawn with a pattern (the computer's screen) has no paint
             // to read; it is kept so the layer is known to have it.
             let paint = match node.attribute("fill") {
                 Some(fill) if fill.trim().starts_with("url(") => Some(PATTERN.to_owned()),
+                None if around.fill.is_some() => Some(PATTERN.to_owned()),
                 fill => paint_of(fill),
             };
             if let Some(paint) = paint {
@@ -1144,6 +1344,15 @@ impl Walk<'_> {
                 );
                 let length = rings.iter().map(|ring| run_length(ring, true)).sum();
                 let fill = round4(here * attribute(node, "fill-opacity").unwrap_or(1.0));
+                let tone = reference(node.attribute("fill"))
+                    .and_then(|id| self.tones.get(id))
+                    .zip(run_bounds(&rings))
+                    .and_then(|(gradient, bounds)| Tone::of(*gradient, bounds))
+                    .or_else(|| {
+                        let (paint, strength) =
+                            around.fill.filter(|_| node.attribute("fill").is_none())?;
+                        Some(Tone::even(paint, strength))
+                    });
                 out.push(Element {
                     filled: true,
                     paint,
@@ -1156,6 +1365,14 @@ impl Walk<'_> {
                     dash: 1.0,
                     grain,
                     holder,
+                    held,
+                    dots: reference(node.attribute("fill"))
+                        .and_then(|id| self.dots.get(id))
+                        .copied(),
+                    tone,
+                    texture,
+                    built: around.built,
+                    clip: around.clip.clone(),
                 });
             }
             if let Some(paint) = paint_of(node.attribute("stroke")) {
@@ -1176,30 +1393,57 @@ impl Walk<'_> {
                     dash: node.attribute("stroke-dasharray").map_or(1.0, dash_share),
                     grain,
                     holder,
+                    held,
+                    dots: None,
+                    tone: None,
+                    texture,
+                    built: around.built,
+                    clip: around.clip.clone(),
                 });
             }
         }
+        let clip = reference(node.attribute("clip-path"))
+            .and_then(|id| self.clips.get(id))
+            .map(|runs| {
+                std::rc::Rc::new(
+                    runs.iter()
+                        .map(|(ring, _)| ring.iter().map(|p| transform.apply(*p)).collect())
+                        .collect::<Vec<Vec<[f64; 2]>>>(),
+                )
+            })
+            .or_else(|| around.clip.clone());
         let around = Around {
+            clip,
             opacity: here,
             mask,
             transform,
             grain,
             holder,
+            held,
+            textured,
+            built,
+            fill,
         };
         for child in node.children().filter(roxmltree::Node::is_element) {
-            self.node(child, around, out);
+            self.node(child, around.clone(), out);
         }
     }
 }
 
 /// What the groups around an element give it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Around {
+    clip: Option<std::rc::Rc<Vec<Vec<[f64; 2]>>>>,
     opacity: f64,
     mask: f64,
     transform: Affine,
     grain: Option<Grain>,
     holder: Option<roxmltree::NodeId>,
+    held: f64,
+    textured: bool,
+    built: bool,
+    /// The fill a built face's group gives its parts, and its opacity.
+    fill: Option<([u8; 3], f64)>,
 }
 
 /// The paint an element filled with a pattern is read as.
@@ -1217,6 +1461,35 @@ fn dash_share(text: &str) -> f64 {
         return 1.0;
     }
     values.iter().step_by(2).sum::<f64>() / period
+}
+
+/// A stipple tile's dots: one stroked path of moves with round caps.
+fn stipple_dots(tile: roxmltree::Node<'_, '_>) -> Option<Dots> {
+    let path = named(tile, "path").next()?;
+    let diameter = attribute(path, "stroke-width")?;
+    let area = attribute(tile, "width")? * attribute(tile, "height")?;
+    let count = path.attribute("d")?.matches('h').count() as f64;
+    let paint = hex_rgb(&paint_of(path.attribute("stroke"))?)?;
+    Some(Dots {
+        paint,
+        cover: (count * std::f64::consts::PI * diameter * diameter / 4.0 / area).min(1.0),
+        diameter,
+    })
+}
+
+/// The box around an outline's rings.
+fn run_bounds(rings: &[Vec<[f64; 2]>]) -> Option<[f64; 4]> {
+    rings
+        .iter()
+        .flatten()
+        .map(|[x, y]| [*x, *y, *x, *y])
+        .reduce(|[l0, t0, r0, b0], [l, t, r, b]| [l0.min(l), t0.min(t), r0.max(r), b0.max(b)])
+}
+
+/// The channels of a `#rrggbb` paint.
+fn hex_rgb(code: &str) -> Option<[u8; 3]> {
+    let channel = |at: usize| u8::from_str_radix(code.get(at..at + 2)?, 16).ok();
+    Some([channel(1)?, channel(3)?, channel(5)?])
 }
 
 /// The instruction groups of an editable SVG, by their performed number, and
@@ -1243,12 +1516,44 @@ fn read_svg(svg: &str) -> Option<BTreeMap<usize, Mark>> {
         .filter(|node| node.tag_name().name() == "filter")
         .filter_map(|filter| Some((filter.attribute("id")?.to_owned(), Grain::of(filter)?)))
         .collect();
+    let dots: BTreeMap<String, Dots> = document
+        .descendants()
+        .filter(|node| node.tag_name().name() == "pattern")
+        .filter(|node| {
+            node.attribute("id")
+                .is_some_and(|id| id.starts_with("surface_stipple_"))
+        })
+        .filter_map(|tile| Some((tile.attribute("id")?.to_owned(), stipple_dots(tile)?)))
+        .collect();
+    let tones: BTreeMap<String, roxmltree::Node<'_, '_>> = document
+        .descendants()
+        .filter(|node| {
+            node.attribute("id")
+                .is_some_and(|id| id.starts_with("surface_aquatint_") || id.starts_with("pk-thin"))
+        })
+        .map(|node| (node.attribute("id").unwrap_or_default().to_owned(), node))
+        .collect();
+    let clips: BTreeMap<String, Runs> = document
+        .descendants()
+        .filter(|node| node.tag_name().name() == "clipPath")
+        .filter_map(|node| {
+            let id = node.attribute("id")?;
+            if id.starts_with("surface_stipple") {
+                return None;
+            }
+            let shape = node.children().find(roxmltree::Node::is_element)?;
+            Some((id.to_owned(), geometry(shape)?.0))
+        })
+        .collect();
     let content = document
         .descendants()
         .find(|node| node.attribute("id") == Some("layer_10_content"))?;
     let walk = Walk {
         masks: &masks,
         grains: &grains,
+        dots: &dots,
+        tones: &tones,
+        clips: &clips,
     };
     let mut groups = BTreeMap::new();
     // A fill group wraps its instructions in a clipped group, so instruction
@@ -1286,11 +1591,16 @@ fn read_svg(svg: &str) -> Option<BTreeMap<usize, Mark>> {
         walk.node(
             group,
             Around {
+                clip: None,
                 opacity: 1.0,
                 mask: 1.0,
                 transform,
                 grain,
                 holder: None,
+                held: 1.0,
+                textured: false,
+                built: false,
+                fill: None,
             },
             &mut elements,
         );
@@ -1569,18 +1879,23 @@ fn layer_look(
     ground: [u8; 3],
     points: bool,
     scale: f64,
-    canvas_area: f64,
+    canvas: CanvasSize,
     shares: &mut Shares,
 ) -> Look {
+    let canvas_area = canvas.width * canvas.height;
     let code = format!("#{:02x}{:02x}{:02x}", paint[0], paint[1], paint[2]);
     let ground_lab = lab_of(ground);
     let pattern: f64 = marks
         .iter()
         .flatten()
-        .filter(|element| element.paint == PATTERN)
+        .filter(|element| element.paint == PATTERN && element.dots.is_none())
         .map(|element| element.area)
         .sum();
     let own = own_marks(marks, &code);
+    if marks.iter().flatten().any(|element| element.built) {
+        let (opacity, width, _) = own.unwrap_or((1.0, 0.0, false));
+        return textured_look(marks, ground, scale, canvas, opacity, width * scale, shares);
+    }
     let (Some((opacity, width, line)), false) = (own, pattern > 0.0) else {
         // Nothing in its own paint, or a pattern fill whose colors are not
         // read (the computer's screen): the paint as it is, over the largest
@@ -1708,6 +2023,401 @@ fn layer_look(
     }
 }
 
+/// The most marks of a layer a texture is sampled on, and the side of the
+/// square of pixels sampled over all of them.
+const TEXTURE_MARKS: usize = 12;
+const TEXTURE_PIXELS: f64 = 24.0;
+
+/// Whether a point lies on an element.
+fn covers(element: &Element, point: [f64; 2]) -> bool {
+    if element.filled {
+        return holds(element, point);
+    }
+    let reach = (element.width / 2.0).powi(2);
+    element.runs.iter().any(|run| {
+        run.windows(2).any(|pair| {
+            let (a, b) = (pair[0], pair[1]);
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let length = dx * dx + dy * dy;
+            let t = if length > 0.0 {
+                (((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / length).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let (x, y) = (a[0] + t * dx - point[0], a[1] + t * dy - point[1]);
+            x * x + y * y <= reach
+        })
+    })
+}
+
+/// How a layer with a texture looks: at a scatter of the picture's pixels, the
+/// colors of the elements that cover each, laid in the order they are drawn.
+/// A face's wash, its texture's marks and the outline each count where they
+/// lie, which one opacity for the whole layer does not tell.
+fn textured_look(
+    marks: &[Mark],
+    ground: [u8; 3],
+    scale: f64,
+    canvas: CanvasSize,
+    opacity: f64,
+    width: f64,
+    shares: &mut Shares,
+) -> Look {
+    let pixel = 1.0 / scale;
+    let mut grains: Vec<(Grain, Vec<f64>)> = Vec::new();
+    for grain in marks.iter().flatten().filter_map(|element| element.grain) {
+        if grains.iter().all(|(known, _)| *known != grain) {
+            grains.push((grain, grain.deposits()));
+        }
+    }
+    let laid: Vec<Laid<'_>> = marks
+        .iter()
+        .filter_map(|mark| Laid::of(mark, &grains))
+        .collect();
+    let base = unit(ground);
+    let base_lab = lab_of_unit(base);
+    let step_marks = laid.len().div_ceil(TEXTURE_MARKS).max(1);
+    #[allow(clippy::cast_precision_loss)]
+    let side = (TEXTURE_PIXELS / (laid.len().div_ceil(step_marks).max(1) as f64).sqrt()).ceil();
+    // The Lab and the canvas area of each sampled pixel that is ink.
+    let mut kept: Vec<([f64; 3], f64)> = Vec::new();
+    let mut turn = 0_usize;
+    for mark in laid.iter().step_by(step_marks) {
+        let [left, top, right, bottom] = mark.bounds;
+        let (left, top) = (left.max(0.0) - pixel, top.max(0.0) - pixel);
+        let (right, bottom) = (
+            right.min(canvas.width) + pixel,
+            bottom.min(canvas.height) + pixel,
+        );
+        if right <= left || bottom <= top {
+            continue;
+        }
+        let near: Vec<&Laid<'_>> = laid
+            .iter()
+            .filter(|other| {
+                let [l, t, r, b] = other.bounds;
+                l <= right && r >= left && t <= bottom && b >= top
+            })
+            .collect();
+        let across = |span: f64| (span / pixel).ceil().clamp(1.0, side);
+        let (columns, rows) = (across(right - left), across(bottom - top));
+        #[allow(clippy::cast_precision_loss)]
+        let weight = (right - left) * (bottom - top) / (columns * rows) * step_marks as f64;
+        let mut row = 0.0;
+        while row < rows {
+            let mut column = 0.0;
+            // The parts this row of pixels can meet.
+            let middle = top + (row + 0.5) / rows * (bottom - top);
+            let band: Vec<(&Laid<'_>, Vec<(&Part<'_>, f64, f64)>)> = near
+                .iter()
+                .map(|mark| {
+                    let meets = |part| {
+                        let (l, r) = reach_in(part, middle - pixel, middle + pixel)?;
+                        Some((part, l, r))
+                    };
+                    (*mark, mark.elements.iter().filter_map(meets).collect())
+                })
+                .filter(|(_, parts): &(_, Vec<_>)| !parts.is_empty())
+                .collect();
+            while column < columns {
+                let corner = [
+                    left + (column + 0.5) / columns * (right - left) - pixel / 2.0,
+                    top + (row + 0.5) / rows * (bottom - top) - pixel / 2.0,
+                ];
+                turn += 1;
+                // Of those, the ones this pixel can meet.
+                let here: Vec<(&Laid<'_>, Vec<&Part<'_>>)> = band
+                    .iter()
+                    .map(|(mark, parts)| {
+                        let meets = parts
+                            .iter()
+                            .filter(|(_, l, r)| *l <= corner[0] + pixel && *r >= corner[0])
+                            .map(|(part, ..)| *part);
+                        (*mark, meets.collect())
+                    })
+                    .filter(|(_, parts): &(_, Vec<_>)| !parts.is_empty())
+                    .collect();
+                let (mut mean, mut over) = ([0.0; 3], 0_u32);
+                let mut own = false;
+                for sub in 0..4_u32 {
+                    let point = [
+                        corner[0] + pixel * (0.25 + 0.5 * f64::from(sub % 2)),
+                        corner[1] + pixel * (0.25 + 0.5 * f64::from(sub / 2)),
+                    ];
+                    let mut color = base;
+                    let mut touching = 0;
+                    for (other, parts) in &here {
+                        if let Some(laid) = other.at(parts, point, color, turn, scale, shares) {
+                            color = laid;
+                            touching += 1;
+                            own |= std::ptr::eq(*other, mark);
+                        }
+                    }
+                    over = over.max(touching);
+                    for (sum, channel) in mean.iter_mut().zip(color) {
+                        *sum += channel / 4.0;
+                    }
+                }
+                if own {
+                    let lab = lab_of_unit(mean);
+                    if distance(lab, base_lab) >= INK {
+                        kept.push((lab, weight / f64::from(over)));
+                    }
+                }
+                column += 1.0;
+            }
+            row += 1.0;
+        }
+    }
+    kept.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+    let total: f64 = kept.iter().map(|(_, weight)| weight).sum();
+    let mut sum = 0.0;
+    let lab = kept
+        .iter()
+        .find(|(_, weight)| {
+            sum += weight;
+            sum >= total / 2.0
+        })
+        .map(|(lab, _)| *lab);
+    Look {
+        lab,
+        contrast: lab.map_or(0.0, |lab| (lab[0] - base_lab[0]).abs() / 100.0),
+        chroma: lab.map_or(0.0, |lab| lab[1].dhypot(lab[2])),
+        ink: (total / (canvas.width * canvas.height)).clamp(0.0, 1.0) + 0.0,
+        read: true,
+        opacity,
+        width,
+        cover: "face",
+    }
+}
+
+/// How far across an element reaches between two heights, its width included;
+/// `None` where it does not reach. A long slanting line lies in a small part
+/// of its box, and a face may be made of hundreds of them.
+fn reach_in((element, bounds, ..): &Part<'_>, top: f64, bottom: f64) -> Option<(f64, f64)> {
+    if bounds[1] > bottom || bounds[3] < top {
+        return None;
+    }
+    let half = if element.filled {
+        0.0
+    } else {
+        element.width / 2.0
+    };
+    let (top, bottom) = (top - half, bottom + half);
+    let mut reach: Option<(f64, f64)> = None;
+    for run in &element.runs {
+        let last = if element.filled {
+            run.len()
+        } else {
+            run.len().saturating_sub(1)
+        };
+        for at in 0..last {
+            let (a, b) = (run[at], run[(at + 1) % run.len()]);
+            let (a, b) = if a[1] <= b[1] { (a, b) } else { (b, a) };
+            if a[1] > bottom || b[1] < top {
+                continue;
+            }
+            let across = |y: f64| {
+                if b[1] > a[1] {
+                    a[0] + (b[0] - a[0]) * ((y - a[1]) / (b[1] - a[1])).clamp(0.0, 1.0)
+                } else {
+                    a[0]
+                }
+            };
+            let (from, to) = if b[1] > a[1] {
+                (across(top), across(bottom))
+            } else {
+                (a[0], b[0])
+            };
+            let (l, r) = reach.unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
+            reach = Some((l.min(from).min(to), r.max(from).max(to)));
+        }
+    }
+    reach.map(|(l, r)| (l - half, r + half))
+}
+
+/// An element, its bounds, its paint and what its grain deposits.
+type Part<'a> = (&'a Element, [f64; 4], Option<[f64; 3]>, Option<&'a [f64]>);
+
+/// One mark of a textured layer, ready to be sampled.
+struct Laid<'a> {
+    elements: Vec<Part<'a>>,
+    /// The face its texture lies in: its wash, else its largest fill.
+    face: &'a Element,
+    bounds: [f64; 4],
+}
+
+impl<'a> Laid<'a> {
+    fn of(mark: &'a Mark, grains: &'a [(Grain, Vec<f64>)]) -> Option<Self> {
+        let face = mark
+            .iter()
+            .filter(|element| element.filled && !element.texture)
+            .max_by(|a, b| {
+                let base = |element: &Element| {
+                    element
+                        .class
+                        .as_deref()
+                        .is_some_and(|class| class.contains("-base-"))
+                };
+                base(a).cmp(&base(b)).then(a.area.total_cmp(&b.area))
+            })?;
+        let elements: Vec<_> = mark
+            .iter()
+            .filter_map(|element| {
+                let mut b = bounds(element)?;
+                if let Some([l, t, r, bo]) = element.clip.as_ref().and_then(|clip| run_bounds(clip))
+                {
+                    b = [b[0].max(l), b[1].max(t), b[2].min(r), b[3].min(bo)];
+                    if b[0] >= b[2] || b[1] >= b[3] {
+                        return None;
+                    }
+                }
+                Some((
+                    element,
+                    b,
+                    hex_rgb(&element.paint).map(unit),
+                    element.grain.and_then(|grain| {
+                        let known = grains.iter().find(|(known, _)| *known == grain)?;
+                        Some(known.1.as_slice())
+                    }),
+                ))
+            })
+            .collect();
+        let bounds = elements
+            .iter()
+            .filter(|(element, ..)| !element.texture)
+            .map(|(_, bounds, ..)| *bounds)
+            .reduce(|[l0, t0, r0, b0], [l, t, r, b]| {
+                [l0.min(l), t0.min(t), r0.max(r), b0.max(b)]
+            })?;
+        Some(Self {
+            elements,
+            face,
+            bounds,
+        })
+    }
+
+    /// The color at a point with this mark laid over `ground`, each element
+    /// that covers the point over those before it; `None` where none does. The
+    /// elements of a group that holds their opacity are laid on one another
+    /// first.
+    fn at(
+        &self,
+        parts: &[&Part<'_>],
+        point: [f64; 2],
+        ground: [f64; 3],
+        turn: usize,
+        scale: f64,
+        shares: &mut Shares,
+    ) -> Option<[f64; 3]> {
+        let [l, t, r, b] = self.bounds;
+        if point[0] < l || point[0] > r || point[1] < t || point[1] > b {
+            return None;
+        }
+        let mix = |under: [f64; 3], over: [f64; 3], alpha: f64| {
+            [0, 1, 2].map(|k| under[k] + (over[k] - under[k]) * alpha)
+        };
+        let mut color = ground;
+        let mut touched = false;
+        let mut within: Option<bool> = None;
+        // The group being laid, its opacity, its color and its cover so far.
+        let mut group: Option<(roxmltree::NodeId, f64, [f64; 3], f64)> = None;
+        let mut dotted = 0.0;
+        let mut dot: Option<(Dots, f64)> = None;
+        for (element, [l, t, r, b], paint, deposits) in parts.iter().copied() {
+            if group.is_some_and(|(id, ..)| element.holder != Some(id))
+                && let Some((_, held, paint, cover)) = group.take()
+            {
+                color = mix(color, paint, held * cover);
+            }
+            if point[0] < *l || point[0] > *r || point[1] < *t || point[1] > *b {
+                continue;
+            }
+            if element.clip.as_ref().is_some_and(|clip| {
+                clip.iter()
+                    .filter(|ring| ring.len() >= 3 && inside(point, ring))
+                    .count()
+                    % 2
+                    == 0
+            }) {
+                continue;
+            }
+            if element.texture && !*within.get_or_insert_with(|| holds(self.face, point)) {
+                continue;
+            }
+            if let Some(dots) = element.dots {
+                if holds(element, point) {
+                    dotted += dots.cover;
+                    dot = Some((dots, element.opacity));
+                }
+                continue;
+            }
+            let (paint, mut alpha) = match (&element.tone, paint) {
+                (Some(tone), _) => (unit(tone.paint), element.opacity * tone.at(point)),
+                (None, Some(paint)) => (*paint, element.opacity),
+                (None, None) => continue,
+            };
+            if !covers(element, point) {
+                continue;
+            }
+            touched = true;
+            if let Some(deposits) = deposits {
+                alpha *= deposits[turn * 17 % deposits.len()];
+            }
+            match element.holder {
+                Some(holder) => {
+                    let alpha = (alpha / element.held).min(1.0);
+                    let (paint, cover) = match group {
+                        Some((_, _, under, cover)) if alpha > 0.0 || cover > 0.0 => {
+                            let left = cover * (1.0 - alpha);
+                            let whole = alpha + left;
+                            (
+                                [0, 1, 2].map(|k| (paint[k] * alpha + under[k] * left) / whole),
+                                whole,
+                            )
+                        }
+                        _ => (paint, alpha),
+                    };
+                    group = Some((holder, element.held, paint, cover));
+                }
+                None => color = mix(color, paint, alpha.min(1.0)),
+            }
+        }
+        if let Some((_, held, paint, cover)) = group {
+            color = mix(color, paint, held * cover);
+        }
+        if let Some((dots, opacity)) = dot {
+            touched = true;
+            let cover = dot_cover(dotted, dots.diameter * scale, turn, shares);
+            color = mix(color, unit(dots.paint), opacity * cover);
+        }
+        touched.then_some(color)
+    }
+}
+
+/// How much of a pixel the dots of a stipple cover, for the `turn`-th sampled
+/// pixel: a dot of this diameter in pixels touches some pixels wholly and some
+/// partly, and the dots' cover says how many pixels one touches.
+fn dot_cover(cover: f64, diameter: f64, turn: usize, shares: &mut Shares) -> f64 {
+    let disc = shares.of(Cover::Disc, diameter);
+    let mean: f64 = disc.iter().map(|(covered, weight)| covered * weight).sum();
+    let touched = cover / mean;
+    let at = (turn as f64 * 0.618_033_988_75).fract() * touched.max(1.0);
+    if at >= touched {
+        return 0.0;
+    }
+    let mut sum = 0.0;
+    let place = at / touched;
+    let one = disc
+        .iter()
+        .find(|(_, weight)| {
+            sum += weight;
+            sum >= place
+        })
+        .map_or(1.0, |(covered, _)| *covered);
+    (one * touched.max(1.0)).min(1.0)
+}
+
 /// The hand's outline over a grained face: its share of the pixels the two
 /// touch, and its strength. The outline is drawn outside the grain's filter,
 /// so a small face shows it as much as its fill. `None` without one.
@@ -1737,17 +2447,46 @@ struct Cells {
 }
 
 impl Cells {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn at(&self, column: i64, row: i64) -> usize {
+        (row * self.columns + column) as usize
+    }
+
     #[allow(clippy::cast_possible_truncation)]
-    fn of(&self, [x, y]: [f64; 2]) -> Option<(i64, i64)> {
+    fn of(&self, [x, y]: [f64; 2]) -> Option<usize> {
         let (column, row) = (
             (x / self.size).floor() as i64,
             (y / self.size).floor() as i64,
         );
         ((0..self.columns).contains(&column) && (0..self.rows).contains(&row))
-            .then_some((column, row))
+            .then(|| self.at(column, row))
     }
 
-    fn mark(&self, element: &Element, cells: &mut BTreeSet<(i64, i64)>) {
+    /// The cells and those beside them.
+    #[allow(clippy::cast_sign_loss)]
+    fn grown(&self, cells: &[bool]) -> Vec<bool> {
+        let mut wide = cells.to_vec();
+        for row in 0..self.rows {
+            for column in 0..self.columns {
+                if !cells[self.at(column, row)] {
+                    continue;
+                }
+                for (c, r) in [
+                    (column + 1, row),
+                    (column - 1, row),
+                    (column, row + 1),
+                    (column, row - 1),
+                ] {
+                    if (0..self.columns).contains(&c) && (0..self.rows).contains(&r) {
+                        wide[self.at(c, r)] = true;
+                    }
+                }
+            }
+        }
+        wide
+    }
+
+    fn mark(&self, element: &Element, cells: &mut [bool]) {
         for run in &element.runs {
             // Along the run, every half cell.
             let closed = element.filled;
@@ -1767,7 +2506,7 @@ impl Cells {
                     if let Some(cell) =
                         self.of([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])])
                     {
-                        cells.insert(cell);
+                        cells[cell] = true;
                     }
                 }
             }
@@ -1790,19 +2529,29 @@ impl Cells {
                 (top / self.size).floor().max(0.0) as i64,
                 ((bottom / self.size).ceil() as i64).min(self.rows - 1),
             );
-            for column in c0..=c1 {
-                for row in r0..=r1 {
-                    let center = [
-                        (column as f64 + 0.5) * self.size,
-                        (row as f64 + 0.5) * self.size,
-                    ];
-                    let depth = element
-                        .runs
-                        .iter()
-                        .filter(|ring| ring.len() >= 3 && inside(center, ring))
-                        .count();
-                    if depth % 2 == 1 {
-                        cells.insert((column, row));
+            // Where the outline crosses each row's middle: a center left of an
+            // odd number of the crossings is held (as `inside` counts them).
+            // A face may be hundreds of thin slanting lines.
+            let mut crossings = Vec::new();
+            for row in r0..=r1 {
+                let y = (row as f64 + 0.5) * self.size;
+                crossings.clear();
+                for ring in element.runs.iter().filter(|ring| ring.len() >= 3) {
+                    let mut before = ring[ring.len() - 1];
+                    for a in ring.iter().copied() {
+                        let b = std::mem::replace(&mut before, a);
+                        if (a[1] > y) != (b[1] > y) {
+                            crossings.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]);
+                        }
+                    }
+                }
+                if crossings.is_empty() {
+                    continue;
+                }
+                for column in c0..=c1 {
+                    let x = (column as f64 + 0.5) * self.size;
+                    if crossings.iter().filter(|crossing| x < **crossing).count() % 2 == 1 {
+                        cells[self.at(column, row)] = true;
                     }
                 }
             }
@@ -1824,35 +2573,36 @@ fn touching(
         rows: (canvas.height / size).ceil() as i64,
         size,
     };
-    let mut grown: BTreeMap<usize, BTreeSet<(i64, i64)>> = BTreeMap::new();
-    let mut under: BTreeMap<(i64, i64), usize> = BTreeMap::new();
+    let all = grid.at(0, grid.rows);
+    let mut grown: BTreeMap<usize, Vec<bool>> = BTreeMap::new();
+    let mut under: Vec<Option<usize>> = vec![None; all];
     let mut resting = BTreeMap::new();
     for (layer, marks) in drawn {
-        let mut cells = BTreeSet::new();
+        let mut cells = vec![false; all];
         for element in marks.iter().flatten() {
             if element.opacity > 0.0 {
                 grid.mark(element, &mut cells);
             }
         }
         let mut below: BTreeMap<usize, usize> = BTreeMap::new();
-        for top in cells.iter().filter_map(|cell| under.get(cell)) {
-            *below.entry(*top).or_default() += 1;
+        let mut count = 0_usize;
+        for (cell, top) in cells.iter().zip(&mut under) {
+            if !cell {
+                continue;
+            }
+            count += 1;
+            if let Some(top) = top.replace(*layer) {
+                *below.entry(top).or_default() += 1;
+            }
         }
         let covered = below.values().sum::<usize>();
         // The later layer of two under as many cells.
-        if covered >= cells.len().div_ceil(2)
+        if covered >= count.div_ceil(2)
             && let Some((most, _)) = below.into_iter().max_by_key(|(at, count)| (*count, *at))
         {
             resting.insert(*layer, most);
         }
-        under.extend(cells.iter().map(|cell| (*cell, *layer)));
-        let mut wide = cells.clone();
-        for (column, row) in cells {
-            for (dc, dr) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                wide.insert((column + dc, row + dr));
-            }
-        }
-        grown.insert(*layer, wide);
+        grown.insert(*layer, grid.grown(&cells));
     }
     let mut out: BTreeMap<usize, BTreeSet<usize>> = grown
         .keys()
@@ -1861,7 +2611,7 @@ fn touching(
     let layers: Vec<usize> = grown.keys().copied().collect();
     for (k, a) in layers.iter().enumerate() {
         for b in &layers[k + 1..] {
-            if !grown[a].is_disjoint(&grown[b]) {
+            if grown[a].iter().zip(&grown[b]).any(|(a, b)| *a && *b) {
                 out.get_mut(a).expect("layer").insert(*b);
                 out.get_mut(b).expect("layer").insert(*a);
             }
@@ -1887,6 +2637,12 @@ fn half_the_cells_before_growth_is_enough_to_rest_on_earlier_marks() {
             dash: 1.0,
             grain: None,
             holder: None,
+            held: 1.0,
+            dots: None,
+            tone: None,
+            texture: false,
+            built: false,
+            clip: None,
         }]]
     };
     for (cells, expected) in [(4, true), (5, false)] {
@@ -1914,3 +2670,6 @@ fn half_the_cells_before_growth_is_enough_to_rest_on_earlier_marks() {
         );
     }
 }
+
+#[cfg(test)]
+mod texture_tests;

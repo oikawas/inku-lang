@@ -602,14 +602,27 @@ fn c9_offers_only_colors_seen_after_flattening() {
     let mut applied = 0;
     for surface in [
         "chalk grain",
-        "watercolor faint sweep",
+        "watercolor faint mezzotint",
         "watercolor sweep",
         "pen stipple",
         "pen underpainted stipple",
     ] {
-        let ctx = context(&textured_square(surface), En).0;
+        let mut palette = crate::laws::board_test_palette(false);
+        // Keep all three strong colors below the flat-fill threshold,
+        // with red still visible through the mezzotint.
+        if surface == "watercolor faint mezzotint" {
+            for paint in palette.observations.as_mut().unwrap() {
+                paint.concrete_rgb = match paint.abstract_color {
+                    Color::Red => [190, 35, 35],
+                    Color::Orange => [240, 120, 40],
+                    Color::Yellow => [235, 210, 50],
+                    _ => continue,
+                };
+            }
+        }
+        let ctx = context_with_palette(&textured_square(surface), En, &palette).0;
         let line = c9_line(&ctx);
-        if surface == "watercolor faint sweep" {
+        if surface == "watercolor faint mezzotint" {
             assert!(ctx.seen(0, Color::Red) >= super::VISIBLE);
             assert!(ctx.seen_flat(0, Color::Red) < super::VISIBLE);
             assert!(!line.contains("→"), "{line}");
@@ -643,7 +656,7 @@ fn c9_offers_only_colors_seen_after_flattening() {
 }
 
 #[test]
-fn c9_refuses_the_ground_paint_even_on_an_unreadable_etching() {
+fn c9_refuses_the_ground_paint_even_on_an_unreadable_digital_fill() {
     use inku_score::Color;
     let mut palette = crate::laws::board_test_palette(false);
     // Make blue one of the three strong colors.
@@ -656,7 +669,7 @@ fn c9_refuses_the_ground_paint_even_on_an_unreadable_etching() {
         .unwrap();
     blue.concrete_rgb = [0, 0, 255];
     palette.background = blue.clone();
-    let source = textured_square("etching flat").replace("with white", "with blue");
+    let source = textured_square("digital flat").replace("with white", "with blue");
     let ctx = context_with_palette(&source, En, &palette).0;
     assert!(ctx.vivid.contains(&Color::Blue));
     assert!(!ctx.look(0, Color::Blue).unwrap().read);

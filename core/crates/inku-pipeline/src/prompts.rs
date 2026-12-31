@@ -3116,21 +3116,16 @@ mod tests {
         }
     }
 
-    /// A run saved while it asked the laws or the colors holds a v1 request and
-    /// asks again with it: its schema stays out of the system text, as it was
-    /// sent (2026-10-25, when the requests became v2).
+    /// Resuming any earlier edition must keep the schema out of the system text.
     #[test]
     fn a_saved_laws_or_colors_request_asks_again_with_its_schema_out_of_the_system() {
-        for (id, stage) in [
-            (
-                crate::laws::PREVIOUS_LAWS_PROMPT_IDS[0],
-                LlmStage::ChooseLaws,
-            ),
-            (
-                crate::colors::PREVIOUS_COLORS_PROMPT_IDS[0],
-                LlmStage::ChooseColors,
-            ),
-        ] {
+        let laws = crate::laws::PREVIOUS_LAWS_PROMPT_IDS
+            .into_iter()
+            .map(|id| (id, LlmStage::ChooseLaws));
+        let colors = crate::colors::PREVIOUS_COLORS_PROMPT_IDS
+            .into_iter()
+            .map(|id| (id, LlmStage::ChooseColors));
+        for (id, stage) in laws.chain(colors) {
             let prompt = finish_prompt(LlmPrompt {
                 schema_id: LLM_PROMPT_SCHEMA_ID.to_owned(),
                 prompt_id: id.to_owned(),

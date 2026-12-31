@@ -33,7 +33,7 @@ use inku_score::{Color, Fade, Instruction, Primitive, Score, SurfaceIntensity};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::appearance::{Drawing, Look, Painter, Seeds, Shares, lab_of};
+use crate::appearance::{self, Drawing, Look, Painter, Seeds, Shares, lab_of};
 use crate::core_boundary::ResolvedPaletteDto;
 use crate::laws::{
     self, COLORS, Chosen, ComposedPlan, LawsPrint, Refusal, ScoreLimits, Units, VISIBLE, conform,
@@ -41,13 +41,13 @@ use crate::laws::{
 };
 use crate::prompts::{LlmPrompt, LlmStage, PromptError, PromptLimits};
 
-/// The color request edition: v2 (2026-10-25) sends what is the same for every
-/// work in the system text and one schema for every work.
-pub const COLORS_PROMPT_ID: &str = "inku.colors-prompt.v2";
+/// The color request edition: v3 also checks visibility on the layer below.
+pub const COLORS_PROMPT_ID: &str = "inku.colors-prompt.v3";
 
 /// The editions before it, which a run saved while it asked the colors may
 /// still hold and asks again with (`with_colors_feedback`).
-pub const PREVIOUS_COLORS_PROMPT_IDS: [&str; 1] = ["inku.colors-prompt.v1"];
+pub const PREVIOUS_COLORS_PROMPT_IDS: [&str; 2] =
+    ["inku.colors-prompt.v2", "inku.colors-prompt.v1"];
 
 /// The color laws, in the order the request lists them.
 pub const COLOR_LAWS: [&str; 18] = [
@@ -2112,8 +2112,8 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
                 "Colors evenly spaced on the wheel (two complements, a triad of three, a tetrad of four) go on the ground and the layers.",
             ],
             choose: [
-                "和音の型と、層の色（地と描いた明るさの差が 0.15 以上）。地は和音に数え、地を選べる時は地の色も和音から ground に選べる。",
-                "The chord, and the layers' colors (each 0.15 or more from the ground in drawn lightness). The ground counts in the chord; when the ground may be chosen, its color may be one of the chord's, in ground.",
+                "和音の型と、層の色（その層の unseen に無い色）。地は和音に数え、地を選べる時は地の色も和音から ground に選べる。",
+                "The chord, and the layers' colors (each one not in its layer's unseen). The ground counts in the chord; when the ground may be chosen, its color may be one of the chord's, in ground.",
             ],
             example: Some(both(
                 r#"{"chord":"triad","assignments":[{"layer":0,"color":"orange"},{"layer":1,"color":"blue"}]}"#,
@@ -2199,8 +2199,8 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
                 "The colored layers share one color, and each takes its own handling, so that the picture is made of the shades of one color.",
             ],
             choose: [
-                "一つの色（地と明るさが 0.15 以上違う色）と、その色にする層（2つ以上）ごとの濃さ handling（2種以上を使う）。",
-                "One color (0.15 or more from the ground in lightness) and, for each layer that takes it (two or more), its handling (two kinds or more).",
+                "一つの色（当てるどの層の unseen にも無い色）と、その色にする層（2つ以上）ごとの濃さ handling（2種以上を使う）。",
+                "One color (not in the unseen of any layer that takes it) and, for each layer that takes it (two or more), its handling (two kinds or more).",
             ],
             example: Some(both(
                 r#"{"color":"blue","layers":[{"layer":0,"handling":"dense"},{"layer":1,"handling":"faint"}]}"#,
@@ -2233,8 +2233,8 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
                 "Small scattered marks take colors in turn, so that colors laid side by side unmixed mix in the eye.",
             ],
             choose: [
-                "B11 と同じ形で、散らす層（scatter、物が6つ以上、物の幅 0.08 以下）と、巡らせる 2〜3 色（違う色で、どれも地と明るさが 0.15 以上違う）。",
-                "As for B11, a scattered layer (scatter, six marks or more, each 0.08 wide at most) and the two or three colors it takes in turn (different colors, each 0.15 or more from the ground in lightness).",
+                "B11 と同じ形で、散らす層（scatter、物が6つ以上、物の幅 0.08 以下）と、巡らせる 2〜3 色（違う色で、どれもその層の unseen に無い色）。",
+                "As for B11, a scattered layer (scatter, six marks or more, each 0.08 wide at most) and the two or three colors it takes in turn (different colors, none in the layer's unseen).",
             ],
             example: None,
         },
@@ -2269,7 +2269,7 @@ const SYSTEM_JA: &str = "あなたは、作品の配色を決める係です。
 5. 色の元は一つです: colors（各層の色。B17〜B20 のどれかを使う時だけ書く）か、C8 か、どちらも無し（楽譜の色のまま）。D1・D5・D7 は値を一つ選ぶだけで、ほかの層の色は道具が色相環の位置と描いた明るさで決めます。その上に、B11・B13・B14・B16・C7・C9・D2・D3・D4・D6 が重なります。
 6. 地（背景）は画面の大部分を占め、画の色の印象をほとんど決めます（「画面」に割合を書きました）。記述が地の色を言っていない時は、地の色も選べます（ground）。地を替えると、道具が全ての層を新しい地の上で見て確かめます。
 7. 色の表の looks（見え方）と wheel・place（色相環の位置）は、その名が実際に描く絵具のものです。名と違う色に見える絵具があります（暗い黄がオリーブに見える、など）。補色・類似色・色相の対比・色の和音・寒暖は、名でなく、この位置で決まります。二つの名が同じ絵具の時は、一つの色と数えます。
-8. 描いた痕は、表の色より地に近く見えます。細い線ほど、明るさの差も鮮やかさも消えます。層の要約の contrast と chroma は、その層を今の色で描いた時の、地との明るさの差と鮮やかさです。unseen は、その層をその色で描くと地から見えない（描いた明るさの差が 0.15 未満の）色です。答えが名指した層の色が見えない時は、退けられます。名指さない層が見えない時は、道具が、主の法則の色の考えに合う、見える色に替えます。
+8. 描いた痕は、表の色より地に近く見えます。細い線ほど、明るさの差も鮮やかさも消えます。層の要約の contrast と chroma は、その層を今の色で描いた時の、地との明るさの差と鮮やかさです。unseen は、その層をその色で描くと見えない色です。地から見えず（描いた明るさの差が 0.15 未満）、ほかの層の上に載る層では、その下の層の今の色からも見分けられない色を言います。ほかの層の上に載る層の今の色は、B19 を使う時と、どの色でも見えない層のほかは、名指せます。答えが名指した層の色が見えない時は、退けられます。名指さない層が見えない時は、道具が、主の法則の色の考えに合う、見える色に替えます。ただし、ほかの層の上に載る層は、名指さなければ今の色のまま残します。C8・B17・B19・D1・D2・D5・D7 と、C9 の others: neutral では、その層も道具が替えることがあります。C8 と B17 で残したい層は、今の色を名指します。
 9. 道具は、濃さ（B13・B14）→ 色（colors か C8 → B11・B16・C9・C7）→ D1〜D7 → 見え方 → 検査 の順に当てます。明るさの決まり（B19・D7）は、描いた明るさで確かめます。決まりに合わない答えは、理由を添えて返されます。
 10. reason には、記述の言葉を「」で引いて、主の配色の法則を選んだ理由を1〜2行で書きます。
 答えは決まった形の JSON で返します。laws には、使う法則の番号を鍵にして、法則ごとの値を書きます。";
@@ -2286,7 +2286,7 @@ Rules:
 5. The colors come from one source: colors (each layer's color, written only with one of B17 to B20), or C8, or neither (the Score's colors stay). D1, D5 and D7 take one value, and the tool decides the other layers' colors by their places on the color wheel and their drawn lightness. B11, B13, B14, B16, C7, C9, D2, D3, D4 and D6 come on top.
 6. The ground (the background) covers most of the canvas and decides most of the picture's impression of color (its share is under “Canvas”). When the description does not state the ground's color, the ground's color may be chosen too (ground). On a new ground, the tool looks at every layer on it again and checks them.
 7. In the color table, looks (how it looks) and wheel and place (its place on the color wheel) describe the paint the name actually draws. Some paints look like another color than their name (a dark yellow looks olive, for one). Complements, analogous colors, hue contrast, chords and warm and cool go by these places, not by the names. Two names that draw one paint count as one color.
-8. A drawn mark looks closer to the ground than the table says; the thinner the line, the more of its lightness difference and vividness it loses. In a layer's summary, contrast and chroma are the drawn lightness difference from the ground and the drawn vividness of the layer in its current color; unseen lists the colors in which the layer, drawn, would not be seen against the ground (a drawn lightness difference under 0.15). An answer that names a layer in a color that is not seen is refused. A layer the answer does not name that is not seen is recolored by the tool, to a seen color that keeps to the main law's idea of color.
+8. A drawn mark looks closer to the ground than the table says; the thinner the line, the more of its lightness difference and vividness it loses. In a layer's summary, contrast and chroma are the drawn lightness difference from the ground and the drawn vividness of the layer in its current color; unseen lists the colors in which the layer, drawn, would not be seen: not against the ground (a drawn lightness difference under 0.15) and, for a layer on top of another layer, not against the present color of that layer below either. The present color of a layer on top of another may be named, except with B19 and for a layer seen in no color. An answer that names a layer in a color that is not seen is refused. A layer the answer does not name that is not seen is recolored by the tool, to a seen color that keeps to the main law's idea of color. A layer on top of another layer, though, keeps its present color when the answer does not name it. With C8, B17, B19, D1, D2, D5 or D7, or with others: neutral in C9, the tool may recolor such a layer too. To keep one with C8 or B17, name its present color.
 9. The tool applies handling (B13, B14), then color (colors or C8, then B11, B16, C9, C7), then D1 to D7, then what is seen, then the checks. The lightness laws (B19, D7) are checked by the drawn lightness. An answer that breaks the rules comes back with the reason.
 10. In reason, quote the description's words in “ ” and say in one or two lines why you chose the main color law.
 Return the answer as JSON of the given shape. In laws, key each law you use by its number and write its values.";
@@ -2807,12 +2807,116 @@ impl ColorsContext {
             .collect()
     }
 
-    /// The colors a layer is seen in against the ground: the table's unseen,
-    /// turned over (2026-10-25).
-    fn seen_colors(&self, layer: usize) -> Vec<&'static str> {
+    /// The layer a layer lies on, but a distant layer of aerial perspective
+    /// (B15), which is measured from the ground.
+    fn rests_on(&self, layer: usize) -> Option<usize> {
+        self.now
+            .resting
+            .get(&layer)
+            .copied()
+            .filter(|_| self.fixed.get(&layer).is_none_or(|law| law != "B15"))
+    }
+
+    /// The same for what a color is seen against: not a layer the laws stage
+    /// fixed (a pattern stays seen against the ground), and not on an object
+    /// word, whose box says no color.
+    fn seen_against(&self, layer: usize) -> Option<usize> {
+        self.rests_on(layer)
+            .filter(|on| !self.fixed.contains_key(&layer) && !self.object_labels.contains_key(on))
+    }
+
+    /// The color whose paint is farthest from the ground.
+    fn farthest(&self) -> Color {
+        let ground = self.paint(self.ground()).lab;
+        let far = |color: &Color| appearance::distance(self.paint(*color).lab, ground);
+        COLORS
+            .into_iter()
+            .max_by(|a, b| far(a).total_cmp(&far(b)))
+            .unwrap_or(Color::Black)
+    }
+
+    /// How much of its paint's difference from what is under it a layer keeps
+    /// when drawn (0 to 1), from its look in the color farthest from the ground.
+    fn strength_of(&self, look: Option<&Look>) -> f64 {
+        let ground = self.paint(self.ground()).lab;
+        match look {
+            Some(look) if look.read => look.lab.map_or(0.0, |lab| {
+                let whole = appearance::distance(self.paint(self.farthest()).lab, ground);
+                (appearance::distance(lab, ground) / whole).min(1.0)
+            }),
+            _ => 1.0,
+        }
+    }
+
+    fn strength(&self, layer: usize) -> f64 {
+        self.strength_of(self.look(layer, self.farthest()))
+    }
+
+    /// Whether a layer in a color is seen against the layer it lies on, that
+    /// one in the colors given: by lightness, or by color alone as a tile is.
+    fn seen_on(&self, layer: usize, color: Color, below: &[Color]) -> bool {
+        let Some(on) = self.seen_against(layer) else {
+            return false;
+        };
+        let strength = self.strength(layer);
+        let ink = self.paint(color).lab;
+        !below.is_empty()
+            && below
+                .iter()
+                .all(|under| told_apart(ink, strength, self.under_lab(on, *under)))
+    }
+
+    /// A lower layer's color as it is drawn: the ground's when it is too thin
+    /// to leave ink, its paint when the estimate does not read it or draws it
+    /// in another color (a layer the stage may not recolor shows its first).
+    fn under_lab(&self, on: usize, under: Color) -> [f64; 3] {
+        let drawn = self.colorable.contains(&on) || self.first_color(on) == Some(under);
+        match self.look(on, under) {
+            Some(look) if look.read && drawn => {
+                look.lab.unwrap_or_else(|| self.paint(self.ground()).lab)
+            }
+            _ => self.paint(under).lab,
+        }
+    }
+
+    /// The colors of a layer now.
+    fn colors_now(&self, layer: usize) -> Vec<Color> {
+        let positions = laws::layers(&self.score);
+        layer_colors(
+            &self.score,
+            positions.get(&layer).map_or(&[][..], Vec::as_slice),
+        )
+        .into_iter()
+        .filter_map(color_named)
+        .collect()
+    }
+
+    /// The colors an answer may name for a layer: those it is seen in and, on
+    /// another layer, the one it has. None for a layer seen in no color.
+    fn nameable_colors(&self, layer: usize) -> Vec<&'static str> {
+        let seen = self.seen_colors(layer);
+        if seen.is_empty() || self.seen_against(layer).is_none() {
+            return seen;
+        }
+        let now = self.colors_now(layer);
         COLORS
             .iter()
-            .filter(|color| self.seen(layer, **color) >= VISIBLE)
+            .filter(|color| seen.contains(&color.as_str()) || now.contains(color))
+            .map(|color| color.as_str())
+            .collect()
+    }
+
+    /// The colors a layer is seen in, against the ground or the layer it lies
+    /// on in its present color.
+    fn seen_colors(&self, layer: usize) -> Vec<&'static str> {
+        let below = self
+            .seen_against(layer)
+            .map_or_else(Vec::new, |on| self.colors_now(on));
+        COLORS
+            .iter()
+            .filter(|color| {
+                self.seen(layer, **color) >= VISIBLE || self.seen_on(layer, **color, &below)
+            })
             .map(|color| color.as_str())
             .collect()
     }
@@ -2891,10 +2995,11 @@ impl ColorsContext {
             let look = self.now.looks.get(&layer);
             let colorable = self.colorable.contains(&layer);
             let unseen = if colorable {
+                let named = self.nameable_colors(layer);
                 COLORS
                     .iter()
-                    .filter(|color| self.seen(layer, **color) < VISIBLE)
                     .map(|color| color.as_str())
+                    .filter(|color| !named.contains(color))
                     .collect()
             } else {
                 Vec::new()
@@ -3056,7 +3161,23 @@ impl ColorsContext {
                 "B13" => format!("layer: {}", optional(&choices.graded)),
                 "B14" => format!("layers: {}", optional(&choices.graded)),
                 "B19" => match self.b19_far_layers() {
-                    Some(layers) => seen_line("layers: ", layers),
+                    Some(layers) => {
+                        let mut line = seen_line("layers: ", layers);
+                        // B19 measures every layer from the ground, whatever
+                        // it lies on.
+                        if self
+                            .colorable
+                            .iter()
+                            .any(|layer| self.seen_against(*layer).is_some())
+                        {
+                            line.push_str(if ja {
+                                "。「layer N の上でだけ」の色は当てない"
+                            } else {
+                                "; no color listed “only on layer N”"
+                            });
+                        }
+                        line
+                    }
                     None => (if ja {
                         "なし（B19 は全ての層が地から見えることを求めるが、今の地では、どの色でも見えない層がある）"
                     } else {
@@ -3065,7 +3186,20 @@ impl ColorsContext {
                     .to_owned(),
                 },
                 "B20" => {
-                    let accent = self.seen_in(&self.colorable, 1);
+                    // The accent reads as chromatic when drawn (`b20_accent`).
+                    let mut accent = self.seen_in(&self.colorable, 1);
+                    accent.retain(|layer| {
+                        let seen = self.nameable_colors(*layer);
+                        WHEEL.iter().any(|color| {
+                            seen.contains(&color.as_str())
+                                && self.paint(*color).place.is_some()
+                                && self
+                                    .look(*layer, *color)
+                                    .filter(|look| look.read)
+                                    .map_or(self.paint(*color).chroma, |look| look.chroma)
+                                    >= CHROMATIC
+                        })
+                    });
                     if accent.is_empty() {
                         unseeable.to_owned()
                     } else {
@@ -3090,12 +3224,13 @@ impl ColorsContext {
                         .c9_layers()
                         .into_iter()
                         .filter_map(|(layer, areas)| {
-                            let seen = self.seen_colors(layer);
+                            // Against the ground alone: the tool may turn the
+                            // layers below neutral with the same answer.
                             let colors: Vec<&str> = self
                                 .vivid
                                 .iter()
+                                .filter(|color| self.seen(layer, **color) >= VISIBLE)
                                 .map(|color| color.as_str())
-                                .filter(|color| seen.contains(color))
                                 .collect();
                             (!colors.is_empty()).then(|| {
                                 format!("{layer} ({}) → {}", areas.join(", "), colors.join(", "))
@@ -3232,17 +3367,29 @@ impl ColorsContext {
             .colorable
             .iter()
             .filter_map(|layer| {
-                let colors = self.seen_colors(*layer);
-                (!colors.is_empty()).then(|| format!("{layer} → {}", colors.join(", ")))
+                let (ground, above): (Vec<&str>, Vec<&str>) =
+                    self.nameable_colors(*layer).into_iter().partition(|name| {
+                        color_named(name).is_some_and(|color| self.seen(*layer, color) >= VISIBLE)
+                    });
+                let mut line = ground.join(", ");
+                if let Some(on) = self.seen_against(*layer).filter(|_| !above.is_empty()) {
+                    let above = above.join(", ");
+                    line.push_str(&if ja {
+                        format!("（layer {on} の上でだけ: {above}）")
+                    } else {
+                        format!(" (only on layer {on}: {above})")
+                    });
+                }
+                (!line.is_empty()).then(|| format!("{layer} → {}", line.trim_start()))
             })
             .collect();
         if !seen.is_empty() {
             lines.push(format!(
                 "{}{}",
                 if ja {
-                    "見える色（今の地に対して。答えが層の色を名指す時は、その層の色から選ぶ）: "
+                    "名指せる色（答えが層の色を名指す時は、その層の色から選ぶ。「layer N の上でだけ」の色は、地からは見えず、下の layer N が今の色の時に見える色か、その層の今の色）: "
                 } else {
-                    "Seen colors (against the present ground; when the answer names a layer's color, take one of that layer's): "
+                    "Colors that may be named (when the answer names a layer's color, take one of that layer's; the colors “only on layer N” are not seen against the ground: they are seen while layer N below keeps its present color, or are the layer's own present color): "
                 },
                 seen.join(between)
             ));
@@ -3256,12 +3403,12 @@ impl ColorsContext {
         if !hidden.is_empty() {
             lines.push(if ja {
                 format!(
-                    "どの色でも見えない層: {}（色を名指さない）",
+                    "どの色でも見えない層: {}（色を名指さない。今の色のまま残る）",
                     joined(&hidden)
                 )
             } else {
                 format!(
-                    "Layers seen in no color: {} (name no color for them)",
+                    "Layers seen in no color: {} (name no color for them; they keep their present colors)",
                     joined(&hidden)
                 )
             });
@@ -3938,6 +4085,13 @@ fn chosen_ground(answer: &Value, context: &ColorsContext) -> Result<Option<Color
     Ok(Some(ground))
 }
 
+/// Whether a paint drawn at a strength on a color is told from it: by
+/// lightness, or by color alone as a tile is.
+fn told_apart(ink: [f64; 3], strength: f64, under: [f64; 3]) -> bool {
+    let drawn = [0, 1, 2].map(|k| under[k] + strength * (ink[k] - under[k]));
+    laws::tile_contrast(drawn, under) >= VISIBLE
+}
+
 /// A new ground that hides a layer seen on the work's ground (2026-10-21): a
 /// layer the stage may not recolor (a stated color, a plugged-in shape), or a
 /// pattern (C2) the answer does not recolor, would stay unseen.
@@ -3953,7 +4107,7 @@ fn ground_hides(
     let positions = laws::layers(&context.score);
     for layer in context.layers() {
         // A layer on other layers is seen against them.
-        if context.now.resting.contains(&layer) {
+        if context.now.resting.contains_key(&layer) {
             continue;
         }
         let pattern = context.fixed.get(&layer).is_some_and(|law| law == "C2");
@@ -4166,6 +4320,8 @@ struct Painting<'a> {
     /// the first color of each layer it was drawn with.
     redrawn: Option<Drawing>,
     redrawn_first: BTreeMap<usize, Color>,
+    /// The strength of each layer drawn again.
+    strengths: BTreeMap<usize, f64>,
     /// The colors each layer had before the colors.
     before: std::borrow::Cow<'a, BTreeMap<usize, Vec<Color>>>,
     positions: BTreeMap<usize, Vec<usize>>,
@@ -4252,6 +4408,7 @@ impl<'a> Painting<'a> {
             chosen_by_answer: BTreeSet::new(),
             redrawn: None,
             redrawn_first: BTreeMap::new(),
+            strengths: BTreeMap::new(),
             before,
             positions,
         }
@@ -4329,6 +4486,25 @@ impl<'a> Painting<'a> {
         let mut shares = Shares::default();
         self.redrawn = self.context.painter.drawing(&self.out.score, &mut shares);
         self.redrawn_first = self.colors_now();
+        // Once more in the color farthest from the ground, for the strength.
+        let layers: Vec<usize> = self
+            .context
+            .layers()
+            .filter(|layer| self.reshaped(*layer) && self.context.seen_against(*layer).is_some())
+            .collect();
+        if layers.is_empty() {
+            return;
+        }
+        let mut score = self.out.score.clone();
+        for position in layers.iter().flat_map(|layer| self.positions(*layer)) {
+            paint_instruction(&mut score.instructions[position], self.context.farthest());
+        }
+        if let Some(drawing) = self.context.painter.drawing(&score, &mut shares) {
+            self.strengths = layers
+                .into_iter()
+                .map(|layer| (layer, self.context.strength_of(drawing.looks.get(&layer))))
+                .collect();
+        }
     }
 
     /// How a layer drawn again looks in a color: when it was reshaped and the
@@ -4381,6 +4557,35 @@ impl<'a> Painting<'a> {
         let drawn = self.seen(layer, color);
         let table = self.context.table_difference(color);
         let name = color.as_str();
+        if let Some(on) = self
+            .context
+            .seen_against(layer)
+            .filter(|_| self.law("B19").is_none())
+        {
+            let below: Vec<&str> = self.colors_of(on).iter().map(|c| c.as_str()).collect();
+            let by_tool = self.tool_assigned.contains(&on);
+            return refusal(
+                "invisible_color",
+                format!(
+                    "layer {layer} の {name} は、描くと、地 {ground} からも、下の layer {on}（{}{}）からも見分けられない。どちらかと明るさがもっと違う色にする",
+                    below.join("・"),
+                    if by_tool {
+                        "、道具が替えた色"
+                    } else {
+                        ""
+                    }
+                ),
+                format!(
+                    "layer {layer} in {name}, drawn, cannot be told from the ground {ground} or from layer {on} below it ({}{}); take a color farther in lightness from one of them",
+                    below.join(", "),
+                    if by_tool {
+                        ", as the tool recolored it"
+                    } else {
+                        ""
+                    }
+                ),
+            );
+        }
         refusal(
             "invisible_color",
             format!(
@@ -4553,7 +4758,8 @@ impl<'a> Painting<'a> {
                         format!("layer {layer} takes a color twice"),
                     ));
                 }
-                if self.seen(layer, color) < VISIBLE {
+                // A layer on another waits for that one's color (`visible_fix`).
+                if self.context.seen_against(layer).is_none() && self.seen(layer, color) < VISIBLE {
                     return Err(self.unseen(layer, color));
                 }
                 assigned.push((layer, color));
@@ -4725,6 +4931,7 @@ impl<'a> Painting<'a> {
             .layers()
             .filter(|layer| *layer != main)
             .collect();
+        let mut turned = Vec::new();
         for layer in others {
             // A layer whose color is kept keeps it (the prototype turned a stated
             // color neutral and then refused the answer for it).
@@ -4735,6 +4942,12 @@ impl<'a> Painting<'a> {
                 continue;
             }
             let mut changed = false;
+            let before: Vec<(usize, Instruction)> = self
+                .positions(layer)
+                .into_iter()
+                .map(|position| (position, self.out.score.instructions[position].clone()))
+                .collect();
+            let cycle = self.out.cycles.get(&layer).cloned();
             for position in self.positions(layer) {
                 let instruction = &mut self.out.score.instructions[position];
                 let lightness = self.context.paints[index_of(instruction.color)].lightness;
@@ -4745,6 +4958,23 @@ impl<'a> Painting<'a> {
             }
             if changed {
                 self.out.cycles.remove(&layer);
+                turned.push((layer, before, cycle));
+            }
+        }
+        // A layer the neutral would hide keeps its color: the answer does not
+        // name it and could not mend it.
+        for (layer, before, cycle) in turned {
+            if self.shown(layer, neutral)
+                || !(self.context.rests_on(layer).is_some()
+                    || self.context.seen_colors(layer).is_empty())
+            {
+                continue;
+            }
+            for (position, instruction) in before {
+                self.out.score.instructions[position] = instruction;
+            }
+            if let Some(cycle) = cycle {
+                self.out.cycles.insert(layer, cycle);
             }
         }
         Ok(())
@@ -5564,16 +5794,47 @@ impl<'a> Painting<'a> {
         })
     }
 
+    /// Whether a color the answer gives a layer is seen: against the ground
+    /// or, but under B19, the layer it lies on in the colors as they are now.
+    fn shown(&self, layer: usize, color: Color) -> bool {
+        if self.seen(layer, color) >= VISIBLE {
+            return true;
+        }
+        let Some(on) = self
+            .context
+            .seen_against(layer)
+            .filter(|_| self.law("B19").is_none())
+        else {
+            return false;
+        };
+        // On another layer, a layer may keep a color it had, as one the answer
+        // does not name does, unless it is laid in another handling.
+        if !self.reshaped(layer) && self.context.colors_now(layer).contains(&color) {
+            return true;
+        }
+        let strength = self
+            .strengths
+            .get(&layer)
+            .copied()
+            .unwrap_or_else(|| self.context.strength(layer));
+        let below = self.colors_of(on);
+        !below.is_empty()
+            && below.into_iter().all(|under| {
+                let lab = match self.redrawn_look(on, under) {
+                    Some(look) if look.read => look
+                        .lab
+                        .unwrap_or_else(|| self.context.paint(self.ground()).lab),
+                    _ => self.context.under_lab(on, under),
+                };
+                told_apart(self.context.paint(color).lab, strength, lab)
+            })
+    }
+
     /// Whether a layer the answer does not name rests on other layers, and so
     /// is seen against them: the ground says nothing of it. Not under a law
     /// that reads every layer against the ground or by its hue.
     fn stays_on_layers(&self, layer: usize) -> bool {
-        self.context.now.resting.contains(&layer)
-            && !self
-                .context
-                .fixed
-                .get(&layer)
-                .is_some_and(|law| law == "B15")
+        self.context.rests_on(layer).is_some()
             && ["B17", "B19", "C8"]
                 .iter()
                 .all(|law| self.law(law).is_none())
@@ -5595,7 +5856,14 @@ impl<'a> Painting<'a> {
                 continue;
             };
             if named.contains_key(&layer) || self.chosen_by_answer.contains(&layer) {
-                return Err(self.unseen(layer, unseen));
+                match self
+                    .colors_of(layer)
+                    .into_iter()
+                    .find(|color| !self.shown(layer, *color))
+                {
+                    Some(color) => return Err(self.unseen(layer, color)),
+                    None => continue,
+                }
             }
             // A layer on other layers is seen against them, not the ground.
             if self.stays_on_layers(layer) || self.board_seen(layer) {
@@ -5810,7 +6078,7 @@ impl<'a> Painting<'a> {
                 continue;
             }
             for color in self.colors_of(*layer) {
-                if self.seen(*layer, color) < VISIBLE {
+                if !self.shown(*layer, color) {
                     return Err(self.unseen(*layer, color));
                 }
             }

@@ -84,8 +84,9 @@ pub struct Look {
 pub struct Drawing {
     pub looks: BTreeMap<usize, Look>,
     pub neighbors: BTreeMap<usize, BTreeSet<usize>>,
-    /// At least half of this layer’s marked cells overlap earlier marks.
-    pub resting: BTreeSet<usize>,
+    /// The layers at least half of whose marked cells overlap earlier marks,
+    /// each with the earlier layer seen under the most of those cells.
+    pub resting: BTreeMap<usize, usize>,
 }
 
 /// What a run draws with: its nine paints, its canvas and its seeds.
@@ -1748,7 +1749,7 @@ fn touching(
     drawn: &BTreeMap<usize, Vec<Mark>>,
     canvas: CanvasSize,
     scale: f64,
-) -> (BTreeMap<usize, BTreeSet<usize>>, BTreeSet<usize>) {
+) -> (BTreeMap<usize, BTreeSet<usize>>, BTreeMap<usize, usize>) {
     let size = TOUCH_CELL / scale;
     #[allow(clippy::cast_possible_truncation)]
     let grid = Cells {
@@ -1757,8 +1758,8 @@ fn touching(
         size,
     };
     let mut grown: BTreeMap<usize, BTreeSet<(i64, i64)>> = BTreeMap::new();
-    let mut under: BTreeSet<(i64, i64)> = BTreeSet::new();
-    let mut resting = BTreeSet::new();
+    let mut under: BTreeMap<(i64, i64), usize> = BTreeMap::new();
+    let mut resting = BTreeMap::new();
     for (layer, marks) in drawn {
         let mut cells = BTreeSet::new();
         for element in marks.iter().flatten() {
@@ -1766,11 +1767,18 @@ fn touching(
                 grid.mark(element, &mut cells);
             }
         }
-        let covered = cells.intersection(&under).count();
-        if !cells.is_empty() && covered >= cells.len().div_ceil(2) {
-            resting.insert(*layer);
+        let mut below: BTreeMap<usize, usize> = BTreeMap::new();
+        for top in cells.iter().filter_map(|cell| under.get(cell)) {
+            *below.entry(*top).or_default() += 1;
         }
-        under.extend(&cells);
+        let covered = below.values().sum::<usize>();
+        // The later layer of two under as many cells.
+        if covered >= cells.len().div_ceil(2)
+            && let Some((most, _)) = below.into_iter().max_by_key(|(at, count)| (*count, *at))
+        {
+            resting.insert(*layer, most);
+        }
+        under.extend(cells.iter().map(|cell| (*cell, *layer)));
         let mut wide = cells.clone();
         for (column, row) in cells {
             for (dc, dr) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
@@ -1822,7 +1830,20 @@ fn half_the_cells_before_growth_is_enough_to_rest_on_earlier_marks() {
             (3, Vec::new()),
         ]);
         let (_, resting) = touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0);
-        assert_eq!(resting.contains(&2), expected);
-        assert!(!resting.contains(&3));
+        assert_eq!(resting.get(&2).copied(), expected.then_some(1));
+        assert!(!resting.contains_key(&3));
+    }
+    // The first layer spans four cells. Only its uncovered cells count.
+    for (covered, expected) in [(1, 0), (2, 1), (3, 1)] {
+        let all = line(0.1, 4.0 * TOUCH_CELL - 0.1);
+        let drawn = BTreeMap::from([
+            (0, all.clone()),
+            (1, line(0.1, f64::from(covered) * TOUCH_CELL - 0.1)),
+            (2, all),
+        ]);
+        assert_eq!(
+            touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0).1[&2],
+            expected
+        );
     }
 }

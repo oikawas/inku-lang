@@ -194,7 +194,7 @@ After the composition, a reader chooses the laws the work uses from laws of pain
 
 ## Color stage
 
-After the laws stage, a reader chooses the work's colors from laws of color (contrast of hue, harmony of analogous colors, masses of light and dark and others; `choose_colors`, prompt `inku.colors-prompt.v2`). Core estimates how each layer of the Score looks from the renderer's editable SVG (`appearance.rs`) and has the reader choose again a color that would not show from the ground or with which the law would not hold. The colors of the layers the description names and a ground color it names are kept; where the description names no ground, the ground's color may be chosen too. When no colors can be laid, the document after the laws stage goes on as it is (`colors_fallback`).
+After the laws stage, a reader chooses the work's colors from laws of color (contrast of hue, harmony of analogous colors, masses of light and dark and others; `choose_colors`, prompt `inku.colors-prompt.v3`). Core estimates how each layer of the Score looks from the renderer's editable SVG (`appearance.rs`) and has the reader choose again a color visible against neither the ground nor the supporting layer or with which the law would not hold. The colors of the layers the description names and a ground color it names are kept; where the description names no ground, the ground's color may be chosen too. When no colors can be laid, the document after the laws stage goes on as it is (`colors_fallback`).
 
 ## Saving visible DDL and authority
 

@@ -4260,7 +4260,7 @@ mod tests {
         let state = reviewed(colored_config()).snapshot;
         assert_eq!(tag(&state), "choose_colors");
         let prompt = prompt(&state);
-        assert_eq!(prompt["prompt_id"], "inku.colors-prompt.v2");
+        assert_eq!(prompt["prompt_id"], "inku.colors-prompt.v3");
         let message = prompt["message"].as_str().unwrap();
         assert!(
             message.ends_with(
@@ -4296,7 +4296,7 @@ mod tests {
     fn the_things_of_the_layers_are_one_line_a_thing() {
         let prompt = crate::prompts::LlmPrompt {
             schema_id: crate::prompts::LLM_PROMPT_SCHEMA_ID.to_owned(),
-            prompt_id: "inku.colors-prompt.v2".to_owned(),
+            prompt_id: "inku.colors-prompt.v3".to_owned(),
             stage: crate::prompts::LlmStage::ChooseColors,
             action_name: crate::prompts::LlmStage::ChooseColors
                 .action_name()

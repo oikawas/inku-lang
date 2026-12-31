@@ -4437,12 +4437,12 @@ fn the_colors_offer_no_color_to_a_layer_seen_in_none() {
     assert!(
         message
             .lines()
-            .any(|line| line == "Layers seen in no color: 2 (name no color for them)"),
+            .any(|line| line == "Layers seen in no color: 2 (name no color for them; they keep their present colors)"),
         "{message}"
     );
     let seen = message
         .lines()
-        .find(|line| line.starts_with("Seen colors (against the present ground; "))
+        .find(|line| line.starts_with("Colors that may be named ("))
         .unwrap_or_else(|| panic!("{message}"));
     assert!(seen.contains("1 → "), "{seen}");
     assert!(!seen.contains("2 → "), "{seen}");
@@ -4450,6 +4450,19 @@ fn the_colors_offer_no_color_to_a_layer_seen_in_none() {
     assert!(
         assignments.starts_with("- C8: assignments' layer: ") && !assignments.contains('2'),
         "{assignments}"
+    );
+    for law in ["C7", "D4", "B20"] {
+        let line = choice_line(&asked, law);
+        let candidates = line.split_once(": ").unwrap().1.split(';').next().unwrap();
+        assert!(!candidates.contains('2'), "{line}");
+    }
+    let colors = message
+        .lines()
+        .find(|line| line.starts_with("colors' layer"))
+        .unwrap();
+    assert!(
+        !colors.split_once(": ").unwrap().1.contains('2'),
+        "{colors}"
     );
     // B19 keeps every layer seen, so the unseen outline leaves it out.
     assert_eq!(

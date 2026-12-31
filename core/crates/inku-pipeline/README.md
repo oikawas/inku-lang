@@ -198,8 +198,13 @@ the adjacency grid expands. A faint wash counts too.
 
 On those layers, the visibility check and C9's `keep` leave unnamed colors
 alone unless the answer uses C8, B17 or B19 or the layer is distant in B15.
-Explicit colors are still checked against the ground. C9's `neutral` and
-the tool's choices under D1, D2, D5 and D7 are unchanged. The core keeps
+In `inku.colors-prompt.v3`, the table and the answer check also consider
+contrast against the most frequent visible layer underneath. The table uses
+its current colors and the check uses its colors after applying the answer.
+A supported layer may keep its present color by name. B19, colors fixed by
+B15 or C2 and marks on object words use the ground alone. C9's `neutral`
+keeps a supported or otherwise unseeable layer if the neutral would hide it.
+D1, D2, D5 and D7 can still recolor supported layers. The core keeps
 plugged-in layers and stated colors, recolors a layer the
 laws stage colored (aerial perspective, a pattern) only in colors that keep its
 law, checks the laws of lightness by the drawn lightness and D2 once every law

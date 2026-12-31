@@ -3321,6 +3321,68 @@ mod tests {
     }
 
     #[test]
+    fn turning_round_marks_enlarges_ha_and_fits_it_as_a_size_change() {
+        let lang = ResolvedInstructionLanguage::Ja;
+        for (text, diameter) in [
+            (
+                "画面の横0.145〜0.745、縦0.045〜0.975の範囲に、直径0.006の黒の製図ペンの点を60個散らす。",
+                0.006,
+            ),
+            (
+                "画面の横0.5、縦0.1から横0.5、縦0.9まで、直径0.006の黒の製図ペンの点を12個並べる。",
+                0.006,
+            ),
+            (
+                "画面の横0.5、縦0.1から横0.5、縦0.9まで、直径0.12の黒の塗りの円を12個並べる。",
+                0.12,
+            ),
+        ] {
+            let build = |change: &str| {
+                rhythm_card(
+                    &sentences(&[(0, "背景を白で埋める。"), (1, text)]),
+                    "画面比1:1。",
+                    lang,
+                    "square",
+                    "C5",
+                    json!({"thing":1,"direction":"top_to_bottom","lengths":"3:2:1",
+                        "kyu_density":"3","break_change":change,"break_color":"red"}),
+                )
+                .unwrap()
+            };
+            let rows = build("rotate");
+            assert_eq!(rows, build("size"));
+            assert_eq!(rows.len(), 3);
+            let widths: Vec<_> = rows
+                .iter()
+                .map(|row| {
+                    assert!(!row.text.contains("回転"));
+                    mark_size(&parse(&row.text, lang).unwrap()).unwrap().0
+                })
+                .collect();
+            if text.contains('円') {
+                // The enlarged middle stage sets the common scale.
+                assert!(widths[0] < diameter);
+            } else {
+                assert!((widths[0] - diameter).abs() < 1e-9);
+            }
+            assert!((widths[1] - 1.45 * widths[0]).abs() < 0.000003);
+            assert!((widths[2] - widths[0]).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn turning_ellipses_still_adds_twenty_five_degrees_only_in_ha() {
+        let rows = stages(
+            "画面の横0.1、縦0.5から横0.9、縦0.5まで、幅0.01、高さ0.02の黒の塗りの楕円を12個並べる。",
+            "left_to_right", "rotate", "3", "3:2:1", "square",
+        ).unwrap();
+        for (row, angle) in rows.iter().zip([0.0, 25.0, 0.0]) {
+            assert!((row.rotation - angle).abs() < 1e-9);
+            assert_eq!(mark_size(row), Some((0.01, 0.02)));
+        }
+    }
+
+    #[test]
     fn rhythm_recorded_rows_keep_their_ends_and_overlap() {
         for (text, direction, change, density, ends, width) in [
             (

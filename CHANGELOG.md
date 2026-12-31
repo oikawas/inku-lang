@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In words now enlarges points and circles by a factor of 1.45 when the middle stage of jo-ha-kyū calls for a turn. Rows and scatters of points now keep all three stages.
+
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
 
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.

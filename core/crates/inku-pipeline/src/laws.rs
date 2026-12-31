@@ -5268,7 +5268,12 @@ impl Compiler<'_> {
             [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
         };
         let width = run_width(&template, a, b, units);
-        let change = value["break_change"].as_str().unwrap_or("size");
+        // Points cannot take an angle and a circle looks the same turned.
+        // Use the same change for ha's geometry and the three stages' fit.
+        let change = match (value["break_change"].as_str(), template.primitive) {
+            (Some("rotate"), Primitive::Point | Primitive::Circle) => "size",
+            (other, _) => other.unwrap_or("size"),
+        };
         let break_color = value["break_color"]
             .as_str()
             .and_then(|name| {

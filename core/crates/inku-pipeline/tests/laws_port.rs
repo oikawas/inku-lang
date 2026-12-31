@@ -1014,3 +1014,43 @@ fn the_laws_take_their_limits_from_the_run() {
     );
     choose(&answer, &wide, &high.composed).expect("seventy-one instructions pass 80");
 }
+
+#[test]
+fn paper_edges_reach_both_sides_for_one_line_and_keep_row_margins() {
+    let fixture = fixture();
+    let definitions = definitions();
+    for canvas in [None, Some("wide")] {
+        for (id, law, index) in [("en-03", "B1", 0), ("en-02", "B3", 1)] {
+            let case = fixture.cases.iter().find(|case| case.id == id).unwrap();
+            let (context, plugins, compiler) = context(case, canvas, &definitions);
+            let mut answer = case.answer.clone().unwrap();
+            answer["laws"][law]["targets"][index]["span"] = json!("edge");
+            let chosen = apply_laws_without_count_rule(&answer, &context, &case.composed).unwrap();
+            let lang = language(&case.lang);
+            let printed = chosen.print.source(lang, &plugins);
+            let score = compile_committed(
+                document(&printed, lang, &definitions),
+                &definitions,
+                &compiler,
+            )
+            .unwrap()
+            .score
+            .unwrap();
+            if id == "en-03" {
+                assert!(
+                    printed.contains(
+                        "from horizontal 0, vertical 0.381966 to horizontal 1, vertical 0.381966"
+                    ),
+                    "{printed}"
+                );
+                let line = &score.instructions[0];
+                assert!(
+                    (line.to.unwrap().x - line.from_.unwrap().x - 1.0).abs() < 1e-6,
+                    "{line:?}"
+                );
+            } else {
+                assert_eq!(printed, case.laws.as_deref().unwrap());
+            }
+        }
+    }
+}

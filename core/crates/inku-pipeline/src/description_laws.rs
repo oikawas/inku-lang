@@ -28,9 +28,9 @@ use serde_json::{Map, Value, json};
 use crate::core_boundary::ResolvedPaletteDto;
 use crate::description_composition::{
     At, CARDS, CompositionAnswer, GOLDEN, MARGIN, Takes, at_target, composition_targets,
-    law_things, number, proportion, spot,
+    law_things, number, proportion, spot, thing_span,
 };
-use crate::laws::{ComposedPlan, LawsContext, apply_cards, count_of, layers};
+use crate::laws::{ComposedPlan, GuideSpan, LawsContext, apply_cards, count_of, layers};
 
 /// A place within this of its target is right (short-edge units).
 pub const OK_PLACE: f64 = 0.02;
@@ -1201,7 +1201,12 @@ fn measure_mode(
                 At::Vertical(x) => (0, x),
                 At::Horizontal(y) => (1, y),
             };
-            let full = target["span"].as_str() == Some("full");
+            let span = thing_span(target, m.kind(thing));
+            if span == GuideSpan::Edge {
+                measure_edge(&mut m, law, thing, &members, b, k, place);
+                continue;
+            }
+            let full = span == GuideSpan::Full;
             let parts = m.doc.parts_of(thing);
             let first = m.doc.numbers(members[0]).clone();
             if members.len() == 1 && first.kind == PlaceKind::Segment && !first.row {
@@ -1607,6 +1612,76 @@ fn measure_mode(
         }
     }
     m.records
+}
+
+/// Transform all segments in the same frame. Moving them separately would
+/// break joints and turn short highlights into full-length strokes.
+fn measure_edge(
+    m: &mut Measurer<'_>,
+    law: &str,
+    thing: u64,
+    members: &[usize],
+    bounds: [f64; 4],
+    k: usize,
+    place: f64,
+) {
+    let along_axis = 1 - k;
+    let shift = place - center(bounds)[k];
+    let across = shift.abs() * m.doc.units[k];
+    let segments = members.iter().all(|&i| {
+        let n = m.doc.numbers(i);
+        n.kind == PlaceKind::Segment && n.values.len() == 4 && !n.row
+    });
+    if !segments {
+        let mut delta = [0.0; 2];
+        delta[k] = shift;
+        m.settle(
+            law,
+            thing,
+            Some(across),
+            "place",
+            OK_PLACE,
+            across > FAR_MOVE,
+            |doc| translate_thing(doc, thing, delta[0], delta[1]),
+        );
+        return;
+    }
+
+    let start = bounds[along_axis];
+    let width = bounds[along_axis + 2] - start;
+    let mut deviation = 0.0_f64;
+    let mut transverse = across;
+    let mut edits = Vec::new();
+    for &index in members {
+        let n = m.doc.numbers(index);
+        let mut goal = n.values.clone();
+        if members.len() == 1 {
+            let reverse = goal[along_axis] > goal[along_axis + 2];
+            (goal[along_axis], goal[along_axis + 2]) =
+                if reverse { (1.0, 0.0) } else { (0.0, 1.0) };
+            for end in [k, k + 2] {
+                transverse = transverse.max((goal[end] - place).abs() * m.doc.units[k]);
+                goal[end] = place;
+            }
+        } else {
+            for point in goal.chunks_exact_mut(2) {
+                if width > 0.0 {
+                    point[along_axis] = (point[along_axis] - start) / width;
+                }
+                point[k] += shift;
+            }
+        }
+        deviation = deviation.max(deviation_of(&n.values, &goal, m.doc.units));
+        edits.push((index, rewritten(&m.doc.lines[index], n, Some(&goal), None)));
+    }
+    let far = transverse > FAR_MOVE || width < 1.0 / FAR_SCALE;
+    m.settle(law, thing, Some(deviation), "place", OK_PLACE, far, |doc| {
+        if doc.rewrite(edits) {
+            Fit::Done
+        } else {
+            Fit::Refused
+        }
+    });
 }
 
 /// A line's numbers laid along a law's line through `place` on axis `k`:
@@ -2416,6 +2491,161 @@ fn build_card(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn guide_answer(kind: &str, at: &str, span: &str) -> CompositionAnswer {
+        serde_json::from_value(json!({
+            "thesis":"x","form":"bands",
+            "things":[{"thing":1,"what":"岸","role":"field","kind":kind,"quote":"岸"}],
+            "main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":at,"span":span}]}},"reason":"r"
+        }))
+        .unwrap()
+    }
+
+    fn fit_segments(
+        lines: &[[f64; 4]],
+        at: &str,
+        span: &str,
+        units: [f64; 2],
+    ) -> (LawMeasure, Vec<Vec<f64>>) {
+        let written: Vec<_> = lines
+            .iter()
+            .map(|[x, y, u, v]| {
+                format!("画面の横{x}、縦{y}から横{u}、縦{v}まで、黒の細い線を引く。")
+            })
+            .collect();
+        let items: Vec<_> = written.iter().map(|s| (1, s.as_str())).collect();
+        let mut doc =
+            ThingDocument::new(&sentences(&items), ResolvedInstructionLanguage::Ja, units);
+        let record = measure(&mut doc, &guide_answer("line", at, span), true).remove(0);
+        (
+            record,
+            (0..lines.len())
+                .map(|i| doc.numbers(i).values.clone())
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn paper_edges_keep_direction_and_ignore_the_long_side_when_testing_distance() {
+        for units in [[1., 1.], [16. / 9., 1.], [1., 16. / 9.]] {
+            for (at, line, want) in [
+                (
+                    "line_top",
+                    [0.882, 0.4, 0.118, 0.4],
+                    [1., 0.381966, 0., 0.381966],
+                ),
+                (
+                    "line_left",
+                    [0.4, 0.118, 0.4, 0.882],
+                    [0.381966, 0., 0.381966, 1.],
+                ),
+            ] {
+                let (record, values) = fit_segments(&[line], at, "edge", units);
+                assert_eq!(record.state, MeasureState::Fitted, "{record:?}");
+                assert_eq!(values[0], want);
+            }
+            for line in [[0.118, 0.54, 0.882, 0.54], [0.2, 0.38, 0.8, 0.38]] {
+                assert_eq!(
+                    fit_segments(&[line], "line_top", "edge", units).0.state,
+                    MeasureState::Far
+                );
+            }
+        }
+        let line = [0.05, 0.42, 0.95, 0.42];
+        for (span, a, b) in [("full", 0.118, 0.882), ("current", 0.05, 0.95)] {
+            assert_eq!(
+                fit_segments(&[line], "line_top", span, [1., 1.]).1[0],
+                [a, 0.381966, b, 0.381966]
+            );
+        }
+    }
+
+    #[test]
+    fn paper_edges_preserve_overprinting_and_both_tight_and_wide_bundles() {
+        for (gap, y) in [(0., 0.4), (0.009, 0.409), (0.04, 0.44)] {
+            let lines = [[0.118, 0.4, 0.882, 0.4], [0.118, y, 0.882, y]];
+            let (record, values) = fit_segments(&lines, "line_top", "edge", [1., 1.]);
+            assert_eq!(record.state, MeasureState::Fitted);
+            for (v, y) in values
+                .iter()
+                .zip([0.381966 - gap / 2., 0.381966 + gap / 2.])
+            {
+                assert_eq!([v[0], v[2]], [0., 1.]);
+                assert!((v[1] - y).abs() < 1e-6 && (v[3] - y).abs() < 1e-6);
+            }
+        }
+    }
+
+    #[test]
+    fn paper_edges_preserve_joints_and_relative_highlight_length() {
+        let lines = [
+            [0.1, 0.4, 0.3, 0.44],
+            [0.3, 0.44, 0.7, 0.36],
+            [0.7, 0.36, 0.9, 0.4],
+            [0.3, 0.4, 0.5, 0.4],
+        ];
+        let (record, v) = fit_segments(&lines, "line_top", "edge", [1., 1.]);
+        assert_eq!(record.state, MeasureState::Fitted);
+        assert_eq!(v[0], [0., 0.381966, 0.25, 0.421966]);
+        assert_eq!(v[0][2..], v[1][..2]);
+        assert_eq!(v[1][2..], v[2][..2]);
+        assert_eq!(v[2], [0.75, 0.341966, 1., 0.381966]);
+        assert_eq!(v[3], [0.25, 0.381966, 0.5, 0.381966]);
+    }
+
+    #[test]
+    fn paper_edges_leave_a_complete_or_interrupted_horizon_alone() {
+        let line = |a, b| [a, 0.381966, b, 0.381966];
+        for lines in [
+            vec![line(0., 1.)],
+            vec![line(0., 1.), line(0.2, 0.4)],
+            vec![line(0., 0.38), line(0.62, 1.)],
+        ] {
+            let (record, v) = fit_segments(&lines, "line_top", "edge", [1., 1.]);
+            assert_eq!(record.state, MeasureState::Ok);
+            assert_eq!(record.deviation, Some(0.));
+            assert_eq!(v, lines);
+        }
+    }
+
+    #[test]
+    fn paper_edges_move_an_arc_or_mixed_thing_as_a_unit() {
+        let arc = "画面の横0.5、縦0.45の位置に、弦長0.32、矢高0.08の黒の弧を1個置く。";
+        let line = "画面の横0.1、縦0.45から横0.9、縦0.45まで、黒の細い線を引く。";
+        for lines in [vec![(1, arc)], vec![(1, arc), (1, line)]] {
+            let mut doc = placed(&lines);
+            let records = measure(&mut doc, &guide_answer("line", "line_top", "edge"), true);
+            assert_eq!(records[0].state, MeasureState::Fitted, "{records:?}");
+            assert_eq!(doc.numbers(0).values, [0.5, 0.381966]);
+            assert!(doc.sentences()[0].text.contains("弦長0.32、矢高0.08"));
+            if lines.len() == 2 {
+                assert_eq!(doc.numbers(1).values, [0.1, 0.381966, 0.9, 0.381966]);
+            }
+        }
+    }
+
+    #[test]
+    fn paper_edges_fall_back_to_margins_for_a_row() {
+        let fit = |span| {
+            let mut doc = placed(&[
+                (
+                    1,
+                    "画面の横0.12、縦0.45の位置に、直径0.04の黒の円を1個置く。",
+                ),
+                (
+                    1,
+                    "画面の横0.88、縦0.45の位置に、直径0.04の黒の円を1個置く。",
+                ),
+            ]);
+            let a = guide_answer("row", "line_top", span);
+            let result = measure(&mut doc, &a, true);
+            assert_eq!(result[0].state, MeasureState::Fitted);
+            assert_eq!(doc.numbers(0).values, [0.118, 0.381966]);
+            assert_eq!(doc.numbers(1).values, [0.882, 0.381966]);
+            composition_targets(&a, ResolvedInstructionLanguage::Ja)
+        };
+        assert_eq!(fit("edge"), fit("full"));
+    }
 
     #[test]
     fn object_word_has_the_numeric_place_of_its_square() {

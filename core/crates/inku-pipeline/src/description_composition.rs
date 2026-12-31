@@ -23,7 +23,7 @@ use crate::description_ddl::{
     DescriptionDdlContext, DescriptionReading, description_message, folded,
 };
 use crate::image_ddl::finish_image_prompt;
-use crate::laws::{LAWS, conform, law_words, laws_request_schema};
+use crate::laws::{GuideSpan, LAWS, conform, law_words, laws_request_schema};
 use crate::prompts::{
     LlmPrompt, LlmStage, MacroPromptEntry, PromptError, PromptLimits, hash_prompt, require_within,
 };
@@ -1160,6 +1160,10 @@ const THIRDS: (f64, f64) = (1.0 / 3.0, 2.0 / 3.0);
 /// A full span's margin from the edges (the laws stage's).
 pub(crate) const MARGIN: f64 = 0.118;
 
+pub(crate) fn thing_span(target: &Value, kind: &str) -> GuideSpan {
+    GuideSpan::resolve(target["span"].as_str().unwrap_or("current"), kind == "line")
+}
+
 /// The two cuts of a proportion law.
 pub(crate) fn proportion(law: &str, value: &Value) -> (f64, f64) {
     match law {
@@ -1623,7 +1627,7 @@ pub fn composition_targets(
                             number(place)
                         )
                     };
-                    let full = target["span"].as_str() == Some("full");
+                    let span = thing_span(target, kind_of(thing));
                     let across = match (ja, vertical) {
                         (true, true) => "縦",
                         (true, false) => "横",
@@ -1631,7 +1635,12 @@ pub fn composition_targets(
                         (false, false) => "horizontal",
                     };
                     match kind_of(thing) {
-                        "line" => out.push(match (ja, full) {
+                        "line" if span == GuideSpan::Edge => out.push(if ja {
+                            format!("{}を {line_words}に沿わせ、{across}0.0 から 1.0 まで、紙の端から端まで渡す。何本かの線で描く時は、物全体の両端を紙の端に届かせ、物の中心をこの線に置く{tail}{end}", name(thing))
+                        } else {
+                            format!("Lay {} along {line_words}, from {across} 0.0 to 1.0, one edge of the paper to the other; when several lines draw it, let the whole thing reach both edges and put its center on the line{tail}{end}", name(thing))
+                        }),
+                        "line" => out.push(match (ja, span == GuideSpan::Full) {
                             (true, true) => format!(
                                 "{}を {line_words}に沿わせ、{across}0.118 から 0.882 まで渡す。線と直角の向きに何本かの線を重ねた束なら、束の中心をこの線に置き、各線を同じく渡す{tail}{end}",
                                 name(thing)
@@ -1649,7 +1658,7 @@ pub fn composition_targets(
                                 name(thing)
                             ),
                         }),
-                        "row" => out.push(match (ja, full) {
+                        "row" => out.push(match (ja, span == GuideSpan::Full) {
                             (true, true) => format!(
                                 "{}を {line_words}の上に並べ、{across}0.118 から 0.882 まで渡す{tail}{end}",
                                 name(thing)
@@ -1677,13 +1686,29 @@ pub fn composition_targets(
             }
             "B5" => {
                 for target in targets {
-                    let path = pick(&PATHS, target["path"].as_str().unwrap_or_default(), ja);
-                    let thing = name(target["thing"].as_u64());
-                    out.push(if ja {
+                    let key = target["path"].as_str().unwrap_or_default();
+                    let path = pick(&PATHS, key, ja);
+                    let id = target["thing"].as_u64();
+                    let thing = name(id);
+                    let mut words = if ja {
                         format!("{thing}を {path} の上に置く（B5 骨組み）。")
                     } else {
                         format!("Place {thing} on {path} (B5, the armature).")
-                    });
+                    };
+                    if kind_of(id) == "line" && matches!(key, "diagonal_down" | "diagonal_up") {
+                        let (a, b) = if key == "diagonal_down" {
+                            ("0.0", "1.0")
+                        } else {
+                            ("1.0", "0.0")
+                        };
+                        if ja {
+                            words.push_str(&format!("両端とも画面の外へ続く線なら、隅から隅（横0.0、縦{a} から 横1.0、縦{b}）まで引く。"));
+                        } else {
+                            words.pop();
+                            words.push_str(&format!("; if it is a line that goes on past the canvas at both ends, draw it from corner to corner (horizontal 0.0, vertical {a} to horizontal 1.0, vertical {b})."));
+                        }
+                    }
+                    out.push(words);
                 }
             }
             "B6" => {
@@ -2057,8 +2082,8 @@ const QUOTE_UNREAD: [&str; 2] = [
 ];
 
 const AT_NOTE: [&str; 2] = [
-    r#"比例（B1〜B4）の at: point_ul・point_ur・point_ll・point_lr は 4 つの交点（左上・右上・左下・右下）、line_left・line_right は左と右の縦の線、line_top・line_bottom は上と下の横の線。span（線か列の物を線に置く時だけ）: full は全幅（端から 0.118 の余白）、current は描いた長さのまま。線の物は線に沿い、列の物は線の上に並ぶ。交点か線に置く物は、物の中心（その物の形が占める四角の中心）がそこに来る。"#,
-    r#"at for the proportion laws (B1 to B4): point_ul, point_ur, point_ll and point_lr are the four crossings (upper left, upper right, lower left, lower right); line_left and line_right are the left and right vertical lines; line_top and line_bottom are the upper and lower horizontal lines. span (only when placing a line or a row thing on a line): full is the full width (a margin of 0.118 from the edges), current keeps the drawn length. A line thing is laid along the line, and a row thing is lined up on it. A thing placed at a crossing or on a line has its center (the center of the box its shapes take) there."#,
+    r#"比例（B1〜B4）の at: point_ul・point_ur・point_ll・point_lr は 4 つの交点（左上・右上・左下・右下）、line_left・line_right は左と右の縦の線、line_top・line_bottom は上と下の横の線。span（線か列の物を線に置く時だけ。線の両端がどこに来るかで選ぶ）: edge は紙の端から端まで（画面を分ける線と、両端とも画面の外へ続く物。水平線・岸・卓の縁・画面を横切る綱など）、full は両端に 0.118 の余白を残した長さ（両端とも画面の中にある長い物。竿・櫛の背など）、current は描いた長さのまま（片方の端だけが画面の外へ出る物や、短い物）。列の物は full か current。線の物は線に沿い、列の物は線の上に並ぶ。交点か線に置く物は、物の中心（その物の形が占める四角の中心）がそこに来る。"#,
+    r#"at for the proportion laws (B1 to B4): point_ul, point_ur, point_ll and point_lr are the four crossings (upper left, upper right, lower left, lower right); line_left and line_right are the left and right vertical lines; line_top and line_bottom are the upper and lower horizontal lines. span (only when placing a line or a row thing on a line; choose it by where the two ends come): edge runs from one edge of the paper to the other (a line that divides the canvas, or a thing that goes on past it at both ends: a horizon, a shore, a table's far edge, a rope crossing the canvas), full leaves a margin of 0.118 at both ends (a long thing with both ends inside the canvas: a pole, the back of a comb), current keeps the drawn length (a thing with only one end past the edge, or a short one). A row thing takes full or current. A line thing is laid along the line, and a row thing is lined up on it. A thing placed at a crossing or on a line has its center (the center of the box its shapes take) there."#,
 ];
 
 /// How the values a law chooses "for each thing" are written: B1's example
@@ -2171,8 +2196,8 @@ const EXAMPLE_DESCRIPTION: [&str; 2] = [
 ];
 
 const EXAMPLE_ANSWER: [&str; 2] = [
-    r#"{"thesis":"一本の木を黄金分割の左の線に高く立て、右の広い雪の野を空け、赤い実を木の上の一か所に密に集める。","form":"one_corner","things":[{"thing":1,"what":"一本の木の幹","role":"focal","kind":"line","quote":"一本の木"},{"thing":2,"what":"赤い実","role":"accent","kind":"cluster","quote":"赤い実"},{"thing":3,"what":"雪の野の地平","role":"field","kind":"line","quote":"雪の野"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"line_left","span":"full"},{"thing":3,"at":"line_bottom","span":"full"}]},"C1":{"targets":[{"thing":2,"count":21}],"spot":"golden_ul","extent":"0.15"},"B21":{"targets":[{"thing":3,"hand":"fine"}]}},"reason":"「一本の木が立っていた」の孤り立つ姿を画の骨にするため、幹を黄金分割の左の線に全幅で立て、一角の型で右を広く空けた。"}"#,
-    r#"{"thesis":"Stand the single tree tall on the golden section's left line, leave the wide snowy field open to the right, and gather the red berries densely in one place up in the tree.","form":"one_corner","things":[{"thing":1,"what":"the trunk of the single tree","role":"focal","kind":"line","quote":"a single tree"},{"thing":2,"what":"red berries","role":"accent","kind":"cluster","quote":"red berries"},{"thing":3,"what":"the horizon of the snowy field","role":"field","kind":"line","quote":"a snowy field"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"line_left","span":"full"},{"thing":3,"at":"line_bottom","span":"full"}]},"C1":{"targets":[{"thing":2,"count":21}],"spot":"golden_ul","extent":"0.15"},"B21":{"targets":[{"thing":3,"hand":"fine"}]}},"reason":"To make the lone stance of “a single tree … stood” the bone of the picture, the trunk stands at full length on the golden section's left line, and the one-corner form leaves the right wide open."}"#,
+    r#"{"thesis":"一本の木を黄金分割の左の線に高く立て、右の広い雪の野を空け、赤い実を木の上の一か所に密に集める。","form":"one_corner","things":[{"thing":1,"what":"一本の木の幹","role":"focal","kind":"line","quote":"一本の木"},{"thing":2,"what":"赤い実","role":"accent","kind":"cluster","quote":"赤い実"},{"thing":3,"what":"雪の野の地平","role":"field","kind":"line","quote":"雪の野"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"line_left","span":"full"},{"thing":3,"at":"line_bottom","span":"edge"}]},"C1":{"targets":[{"thing":2,"count":21}],"spot":"golden_ul","extent":"0.15"},"B21":{"targets":[{"thing":3,"hand":"fine"}]}},"reason":"「一本の木が立っていた」の孤り立つ姿を画の骨にするため、幹を黄金分割の左の線に両端に余白を残して立て、一角の型で右を広く空けた。"}"#,
+    r#"{"thesis":"Stand the single tree tall on the golden section's left line, leave the wide snowy field open to the right, and gather the red berries densely in one place up in the tree.","form":"one_corner","things":[{"thing":1,"what":"the trunk of the single tree","role":"focal","kind":"line","quote":"a single tree"},{"thing":2,"what":"red berries","role":"accent","kind":"cluster","quote":"red berries"},{"thing":3,"what":"the horizon of the snowy field","role":"field","kind":"line","quote":"a snowy field"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"line_left","span":"full"},{"thing":3,"at":"line_bottom","span":"edge"}]},"C1":{"targets":[{"thing":2,"count":21}],"spot":"golden_ul","extent":"0.15"},"B21":{"targets":[{"thing":3,"hand":"fine"}]}},"reason":"To make the lone stance of “a single tree … stood” the bone of the picture, the trunk stands tall on the golden section's left line with a margin at both ends, and the one-corner form leaves the right wide open."}"#,
 ];
 
 const COMPOSE_FEEDBACK: [&str; 2] = [
@@ -2465,6 +2490,92 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paper_edges_are_in_the_schema_and_both_examples() {
+        let schema = composition_response_schema();
+        for (i, answer) in EXAMPLE_ANSWER.iter().enumerate() {
+            let mut v: Value = serde_json::from_str(answer).unwrap();
+            assert_eq!(v["laws"]["B1"]["targets"][0]["span"], "full");
+            assert_eq!(v["laws"]["B1"]["targets"][1]["span"], "edge");
+            conform(&v, &schema, "answer").unwrap();
+            let lang = [
+                ResolvedInstructionLanguage::Ja,
+                ResolvedInstructionLanguage::En,
+            ][i];
+            check_composition_fixed(
+                answer,
+                EXAMPLE_DESCRIPTION[i],
+                None,
+                lang,
+                crate::focused_flow::config().prompt_limits,
+                &[],
+                FixedComposition::default(),
+            )
+            .unwrap();
+            v["laws"]["B1"]["targets"][1]["span"] = json!("wide");
+            assert!(conform(&v, &schema, "answer").is_err());
+        }
+    }
+
+    #[test]
+    fn paper_edges_and_corners_are_targets_only_for_lines() {
+        use ResolvedInstructionLanguage::{En, Ja};
+        let targets = |kind: &str, law: &str, t: Value, lang| {
+            let a:CompositionAnswer=serde_json::from_value(json!({"thesis":"x","form":"bands","things":[{"thing":1,"what":"岸","role":"field","kind":kind,"quote":"岸"}],"main_law":law,"laws":{(law):{"targets":[t]}},"reason":"r"})).unwrap();
+            composition_targets(&a, lang).join("\n")
+        };
+        for lang in [Ja, En] {
+            for (at, axis) in [
+                ("line_top", ["横", "horizontal"]),
+                ("line_left", ["縦", "vertical"]),
+            ] {
+                let words =
+                    |kind, span| targets(kind, "B1", json!({"thing":1,"at":at,"span":span}), lang);
+                let text = words("line", "edge");
+                let expected = if lang == Ja {
+                    format!("{}0.0 から 1.0 まで、紙の端から端まで", axis[0])
+                } else {
+                    format!(
+                        "from {} 0.0 to 1.0, one edge of the paper to the other",
+                        axis[1]
+                    )
+                };
+                assert!(text.contains(&expected), "{text}");
+                assert_eq!(words("row", "edge"), words("row", "full"));
+            }
+            for path in [
+                "diagonal_up",
+                "diagonal_down",
+                "center_horizontal",
+                "center_vertical",
+            ] {
+                for kind in ["line", "row"] {
+                    let text = targets(kind, "B5", json!({"thing":1,"path":path}), lang);
+                    let corner = if lang == Ja {
+                        "隅から隅"
+                    } else {
+                        "corner to corner"
+                    };
+                    let diagonal = kind == "line" && path.starts_with("diagonal");
+                    assert_eq!(text.contains(corner), diagonal, "{text}");
+                    if diagonal {
+                        let (a, b) = if path == "diagonal_up" {
+                            ("1.0", "0.0")
+                        } else {
+                            ("0.0", "1.0")
+                        };
+                        let coords = if lang == Ja {
+                            format!("横0.0、縦{a} から 横1.0、縦{b}")
+                        } else {
+                            format!("horizontal 0.0, vertical {a} to horizontal 1.0, vertical {b}")
+                        };
+                        assert!(text.contains(&coords), "{text}");
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn composition_check_retains_the_numeric_bounds_removed_from_gemini_wire() {

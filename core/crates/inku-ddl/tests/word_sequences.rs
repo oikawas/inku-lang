@@ -195,3 +195,28 @@ fn unrelated_words_and_unknown_names_do_not_join_other_sentences() {
     assert!(unknown.score().is_none());
     assert!(!unknown.upstream_diagnostics().is_empty());
 }
+
+#[test]
+fn the_row_count_can_precede_or_follow_the_alternating_marker() {
+    for (phrase, count, expected) in [
+        ("｛すすき｝と円を7個交互に", 7, None),
+        ("円と｛すすき｝を6個、交互に", 6, None),
+        ("円と5本の｛すすき｝を6個交互に", 6, Some("5")),
+        ("｛すすき｝と円を交互に7個", 7, None),
+        ("｛葦｝と赤い円を6個交互に", 6, None),
+    ] {
+        let (r, args) = compile(&format!(
+            "画面の横0.1、縦0.5から横0.9、縦0.5まで、{phrase}並べる。"
+        ));
+        let score = r.score().unwrap();
+        let group = &score.placement_groups[0];
+        assert_eq!(group.members.len(), 2, "{phrase}");
+        assert_eq!(
+            group.cycle_members.as_ref().unwrap().occurrence_count,
+            count,
+            "{phrase}"
+        );
+        assert_eq!(args, expected.into_iter().collect::<Vec<_>>(), "{phrase}");
+        assert!(r.upstream_diagnostics().is_empty(), "{phrase}");
+    }
+}

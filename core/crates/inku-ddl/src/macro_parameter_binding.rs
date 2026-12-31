@@ -307,7 +307,7 @@ fn build_parameter_bindings_with_identities(
             document,
             &macro_resolution,
             clause_index,
-            invocations.len(),
+            &invocations,
             exact_enabled,
         ) {
             Some(facts) => facts,
@@ -545,7 +545,7 @@ fn clause_facts(
     document: &NormalizedDdlDocument,
     macro_resolution: &MacroInvocationLockResolutionResult,
     clause_index: usize,
-    word_count: usize,
+    invocations: &[PreparedInvocation<'_>],
     exact_enabled: bool,
 ) -> Option<Vec<Fact>> {
     let attachment = &macro_resolution
@@ -561,16 +561,35 @@ fn clause_facts(
         .get(clause_index)?;
     // A count outside the members belongs to their sequence. Keep counts
     // inside the list available to the word (e.g. 5本の｛すすき｝).
-    let sequence = clause.atoms.iter().position(|atom| {
-        matches!(atom, ClauseAtom::RemainingRole(term)
-            if term.role == crate::RemainingRoleKind::Sequence)
-    }).filter(|_| {
-        word_count > 1 || clause.atoms.iter().any(|atom| {
-            matches!(atom, ClauseAtom::CoreRole(term) if term.role == crate::CoreRoleKind::Primitive)
-        })
+    let last_shape = clause.atoms.iter().rposition(|atom| {
+        matches!(atom, ClauseAtom::CoreRole(term) if term.role == crate::CoreRoleKind::Primitive)
     });
-    let sequence_counts = sequence.map(|op| match document.language() {
-        crate::ResolvedInstructionLanguage::Ja => op + 1..clause.atoms.len(),
+    let sequence = clause
+        .atoms
+        .iter()
+        .enumerate()
+        .find_map(|(index, atom)| match atom {
+            ClauseAtom::RemainingRole(term) if term.role == crate::RemainingRoleKind::Sequence => {
+                Some((index, term))
+            }
+            _ => None,
+        })
+        .filter(|_| invocations.len() > 1 || last_shape.is_some());
+    let sequence_counts = sequence.map(|(op, term)| match document.language() {
+        crate::ResolvedInstructionLanguage::Ja => {
+            // Both AとBを7個交互に and AとBを交互に7個 count the whole row.
+            let boundary = if term.canonical_surface_ja == "交互に" {
+                invocations
+                    .iter()
+                    .map(|word| word.resolved.atom_index)
+                    .chain(last_shape)
+                    .max()
+                    .unwrap_or(op)
+            } else {
+                op
+            };
+            boundary + 1..clause.atoms.len()
+        }
         crate::ResolvedInstructionLanguage::En => {
             // "line up 8, alternating ..." or "line up 8, repeating ... in order".
             let start = clause.atoms[..op]

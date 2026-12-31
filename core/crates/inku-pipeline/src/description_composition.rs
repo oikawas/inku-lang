@@ -2019,11 +2019,11 @@ pub fn composition_targets(
                 let density = text(value, "kyu_density");
                 out.push(if ja {
                     format!(
-                        "{thing}を{direction}、序・破・急の三段の列にする。長さの比は {lengths}、破では{change}を変え、急は序の {density} 倍の密度にする。{thing}は、6 つ以上の形の列を 1 文で書く。道具がその文から三段の列を作る（C5 序破急）。"
+                        "{thing}を{direction}、序・破・急の三段の列にする。長さの比は {lengths}、破では{change}を変え、急は序の {density} 倍の密度にする。{thing}は、6 つ以上の形の列を、両端の位置（横…、縦…から横…、縦…まで）を付けて 1 文で書く。散らす物は、範囲を付けて 1 文で書いてよい。道具がその文から、書いた両端の間か範囲の中に三段を作る。決まり 28 の「位置は仮でよい」は当てず、置く所に書く（C5 序破急）。"
                     )
                 } else {
                     format!(
-                        "Make {thing} a row in the three stages jo, ha and kyu {direction}: lengths {lengths}, ha changes {change}, kyu {density} times as dense as jo. Write {thing} as a row of 6 shapes or more in one sentence; the tool makes the three stages from it (C5, jo-ha-kyu)."
+                        "Make {thing} a row in the three stages jo, ha and kyu {direction}: lengths {lengths}, ha changes {change}, kyu {density} times as dense as jo. Write {thing} as a row of 6 shapes or more in one sentence, giving its two ends (from horizontal …, vertical … to horizontal …, vertical …); a scattered thing may give its range instead. From it the tool makes the three stages between those ends or inside that range. Rule 28's \"its place may be provisional\" does not apply: write it where it goes (C5, jo-ha-kyu)."
                     )
                 });
             }
@@ -2515,6 +2515,43 @@ mod tests {
             .unwrap();
             v["laws"]["B1"]["targets"][1]["span"] = json!("wide");
             assert!(conform(&v, &schema, "answer").is_err());
+        }
+    }
+
+    #[test]
+    fn rhythm_targets_keep_the_phrases_review_can_waive() {
+        let answer: CompositionAnswer = serde_json::from_value(json!({
+            "thesis":"x", "form":"bands",
+            "things":[{"thing":1,"what":"marks","role":"field","kind":"row","quote":"marks"}],
+            "main_law":"C5",
+            "laws":{"C5":{"thing":1,"direction":"left_to_right","lengths":"3:2:1",
+                "break_change":"size","kyu_density":"3"}},
+            "reason":"r"
+        }))
+        .unwrap();
+        for (lang, review, quotes, ends, range) in [
+            (
+                ResolvedInstructionLanguage::Ja,
+                UNARRANGED[0],
+                ["1 文で書く", "道具がその文から"],
+                "両端",
+                "範囲",
+            ),
+            (
+                ResolvedInstructionLanguage::En,
+                UNARRANGED[1],
+                ["in one sentence", "the tool makes"],
+                "two ends",
+                "range",
+            ),
+        ] {
+            let target = composition_targets(&answer, lang).join(" ");
+            assert!(
+                quotes
+                    .iter()
+                    .all(|q| review.contains(q) && target.contains(q))
+            );
+            assert!(target.contains(ends) && target.contains(range) && target.contains("28"));
         }
     }
 

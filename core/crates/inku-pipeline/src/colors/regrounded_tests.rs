@@ -16,12 +16,14 @@ fn hex(text: &str) -> String {
     // instruction here; drop its Debug text so the digests stay the ones taken
     // before the field existed. The same for the context's limits (2026-12-08),
     // which none of these answers reaches. And the plan layer's free-line
-    // direction (2026-12-19), which is never set here.
+    // direction (2026-12-19), which is never set here. A regrounded context
+    // does not offer C9 choices, so its flat-fill cache is empty.
     let text = text
         .replace(", process: None", "")
         .replace(", boards: {}", "")
         .replace(", shared_lines: {}", "")
         .replace(", resting: {}", "")
+        .replace(", flat: {}", "")
         .replace(", free_line_direction: None", "")
         .replace(
             ", limits: ScoreLimits { max_instructions: 64, max_marks: 400 }",

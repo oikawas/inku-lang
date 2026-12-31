@@ -477,3 +477,195 @@ fn ground_and_both_members_match_the_chosen_score() {
     let (after, _) = apply_colors_with_definitions(&source, &plan, &chosen, Ja, &[]);
     assert!(after.contains(line));
 }
+
+#[test]
+fn grain_and_outline_contrast_on_light_and_dark_paper() {
+    use crate::appearance::{Painter, Seeds, Shares};
+    let palette = crate::laws::board_test_palette(false);
+    let rgb: Vec<_> = palette
+        .observations
+        .unwrap()
+        .iter()
+        .map(|p| (p.abstract_color, p.concrete_rgb))
+        .collect();
+    let painter = Painter::new(&rgb, "square", Seeds::default(), Default::default()).unwrap();
+    let contrast = |source: &str| {
+        let score = compiled(source, En);
+        let drawing = painter.try_drawing(&score, &mut Shares::default()).unwrap();
+        assert!(drawing.looks[&0].read);
+        drawing.looks[&0].contrast
+    };
+    for (ground, mark, expected) in [
+        ("white", "red chalk flat square side length 0.7", 0.519),
+        (
+            "white",
+            "red pencil faint flat square side length 0.7",
+            0.132,
+        ),
+        ("white", "red pencil faint flat circle diameter 0.02", 0.150),
+        (
+            "white",
+            "red silverpoint flat ellipse width 0.001, height 0.5",
+            0.127,
+        ),
+        ("black", "white chalk flat square side length 0.7", 0.732),
+        (
+            "black",
+            "white pencil faint flat square side length 0.7",
+            0.190,
+        ),
+    ] {
+        let actual = contrast(&format!(
+            "Aspect ratio 1:1.\nFill the background with {ground}.\nPlace one {mark} at horizontal 0.5, vertical 0.5."
+        ));
+        assert!((actual - expected).abs() <= 0.01, "{mark}: {actual}");
+    }
+    // A stroke without a face retains its pre-change estimate.
+    let line = contrast(&format!(
+        "{EN_HEAD}Draw one black silverpoint thin line from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5."
+    ));
+    assert!((line - 0.137_271_367_104_497).abs() < 1e-12, "{line}");
+}
+
+#[test]
+fn a_flat_chalk_layer_accepts_a_named_color_in_both_languages() {
+    let a = json!({"main_law":"B14","laws":{"B14":{"layers":[1]},"B17":{"accent":"black"}},"colors":{"layers":[{"layer":0,"color":"yellow"}]},"reason":""});
+    for (lang, source) in [
+        (
+            Ja,
+            format!(
+                "{JA_HEAD}画面の横0.5、縦0.5の位置に、一辺0.55の灰のチョークの塗りの四角を1個置く。\n画面の横0.1、縦0.9から横0.8、縦0.9まで、直径0.02の黒の塗りの円を4個並べる。"
+            ),
+        ),
+        (
+            En,
+            format!(
+                "{EN_HEAD}Place one gray chalk flat square side length 0.55 at horizontal 0.5, vertical 0.5.\nArrange 4 black flat circles diameter 0.02 from horizontal 0.1, vertical 0.9 to horizontal 0.8, vertical 0.9."
+            ),
+        ),
+    ] {
+        let ctx = context(&source, lang).0;
+        let rows = ctx.layer_lines(lang);
+        let index = rows[0].split(" | ").position(|s| s == "unseen").unwrap();
+        let hidden = rows[1].split(" | ").nth(index).unwrap();
+        assert!(!hidden.split(',').any(|s| s == "yellow"), "{rows:?}");
+        let score = super::paint_colors(&a, &ctx).unwrap().0;
+        assert_eq!(score.instructions[0].color, inku_score::Color::Yellow);
+    }
+}
+
+fn textured_square(surface: &str) -> String {
+    format!(
+        "{EN_HEAD}Place one gray {surface} square side length 0.55 at horizontal 0.5, vertical 0.5.\nPlace one black flat circle diameter 0.05 at horizontal 0.9, vertical 0.9."
+    )
+}
+
+fn c9_answer(color: &str, area: &str, others: &str) -> Value {
+    json!({"main_law":"C9","laws":{"C9":{"layer":0,"color":color,"area":area,"others":others}},"reason":""})
+}
+
+#[test]
+fn c9_measures_the_surface_that_the_printed_sentence_draws() {
+    for surface in [
+        "chalk grain",
+        "watercolor sweep",
+        "pen stipple",
+        "pen underpainted stipple",
+    ] {
+        let source = textured_square(surface);
+        let (ctx, plan) = context(&source, En);
+        let before = &ctx.score.instructions[0];
+        assert!(before.surface.is_some(), "{surface}");
+        assert_eq!(before.filled, surface.contains("underpainted"));
+        let a = c9_answer("red", "15-30", "keep");
+        let measured = super::paint_colors(&a, &ctx).unwrap().0;
+        let chosen = apply_colors(&a, &ctx).unwrap();
+        let (printed, _) = apply_colors_with_definitions(&source, &plan, &chosen, En, &[]);
+        let drawn = compiled(&printed, En);
+        let mark = &measured.instructions[0];
+        assert!(mark.filled && drawn.instructions[0].filled, "{printed}");
+        assert_eq!(mark.surface, drawn.instructions[0].surface, "{printed}");
+        assert_eq!(mark.surface.is_some(), before.filled, "{surface}");
+    }
+}
+
+fn c9_line(ctx: &ColorsContext) -> String {
+    ctx.choice_lines(1)
+        .into_iter()
+        .find(|s| s.starts_with("- C9:"))
+        .unwrap()
+}
+
+#[test]
+fn c9_offers_only_colors_seen_after_flattening() {
+    use inku_score::Color;
+    let mut applied = 0;
+    for surface in [
+        "chalk grain",
+        "watercolor faint sweep",
+        "watercolor sweep",
+        "pen stipple",
+        "pen underpainted stipple",
+    ] {
+        let ctx = context(&textured_square(surface), En).0;
+        let line = c9_line(&ctx);
+        if surface == "watercolor faint sweep" {
+            assert!(ctx.seen(0, Color::Red) >= super::VISIBLE);
+            assert!(ctx.seen_flat(0, Color::Red) < super::VISIBLE);
+            assert!(!line.contains("→"), "{line}");
+            assert_eq!(
+                super::paint_colors(&c9_answer("red", "15-30", "keep"), &ctx)
+                    .unwrap_err()
+                    .code,
+                "invisible_color"
+            );
+            continue;
+        }
+        if surface == "chalk grain" {
+            assert!(ctx.seen(0, Color::Yellow) < super::VISIBLE);
+            assert!(ctx.seen_flat(0, Color::Yellow) >= super::VISIBLE);
+            assert!(line.contains("yellow"), "{line}");
+        }
+        let (layer, colors) = line.split_once(" → ").unwrap_or_else(|| panic!("{line}"));
+        assert!(layer.ends_with("0 (15-30, 30-50)"), "{line}");
+        for color in colors.split(", ") {
+            for area in ["15-30", "30-50"] {
+                for others in ["keep", "neutral"] {
+                    let a = c9_answer(color, area, others);
+                    super::paint_colors(&a, &ctx)
+                        .unwrap_or_else(|e| panic!("{surface} {a}: {e:?}"));
+                    applied += 1;
+                }
+            }
+        }
+    }
+    assert!(applied >= 40, "{applied}");
+}
+
+#[test]
+fn c9_refuses_the_ground_paint_even_on_an_unreadable_etching() {
+    use inku_score::Color;
+    let mut palette = crate::laws::board_test_palette(false);
+    // Make blue one of the three strong colors.
+    let blue = palette
+        .observations
+        .as_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|p| p.abstract_color == Color::Blue)
+        .unwrap();
+    blue.concrete_rgb = [0, 0, 255];
+    palette.background = blue.clone();
+    let source = textured_square("etching flat").replace("with white", "with blue");
+    let ctx = context_with_palette(&source, En, &palette).0;
+    assert!(ctx.vivid.contains(&Color::Blue));
+    assert!(!ctx.look(0, Color::Blue).unwrap().read);
+    let line = c9_line(&ctx);
+    assert!(line.contains("→") && !line.contains("blue"), "{line}");
+    assert_eq!(
+        super::paint_colors(&c9_answer("blue", "15-30", "keep"), &ctx)
+            .unwrap_err()
+            .code,
+        "invisible_color"
+    );
+}

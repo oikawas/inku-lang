@@ -988,6 +988,9 @@ pub struct ColorsContext {
     /// as they are).
     now: Drawing,
     by_color: Vec<Drawing>,
+    /// How far each layer C9 would lay flat stands from the ground, by the
+    /// layer and the strong color's index.
+    flat: BTreeMap<(usize, usize), f64>,
     painter: Painter,
     colorable: Vec<usize>,
     shared_lines: BTreeSet<usize>,
@@ -1043,6 +1046,15 @@ fn drawings(
         })
         .collect::<Option<Vec<Drawing>>>()?;
     Some((now, by_color))
+}
+
+/// Fill a mark as the printed `flat` does: a face that was not filled loses
+/// its texture, and an underpainted one keeps the texture over its fill.
+fn lay_flat(instruction: &mut Instruction) {
+    if !instruction.filled {
+        instruction.surface = None;
+        instruction.filled = true;
+    }
 }
 
 pub(crate) fn paint_object_template(score: &mut Score, position: usize, from: Color, to: Color) {
@@ -1418,6 +1430,7 @@ impl ColorsContext {
             object_sources,
             now,
             by_color,
+            flat: BTreeMap::new(),
             painter,
             colorable,
             shared_lines: BTreeSet::new(),
@@ -1434,6 +1447,7 @@ impl ColorsContext {
             ground_from: None,
             limits: input.limits,
         };
+        context.flat = context.find_flat();
         context.already = context.find_already();
         (context.feasible, context.hue_layers) = context.find_feasible();
         context.d2_alone = context.find_d2_alone();
@@ -1466,6 +1480,8 @@ impl ColorsContext {
             object_sources: self.object_sources.clone(),
             now,
             by_color,
+            // The choices are only told on the work's own ground.
+            flat: BTreeMap::new(),
             painter: self.painter.clone(),
             colorable: self.colorable.clone(),
             shared_lines: self.shared_lines.clone(),
@@ -2807,6 +2823,53 @@ impl ColorsContext {
             .collect()
     }
 
+    /// The layers C9 would lay flat (those it may fill whose marks are not
+    /// filled yet), with how far each then stands from the ground in the
+    /// strong colors: C9 leaves no texture, so its candidates are not read
+    /// from the marks as they are.
+    fn find_flat(&self) -> BTreeMap<(usize, usize), f64> {
+        let positions = laws::layers(&self.score);
+        let marks: BTreeMap<usize, &Vec<usize>> = self
+            .c9_layers()
+            .into_keys()
+            .filter_map(|layer| Some((layer, positions.get(&layer)?)))
+            .filter(|(_, marks)| marks.iter().any(|k| !self.score.instructions[*k].filled))
+            .collect();
+        let mut flat = BTreeMap::new();
+        if marks.is_empty() {
+            return flat;
+        }
+        let mut shares = Shares::default();
+        for color in &self.vivid {
+            let mut score = self.score.clone();
+            for position in marks.values().copied().flatten() {
+                let instruction = &mut score.instructions[*position];
+                paint_instruction(instruction, *color);
+                lay_flat(instruction);
+            }
+            let Some(drawing) = self.painter.drawing(&score, &mut shares) else {
+                continue;
+            };
+            for layer in marks.keys() {
+                if let Some(look) = drawing.looks.get(layer) {
+                    flat.insert((*layer, index_of(*color)), look.contrast);
+                }
+            }
+        }
+        flat
+    }
+
+    /// How far a layer C9 fills stands from the ground in a strong color. A
+    /// face the estimate does not read still shows its paint, so it is taken
+    /// as that far, not as seen.
+    fn seen_flat(&self, layer: usize, color: Color) -> f64 {
+        self.flat
+            .get(&(layer, index_of(color)))
+            .copied()
+            .or_else(|| self.look(layer, color).map(|look| look.contrast))
+            .unwrap_or(1.0)
+    }
+
     /// The layer a layer lies on, but a distant layer of aerial perspective
     /// (B15), which is measured from the ground.
     fn rests_on(&self, layer: usize) -> Option<usize> {
@@ -3229,7 +3292,7 @@ impl ColorsContext {
                             let colors: Vec<&str> = self
                                 .vivid
                                 .iter()
-                                .filter(|color| self.seen(layer, **color) >= VISIBLE)
+                                .filter(|color| self.seen_flat(layer, **color) >= VISIBLE)
                                 .map(|color| color.as_str())
                                 .collect();
                             (!colors.is_empty()).then(|| {
@@ -4522,7 +4585,8 @@ impl<'a> Painting<'a> {
     /// when its handling, size or surface changed.
     fn seen(&self, layer: usize, color: Color) -> f64 {
         if let Some(look) = self.redrawn_look(layer, color) {
-            return if look.read { look.contrast } else { 1.0 };
+            let shown = look.read || self.out.filled.contains(&layer);
+            return if shown { look.contrast } else { 1.0 };
         }
         self.context.seen(layer, color)
     }
@@ -4919,7 +4983,7 @@ impl<'a> Painting<'a> {
         for position in self.positions(main) {
             let instruction = &mut self.out.score.instructions[position];
             paint_instruction(instruction, color);
-            instruction.filled = true;
+            lay_flat(instruction);
         }
         self.out.cycles.remove(&main);
         self.out.filled.insert(main);

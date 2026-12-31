@@ -555,46 +555,78 @@ fn named<'a, 'input>(
 }
 
 /// A tool's grain filter: two fractal noises mixed by weights, whose alpha a
-/// linear transfer turns into how much paint each pixel keeps.
+/// linear transfer turns into how much paint each pixel keeps. Chalk lays two
+/// such passes over the same first noise, each with its own second one, and a
+/// film of powder under them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grain {
     mean: f64,
-    spread: f64,
+    fine: f64,
+    coarse: f64,
     slope: f64,
     intercept: f64,
+    /// The film under two crossing passes; `None` for a single pass.
+    film: Option<f64>,
 }
 
 impl Grain {
     /// A filter's grain, when it is one this estimate reads: fractal noise
-    /// mixed arithmetically and transferred linearly, with no morphology (a
-    /// dilated noise, the pencil's, keeps nearly all the paint).
+    /// mixed arithmetically and transferred linearly. The dilation of the
+    /// pencil's second noise is not counted: drawn pencil faces came out the
+    /// same within 0.01.
     fn of(filter: roxmltree::Node<'_, '_>) -> Option<Self> {
-        if named(filter, "feMorphology").next().is_some()
-            || named(filter, "feTurbulence").next().is_none()
-        {
-            return None;
-        }
-        let mix = named(filter, "feComposite")
-            .find(|node| node.attribute("operator") == Some("arithmetic"))?;
-        let transfer =
-            named(filter, "feFuncA").find(|node| node.attribute("type") == Some("linear"))?;
+        named(filter, "feTurbulence").next()?;
+        let mut mixes = named(filter, "feComposite")
+            .filter(|node| node.attribute("operator") == Some("arithmetic"));
+        let mix = mixes.next()?;
+        let mut transfers =
+            named(filter, "feFuncA").filter(|node| node.attribute("type") == Some("linear"));
+        let transfer = transfers.next()?;
         let (fine, coarse) = (attribute(mix, "k2")?, attribute(mix, "k3")?);
+        // Two passes pile up where a composite takes them as a union
+        // (a + b - ab); the last transfer then lays the film under them.
+        let film = if mixes.any(|node| attribute(node, "k1") == Some(-1.0)) {
+            Some(attribute(transfers.last()?, "intercept").unwrap_or(0.0))
+        } else {
+            None
+        };
         Some(Self {
-            mean: 0.5 * (fine + coarse),
-            spread: NOISE_SPREAD * (fine * fine + coarse * coarse).sqrt(),
+            mean: 0.5 * (fine + coarse) + attribute(mix, "k4").unwrap_or(0.0),
+            fine: NOISE_SPREAD * fine,
+            coarse: NOISE_SPREAD * coarse,
             slope: attribute(transfer, "slope")?,
             intercept: attribute(transfer, "intercept").unwrap_or(0.0),
+            film,
         })
     }
 
     /// How much paint the grain leaves, at 40 even quantiles of its noise.
     fn deposits(self) -> Vec<f64> {
-        (0..40)
-            .map(|k| {
-                let noise = self.mean + self.spread * normal_quantile((f64::from(k) + 0.5) / 40.0);
-                (self.slope * noise + self.intercept).clamp(0.0, 1.0)
-            })
-            .collect()
+        let laid = |noise: f64| (self.slope * noise + self.intercept).clamp(0.0, 1.0);
+        let quantile =
+            |k: u32, steps: u32| normal_quantile((f64::from(k) + 0.5) / f64::from(steps));
+        let Some(film) = self.film else {
+            let spread = (self.fine * self.fine + self.coarse * self.coarse).sqrt();
+            return (0..40)
+                .map(|k| laid(self.mean + spread * quantile(k, 40)))
+                .collect();
+        };
+        // The two passes share the first noise: 40 of its quantiles by 10 of
+        // each pass's own, and the middles of 40 even parts of what they leave.
+        let mut left: Vec<f64> = Vec::with_capacity(4_000);
+        for tooth in 0..40 {
+            let shared = self.mean + self.fine * quantile(tooth, 40);
+            let passes: Vec<f64> = (0..10)
+                .map(|press| 1.0 - laid(shared + self.coarse * quantile(press, 10)))
+                .collect();
+            for first in &passes {
+                for second in &passes {
+                    left.push(1.0 - (1.0 - film) * first * second);
+                }
+            }
+        }
+        left.sort_by(f64::total_cmp);
+        left.iter().skip(50).step_by(100).copied().collect()
     }
 }
 
@@ -666,7 +698,7 @@ struct Element {
     width: f64,
     /// The share of a line's length its dashes draw (1 for a solid line).
     dash: f64,
-    /// The grain filter that deposits the paint, if any (silverpoint).
+    /// The grain filter on this mark's paint (chalk, pencil or silverpoint).
     grain: Option<Grain>,
     /// The group whose opacity the element takes, when one lowers it: two
     /// elements of one such group do not lay their paint twice where they
@@ -1618,14 +1650,30 @@ fn layer_look(
     {
         let deposits = grain.deposits();
         let part = 1.0 / deposits.len() as f64;
-        pixels = pixels
-            .into_iter()
-            .flat_map(|(alpha, weight)| {
-                deposits
-                    .iter()
-                    .map(move |deposit| (alpha * deposit, weight * part))
-            })
-            .collect();
+        let grained = |(alpha, weight): (f64, f64)| {
+            deposits
+                .iter()
+                .map(move |deposit| (alpha * deposit, weight * part))
+        };
+        pixels = match outline_over(marks, &code) {
+            None => pixels.into_iter().flat_map(grained).collect(),
+            // The outline covers as much of a pixel as the face does: half
+            // of it lies over the face's grain and half past the face.
+            Some((share, strength)) => pixels
+                .into_iter()
+                .flat_map(|(alpha, weight)| {
+                    let over = strength * (alpha / opacity).min(1.0);
+                    let half = share / 2.0;
+                    grained((alpha, weight)).flat_map(move |(face, weight)| {
+                        [
+                            (face, weight * (1.0 - share)),
+                            (over, weight * half),
+                            (1.0 - (1.0 - face) * (1.0 - over), weight * half),
+                        ]
+                    })
+                })
+                .collect(),
+        };
     }
     let found = median_ink(paint, ground, &pixels);
     let ink = found.map_or(0.0, |(_, kept)| {
@@ -1658,6 +1706,25 @@ fn layer_look(
             cover: name,
         },
     }
+}
+
+/// The hand's outline over a grained face: its share of the pixels the two
+/// touch, and its strength. The outline is drawn outside the grain's filter,
+/// so a small face shows it as much as its fill. `None` without one.
+fn outline_over(marks: &[Mark], paint: &str) -> Option<(f64, f64)> {
+    let (mut face, mut outline, mut strength) = (0.0, 0.0, 0.0_f64);
+    for element in marks.iter().flatten() {
+        if element.paint != paint || !element.filled {
+            continue;
+        }
+        if element.grain.is_some() {
+            face += element.area;
+        } else {
+            outline += element.area;
+            strength = strength.max(element.opacity);
+        }
+    }
+    (face > 0.0 && outline > 0.0).then(|| ((outline / (face + outline / 2.0)).min(1.0), strength))
 }
 
 // --- touching layers ------------------------------------------------------------------------------

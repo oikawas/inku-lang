@@ -796,8 +796,7 @@ fn candidates_at_with_locked_macro_boundary(
             })
     })
     };
-    // The ordinary coordination right-boundary check sees built-in words
-    // and qualified Macro names, but not a bracketed sidecar-locked word.
+    // Also allow a locked left head and legacy names during migration.
     if language == ResolvedInstructionLanguage::Ja
         && source[start_byte..].starts_with('と')
         && (preceded_by_locked_macro()
@@ -832,7 +831,12 @@ fn candidates_at_with_locked_macro_boundary(
         }
     }
     for candidate in candidates_at(edition, source, start_byte, language, false).iter() {
-        let followed_by_locked_macro = (document.legacy_names_for_migration()
+        // A braced right operand alone cannot license と inside another
+        // word. The coordination check above requires a valid left head.
+        let followed_by_locked_macro = !matches!(
+            candidate.delivery,
+            CandidateDelivery::Token(NeutralTokenKind::GrammarMarker(MarkerId::JaTo))
+        ) && (document.legacy_names_for_migration()
             || source[candidate.end_byte..].starts_with(['{', '｛']))
             && matches!(
                 qualified_macro_match(document, candidate.end_byte),
@@ -2403,7 +2407,7 @@ fn has_japanese_coordination_right_boundary(
         return true;
     };
     if is_separator(character)
-        || character == 'と'
+        || matches!(character, 'と' | '｛' | '{')
         || (edition.grammar().numeric_size_boundary
             && japanese_numeric_size_keyword_end(source, start_byte).is_some())
         || qualified_macro_end(source, start_byte).is_some()
@@ -3197,6 +3201,9 @@ mod tests {
         for (source, expected) in [
             ("｛若葉｝と円を置く。", true),
             ("Nature.若葉と円を置く。", false),
+            ("ふと｛若葉｝を置く。", false),
+            ("ふと｛知らない名｝を置く。", false),
+            ("｛知らない名｝と円を置く。", false),
         ] {
             let doc = NormalizedDdlDocument::new(
                 source,

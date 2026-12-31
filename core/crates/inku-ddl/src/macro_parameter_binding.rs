@@ -303,7 +303,13 @@ fn build_parameter_bindings_with_identities(
             diagnose_clause(&mut diagnostics, &invocations, MacroParameterBindingDiagnosticKind::AmbiguousCompleteAssignment);
             continue;
         }
-        let facts = match clause_facts(document, &macro_resolution, clause_index, exact_enabled) {
+        let facts = match clause_facts(
+            document,
+            &macro_resolution,
+            clause_index,
+            invocations.len(),
+            exact_enabled,
+        ) {
             Some(facts) => facts,
             None => {
                 for invocation in invocations {
@@ -539,6 +545,7 @@ fn clause_facts(
     document: &NormalizedDdlDocument,
     macro_resolution: &MacroInvocationLockResolutionResult,
     clause_index: usize,
+    word_count: usize,
     exact_enabled: bool,
 ) -> Option<Vec<Fact>> {
     let attachment = &macro_resolution
@@ -552,6 +559,35 @@ fn clause_facts(
         .clause_stream
         .clauses
         .get(clause_index)?;
+    // A count outside the members belongs to their sequence. Keep counts
+    // inside the list available to the word (e.g. 5本の｛すすき｝).
+    let sequence = clause.atoms.iter().position(|atom| {
+        matches!(atom, ClauseAtom::RemainingRole(term)
+            if term.role == crate::RemainingRoleKind::Sequence)
+    }).filter(|_| {
+        word_count > 1 || clause.atoms.iter().any(|atom| {
+            matches!(atom, ClauseAtom::CoreRole(term) if term.role == crate::CoreRoleKind::Primitive)
+        })
+    });
+    let sequence_counts = sequence.map(|op| match document.language() {
+        crate::ResolvedInstructionLanguage::Ja => op + 1..clause.atoms.len(),
+        crate::ResolvedInstructionLanguage::En => {
+            // "line up 8, alternating ..." or "line up 8, repeating ... in order".
+            let start = clause.atoms[..op]
+                .iter()
+                .rposition(|atom| {
+                    matches!(
+                        atom,
+                        ClauseAtom::GrammarMarker {
+                            marker_id: crate::MarkerId::EnRepeating,
+                            ..
+                        }
+                    )
+                })
+                .unwrap_or(op);
+            0..start
+        }
+    });
     let mut facts = Vec::new();
     let region_index = crate::semantic_association::sentence_region_index(
         &attachment.noun_phrase.clause_stream,
@@ -661,6 +697,13 @@ fn clause_facts(
                 &term.category_key,
                 &term.canonical_surface_ja,
             )?,
+            ClauseAtom::UnattachedExactNumber(_)
+                if sequence_counts
+                    .as_ref()
+                    .is_some_and(|range| range.contains(&atom_index)) =>
+            {
+                continue;
+            }
             ClauseAtom::UnattachedExactNumber(number) => FactKind::ExactNumber(number.value),
             ClauseAtom::CoreModifier(modifier) => {
                 if primitive_owned.contains(&span.start_byte) {

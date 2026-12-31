@@ -462,7 +462,9 @@
 # 89: Name each sentence without a shape once, whatever is wrong in the others.
 # Read `黄色い`, `点線を引く` as a dotted line, and a point or two points before a
 # group of shapes.
-DDL_ENGINE_VERSION = "89"
+# 90: Keep word and shape members separate from color cycles and bind the
+# repetition count to the sequence, not to a scene word.
+DDL_ENGINE_VERSION = "90"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write

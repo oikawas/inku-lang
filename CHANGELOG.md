@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Object words such as {reeds} can now alternate with colored shapes or follow a shape in a Japanese group. The total count of an alternating or ordered sequence no longer changes the number of elements inside a scene word (DDL 42, DDL engine 90).
-
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
 
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
@@ -1236,6 +1234,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.728 (2026-12-31 / Build 1821)
+
+- Object words such as {reeds} can now alternate with colored shapes or follow a shape in a Japanese group. The total count of an alternating or ordered sequence no longer changes the number of elements inside a scene word (DDL 42, DDL engine 90).
 
 ## v2.15.727 (2026-12-31 / Build 1820)
 

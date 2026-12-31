@@ -6649,6 +6649,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 def _check_png_output(args: argparse.Namespace) -> None:
+    # render-local rasterizes with the checkout's own binary.
+    if args.func is command_render_local:
+        return
     # A drawing may already be saved by the time its output files are written.
     if getattr(args, "png", False) and rasterizer_backend() is None:
         raise CliError("PNG output requires the inku_render core wheel")

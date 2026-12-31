@@ -633,12 +633,35 @@ impl PipelineSnapshot {
         let Some((source, figures)) = self.written_source(written, response)? else {
             return self.failure(ProviderFailure::SchemaViolation, spent_ms, events);
         };
-        let Ok(candidate) = self.new_document(source) else {
+        let Ok(mut candidate) = self.new_document(source) else {
             return self.failure(ProviderFailure::SchemaViolation, spent_ms, events);
         };
         let Ok(mut check) = self.check_written(&candidate) else {
             return self.failure(ProviderFailure::SemanticViolation, spent_ms, events);
         };
+        if let Some(source) = check.without_pen_dense(&candidate.source, self.config.language)
+            && let Ok(edited) = self.new_document(source)
+            && let Ok(after) = self.check_written(&edited)
+            && check.accepts_pen_edit(&candidate.source, &after)
+        {
+            // A plugin may choose another form (and mark count) from the
+            // revised source. Keep the original thing numbers by line.
+            if let Some(composition) = self.composed() {
+                let changed = candidate
+                    .source
+                    .lines()
+                    .zip(edited.source.lines())
+                    .filter(|(before, after)| before != after)
+                    .map(|(before, after)| ThingSentence {
+                        thing: composition.thing_of(before.trim()),
+                        text: after.trim().to_owned(),
+                    })
+                    .collect::<Vec<_>>();
+                self.composition_mut()?.known.extend(changed);
+            }
+            candidate = edited;
+            check = after;
+        }
         if written == Written::Description {
             for line in candidate.source.lines() {
                 if inku_ddl::numeric_range::placement_phrase::phrases(line, self.config.language)

@@ -500,6 +500,33 @@ mod tests {
     }
 
     #[test]
+    fn pen_edit_removes_only_dense_from_image_answers() {
+        let state = start(image_config(false), false).snapshot;
+        let line = "画面の横0.1、縦0.5から横0.9、縦0.5まで、白の製図ペンの濃い細い線を1本引く。";
+        let clean = line.replace("濃い", "");
+        let done = answer(&state, line).snapshot;
+        assert_eq!(committed_source(&done), declared(&clean));
+        assert_eq!(rounds(&done).len(), 1);
+        assert_eq!(rounds(&done)[0].2, 0);
+        for other in [UNREAD, HEADLESS] {
+            let retry = answer(&state, &format!("{line}\n{other}")).snapshot;
+            let action = retry.action.as_ref().unwrap();
+            let message: Value =
+                serde_json::from_str(action.payload["prompt"]["message"].as_str().unwrap())
+                    .unwrap();
+            let feedback = &message["compiler_feedback"];
+            assert_eq!(
+                feedback["rejected_ddl"],
+                declared(&format!("{clean}\n{other}"))
+            );
+            assert_eq!(feedback["problems"][0]["line"], other);
+            let done = answer(&retry, line).snapshot;
+            assert_eq!(committed_source(&done), declared(&clean));
+            assert!(matches!(rounds(&done).last(), Some((_, true, 0))));
+        }
+    }
+
+    #[test]
     fn lines_the_compiler_did_not_draw_are_given_back_once() {
         let state = start(image_config(false), false).snapshot;
         let returned = answer(&state, &format!("{GOOD}\n{UNREAD}"));

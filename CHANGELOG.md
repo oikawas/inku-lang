@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- When drawing from a description or image, inku removes an unsupported “dense” from an AI answer about a technical pen. If that was the only problem, you no longer wait for another answer. Sentences that alternate tools or intensities still go back for correction.
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
 
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.

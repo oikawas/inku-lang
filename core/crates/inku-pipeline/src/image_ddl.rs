@@ -654,9 +654,65 @@ pub struct ImageDdlCheck {
     /// answer.
     #[serde(skip)]
     pub(crate) lines: Vec<Vec<usize>>,
+    /// Words the compiler already omitted from a technical pen's marks.
+    /// Only a model answer may be rewritten at these source positions.
+    #[serde(skip)]
+    dense: Vec<SourceSpan>,
 }
 
 impl ImageDdlCheck {
+    pub(crate) fn without_pen_dense(
+        &self,
+        source: &str,
+        language: ResolvedInstructionLanguage,
+    ) -> Option<String> {
+        if self.dense.is_empty() {
+            return None;
+        }
+        let mut text = source.to_owned();
+        for span in self.dense.iter().rev() {
+            let mut end = span.end_byte;
+            if language == ResolvedInstructionLanguage::En {
+                let rest = source.get(end..)?;
+                end += rest.len() - rest.trim_start_matches(' ').len();
+            }
+            text.get(span.start_byte..end)?;
+            text.replace_range(span.start_byte..end, "");
+        }
+        Some(text)
+    }
+
+    pub(crate) fn accepts_pen_edit(&self, source: &str, after: &Self) -> bool {
+        if self.drawable && !after.drawable {
+            return false;
+        }
+        // Problems are deduplicated by line text and kind, not by word.
+        let edited: std::collections::BTreeSet<_> = self
+            .dense
+            .iter()
+            .map(|span| line_place(source, *span))
+            .collect();
+        let kinds = |check: &Self, original: bool| {
+            let mut counts = std::collections::BTreeMap::new();
+            for (problem, lines) in check.problems.iter().zip(&check.lines) {
+                if original
+                    && problem.kind == "UnsupportedSurfaceIntensity"
+                    && lines.iter().any(|line| edited.contains(line))
+                {
+                    continue;
+                }
+                *counts.entry(problem.kind.clone()).or_insert(0usize) += 1;
+            }
+            counts
+        };
+        let before = kinds(self, true);
+        let remaining = kinds(after, false);
+        before.len() == remaining.len()
+            && before
+                .iter()
+                .all(|(kind, count)| remaining.get(kind).is_some_and(|n| n <= count))
+    }
+
     /// The words the compiler could not read on each problem's line, in the
     /// order of `problems` (empty for a problem without any).
     #[must_use]
@@ -767,6 +823,7 @@ pub(crate) fn check_image_document_with_compilation(
             found.push((diagnostic.span, diagnostic.reason.clone(), words));
         }
     }
+    let mut dense = Vec::new();
     for diagnostic in result.downstream_diagnostics() {
         if matches!(
             diagnostic.disposition,
@@ -774,8 +831,31 @@ pub(crate) fn check_image_document_with_compilation(
         ) {
             continue;
         }
+        let span = owner_span(&diagnostic.owner);
+        // Alternating tools share the handling word. Removing it would also
+        // change the other tool. A handling cycle must keep its items too.
+        if let inku_ddl::ScoreFieldGap::UnsupportedSurfaceIntensity { id, .. } = &diagnostic.reason
+            && id == "dense"
+            && let ScoreDiagnosticOwner::SourceInstruction {
+                instruction_index, ..
+            } = &diagnostic.owner
+            && let Some(instruction) = compilation
+                .semantic_document
+                .as_ref()
+                .and_then(|doc| doc.ast.instructions.get(*instruction_index))
+            && !matches!(
+                instruction.sequence.as_ref().map(|s| s.kind),
+                Some(inku_ddl::SemanticSequenceKind::Field(
+                    inku_ddl::SemanticSequenceField::Touch
+                        | inku_ddl::SemanticSequenceField::SurfaceIntensity
+                ))
+            )
+            && let Some(span) = span
+        {
+            dense.push(span);
+        }
         found.push((
-            owner_span(&diagnostic.owner),
+            span,
             variant_name(&format!("{:?}", diagnostic.reason)),
             Vec::new(),
         ));
@@ -893,7 +973,10 @@ pub(crate) fn check_image_document_with_compilation(
     let ground = score.is_some_and(
         |score| matches!(&score.canvas, inku_score::Canvas::Spec(spec) if spec.ground.is_some()),
     );
+    dense.sort_unstable_by_key(|span| (span.start_byte, span.end_byte));
+    dense.dedup();
     Ok(ImageDdlCheck {
+        dense,
         problems,
         instructions,
         drawable: instructions > 0 || ground,
@@ -1410,6 +1493,131 @@ pub(crate) mod tests {
             canvas.declared_ratio,
             CanvasRatio::reduced(1568, 1097).unwrap()
         );
+    }
+
+    fn check_pen_edit(line: &str, language: ResolvedInstructionLanguage, expected: &str) {
+        let compiler = a4_compiler();
+        let source = image_ddl_source(line, w003(), language);
+        let compile = |text: &str| {
+            let doc = NormalizedDdlDocument::new(text, language, vec![]).unwrap();
+            let result = compile_with_resources(doc.clone(), &[], &compiler).unwrap();
+            let check =
+                check_image_document_with_compilation(&doc, &[], &compiler, &result).unwrap();
+            (check, result)
+        };
+        let (before, original) = compile(&source);
+        assert!(!before.problems.is_empty(), "{line}");
+        assert!(
+            before
+                .problems
+                .iter()
+                .all(|p| p.kind == "UnsupportedSurfaceIntensity"),
+            "{line}: {:?}",
+            before.problems
+        );
+        assert!(
+            serde_json::to_value(&before)
+                .unwrap()
+                .get("dense")
+                .is_none()
+        );
+        let edited = before
+            .without_pen_dense(&source, language)
+            .unwrap_or_else(|| panic!("{line}"));
+        assert_eq!(edited, image_ddl_source(expected, w003(), language));
+        let (after, result) = compile(&edited);
+        assert!(
+            after.drawable && after.problems.is_empty(),
+            "{line}: {:?}",
+            after.problems
+        );
+        assert!(before.accepts_pen_edit(&source, &after));
+        assert_eq!(original.score().unwrap(), result.score().unwrap(), "{line}");
+    }
+
+    #[test]
+    fn technical_pen_dense_warns_on_the_original_and_leaves_the_same_score_in_both_languages() {
+        use ResolvedInstructionLanguage::{En, Ja};
+        for (ja, en) in [
+            ("線", "line"),
+            ("自由線", "free line"),
+            ("弧", "arc"),
+            ("円", "circle"),
+            ("楕円", "ellipse"),
+            ("四角", "square"),
+            ("三角", "triangle"),
+            ("点", "point"),
+        ] {
+            let (ja_end, verb) = if matches!(en, "line" | "free line" | "arc") {
+                ("1本引く", "draw")
+            } else {
+                ("1個置く", "place")
+            };
+            let line = format!("画面の横0.5、縦0.5の位置に、青の製図ペンの濃い{ja}を{ja_end}。");
+            check_pen_edit(&line, Ja, &line.replace("濃い", ""));
+            let line = format!(
+                "{verb} one blue technical pen dense  {en} at horizontal 0.5, vertical 0.5."
+            );
+            check_pen_edit(&line, En, &line.replace("dense  ", ""));
+        }
+    }
+
+    #[test]
+    fn technical_pen_dense_keeps_other_handling_and_position_names() {
+        use ResolvedInstructionLanguage::{En, Ja};
+        let line = "「濃い影」（横0.5、縦0.5）に、青の製図ペンの濃い円を1個置く。\n画面の横0.3、縦0.4の位置に、赤のガッシュの濃い塗りの円を1個置く。\n画面の横0.2、縦0.5の位置に、青の製図ペンの薄い円を1個置く。";
+        check_pen_edit(line, Ja, &line.replace("濃い円", "円"));
+        let line = "place a dense orange technical pen flat circle at \"dense dark\" (horizontal 0.5, vertical 0.5).";
+        check_pen_edit(line, En, &line.replace("a dense orange", "a orange"));
+    }
+
+    #[test]
+    fn technical_pen_dense_distinguishes_cycles_of_color_or_shape_from_tools_or_handling() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let row = |s: &str| format!("画面の横0.1、縦0.5から横0.9、縦0.5まで、{s}");
+        for s in [
+            "赤と青を交互にして、製図ペンの濃い塗りの半径0.03の円を6個並べる。",
+            "青の製図ペンの濃い塗りの円と青の製図ペンの濃い塗りの四角を交互に6個並べる。",
+        ] {
+            let line = row(s);
+            check_pen_edit(&line, ja, &line.replace("濃い", ""));
+        }
+        for s in [
+            "ガッシュと製図ペンを交互にして、濃い塗りの半径0.03の青い円を6個並べる。",
+            "濃いと薄いを交互にして、青の製図ペンの半径0.03の円を6個並べる。",
+        ] {
+            let source = image_ddl_source(&row(s), w003(), ja);
+            let check = check_image_ddl(&source, ja, &a4_compiler()).unwrap();
+            assert!(
+                check
+                    .problems
+                    .iter()
+                    .any(|p| p.kind == "UnsupportedSurfaceIntensity"),
+                "{s}: {:?}",
+                check.problems
+            );
+            assert_eq!(check.without_pen_dense(&source, ja), None, "{s}");
+        }
+    }
+
+    #[test]
+    fn pen_recheck_preserves_other_problems_and_drawability() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let line = "画面の横0.5、縦0.5の位置に、青の製図ペンの濃い点描の円を1個置く。";
+        let source = image_ddl_source(&format!("{line}\n{line}"), w003(), ja);
+        let check = |s: &str| check_image_ddl(s, ja, &a4_compiler()).unwrap();
+        let before = check(&source);
+        let edited = before.without_pen_dense(&source, ja).unwrap();
+        assert_eq!(edited, source.replace("濃い", ""));
+        let mut after = check(&edited);
+        assert!(before.accepts_pen_edit(&source, &after));
+        assert_eq!(after.problems.len(), 1);
+        assert_eq!(after.lines(), &[vec![1, 2]]);
+        after.drawable = false;
+        assert!(!before.accepts_pen_edit(&source, &after));
+        after.drawable = true;
+        after.problems[0].kind = "another_reason".into();
+        assert!(!before.accepts_pen_edit(&source, &after));
     }
 
     fn reads_shape(line: &str) {

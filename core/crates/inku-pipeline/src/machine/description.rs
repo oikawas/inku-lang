@@ -2374,6 +2374,149 @@ mod tests {
     const SHADE: &str =
         "画面の横0.6、縦0.6の位置に、幅0.2、高さ0.15の灰の薄い塗りの三角を1個置く。";
 
+    const DENSE_PEN: &str =
+        "画面の横0.4、縦0.4の位置に、直径0.3の紫の製図ペンの濃い塗りの円を1個置く。";
+
+    #[test]
+    fn pen_edit_precedes_writing_review_and_their_retries() {
+        for review in [false, true] {
+            let state = start(review, SketchRequest::Off).snapshot;
+            let first = write(&state, DENSE_PEN).snapshot;
+            let clean = DENSE_PEN.replace("濃い", "");
+            assert_eq!(rounds(&first)[0].2, 0);
+            let state = if review {
+                assert_eq!(
+                    first
+                        .description_ddl
+                        .as_ref()
+                        .unwrap()
+                        .before_review
+                        .as_deref(),
+                    Some(declared(&clean).as_str())
+                );
+                reply(&first, drawn(&first)).snapshot
+            } else {
+                assert_eq!(committed_source(&first), declared(&clean));
+                state
+            };
+            let done = write(&state, DENSE_PEN).snapshot;
+            assert_eq!(committed_source(&done), declared(&clean));
+            assert!(
+                rounds(&done)
+                    .iter()
+                    .all(|(_, again, count)| !again && *count == 0)
+            );
+            let retry = write(&state, &format!("{DENSE_PEN}\n{UNREAD}")).snapshot;
+            let feedback = &message(&retry)["compiler_feedback"];
+            assert!(!feedback.to_string().contains("製図ペンの濃い"));
+            let replacement = DENSE_PEN.replace("0.4、", "0.7、");
+            let edited = if review {
+                assert_eq!(
+                    feedback["rejected_ddl"],
+                    declared(&format!("{clean}\n{UNREAD}"))
+                );
+                write(&retry, &format!("{clean}\n{replacement}")).snapshot
+            } else {
+                assert_eq!(feedback["rejected_lines"][1]["text"], clean);
+                assert_eq!(feedback["problems"][0]["line_no"], json!([2]));
+                let edits = json!({"edits":[{"line_no":2,"text":replacement}],"delete":[],"add":[],"figures":[]});
+                answer_text(&retry, &edits.to_string()).snapshot
+            };
+            assert_eq!(
+                committed_source(&edited),
+                declared(&format!("{clean}\n{}", clean.replace("0.4、", "0.7、")))
+            );
+            assert!(matches!(rounds(&edited).last(), Some((_, true, 0))));
+        }
+    }
+
+    #[test]
+    fn pen_edit_keeps_both_texts_and_restores_the_first_thing_numbers() {
+        let start = composed_with(read_config(false));
+        let state = answer_text(&start, &composition(golden()).to_string()).snapshot;
+        let ground = "背景を白で埋める。";
+        let clean = DENSE_PEN.replace("濃い", "");
+        let done = sentences(&state, &[(0, ground), (1, DENSE_PEN), (2, SHADE)]).snapshot;
+        assert_eq!(rounds(&done).len(), 1);
+        let record = composition_record(&done);
+        assert_eq!(record.things, [0, 1, 2]);
+        // Three originals, one corrected line, then the three fitted lines.
+        assert_eq!(record.known.len(), 7);
+        assert_eq!(record.known[3].text, clean);
+        for text in [DENSE_PEN, &clean] {
+            assert!(record.known.iter().any(|s| s.text == text && s.thing == 1));
+        }
+        let first = sentences(
+            &state,
+            &[(0, ground), (1, DENSE_PEN), (2, SHADE), (2, HEADLESS)],
+        )
+        .snapshot;
+        assert_eq!(first.written_counts.unwrap().problems, 1);
+        assert_eq!(composition_record(&first).known.len(), 5);
+        let chosen = sentences(
+            &first,
+            &[
+                (0, ground),
+                (2, DENSE_PEN),
+                (1, SHADE),
+                (2, UNREAD),
+                (2, HEADLESS),
+            ],
+        )
+        .snapshot;
+        assert_eq!(
+            chosen.description_ddl.as_ref().unwrap().stops[0].reason,
+            "more_problems"
+        );
+        // Fitting may have moved the circle since the first answer.
+        assert!(committed_source(&chosen).contains("紫の製図ペンの塗りの円"));
+        let record = composition_record(&chosen);
+        assert_eq!(record.things[1], 1);
+        assert!(record.known.iter().any(|s| s.text == clean && s.thing == 1));
+        assert!(!record.known.iter().any(|s| s.text == clean && s.thing == 2));
+    }
+
+    #[test]
+    fn pen_edit_accepts_a_different_number_of_ripple_marks() {
+        let asset: Value = serde_json::from_str(include_str!(
+            "../../../../../docs/plugins/water-nihonga/package.json"
+        ))
+        .unwrap();
+        let mut config = read_config(false);
+        config.definitions = asset["words"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|w| inku_ddl::MacroDefinition::from_json(&w["definition"].to_string()).unwrap())
+            .collect();
+        config.macro_summaries = vec!["波紋を描く。".into(); config.definitions.len()];
+        let state = start_with(config, authoring(SketchRequest::Off, false)).snapshot;
+        for x in 10..34 {
+            let ddl = format!(
+                "背景を白で埋める。\n｛波紋｝。\n画面の横0.{x}、縦0.5の位置に、直径0.2の黒の製図ペンの濃い塗りの円を1個置く。"
+            );
+            let document = state
+                .new_document(declared(&ddl))
+                .unwrap()
+                .document()
+                .unwrap();
+            let before = crate::image_ddl::check_image_document(
+                &document,
+                &state.config.definitions,
+                &state.config.compiler,
+            )
+            .unwrap();
+            let done = write(&state, &ddl).snapshot;
+            assert_eq!(committed_source(&done), declared(&ddl.replace("濃い", "")));
+            let round = &done.description_ddl.as_ref().unwrap().rounds[0];
+            assert_eq!(round.problems, 0);
+            if before.instructions != round.instructions {
+                return;
+            }
+        }
+        panic!("expected a ripple whose form changes");
+    }
+
     fn composed_start(sketch: SketchRequest) -> StepOutput {
         composed_start_with(sketch, None)
     }

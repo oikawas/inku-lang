@@ -171,8 +171,8 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `119` | **the same Score and seed perform differently, or the performable vocabulary grows** |
-| `onpu_engine_version` | Onpu generation and synthesis | `17` | the same input produces a different Onpu or sound |
+| `render_engine_version` | the drawing engine | `120` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `onpu_engine_version` | Onpu generation and synthesis | `18` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `89` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `42` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
 | Score `version` | the JSON Score schema | `0.27.0` | the schema's structure changes |
@@ -455,6 +455,12 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 120 — Stacks and parts that meet at an edge
+
+Stacked slices could turn like a single board, while a roof and wall could tilt apart and leave a gap. Similar stacked shapes now separate into tiers, keeping their linings and decorations. Unlike shapes meeting across a row can move together when they overlap by at least half the wider part along the row.
+
+Onpu advances to 18 because the positions and tilts of parts feed into the music. Only versions and provenance changed in the twelve fixed Onpu examples. The DDL and Score formats are unchanged. Saved pictures change only when redrawn.
 
 ## engine 119 — Row direction and bending thin shapes
 

@@ -18,11 +18,11 @@ final class OnpuPlaybackTests: XCTestCase {
         let database = try InkuDatabase(url: directory.appendingPathComponent("onpu.sqlite"))
         let host = PipelineHost(database: database)
 
-        // Engine 17, Render 119. Hash the complete w01 response for the two
+        // Engine 18, Render 120. Hash the complete w01 response for the two
         // test_onpu_route.py render_seed cases, including its provenance.
         let cases: [(String, String?, String)] = [
-            ("unseeded", nil, "aff5b46f4045f24b9b156113aed4288efe06fe1298249d335d53a0111cb79ace"),
-            ("seeded", "9007199254740993", "b4edcbffd09b6e3d7ed20cee728e59f58ed2544ccf64026adcbf74f70a3d4d0f"),
+            ("unseeded", nil, "451b04ddde5b31971574d7f15874f83a7c57a7a1907c93408f940d0cab4ba9a8"),
+            ("seeded", "9007199254740993", "49824a14cb8ce7f1904ca36181468e1ca53f2e88d18d0a38a241e62c01047316"),
         ]
         for (id, seed, expected) in cases {
             let work = SavedWork(id: id, at: 1, input: "onpu", score: input["request"]["score"].text, svg: "<svg/>",
@@ -31,8 +31,8 @@ final class OnpuPlaybackTests: XCTestCase {
             try await database.save(work, node: LineageNode(id: id, historyID: id, at: 1))
             let bytes = try await host.onpu(workID: id, drawingLimits: nil)
             let json = try ExactJSON(data: bytes)
-            XCTAssertEqual(json["engine_version"], .integer(17), id)
-            XCTAssertEqual(json["provenance"]["render_engine_version"], .string("119"), id)
+            XCTAssertEqual(json["engine_version"], .integer(18), id)
+            XCTAssertEqual(json["provenance"]["render_engine_version"], .string("120"), id)
             let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
             XCTAssertEqual(hash, expected, id)
         }
@@ -193,7 +193,7 @@ final class OnpuPlaybackTests: XCTestCase {
 
     func testAboutShowsTheLinkedCoreOnpuVersion() {
         XCTAssertEqual(AboutInkuView.onpuVersionRow(DisplaySettings()).title, "音譜エンジンの版")
-        XCTAssertEqual(AboutInkuView.onpuVersionRow(DisplaySettings()).value, "17")
+        XCTAssertEqual(AboutInkuView.onpuVersionRow(DisplaySettings()).value, "18")
     }
 
     private func until(_ done: () -> Bool) async {

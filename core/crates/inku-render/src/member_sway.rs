@@ -1,7 +1,7 @@
 //! How the hand sways the members of placed groups: their sizes and tilts.
 //!
 //! A statement's members sway one by one, except on a straight
-//! line, where these rules keep a drawn thing whole (render engine 119):
+//! line, where these rules keep a drawn thing whole (render engine 120):
 //!
 //! - A bar (a box at least four times as long as it is wide) does not sway: keys,
 //!   rungs and pillars keep their length and stand straight.
@@ -11,6 +11,9 @@
 //!   of one thing at each place. The parts that hold each other's center sway
 //!   together, by one size and one tilt, about the center of the whole. The
 //!   same shape laid under a row in another color is such a part.
+//! - Split stacks of like shapes into separate things, keeping their linings
+//!   and decorations. Join unlike shapes touching across the row, such as a
+//!   roof and wall, unless this would join repeated tiers or mirrored copies.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -39,6 +42,14 @@ const UNDERLAY_OFFSET: f64 = 0.0165;
 const SAME_POINT: f64 = 0.001;
 /// How far outside a box, in short sides, a center still counts as held by it.
 const HOLD_MARGIN: f64 = 0.01;
+/// How far apart two edges that touch may stand.
+const TOUCH_GAP: f64 = 0.002;
+/// The share of the wider part that two touching parts have in common.
+const TOUCH_SHARE: f64 = 0.5;
+/// Shapes of one kind are alike while neither side differs by more than this share.
+const ALIKE_SHARE: f64 = 0.1;
+/// Written numbers that are equal may differ by this much once computed.
+const ROUNDING: f64 = 1.0e-9;
 
 /// The members one statement performed, before the hand sways them.
 pub(crate) struct Layer<'a> {
@@ -49,6 +60,8 @@ pub(crate) struct Layer<'a> {
     /// Its members in the performed Score.
     pub members: Range<usize>,
     pub seed: Seed,
+    /// A mirror turns each of these members about its own center afterwards.
+    pub mirrored: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -127,6 +140,33 @@ impl Placed {
             LineAxis::Slant(x, y) => w * x.abs() + h * y.abs(),
             _ => axis.along(self.bounds.max) - axis.along(self.bounds.min),
         }
+    }
+
+    /// Whether the two touch or overlap across the line and lie side by side
+    /// over at least half of the wider one along it.
+    fn shares_edge(&self, other: &Self, axis: LineAxis) -> bool {
+        let (a, b) = (&self.bounds, &other.bounds);
+        let x = a.max.x.min(b.max.x) - a.min.x.max(b.min.x);
+        let y = a.max.y.min(b.max.y) - a.min.y.max(b.min.y);
+        let (along, across) = match axis {
+            LineAxis::Horizontal => (x, y),
+            LineAxis::Vertical => (y, x),
+            LineAxis::Slant(..) => (x.max(y), x.min(y)),
+        };
+        let wider = self.extent(axis).max(other.extent(axis));
+        across >= -TOUCH_GAP - ROUNDING && along >= TOUCH_SHARE * wider - ROUNDING
+    }
+
+    fn sides(&self) -> (f64, f64) {
+        (
+            self.bounds.max.x - self.bounds.min.x,
+            self.bounds.max.y - self.bounds.min.y,
+        )
+    }
+
+    fn length(&self) -> f64 {
+        let (width, height) = self.sides();
+        width.max(height)
     }
 
     fn area(&self) -> f64 {
@@ -500,7 +540,7 @@ fn sway_things(
         } else {
             0.0
         };
-        for thing in held_together(instructions, parts, canvas) {
+        for thing in bodies(instructions, parts, layers, things.axis, canvas) {
             sway_whole(instructions, &thing, scale, tilt, canvas, moved);
         }
     }
@@ -512,25 +552,179 @@ fn held_together(
     parts: &[usize],
     canvas: Option<CanvasSize>,
 ) -> Vec<Vec<(usize, Placed)>> {
-    let mut things: Vec<Vec<(usize, Placed)>> = Vec::new();
-    for &part in parts {
-        let placed = Placed::of(&instructions[part], canvas);
-        let (held, apart): (Vec<_>, Vec<_>) = things.into_iter().partition(|thing| {
-            thing.iter().any(|(_, other)| {
-                other.holds(&placed)
-                    || placed.holds(other)
-                    || near(other, &placed, UNDERLAY_OFFSET, canvas)
-            })
+    let placed = parts
+        .iter()
+        .map(|&part| (part, Placed::of(&instructions[part], canvas)))
+        .collect();
+    linked(placed, |(_, a): &(usize, Placed), (_, b)| {
+        a.holds(b) || b.holds(a) || near(a, b, UNDERLAY_OFFSET, canvas)
+    })
+}
+
+/// The parts of one place as the bodies that sway: a pile of one shape comes
+/// apart, and two shapes that stand on each other stay together.
+fn bodies(
+    instructions: &[Instruction],
+    parts: &[usize],
+    layers: &[Layer<'_>],
+    axis: LineAxis,
+    canvas: Option<CanvasSize>,
+) -> Vec<Vec<(usize, Placed)>> {
+    let stated = |member: usize| {
+        layers
+            .iter()
+            .find(|layer| layer.members.contains(&member))
+            .expect("a layer placed every member")
+    };
+    let held = held_together(instructions, parts, canvas)
+        .into_iter()
+        .flat_map(|thing| split_pile(thing, &stated, canvas))
+        .collect();
+    join_standing(held, &stated, axis)
+}
+
+/// Alike shapes that hold each other only from neighbor to neighbor are a pile
+/// of things. Each takes the parts nearest to it.
+fn split_pile<'a>(
+    mut thing: Vec<(usize, Placed)>,
+    stated: &impl Fn(usize) -> &'a Layer<'a>,
+    canvas: Option<CanvasSize>,
+) -> Vec<Vec<(usize, Placed)>> {
+    // The order the parts were written in must not decide a tie.
+    thing.sort_by_key(|(_, placed)| {
+        let step = |value: f64| (value / ROUNDING).round() as i64;
+        (step(placed.center.y), step(placed.center.x))
+    });
+    let alike = |a: &(usize, Placed), b: &(usize, Placed)| {
+        let (left, right) = (stated(a.0).stated, stated(b.0).stated);
+        let close = |a: f64, b: f64| (a - b).abs() <= ALIKE_SHARE * a.max(b) + ROUNDING;
+        let (a, b) = (a.1.sides(), b.1.sides());
+        if is_stroke(left.primitive) {
+            same_shape(left, right)
+        } else {
+            left.primitive == right.primitive && close(a.0, b.0) && close(a.1, b.1)
+        }
+    };
+    let mut pile: Vec<Vec<(usize, Placed)>> = Vec::new();
+    let mut largest = 0.0;
+    for shapes in linked(thing.clone(), alike) {
+        // An underlay is not another copy.
+        let copies = linked(shapes.clone(), |a, b| {
+            near(&a.1, &b.1, UNDERLAY_OFFSET, canvas)
         });
-        things = apart;
-        things.push(
-            held.into_iter()
+        let nested = shapes
+            .iter()
+            .all(|a| shapes.iter().all(|b| a.1.holds(&b.1)));
+        // Windows in a wall, or eyes and buttons on longer parts: marks on a body.
+        let others = || {
+            thing
+                .iter()
+                .filter(|part| shapes.iter().all(|shape| shape.0 != part.0))
+                .map(|(_, part)| part)
+        };
+        let on_a_body = others().any(|body| shapes.iter().all(|(_, mark)| body.holds(mark)))
+            || shapes.iter().all(|(_, mark)| {
+                others().any(|body| body.length() > mark.length() + ROUNDING && body.holds(mark))
+            });
+        let area = shapes
+            .iter()
+            .map(|(_, placed)| placed.area())
+            .fold(0.0, f64::max);
+        if copies.len() > 1 && !nested && !on_a_body && area > largest + ROUNDING {
+            pile = copies;
+            largest = area;
+        }
+    }
+    if pile.is_empty() {
+        return vec![thing];
+    }
+    let mut split = vec![Vec::new(); pile.len()];
+    for (member, placed) in thing {
+        let apart = |copy: &[(usize, Placed)]| {
+            copy.iter()
+                .map(|(_, copy)| {
+                    (copy.center.x - placed.center.x).dhypot(copy.center.y - placed.center.y)
+                })
+                .fold(f64::INFINITY, f64::min)
+        };
+        let nearest = (1..pile.len()).fold(0, |best, index| {
+            if apart(&pile[index]) < apart(&pile[best]) - ROUNDING {
+                index
+            } else {
+                best
+            }
+        });
+        split[nearest].push((member, placed));
+    }
+    split
+}
+
+/// Split `items` into those `link` ties to each other, directly or through others.
+fn linked<T>(items: Vec<T>, link: impl Fn(&T, &T) -> bool) -> Vec<Vec<T>> {
+    let mut groups: Vec<Vec<T>> = Vec::new();
+    for item in items {
+        let (tied, apart): (Vec<_>, Vec<_>) = groups
+            .into_iter()
+            .partition(|group: &Vec<T>| group.iter().any(|other| link(other, &item)));
+        groups = apart;
+        groups.push(
+            tied.into_iter()
                 .flatten()
-                .chain(std::iter::once((part, placed)))
+                .chain(std::iter::once(item))
                 .collect(),
         );
     }
-    things
+    groups
+}
+
+/// Bodies of different shapes that share an edge, a roof and its wall, are one.
+/// Where the largest parts of two are of one kind they are a pile or a grid,
+/// and all stay apart.
+fn join_standing<'a>(
+    things: Vec<Vec<(usize, Placed)>>,
+    stated: &impl Fn(usize) -> &'a Layer<'a>,
+    axis: LineAxis,
+) -> Vec<Vec<(usize, Placed)>> {
+    let stands_on = |a: &(usize, Placed), b: &(usize, Placed)| {
+        let (left, right) = (stated(a.0), stated(b.0));
+        left.members.len() == right.members.len()
+            && left.stated.primitive != right.stated.primitive
+            && ![left, right]
+                .iter()
+                .any(|layer| layer.mirrored || is_stroke(layer.stated.primitive))
+            && a.1.shares_edge(&b.1, axis)
+    };
+    let kind = |thing: &[(usize, Placed)]| {
+        let (member, _) = thing
+            .iter()
+            .max_by(|a, b| a.1.area().total_cmp(&b.1.area()))
+            .expect("a thing has parts");
+        stated(*member).stated.primitive
+    };
+    linked(things, |a, b| {
+        a.iter().any(|a| b.iter().any(|b| stands_on(a, b)))
+    })
+    .into_iter()
+    .flat_map(|group| {
+        let repeats = group.iter().enumerate().any(|(index, thing)| {
+            group[..index]
+                .iter()
+                .any(|other| kind(other) == kind(thing))
+        });
+        if repeats {
+            group
+        } else {
+            vec![group.into_iter().flatten().collect()]
+        }
+    })
+    .collect()
+}
+
+const fn is_stroke(primitive: Primitive) -> bool {
+    matches!(
+        primitive,
+        Primitive::Line | Primitive::FreeLine | Primitive::Arc | Primitive::Point
+    )
 }
 
 /// Scale and turn the parts as one body about the center of their common box.

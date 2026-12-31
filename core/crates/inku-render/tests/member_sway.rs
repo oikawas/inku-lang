@@ -1,4 +1,4 @@
-//! How the hand sways the members of a straight row (render engine 119):
+//! How the hand sways the members of a straight row (render engine 120):
 //! bars stay as placed, and the parts of one thing sway as one body.
 
 mod typed_score;
@@ -688,4 +688,363 @@ fn diagonal_highlights_and_outlines_follow_the_body_on_any_paper() {
         assert_one_body(&rows[0], &rows[1], Point::new(0.018, 0.024), 0.25);
         assert_one_body(&rows[0], &rows[2], Point::new(0., 0.), 1.);
     }
+}
+
+#[test]
+fn a_pile_of_one_shape_sways_one_by_one_with_its_linings() {
+    // Three rows of slices, each lying on the next, with a white lining each.
+    let slice = |owner: usize, y: f64| {
+        [
+            row(owner, 3, 0.5, y, 0.16, mark("ellipse", 0.14, 0.138, "red")),
+            row(
+                owner + 1,
+                3,
+                0.5,
+                y + 0.007,
+                0.16,
+                mark("ellipse", 0.12, 0.126, "white"),
+            ),
+        ]
+    };
+    let found = members([slice(0, 0.3), slice(2, 0.373), slice(4, 0.446)].concat());
+    assert!(sways(&found[0]));
+    for pair in found.chunks(2) {
+        for (red, white) in pair[0].iter().zip(&pair[1]) {
+            assert_eq!(turn(red), turn(white));
+        }
+    }
+    for (index, first) in found[0].iter().enumerate() {
+        let x = instruction_anchor(first).x;
+        for row in [2, 4] {
+            assert!((instruction_anchor(&found[row][index]).x - x).abs() < 0.001);
+        }
+    }
+}
+
+#[test]
+fn a_roof_stays_on_its_wall() {
+    let wall = || {
+        row(
+            0,
+            5,
+            0.5,
+            0.5,
+            0.18,
+            mark("square", STATED_WIDTH, 0.05, "black"),
+        )
+    };
+    let on_top = |primitive: &str, width: f64, y: f64| {
+        row(1, 5, 0.5, y, 0.18, mark(primitive, width, 0.05, "black"))
+    };
+    let found = members(vec![wall(), on_top("triangle", STATED_WIDTH, 0.45)]);
+    assert!(sways(&found[0]));
+    assert_one_body(&found[0], &found[1], Point::new(0.0, -0.05), 1.0);
+
+    // Narrower than half the wall, apart from it, or the same shape: no.
+    for other in [
+        on_top("triangle", 0.05, 0.45),
+        on_top("triangle", STATED_WIDTH, 0.44),
+        on_top("square", STATED_WIDTH, 0.45),
+    ] {
+        let y = other["at"]["region"][1].as_f64().unwrap();
+        let found = members(vec![wall(), other]);
+        for part in &found[1] {
+            assert!((instruction_anchor(part).y - y).abs() < 1.0e-9);
+        }
+    }
+}
+
+/// Whether every part keeps its place about the first in all members: one body.
+fn is_one_body(found: &[Vec<Instruction>], widths: &[f64], places: &[f64]) -> bool {
+    (0..found[0].len()).all(|index| {
+        let first = instruction_anchor(&found[0][index]);
+        let scale = breadth(&found[0][index]) / widths[0];
+        found.iter().zip(places).all(|(row, y)| {
+            let part = instruction_anchor(&row[index]);
+            let far = (part.x - first.x).dhypot(part.y - first.y);
+            (far - scale * (y - places[0]).abs()).abs() < 1.0e-9
+        })
+    })
+}
+
+fn breadth(member: &Instruction) -> f64 {
+    member
+        .size
+        .map_or_else(|| 2.0 * member.radius.expect("a circle"), |size| size.x)
+}
+
+fn column(parts: &[(&str, f64, f64, f64)]) -> bool {
+    let rows = parts
+        .iter()
+        .enumerate()
+        .map(|(owner, &(primitive, width, height, y))| {
+            row(
+                owner,
+                5,
+                0.5,
+                y,
+                0.18,
+                mark(primitive, width, height, "black"),
+            )
+        })
+        .collect();
+    let widths: Vec<f64> = parts.iter().map(|part| part.1).collect();
+    let places: Vec<f64> = parts.iter().map(|part| part.3).collect();
+    is_one_body(&members(rows), &widths, &places)
+}
+
+#[test]
+fn marks_on_longer_parts_do_not_take_a_doll_or_a_house_apart() {
+    // The eyes and the button are one shape, on a head that lies on a body.
+    assert!(column(&[
+        ("ellipse", 0.1, 0.13, 0.5),
+        ("ellipse", 0.085, 0.075, 0.427),
+        ("square", 0.012, 0.012, 0.42),
+        ("square", 0.012, 0.012, 0.52),
+    ]));
+    // Two floors of windows on one wall.
+    assert!(column(&[
+        ("square", 0.12, 0.16, 0.5),
+        ("square", 0.03, 0.03, 0.46),
+        ("square", 0.03, 0.03, 0.49),
+        ("square", 0.03, 0.03, 0.52),
+    ]));
+    // A chimney is a square like the wall, but not the largest part of the roof.
+    assert!(column(&[
+        ("square", 0.12, 0.08, 0.5),
+        ("triangle", 0.12, 0.06, 0.43),
+        ("square", 0.015, 0.04, 0.42),
+    ]));
+}
+
+#[test]
+fn a_pile_comes_apart_when_its_sizes_differ_a_little_but_kasane_stays_whole() {
+    let pile = |step: f64, apart: f64| -> Vec<(&str, f64, f64, f64)> {
+        (0..5)
+            .map(|tier| {
+                let tier = f64::from(tier);
+                (
+                    "ellipse",
+                    0.14 - step * tier,
+                    0.138 - step * tier,
+                    0.3 + apart * tier,
+                )
+            })
+            .collect()
+    };
+    assert!(!column(&pile(0.0, 0.073)));
+    assert!(!column(&pile(0.001, 0.073)));
+    assert!(column(&pile(0.0, 0.015)));
+    let mut backwards = pile(0.0, 0.015);
+    backwards.reverse();
+    assert!(column(&backwards));
+}
+
+#[test]
+fn a_roof_of_exactly_half_the_wall_stays_on_every_house() {
+    for y in [0.31, 0.45, 0.5, 0.63] {
+        assert!(column(&[
+            ("square", 0.1, 0.05, y),
+            ("triangle", 0.05, 0.05, y - 0.05),
+        ]));
+        assert!(column(&[
+            ("square", 0.1, 0.05, y),
+            ("triangle", 0.1, 0.05, y - 0.052),
+        ]));
+    }
+}
+
+#[test]
+fn writing_order_and_paper_shape_keep_the_same_parts_together() {
+    // Each tuple gives a part and the tier it belongs to. Compare distances
+    // in short sides so the paper's aspect ratio cannot hide a split.
+    let house = [
+        ("square", 0.12, 0.08, 0.5, 0),
+        ("triangle", 0.12, 0.06, 0.43, 0),
+        ("square", 0.015, 0.04, 0.42, 0),
+    ];
+    let doll = [
+        ("ellipse", 0.1, 0.13, 0.5, 0),
+        ("ellipse", 0.085, 0.075, 0.427, 0),
+        ("square", 0.012, 0.012, 0.42, 0),
+        ("square", 0.012, 0.012, 0.52, 0),
+    ];
+    let slices = [
+        ("ellipse", 0.14, 0.138, 0.3, 0),
+        ("ellipse", 0.12, 0.126, 0.307, 0),
+        ("ellipse", 0.14, 0.138, 0.373, 1),
+        ("ellipse", 0.12, 0.126, 0.380, 1),
+        ("ellipse", 0.14, 0.138, 0.446, 2),
+        ("ellipse", 0.12, 0.126, 0.453, 2),
+    ];
+    for parts in [&house[..], &doll[..], &slices[..]] {
+        let mut order = (0..parts.len()).collect::<Vec<_>>();
+        for pass in 0..3 {
+            if pass == 1 {
+                order.reverse();
+            }
+            if pass == 2 {
+                order.sort_by_key(|i| i % 2);
+            }
+            for (w, h) in [(1., 1.), (2., 1.), (1., 2.)] {
+                let rows = order
+                    .iter()
+                    .enumerate()
+                    .map(|(owner, &i)| {
+                        let (shape, width, height, y, _) = parts[i];
+                        row(
+                            owner,
+                            3,
+                            0.5,
+                            0.5 + (y - 0.5) / h,
+                            0.16,
+                            mark(shape, width, height, "black"),
+                        )
+                    })
+                    .collect();
+                let plan = on_paper(rows, json!([]), CanvasSize::new(w * 1000., h * 1000.));
+                let mut found = vec![vec![]; parts.len()];
+                for (m, e) in plan.performed_instructions() {
+                    let mut m = m.clone();
+                    // Boxes use a corner, ellipses use a center. Both are
+                    // canvas fractions, while their sizes are in short sides.
+                    let short = |p: Point| Point::new(p.x * w, p.y * h);
+                    m.center = m.center.map(short);
+                    m.position = m.position.map(short);
+                    found[order[e.original_instruction_index]].push(m);
+                }
+                for (i, part) in parts.iter().enumerate() {
+                    assert_eq!(found[i].len(), 3);
+                    for j in 0..i {
+                        let together = is_one_body(
+                            &[found[i].clone(), found[j].clone()],
+                            &[part.1, parts[j].1],
+                            &[part.3, parts[j].3],
+                        );
+                        assert_eq!(
+                            together,
+                            part.4 == parts[j].4,
+                            "{parts:?} {order:?} {w}x{h}: {i}, {j}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn repeated_tiers_unequal_counts_and_strokes_stay_separate() {
+    let wall = || row(0, 5, 0.5, 0.5, 0.18, mark("square", 0.12, 0.05, "black"));
+    let rows = members(vec![
+        wall(),
+        row(1, 5, 0.5, 0.45, 0.18, mark("triangle", 0.12, 0.05, "black")),
+        row(2, 5, 0.5, 0.4, 0.18, mark("square", 0.12, 0.05, "black")),
+    ]);
+    for (row, y) in rows.iter().zip([0.5, 0.45, 0.4]) {
+        assert!(
+            row.iter()
+                .all(|m| (instruction_anchor(m).y - y).abs() < 1e-9)
+        );
+    }
+    for other in [
+        row(1, 3, 0.5, 0.45, 0.18, mark("triangle", 0.12, 0.05, "black")),
+        row(1, 5, 0.5, 0.425, 0.18, arc(360.)),
+        row(
+            1,
+            5,
+            0.5,
+            0.475,
+            0.18,
+            json!({"primitive":"line","from":[0.44,0.475],"to":[0.56,0.475],"weight":"gouache"}),
+        ),
+    ] {
+        let rows = members(vec![wall(), other]);
+        assert!(!rows[1].is_empty());
+        assert!(
+            rows[0]
+                .iter()
+                .all(|m| (instruction_anchor(m).y - 0.5).abs() < 1e-9)
+        );
+    }
+}
+
+#[test]
+fn only_the_original_house_joins_at_the_roof() {
+    let plan = perform(
+        vec![
+            row(0, 5, 0.5, 0.3, 0.18, mark("square", 0.12, 0.05, "black")),
+            row(1, 5, 0.5, 0.25, 0.18, mark("triangle", 0.12, 0.05, "black")),
+            row(2, 5, 0.5, 0.7, 0.18, mark("square", 0.12, 0.05, "black")),
+            row(3, 5, 0.5, 0.75, 0.18, mark("triangle", 0.12, 0.05, "black")),
+        ],
+        Value::Array(
+            (0..2)
+                .map(|i| {
+                    json!({
+                        "target":{"kind":"instruction","instruction_index":i},
+                        "follower":{"kind":"instruction","instruction_index":i+2},
+                        "follower_facts":{"dimensions_fixed":false}
+                    })
+                })
+                .collect(),
+        ),
+    );
+    let mut rows = [vec![], vec![], vec![], vec![]];
+    for (m, e) in plan.performed_instructions() {
+        rows[e.original_instruction_index].push(m.clone());
+    }
+    assert!(rows.iter().all(|r| r.len() == 5));
+    assert_one_body(&rows[0], &rows[1], Point::new(0., -0.05), 1.);
+    for (row, y) in rows[2..].iter().zip([0.7, 0.75]) {
+        assert!(
+            row.iter()
+                .all(|m| (instruction_anchor(m).y - y).abs() < 1e-9)
+        );
+    }
+}
+
+#[test]
+fn vertical_fish_and_diagonal_houses_join_across_the_row() {
+    let vertical = json!({"kind":"vertical_line","cell_height":0.18});
+    let fish = members(vec![
+        placed(
+            0,
+            5,
+            0.5,
+            0.5,
+            vertical.clone(),
+            mark("ellipse", 0.12, 0.08, "black"),
+        ),
+        placed(
+            1,
+            5,
+            0.41,
+            0.5,
+            vertical,
+            mark("triangle", 0.06, 0.08, "black"),
+        ),
+    ]);
+    assert_one_body(&fish[0], &fish[1], Point::new(-0.09, 0.), 0.5);
+    let (sin, cos) = 15_f64.to_radians().dsin_cos();
+    let diagonal = json!({"kind":"diagonal_line","step":[0.18*cos,0.18*sin]});
+    let houses = members(vec![
+        placed(
+            0,
+            5,
+            0.5,
+            0.5,
+            diagonal.clone(),
+            mark("square", 0.12, 0.05, "black"),
+        ),
+        placed(
+            1,
+            5,
+            0.5,
+            0.45,
+            diagonal,
+            mark("triangle", 0.12, 0.05, "black"),
+        ),
+    ]);
+    assert_one_body(&houses[0], &houses[1], Point::new(0., -0.05), 1.);
 }

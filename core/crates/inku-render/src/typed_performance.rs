@@ -409,6 +409,12 @@ impl<'a> Builder<'a> {
                 context,
                 members: start..end,
                 seed: placement_seed,
+                mirrored: score.mirror_relations.iter().any(|relation| {
+                    matches!(
+                        relation.follower,
+                        MirrorBodyRef::Instruction { instruction_index } if instruction_index == old
+                    )
+                }),
             });
         }
         if let Some(fades) = crate::arrangement_performance::fade_members(

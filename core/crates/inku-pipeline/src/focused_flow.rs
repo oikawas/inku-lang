@@ -4694,6 +4694,32 @@ fn the_colors_keep_a_stated_ground_and_the_layers_it_shows() {
 }
 
 #[test]
+fn kasane_omits_thin_lines_and_retries_an_ineligible_target() {
+    let mut lines = plan_layer("line_up", "line", 3, "middle", "small", "gray");
+    lines["thinness"] = json!("thin");
+    let mut plan = json!({"ground": "paper", "background": "white", "plugins": [], "layers": [
+        plan_layer("fill", "square", 1, "unspecified", "large", "gray"),
+        lines,
+    ]});
+    let asked = plan_answer_with(&colors_start(UNCOLORED_DESCRIPTION, None), &plan).snapshot;
+    assert!(choice_line(&asked, "C7").contains("none ("));
+    plan["layers"]
+        .as_array_mut()
+        .unwrap()
+        .push(plan_layer("place", "circle", 1, "top", "large", "gray"));
+    let asked = plan_answer_with(&colors_start(UNCOLORED_DESCRIPTION, None), &plan).snapshot;
+    assert!(choice_line(&asked, "C7").starts_with("- C7: targets: 2"));
+    let refused = colors_answer(
+        &asked,
+        &json!({"main_law": "C7", "laws": {"C7": {"targets": [1], "omote": "black", "ura": "red", "naka": "none", "kasane_name": "x", "offset": "small"}}, "reason": "A red edge."}),
+    );
+    assert_eq!(
+        event(&refused, "retry_scheduled").expect("a retry")["detail"],
+        "not_a_choice"
+    );
+}
+
+#[test]
 fn a_gradation_runs_through_three_marks_or_more() {
     let mut lines = plan_layer("line_up", "line", 3, "middle", "small", "gray");
     lines["thinness"] = json!("thin");

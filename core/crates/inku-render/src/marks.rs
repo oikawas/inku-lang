@@ -337,7 +337,8 @@ fn band_opacity(instruction: &Instruction) -> Option<f64> {
 /// How many times its tool's width the band of a line or an arc's sweep or wash is.
 const BAND_WIDTH_SCALE: f64 = 3.0;
 
-pub(crate) fn mark_width(instruction: &Instruction, canvas: CanvasSize) -> f64 {
+/// Stroke width in canvas units, including the full band of a sweep or wash.
+pub fn mark_width(instruction: &Instruction, canvas: CanvasSize) -> f64 {
     if band_opacity(instruction).is_some() {
         return open_band_width(instruction, canvas);
     }

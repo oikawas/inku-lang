@@ -98,6 +98,8 @@ const ACHROMATIC: f64 = 0.035;
 /// C7: the offsets of a kasane's lower colors, in canvas fractions.
 const KASANE_SMALL: f64 = 0.008;
 const KASANE_MEDIUM: f64 = 0.016;
+/// When half the lower color shows, it reads as a second mark.
+const KASANE_LIMIT: f64 = 0.5;
 /// C9: the ranges of the canvas its layer may take, with the least of each. A
 /// layer is offered the ranges its area reaches as it is.
 const C9_AREAS: [(&str, f64); 2] = [("15-30", 0.15), ("30-50", 0.30)];
@@ -2091,8 +2093,8 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
                 "Layer colors so that the lower color shows at the edge. Pairs of an outer and an inner color (and a middle one) have seasons and names (kōbai: a crimson outer and a pale crimson inner; momiji: a crimson outer and a deep crimson inner; u-no-hana: a white outer and a bluish inner). Choose a pair from this catalog's colors that fits the work's season and subject.",
             ],
             choose: [
-                "表・裏（・中）の色、その組が思わせる襲の名、組を当てる層（1〜2、散らす層は使えない）、重ねのずれ（小・中）。",
-                "The outer and inner (and middle) colors, the kasane name the pair calls up, the layers it takes (one or two, not a scattered one), and how far the colors are offset (small, medium).",
+                "表・裏（・中）の色、その組が思わせる襲の名、組を当てる層（1〜2）、重ねのずれ（小・中）。層は本文に示した中から選ぶ。散らす層と、細い線や小さい形は使えない。",
+                "The outer and inner (and middle) colors, the kasane name the pair calls up, one or two layers, and how far the colors are offset (small, medium). Choose from the layers listed in the message. Scattered layers, thin lines and small shapes are unavailable.",
             ],
             example: Some([
                 r#"{"targets":[2],"omote":"red","ura":"orange","naka":"none","kasane_name":"紅葉","offset":"small"}"#,
@@ -2714,9 +2716,10 @@ impl ColorsContext {
 
     /// The layers a kasane may take: deterministic ones whose sentence has no
     /// joint (the copies printed before a sentence would become the previous
-    /// shape its joint names).
+    /// shape its joint names). Each mark must cover more than half its copy.
     fn kasane_layers(&self) -> Vec<usize> {
         let first = self.first_plan_layer();
+        let layers = laws::layers(&self.score);
         self.deterministic
             .iter()
             .copied()
@@ -2725,6 +2728,15 @@ impl ColorsContext {
                     .checked_sub(first)
                     .and_then(|k| self.printed.joints.get(k))
                     .is_some_and(Option::is_none)
+                    && layers.get(layer).is_some_and(|positions| {
+                        positions.iter().all(|&position| {
+                            kasane_shows(
+                                &self.score.instructions[position],
+                                self.units,
+                                KASANE_SMALL,
+                            ) < KASANE_LIMIT
+                        })
+                    })
             })
             .collect()
     }
@@ -4748,9 +4760,10 @@ impl<'a> Painting<'a> {
         let (Some(omote), Some(ura)) = (color_of(&value["omote"]), color_of(&value["ura"])) else {
             return Ok(());
         };
-        let mut under: Vec<(Color, f64)> = vec![(ura, offset)];
+        // Fractions of each layer's final offset, from the lowest color up.
+        let mut under: Vec<(Color, f64)> = vec![(ura, 1.0)];
         if let Some(naka) = color_of(&value["naka"]) {
-            under.push((naka, offset / 2.0));
+            under.push((naka, 0.5));
         }
         let mut targets: Vec<usize> = Vec::new();
         for layer in list_layers(&value["targets"]) {
@@ -4795,14 +4808,21 @@ impl<'a> Painting<'a> {
         for layer in targets {
             let position = self.only(layer, "C7")?;
             let top = &mut self.out.score.instructions[position];
+            let offset = if offset == KASANE_MEDIUM
+                && kasane_shows(top, self.context.units, offset) >= KASANE_LIMIT
+            {
+                KASANE_SMALL
+            } else {
+                offset
+            };
             paint_instruction(top, omote);
             let top = top.clone();
             let clones: Vec<Instruction> = under
                 .iter()
-                .map(|(color, d)| {
+                .map(|(color, fraction)| {
                     let mut clone = top.clone();
                     if let Some(region) = laws::placed_region(&clone) {
-                        let [dx, dy] = kasane_shift(region, *d, offset);
+                        let [dx, dy] = kasane_shift(region, fraction * offset, offset);
                         let moved = [
                             region[0] + dx,
                             region[1] + dy,
@@ -6035,6 +6055,39 @@ fn kasane_shift(region: [f64; 4], d: f64, offset: f64) -> [f64; 2] {
         (None, None) => [d, d],
         (x, y) => [x.unwrap_or(0.0), y.unwrap_or(0.0)],
     }
+}
+
+/// Fraction of the lower mark exposed by the shift, in short-side units.
+fn kasane_shows(mark: &Instruction, units: Units, offset: f64) -> f64 {
+    let region = laws::placed_region(mark).unwrap_or([0.5; 4]);
+    let [dx, dy] = kasane_shift(region, offset, offset);
+    let (dx, dy) = (dx * units.x, dy * units.y);
+    if laws::is_line(mark.primitive) || mark.primitive == Primitive::Arc {
+        let canvas = inku_render::types::CanvasSize::new(units.x, units.y);
+        let width = inku_render::marks::mark_width(mark, canvas);
+        return (dx.abs().max(dy.abs()) / width).min(1.0);
+    }
+    // Undo the rotation, then normalize to a box of width and height one.
+    let (hx, hy) = laws::extent(mark, units);
+    let (sin, cos) = mark.rotation.unwrap_or(0.0).to_radians().dsin_cos();
+    let x = (dx * cos + dy * sin) / (2.0 * hx);
+    let y = (dy * cos - dx * sin) / (2.0 * hy);
+    let covered = match mark.primitive {
+        Primitive::Square => (1.0 - x.abs()).max(0.0) * (1.0 - y.abs()).max(0.0),
+        Primitive::Triangle => {
+            // Each inward edge cuts the side of the similar intersection.
+            let cut = (-y).max(0.0) + (y / 2.0 + x).max(0.0) + (y / 2.0 - x).max(0.0);
+            (1.0 - cut).max(0.0).powi(2)
+        }
+        _ => {
+            // Ellipses (also the approximation for polygons and cloudforms)
+            // become circles. The intersection is two circular segments.
+            let distance = x.dhypot(y).min(1.0);
+            let chord = (1.0 - distance * distance).sqrt();
+            (chord.datan2(distance) - distance * chord) * std::f64::consts::FRAC_2_PI
+        }
+    };
+    1.0 - covered
 }
 
 /// The place a kasane's lower copy is printed at, and the action it takes.

@@ -104,6 +104,124 @@ fn layered(source: &str, language: ResolvedInstructionLanguage, value: &Value) -
 }
 
 #[test]
+fn kasane_checks_stroke_width_even_on_arcs_and_swept_bands() {
+    for (description, eligible) in [("line", false), ("free line", false)] {
+        let source = format!(
+            "{EN_HEAD}Draw one black pen thin {description} from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5."
+        );
+        let ctx = context(&source, En).0;
+        assert_eq!(ctx.kasane_layers().contains(&0), eligible, "{source}");
+    }
+    for (tool, eligible) in [
+        ("pen thin", false),
+        ("gouache very thick", true),
+        ("oil paint sweep", true),
+    ] {
+        let source = format!(
+            "{EN_HEAD}Draw one black {tool} arc chord 0.3, sagitta 0.08 rotated 180 degrees at horizontal 0.5, vertical 0.6."
+        );
+        assert_eq!(
+            context(&source, En).0.kasane_layers().contains(&0),
+            eligible,
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn kasane_requires_every_mark_in_the_layer_to_cover_its_copy() {
+    let large = format!(
+        "{EN_HEAD}Place one black flat circle diameter 0.25 at horizontal 0.5, vertical 0.5."
+    );
+    let small = format!(
+        "{EN_HEAD}Place one black flat circle diameter 0.02 at horizontal 0.5, vertical 0.5."
+    );
+    let mut ctx = context(&large, En).0;
+    ctx.score
+        .instructions
+        .push(ctx.score.instructions[0].clone());
+    assert_eq!(ctx.kasane_layers(), [0]);
+    ctx.score.instructions[1] = compiled(&small, En).instructions[0].clone();
+    assert!(ctx.kasane_layers().is_empty());
+}
+
+#[test]
+fn kasane_checks_the_overlap_of_small_and_slender_shapes() {
+    for (shape, eligible) in [
+        ("circle diameter 0.02", false),
+        ("ellipse width 0.02, height 0.025", false),
+        ("square side length 0.02", false),
+        ("triangle width 0.02, height 0.02", false),
+        ("circle diameter 0.25", true),
+        ("square width 0.82, height 0.019", true),
+        (
+            "ellipse width 0.338, height 0.031 rotated 315 degrees",
+            true,
+        ),
+    ] {
+        let source =
+            format!("{EN_HEAD}Place one black flat {shape} at horizontal 0.5, vertical 0.5.");
+        let ctx = context(&source, En).0;
+        assert_eq!(ctx.kasane_layers().contains(&0), eligible, "{shape}");
+    }
+}
+
+#[test]
+fn kasane_uses_the_inward_shift_on_a_rotated_rectangle() {
+    for (x, eligible) in [("0.5", true), ("1", false)] {
+        let source = format!(
+            "{EN_HEAD}Place one black flat square width 0.4, height 0.018 rotated 45 degrees at horizontal {x}, vertical 0.5."
+        );
+        assert_eq!(
+            context(&source, En).0.kasane_layers().contains(&0),
+            eligible
+        );
+    }
+}
+
+#[test]
+fn kasane_measures_on_the_short_side_and_excludes_exactly_half() {
+    let source = format!(
+        "{EN_HEAD}Place one black flat square width 0.032, height 0.024 at horizontal 0.5, vertical 0.5."
+    );
+    let mut ctx = context(&source, En).0;
+    ctx.units.x = 1.0;
+    ctx.units.y = 1.0;
+    assert_eq!(
+        super::kasane_shows(&ctx.score.instructions[0], ctx.units, super::KASANE_SMALL),
+        0.5
+    );
+    assert!(ctx.kasane_layers().is_empty());
+    for (diameter, eligible) in [(0.04, false), (0.05, true)] {
+        let source = format!(
+            "{EN_HEAD}Place one black flat circle diameter {diameter} at horizontal 0.5, vertical 0.5."
+        );
+        let mut ctx = context(&source, En).0;
+        for (x, y) in [(1.0, 2.0), (2.0, 1.0)] {
+            ctx.units.x = x;
+            ctx.units.y = y;
+            assert_eq!(ctx.kasane_layers().contains(&0), eligible);
+        }
+    }
+}
+
+#[test]
+fn kasane_reduces_both_offsets_only_when_medium_exposes_too_much() {
+    for (diameter, bottom, middle) in [
+        ("0.04", "横0.308、縦0.708", "横0.304、縦0.704"),
+        ("0.25", "横0.316、縦0.716", "横0.308、縦0.708"),
+    ] {
+        let source =
+            format!("{JA_HEAD}画面の横0.3、縦0.7の位置に、直径{diameter}の黒の塗りの円を1個置く。");
+        let lines = layered(&source, Ja, &kasane("yellow", "medium"));
+        assert!(
+            lines[0].contains(bottom) && lines[1].contains(middle),
+            "{lines:?}"
+        );
+    }
+}
+
+#[test]
 fn a_kasane_under_a_numeric_point_is_shifted_from_that_point() {
     let circle = format!("{JA_HEAD}画面の横0.3、縦0.7の位置に、直径0.25の黒の塗りの円を1個置く。");
     let lines = layered(&circle, Ja, &kasane("none", "medium"));
@@ -150,7 +268,7 @@ fn a_kasane_at_the_papers_edge_is_shifted_inward() {
     assert!(lines[0].contains("横0.974、縦0.516"), "{lines:?}");
 
     // A line along the whole lower edge moves up and keeps its ends.
-    let line = format!("{JA_HEAD}画面の横0、縦1から横1、縦1まで、黒のペンの太い線を1本引く。");
+    let line = format!("{JA_HEAD}画面の横0、縦1から横1、縦1まで、黒の油彩のごく太い線を1本引く。");
     let lines = layered(&line, Ja, &kasane("none", "medium"));
     assert_eq!(lines.len(), 2);
     assert!(lines[0].contains("縦0.984"), "{lines:?}");

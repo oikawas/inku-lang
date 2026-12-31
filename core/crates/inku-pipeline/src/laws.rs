@@ -1315,6 +1315,122 @@ fn fit_ratio(origin: f64) -> (f64, f64) {
     (py_max(1.0, origin), py_max(FIT_TARGET, origin))
 }
 
+/// Width through a mark's centre in the physical direction of a C3/C5 row.
+/// Measure before ha turns the mark. A shallow arc occupies its chord and rise.
+fn run_width(mark: &Instruction, from: [f64; 2], to: [f64; 2], units: Units) -> f64 {
+    let dx = (to[0] - from[0]) * units.x;
+    let dy = (to[1] - from[1]) * units.y;
+    let angle = dy.atan2(dx) - mark.rotation.unwrap_or_default().to_radians();
+    let (sin, cos) = angle.sin_cos();
+    let (w, h) = match numeric_size(mark, units) {
+        Some(NumericSize::ChordSagitta { chord, sagitta }) => (chord, sagitta),
+        _ => {
+            let (x, y) = extent(mark, units);
+            (2.0 * x, 2.0 * y)
+        }
+    };
+    if matches!(
+        mark.primitive,
+        Primitive::Circle | Primitive::Point | Primitive::Ellipse
+    ) {
+        1.0 / hypot(cos / w.max(1e-12), sin / h.max(1e-12))
+    } else {
+        (w / cos.abs().max(1e-12)).min(h / sin.abs().max(1e-12))
+    }
+}
+
+fn row_overlap(mark: &Instruction, from: [f64; 2], to: [f64; 2], units: Units) -> f64 {
+    run_width(mark, from, to, units) * f64::from(count_of(mark) - 1)
+        / units.distance(from, to).max(1e-12)
+}
+
+/// C3 fits each voice separately. C5 fits all stages to the tightest cell.
+fn fit_rhythm(marks: &mut [Instruction], origin: f64, worst: f64) {
+    let (allowed, target) = fit_ratio(origin);
+    if worst > allowed && !is_line(marks[0].primitive) {
+        let scale = (target / worst).max(FIT_FLOOR);
+        for mark in marks {
+            scale_geometry(mark, scale);
+        }
+    }
+}
+
+/// A grid or scatter keeps its field. A numeric anchor supplies the centre
+/// of the domain, which may extend beyond the paper.
+fn stage_field(mark: &Instruction, units: Units) -> Option<[f64; 4]> {
+    if !is_scatter(mark) && !matches!(recipe(mark), Some(ResolvedPlacementRecipe::Grid { .. })) {
+        return None;
+    }
+    let mut bounds = placed_region(mark).unwrap_or([0.5; 4]);
+    if bounds[0] == bounds[2] && bounds[1] == bounds[3] {
+        let [w, h] = domain_of(mark)?;
+        let (x, y) = (bounds[0], bounds[1]);
+        let (dx, dy) = (w / (2.0 * units.x), h / (2.0 * units.y));
+        bounds = [x - dx, y - dy, x + dx, y + dy];
+    }
+    Some(bounds.map(|v| v.clamp(0.0, 1.0)))
+}
+
+fn stage_span(
+    mark: &Instruction,
+    axis: usize,
+    reverse: bool,
+    units: Units,
+) -> ([f64; 2], [f64; 2]) {
+    let n = f64::from(count_of(mark));
+    let c = center_of(mark);
+    let region = region_or_center(mark);
+    let (mut a, mut b) = if !is_row(mark) {
+        let along = [units.x, units.y][axis];
+        let length = (n * 1.6 * 2.0 * largest_extent(mark, units) / along).min(1.0 - 2.0 * MARGIN);
+        let mut start = c;
+        start[axis] = (c[axis] - length / 2.0).clamp(0.0, 1.0 - length);
+        let mut end = start;
+        end[axis] += length;
+        (start, end)
+    } else if axis == 1
+        && matches!(
+            recipe(mark),
+            Some(ResolvedPlacementRecipe::HorizontalLine { .. })
+        )
+        && region[0] == region[2]
+        && region[1] == region[3]
+        && domain_of(mark).is_some_and(|d| (d[0] - units.x).abs() < 1e-9)
+    {
+        // No ends were written. Use the specified direction through the anchor.
+        let half = (n - 1.0) / (2.0 * n);
+        ([c[0], c[1] - half], [c[0], c[1] + half])
+    } else {
+        current_span(mark, units)
+    };
+    if (a[axis] - b[axis]).abs() > 1e-9 && (a[axis] > b[axis]) != reverse {
+        std::mem::swap(&mut a, &mut b);
+    }
+    (a.map(|v| v.clamp(0.0, 1.0)), b.map(|v| v.clamp(0.0, 1.0)))
+}
+
+fn stage_band(
+    mark: &mut Instruction,
+    mut bounds: [f64; 4],
+    axis: usize,
+    start: f64,
+    end: f64,
+    units: Units,
+) {
+    let length = bounds[axis + 2] - bounds[axis];
+    bounds[axis + 2] = bounds[axis] + length * end;
+    bounds[axis] += length * start;
+    if matches!(recipe(mark), Some(ResolvedPlacementRecipe::Grid { .. })) {
+        build_tiled_grid(mark, bounds, units);
+    } else {
+        let [x0, y0, x1, y1] = bounds;
+        set_point_region(mark, (x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        if let Some(r) = resolved_mut(mark) {
+            r.domain = inku_score::Point::new((x1 - x0) * units.x, (y1 - y0) * units.y);
+        }
+    }
+}
+
 /// The ends of a run stretched along its own line toward `length` (canvas
 /// fractions along the run), inside the inner frame. The run never gets
 /// shorter; a pinned run grows about its middle, a free one as far as the
@@ -4932,11 +5048,14 @@ impl Compiler<'_> {
                     )
                 }
             };
-            let spacing = units.distance(from, to) / (count - 1) as f64;
-            let width = 2.0 * largest_extent(&mark, units);
-            if width > 0.8 * spacing {
-                scale_geometry(&mut mark, 0.8 * spacing / width);
-            }
+            let origin = if is_row(template) {
+                let (a, b) = current_span(template, units);
+                row_overlap(template, a, b, units)
+            } else {
+                origin_ratio(template, units)
+            };
+            let worst = row_overlap(&mark, from, to, units);
+            fit_rhythm(std::slice::from_mut(&mut mark), origin, worst);
             apply_row(&mut mark, from, to, units);
             built.entry(layer).or_default().push(mark);
         }
@@ -5083,21 +5202,26 @@ impl Compiler<'_> {
         if count < 6 {
             return Err(too_few(count));
         }
-        let (position, taken) = self.take_layer(layer, "C5")?;
-        let mut template = taken[0].clone();
-        let centers = layer_centers(&taken, units);
+        let position = self.only(layer, "C5")?;
+        let mut template = self.score.instructions[position].clone();
+        if matches!(
+            recipe(&template),
+            Some(ResolvedPlacementRecipe::Polyline { .. })
+        ) {
+            return Err(refusal(
+                "jo_ha_kyu_path",
+                format!("layer {layer} は道に沿う列なので、道を保ったまま三段にできない"),
+                format!("layer {layer} follows a path that three stages cannot preserve"),
+            ));
+        }
+        if let Some([x, y, _, _]) = placed_region(&template)
+            && anchor_region(&template).is_none()
+        {
+            set_point_region(&mut template, x, y);
+        }
         let direction = value["direction"].as_str().unwrap_or("left_to_right");
-        let horizontal = matches!(direction, "left_to_right" | "right_to_left");
+        let axis = usize::from(!matches!(direction, "left_to_right" | "right_to_left"));
         let reverse = matches!(direction, "right_to_left" | "bottom_to_top");
-        let cross = match &centers {
-            Some(centers) if !centers.is_empty() => {
-                centers.iter().fold(0.0, |sum, center| {
-                    sum + if horizontal { center[1] } else { center[0] }
-                }) / centers.len() as f64
-            }
-            _ => 0.5,
-        };
-        let cross = clamp_between(cross, 0.2, 0.8);
         let lengths: Vec<f64> = value["lengths"]
             .as_str()
             .unwrap_or("1:1:1")
@@ -5128,35 +5252,23 @@ impl Compiler<'_> {
             return Err(too_few(count));
         }
         let all = lengths.iter().fold(0.0, |sum, length| sum + length);
-        let mut cuts = vec![0.08];
-        for length in &lengths {
-            let last = cuts[cuts.len() - 1];
-            cuts.push(last + (0.92 - 0.08) * length / all);
-        }
-        let point = |s: f64| {
-            let s = if reverse { 1.0 - s } else { s };
-            if horizontal { [s, cross] } else { [cross, s] }
+        let field = stage_field(&template, units);
+        let (a, b) = stage_span(&template, axis, reverse, units);
+        let origin = if is_row(&template) {
+            row_overlap(&template, a, b, units)
+        } else {
+            origin_ratio(&template, units)
         };
+        // Remove the two outer half cells so the first and last centres land on the ends.
+        let step = |k: usize| lengths[k] / all / counts[k] as f64;
+        let lead = step(0) / 2.0;
+        let span = 1.0 - lead - step(2) / 2.0;
+        let point = |s: f64| {
+            let t = (s - lead) / span;
+            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+        };
+        let width = run_width(&template, a, b, units);
         let change = value["break_change"].as_str().unwrap_or("size");
-        let width = 2.0 * largest_extent(&template, units);
-        if width > 0.0 {
-            let along = if horizontal { units.x } else { units.y };
-            let least = (0..3)
-                .map(|k| {
-                    0.8 * (cuts[k + 1] - cuts[k]) * along
-                        / counts[k] as f64
-                        / (width
-                            * if k == 1 && change == "size" {
-                                1.45
-                            } else {
-                                1.0
-                            })
-                })
-                .fold(f64::INFINITY, py_min);
-            if least < 1.0 {
-                scale_geometry(&mut template, least);
-            }
-        }
         let break_color = value["break_color"]
             .as_str()
             .and_then(|name| {
@@ -5167,10 +5279,12 @@ impl Compiler<'_> {
             })
             .unwrap_or(template.color);
         let mut built = Vec::new();
+        let mut worst = 0.0_f64;
+        let mut cut = 0.0;
         for k in 0..3 {
-            let (start, end, n) = (cuts[k], cuts[k + 1], counts[k]);
-            let step = (end - start) / n as f64;
-            let (first, last) = (start + step / 2.0, end - step / 2.0);
+            let start = cut;
+            cut += lengths[k] / all;
+            let n = counts[k];
             let mut mark = template.clone();
             moved(&mut mark);
             if k == 1 {
@@ -5185,17 +5299,39 @@ impl Compiler<'_> {
                     }
                 }
             }
-            if n == 1 {
-                built.push(card_single(&mark, point((start + end) / 2.0), 1.0, None));
-                continue;
-            }
             if let Some(arrangement) = mark.arrangement.as_mut() {
                 arrangement.count = n as u32;
             }
-            apply_directed_row(&mut mark, point(first), point(last), units);
+            if let Some(bounds) = field {
+                let (lo, hi) = if reverse {
+                    (1.0 - cut, 1.0 - start)
+                } else {
+                    (start, cut)
+                };
+                stage_band(&mut mark, bounds, axis, lo, hi, units);
+                worst = worst.max(origin_ratio(&mark, units));
+                if n == 1 {
+                    mark = card_single(&mark, center_of(&mark), 1.0, None);
+                }
+            } else {
+                let gap = units.distance(a, b) * step(k) / span;
+                let size = if k == 1 && change == "size" {
+                    1.45
+                } else {
+                    1.0
+                };
+                worst = worst.max(width * size / gap.max(1e-12));
+                let half = step(k) / 2.0;
+                if n == 1 {
+                    mark = card_single(&mark, point(start + half), 1.0, None);
+                } else {
+                    apply_directed_row(&mut mark, point(start + half), point(cut - half), units);
+                }
+            }
             built.push(mark);
         }
-        self.score.instructions.splice(position..position, built);
+        fit_rhythm(&mut built, origin, worst);
+        self.score.instructions.splice(position..=position, built);
         self.positions = layers(&self.score);
         Ok(())
     }

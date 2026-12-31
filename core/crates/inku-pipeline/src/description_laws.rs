@@ -3198,6 +3198,420 @@ mod tests {
         check(&a, doc, MeasureState::Unmeasurable);
     }
 
+    fn rhythm_card(
+        written: &[ThingSentence],
+        head: &str,
+        lang: ResolvedInstructionLanguage,
+        format: &str,
+        law: &str,
+        value: Value,
+    ) -> Result<Vec<ThingSentence>, String> {
+        let palette = crate::image_ddl::tests::palette();
+        let mut compiler = crate::focused_flow::config().compiler;
+        compiler.host = crate::core_boundary::ResolvedHostOptions::new(
+            format,
+            inku_score::CANVAS_FORMAT_REGISTRY_ID,
+            inku_score::canvas_format_registry_digest().unwrap(),
+            "default",
+            crate::core_boundary::CatalogMode::Default,
+            inku_score::Color::White,
+            palette.clone(),
+        )
+        .unwrap();
+        let things: Vec<_> = (1..=if law == "C3" { 2 } else { 1 })
+            .map(
+                |id| json!({"thing":id,"what":"marks","role":"field","kind":"row","quote":"marks"}),
+            )
+            .collect();
+        let answer: CompositionAnswer =
+            serde_json::from_value(json!({"thesis":"x","form":"bands","things":things,
+            "main_law":law,"laws":{(law):value},"reason":"r"}))
+            .unwrap();
+        let (built, records) = build_cards_with_locks(
+            written,
+            head,
+            &answer,
+            &CardGround {
+                palette: &palette,
+                canvas_format_id: format,
+                limits: crate::laws::ScoreLimits::of(&compiler),
+            },
+            lang,
+            &[],
+            Some(&[]),
+            &|src| {
+                let doc = NormalizedDdlDocument::new(src, lang, Vec::new()).ok()?;
+                crate::core_boundary::compile_committed(doc, &[], &compiler)
+                    .ok()?
+                    .score
+            },
+            &[],
+        );
+        if !records[0].built {
+            assert_eq!(built, written);
+            return Err(records[0].reason.clone());
+        }
+        // Apply the writing stage's acceptance gate to the printed sentences.
+        let check = |lines: &[ThingSentence]| {
+            let source = std::iter::once(head)
+                .chain(lines.iter().map(|s| s.text.as_str()))
+                .collect::<Vec<_>>()
+                .join("\n");
+            crate::image_ddl::check_image_ddl(&source, lang, &compiler).unwrap()
+        };
+        let before = check(written);
+        let after = check(&built);
+        if !after.drawable || after.problems.len() > before.problems.len() {
+            return Err(format!("compile {:?}", after.problems));
+        }
+        Ok(built.into_iter().filter(|s| s.thing > 0).collect())
+    }
+
+    fn stages(
+        text: &str,
+        direction: &str,
+        change: &str,
+        density: &str,
+        lengths: &str,
+        format: &str,
+    ) -> Result<Vec<Numbers>, String> {
+        use ResolvedInstructionLanguage::{En, Ja};
+        let lang = if text.is_ascii() { En } else { Ja };
+        let head = match format {
+            "wide" => "画面比47:20。",
+            "vertical" => "画面比9:16。",
+            _ if lang == En => "Aspect ratio 1:1.",
+            _ => "画面比1:1。",
+        };
+        let background = if lang == En {
+            "Fill the background with black."
+        } else {
+            "背景を青で埋める。"
+        };
+        let v = json!({"thing":1,"direction":direction,"break_change":change,"break_color":"white","lengths":lengths,"kyu_density":density});
+        let lines = rhythm_card(
+            &sentences(&[(0, background), (1, text)]),
+            head,
+            lang,
+            format,
+            "C5",
+            v,
+        )?;
+        assert_eq!(lines.len(), 3);
+        Ok(lines
+            .iter()
+            .map(|line| parse(&line.text, lang).unwrap_or_else(|| panic!("{}", line.text)))
+            .collect())
+    }
+
+    fn check_ends(rows: &[Numbers], expected: [f64; 4]) {
+        let first = &rows[0].values;
+        let last = &rows.last().unwrap().values;
+        for (got, want) in [
+            first[0],
+            first[1],
+            last[last.len() - 2],
+            last[last.len() - 1],
+        ]
+        .into_iter()
+        .zip(expected)
+        {
+            assert!((got - want).abs() < 0.001, "{rows:?}");
+        }
+    }
+
+    #[test]
+    fn rhythm_recorded_rows_keep_their_ends_and_overlap() {
+        for (text, direction, change, density, ends, width) in [
+            (
+                "line up 32 white chalk faint points diameter 0.003 on \"lower breadth\" (from horizontal 0.665, vertical 0.64 to horizontal 0.164, vertical 0.64).",
+                "right_to_left",
+                "size",
+                "4",
+                [0.665, 0.64, 0.164, 0.64],
+                0.003,
+            ),
+            (
+                "画面の横0.1、縦0.78から横0.59、縦0.78まで、幅0.022、高さ0.22の回転335.0度の緑のチョークの濃い塗りの楕円を18個並べる。",
+                "left_to_right",
+                "rotate",
+                "3",
+                [0.1, 0.78, 0.59, 0.78],
+                0.022,
+            ),
+            (
+                "画面の横0.18、縦0.16から横0.77、縦0.9まで、弦長0.34、矢高0.055の回転45.0度の灰のチョークの大きく揺れる太い弧を12本並べる。",
+                "top_to_bottom",
+                "size",
+                "3",
+                [0.18, 0.16, 0.77, 0.9],
+                0.34,
+            ),
+            (
+                "画面の横0.681、縦0.023から横0.681、縦0.225まで、直径0.004の白のペンの点を36個並べる。",
+                "top_to_bottom",
+                "size",
+                "4",
+                [0.681, 0.023, 0.681, 0.225],
+                0.004,
+            ),
+            (
+                "画面の横0.14、縦0.48から横0.86、縦0.55まで、幅0.24、高さ0.3の白のガッシュの塗りの雲形を12個並べる。",
+                "left_to_right",
+                "size",
+                "4",
+                [0.14, 0.48, 0.86, 0.55],
+                0.24,
+            ),
+            (
+                "line up 72 yellow pen thick lines length 0.28 rotated 105 degrees from horizontal 0.7, vertical 0.51 to horizontal 0.38, vertical 0.85.",
+                "top_to_bottom",
+                "rotate",
+                "4",
+                [0.7, 0.51, 0.38, 0.85],
+                0.28,
+            ),
+            (
+                "画面の横0.62、縦0.6の位置に、幅0.48、高さ0.1の白のガッシュの刷毛目の楕円を垂直に12個並べる。",
+                "top_to_bottom",
+                "size",
+                "3",
+                [0.62, 0.141667, 0.62, 1.0],
+                0.48,
+            ),
+            (
+                "画面の横0.5、縦0.5の位置に、幅0.72、高さ0.012の回転0.0度の灰の水彩の濃い塗りの楕円を垂直に18個並べる。",
+                "top_to_bottom",
+                "rotate",
+                "3",
+                [0.5, 0.027777777777777776, 0.5, 0.9722222222222222],
+                0.72,
+            ),
+        ] {
+            let rows = stages(text, direction, change, density, "3:2:1", "square").unwrap();
+            check_ends(&rows, ends);
+            let sizes: Vec<_> = rows
+                .iter()
+                .map(|n| mark_size(n).unwrap().0 / width)
+                .collect();
+            assert!(sizes[0] >= 0.43 && sizes[0] <= 1.001);
+            assert!((sizes[0] - sizes[2]).abs() < 0.001);
+            assert!(
+                (sizes[1] - sizes[0] * if change == "size" { 1.45 } else { 1.0 }).abs() < 0.001
+            );
+            if text.is_ascii() {
+                assert!((sizes[0] - 1.0).abs() < 1e-6);
+            }
+            if text.contains("length") {
+                assert_eq!(rows[1].rotation, 130.0);
+            }
+            if text.contains("雲形") {
+                // All stages follow the same ray. The directional width factor cancels.
+                let original = (ends[2] - ends[0]) / 11.0;
+                for (row, scale) in rows.iter().zip(sizes) {
+                    let gap = (row.values[2] - row.values[0]) / (row.count - 1) as f64;
+                    assert!(scale * original <= gap + 1e-5);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rhythm_fields_use_bands_and_bundles_shift_inside_the_paper() {
+        let bands = stages(
+            "画面の横0.08〜0.92、縦0.07〜0.94の範囲に、直径0.005の黒のペンの点を60個散らす。",
+            "top_to_bottom",
+            "size",
+            "2",
+            "3:2:1",
+            "square",
+        )
+        .unwrap();
+        assert_eq!(bands[0].values, [0.08, 0.92, 0.07, 0.505]);
+        assert_eq!(bands[2].values, [0.08, 0.92, 0.795, 0.94]);
+        for verb in ["散らす", "敷き詰める"] {
+            let text = format!("画面の横0.3、縦0.3の位置に、直径0.01の黒のペンの点を24個{verb}。");
+            let rows = stages(&text, "right_to_left", "size", "3", "3:2:1", "square").unwrap();
+            assert!(
+                rows.iter().all(|r| r.kind == PlaceKind::Range
+                    && r.values.iter().all(|v| (0.0..=1.0).contains(v)))
+            );
+            assert!(rows[0].values[0] > rows[2].values[0]);
+        }
+        let sparse = stages(
+            "画面の横0.2〜0.8、縦0.1〜0.7の範囲に、長さ0.12の黒のペンの線を6本散らす。",
+            "left_to_right",
+            "size",
+            "4",
+            "1:1:1",
+            "square",
+        )
+        .unwrap();
+        assert_eq!(sparse[0].count, 1);
+        assert_eq!(sparse[0].values, [0.24, 0.4, 0.36, 0.4]);
+        for (x, y, start) in [(0.3, 0.2, 0.204), (1.0, 0.0, 0.808)] {
+            let text = format!("画面の横{x}、縦{y}の位置に、直径0.01の黒のペンの点を12個置く。");
+            let rows = stages(&text, "right_to_left", "size", "3", "3:2:1", "square").unwrap();
+            check_ends(&rows, [start + 0.192, y, start, y]);
+            assert!((mark_size(&rows[0]).unwrap().0 - 0.01).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn rhythm_explicit_ends_override_direction_and_paths_stay_intact() {
+        let text = "画面の横0、縦0.35から横1、縦0.35まで、直径0.01の黒のペンの点を8個並べる。";
+        check_ends(
+            &stages(text, "top_to_bottom", "size", "3", "3:2:1", "square").unwrap(),
+            [0.0, 0.35, 1.0, 0.35],
+        );
+        let path = "「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、黒い点を8つ並べる。";
+        assert_eq!(
+            stages(path, "left_to_right", "rotate", "3", "3:2:1", "square").unwrap_err(),
+            "jo_ha_kyu_path"
+        );
+        let rows = stages(
+            "画面の横0.3、縦0.2から横0.3、縦0.8まで、長さ0.28の黒のペンの線を6本並べる。",
+            "bottom_to_top",
+            "size",
+            "4",
+            "1:1:1",
+            "square",
+        )
+        .unwrap();
+        // A lone line prints its own ends, not the row's two centres.
+        assert_eq!(rows[0].count, 1);
+        assert_eq!(rows[0].values, [0.16, 0.8, 0.44, 0.8]);
+        assert_eq!(&rows[2].values[2..], &[0.3, 0.2]);
+        for (row, length) in rows[1..].iter().zip([0.406, 0.28]) {
+            assert!((mark_size(row).unwrap().0 - length).abs() < 1e-6, "{row:?}");
+        }
+    }
+
+    #[test]
+    fn rhythm_spacing_uses_short_edge_units() {
+        for (format, x, y) in [("wide", 2.35, 1.0), ("vertical", 1.0, 16.0 / 9.0)] {
+            for (a, b) in [(0.8, 0.2), (0.2, 0.8), (0.8, 0.8)] {
+                let text = format!(
+                    "画面の横0.2、縦0.2から横{a}、縦{b}まで、直径0.06の黒のペンの点を12個並べる。"
+                );
+                let rows = stages(&text, "left_to_right", "color", "4", "3:2:1", format).unwrap();
+                check_ends(&rows, [0.2, 0.2, a, b]);
+                let run = ((a - 0.2) * x).hypot((b - 0.2) * y);
+                let gap = run / 24.0 / (1.0 - 0.5 / 6.0 - 0.5 / 24.0);
+                let expected = if 0.06 > gap {
+                    gap * 0.8_f64.max(0.06 * 11.0 / run)
+                } else {
+                    0.06
+                };
+                assert!((mark_size(&rows[0]).unwrap().0 - expected).abs() < 0.00001);
+            }
+        }
+    }
+
+    #[test]
+    fn rhythm_arc_turns_from_its_sagitta_to_its_chord() {
+        // The original run crosses the 0.04 rise. The new one crosses the
+        // 0.1 chord, just wider than one of the eleven gaps.
+        let written = sentences(&[
+            (0, "背景を黒で埋める。"),
+            (
+                1,
+                "画面の横0.12、縦0.2から横0.8、縦0.88まで、弦長0.1、矢高0.04の回転315.0度の白の太筆の刷きのゆるやかに揺れる弧を12本並べる。",
+            ),
+            (
+                2,
+                "画面の横0.2、縦0.12から横0.88、縦0.8まで、長さ0.22の回転240.0度の白の細筆の破線の細い小刻みに揺れる線を16本並べる。",
+            ),
+        ]);
+        let lines = rhythm_card(
+            &written,
+            "画面比1:1。",
+            ResolvedInstructionLanguage::Ja,
+            "square",
+            "C3",
+            json!({"voices":[1,2],"axis":"diagonal","band":"0.618","base":4,"ratio":"3:4"}),
+        )
+        .unwrap();
+        let arc = parse(&lines[0].text, ResolvedInstructionLanguage::Ja).unwrap();
+        let chord = 0.8 * 0.76 * std::f64::consts::SQRT_2 / 11.0;
+        assert!((mark_size(&arc).unwrap().0 - chord).abs() < 1e-6);
+    }
+
+    #[test]
+    fn rhythm_voices_keep_their_counts_and_positions() {
+        for (one, two, axis, band, base, ratio, counts) in [
+            (
+                "画面の横0.09、縦0.454から横0.91、縦0.454まで、幅0.17、高さ0.535の紫の水彩のにじみの粗い密な下塗りの点描の小刻みに揺れる雲形を6個並べる。",
+                "画面の横0.09、縦0.31から横0.91、縦0.31まで、幅0.16、高さ0.415の紫の水彩の薄い塗りのゆるやかに揺れる雲形を9個並べる。",
+                "horizontal",
+                "0.382",
+                3,
+                "2:3",
+                [6, 9],
+            ),
+            (
+                "画面の横0.16、縦0.35から横0.84、縦0.35まで、直径0.018の灰のチョークの点描の細かくゆるやかに揺れる円を6個並べる。",
+                "画面の横0.16、縦0.414から横0.84、縦0.414まで、幅0.1、高さ0.26の回転0.0度の白の水彩の薄い塗りの細かくゆるやかに揺れる四角を9個並べる。",
+                "horizontal",
+                "0.382",
+                3,
+                "2:3",
+                [6, 9],
+            ),
+            (
+                "画面の横0.0、縦0.5から横1.0、縦0.5まで、長さ1.12の回転90.0度の紫の銀筆の小さく揺れる細い線を18本並べる。",
+                "画面の横0.0、縦0.5から横1.0、縦0.5まで、長さ1.12の回転90.0度の白の鉛筆の小さく揺れる細い線を30本並べる。",
+                "horizontal",
+                "0.5",
+                6,
+                "3:5",
+                [18, 30],
+            ),
+            (
+                "画面の横0.19〜0.81、縦0.395〜0.705の範囲に、弦長0.217、矢高0.042の回転38.0度の緑のガッシュの濃い小さく揺れるごく太い弧を右下がりに12本並べる。",
+                "画面の横0.19〜0.81、縦0.505〜0.815の範囲に、弦長0.184、矢高0.052の回転31.0度の橙のチョークの粒の小さく揺れる太い弧を右下がりに18本並べる。",
+                "diagonal",
+                "0.618",
+                6,
+                "2:3",
+                [12, 18],
+            ),
+        ] {
+            let lang = ResolvedInstructionLanguage::Ja;
+            let v = json!({"voices":[1,2],"axis":axis,"band":band,"base":base,"ratio":ratio});
+            let lines = rhythm_card(
+                &sentences(&[(0, "背景を黒で埋める。"), (1, one), (2, two)]),
+                "画面比1:1。",
+                lang,
+                "square",
+                "C3",
+                v,
+            )
+            .unwrap();
+            assert_eq!(lines.len(), 2);
+            for (k, line) in lines.iter().enumerate() {
+                let row = parse(&line.text, lang).unwrap();
+                assert_eq!(row.count, counts[k]);
+                let offset = if k == 0 { -0.05 } else { 0.05 };
+                let y = band.parse::<f64>().unwrap() + offset;
+                let d = offset / std::f64::consts::SQRT_2;
+                check_ends(
+                    std::slice::from_ref(&row),
+                    if axis == "horizontal" {
+                        [0.1, y, 0.9, y]
+                    } else {
+                        [0.12 + d, 0.88 + d, 0.88 + d, 0.12 + d]
+                    },
+                );
+                let original = parse([one, two][k], lang).unwrap();
+                let ratio = mark_size(&row).unwrap().0 / mark_size(&original).unwrap().0;
+                assert!((0.8..=1.00001).contains(&ratio));
+                if original.sizes.contains_key("length") {
+                    assert!((ratio - 1.0).abs() < 1e-6);
+                }
+            }
+        }
+    }
     /// The sentences C2 lays for one thing on a ground, or the card's reason.
     fn tiled(
         ground: &str,

@@ -13,7 +13,8 @@
 //! description_counts (2026-10-21); since 2026-10-25 the system text holds
 //! what is the same for every work, the message only the work, and the schema
 //! the request sends is one for every work, each work's narrowed one being the
-//! check's. It holds no description text and no reason.
+//! check's. On 2026-12-31 the four C5 cases kept their local rows and the
+//! four C3 cases adopted the same overlap-aware sizing (I-821). It holds no description text and no reason.
 
 mod common;
 

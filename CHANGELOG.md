@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In words now builds the three stages of jo-ha-kyū between the written row ends or within the scatter range. Jo-ha-kyū and polyrhythm preserve line lengths and limit how much overlapping shapes shrink.
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
 
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.

@@ -816,6 +816,7 @@ pub(crate) fn indexed_sentence_region(ends: &[usize], span: SourceSpan) -> usize
 fn collect_semantic_sequences(
     document: &NormalizedDdlDocument,
     stream: &ClauseStream,
+    binding: Option<&MacroParameterBindingResult>,
 ) -> (
     Vec<PendingSemanticSequence>,
     Vec<SemanticSequenceIssue>,
@@ -979,9 +980,16 @@ fn collect_semantic_sequences(
                     _ => None,
                 })
                 .collect::<Vec<_>>();
-            // Multiple complete heads belong to the ordinary member-sequence grammar;
-            // a single head with no colors may still be a typed non-color field cycle.
-            if targets.len() != 1 || color_indices.is_empty() {
+            // Only a lone primitive takes a color cycle. A bound word beside
+            // that primitive is another member, never a color target.
+            if targets.len() != 1
+                || color_indices.is_empty()
+                || binding.is_some_and(|b| {
+                    b.complete
+                        .iter()
+                        .any(|word| word.clause_index == clause_index)
+                })
+            {
                 continue;
             }
             for &atom_index in &color_indices {
@@ -1119,7 +1127,12 @@ fn collect_semantic_member_sequences(
             .iter()
             .enumerate()
             .filter_map(|(index, atom)| {
-                matches!(atom, ClauseAtom::UnattachedExactNumber(_)).then_some(index)
+                // A count attached directly to a word already has an owner.
+                (matches!(atom, ClauseAtom::UnattachedExactNumber(_))
+                    && !macro_parameter_binding.is_some_and(|binding| {
+                        macro_parameter_binding_owns_span(binding, atom.span())
+                    }))
+                .then_some(index)
             })
             .collect::<Vec<_>>();
         let quantity = (quantity_indices.len() == 1).then(|| {
@@ -2254,7 +2267,11 @@ pub fn associate_semantic_entities(
 ) -> Result<SemanticAssociationResult, ClauseStreamError> {
     let attachment_evidence = collect_attachment_evidence(document)?;
     let (mut pending_sequences, mut sequence_issues, claimed_sequence_colors) =
-        collect_semantic_sequences(document, &attachment_evidence.noun_phrase.clause_stream);
+        collect_semantic_sequences(
+            document,
+            &attachment_evidence.noun_phrase.clause_stream,
+            None,
+        );
     let excluded_operator_starts = pending_sequences
         .iter()
         .map(|sequence| sequence.sequence.operator.provenance.source.span.start_byte)
@@ -2322,7 +2339,7 @@ pub(crate) fn entities_with_macro_binding(
         .clause_stream
         .clone();
     let (mut pending_sequences, mut sequence_issues, claimed_sequence_colors) =
-        collect_semantic_sequences(document, &clause_stream);
+        collect_semantic_sequences(document, &clause_stream, Some(&macro_parameter_binding));
     let excluded_operator_starts = pending_sequences
         .iter()
         .map(|sequence| sequence.sequence.operator.provenance.source.span.start_byte)

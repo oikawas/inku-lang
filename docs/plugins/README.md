@@ -33,6 +33,8 @@ Place a width 0.16, height 0.8 {reeds} at horizontal 0.5, vertical 0.5.
 
 A reed sets no color, so its lines are black or white, whichever is farther from the background. A color word does not change it. The other eleven words are scenes: the definition decides their place, size and color. A place, a size or a color written in the sentence is dropped and the picture stays the same. A numeric range shifts the whole picture to that range, so do not write one for a scene. A number, as in `5 {silver grass}.`, is an inner count (front plumes, rings, streaks of rain and so on; see the notes in the table). Without a number, one is chosen from the word's own few.
 
+**Counts in a sequence.** When a scene word alternates with a shape or another word, or repeats with them in order, the total count belongs to the sequence. In `Line up 8, alternating a {susuki} with a circle.` the front row of grass keeps its default number of heads. In `5本の｛すすき｝と円を交互に8個並べる。` the grass has five heads in front and the sequence has eight members.
+
 **Range of the number.** River 1–9; sea, water surface, stream and sky 1–12; ripples and clouds 1–8; mist 1–5; rain and snow 1–80; silver grass 1–30. A word with a number outside its range is not drawn.
 
 **Order.** Words lie over one another in the order written. Write a word that serves as background (sea, sky, snow and the like) first; mist shows better when written late.

@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- When choosing colors, inku now estimates more accurately how much of the canvas words like “sea” and “reeds” and computer fills cover, and how clearly they stand out against the ground.
+- When choosing colors, inku now estimates more accurately how much of the canvas words like “sea” and “reeds” and computer fills cover, and how clearly they stand out against the ground. It also no longer estimates that some filled squares and triangles cover about three times their actual area.
 
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 

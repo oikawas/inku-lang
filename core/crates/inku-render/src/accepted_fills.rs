@@ -191,7 +191,7 @@ fn interior_for_closed_contour(
     if !active_for_closed_contour(instruction, closed_contour) || !style.fill || contour.len() < 3 {
         return None;
     }
-    let path = polygon_path(contour);
+    let path = crate::edges::face_path(instruction, context, contour);
     if instruction.weight == Weight::Computer {
         let id = identifier(context);
         let cells = computer_cells(contour, grid_step(Weight::Computer, context.canvas));
@@ -288,7 +288,7 @@ fn interior_for_closed_contour(
     {
         fill.push(
             Element::new("path")
-                .attr("d", polygon_path(contour))
+                .attr("d", crate::edges::face_path(instruction, context, contour))
                 .attr("class", "brush-dark-bands-v1")
                 .attr("fill", darker(&style.color, darkening_for(&style.color)))
                 .attr(

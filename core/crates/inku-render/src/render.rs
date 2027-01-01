@@ -21,8 +21,7 @@ use crate::ground::render_ground;
 use crate::layers::render_presence_layer;
 use crate::mark_geometry::MarkGeometry;
 use crate::marks::{
-    MarkContext, MarkError, free_line_obstacle, render_closed_arc_pair_fill,
-    render_instruction_with_line_centerline,
+    MarkContext, MarkError, free_line_obstacle, render_closed_arc_pair_fill, render_with_edge_mask,
 };
 use crate::materials::{performance_touch_filter, texture_filter};
 use crate::palette::{default_color, work_color_assignment};
@@ -811,6 +810,7 @@ pub(crate) fn paint_object_body(
     // The arcs of a closed pair whose fill carries the ink spread: the arcs are not
     // spread again (as in `render_attempt`).
     let mut closed_arc_pair_spread_marks = BTreeSet::new();
+    let mut edges = crate::edges::EdgeRun::default();
     for (performed_index, (instruction, body_entry)) in
         performed.performed_instructions().enumerate()
     {
@@ -926,12 +926,18 @@ pub(crate) fn paint_object_body(
                 geometry,
                 context,
             ));
-            let mark = render_instruction_with_line_centerline(
+            let mark = render_with_edge_mask(
                 instruction,
                 geometry,
                 context,
                 body_entry.line_centerline.as_deref(),
                 obstacles,
+                edges.mask(
+                    body_entry.original_instruction_index,
+                    instruction,
+                    geometry,
+                    context,
+                ),
             );
             if keeps_obstacles
                 && let Some(obstacle) = free_line_obstacle(
@@ -2049,6 +2055,7 @@ fn render_attempt(
     // A reserve mask stays inside that run, so it is applied before displacement.
     let segmented_display = has_technical_pen && !structured && !has_fill_scopes;
     let mut touch_segment: Option<Element> = None;
+    let mut edges = crate::edges::EdgeRun::default();
     for (performed_index, (instruction, performed)) in ordered {
         let visible = reveal.shows(performed.original_instruction_index);
         let instruction_index = performed.instruction_index;
@@ -2248,12 +2255,18 @@ fn render_attempt(
                 allowance.add_mark();
                 let definitions_start = (material_definitions.len(), surface_definitions.len());
                 material_definitions.extend(accepted_fills::definitions(single, geometry, context));
-                let base_mark = render_instruction_with_line_centerline(
+                let base_mark = render_with_edge_mask(
                     single,
                     geometry,
                     context,
                     line_centerline,
                     &obstacles,
+                    edges.mask(
+                        performed.original_instruction_index,
+                        single,
+                        geometry,
+                        context,
+                    ),
                 );
                 if keeps_obstacles
                     && take == 0
@@ -2966,6 +2979,56 @@ mod tests {
 
     /// The parts are split in painting order, in which a carve is last whatever
     /// its place in the Score, and a reserve cuts the marks of every part.
+    #[test]
+    fn a_layer_keeps_the_cut_from_the_hidden_lower_face() {
+        let disk = |x| serde_json::json!({"primitive":"circle","center":[x,0.5],"radius":0.08,"filled":true,"weight":"gouache","color":"blue"});
+        let request = RenderRequest {
+            score: serde_json::from_value(
+                serde_json::json!({"version":"0.25.0","instructions":[disk(0.45),disk(0.55)]}),
+            )
+            .unwrap(),
+            options: RenderOptions {
+                resolved_color_map: Default::default(),
+                catalog_id: None,
+                canvas: CanvasSize::new(1000., 1000.),
+                canvas_aspect_id: "square".into(),
+                svg_profile: SvgProfile::Editable,
+                render_seed: Some(17),
+                composition_seed: None,
+                wild: false,
+                error_policy: Default::default(),
+            },
+        };
+        let draw = |layer| {
+            render_attempt(
+                request.clone(),
+                None,
+                &[],
+                OutputAllowance::default(),
+                None,
+                &[],
+                layer,
+                &mut ScoreDigests::default(),
+            )
+            .unwrap()
+            .svg
+        };
+        let whole = draw(None);
+        let held = draw(Some(Layer {
+            held: &[1],
+            part: LayerPart::Held,
+        }));
+        let mask = whole
+            .split_once("<mask ")
+            .unwrap()
+            .1
+            .split_once("</mask>")
+            .unwrap()
+            .0;
+        assert!(held.contains(mask));
+        assert_eq!(held.matches("contour-stroke-v1").count(), 1);
+    }
+
     #[test]
     fn layers_split_in_painting_order_and_keep_the_reserves() {
         let square = |x: f64, extra: serde_json::Value| {

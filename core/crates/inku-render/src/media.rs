@@ -349,11 +349,21 @@ fn bounds(points: &[Point]) -> (f64, f64, f64, f64) {
     )
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Banks {
+    Open,
+    Ring { curve: bool },
+}
+
 /// The outline of a stroke between its two banks: one polygon for an open
 /// stroke, two rings (filled even-odd) for a closed one.
-fn banks_d(left: &[Point], right: &[Point], closed: bool) -> String {
-    if closed {
-        return format!("{} {}", closed_d(left), closed_d(right));
+fn banks_d(left: &[Point], right: &[Point], banks: Banks) -> String {
+    if let Banks::Ring { curve } = banks {
+        return format!(
+            "{} {}",
+            crate::edges::path(left, curve),
+            crate::edges::path(right, curve)
+        );
     }
     let outline = left
         .iter()
@@ -901,7 +911,7 @@ pub(crate) fn stroke_outline(
             weight,
             &run[..middle],
             &right,
-            false,
+            Banks::Open,
             color,
             opacity,
             seed.wrapping_add(order),
@@ -913,7 +923,7 @@ pub(crate) fn stroke_outline(
     group
 }
 
-/// A stroke between two banks (pixels). `closed` for a ring. Where the banks
+/// A stroke between two banks (pixels). Where the banks
 /// hold a non-finite point the stroke is cut there, and each piece is drawn
 /// open.
 #[allow(clippy::too_many_arguments)]
@@ -921,7 +931,7 @@ pub(crate) fn stroke(
     weight: Weight,
     left: &[Point],
     right: &[Point],
-    closed: bool,
+    banks: Banks,
     color: &str,
     opacity: f64,
     seed: Seed,
@@ -942,7 +952,7 @@ pub(crate) fn stroke(
                         weight,
                         &left[start..index],
                         &right[start..index],
-                        false,
+                        Banks::Open,
                         color,
                         opacity,
                         seed.wrapping_add(order),
@@ -957,7 +967,7 @@ pub(crate) fn stroke(
         return group;
     }
     one_stroke(
-        weight, left, right, closed, color, opacity, seed, unit, intensity,
+        weight, left, right, banks, color, opacity, seed, unit, intensity,
     )
 }
 
@@ -966,7 +976,7 @@ fn one_stroke(
     weight: Weight,
     left: &[Point],
     right: &[Point],
-    closed: bool,
+    banks: Banks,
     color: &str,
     opacity: f64,
     seed: Seed,
@@ -974,10 +984,10 @@ fn one_stroke(
     intensity: SurfaceIntensity,
 ) -> Element {
     match weight {
-        Weight::Watercolor => watercolor_stroke(left, right, closed, color, opacity, seed, unit),
-        Weight::OilPastel => oil_pastel_stroke(left, right, closed, color, seed, unit, intensity),
-        Weight::PaintingKnife => knife_stroke(left, right, closed, color, seed, unit, intensity),
-        Weight::Etching => etching_stroke(left, right, closed, color, opacity, seed, unit),
+        Weight::Watercolor => watercolor_stroke(left, right, banks, color, opacity, seed, unit),
+        Weight::OilPastel => oil_pastel_stroke(left, right, banks, color, seed, unit, intensity),
+        Weight::PaintingKnife => knife_stroke(left, right, banks, color, seed, unit, intensity),
+        Weight::Etching => etching_stroke(left, right, banks, color, opacity, seed, unit),
         other => {
             debug_assert!(!owns(other), "every medium draws its own stroke");
             Element::new("g")
@@ -988,13 +998,13 @@ fn one_stroke(
 fn watercolor_stroke(
     left: &[Point],
     right: &[Point],
-    closed: bool,
+    banks: Banks,
     color: &str,
     opacity: f64,
     seed: Seed,
     unit: f64,
 ) -> Element {
-    let d = banks_d(left, right, closed);
+    let d = banks_d(left, right, banks);
     let width = mean_width(left, right);
     let banks = [left, right].concat();
     let rim_width = (width * 0.28).max(unit * 0.0012);
@@ -1114,17 +1124,18 @@ fn wash_filter(id: &str, seed: Seed, unit: f64, bloom: f64, region: Region) -> E
 fn oil_pastel_stroke(
     left: &[Point],
     right: &[Point],
-    closed: bool,
+    banks: Banks,
     color: &str,
     seed: Seed,
     unit: f64,
     intensity: SurfaceIntensity,
 ) -> Element {
-    let d = banks_d(left, right, closed);
+    let closed = matches!(banks, Banks::Ring { .. });
+    let d = banks_d(left, right, banks);
     let (core_left, core_right) = narrowed(left, right, 0.62);
-    let core = banks_d(&core_left, &core_right, closed);
+    let core = banks_d(&core_left, &core_right, banks);
     let (sheen_left, sheen_right) = narrowed(left, right, 0.16);
-    let sheen = banks_d(&sheen_left, &sheen_right, closed);
+    let sheen = banks_d(&sheen_left, &sheen_right, banks);
     let frequency = 300.0 / unit.max(1.0);
     let (edge_tooth, core_tooth) = (fresh("op-edge"), fresh("op-core"));
     let rough = Displacement::of_scale(unit * 0.002);
@@ -1656,7 +1667,7 @@ fn knife_pull(
 fn knife_stroke(
     left: &[Point],
     right: &[Point],
-    closed: bool,
+    banks: Banks,
     color: &str,
     seed: Seed,
     unit: f64,
@@ -1726,7 +1737,6 @@ fn knife_stroke(
     let mut pulls = Vec::new();
     let mut start = 0.0;
     let mut order = 0_i64;
-    let _ = closed;
     while start < total {
         let length = pull_length * (0.8 + 0.4 * hash01(order, seed, "knife-length"));
         let end = (start + length).min(total);
@@ -1781,7 +1791,7 @@ fn knife_stroke(
         && pulls.iter().any(|pull| pull.references(id))
     {
         let mut clip = Element::new("clipPath").attr("id", id);
-        clip.push(path(&banks_d(left, right, closed)).attr("fill-rule", "evenodd"));
+        clip.push(path(&banks_d(left, right, banks)).attr("fill-rule", "evenodd"));
         defs.push(clip);
     }
     if !defs.children().is_empty() {
@@ -1801,6 +1811,7 @@ fn knife_stroke(
 pub(crate) fn fill(
     weight: Weight,
     contour: &[Point],
+    curve: bool,
     color: &str,
     opacity: f64,
     seed: Seed,
@@ -1809,12 +1820,23 @@ pub(crate) fn fill(
     intensity: SurfaceIntensity,
 ) -> Element {
     match weight {
-        Weight::Watercolor => watercolor_fill(contour, color, opacity, seed, unit, intensity),
-        Weight::OilPastel => oil_pastel_fill(contour, color, seed, unit, stroke_width, intensity),
-        Weight::PaintingKnife => knife_fill(contour, color, seed, unit, intensity),
-        Weight::Etching => {
-            etching_fill(contour, color, opacity, seed, unit, stroke_width, intensity)
+        Weight::Watercolor => {
+            watercolor_fill(contour, curve, color, opacity, seed, unit, intensity)
         }
+        Weight::OilPastel => {
+            oil_pastel_fill(contour, curve, color, seed, unit, stroke_width, intensity)
+        }
+        Weight::PaintingKnife => knife_fill(contour, curve, color, seed, unit, intensity),
+        Weight::Etching => etching_fill(
+            contour,
+            curve,
+            color,
+            opacity,
+            seed,
+            unit,
+            stroke_width,
+            intensity,
+        ),
         other => {
             debug_assert!(!owns(other), "every medium lays its own face");
             Element::new("g")
@@ -1842,6 +1864,7 @@ fn wash_wobble(size: f64) -> Displacement {
 
 fn watercolor_fill(
     contour: &[Point],
+    curve: bool,
     color: &str,
     opacity: f64,
     seed: Seed,
@@ -1850,7 +1873,7 @@ fn watercolor_fill(
 ) -> Element {
     let factor = fill_intensity(intensity).wash;
     let opacity = opacity * factor;
-    let d = closed_d(contour);
+    let d = crate::edges::path(contour, curve);
     let (x0, y0, x1, y1) = bounds(contour);
     let size = (x1 - x0).min(y1 - y0).max(1.0);
     let (wash, clip, rim_blur, wobble) = (
@@ -1998,8 +2021,10 @@ fn watercolor_fill(
     group
 }
 
+#[allow(clippy::too_many_arguments)]
 fn oil_pastel_fill(
     contour: &[Point],
+    curve: bool,
     color: &str,
     seed: Seed,
     unit: f64,
@@ -2007,7 +2032,7 @@ fn oil_pastel_fill(
     intensity: SurfaceIntensity,
 ) -> Element {
     let profile = fill_intensity(intensity);
-    let d = closed_d(contour);
+    let d = crate::edges::path(contour, curve);
     let (x0, y0, x1, y1) = bounds(contour);
     let size = (x1 - x0).min(y1 - y0).max(1.0);
     let mut width = (stroke_width * 1.5).max(size / 9.0).max(unit * 0.006);
@@ -2155,13 +2180,14 @@ fn oil_pastel_fill(
 
 fn knife_fill(
     contour: &[Point],
+    curve: bool,
     color: &str,
     seed: Seed,
     unit: f64,
     intensity: SurfaceIntensity,
 ) -> Element {
     let profile = fill_intensity(intensity);
-    let d = closed_d(contour);
+    let d = crate::edges::path(contour, curve);
     let (x0, y0, x1, y1) = bounds(contour);
     let size = (x1 - x0).min(y1 - y0).max(1.0);
     let cell = (size / 2.5).max(unit * 0.03);
@@ -2312,7 +2338,7 @@ fn bite_filter(id: &str, width: f64, seed: Seed, region: Region) -> Element {
 fn etching_stroke(
     left: &[Point],
     right: &[Point],
-    closed: bool,
+    banks: Banks,
     color: &str,
     opacity: f64,
     seed: Seed,
@@ -2346,15 +2372,8 @@ fn etching_stroke(
     defs.push(bite_filter(&bitten, width, seed, region));
     group.push(defs);
     let mut line = polyline_path(&centre);
-    if closed {
-        let mut d = String::new();
-        for (index, point) in centre.iter().enumerate() {
-            d.push_str(if index == 0 { "M " } else { " L " });
-            d.push_str(&n(point.x));
-            d.push(' ');
-            d.push_str(&n(point.y));
-        }
-        d.push_str(" Z");
+    if let Banks::Ring { curve } = banks {
+        let d = crate::edges::path(&centre, curve);
         line = path(&d)
             .attr("fill", "none")
             .attr("stroke-linecap", "round")
@@ -2403,8 +2422,10 @@ fn etching_stroke(
 
 /// An etched face: the needle's lines hatched across it, with light and dark
 /// (below; the author found a face of even parallel lines monotonous).
+#[allow(clippy::too_many_arguments)]
 fn etching_fill(
     contour: &[Point],
+    curve: bool,
     color: &str,
     opacity: f64,
     seed: Seed,
@@ -2415,6 +2436,7 @@ fn etching_fill(
     let profile = fill_intensity(intensity);
     etching_fill_varied(
         contour,
+        curve,
         color,
         (opacity * profile.etching).min(1.0),
         seed,
@@ -2433,6 +2455,7 @@ fn etching_fill(
 #[allow(clippy::too_many_arguments)]
 fn etching_fill_varied(
     contour: &[Point],
+    curve: bool,
     color: &str,
     opacity: f64,
     seed: Seed,
@@ -2440,7 +2463,7 @@ fn etching_fill_varied(
     stroke_width: f64,
     spacing_factor: f64,
 ) -> Element {
-    let d = closed_d(contour);
+    let d = crate::edges::path(contour, curve);
     let (x0, y0, x1, y1) = bounds(contour);
     let centre = Point::new((x0 + x1) * 0.5, (y0 + y1) * 0.5);
     let key = (centre.x * 3.7 + centre.y * 11.3) as i64;

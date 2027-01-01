@@ -1,0 +1,188 @@
+//! Closed hand marks share a contour between their paint, clips and edge.
+use crate::mark_geometry::MarkGeometry;
+use crate::mark_paths::{cloudform_path, polygon_path, uses_hand_stroke};
+use crate::marks::{MarkContext, mark_style, rotated_instruction_point};
+use crate::svg::{Element, format_number};
+use crate::types::{
+    Instruction, InstructionMode, Point, Primitive, SurfaceIntensity, SurfaceTexture, SvgProfile,
+    Weight,
+};
+use inku_score::math::DetFloat;
+
+fn bounds(points: &[Point]) -> [f64; 4] {
+    points.iter().fold(
+        [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ],
+        |[l, t, r, b], p| [l.min(p.x), t.min(p.y), r.max(p.x), b.max(p.y)],
+    )
+}
+
+pub(crate) fn sides(points: &[Point]) -> (f64, f64) {
+    let [l, t, r, b] = bounds(points);
+    ((r - l).min(b - t), (r - l).max(b - t))
+}
+
+/// Keep the samples, changing only the segments between them when the
+/// sagitta of one segment exceeds half a pixel on a 1000-pixel page.
+pub(crate) fn curved(i: &Instruction, c: MarkContext<'_>, points: &[Point]) -> bool {
+    uses_hand_stroke(i.weight)
+        && matches!(i.primitive, Primitive::Circle | Primitive::Ellipse)
+        && points.len() >= 3
+        && sides(points).1 * 0.5 * (1. - (std::f64::consts::PI / points.len() as f64).dcos())
+            > c.canvas.unit() * 0.0005
+}
+
+pub(crate) fn path(points: &[Point], curve: bool) -> String {
+    if curve {
+        cloudform_path(points)
+    } else {
+        polygon_path(points)
+    }
+}
+
+pub(crate) fn face_path(i: &Instruction, c: MarkContext<'_>, points: &[Point]) -> String {
+    path(points, curved(i, c, points))
+}
+
+#[derive(PartialEq)]
+struct Paint(String, Weight, SurfaceIntensity, f64, Option<f64>);
+
+struct Face {
+    owner: usize,
+    bounds: [f64; 4],
+    points: Vec<Point>,
+    curve: bool,
+}
+
+/// Local to one painting (including one invocation of an object definition).
+/// Remember faces even when a layer selection hides the earlier instructions.
+#[derive(Default)]
+pub(crate) struct EdgeRun {
+    last: Option<(u64, Paint)>,
+    faces: Vec<Face>,
+}
+
+impl EdgeRun {
+    pub(crate) fn mask(
+        &mut self,
+        owner: usize,
+        i: &Instruction,
+        geometry: MarkGeometry,
+        c: MarkContext<'_>,
+    ) -> Option<Element> {
+        if c.profile == SvgProfile::Compat
+            || !uses_hand_stroke(i.weight)
+            || crate::media::owns(i.weight)
+            || !i.filled
+            || i.mode_ != InstructionMode::Additive
+            || i.surface_intensity == SurfaceIntensity::Faint
+            || i.surface
+                .as_ref()
+                .is_some_and(|s| !matches!(s.texture, SurfaceTexture::None | SurfaceTexture::Solid))
+        {
+            self.last = None;
+            self.faces.clear();
+            return None;
+        }
+        let Some(mut points) = crate::surface_geometry::surface_contour(geometry, i, c) else {
+            self.last = None;
+            self.faces.clear();
+            return None;
+        };
+        let style = mark_style(i, c);
+        let paint = Paint(
+            style.color,
+            i.weight,
+            i.surface_intensity,
+            style.stroke_opacity,
+            style.fill_opacity,
+        );
+        if !self.last.as_ref().is_some_and(|(index, key)| {
+            (*index == c.instruction_index || index.checked_add(1) == Some(c.instruction_index))
+                && *key == paint
+        }) {
+            self.faces.clear();
+        }
+        self.last = Some((c.instruction_index, paint));
+        let curve = curved(i, c, &points);
+        let local = bounds(&points);
+        if c.geometry_transform.is_identity() {
+            for p in &mut points {
+                *p = rotated_instruction_point(i, c, *p);
+            }
+        }
+        let here = bounds(&points);
+        let previous = self.faces.iter().filter(|face| {
+            let [l, t, r, b] = face.bounds;
+            face.owner != owner && l < here[2] && r > here[0] && t < here[3] && b > here[1]
+        });
+        let mut holes = Element::new("g").attr("fill", "black");
+        for face in previous {
+            holes.push(Element::new("path").attr("d", path(&face.points, face.curve)));
+        }
+        if c.effects.take == 0 {
+            self.faces.push(Face {
+                owner,
+                bounds: here,
+                points,
+                curve,
+            });
+        }
+        if holes.children().is_empty() {
+            return None;
+        }
+        // The affine painter bakes the rotation into the points. Only a
+        // stand-alone mark still has a rotation outside the masked group.
+        if c.geometry_transform.is_identity()
+            && let Some(turn) = i.rotation.filter(|d| d.abs() >= 1e-9)
+        {
+            let pivot = crate::geometry::point_to_pixels(
+                crate::planning::instruction_anchor_on_canvas(i, Some(c.canvas)),
+                c.canvas,
+            );
+            holes.set_attr(
+                "transform",
+                format!(
+                    "rotate({} {} {})",
+                    format_number(-turn),
+                    format_number(pivot.x),
+                    format_number(pivot.y)
+                ),
+            );
+        }
+        let [l, t, r, b] = local;
+        let pad = crate::marks::ink_reach(style.width, c.canvas);
+        let region = |e: Element| {
+            e.attr("x", format_number(l - pad))
+                .attr("y", format_number(t - pad))
+                .attr("width", format_number(r - l + 2. * pad))
+                .attr("height", format_number(b - t + 2. * pad))
+        };
+        let id = format!(
+            "edge-{}-{}-{}",
+            c.instruction_index, c.mark_index, c.effects.take
+        );
+        let mut mask = region(
+            Element::new("mask")
+                .attr("maskUnits", "userSpaceOnUse")
+                .attr("id", id),
+        );
+        mask.push(region(Element::new("rect")).attr("fill", "white"));
+        mask.push(holes);
+        Some(mask)
+    }
+}
+
+pub(crate) fn masked(edge: Element, mask: &Element) -> Element {
+    let mut group = Element::new("g");
+    group.push(mask.clone());
+    let mut cut =
+        Element::new("g").attr("mask", format!("url(#{})", mask.attribute("id").unwrap()));
+    cut.push(edge);
+    group.push(cut);
+    group
+}

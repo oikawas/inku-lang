@@ -39,6 +39,124 @@ fn hash(svg: &str) -> u64 {
 }
 
 #[test]
+fn textured_media_leave_only_the_face_except_on_thin_marks() {
+    let draw = |weight: &str, shape: &str, w: f64, h: f64, texture: &str, profile| {
+        let mut req = request(weight, true);
+        req.options.svg_profile = profile;
+        req.score.instructions[0] = serde_json::from_value(serde_json::json!({
+            "weight":weight,"color":"blue","primitive":shape,"position":[0.4,0.4],
+            "center":[0.5,0.5],"size":[w,h],"surface_intensity":"faint",
+            "surface":{"texture":texture}
+        }))
+        .unwrap();
+        render(req).unwrap().svg
+    };
+    for profile in [SvgProfile::Display, SvgProfile::Compat] {
+        for w in ["watercolor", "oil_pastel", "painting_knife", "etching"] {
+            let square = |texture| draw(w, "square", 0.4, 0.4, texture, profile);
+            assert!(square("sweep").contains("media-edge-in-face"), "{w}");
+            assert!(!square("none").contains("media-edge-in-face"));
+        }
+        assert!(
+            draw("gouache", "square", 0.4, 0.4, "sweep", profile).contains("contour-stroke-v1")
+        );
+        for (w, shape, width, height, hidden) in [
+            ("watercolor", "ellipse", 0.154, 0.023, true),
+            ("watercolor", "square", 0.023, 0.276, false),
+            ("oil_pastel", "ellipse", 0.004, 0.004, false),
+        ] {
+            assert_eq!(
+                draw(w, shape, width, height, "sweep", profile).contains("media-edge-in-face"),
+                hidden,
+                "{shape} {width}"
+            );
+        }
+    }
+}
+
+#[test]
+fn narrow_ellipse_keeps_its_inner_bank() {
+    let mut req = request("gouache", false);
+    req.score.instructions[0] = serde_json::from_value(serde_json::json!({
+        "primitive":"ellipse","center":[0.5,0.5],"size":[0.01,0.3],"weight":"gouache",
+        "color":"blue","thinness":"extra_thick"
+    }))
+    .unwrap();
+    let svg = render(req).unwrap().svg;
+    let edge = svg
+        .split_once("contour-stroke-v1")
+        .unwrap()
+        .1
+        .split_once(" d=\"")
+        .unwrap()
+        .1
+        .split('"')
+        .next()
+        .unwrap();
+    let banks = edge
+        .split("M ")
+        .skip(1)
+        .map(|p| p.split_whitespace().next().unwrap().parse::<f64>().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(banks.len(), 2);
+    assert!(banks.iter().all(|x| *x > 500.), "{banks:?}");
+    assert!((banks[0] - banks[1]).abs() <= 5., "{banks:?}");
+}
+
+#[test]
+fn visible_round_segments_curve_the_banks_face_and_clip() {
+    let draw = |primitive, radius, profile| {
+        let mut req = request("gouache", true);
+        req.options.svg_profile = profile;
+        req.score.instructions[0] = serde_json::from_value(serde_json::json!({
+            "weight":"gouache","primitive":primitive,"center":[0.5,0.5],
+            "radius":radius,"color":"blue","filled":true,"surface":{"texture":"sweep"}
+        }))
+        .unwrap();
+        render(req).unwrap().svg
+    };
+    for profile in [SvgProfile::Display, SvgProfile::Compat] {
+        let disk = draw("circle", 0.08, profile);
+        let edge = disk
+            .split_once("contour-stroke-v1")
+            .unwrap()
+            .1
+            .split_once(" d=\"")
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap();
+        assert_eq!(edge.matches(" C ").count(), 2 * 25);
+        let face = disk
+            .split(" d=\"")
+            .find(|p| p.starts_with("M 580 500 C "))
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+        assert_eq!(face.matches(" C ").count(), 25);
+        if profile != SvgProfile::Compat {
+            assert!(disk.split_once("<mask ").unwrap().1.contains(face));
+        }
+        for (shape, r) in [("circle", 0.015), ("polygon", 0.08)] {
+            let svg = draw(shape, r, profile);
+            let bank = svg
+                .split_once("contour-stroke-v1")
+                .unwrap()
+                .1
+                .split_once(" d=\"")
+                .unwrap()
+                .1
+                .split('"')
+                .next()
+                .unwrap();
+            assert!(bank.contains(" L ") && !bank.contains(" C "));
+        }
+    }
+}
+
+#[test]
 fn short_lines_and_uncapped_shape_keep_their_svg() {
     // Seed 431 before limiting the line gesture and local edge sway.
     for (weight, expected) in [

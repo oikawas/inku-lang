@@ -121,6 +121,7 @@ enum MarkPaint<'a> {
     /// The instruction itself, on the way the flat renderer gives it: the
     /// centerline of a connected line, and the marks a free line goes around.
     Instruction {
+        edge_mask: Option<&'a crate::svg::Element>,
         line_centerline: Option<&'a [Point]>,
         obstacles: &'a [Obstacle],
         /// Whether the mark takes its own ink spread. The arcs of a closed pair
@@ -297,16 +298,18 @@ fn mark_appearance(
     let mark = match paint {
         MarkPaint::PairFill { fill, .. } => fill,
         MarkPaint::Instruction {
+            edge_mask,
             line_centerline,
             obstacles,
             spread,
         } => {
-            let mut mark = crate::marks::render_instruction_with_line_centerline(
+            let mut mark = crate::marks::render_with_edge_mask(
                 instruction,
                 geometry,
                 context,
                 line_centerline,
                 obstacles,
+                edge_mask.cloned(),
             );
             if let Some(surface) = crate::surfaces::render_surface(instruction, geometry, context) {
                 let mut group = Element::new("g");
@@ -1237,6 +1240,7 @@ fn export_scene(
     }
     // The arcs of a closed pair whose interior carries the ink spread.
     let mut pair_spread_marks = std::collections::BTreeSet::new();
+    let mut edges = crate::edges::EdgeRun::default();
     for (performed_index, (instruction, performed)) in ordered {
         if instruction.process.is_some() {
             scene.diagnostics.push(format!(
@@ -1541,6 +1545,12 @@ fn export_scene(
                 }
                 Some(painted.unwrap_or_else(|_| GeometryAppearance::without_drawing(object_box)))
             } else if with_appearance {
+                let edge_mask = edges.mask(
+                    performed.original_instruction_index,
+                    instruction,
+                    geometry,
+                    displayed(context, oil_fill_pass_limit),
+                );
                 let mut appearance = paint_bytes.paint(canvas, reach, |canvas| {
                     let (appearance, spans) = crate::broken_line::spans::recorded(|| {
                         mark_appearance(
@@ -1554,6 +1564,7 @@ fn export_scene(
                             &clips,
                             Some(&shape),
                             MarkPaint::Instruction {
+                                edge_mask: edge_mask.as_ref(),
                                 line_centerline: performed.line_centerline.as_deref(),
                                 obstacles: &obstacles,
                                 spread: !pair_spread_marks.contains(&performed_index),
@@ -1823,6 +1834,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     const OWN_PAINT: MarkPaint<'static> = MarkPaint::Instruction {
+        edge_mask: None,
         line_centerline: None,
         obstacles: &[],
         spread: true,
@@ -2350,6 +2362,25 @@ mod tests {
 
     // Failure: a mark's paint in 3D is not the paint 2D gives it: another
     // colour mix, course, spread or tremor, or a definition it lacks.
+    #[test]
+    fn isolated_edges_keep_the_earlier_face_mask() {
+        let disk = |x| serde_json::json!({"primitive":"circle","center":[x,0.5],"radius":0.08,"filled":true,"weight":"gouache","color":"blue"});
+        let scene = assert_paint_is_in_the_flat_picture(
+            "overlap",
+            scene_request(serde_json::json!([disk(0.45), disk(0.55)]), "0.27.0"),
+        );
+        for (index, mark) in scene.marks.iter().enumerate() {
+            assert_eq!(
+                mark.appearance
+                    .as_ref()
+                    .unwrap()
+                    .svg
+                    .contains("mask=\"url(#edge-"),
+                index == 1
+            );
+        }
+    }
+
     #[test]
     fn isolated_paint_is_the_paint_of_the_flat_picture() {
         let square = |weight: &str| {

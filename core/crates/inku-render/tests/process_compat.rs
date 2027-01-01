@@ -201,7 +201,16 @@ fn a_reserve_cuts_the_paint_inside_its_shape_and_nothing_outside_it() {
     let with_reserve = compat(&score(vec![square(), circle(), reserve()])).svg;
     let without = compat(&score(vec![square(), circle()])).svg;
     let cut = paths(group(&with_reserve, "instruction_001"));
-    let whole = paths(group(&without, "instruction_001"));
+    // Compare the cut against the same linear approximation that Compat
+    // clips. An uncut circle now keeps its cubic segments in the SVG.
+    let whole: Vec<_> = paths(group(&without, "instruction_001"))
+        .iter()
+        .map(|path| {
+            let mut flat = BezPath::new();
+            kurbo::flatten(path.iter(), 0.1, |element| flat.push(element));
+            flat
+        })
+        .collect();
     let mut kept = 0;
     for ix in 0..60 {
         for iy in 0..60 {

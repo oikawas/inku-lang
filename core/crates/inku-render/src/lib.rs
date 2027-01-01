@@ -17,6 +17,7 @@ pub mod checked_performance;
 pub mod cloudform;
 pub mod compat_clip;
 pub mod determinism;
+mod edges;
 pub mod effects;
 mod element_bounds;
 pub mod fill_geometry;

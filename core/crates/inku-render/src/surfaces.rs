@@ -1194,7 +1194,7 @@ fn stipple_tiled_faces(
         return Some((Vec::new(), tiles));
     }
     // The contour is written once, as the clip of the layers' plain parts.
-    let outline = closed_path(contour);
+    let outline = crate::edges::face_path(instruction, context, contour);
     let clip_id = format!(
         "surface_stipple_clip_{}",
         Sha256::digest(outline.as_bytes())[..6]
@@ -1342,7 +1342,7 @@ fn noise_face(
     if context.profile == SvgProfile::Compat || !context.use_filters {
         return (
             Element::new("path")
-                .attr("d", closed_path(contour))
+                .attr("d", crate::edges::face_path(instruction, context, contour))
                 .attr("fill", color)
                 .attr("fill-opacity", format_number(opacity * spec.cover))
                 .attr("stroke", "none")
@@ -1383,7 +1383,10 @@ fn noise_face(
         })
         .collect::<Vec<_>>();
     let face = Element::new("path")
-        .attr("d", closed_path(&turned))
+        .attr(
+            "d",
+            crate::edges::path(&turned, crate::edges::curved(instruction, context, contour)),
+        )
         .attr("fill", color)
         .attr("fill-opacity", format_number(opacity))
         .attr("stroke", "none")
@@ -1875,7 +1878,7 @@ pub(crate) fn render_surface(
         }];
         group.push(
             Element::new("path")
-                .attr("d", closed_path(&contour))
+                .attr("d", crate::edges::face_path(instruction, context, &contour))
                 .attr("fill", surface_color(instruction, context))
                 .attr("fill-opacity", format_number(wash))
                 .attr("stroke", "none")
@@ -1952,7 +1955,7 @@ pub(crate) fn render_surface(
                 context.instruction_index, context.mark_index
             );
             let mut path = Element::new("path")
-                .attr("d", closed_path(&contour))
+                .attr("d", crate::edges::face_path(instruction, context, &contour))
                 .attr("fill", "white")
                 .attr("stroke", "none");
             if context.use_filters

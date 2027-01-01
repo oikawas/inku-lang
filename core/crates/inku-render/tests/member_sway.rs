@@ -230,7 +230,7 @@ fn nested_clouds_scale_together_and_two_color_dashes_align() {
             assert!(((p[axis] - a[0][axis]) - 2. * (q[axis] - b[0][axis])).abs() < 1e-8);
         }
     }
-    for pair in marks[2..].chunks_exact(2) {
+    for pair in marks[2..].as_chunks::<2>().0 {
         assert_ne!(pair[0].color, pair[1].color);
         assert!(pair[0].dash_spans.len() > 1);
         assert_eq!(pair[0].dash_spans, pair[1].dash_spans);

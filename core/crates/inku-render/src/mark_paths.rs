@@ -94,11 +94,15 @@ pub(crate) fn polygon_path(points: &[Point]) -> String {
 }
 
 pub(crate) fn contour_stroke_path(stroke: &ContourStrokeResult) -> String {
+    bank_path(stroke, false)
+}
+
+fn bank_path(stroke: &ContourStrokeResult, curve: bool) -> String {
     if stroke.closed {
         return format!(
             "{} {}",
-            polygon_path(&stroke.left),
-            polygon_path(&stroke.right)
+            crate::edges::path(&stroke.left, curve),
+            crate::edges::path(&stroke.right, curve)
         );
     }
     if stroke
@@ -945,10 +949,32 @@ pub(crate) fn hand_contour(
     } else {
         band_hand(instruction, style, context)
     };
+    let mut base_width = style.width;
+    if closed {
+        let (short, long) = crate::edges::sides(centerline);
+        // Test the original width: on small grains and narrow reflections
+        // the edge is the visible part of the mark.
+        let thin = style.width > 0.5 * short || (long >= 8. * short && style.width > 0.15 * short);
+        if !thin
+            && crate::media::owns(instruction.weight)
+            && !instruction.filled
+            && instruction.surface.as_ref().is_some_and(|s| {
+                !matches!(
+                    s.texture,
+                    crate::types::SurfaceTexture::None | crate::types::SurfaceTexture::Solid
+                )
+            })
+        {
+            return Element::new("g").attr("class", "media-edge-in-face");
+        }
+        if short > 0. {
+            base_width = base_width.min(short * 0.5);
+        }
+    }
     let stroke = synthesize_contour_by(
         ContourStrokeRequest {
             centerline,
-            base_width: style.width,
+            base_width,
             weight: instruction.weight,
             seed: context.seed_for(instruction),
             closed,
@@ -961,21 +987,24 @@ pub(crate) fn hand_contour(
         hand,
         Some(context.canvas.unit()),
     );
-    let drawn = hand_contour_of(instruction, style, context, closed, &stroke);
-    if !broken_line::cuts(instruction) {
-        return drawn;
+    let curve = closed && crate::edges::curved(instruction, context, centerline);
+    let mut drawn = hand_contour_of(instruction, style, context, closed, &stroke, curve);
+    if broken_line::cuts(instruction)
+        && let Some(dashes) = Dashes::along(
+            instruction,
+            &stroke.samples,
+            centerline,
+            style.width,
+            context.canvas.unit(),
+            closed,
+        )
+    {
+        drawn = dashes.cut(drawn);
     }
-    match Dashes::along(
-        instruction,
-        &stroke.samples,
-        centerline,
-        style.width,
-        context.canvas.unit(),
-        closed,
-    ) {
-        Some(dashes) => dashes.cut(drawn),
-        None => drawn,
+    if closed && let Some(mask) = &style.edge_mask {
+        return crate::edges::masked(drawn, mask);
     }
+    drawn
 }
 
 /// The paint of one performed contour stroke.
@@ -985,6 +1014,7 @@ fn hand_contour_of(
     context: MarkContext<'_>,
     closed: bool,
     stroke: &ContourStrokeResult,
+    curve: bool,
 ) -> Element {
     if !closed && sweeps_flat(instruction) {
         let points = stroke
@@ -1036,7 +1066,11 @@ fn hand_contour_of(
             instruction.weight,
             &stroke.left,
             &stroke.right,
-            stroke.closed,
+            if stroke.closed {
+                crate::media::Banks::Ring { curve }
+            } else {
+                crate::media::Banks::Open
+            },
             &style.color,
             style.stroke_opacity,
             context.seed_for(instruction),
@@ -1046,7 +1080,7 @@ fn hand_contour_of(
     }
     if instruction.weight == Weight::OilPaint {
         let mut result = oil_paint_stroke(
-            contour_stroke_path(stroke),
+            bank_path(stroke, curve),
             &stroke.left,
             &stroke.right,
             if closed && style.fill && crate::accepted_fills::solid_fill(instruction) {
@@ -1101,7 +1135,7 @@ fn hand_contour_of(
                 } else {
                     group.push(
                         Element::new("path")
-                            .attr("d", contour_stroke_path(stroke))
+                            .attr("d", bank_path(stroke, curve))
                             .attr("fill", &style.color)
                             .attr("fill-opacity", format_number(style.stroke_opacity))
                             .attr("fill-rule", if closed { "evenodd" } else { "nonzero" })

@@ -937,10 +937,13 @@ pub(super) mod tests {
                 .iter()
                 .max_by(|a, b| away(a).total_cmp(&away(b)))
                 .unwrap();
-            assert!(away(farthest) > 0.03, "{line}: {}", away(farthest));
+            // With gesture capped at 2%, keep the probe beyond the straight
+            // line's half-width (0.004) plus the picking radius.
+            let reach = 0.005;
+            assert!(away(farthest) > 0.004 + reach, "{line}: {}", away(farthest));
             let picked = |point: [f64; 2]| {
                 ask(&json!({"action": "grab_map", "config": config, "ddl": ddl,
-                    "render": render, "point": point, "reach": 0.02}))["picked"]
+                    "render": render, "point": point, "reach": reach}))["picked"]
                     .clone()
             };
             assert_eq!(picked(*farthest), 1, "{line}");

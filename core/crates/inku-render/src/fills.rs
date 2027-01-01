@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::determinism::{hash01, seed_salt_index_digest};
 use crate::geometry::{point_to_pixels, stroke_sample_count};
-use crate::mark_paths::{contour_stroke_path, grid_step, polygon_path, uses_hand_stroke};
+use crate::mark_paths::{contour_stroke_path, grid_step, uses_hand_stroke};
 use crate::marks::{MarkContext, MarkStyle, reaches_canvas};
 use crate::materials::{
     OIL_FILL_WIDTH_STRETCH, OilPaintStyle, oil_paint_load, oil_paint_stroke, with_texture_filter,
@@ -337,7 +337,7 @@ fn oil_paint_fill(
         .attr("opacity", format_number(opacity));
     group.push(
         Element::new("path")
-            .attr("d", polygon_path(contour))
+            .attr("d", crate::edges::face_path(instruction, context, contour))
             .attr("class", "oil-paint-fill-body-v1")
             .attr("fill", &style.color)
             .attr("stroke", "none"),
@@ -460,7 +460,9 @@ fn oil_paint_fill(
         let mut clip = Element::new("clipPath")
             .attr("id", &clip_id)
             .attr("clipPathUnits", "userSpaceOnUse");
-        clip.push(Element::new("path").attr("d", polygon_path(contour)));
+        clip.push(
+            Element::new("path").attr("d", crate::edges::face_path(instruction, context, contour)),
+        );
         let mut defs = Element::new("defs");
         defs.push(clip);
         group.push(defs);
@@ -515,6 +517,7 @@ pub(crate) fn render_interior_fill(
         return Some(crate::media::fill(
             instruction.weight,
             contour,
+            crate::edges::curved(instruction, context, contour),
             &style.color,
             opacity,
             context.seed_for(instruction),
@@ -537,7 +540,7 @@ pub(crate) fn render_interior_fill(
     }
     if is_noncomputer_solid_fill(instruction) {
         let mut group = Element::new("g").attr("class", "solid-fill-v1");
-        let path = polygon_path(contour);
+        let path = crate::edges::face_path(instruction, context, contour);
         group.push(
             Element::new("path")
                 .attr("d", &path)
@@ -573,7 +576,7 @@ pub(crate) fn render_interior_fill(
     let mut group = Element::new("g").attr("class", "fill-v2");
     group.push(
         Element::new("path")
-            .attr("d", polygon_path(contour))
+            .attr("d", crate::edges::face_path(instruction, context, contour))
             .attr("class", "fill-underlay-v1")
             .attr("fill", &style.color)
             .attr(

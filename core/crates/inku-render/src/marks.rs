@@ -137,7 +137,7 @@ impl MarkContext<'_> {
 
 /// How far past a stroke's centerline its ink may land, in pixels: the stroke's
 /// own width and wobble, and the few pixels the texture and touch filters move.
-fn ink_reach(width: f64, canvas: CanvasSize) -> f64 {
+pub(crate) fn ink_reach(width: f64, canvas: CanvasSize) -> f64 {
     width * 4.0 + canvas.unit() * 0.03
 }
 
@@ -204,6 +204,7 @@ pub(crate) fn geometry_points(
 
 #[derive(Clone)]
 pub(crate) struct MarkStyle {
+    pub(crate) edge_mask: Option<Element>,
     pub(crate) color: String,
     pub(crate) width: f64,
     pub(crate) fill: bool,
@@ -531,6 +532,7 @@ fn mark_style_of(instruction: &Instruction, context: MarkContext<'_>, face: Face
             CarveDepth::Bright => ("#ffffff", 0.96),
         };
         return MarkStyle {
+            edge_mask: None,
             color: carve_color.to_owned(),
             width: mark_width(instruction, context.canvas),
             fill,
@@ -546,6 +548,7 @@ fn mark_style_of(instruction: &Instruction, context: MarkContext<'_>, face: Face
         };
     }
     MarkStyle {
+        edge_mask: None,
         color,
         width: mark_width(instruction, context.canvas),
         fill,
@@ -1481,7 +1484,26 @@ pub(crate) fn render_instruction_with_line_centerline(
     connected_centerline: Option<&[Point]>,
     obstacles: &[Obstacle],
 ) -> Element {
+    render_with_edge_mask(
+        instruction,
+        geometry,
+        context,
+        connected_centerline,
+        obstacles,
+        None,
+    )
+}
+
+pub(crate) fn render_with_edge_mask(
+    instruction: &Instruction,
+    geometry: MarkGeometry,
+    context: MarkContext<'_>,
+    connected_centerline: Option<&[Point]>,
+    obstacles: &[Obstacle],
+    edge_mask: Option<Element>,
+) -> Element {
     let mut style = mark_style(instruction, context);
+    style.edge_mask = edge_mask;
     accepted_fills::prepare_style(instruction, &mut style);
     if !context.geometry_transform.is_identity() {
         return render_affine_instruction(
@@ -1824,6 +1846,55 @@ fn render_corner_shape(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn technical_round_texture_follows_the_drawn_outline() {
+        let colors = BTreeMap::new();
+        let context = MarkContext {
+            canvas: CanvasSize::new(1000., 1000.),
+            clip_canvas: None,
+            color_map: &colors,
+            work_assignment: &colors,
+            render_seed: Some(1),
+            instruction_seed_override: None,
+            instruction_index: 0,
+            mark_index: 0,
+            wild: false,
+            use_filters: false,
+            profile: SvgProfile::Display,
+            support: crate::support::DEFAULT_SUPPORT,
+            geometry_transform: crate::affine::AffineTransform::identity(),
+            oil_fill_pass_limit: 0,
+            effects: Default::default(),
+        };
+        for primitive in ["circle", "ellipse"] {
+            let mut i:Instruction=serde_json::from_value(serde_json::json!({
+                "primitive":primitive,"weight":"technical_pen","center":[0.5,0.5],"radius":0.08,"size":[0.32,0.16],
+                "surface":{"texture":"hatch"},
+                "variation":{"amplitude":"broad","frequency":"medium","quality":"perlin","dimensions":["position_x","position_y"]}
+            })).unwrap();
+            let g = MarkGeometry::of(&i).unwrap();
+            let face =
+                |i: &Instruction, c| crate::surface_geometry::surface_contour(g, i, c).unwrap();
+            let stated = face(&i, context);
+            let affine = MarkContext {
+                geometry_transform: crate::affine::AffineTransform::around(
+                    Point::new(500., 500.),
+                    1.4,
+                    0.8,
+                    20.,
+                    Point::new(20., 10.),
+                ),
+                ..context
+            };
+            let moved = face(&i, affine);
+            let edge = render_instruction_with_line_centerline(&i, g, affine, None, &[]);
+            assert_eq!(edge.attribute("d"), Some(polygon_path(&moved).as_str()));
+            i.variation = None;
+            assert_eq!(face(&i, context), stated);
+            assert_ne!(face(&i, affine), moved);
+        }
+    }
 
     #[test]
     fn a_stroke_brought_onto_the_canvas_by_the_mark_rotation_is_kept() {

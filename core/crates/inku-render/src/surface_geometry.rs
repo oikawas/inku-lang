@@ -190,6 +190,15 @@ fn swayed_mark_contour(
     context: MarkContext<'_>,
 ) -> Option<Vec<Point>> {
     let canvas = context.canvas;
+    if instruction.weight.is_geometric_pen()
+        && context.geometry_transform.is_identity()
+        && matches!(
+            geometry,
+            MarkGeometry::Circle { .. } | MarkGeometry::Ellipse { .. }
+        )
+    {
+        return None;
+    }
     let variation = instruction
         .variation
         .as_ref()

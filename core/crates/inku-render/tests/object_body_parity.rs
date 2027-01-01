@@ -234,6 +234,51 @@ fn big_circle() -> Value {
            "weight": "pen", "color": "blue"})
 }
 
+#[test]
+fn an_overlapping_face_cuts_only_the_following_edge_even_inside_an_object() {
+    let circle = |x, angle| {
+        json!({"primitive":"circle","center":[x,0.5],"radius":0.08,
+        "weight":"gouache","filled":true,"color":"blue","rotation":angle})
+    };
+    let a = circle(0.45, 0.);
+    let b = circle(0.55, 30.);
+    let pair = [a.clone(), b.clone()];
+    for score in [outside(&[], &pair), inside(&[], &pair)] {
+        let picture = svg(&score, SvgProfile::Display);
+        assert_eq!(picture.matches("id=\"edge-").count(), 1);
+        let mask = picture
+            .split_once("id=\"edge-")
+            .unwrap()
+            .1
+            .split_once("</mask>")
+            .unwrap()
+            .0;
+        assert!(mask.contains("fill=\"white\""));
+        assert!(mask.contains("fill=\"black\""));
+        // The earlier disk covers the left extremity (470), not the right (630).
+        assert!(mask.contains("M 530 500 C"), "{mask}");
+        assert!(mask.contains("rotate(-30 550 500)"), "{mask}");
+        assert!(
+            picture
+                .split_once("mask=\"url(#edge-")
+                .unwrap()
+                .1
+                .contains("contour-stroke-v1")
+        );
+        assert!(!svg(&score, SvgProfile::Compat).contains("<mask "));
+    }
+    let mut other = b.clone();
+    other["color"] = json!("red");
+    for score in [
+        outside(&[], &[a.clone(), other]),
+        outside(&[], &[a.clone(), far_line(), b.clone()]),
+        outside(&[], &[a.clone(), circle(0.8, 0.)]),
+        inside(&[a], &[b]),
+    ] {
+        assert!(!svg(&score, SvgProfile::Display).contains("id=\"edge-"));
+    }
+}
+
 /// A mark a free line does not avoid (a line), far from the free line.
 fn far_line() -> Value {
     json!({"primitive": "line", "from": [0.05, 0.05], "to": [0.2, 0.05],

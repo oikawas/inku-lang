@@ -1078,6 +1078,8 @@ Widths describe how thick a mark is: very thin, thin, thick and very thick (ご�
 | 太い | `thick` | Makes lines and outlines the thick width set for each tool (about 1.8 times normal for the pen). | `太い線を引く。` / `Draw a thick line.` |
 | ごく太い | `very thick` | Makes lines and outlines the widest width set for each tool (three times normal for the pen). | `ごく太い線を引く。` / `Draw a very thick line.` |
 
+With hand tools, outlines on narrow shapes are limited to half the shorter side. Watercolor, oil pastel, painting knife and etching omit outlines on texture alone, except on shapes such as tiny grains and slender shadows. When consecutive outlined flat fills share the same colour, tool, handling and opacity, later outlines disappear inside earlier faces. Faint fills and Compat keep these seams.
+
 ### 4.15. Processes — こうてい
 
 These words say how a mark's making shows. One sentence takes at most one of them. They are recorded in the Score's `process` field (Score 0.25.0) as `scraped`, `reserved` and `restated`.

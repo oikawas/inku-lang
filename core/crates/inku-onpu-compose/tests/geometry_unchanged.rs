@@ -24,6 +24,9 @@
 //!
 //! Engine 124 changes only the appearance SVG for the watercolor in w02
 //! and four oil marks in w11 when mixing paint.
+//!
+//! Compared with engine 124, engine 127 changes only marks' appearance SVG
+//! in w01, w03 through w06, and w08 through w11. Geometry is unchanged.
 
 use inku_render::geometry_export::{GeometryScene, export_geometry, export_geometry_marks};
 use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
@@ -140,7 +143,7 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w01",
-        "5b730895d2aa1c095171a5a6aa24ac0c5d1dc054ec5b45353c4bff04129d9340",
+        "c9464096c3c23def1dd10374cfe8caba6f00f6b8c771d24410eba6b235319847",
     ),
     (
         "w02",
@@ -148,19 +151,19 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w03",
-        "b1da5d9d5ff060e93083d6906235c04314869ddbc9417c29f20f9cac48d68e6a",
+        "3ee02b439c6a508d0147131b2bcb511411c311e76969974e4aded51359cf57d2",
     ),
     (
         "w04",
-        "474729843ebf833a069b0e6ae09c146b16b792497250ba1c60bb54f956dda155",
+        "bac5537005423af66fc8bac91cfe8a814e036fd05bc778f3d3fd01db42490645",
     ),
     (
         "w05",
-        "6c87134bb11f3160bb614afb9b76d46dca936317d49c476807dc64b48815bf10",
+        "12cae748cb718ea3b1c9cc6cc6754fa7f00dc7bad267dfb92a51bed48badefa6",
     ),
     (
         "w06",
-        "8712683d7491b3f97a7791ed2076266f669d8ffbb0662bf4cd7469df403f7df1",
+        "cc7c68858e85651a5440012700ac19a5e92e91da40b7dd4c9cd2dccea9982254",
     ),
     (
         "w07",
@@ -168,19 +171,19 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w08",
-        "834238084b51bdf13e4abf49001b20c86a387f392470bcd39b709ebc1cd77fef",
+        "467fb19606a663521c8489aa301dc43714694a67511aa37400582bdd81937b7a",
     ),
     (
         "w09",
-        "d884760273f0133bdf5ac379950fa679c616646b8c5521c58ae3e1d1d5b49376",
+        "7018d08aa46ec4be5cab29cf46e6e4ce63de8b80642f719dc9e804de19470c93",
     ),
     (
         "w10",
-        "608cf6114c26175c902eeece5505a4472e66c905508a73ce4e25ebdd313e7721",
+        "91cb2fd47fafd65d5a85e97d22b87dae0432cdfd3e7bf7270978e62032fc2579",
     ),
     (
         "w11",
-        "16b3c931d7047330fdae089c83c2011963ccbb0bf719ffb37829167d389ff096",
+        "2dd2a612ec5201d8d09572570f90ffc380b4cfcb2c1c3c0e5351c38a562ba0c0",
     ),
     (
         "w12",

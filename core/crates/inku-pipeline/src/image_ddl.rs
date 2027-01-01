@@ -432,14 +432,16 @@ fn writing_system(language: ResolvedInstructionLanguage) -> Result<String, Promp
 // Keep both width tables in sync with inku-render/src/marks.rs:
 // thick_width and extra_thick_width divided by 1000.
 const WORDS_DRAWN_JA: &str = r#"# 語の描かれ方
-- 自由線は、直線・弧・自由な曲がりを、折れや継ぎ目でつないだ線になる。触手・蔓・髪・煙・小川のようになめらかに揺れる線は、線に「波打つ」を付けるか、弧をつないで書く。
-- 太さの語の幅は画材で違う（短辺を 1.0 とする。太い／ごく太い）。銀筆 0.0009／0.0015、ペン・製図ペン・デジタル 0.0035／0.006、エッチング 0.0039／0.006、鉛筆 0.0035／0.008、ガッシュ 0.008／0.022、チョーク 0.009／0.025、オイルパステル 0.014／0.03、水彩 0.015／0.045、油彩・ペインティングナイフ 0.027／0.06。一本の帯は、幅の足りる画材を選んで一本で書く。
+- 自由線は、直線・弧・自由な曲がりを、折れや継ぎ目でつないだ線になる。川・道・手すり・湯気・房は、継ぎ目が出ないよう一文で「川」（横0.7、縦0から横0.4、縦0.5から横0.6、縦1まで）に、幅0.1から0.3の青の水彩の線を1本引く。道は滑らかで一巻き約8点、48点まで。幅は一定でもよい。帯に面の質感を付けない。
+- 泡・数珠・編み目・波打ち際の粒は円の列。目盛り・輪飾り・欄干は閉じた道などに、回転を道に合わせて、長さ0.03の黒のペンの線を60本並べる。
+- 太さの語の幅は画材で違う（短辺を 1.0 とする。太い／ごく太い）。銀筆 0.0009／0.0015、ペン・製図ペン・デジタル 0.0035／0.006、エッチング 0.0039／0.006、鉛筆 0.0035／0.008、ガッシュ 0.008／0.022、チョーク 0.009／0.025、オイルパステル 0.014／0.03、水彩 0.015／0.045、油彩・ペインティングナイフ 0.027／0.06。
 - デジタルの塗りは、升目と走査線の見える画面の絵になり、白・灰・黒も、上は水色、下は桃色に染まる。手で塗った物や、むらの無い面は、ガッシュか製図ペンで書く。
 - 位置の点は、円・多角形では円の中心、三角では囲む箱のまんなかを指す。直径 D の円に内接する正三角形は、一辺を 0.866D とし、縦の位置を、円の中心から 0.125D÷（画面の高さ）だけ上げる。
 - 同じ形の列をだんだん薄くする時は、画材を替えず、並べる文に「左から右へ薄れさせて、」（列の向きに合わせる）か「中心から外へ薄れさせて、」を入れる。散らす文に使えるのは「中心から外へ薄れさせて、」だけである。"#;
 const WORDS_DRAWN_EN: &str = r#"# How words are drawn
-- A free line joins straight runs, arcs, and free curves at corners and joints. Write a line that sways smoothly (a tentacle, a vine, hair, smoke, a stream) as a line with an undulating word, or as arcs joined end to end.
-- The width of thick and very thick depends on the tool (the short side is 1.0; thick / very thick): silverpoint 0.0009 / 0.0015; pen, technical pen, and digital 0.0035 / 0.006; etching 0.0039 / 0.006; pencil 0.0035 / 0.008; gouache 0.008 / 0.022; chalk 0.009 / 0.025; oil pastel 0.014 / 0.03; watercolor 0.015 / 0.045; oil paint and painting knife 0.027 / 0.06. Write one band as one mark, with a tool wide enough for it.
+- A free line joins straight runs, arcs, and free curves at corners and joints. For a river, road, rail, steam or tassel, avoid seams by using one sentence. Draw one width 0.1 to 0.3 blue watercolor line on "river" (from horizontal 0.7, vertical 0 to horizontal 0.4, vertical 0.5 to horizontal 0.6, vertical 1). Smooth paths take about 8 points per turn, 48 at most. Constant width works too. Omit surface textures on bands.
+- Keep circles for stitches, bubbles, beads and foam. For dial ticks, ring ornaments or railings, line up 60 black pen lines length 0.03 rotated with the path on a closed or open path.
+- The width of thick and very thick depends on the tool (the short side is 1.0; thick / very thick): silverpoint 0.0009 / 0.0015; pen, technical pen, and digital 0.0035 / 0.006; etching 0.0039 / 0.006; pencil 0.0035 / 0.008; gouache 0.008 / 0.022; chalk 0.009 / 0.025; oil pastel 0.014 / 0.03; watercolor 0.015 / 0.045; oil paint and painting knife 0.027 / 0.06.
 - A digital fill is a picture on a screen with visible cells and scan lines, and it tints even white, gray, and black light blue at the top and pink at the bottom. Write hand-painted things and even surfaces with gouache or technical pen.
 - A position is the center of the circle for circles and polygons, and the middle of the bounding box for triangles. For a regular triangle inscribed in a circle of diameter D, write side length 0.866D, and raise its vertical position from the circle's center by 0.125D divided by the canvas height.
 - To fade a row of one shape step by step, keep the same tool and add "fading from left to right" (the way the row runs) or "fading outward from the center" to the line-up. A scatter takes only "fading outward from the center"."#;
@@ -1255,16 +1257,16 @@ pub(crate) fn known_hint(
     let ja = language == ResolvedInstructionLanguage::Ja;
     Some(match kind {
         "conflicting_numeric_positions" if ja => {
-            "この文には場所が二つ以上ある。1 文の場所は一つにする。三点以上の道は「名前」（横…、縦…から横…、縦…から横…、縦…まで）に、の形で書き、一つの形だけを並べる。"
+            "この文には場所が二つ以上ある。1 文の場所は一つにする。三点以上の道は「名前」（横…、縦…から横…、縦…から横…、縦…まで）に、の形で書き、線を1本引くか一つの形だけを並べる。"
         }
         "conflicting_numeric_positions" => {
-            r#"This sentence has more than one place. Write one place per sentence. Write a path of three or more points as on "name" (from horizontal …, vertical … to horizontal …, vertical … to horizontal …, vertical …), and line up one kind of shape on it."#
+            r#"This sentence has more than one place. Write one place per sentence. Write a path of three or more points as on "name" (from horizontal …, vertical … to horizontal …, vertical … to horizontal …, vertical …), and draw one line or line up one kind of shape on it."#
         }
         "invalid_numeric_segment" if ja => {
-            "道の点は2〜16点とし、横と縦は0〜1の数で書く。「横X、縦Y」を「から」でつなぎ、最後を「まで」で閉じる。隣り合う点に同じ場所を書かない。"
+            "道に引く線は1本（48点まで）、並べる道は16点まで。幅は0より大きく1以下。横と縦は0〜1の数で書く。「横X、縦Y」を「から」でつなぎ、最後を「まで」で閉じる。隣り合う点に同じ場所を書かない。"
         }
         "invalid_numeric_segment" => {
-            "Use 2 to 16 points with coordinates from 0 to 1. Join points written as horizontal X, vertical Y with \"to\". Do not write the same point twice in a row."
+            "Draw one line per path (up to 48 points), or line up marks (up to 16 points). Width must exceed 0 and not exceed 1. Coordinates run from 0 to 1. Join points written as horizontal X, vertical Y with \"to\". Do not write the same point twice in a row."
         }
         "unresolved_clause" if ja => {
             "compiler がこの文を読めなかった。歳時記の語と上の文法で書き直す。数は小数で書く。"

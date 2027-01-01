@@ -464,9 +464,25 @@ def test_polyline_is_an_absolute_standalone_row_from_score_026() -> None:
 def test_stroke_geometry_needs_edition_28():
     mark = {"primitive": "line", "from": [0, 0], "to": [1, 1],
             "path": [[0, 0], [.4, .5], [1, 1]], "stroke_width": [.03, .1]}
-    Score.model_validate({"version": "0.28.0", "instructions": [mark]})
+    score = Score.model_validate({"version": "0.28.0", "instructions": [mark]})
+    saved = score.model_dump(mode="json", by_alias=True)["instructions"][0]
+    assert saved["path"] == mark["path"]
+    assert saved["stroke_width"] == mark["stroke_width"]
     with pytest.raises(ValueError, match="path geometry"):
         Score.model_validate({"version": "0.27.0", "instructions": [mark]})
     for width in [0, 1.01]:
         with pytest.raises(ValueError, match="stroke width"):
             Score.model_validate({"version": "0.28.0", "instructions": [dict(mark, stroke_width=[width, .1])]})
+
+
+@pytest.mark.parametrize("follow_path", [None, False, True])
+def test_stroke_geometry_omits_only_null_fields(follow_path):
+    mark = {"primitive": "line", "path": None, "stroke_width": None,
+            "arrangement": {"count": 2, "follow_path": follow_path}}
+    score = Score.model_validate({"version": "0.28.0", "instructions": [mark]})
+    saved = score.model_dump(by_alias=True)["instructions"][0]
+    assert "path" not in saved and "stroke_width" not in saved
+    if follow_path is None:
+        assert "follow_path" not in saved["arrangement"]
+    else:
+        assert saved["arrangement"]["follow_path"] is follow_path

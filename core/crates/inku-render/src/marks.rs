@@ -1533,6 +1533,7 @@ fn path_mark(
         vec![pixel(from), pixel(to)]
     };
     let Some(width) = i.stroke_width else {
+        crate::mix::path(i, context, std::iter::once(line.as_slice()), false);
         let mut samples = inku_score::polyline::centers(
             &line,
             ((crate::mark_paths::measured_path_length(&line, false) / (canvas.unit() * 0.004))
@@ -1552,6 +1553,7 @@ fn path_mark(
         );
     };
     let rings = crate::band::rings(&line, width, canvas.unit());
+    crate::mix::path(i, context, rings.iter().map(Vec::as_slice), true);
     let Some(outer) = rings.iter().max_by(|a, b| {
         let area = |r: &[Point]| {
             r.iter()
@@ -1599,7 +1601,12 @@ fn path_mark(
         position: Point::new(l / canvas.width, t / canvas.height),
         size: Point::new((r - l) / canvas.unit(), (b - t) / canvas.unit()),
     };
-    for def in accepted_fills::closed_contour_definitions(&face, geometry, context) {
+    let band = Some(crate::brush_dir::Band {
+        outer,
+        rings: &rings,
+    });
+    for def in accepted_fills::definitions_for_closed_contour(&face, geometry, context, true, band)
+    {
         defs.push(def);
     }
     let plain = || {
@@ -1618,9 +1625,14 @@ fn path_mark(
     } else {
         // Lay oil passes across the whole face and clip once, avoiding cut
         // ends at the inside of bends. A compound clip also keeps holes open.
-        let mut fill =
-            render_interior_fill(&face, if oil { &rect } else { outer }, &style, context)
-                .unwrap_or_else(plain);
+        let mut fill = crate::fills::render_face_fill(
+            &face,
+            if oil { &rect } else { outer },
+            &style,
+            context,
+            band,
+        )
+        .unwrap_or_else(plain);
         if rings.len() > 1 || oil {
             let id = format!(
                 "stroke-face-{}-{}",

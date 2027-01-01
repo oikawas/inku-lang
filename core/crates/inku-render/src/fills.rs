@@ -314,10 +314,11 @@ fn oil_paint_fill(
     style: &MarkStyle,
     context: MarkContext<'_>,
     opacity: f64,
+    band: Option<crate::brush_dir::Band<'_>>,
 ) -> Element {
     let accepted = style.fill && crate::accepted_fills::solid_fill(instruction);
     let seed = context.seed_for(instruction);
-    let angle = crate::brush_dir::angle(instruction, context, contour, seed)
+    let angle = crate::brush_dir::face_angle(instruction, context, contour, seed, band)
         .unwrap_or_else(|| hash01(0, seed, "oil-fill-angle") * std::f64::consts::PI);
     let normal = Point::new(-angle.dsin(), angle.dcos());
     let (low, high) = contour
@@ -504,6 +505,16 @@ pub(crate) fn render_interior_fill(
     style: &MarkStyle,
     context: MarkContext<'_>,
 ) -> Option<Element> {
+    render_face_fill(instruction, contour, style, context, None)
+}
+
+pub(crate) fn render_face_fill(
+    instruction: &Instruction,
+    contour: &[Point],
+    style: &MarkStyle,
+    context: MarkContext<'_>,
+    band: Option<crate::brush_dir::Band<'_>>,
+) -> Option<Element> {
     if !style.fill || contour.len() < 3 {
         return None;
     }
@@ -537,6 +548,7 @@ pub(crate) fn render_interior_fill(
             style,
             context,
             opacity,
+            band,
         ));
     }
     if let Some(fill) = crate::accepted_fills::interior(instruction, contour, style, context) {
@@ -559,7 +571,7 @@ pub(crate) fn render_interior_fill(
         return None;
     }
     let seed = context.seed_for(instruction);
-    let angle = crate::brush_dir::angle(instruction, context, contour, seed)
+    let angle = crate::brush_dir::face_angle(instruction, context, contour, seed, band)
         .unwrap_or_else(|| hash01(0, seed, "fill-angle") * std::f64::consts::PI);
     let classic_spacing = (style.width * FILL_SPACING_WIDTH_GAIN)
         .max(context.canvas.unit() * FILL_SPACING_UNIT_RATIO);

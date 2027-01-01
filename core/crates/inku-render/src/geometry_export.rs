@@ -2401,6 +2401,28 @@ mod tests {
     }
 
     #[test]
+    fn isolated_wash_mixes_with_a_curved_band() {
+        let scene = assert_paint_is_in_the_flat_picture(
+            "band",
+            scene_request(
+                serde_json::json!([
+                    {"primitive":"line","from":[0.2,0.7],"to":[0.8,0.7],"path":[[0.2,0.7],[0.5,0.25],[0.8,0.7]],"weight":"pen","color":"red","stroke_width":[0.1,0.1]},
+                    {"primitive":"circle","center":[0.5,0.25],"radius":0.04,"weight":"watercolor","color":"blue","filled":true}
+                ]),
+                "0.28.0",
+            ),
+        );
+        assert!(
+            scene.marks[1]
+                .appearance
+                .as_ref()
+                .unwrap()
+                .svg
+                .contains("fill=\"#a2342a\"")
+        );
+    }
+
+    #[test]
     fn isolated_wash_follows_the_underpainting() {
         let lower = serde_json::json!({"primitive":"circle","center":[0.5,0.5],"radius":0.2,"weight":"gouache","color":"red","filled":true,
              "variation":{"amplitude":"fine","frequency":"medium","quality":"perlin","dimensions":["position_x","position_y"]}});

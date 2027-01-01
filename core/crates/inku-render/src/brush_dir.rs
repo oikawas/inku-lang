@@ -70,6 +70,25 @@ pub(crate) fn angle(
     contour: &[Point],
     seed: crate::types::Seed,
 ) -> Option<f64> {
+    face_angle(instruction, context, contour, seed, None)
+}
+
+// The oil pass uses a bounding rectangle and brush masks use a box.
+// Neither box describes the direction or the painted area of a band.
+#[derive(Clone, Copy)]
+pub(crate) struct Band<'a> {
+    pub outer: &'a [Point],
+    pub rings: &'a [Vec<Point>],
+}
+
+pub(crate) fn face_angle(
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+    contour: &[Point],
+    seed: crate::types::Seed,
+    band: Option<Band<'_>>,
+) -> Option<f64> {
+    let contour = band.map_or(contour, |b| b.outer);
     // Transform groups and object templates have already baked their rotations
     // into the contour. Only a standalone SVG rotation still lies outside it.
     let turned = context.geometry_transform.is_identity() && instruction.rotation.is_some();
@@ -92,11 +111,23 @@ pub(crate) fn angle(
         theta
     } else {
         let [x0, y0, x1, y1] = context.clip_canvas.unwrap_or(context.canvas).paper();
-        let mut seen = clip(&whole, |p| p.x - x0);
-        seen = clip(&seen, |p| x1 - p.x);
-        seen = clip(&seen, |p| p.y - y0);
-        seen = clip(&seen, |p| y1 - p.y);
-        if moments(&seen)?.0 <= 0.3 * (x1 - x0) * (y1 - y0) {
+        let visible = |ring: &[Point]| {
+            let mut seen = clip(ring, |p| p.x - x0);
+            seen = clip(&seen, |p| x1 - p.x);
+            seen = clip(&seen, |p| p.y - y0);
+            seen = clip(&seen, |p| y1 - p.y);
+            moments(&seen).map_or(0., |m| m.0)
+        };
+        let mut area = visible(&whole);
+        if let Some(b) = band {
+            for ring in b.rings {
+                if !std::ptr::eq(ring.as_slice(), b.outer) {
+                    let hole = ring.iter().copied().map(page).collect::<Vec<_>>();
+                    area -= visible(&hole);
+                }
+            }
+        }
+        if area <= 0.3 * (x1 - x0) * (y1 - y0) {
             return None;
         }
         0.0

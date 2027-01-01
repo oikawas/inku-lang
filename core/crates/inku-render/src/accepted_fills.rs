@@ -1188,6 +1188,7 @@ fn brush_mask(
     instruction: &Instruction,
     geometry: MarkGeometry,
     context: MarkContext<'_>,
+    band: Option<crate::brush_dir::Band<'_>>,
 ) -> Vec<Element> {
     let Some((name, size, _, _)) = brush_recipe(crate::marks::drawn_as(instruction.weight)) else {
         return Vec::new();
@@ -1216,16 +1217,26 @@ fn brush_mask(
                 ),
             )
     };
-    let along = crate::surface_geometry::surface_contour(geometry, instruction, context).and_then(
-        |contour| {
-            crate::brush_dir::angle(
-                instruction,
-                context,
-                &contour,
-                context.seed_for(instruction),
-            )
-        },
-    );
+    let along = if let Some(b) = band {
+        crate::brush_dir::face_angle(
+            instruction,
+            context,
+            b.outer,
+            context.seed_for(instruction),
+            band,
+        )
+    } else {
+        crate::surface_geometry::surface_contour(geometry, instruction, context).and_then(
+            |contour| {
+                crate::brush_dir::angle(
+                    instruction,
+                    context,
+                    &contour,
+                    context.seed_for(instruction),
+                )
+            },
+        )
+    };
     let (angle, dark_turn) = match along {
         Some(angle) => (angle.to_degrees(), 6.0),
         None => (
@@ -1278,7 +1289,7 @@ pub(crate) fn definitions(
     geometry: MarkGeometry,
     context: MarkContext<'_>,
 ) -> Vec<Element> {
-    definitions_for_closed_contour(instruction, geometry, context, false)
+    definitions_for_closed_contour(instruction, geometry, context, false, None)
 }
 
 pub(crate) fn closed_contour_definitions(
@@ -1286,14 +1297,15 @@ pub(crate) fn closed_contour_definitions(
     geometry: MarkGeometry,
     context: MarkContext<'_>,
 ) -> Vec<Element> {
-    definitions_for_closed_contour(instruction, geometry, context, true)
+    definitions_for_closed_contour(instruction, geometry, context, true, None)
 }
 
-fn definitions_for_closed_contour(
+pub(crate) fn definitions_for_closed_contour(
     instruction: &Instruction,
     geometry: MarkGeometry,
     context: MarkContext<'_>,
     closed_contour: bool,
+    band: Option<crate::brush_dir::Band<'_>>,
 ) -> Vec<Element> {
     if !active_for_closed_contour(instruction, closed_contour) {
         return Vec::new();
@@ -1306,7 +1318,7 @@ fn definitions_for_closed_contour(
     }
     match crate::marks::drawn_as(instruction.weight) {
         Weight::Burin | Weight::Drypoint => engraving(instruction, geometry, context),
-        Weight::BrushThin | Weight::BrushThick => brush_mask(instruction, geometry, context),
+        Weight::BrushThin | Weight::BrushThick => brush_mask(instruction, geometry, context, band),
         Weight::Chalk => vec![chalk_filter(instruction, context)],
         _ => vec![grain_filter(instruction, context)],
     }

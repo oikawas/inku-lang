@@ -8,10 +8,20 @@ use std::cell::RefCell;
 
 struct Shape {
     color: String,
-    points: Vec<Point>,
+    paths: Vec<Vec<Point>>,
     closed: bool,
     filled: bool,
     bbox: [f64; 4],
+}
+
+impl Shape {
+    fn contains(&self, p: Point) -> bool {
+        self.filled
+            && self
+                .paths
+                .iter()
+                .fold(false, |odd, path| odd ^ inside(p, path))
+    }
 }
 
 #[derive(Default)]
@@ -22,6 +32,7 @@ struct History {
     margin: f64,
     choices: Vec<Choices>,
     washes: Option<crate::wash::Faces>,
+    pending_path: bool,
 }
 
 struct Choices {
@@ -110,6 +121,22 @@ pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: M
             );
         }
     });
+    if (instruction.stroke_width.is_some() || instruction.path.is_some())
+        && matches!(
+            geometry,
+            MarkGeometry::Line { .. } | MarkGeometry::FreeLine { .. }
+        )
+    {
+        // path_mark owns the obstacle-aware centerline and its union outline.
+        HISTORY.with_borrow_mut(|h| {
+            if let Some(h) = h {
+                h.pending_path = true;
+                h.current = None;
+                h.choices.clear();
+            }
+        });
+        return;
+    }
     let place = |p: Point| {
         if context.geometry_transform.is_identity() {
             crate::marks::rotated_instruction_point(instruction, context, p)
@@ -176,6 +203,52 @@ pub(crate) fn record(
     points: Vec<Point>,
     closed: bool,
 ) {
+    record_paths(
+        instruction,
+        context,
+        vec![points],
+        closed,
+        closed && instruction.filled,
+    );
+}
+
+// A second take or a wider 3D paint of this same mark reuses the first record.
+// Keep every vertex: band::rings already simplifies at the union grid scale.
+pub(crate) fn path<'a>(
+    i: &Instruction,
+    c: MarkContext<'_>,
+    paths: impl Iterator<Item = &'a [Point]>,
+    band: bool,
+) {
+    if !HISTORY.with_borrow_mut(|h| {
+        h.as_mut()
+            .is_some_and(|h| std::mem::take(&mut h.pending_path))
+    }) {
+        return;
+    }
+    let paths = paths
+        .map(|path| {
+            path.iter()
+                .map(|&p| {
+                    if c.geometry_transform.is_identity() {
+                        crate::marks::rotated_instruction_point(i, c, p)
+                    } else {
+                        p
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    record_paths(i, c, paths, band, band);
+}
+
+fn record_paths(
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+    mut paths: Vec<Vec<Point>>,
+    closed: bool,
+    filled: bool,
+) {
     HISTORY.with_borrow_mut(|h| {
         let Some(h) = h else { return };
         h.current = None;
@@ -183,11 +256,11 @@ pub(crate) fn record(
         if instruction.mode_ != InstructionMode::Additive {
             return;
         }
-        let points: Vec<Point> = points
-            .into_iter()
-            .filter(|p| p.x.is_finite() && p.y.is_finite())
-            .collect();
-        if points.is_empty() {
+        for path in &mut paths {
+            path.retain(|p| p.x.is_finite() && p.y.is_finite());
+        }
+        paths.retain(|p| !p.is_empty());
+        if paths.is_empty() {
             return;
         }
         let mut bbox = [
@@ -196,7 +269,7 @@ pub(crate) fn record(
             f64::NEG_INFINITY,
             f64::NEG_INFINITY,
         ];
-        for p in &points {
+        for p in paths.iter().flatten() {
             bbox = [
                 bbox[0].min(p.x),
                 bbox[1].min(p.y),
@@ -218,11 +291,11 @@ pub(crate) fn record(
         );
         h.current = Some(h.shapes.len());
         h.shapes.push(Shape {
-            points,
+            paths,
             bbox,
             color,
             closed,
-            filled: closed && instruction.filled,
+            filled,
         });
     });
 }
@@ -254,13 +327,15 @@ fn crosses(a: Point, b: Point, c: Point, d: Point) -> bool {
 }
 
 fn segments(s: &Shape) -> impl Iterator<Item = (Point, Point)> + '_ {
-    let n = s.points.len();
-    let count = if s.closed {
-        n
-    } else {
-        n.saturating_sub(1).max(1)
-    };
-    (0..count).map(move |i| (s.points[i], s.points[(i + 1) % n]))
+    s.paths.iter().flat_map(|path| {
+        let n = path.len();
+        let count = if s.closed {
+            n
+        } else {
+            n.saturating_sub(1).max(1)
+        };
+        (0..count).map(move |i| (path[i], path[(i + 1) % n]))
+    })
 }
 
 fn touches(a: &Shape, b: &Shape, margin: f64) -> bool {
@@ -271,8 +346,7 @@ fn touches(a: &Shape, b: &Shape, margin: f64) -> bool {
     {
         return false;
     }
-    if (b.filled && inside(a.points[0], &b.points)) || (a.filled && inside(b.points[0], &a.points))
-    {
+    if a.paths.iter().any(|p| b.contains(p[0])) || b.paths.iter().any(|p| a.contains(p[0])) {
         return true;
     }
     segments(a).any(|(p, q)| {
@@ -349,7 +423,7 @@ fn overlaps(shapes: &[Shape], shape: &Shape, colors: &[String]) -> Vec<String> {
                     x0 + (x1 - x0) * (f64::from(i) + 0.5) / 32.0,
                     y0 + (y1 - y0) * (f64::from(j) + 0.5) / 32.0,
                 );
-                if inside(p, &shape.points) {
+                if shape.contains(p) {
                     samples.push(p);
                 }
             }
@@ -377,7 +451,7 @@ fn overlaps(shapes: &[Shape], shape: &Shape, colors: &[String]) -> Vec<String> {
                             && p.x <= s.bbox[2]
                             && p.y >= s.bbox[1]
                             && p.y <= s.bbox[3]
-                            && inside(p, &s.points)
+                            && s.contains(p)
                     })
                 })
                 .count();
@@ -395,12 +469,12 @@ fn adjacent_strips_add_up_but_duplicate_coats_do_not() {
         closed: true,
         filled: true,
         bbox: [x, 0., x + w, 1.],
-        points: vec![
+        paths: vec![vec![
             Point::new(x, 0.),
             Point::new(x + w, 0.),
             Point::new(x + w, 1.),
             Point::new(x, 1.),
-        ],
+        ]],
     };
     let colors = ["red".to_string()];
     let face = strip(0., 1.);

@@ -2982,9 +2982,13 @@ mod tests {
     /// The parts are split in painting order, in which a carve is last whatever
     /// its place in the Score, and a reserve cuts the marks of every part.
     fn whole_and_second_layer(instructions: serde_json::Value) -> (String, String) {
+        layers_at_version(instructions, "0.25.0")
+    }
+
+    fn layers_at_version(instructions: serde_json::Value, version: &str) -> (String, String) {
         let request = RenderRequest {
             score: serde_json::from_value(
-                serde_json::json!({"version":"0.25.0","instructions":instructions}),
+                serde_json::json!({"version":version,"instructions":instructions}),
             )
             .unwrap(),
             options: RenderOptions {
@@ -3056,6 +3060,53 @@ mod tests {
             .0;
         assert!(held.contains(mask));
         assert!(!held.contains("instruction_000_circle_red"));
+    }
+
+    #[test]
+    fn curved_bands_and_open_paths_mix_at_the_bend_only() {
+        use serde_json::json;
+        let rim = "stroke=\"#87385f\"";
+        // Only the blooms count. The lower pen itself also has a red fill.
+        let red_blooms = |svg: &str| {
+            svg.split("<ellipse ")
+                .skip(1)
+                .filter(|e| e.split('>').next().unwrap().contains("fill=\"#a2342a\""))
+                .count()
+        };
+        let band = json!({"primitive":"line","from":[0.2,0.7],"to":[0.8,0.7],"path":[[0.2,0.7],[0.5,0.25],[0.8,0.7]],"weight":"pen","color":"red","stroke_width":[0.1,0.1]});
+        for filled in [true, false] {
+            let mut lower = band.clone();
+            if !filled {
+                lower.as_object_mut().unwrap().remove("stroke_width");
+            }
+            for (y, bend) in [(0.7, false), (0.25, true)] {
+                let wash = json!({"primitive":"circle","center":[0.5,y],"radius":0.04,"weight":"watercolor","color":"blue","filled":true});
+                let (whole, held) = layers_at_version(json!([lower, wash]), "0.28.0");
+                for svg in [whole, held] {
+                    assert_eq!(svg.contains(rim), bend);
+                    assert_eq!(red_blooms(&svg), if bend && filled { 3 } else { 0 });
+                }
+            }
+        }
+        let mut upper = band;
+        upper["weight"] = "watercolor".into();
+        upper["color"] = "blue".into();
+        for (y, bend) in [(0.7, false), (0.25, true)] {
+            let disk = json!({"primitive":"circle","center":[0.5,y],"radius":0.14,"weight":"pen","color":"red","filled":true});
+            let (_, held) = layers_at_version(json!([disk, upper]), "0.28.0");
+            assert_eq!(held.contains(rim), bend);
+            assert_eq!(red_blooms(&held), if bend { 3 } else { 0 });
+        }
+    }
+
+    #[test]
+    fn a_band_leaves_its_hole_unpainted_for_mixing() {
+        use serde_json::json;
+        let band = json!({"primitive":"line","from":[0.2,0.2],"to":[0.2,0.2],"path":[[0.2,0.2],[0.8,0.2],[0.8,0.8],[0.2,0.8],[0.2,0.2]],"weight":"pen","color":"red","stroke_width":[0.08,0.08]});
+        let wash = json!({"primitive":"circle","center":[0.5,0.5],"radius":0.1,"weight":"watercolor","color":"blue","filled":true});
+        let (_, held) = layers_at_version(json!([band, wash]), "0.28.0");
+        assert!(!held.contains("stroke=\"#87385f\""));
+        assert!(!held.contains("fill=\"#a2342a\""));
     }
 
     #[test]

@@ -1384,3 +1384,38 @@ fn two_point_rotation_and_conflict() {
     );
     assert_ne!(c.outcome(), inku_ddl::ScoreLoweringOutcome::Complete);
 }
+
+#[test]
+fn english_line_and_row_boundaries() {
+    for n in [3, 16, 17, 48, 49] {
+        let points = (0..n)
+            .map(|i| format!("horizontal {i}/50, vertical 0.5"))
+            .collect::<Vec<_>>()
+            .join(" to ");
+        for (action, limit) in [
+            ("Draw one black line", 48),
+            ("Draw one black free line", 48),
+            ("Line up 8 white points", 16),
+        ] {
+            let text = format!(r#"{action} on "road" (from {points})."#);
+            let c = compile(&text);
+            assert_eq!(
+                c.score().is_some(),
+                n <= limit,
+                "{text} {:?}",
+                c.upstream_diagnostics()
+            );
+        }
+    }
+    for w in ["0", "1.1", "1/0"] {
+        let c = compile(&format!(
+            "Draw one width {w} black line from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9."
+        ));
+        assert!(
+            c.upstream_diagnostics()
+                .iter()
+                .any(|d| d.reason.as_str() == "invalid_numeric_segment"),
+            "{w}"
+        );
+    }
+}

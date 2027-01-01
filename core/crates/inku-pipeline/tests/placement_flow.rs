@@ -838,6 +838,27 @@ fn path_request_and_retry() {
             .unwrap()
             .contains(&json!("path"))
     );
+    assert_eq!(message(&line)["targets"][0]["path_limit"], 48);
+    for n in [48, 49] {
+        let numbers = (0..n)
+            .flat_map(|i| [f64::from(i) / 50., 0.5])
+            .collect::<Vec<_>>();
+        let next = answer(
+            &line,
+            json!({"id":1,"kind":"path","numbers":numbers,"refs":[]}),
+        );
+        if n == 48 {
+            assert_eq!(
+                commit(&next).placement_record.unwrap()["placements"][0]["kind"],
+                "path"
+            );
+        } else {
+            assert_eq!(
+                message(&next)["placement_feedback"][0]["code"],
+                "too_many_points"
+            );
+        }
+    }
 }
 
 #[test]

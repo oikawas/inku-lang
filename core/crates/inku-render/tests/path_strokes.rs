@@ -1,5 +1,6 @@
 use inku_render::render::render;
 use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
+use inku_score::math::DetFloat;
 use serde_json::json;
 
 fn draw(mark: serde_json::Value, profile: SvgProfile) -> String {
@@ -57,7 +58,7 @@ fn spiral_is_smaller_than_a_row_of_370_discs() {
     let path: Vec<_> = (0..=32)
         .map(|i| {
             let t = f64::from(i) / 32.0;
-            let (sin, cos) = (t * std::f64::consts::TAU * 3.0).sin_cos();
+            let (sin, cos) = (t * std::f64::consts::TAU * 3.0).dsin_cos();
             let radius = 0.05 + t * 0.38;
             [0.5 + radius * cos, 0.5 + radius * sin]
         })
@@ -67,4 +68,19 @@ fn spiral_is_smaller_than_a_row_of_370_discs() {
     assert!(svg.contains("stroke-face"));
     eprintln!("spiral {} bytes", svg.len());
     assert!(svg.len() < 60_000);
+}
+
+#[test]
+fn turns_from_120_degrees_keep_the_corner() {
+    use inku_score::Point;
+    for angle in [119.0_f64, 120., 121.] {
+        let (sin, cos) = angle.to_radians().dsin_cos();
+        let path = inku_score::polyline::smooth(&[
+            Point::new(0., 0.),
+            Point::new(1., 0.),
+            Point::new(1. + cos, sin),
+        ]);
+        let bend = path[..48].iter().any(|p| p.y.abs() > 1e-9);
+        assert_eq!(bend, angle < 120., "{angle}");
+    }
 }

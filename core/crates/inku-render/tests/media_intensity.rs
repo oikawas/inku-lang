@@ -75,6 +75,31 @@ fn textured_media_leave_only_the_face_except_on_thin_marks() {
 }
 
 #[test]
+fn only_rows_of_at_most_twelve_copies_cut_later_edges() {
+    use serde_json::json;
+    let row = |owner, count| {
+        let arrangement = typed_score::arrangement(
+            owner,
+            count,
+            json!({"kind":"numeric","point":[0.5,0.5]}),
+            json!({"kind":"horizontal_line","cell_width":0.01}),
+        );
+        json!({"primitive":"circle","radius":0.025,"center":[0.5,0.5],
+            "weight":"gouache","filled":true,"color":"blue","arrangement":arrangement})
+    };
+    for count in [12, 13, 90] {
+        let mut req = request("gouache", true);
+        req.score = serde_json::from_value(json!({
+            "version":"0.27.0","resource_policy":typed_score::unlimited("test"),
+            "instructions":[row(0,count),row(1,90)]
+        }))
+        .unwrap();
+        let svg = render_typed(req);
+        assert_eq!(svg.contains("mask=\"url(#edge-"), count == 12, "{count}");
+    }
+}
+
+#[test]
 fn oil_ridges_and_dense_bands_follow_the_edge() {
     for shape in ["ellipse", "square"] {
         let mut req = request("oil_paint", false);
@@ -473,8 +498,6 @@ fn watercolor_edges_change_from_quadratic_to_linear_at_one_hundred_pixels() {
 
 #[test]
 fn a_mirrored_wash_keeps_the_same_edge_displacement() {
-    use inku_render::compat_clip::ClipLimits;
-    use inku_render::render::{CompatFillClipPolicy, render_with_resources};
     use serde_json::json;
 
     let mut req = request("watercolor", true);
@@ -501,6 +524,12 @@ fn a_mirrored_wash_keeps_the_same_edge_displacement() {
         }]
     }))
     .unwrap();
+    assert_eq!(wash_scales(&render_typed(req)), [27., 27.]);
+}
+
+fn render_typed(req: RenderRequest) -> String {
+    use inku_render::compat_clip::ClipLimits;
+    use inku_render::render::{CompatFillClipPolicy, render_with_resources};
     let policy = req.score.resource_policy.clone().unwrap();
     let clip = CompatFillClipPolicy {
         tolerance_pixels: 0.1,
@@ -512,8 +541,7 @@ fn a_mirrored_wash_keeps_the_same_edge_displacement() {
             max_output_vertices: 200_000,
         },
     };
-    let svg = render_with_resources(req, &policy.hard_policy, policy.operational_budget, clip)
+    render_with_resources(req, &policy.hard_policy, policy.operational_budget, clip)
         .unwrap()
-        .svg;
-    assert_eq!(wash_scales(&svg), [27., 27.]);
+        .svg
 }

@@ -64,6 +64,7 @@ struct Face {
 pub(crate) struct EdgeRun {
     last: Option<(u64, Paint)>,
     faces: Vec<Face>,
+    excluded_owner: Option<usize>,
 }
 
 impl EdgeRun {
@@ -124,13 +125,19 @@ impl EdgeRun {
         for face in previous {
             holes.push(Element::new("path").attr("d", path(&face.points, face.curve)));
         }
-        if c.effects.take == 0 {
+        // Avoid multiplying two long rows into a path per pair of copies.
+        // The current row can still be cut by earlier, smaller rows.
+        if c.effects.take == 0 && self.excluded_owner != Some(owner) {
             self.faces.push(Face {
                 owner,
                 bounds: here,
                 points,
                 curve,
             });
+            if self.faces.iter().filter(|f| f.owner == owner).count() > 12 {
+                self.faces.retain(|f| f.owner != owner);
+                self.excluded_owner = Some(owner);
+            }
         }
         if holes.children().is_empty() {
             return None;

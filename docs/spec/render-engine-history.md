@@ -460,7 +460,7 @@ before sign-in.
 
 Outlines on filled shapes now taper to sharp tips without splitting and exposing the paper.
 
-The closed edge of a solid fill winds its two banks in opposite directions under the nonzero fill rule. At convex corners below 60 degrees, the banks taper over at most four stroke widths. They meet at the tip at 45 degrees or less. The taper fades smoothly to zero at 60 degrees. Indentations, circles and ellipses do not taper. Open strokes and unfilled outlines are unchanged.
+The closed edge of a solid fill winds its two banks in opposite directions under the nonzero fill rule. At convex corners below 60 degrees, the banks taper over at most four stroke widths. They meet at the tip at 45 degrees or less. The taper fades smoothly to zero at 60 degrees. Indentations, circles and ellipses do not taper. Open strokes and unfilled outlines are unchanged. The edges of watercolor, oil pastel, painting knife and etching fills, which draw their own (except in Compat), and of the technical pen (and rotring in saved Scores) are not drawn in.
 
 ## engine 126 — Painted outlines
 

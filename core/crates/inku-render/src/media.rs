@@ -168,36 +168,10 @@ fn stroke_intensity(intensity: SurfaceIntensity) -> (f64, f64, f64, f64, f64) {
 }
 
 thread_local! {
-    /// The resolved colours of the Score being drawn, once each, for the media's mixing.
-    /// Set for one render by [`PaletteScope`]; outside one it is empty and nothing mixes.
-    static PALETTE: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     /// The id prefix of the mark being drawn and the next number under it. Set for one
     /// mark by [`MarkIds`]. The renderer draws a Score on one thread, mark after mark, so
     /// the same Score and seed give the same ids.
     static IDS: RefCell<(String, usize)> = const { RefCell::new((String::new(), 0)) };
-}
-
-/// The Score's colours for the media's mixing, for as long as the scope lives.
-pub(crate) struct PaletteScope;
-
-impl PaletteScope {
-    /// Keep the Score's resolved colours, once each, until the scope is dropped.
-    pub(crate) fn enter(colors: Vec<String>) -> Self {
-        let mut unique = Vec::new();
-        for color in colors {
-            if !unique.contains(&color) {
-                unique.push(color);
-            }
-        }
-        PALETTE.with(|palette| *palette.borrow_mut() = unique);
-        Self
-    }
-}
-
-impl Drop for PaletteScope {
-    fn drop(&mut self) {
-        PALETTE.with(|palette| palette.borrow_mut().clear());
-    }
 }
 
 /// The ids of one mark's definitions: `prefix` names the mark (the caller's role, the
@@ -244,11 +218,11 @@ fn light() -> Point {
 }
 
 /// Relative luminance of an sRGB colour, 0 for black to 1 for white.
-fn lightness(color: &str) -> f64 {
+pub(crate) fn lightness(color: &str) -> f64 {
     rgb(color).map_or(0.0, |[r, g, b]| 0.2126 * r + 0.7152 * g + 0.0722 * b)
 }
 
-fn rgb(color: &str) -> Option<[f64; 3]> {
+pub(crate) fn rgb(color: &str) -> Option<[f64; 3]> {
     let hex = color.strip_prefix('#')?;
     if hex.len() != 6 {
         return None;
@@ -261,25 +235,8 @@ fn rgb(color: &str) -> Option<[f64; 3]> {
     Some([channel(0)?, channel(2)?, channel(4)?])
 }
 
-/// Another colour of the Score, far enough from `color` to be seen.
 fn other_color(color: &str, pick: f64) -> Option<String> {
-    let own = rgb(color)?;
-    PALETTE.with(|palette| {
-        let others = palette
-            .borrow()
-            .iter()
-            .filter(|other| {
-                rgb(other).is_some_and(|o| {
-                    ((o[0] - own[0]).powi(2) + (o[1] - own[1]).powi(2) + (o[2] - own[2]).powi(2))
-                        .sqrt()
-                        > 0.12
-                })
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        let index = ((pick * others.len() as f64) as usize).min(others.len().saturating_sub(1));
-        others.get(index).cloned()
-    })
+    crate::mix::pick(color, pick, false)
 }
 
 /// `a` mixed towards `b` by `t`, in linear light.
@@ -528,7 +485,7 @@ pub(crate) fn oil_mix_streak(
     if share <= 0.0 || hash01(0, seed, "oil-mix") >= share {
         return None;
     }
-    let other = other_color(color, hash01(0, seed, "oil-mix-pick"))?;
+    let other = crate::mix::pick(color, hash01(0, seed, "oil-mix-pick"), true)?;
     let mut group = Element::new("g").attr("class", "proto-oil-mix");
     for k in 0..2 + (hash01(0, seed, "oil-mix-bands") * 3.0) as i64 {
         let width = 0.04 + 0.06 * hash01(k, seed, "oil-mix-width");
@@ -1308,11 +1265,12 @@ fn knife_pull(
     };
     let towards = middle.x * towards_light.x + middle.y * towards_light.y > 0.0;
     let share = mix_share(Weight::PaintingKnife);
-    let other = if share > 0.0 {
-        other_color(color, h(0, "pk-mix-pick"))
-    } else {
-        None
-    };
+    let other =
+        if share > 0.0 && ((whole && h(0, "pk-mix") < share) || h(1, "pk-mix-streak") < share) {
+            crate::mix::pick(color, h(0, "pk-mix-pick"), whole)
+        } else {
+            None
+        };
     let mut base = bristle_tone(color, (h(0, "pk-tone") - 0.5) * 0.10);
     let mut ridge_pigment = color.to_owned();
     if let Some(other) = other.as_deref()
@@ -2007,7 +1965,8 @@ fn watercolor_fill(
                 .attr("filter", format!("url(#{rim_blur})")),
         );
         for k in 0..(share * 10.0).ceil() as i64 {
-            let Some(bloom) = other_color(color, hash01(k, seed, "wc-bloom-pick")) else {
+            let Some(bloom) = crate::mix::pick(color, hash01(k, seed, "wc-bloom-pick"), true)
+            else {
                 continue;
             };
             let rx = size * (0.10 + 0.12 * hash01(k, seed, "wc-bloom-rx"));
@@ -2228,7 +2187,7 @@ fn knife_fill(
     if share > 0.0 {
         let patches = (6.0 * share * ((x1 - x0) * (y1 - y0)) / (cell * cell)).ceil() as i64;
         for k in 0..patches {
-            if let Some(other) = other_color(color, hash01(k, seed, "pk-under-pick")) {
+            if let Some(other) = crate::mix::pick(color, hash01(k, seed, "pk-under-pick"), true) {
                 face.push(
                     Element::new("ellipse")
                         .attr("cx", n(x0 + (x1 - x0) * hash01(k, seed, "pk-under-x")))

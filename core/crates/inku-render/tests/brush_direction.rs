@@ -45,11 +45,12 @@ fn picture(
 #[test]
 fn small_square_keeps_the_original_svg() {
     // Whole SVG hashes for a square covering one fifth of the paper.
+    // Oil paint's streak direction is unchanged, but it now mixes its own tones.
     for (w, t, expected) in [
         ("gouache", "flat", 9533429771082257454),
         ("brush_thick", "flat", 5177414426669189122),
         ("brush_thin", "flat", 11328758769832034311),
-        ("oil_paint", "flat", 16370402918551685541),
+        ("oil_paint", "flat", 7439035914165599073),
         ("pen", "brushmarks", 15419392904570678080),
         ("pen", "sweep", 15036726561713321314),
     ] {

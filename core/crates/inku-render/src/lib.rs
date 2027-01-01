@@ -40,6 +40,7 @@ pub mod marks;
 pub mod materials;
 mod media;
 mod member_sway;
+mod mix;
 mod object_template;
 pub mod palette;
 pub mod performance;

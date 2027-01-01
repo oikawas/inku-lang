@@ -54,6 +54,7 @@ fn inside(before: &[Value], body: &[Value]) -> Value {
 
 // A minimal reader of the SVG the core writes: elements, attributes, no text.
 
+#[derive(PartialEq)]
 struct Node {
     name: String,
     attributes: Vec<(String, String)>,
@@ -359,41 +360,104 @@ fn inside_then(body: &[Value], after: &[Value]) -> Value {
     score
 }
 
-// The media's mixing takes the colours of the whole Score.
-
-fn wash(color: &str, x: f64) -> Value {
-    json!({"primitive": "circle", "center": [x, 0.5], "radius": 0.02, "filled": true,
-           "weight": "watercolor", "color": color})
-}
-
-/// Thirty blue washes and one red pen circle. A medium mixes its marks towards another
-/// colour of the Score, so the washes take the red (the box's own colour is blue, so
-/// the red is the body's alone); the colours of a body's instructions are colours of
-/// the Score as those outside are.
-fn washes() -> Vec<Value> {
-    let mut marks: Vec<Value> = (0..30)
-        .map(|index| wash("blue", 0.05 + 0.03 * f64::from(index)))
-        .collect();
-    marks.push(
-        json!({"primitive": "circle", "center": [0.5, 0.8], "radius": 0.02,
-                      "weight": "pen", "color": "red"}),
-    );
-    marks
+fn disk(weight: &str, color: &str, x: f64) -> Value {
+    json!({"primitive":"circle","center":[x,0.5],"radius":0.14,"filled":true,"weight":weight,"color":color})
 }
 
 #[test]
-fn a_body_medium_mixes_with_the_colours_of_its_body() {
-    // The watercolor writes `wc-mix` for the edge it takes from another colour.
-    let blue_only = svg(&outside(&[], &washes()[..30]), SvgProfile::Display);
-    let placed = svg(&outside(&[], &washes()), SvgProfile::Display);
-    let boxed = svg(&inside(&[], &washes()), SvgProfile::Display);
-    assert_eq!(count(&blue_only, "wc-mix"), 0);
-    assert!(
-        count(&placed, "wc-mix") > 0,
-        "outside: no wash took the red"
+fn unmixed_media_keep_their_svg() {
+    for (weight, expected) in [
+        ("oil_pastel", 357026036638202274),
+        ("gouache", 7253263802327449115),
+        ("pencil", 10076070389946384890),
+        ("pen", 404279841831912349),
+        ("chalk", 6347182829935025388),
+        ("etching", 14352438655046040071),
+        ("brush_thick", 5470536273528448841),
+        ("brush_thin", 709165080531178658),
+    ] {
+        let picture = svg(
+            &outside(&[], &[disk(weight, "red", 0.4), disk(weight, "blue", 0.5)]),
+            SvgProfile::Display,
+        );
+        let hash = picture.bytes().fold(14695981039346656037_u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(1099511628211)
+        });
+        assert_eq!(hash, expected, "{weight}");
+    }
+}
+
+#[test]
+fn far_or_later_paint_cannot_tint_a_mark() {
+    for weight in ["watercolor", "painting_knife", "oil_paint"] {
+        let blue = disk(weight, "blue", 0.5);
+        let draw = |marks: &[Value]| parse(&svg(&outside(&[], marks), SvgProfile::Editable));
+        let alone = draw(std::slice::from_ref(&blue));
+        let later = draw(&[blue.clone(), disk("pen", "red", 0.5)]);
+        let id = "instruction_000_circle_blue";
+        assert!(
+            alone.find_by_id(id).unwrap() == later.find_by_id(id).unwrap(),
+            "{weight}"
+        );
+        let over = |color| draw(&[disk("watercolor", color, 0.15), blue.clone()]);
+        let id = "instruction_001_circle_blue";
+        assert!(
+            over("red").find_by_id(id).unwrap() == over("green").find_by_id(id).unwrap(),
+            "{weight}"
+        );
+    }
+}
+
+fn blooms(svg: &str) -> Vec<&str> {
+    svg.split("<ellipse ")
+        .skip(1)
+        .map(|s| {
+            s.split_once("fill=\"")
+                .unwrap()
+                .1
+                .split('"')
+                .next()
+                .unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn a_neighbour_reaches_the_rim_but_only_an_underpainting_reaches_the_blooms() {
+    let paint = |x| {
+        svg(
+            &outside(
+                &[],
+                &[disk("pen", "red", x), disk("watercolor", "blue", 0.5)],
+            ),
+            SvgProfile::Editable,
+        )
+    };
+    let far = paint(0.15);
+    let near = paint(0.21); // 1% of the paper between the two circles.
+    let over = paint(0.45);
+    let rim = |s: &str| s.contains("stroke=\"#87385f\"");
+    assert!(!rim(&far) && rim(&near) && rim(&over));
+    assert_eq!(blooms(&near), blooms(&far));
+    assert_eq!(blooms(&over), ["#a2342a"; 3]);
+    let alone = svg(
+        &outside(&[], &[disk("watercolor", "blue", 0.5)]),
+        SvgProfile::Editable,
     );
-    assert!(
-        count(&boxed, "wc-mix") > 0,
-        "in a body: no wash took the red of the body"
-    );
+    let tones = blooms(&alone);
+    assert_eq!(tones.len(), 3);
+    assert!(tones.iter().all(|c| matches!(*c, "#121a6b" | "#4a61b8")));
+}
+
+#[test]
+fn an_object_shares_paint_with_its_surroundings_in_both_directions() {
+    let below = disk("pen", "red", 0.45);
+    let wash = disk("watercolor", "blue", 0.5);
+    for score in [
+        inside(&[], &[below.clone(), wash.clone()]),
+        inside(std::slice::from_ref(&below), std::slice::from_ref(&wash)),
+        inside_then(&[below], &[wash]),
+    ] {
+        assert_eq!(blooms(&svg(&score, SvgProfile::Display)), ["#a2342a"; 3]);
+    }
 }

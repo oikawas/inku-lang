@@ -911,6 +911,7 @@ pub(crate) fn paint_object_body(
                 ..context
             };
             check_mark_extent(geometry, instruction, context)?;
+            crate::mix::mark(geometry, instruction, context);
             drawn(
                 instruction,
                 geometry,
@@ -1757,29 +1758,15 @@ fn render_attempt(
         std::borrow::Cow::Borrowed(performance.score.instructions.as_slice())
     };
     let oil_fill_pass_limit = crate::fills::oil_fill_pass_limit(&scanned_instructions);
-    // The Score's colours, resolved, for the mixing of the media (Saijiki v3): a share of
-    // the knife's planes, a watercolour's edges and oil paint's passes take another
-    // colour of the same Score, those of the bodies of its object templates too (a body
-    // is drawn in this Score). The scope ends with this render.
-    let _media_palette = crate::media::PaletteScope::enter(
-        scanned_instructions
-            .iter()
-            .chain(
-                performance
-                    .score
-                    .object_templates
-                    .iter()
-                    .flat_map(|template| template.body.instructions.iter()),
-            )
-            .map(|instruction| {
-                crate::palette::resolve_color(
-                    instruction.color,
-                    instruction.color_hint.as_deref(),
-                    &request.options.resolved_color_map,
-                    &assignment,
-                )
-            })
-            .collect(),
+    let _mix = crate::mix::Scope::enter(
+        request.options.canvas.unit(),
+        scanned_instructions.iter().chain(
+            performance
+                .score
+                .object_templates
+                .iter()
+                .flat_map(|t| t.body.instructions.iter()),
+        ),
     );
     let mut ordered = performance
         .performed_instructions()
@@ -2252,6 +2239,9 @@ fn render_attempt(
                     effects: MarkEffects { take, ..copy.1 },
                 };
                 check_mark_extent(geometry, single, context)?;
+                if take == 0 {
+                    crate::mix::mark(geometry, single, context);
+                }
                 allowance.add_mark();
                 let definitions_start = (material_definitions.len(), surface_definitions.len());
                 material_definitions.extend(accepted_fills::definitions(single, geometry, context));
@@ -2979,12 +2969,10 @@ mod tests {
 
     /// The parts are split in painting order, in which a carve is last whatever
     /// its place in the Score, and a reserve cuts the marks of every part.
-    #[test]
-    fn a_layer_keeps_the_cut_from_the_hidden_lower_face() {
-        let disk = |x| serde_json::json!({"primitive":"circle","center":[x,0.5],"radius":0.08,"filled":true,"weight":"gouache","color":"blue"});
+    fn whole_and_second_layer(instructions: serde_json::Value) -> (String, String) {
         let request = RenderRequest {
             score: serde_json::from_value(
-                serde_json::json!({"version":"0.25.0","instructions":[disk(0.45),disk(0.55)]}),
+                serde_json::json!({"version":"0.25.0","instructions":instructions}),
             )
             .unwrap(),
             options: RenderOptions {
@@ -3018,6 +3006,30 @@ mod tests {
             held: &[1],
             part: LayerPart::Held,
         }));
+        (whole, held)
+    }
+
+    #[test]
+    fn a_selected_wash_still_mixes_with_the_hidden_face() {
+        let (whole, held) = whole_and_second_layer(serde_json::json!([
+            {"primitive":"circle","center":[0.45,0.5],"radius":0.14,"filled":true,"weight":"pen","color":"red"},
+            {"primitive":"circle","center":[0.5,0.5],"radius":0.14,"filled":true,"weight":"watercolor","color":"blue"}
+        ]));
+        assert!(!held.contains("instruction_000_circle_red"));
+        let blooms = |s: &str| {
+            s.split("<ellipse ")
+                .skip(1)
+                .filter(|t| t.split('>').next().unwrap().contains("fill=\"#a2342a\""))
+                .count()
+        };
+        assert_eq!(blooms(&whole), 3);
+        assert_eq!(blooms(&held), 3);
+    }
+
+    #[test]
+    fn a_layer_keeps_the_cut_from_the_hidden_lower_face() {
+        let disk = |x| serde_json::json!({"primitive":"circle","center":[x,0.5],"radius":0.08,"filled":true,"weight":"gouache","color":"blue"});
+        let (whole, held) = whole_and_second_layer(serde_json::json!([disk(0.45), disk(0.55)]));
         let mask = whole
             .split_once("<mask ")
             .unwrap()

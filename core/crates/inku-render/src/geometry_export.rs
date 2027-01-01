@@ -1183,27 +1183,15 @@ fn export_scene(
         std::borrow::Cow::Borrowed(plan.score.instructions.as_slice())
     };
     let oil_fill_pass_limit = crate::fills::oil_fill_pass_limit(&drawn_instructions);
-    // The Score's colours for the mixing of the media, as in 2D, for as long
-    // as this export paints.
-    let _media_palette = with_appearance.then(|| {
-        crate::media::PaletteScope::enter(
-            drawn_instructions
-                .iter()
-                .chain(
-                    plan.score
-                        .object_templates
-                        .iter()
-                        .flat_map(|template| template.body.instructions.iter()),
-                )
-                .map(|instruction| {
-                    crate::palette::resolve_color(
-                        instruction.color,
-                        instruction.color_hint.as_deref(),
-                        &colors,
-                        &assignment,
-                    )
-                })
-                .collect(),
+    let _mix = with_appearance.then(|| {
+        crate::mix::Scope::enter(
+            canvas.unit(),
+            drawn_instructions.iter().chain(
+                plan.score
+                    .object_templates
+                    .iter()
+                    .flat_map(|t| t.body.instructions.iter()),
+            ),
         )
     });
     let context_of = |instruction: &Instruction,
@@ -1240,6 +1228,7 @@ fn export_scene(
     }
     // The arcs of a closed pair whose interior carries the ink spread.
     let mut pair_spread_marks = std::collections::BTreeSet::new();
+    let mut pair_positions = std::collections::BTreeMap::new();
     let mut edges = crate::edges::EdgeRun::default();
     for (performed_index, (instruction, performed)) in ordered {
         if instruction.process.is_some() {
@@ -1274,12 +1263,13 @@ fn export_scene(
         if scene.marks.len().saturating_add(copies.len()) > maximum_marks {
             return Err("object_budget_exceeded".into());
         }
+        let before_pair = crate::mix::checkpoint();
         if with_appearance
             && copies.len() == 1
             && let Some(follower_index) = performed.closed_arc_pair_follower
             && let Some(follower) = plan.score.instructions.get(follower_index)
             && let Some(follower_performed) = plan.performed.get(follower_index)
-            && follower.ink_spread.is_some()
+            && (follower.ink_spread.is_some() || crate::mix::active())
             && follower.arrangement.is_none()
             && follower.mode_ == instruction.mode_
             && follower_performed.fill_scope_index == performed.fill_scope_index
@@ -1298,7 +1288,10 @@ fn export_scene(
             .map_err(|e| e.to_string())?
             .is_some()
         {
-            pair_spread_marks.extend([performed_index, follower_index]);
+            pair_positions.insert(performed_index, before_pair);
+            if follower.ink_spread.is_some() {
+                pair_spread_marks.extend([performed_index, follower_index]);
+            }
         }
         for (instance_index, copy) in copies.iter().enumerate() {
             let instruction = &copy.instruction;
@@ -1516,7 +1509,11 @@ fn export_scene(
                 // The paint past the paper goes around the same marks before it.
                 let mut after = None;
                 let mut recovered = false;
+                let before_body = crate::mix::checkpoint();
                 let painted = paint_bytes.paint(canvas, reach, |canvas| {
+                    if after.is_some() {
+                        crate::mix::replay(Some(before_body));
+                    }
                     let mut around = obstacles.clone();
                     let painted = objects.paint(
                         instruction,
@@ -1532,6 +1529,7 @@ fn export_scene(
                     painted
                 });
                 obstacles = after.unwrap_or_default();
+                crate::mix::replay(None);
                 // The drawing alone gives way, never the rest of the scene.
                 let what = match (&painted, recovered) {
                     (Err(_), _) => Some("object_drawing_omitted"),
@@ -1545,6 +1543,7 @@ fn export_scene(
                 }
                 Some(painted.unwrap_or_else(|_| GeometryAppearance::without_drawing(object_box)))
             } else if with_appearance {
+                crate::mix::mark(geometry, instruction, context);
                 let edge_mask = edges.mask(
                     performed.original_instruction_index,
                     instruction,
@@ -1713,6 +1712,7 @@ fn export_scene(
             let transform = AffineTransform { a, b, c, d, e, f };
             let geometry = MarkGeometry::of(second_instruction).map_err(|e| e.to_string())?;
             let paint = |canvas| {
+                crate::mix::replay(pair_positions.get(&leader).copied());
                 let display = |context| MarkContext {
                     canvas,
                     ..displayed(context, oil_fill_pass_limit)
@@ -2382,6 +2382,27 @@ mod tests {
     }
 
     #[test]
+    fn isolated_mix_uses_only_paint_below_the_wash() {
+        let scene = assert_paint_is_in_the_flat_picture(
+            "underpainting",
+            scene_request(
+                serde_json::json!([
+                    {"primitive":"circle","center":[0.45,0.5],"radius":0.14,"filled":true,"weight":"pen","color":"red"},
+                    {"primitive":"circle","center":[0.5,0.5],"radius":0.14,"filled":true,"weight":"watercolor","color":"blue"},
+                    {"primitive":"circle","center":[0.5,0.5],"radius":0.14,"filled":true,"weight":"pen","color":"green"}
+                ]),
+                "0.25.0",
+            ),
+        );
+        assert_eq!(
+            appearance_svg(&scene, 1)
+                .matches("fill=\"#a2342a\"")
+                .count(),
+            3
+        );
+    }
+
+    #[test]
     fn isolated_paint_is_the_paint_of_the_flat_picture() {
         let square = |weight: &str| {
             serde_json::json!({
@@ -2719,25 +2740,25 @@ mod tests {
         assert!(pair.contains("-mask)") && dangling(pair).is_empty());
     }
 
-    // Failure: a watercolour never mixes with the Score's other colours in 3D,
-    // a reserve's colour joins them, or the colours stay after the export.
     #[test]
-    fn isolated_media_mix_with_the_colours_of_the_score() {
+    fn isolated_media_ignore_later_paint_and_earlier_reserves() {
         let wash = serde_json::json!({
             "primitive": "circle", "center": [0.5, 0.5], "radius": 0.2,
             "color": "blue", "filled": true, "weight": "watercolor",
         });
         let other = serde_json::json!({
-            "primitive": "square", "position": [0.1, 0.1], "size": [0.2, 0.2],
+            "primitive": "square", "position": [0.25, 0.25], "size": [0.5, 0.5],
             "color": "red", "filled": true, "weight": "chalk",
         });
         let mut reserved = other.clone();
         reserved["process"] = "reserved".into();
         let alone = process_scene(serde_json::json!([wash]), "0.25.0");
-        let mixed = process_scene(serde_json::json!([wash, other]), "0.25.0");
-        let unmixed = process_scene(serde_json::json!([wash, reserved]), "0.25.0");
-        assert_ne!(appearance_svg(&alone, 0), appearance_svg(&mixed, 0));
-        assert_eq!(appearance_svg(&alone, 0), appearance_svg(&unmixed, 0));
+        let later = process_scene(serde_json::json!([wash, other]), "0.25.0");
+        let unmixed = process_scene(serde_json::json!([reserved, wash]), "0.25.0");
+        assert_eq!(appearance_svg(&alone, 0), appearance_svg(&later, 0));
+        let under = process_scene(serde_json::json!([other, wash]), "0.25.0");
+        assert!(appearance_svg(&under, 1).contains("fill=\"#a2342a\""));
+        assert!(!appearance_svg(&unmixed, 0).contains("fill=\"#a2342a\""));
         assert_eq!(
             appearance_svg(&alone, 0),
             appearance_svg(&process_scene(serde_json::json!([wash]), "0.25.0"), 0)

@@ -220,10 +220,10 @@ fn visible_round_segments_curve_the_banks_face_and_clip() {
 
 #[test]
 fn short_lines_and_uncapped_shape_keep_their_svg() {
-    // Seed 431 before limiting the line gesture and local edge sway.
+    // Seed 431. Watercolor also takes a lighter or darker tone at the edge.
     for (weight, expected) in [
         ("gouache", 17340306739986729391),
-        ("watercolor", 17432444942489886712),
+        ("watercolor", 14281574839220021233),
         ("chalk", 14911607458145177599),
         ("pencil", 1121475488304949680),
     ] {
@@ -319,10 +319,11 @@ fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
     // refers to and the SVG no longer carries. The watercolour's moved when its wash was
     // brought back onto its shape: one attribute (`k4`) of the wobble's map.
     // Engine 121 changes just the large wash's displacement scale and filter region.
+    // The wash and knife now mix tones even when there is no other colour.
     for (weight, expected) in [
-        ("watercolor", 5003133065864053831),
+        ("watercolor", 18338257329746889927),
         ("oil_pastel", 7949877720939916216),
-        ("painting_knife", 6131614728404689312),
+        ("painting_knife", 15797221139713489171),
         ("etching", 13096086933348698276),
     ] {
         let mut req = request(weight, true);
@@ -342,7 +343,7 @@ fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
 fn watercolor_line_keeps_its_capped_gesture_svg() {
     assert_eq!(
         hash(&render(request("watercolor", false)).unwrap().svg),
-        11120742653834488260
+        6790244661482724842
     );
 }
 
@@ -384,7 +385,6 @@ fn oklch(color: &str) -> (f64, f64, f64) {
 #[test]
 fn dense_fill_layers_keep_pigment_in_bounded_oklch() {
     for (ground, name, color) in [("paper", "blue", "#2c3e91"), ("washi", "red", "#a2342a")] {
-        let (base_l, base_c, base_h) = oklch(color);
         for (weight, class) in [
             ("oil_pastel", "pastel-dense-pigment-layer"),
             ("painting_knife", "knife-dense-pigment-ridge"),
@@ -413,6 +413,41 @@ fn dense_fill_layers_keep_pigment_in_bounded_oklch() {
                     .split('"')
                     .next()
                     .unwrap();
+                // Seed 431 shifts 18 of the 49 planes towards a shade of the
+                // original pigment. Check both ridges against the pigment
+                // entering the relief step, with the same bounds as before.
+                let mixed = [
+                    (1, "#1b2777", "#861a14"),
+                    (4, "#1b2776", "#861914"),
+                    (6, "#1d2979", "#881c16"),
+                    (8, "#4156ab", "#bd4f42"),
+                    (11, "#455bb1", "#c45447"),
+                    (17, "#455bb0", "#c35346"),
+                    (18, "#1f2c7c", "#8c201a"),
+                    (19, "#4156ab", "#bd4e42"),
+                    (21, "#4359ae", "#c15144"),
+                    (23, "#1f2c7b", "#8b1f19"),
+                    (27, "#1b2777", "#861a14"),
+                    (31, "#465cb2", "#c55548"),
+                    (32, "#1e2b7b", "#8a1f18"),
+                    (35, "#4257ad", "#bf5043"),
+                    (40, "#1f2d7c", "#8c211a"),
+                    (43, "#1f2c7c", "#8c201a"),
+                    (47, "#1b2777", "#861a14"),
+                    (48, "#1c2878", "#871b15"),
+                ];
+                let base = if weight == "painting_knife" {
+                    mixed
+                        .iter()
+                        .find(|v| v.0 == count / 2)
+                        .map_or(
+                            color,
+                            |&(_, blue, red)| if name == "blue" { blue } else { red },
+                        )
+                } else {
+                    color
+                };
+                let (base_l, base_c, base_h) = oklch(base);
                 let (l, c, h) = oklch(pigment);
                 let hue_delta = ((h - base_h + 180.0).rem_euclid(360.0) - 180.0).abs();
                 assert!(
@@ -441,6 +476,7 @@ fn dense_fill_layers_keep_pigment_in_bounded_oklch() {
                 "{ground} {weight}: missing dense pigment"
             );
             if weight == "painting_knife" {
+                assert_eq!(count, 98);
                 assert!(lighter, "{ground}: missing light ridge");
             }
         }

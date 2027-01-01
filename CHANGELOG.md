@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Watercolor, painting knife and oil paint no longer pick up colours from distant shapes or later marks. When no nearby paint qualifies, the pigment takes a lighter or darker shade of its own colour.
+
 - Streaks in sweeps, brushmarks, gouache, brush and oil paint fills now follow the long axis of the shape. Nearly round or square faces covering more than 30% of the paper are brushed horizontally.
 
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.

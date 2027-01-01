@@ -931,6 +931,15 @@ pub(crate) fn render_closed_arc_pair_fill(
     };
     let mut contour = first_points;
     contour.extend(follower_boundary.into_iter().skip(1));
+    if crate::mix::active() {
+        let step = contour.len().div_ceil(48).max(1);
+        crate::mix::record(
+            follower,
+            follower_context,
+            contour.iter().copied().step_by(step).collect(),
+            true,
+        );
+    }
     let mut style = mark_style_of(follower, follower_context, Face::ClosedPair);
     accepted_fills::prepare_closed_contour_style(follower, &mut style);
     // Oil paint and the media that own their marks lay their own face.

@@ -18,11 +18,15 @@ function scene(...marks: GeometryMark[]) {
 test('band diameters follow distance around the bend, including dash gaps', () => {
   for (const mark of [band(), band({ dash: [0.375, 0.25] }), band({ dashSpans: [[0, 0.375], [0.625, 1]] })]) {
     const { positions, axis } = scene({ ...mark, appearance: { svg: '<svg/>', bounds: [0, 0, 1, 1], center: [0.5, 0.5] } }).meshes[0];
-    assert.ok(axis);
+    assert.equal(axis, undefined); // paint fitting must not resize a tapered band
     const diameters = new Map<number, number>();
     for (let i = 0; i < positions.length / 3; i++) {
-      const distance = axis[4 * i] - axis[4 * i + 1] + 1;
-      diameters.set(distance, Math.max(diameters.get(distance) ?? 0, 2 * Math.abs(positions[3 * i + 2])));
+      // At the top of each ring x,y coincide with the axis. On this L path
+      // distance is x + y before centering the canvas and turning y over.
+      const z = positions[3 * i + 2];
+      if (z <= 0 || (i && positions[3 * i - 1] >= z) || positions[3 * i + 5] >= z) continue;
+      const distance = positions[3 * i] - positions[3 * i + 1] + 1;
+      diameters.set(distance, 2 * z);
     }
     for (const distance of mark.dash.length || mark.dashSpans ? [0, 0.25, 0.375, 0.625, 1] : [0, 0.25, 1]) {
       const expected = 0.03 + distance * 0.21;

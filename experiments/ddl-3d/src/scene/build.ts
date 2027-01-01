@@ -488,7 +488,9 @@ function buildWithDetail(input: PreparedScene, detail: boolean): ScenePacket {
       if (appearance?.objectBox && geometry.getAttribute('position').count) { geometry.dispose(); geometry = sheet(appearance.bounds, scene.canvas); }
       const positions = new Float32Array(geometry.getAttribute('position').array);
       const axisAttribute = geometry.getAttribute('axis');
-      const axis = role === 'object' && mark.shape.kind === 'path' && mark.appearance && axisAttribute ? new Float32Array(axisAttribute.array) : null;
+      // A tapered band already follows its painted centerline. Sampling paint
+      // across a wide bend can pick up another reach and inflate the tube.
+      const axis = role === 'object' && mark.shape.kind === 'path' && !mark.strokeWidth && mark.appearance && axisAttribute ? new Float32Array(axisAttribute.array) : null;
       if (!positions.length) { if (role === 'object') output.clippedObjects++; return; }
       if (positions.some(v => !finite(v))) throw new Error('invalid_vertices');
       const normals = new Float32Array(geometry.getAttribute('normal').array);

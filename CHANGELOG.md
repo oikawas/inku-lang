@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Examples on the Describe tab and in Settings now allow up to 4,096 characters per example. You can still save up to 10 examples per language.
+
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.

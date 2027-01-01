@@ -866,7 +866,7 @@ def test_example_descriptions_belong_to_one_user_and_go_with_the_account(auth_co
     # Emptied is a choice; a language left out stays, and null puts the built-in texts back.
     assert client.put(path, headers=headers, json={"en": []}).json() == {"ja": ["月と舟"], "en": []}
     assert client.put(path, headers=headers, json={"ja": None}).json() == {"ja": builtin["ja"], "en": []}
-    for refused in ({"ja": ["x"] * 11}, {"en": ["x" * 1001]}):
+    for refused in ({"ja": ["x"] * 11}, {"en": ["x" * 4097]}):
         assert client.put(path, headers=headers, json=refused).status_code == 400
     assert client.put(path, headers=headers, json={"ja": [1]}).status_code == 422
     assert client.get(path, headers=headers).json()["en"] == [], "a refused list changes nothing"

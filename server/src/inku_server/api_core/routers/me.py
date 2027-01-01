@@ -144,7 +144,7 @@ class ExampleDescriptionsUpdateBody(BaseModel):
     ja: list[str] | None = Field(
         default=None,
         description=(
-            "Japanese example descriptions, in the order they are shown: at most 10, each up to 1,000 characters. "
+            "Japanese example descriptions, in the order they are shown: at most 10, each up to 4,096 characters. "
             "Blank ones are dropped and an empty list is kept. Null puts the built-in Japanese examples back; omitted leaves them as they are."
         ),
     )
@@ -403,7 +403,7 @@ def api_auth_me_update_example_descriptions(
     """Replace the signed-in user's example descriptions in the languages given, and return both languages.
 
     A language left out stays as it is, and null puts its built-in examples back. More than 10 in a language, or one over
-    1,000 characters, is rejected with 400.
+    4,096 characters, is rejected with 400.
     """
     try:
         return ExampleDescriptionsResponse(**_db.update_user_example_descriptions(actor["id"], body.model_dump(exclude_unset=True)))

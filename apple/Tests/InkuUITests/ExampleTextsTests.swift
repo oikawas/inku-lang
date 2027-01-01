@@ -56,7 +56,7 @@ import XCTest
             XCTAssertEqual(words(examples, language), core)
             XCTAssertTrue(examples.isFirst(language))
         }
-        XCTAssertEqual(ExampleTexts.limits.count, 10); XCTAssertEqual(ExampleTexts.limits.text, 1000)
+        XCTAssertEqual(ExampleTexts.limits.count, 10); XCTAssertEqual(ExampleTexts.limits.text, 4096)
         XCTAssertFalse(examples.dirty); XCTAssertFalse(examples.canSave)
         XCTAssertEqual(ExampleLanguage.ordered(screen: "ja"), [.ja, .en]); XCTAssertEqual(ExampleLanguage.ordered(screen: "en"), [.en, .ja])
     }

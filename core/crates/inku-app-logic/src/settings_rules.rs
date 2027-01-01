@@ -9,7 +9,7 @@ const FIELDS: [&str; 4] = ["generation", "model", "engine_version", "bytes"];
 
 /// Example descriptions: at most this many in each language, each at most this long.
 const EXAMPLE_COUNT: usize = 10;
-const EXAMPLE_TEXT: usize = 1000;
+const EXAMPLE_TEXT: usize = 4096;
 const EXAMPLE_LANGUAGES: [&str; 2] = ["ja", "en"];
 
 /// The examples every user starts with. The two languages are separate sets,

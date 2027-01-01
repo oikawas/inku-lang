@@ -40,7 +40,7 @@ export function createExampleTexts(deps: {
 	let nextId = 0;
 
 	const rowsOf = (texts: readonly string[]): ExampleRow[] => texts.map((text) => ({ id: nextId++, text }));
-	const limits = () => loadedSettingsDefaults()?.limits.example_descriptions ?? { count: 10, text: 1000 };
+	const limits = () => loadedSettingsDefaults()?.limits.example_descriptions ?? { count: 10, text: 4096 };
 	const changed = (language: ExampleLanguage): boolean => !!saved && !!draft && !sameList(keptList(draft[language]), saved[language]);
 	const tooLong = (row: ExampleRow): boolean => [...kept(row.text)].length > limits().text;
 	const dirty = () => !!waiting || changed('ja') || changed('en');

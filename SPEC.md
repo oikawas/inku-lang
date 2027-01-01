@@ -1446,7 +1446,7 @@ full roster is not opened)
   work and the text as they were. Simple UI shows the button too. The Server keeps
   the examples per user. The Examples page of the settings (in Making) rewrites,
   adds, deletes and reorders each language's texts and stores them on `Save`: at
-  most 10 in a language, each up to 1,000 characters, with outer spaces removed and
+  most 10 in a language, each up to 4,096 characters, with outer spaces removed and
   empty boxes left out. A language emptied on purpose stays empty. `Restore the
   original … examples` works on one language and also takes effect on `Save`. The
   first examples are 10 in Japanese and 10 in English, and are not translations of

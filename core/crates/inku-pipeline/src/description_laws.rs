@@ -1835,7 +1835,7 @@ fn smooth_row(centers: &[[f64; 2]], order: &[usize], units: [f64; 2]) -> bool {
     };
     let first = order[0];
     let [x, y] = delta(first, order[order.len() - 1]);
-    let length = x.hypot(y);
+    let length = x.dhypot(y);
     if length == 0.0
         || !order.iter().any(|&i| {
             let [u, v] = delta(first, i);
@@ -1847,7 +1847,7 @@ fn smooth_row(centers: &[[f64; 2]], order: &[usize], units: [f64; 2]) -> bool {
     order.windows(3).all(|w| {
         let [a, b] = delta(w[0], w[1]);
         let [c, d] = delta(w[1], w[2]);
-        let product = a.hypot(b) * c.hypot(d);
+        let product = a.dhypot(b) * c.dhypot(d);
         product > 0.0 && a * c + b * d >= (3.0_f64.sqrt() / 2.0) * product
     })
 }

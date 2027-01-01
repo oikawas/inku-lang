@@ -750,13 +750,14 @@ pub enum ScoreEdition {
     V0_25,
     V0_26,
     V0_27,
+    V0_28,
 }
 
 impl ScoreEdition {
     /// The newest Score edition this core can read and write.
-    pub const LATEST: Self = Self::V0_27;
+    pub const LATEST: Self = Self::V0_28;
 
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::V0_1,
         Self::V0_2,
         Self::V0_3,
@@ -784,6 +785,7 @@ impl ScoreEdition {
         Self::V0_25,
         Self::V0_26,
         Self::V0_27,
+        Self::V0_28,
     ];
 
     /// The edition a version string names.
@@ -838,6 +840,7 @@ impl ScoreEdition {
             Self::V0_24 => "0.24.0",
             Self::V0_26 => "0.26.0",
             Self::V0_27 => "0.27.0",
+            Self::V0_28 => "0.28.0",
             Self::V0_25 => "0.25.0",
         }
     }
@@ -1187,6 +1190,8 @@ pub struct ResolvedArrangement {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Arrangement {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_path: Option<bool>,
     #[serde(default = "default_count")]
     pub count: u32,
     #[serde(default = "default_group_size")]
@@ -1287,6 +1292,10 @@ pub struct TouchingConstraints {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Instruction {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<Vec<Point>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_width: Option<[f64; 2]>,
     pub primitive: Primitive,
     #[serde(default)]
     pub note: Option<String>,
@@ -1353,6 +1362,15 @@ pub struct Instruction {
 }
 
 impl Instruction {
+    pub fn uses_path_geometry(&self) -> bool {
+        self.path.is_some()
+            || self.stroke_width.is_some()
+            || self
+                .arrangement
+                .as_ref()
+                .is_some_and(|a| a.follow_path.is_some())
+    }
+
     /// Whether a connection may attach to this instruction's outline: a
     /// closed square, circle, ellipse, triangle or polygon (Score 0.20.0).
     /// A cloudform's outline exists only in performance and a crescent keeps
@@ -2770,6 +2788,49 @@ impl Score {
     /// Reject descriptors introduced after the declared Score edition or with
     /// geometry that belongs to an open arc.
     pub fn validate_schema_edition(&self) -> Result<(), &'static str> {
+        for mark in self
+            .instructions
+            .iter()
+            .chain(
+                self.object_templates
+                    .iter()
+                    .flat_map(|t| &t.body.instructions),
+            )
+            .filter(|i| i.uses_path_geometry())
+        {
+            if !self.edition_at_least(ScoreEdition::V0_28) {
+                return Err("path geometry requires Score version 0.28.0");
+            }
+            if (mark.path.is_some() || mark.stroke_width.is_some())
+                && !matches!(mark.primitive, Primitive::Line | Primitive::FreeLine)
+            {
+                return Err("only lines take a path or stroke width");
+            }
+            if let Some(points) = &mark.path
+                && (!(3..=48).contains(&points.len())
+                    || points.windows(2).any(|w| w[0] == w[1])
+                    || points.iter().any(|p| !p.x.is_finite() || !p.y.is_finite())
+                    || mark.from_.is_none()
+                    || mark.to.is_none())
+            {
+                return Err("invalid stroke path");
+            }
+            if let Some(widths) = mark.stroke_width
+                && !widths.iter().all(|&w| w > 0. && w <= 1.)
+            {
+                return Err("invalid stroke width");
+            }
+            if mark
+                .arrangement
+                .as_ref()
+                .is_some_and(|a| a.follow_path == Some(true))
+                && (mark.rotation.is_some()
+                    || mark.path.is_some()
+                    || mark.arrangement.as_ref().unwrap().count < 2)
+            {
+                return Err("invalid path rotation");
+            }
+        }
         self.validate_compact_score_0_10()?;
         if (self
             .instructions

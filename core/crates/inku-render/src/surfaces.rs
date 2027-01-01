@@ -171,6 +171,8 @@ fn surface_seed_payload(
     stable_surface: &SurfaceSpec,
 ) -> Vec<u8> {
     let Instruction {
+        path: _,
+        stroke_width: _,
         primitive,
         note,
         from_,

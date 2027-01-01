@@ -125,6 +125,65 @@ use crate::{ResolvedInstructionLanguage, SourceSpan};
 /// The most via points a path may name between its two ends (so at most 16 points in all). The
 /// geometry analysis refuses a longer path and `placement_phrase::clear_overlong_paths` drops it.
 pub(crate) const MAX_PATH_VIA_POINTS: usize = 14;
+pub(crate) const MAX_STROKE_VIA_POINTS: usize = 46;
+
+/// Read the entire taper as one measure so its second number cannot become a count.
+pub(crate) fn stroke_at(
+    source: &str,
+    start: usize,
+    lang: ResolvedInstructionLanguage,
+) -> Option<(usize, Option<[ExactFraction; 2]>)> {
+    let ja = lang == ResolvedInstructionLanguage::Ja;
+    let (end, first, _) = if ja {
+        japanese_number(source, skip_japanese_space(source, start))?
+    } else {
+        english_number(source, skip_english_space(source, start))?
+    };
+    let next = if ja {
+        let cursor = skip_japanese_space(source, end);
+        source[cursor..]
+            .starts_with("から")
+            .then(|| japanese_number(source, skip_japanese_space(source, cursor + "から".len())))
+            .flatten()
+    } else {
+        english_word(source, skip_english_space(source, end), "to")
+            .and_then(|at| english_number(source, skip_english_space(source, at)))
+    };
+    let (end, last) = next.map_or((end, first), |(end, last, _)| (end, last));
+    Some((
+        end,
+        first
+            .zip(last)
+            .filter(|(a, b)| {
+                [a, b]
+                    .iter()
+                    .all(|x| x.numerator() > 0 && x.is_at_most_one())
+            })
+            .map(|(a, b)| [a, b]),
+    ))
+}
+
+pub(crate) fn follows_at(
+    source: &str,
+    start: usize,
+    lang: ResolvedInstructionLanguage,
+) -> Option<usize> {
+    if lang == ResolvedInstructionLanguage::Ja {
+        let phrase = "回転を道に合わせて";
+        source[start..]
+            .starts_with(phrase)
+            .then_some(start + phrase.len())
+    } else {
+        let mut at = start;
+        for word in ["rotated", "with", "the", "path"] {
+            at = english_word(source, at, word)?;
+            if word != "path" {
+                at = skip_english_space_required(source, at)?;
+            }
+        }
+        Some(at)
+    }
+}
 
 /// The largest denominator a range value may have: six decimal places, or a
 /// fraction whose parts stay within one million.

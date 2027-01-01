@@ -474,6 +474,8 @@ fn same_shape(left: &Instruction, right: &Instruction) -> bool {
         at: None,
         center: None,
         position: None,
+        path: None,
+        stroke_width: None,
         from_: None,
         to: None,
         ..instruction.clone()

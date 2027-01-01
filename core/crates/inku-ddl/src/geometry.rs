@@ -486,6 +486,8 @@ pub enum GeometryKeyword {
     NumericSegment,
     /// A whole numeric angle (degrees), read again from its source span.
     NumericAngle,
+    StrokeWidth,
+    FollowPath,
     /// A whole fade (DDL 23), read again from its source span.
     Fade,
 }
@@ -509,6 +511,8 @@ impl GeometryKeyword {
             Self::Unplaced => "unplaced",
             Self::NumericRange => "numeric_range",
             Self::NumericSegment => "numeric_segment",
+            Self::StrokeWidth => "stroke_width",
+            Self::FollowPath => "follow_path",
             Self::NumericAngle => "numeric_angle",
             Self::Fade => "fade",
         }
@@ -732,6 +736,8 @@ pub(crate) struct ClauseGeometryAnalysis {
     pub positions: Vec<SemanticNumericPosition>,
     pub ranges: Vec<SemanticNumericRange>,
     pub segments: Vec<SemanticNumericSegment>,
+    pub stroke_widths: Vec<([crate::ExactFraction; 2], SourceSpan)>,
+    pub follows: Vec<SourceSpan>,
     pub angles: Vec<SemanticNumericAngle>,
     pub fades: Vec<SemanticFade>,
     pub consumed_numeric_spans: BTreeSet<(usize, usize)>,
@@ -1072,6 +1078,29 @@ pub(crate) fn analyze_clause_geometry(
                     )),
                 }
             }
+            GeometryKeyword::FollowPath => result.follows.push(atoms[index].span()),
+            GeometryKeyword::StrokeWidth => {
+                let span = atoms[index].span();
+                let offset = if document.language() == crate::ResolvedInstructionLanguage::Ja {
+                    "幅".len()
+                } else {
+                    5
+                };
+                if let Some((_, Some(width))) = crate::numeric_range::stroke_at(
+                    document.source(),
+                    span.start_byte + offset,
+                    document.language(),
+                ) {
+                    result.stroke_widths.push((width, span));
+                } else {
+                    result.issues.push(issue(
+                        GeometrySyntaxIssueKind::InvalidSegment,
+                        atoms,
+                        index,
+                        index + 1,
+                    ));
+                }
+            }
             GeometryKeyword::NumericAngle => {
                 let span = atoms[index].span();
                 let lexeme = crate::numeric_range::numeric_angle_at(
@@ -1149,7 +1178,7 @@ fn valid_segment_ends(
 ) -> Option<[crate::ExactFraction; 4]> {
     let [x0, y0, x1, y1] = lexeme.ends;
     let ends = [x0?, y0?, x1?, y1?];
-    if lexeme.via.len() > crate::numeric_range::MAX_PATH_VIA_POINTS
+    if lexeme.via.len() > crate::numeric_range::MAX_STROKE_VIA_POINTS
         || !ends.iter().all(|v| v.is_at_most_one())
     {
         return None;

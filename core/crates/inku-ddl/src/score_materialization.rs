@@ -236,12 +236,24 @@ pub fn materialize_selected_composition(
                 anchor: if owned_elsewhere {
                     ResolvedPlacementAnchor::EnclosingGroup
                 } else {
-                    saved_placement_anchor(object.anchor())?
+                    if let (Some(_), Some(a), Some(b)) =
+                        (&instruction.path, instruction.from_, instruction.to)
+                    {
+                        let (x, y) = ((a.x + b.x) / 2., (a.y + b.y) / 2.);
+                        ResolvedPlacementAnchor::Named {
+                            region: [x, y, x, y],
+                        }
+                    } else {
+                        saved_placement_anchor(object.anchor())?
+                    }
                 },
                 recipe,
                 ordinal_scheme: ORDINAL_SCHEME,
             },
         ));
+        if object.follow_path && count > 1 {
+            instruction.arrangement.as_mut().unwrap().follow_path = Some(true);
+        }
         if let Some(relation) = object.relation() {
             let object_target = relation
                 .target_object_index()
@@ -471,6 +483,16 @@ pub fn materialize_selected_composition(
     let score = Score {
         version: if instructions
             .iter()
+            .any(inku_score::Instruction::uses_path_geometry)
+            || object_templates.iter().any(|t| {
+                t.body
+                    .instructions
+                    .iter()
+                    .any(inku_score::Instruction::uses_path_geometry)
+            }) {
+            inku_score::ScoreEdition::V0_28
+        } else if instructions
+            .iter()
             .any(|i| i.weight == inku_score::Weight::TechnicalPen)
             || object_templates.iter().any(|template| {
                 template
@@ -478,7 +500,8 @@ pub fn materialize_selected_composition(
                     .instructions
                     .iter()
                     .any(|i| i.weight == inku_score::Weight::TechnicalPen)
-            }) {
+            })
+        {
             inku_score::ScoreEdition::V0_27
         } else if instructions.iter().any(|i| {
             i.arrangement
@@ -1054,6 +1077,7 @@ fn arrangement(
     Arrangement {
         count,
         group_size: 1,
+        follow_path: None,
         layout: Layout::Horizontal,
         rows: None,
         cols: None,

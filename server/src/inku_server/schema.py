@@ -31,7 +31,7 @@ def count_field_description(limits: Limits = DEFAULT_LIMITS) -> str:
 COUNT_FIELD_DESCRIPTION = count_field_description(DEFAULT_LIMITS)
 
 Coord = tuple[float, float]
-ScoreVersion = Literal["0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
+ScoreVersion = Literal["0.28.0", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
 
 Primitive = Literal[
     "line",
@@ -661,6 +661,7 @@ class ResolvedArrangement(BaseModel):
 
 
 class Arrangement(BaseModel):
+    follow_path: Optional[bool] = None
     model_config = ConfigDict(extra="forbid")
 
     """複数の同一図形を並べる指定。Renderer が展開し N 個 of SVG 要素を生成する。"""
@@ -821,6 +822,21 @@ class Arrangement(BaseModel):
 
 
 class Instruction(BaseModel):
+    path: Optional[list[Coord]] = Field(default=None, min_length=3, max_length=48)
+    stroke_width: Optional[Coord] = None
+
+    @model_validator(mode="after")
+    def _path_geometry(self) -> "Instruction":
+        if (self.path is not None or self.stroke_width is not None) and self.primitive not in {"line", "free_line"}:
+            raise ValueError("only lines take a path or stroke width")
+        if self.path and (not self.from_ or not self.to or any(a == b for a, b in zip(self.path, self.path[1:]))):
+            raise ValueError("invalid stroke path")
+        if self.stroke_width and not all(0 < w <= 1 for w in self.stroke_width):
+            raise ValueError("invalid stroke width")
+        if self.arrangement and self.arrangement.follow_path and (self.rotation is not None or self.path or self.arrangement.count < 2):
+            raise ValueError("invalid path rotation")
+        return self
+
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     primitive: Primitive = Field(
@@ -1629,18 +1645,23 @@ class ScoreBody(BaseModel):
     @model_validator(mode="after")
     def _validate_composite_arrangements(self) -> "Score":
         """A composite is one contiguous, non-overlapping instruction span."""
-        if self.version != "0.27.0" and any(instruction.weight == "technical_pen" for instruction in self.instructions):
+        if self.version != "0.28.0" and any(
+            i.path is not None or i.stroke_width is not None
+            or (i.arrangement and i.arrangement.follow_path is not None) for i in self.instructions
+        ):
+            raise ValueError("path geometry requires Score version 0.28.0")
+        if self.version not in {"0.27.0", "0.28.0"} and any(instruction.weight == "technical_pen" for instruction in self.instructions):
             raise ValueError("technical pen requires Score version 0.27.0")
-        if self.version not in {"0.25.0", "0.26.0", "0.27.0"} and any(
+        if self.version not in {"0.25.0", "0.26.0", "0.27.0", "0.28.0"} and any(
             instruction.process is not None for instruction in self.instructions
         ):
             raise ValueError("process requires Score version 0.25.0")
-        if self.version not in {"0.24.0", "0.25.0", "0.26.0", "0.27.0"} and any(
+        if self.version not in {"0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0"} and any(
             instruction.weight in {"gouache", "watercolor", "oil_pastel", "painting_knife", "etching"}
             for instruction in self.instructions
         ):
             raise ValueError("a Saijiki v3 tool requires Score version 0.24.0")
-        version = "0.22.0" if self.version in {"0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0"} else self.version
+        version = "0.22.0" if self.version in {"0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0"} else self.version
         if version == "0.1.0" and any(
             instruction.arc_form is not None for instruction in self.instructions
         ):
@@ -1866,7 +1887,7 @@ class ScoreBody(BaseModel):
             row = instruction.arrangement
             if row and row.resolved and isinstance(row.resolved.recipe, PolylineRecipe):
                 vertices = row.resolved.recipe.points
-                if (self.version not in {"0.26.0", "0.27.0"} or row.jitter != 0 or row.path != "none"
+                if (self.version not in {"0.26.0", "0.27.0", "0.28.0"} or row.jitter != 0 or row.path != "none"
                         or row.rhythm_spacing != "none" or isinstance(row.resolved.anchor, EnclosingGroupPlacementAnchor)
                         or (row.fade == "directional" and vertices[0] == vertices[-1])):
                     raise ValueError("invalid polyline arrangement or edition")
@@ -1971,11 +1992,11 @@ class Score(ScoreBody):
 
     @model_validator(mode="after")
     def _validate_object_templates(self) -> "Score":
-        if self.object_templates and self.version not in {"0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0"}:
+        if self.object_templates and self.version not in {"0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0"}:
             raise ValueError("object templates require Score version 0.23.0")
         owners: set[int] = set()
         for template in self.object_templates:
-            if self.version != "0.27.0" and any(instruction.weight == "technical_pen" for instruction in template.body.instructions):
+            if self.version not in {"0.27.0", "0.28.0"} and any(instruction.weight == "technical_pen" for instruction in template.body.instructions):
                 raise ValueError("technical pen requires Score version 0.27.0")
             if template.instruction_index in owners:
                 raise ValueError("object template owners must be unique")

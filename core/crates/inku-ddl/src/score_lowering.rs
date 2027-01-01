@@ -384,6 +384,8 @@ fn project_fields<'a>(
             .map(|term| (&term.identity).into()),
         numeric_position: instruction.entity.numeric_position.as_ref(),
         numeric_range: instruction.entity.numeric_range.as_ref(),
+        stroke_width: instruction.entity.stroke_width,
+        follow_path: instruction.entity.follow_path,
         numeric_segment: instruction.entity.numeric_segment.as_ref(),
         generated_position: None,
         generated_geometries: [None; 6],
@@ -2214,6 +2216,8 @@ fn project_macro_emit<'a>(
         action,
         numeric_position: None,
         numeric_range: None,
+        stroke_width: None,
+        follow_path: false,
         numeric_segment: None,
         has_named_position: place.is_some(),
         named_position: place,
@@ -4211,7 +4215,15 @@ fn lower_verified_stage15_shared<'a>(
         ScoreLoweringOutcome::Complete
     };
     let score = (objects.is_none() && outcome != ScoreLoweringOutcome::Stopped).then(|| Score {
-        version: if instructions
+        version: if instructions.iter().any(Instruction::uses_path_geometry)
+            || object_templates.iter().any(|t| {
+                t.body
+                    .instructions
+                    .iter()
+                    .any(Instruction::uses_path_geometry)
+            }) {
+            inku_score::ScoreEdition::V0_28.as_str().to_owned()
+        } else if instructions
             .iter()
             .any(|i| i.weight == inku_score::Weight::TechnicalPen)
             || object_templates.iter().any(|template| {
@@ -4220,7 +4232,8 @@ fn lower_verified_stage15_shared<'a>(
                     .instructions
                     .iter()
                     .any(|i| i.weight == inku_score::Weight::TechnicalPen)
-            }) {
+            })
+        {
             inku_score::ScoreEdition::V0_27.as_str().to_owned()
         } else if instructions.iter().any(|i| {
             i.arrangement
@@ -5571,6 +5584,8 @@ enum FillTargetInput<'a> {
 
 #[derive(Clone, Copy, Debug, Default)]
 struct ScoreLoweringInput<'a> {
+    stroke_width: Option<[crate::ExactFraction; 2]>,
+    follow_path: bool,
     fill_target: Option<FillTargetInput<'a>>,
     group_region: Option<[f64; 4]>,
     generated_position: Option<crate::geometry::ExactPosition>,
@@ -5687,14 +5702,31 @@ fn lower_complete_instruction(
         ScorePlacement::Segment(ends) => lower_segment_geometry(ends),
     }
     .map_err(|gap| vec![gap])?;
-    Ok(instruction_from_resolved_geometry(
+    let mut instruction = instruction_from_resolved_geometry(
         resolved.primitive,
         resolved.dimensions,
         resolved.arc_form,
         resolved.rotation,
         resolved.appearance,
         geometric,
-    ))
+    );
+    instruction.stroke_width = input.stroke_width.map(|w| w.map(fraction_value));
+    if let Some(seg) = input.numeric_segment.filter(|s| !s.via.is_empty()) {
+        let mut points = vec![instruction.from_.unwrap()];
+        points.extend(
+            seg.via
+                .iter()
+                .map(|[x, y]| Point::new(fraction_value(*x), fraction_value(*y))),
+        );
+        points.push(instruction.to.unwrap());
+        attach_path(
+            &mut instruction,
+            points,
+            canvas_domain(context).map_err(|e| vec![e])?,
+        )
+        .map_err(|e| vec![e])?;
+    }
+    Ok(instruction)
 }
 
 /// Lower one already-resolved body template without reading or resolving source again.
@@ -5734,14 +5766,46 @@ pub(crate) fn lower_resolved_object_template(
             }
         }
     };
-    Ok(instruction_from_resolved_geometry(
+    let mut instruction = instruction_from_resolved_geometry(
         object.primitive,
         object.dimensions,
         object.arc_form,
         object.angle,
         object.appearance.clone(),
         geometric,
-    ))
+    );
+    instruction.stroke_width = object.stroke_width;
+    if let Some(points) = &object.stroke_path {
+        attach_path(&mut instruction, points.clone(), object.domain)?;
+    }
+    Ok(instruction)
+}
+
+fn fraction_value(v: crate::ExactFraction) -> f64 {
+    v.numerator() as f64 / v.denominator() as f64
+}
+
+fn attach_path(
+    instruction: &mut Instruction,
+    points: Vec<Point>,
+    domain: [Rational; 2],
+) -> Result<(), ScoreFieldGap> {
+    if points.first() == points.last() {
+        let (x, y) = (domain[0].to_f64()?, domain[1].to_f64()?);
+        let physical: Vec<_> = points
+            .iter()
+            .map(|p| Point::new(p.x * x, p.y * y))
+            .collect();
+        let mid = inku_score::polyline::centers(&physical, 1)[0];
+        let fallback = Point::new(mid.x / x, mid.y / y);
+        instruction.to = Some(if fallback == points[0] {
+            points[1]
+        } else {
+            fallback
+        });
+    }
+    instruction.path = Some(points);
+    Ok(())
 }
 
 fn instruction_from_resolved_geometry(
@@ -5756,6 +5820,8 @@ fn instruction_from_resolved_geometry(
         arc_form,
         primitive,
         note: None,
+        path: None,
+        stroke_width: None,
         from_: geometric.from,
         to: geometric.to,
         center: geometric.center,
@@ -5894,6 +5960,16 @@ fn resolve_object_plan(
             },
             None => anchor,
         };
+        let stroke_path = if !path.is_empty() && resolved.action == PlacementAction::Place {
+            let points = path
+                .drain(..)
+                .map(|[x, y]| Ok(Point::new(x.to_f64()?, y.to_f64()?)))
+                .collect::<Result<Vec<_>, ScoreFieldGap>>()?;
+            segment = Some(segment_ends(input.numeric_segment.unwrap())?);
+            Some(points)
+        } else {
+            None
+        };
         let recipe = if let Some(recipe) = fill_recipe {
             recipe
         } else if !path.is_empty() {
@@ -5921,6 +5997,7 @@ fn resolve_object_plan(
             ResolvedGeometryDimensions::Line { length },
         ) = (&recipe, resolved.primitive, angle, &resolved.dimensions)
             && n >= 2
+            && !input.follow_path
             && !length.le(cell_width.mul_ratio(3, 2)?)?
         {
             angle = Some(90.0);
@@ -5930,6 +6007,9 @@ fn resolve_object_plan(
             None => (inku_score::Fade::None, false),
         };
         Ok(ObjectPlacementPlan {
+            stroke_path,
+            follow_path: input.follow_path,
+            stroke_width: input.stroke_width.map(|w| w.map(fraction_value)),
             plugin_template: None,
             arc_form: resolved.arc_form,
             proportion_width_extent: input.proportion_width_extent.map(|identity| {
@@ -7178,6 +7258,13 @@ fn resolve_complete_object<'a>(
                 });
                 (false, None)
             }
+            Some(identity) if input.stroke_width.is_some() => {
+                gaps.push(ScoreFieldGap::UnsupportedSurfaceWithoutFace {
+                    category: identity.category.to_owned(),
+                    id: identity.id.to_owned(),
+                });
+                (false, None)
+            }
             // A named surface texture is itself the area's performance. A flat
             // base fill under it would hide the texture entirely.
             Some(identity) => match surface_spec_from_identity(identity) {
@@ -7332,6 +7419,15 @@ fn resolve_complete_object<'a>(
         gaps.push(ScoreFieldGap::UnsupportedColorShift);
     } else if input.color_shift && (count as usize) < color_cycle.len() {
         gaps.push(ScoreFieldGap::ColorShiftLongerThanCount);
+    }
+    if input.stroke_width.is_some() && !matches!(primitive, Primitive::Line | Primitive::FreeLine)
+        || input.follow_path
+            && (input.numeric_segment.is_none()
+                || action != PlacementAction::LineUp
+                || input.angle.is_some()
+                || input.numeric_angle.is_some())
+    {
+        gaps.push(ScoreFieldGap::NumericSegmentConflict);
     }
     let range_use = range_use_for(action, count);
     // A word, a point, a range, and two points each say where the mark goes;
@@ -7829,13 +7925,20 @@ fn numeric_segment_gap(
     count: u32,
 ) -> Option<ScoreFieldGap> {
     match action {
+        PlacementAction::LineUp
+            if input
+                .numeric_segment
+                .is_some_and(|s| s.via.len() > crate::numeric_range::MAX_PATH_VIA_POINTS) =>
+        {
+            Some(ScoreFieldGap::UnsupportedNumericSegment)
+        }
         PlacementAction::LineUp if count > 1 => input
             .layout_direction
             .is_some()
             .then_some(ScoreFieldGap::NumericSegmentConflict),
         PlacementAction::Place
             if count == 1
-                && input.numeric_segment.is_some_and(|s| s.via.is_empty())
+                && input.numeric_segment.is_some()
                 && matches!(primitive, Primitive::Line | Primitive::FreeLine) =>
         {
             let sized = input.explicit_geometry.is_some()

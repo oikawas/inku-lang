@@ -8,12 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Removed extra outlines on textured faces in watercolor and similar media, and reduced seams between consecutive flat fills of the same colour. Round outlines are smoother and narrow shapes have thinner edges. Technical pen fills now follow their circles and ellipses. Highlights, shadows, paint ridges and streaks of blended colour follow the curves of circles and ellipses.
-
-- Reduced bowing in long lines and sway along the edges of narrow shapes. Textured fills now follow the outline. Parts in a row, such as bamboo joints and their shadows, move together, as do matching cloudforms, arcs and straight lines drawn one over another.
-
-- Limited highlights and shadows on wide, dense strokes so they no longer look like stripes. Dense oil pastel fills now use narrower marks on large surfaces and mix light and dark marks to avoid outlining each one.
-
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
@@ -1242,6 +1236,14 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.735 (2027-01-01 / Build 1828)
+
+- Removed extra outlines on textured faces in watercolor and similar media, and reduced seams between consecutive flat fills of the same colour. Round outlines are smoother and narrow shapes have thinner edges. Technical pen fills now follow their circles and ellipses. Highlights, shadows, paint ridges and streaks of blended colour follow the curves of circles and ellipses.
+
+- Reduced bowing in long lines and sway along the edges of narrow shapes. Textured fills now follow the outline. Parts in a row, such as bamboo joints and their shadows, move together, as do matching cloudforms, arcs and straight lines drawn one over another.
+
+- Limited highlights and shadows on wide, dense strokes so they no longer look like stripes. Dense oil pastel fills now use narrower marks on large surfaces and mix light and dark marks to avoid outlining each one.
 
 ## v2.15.734 (2027-01-01 / Build 1827)
 

@@ -38,7 +38,7 @@ fn simplify(path: &[Point], epsilon: f64) -> Vec<Point> {
 
 pub(crate) fn rings(points: &[Point], width: [f64; 2], unit: f64) -> Vec<Vec<Point>> {
     let cell = unit * (width[0].min(width[1]) * 0.2).clamp(0.0005, 0.002);
-    let points = simplify(points, cell * 0.2);
+    let points = simplify(points, unit * 0.00003);
     let mut length = vec![0.];
     for pair in points.windows(2) {
         length.push(length.last().unwrap() + dist(pair[0], pair[1]));
@@ -48,9 +48,9 @@ pub(crate) fn rings(points: &[Point], width: [f64; 2], unit: f64) -> Vec<Vec<Poi
         .into_iter()
         .map(|s| (width[0] + (width[1] - width[0]) * s / total) * unit * 0.5)
         .collect();
-    union_outline(&points, &radius, cell)
+    union_outline(&points, &radius, cell, unit)
 }
-fn union_outline(path: &[Point], radius: &[f64], mut cell: f64) -> Vec<Vec<Point>> {
+fn union_outline(path: &[Point], radius: &[f64], mut cell: f64, unit: f64) -> Vec<Vec<Point>> {
     use std::collections::BTreeMap;
     let pad = radius.iter().copied().fold(0.0, f64::max) + cell * 3.0;
     let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
@@ -128,7 +128,7 @@ fn union_outline(path: &[Point], radius: &[f64], mut cell: f64) -> Vec<Vec<Point
         }
         if ring.len() >= 3 {
             ring.push(ring[0]);
-            let mut simple = simplify(&ring, cell * 0.34);
+            let mut simple = simplify(&ring, unit * 0.00005);
             simple.pop();
             if simple.len() >= 3 {
                 out.push(simple);
@@ -141,6 +141,31 @@ fn union_outline(path: &[Point], radius: &[f64], mut cell: f64) -> Vec<Vec<Point
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn large_ring_outer_chords_stay_close_to_the_circle() {
+        let unit = 1000.;
+        let center = Point::new(unit * 0.5, unit * 0.5);
+        let mut path = crate::geometry::circle_points(center, 0.45 * unit, 0.45 * unit, 1024);
+        path.push(path[0]);
+        let rings = rings(&path, [0.05; 2], unit);
+        assert_eq!(rings.len(), 2);
+        let outer = rings
+            .iter()
+            .find(|ring| dist(ring[0], center) > 0.45 * unit)
+            .unwrap();
+        for (&p, &q) in outer.iter().zip(outer.iter().cycle().skip(1)) {
+            // The farthest point is an endpoint, the nearest is the clamped projection.
+            let (dx, dy) = (q.x - p.x, q.y - p.y);
+            let t = (((center.x - p.x) * dx + (center.y - p.y) * dy)
+                / (dx * dx + dy * dy).max(1e-20))
+            .clamp(0., 1.);
+            for point in [p, Point::new(p.x + t * dx, p.y + t * dy)] {
+                let error = (dist(center, point) - unit * 0.475).abs();
+                assert!(error <= unit * 0.0001, "{point:?}: {error}");
+            }
+        }
+    }
+
     #[test]
     fn ring_area_tracks_width_and_preserves_hole() {
         let p = [

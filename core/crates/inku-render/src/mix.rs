@@ -213,7 +213,7 @@ pub(crate) fn record(
 }
 
 // A second take or a wider 3D paint of this same mark reuses the first record.
-// Keep every vertex: band::rings already simplifies at the union grid scale.
+// Keep every vertex of the painted outline, including the fine bends between turns.
 pub(crate) fn path<'a>(
     i: &Instruction,
     c: MarkContext<'_>,

@@ -46,13 +46,16 @@ function combine(parts: BufferGeometry[]): BufferGeometry {
 /** A closed tube around a polyline. Its circular section has no end holes.
  * Each vertex keeps its ring's axis (centre x, y and the unit tangent x, y),
  * so paint can later move a ring onto the brush stroke it belongs to. */
-function tube(points: Vector3[], radius: number, closed = false, sides = 6): BufferGeometry {
+function tube(points: Vector3[], startRadius: number, closed = false, sides = 6, slope = 0): BufferGeometry {
   const positions: number[] = [], indices: number[] = [], axis: number[] = [];
   const n = points.length;
-  if (n < 2 || n > 8192 || !(radius > 0 && finite(radius))) throw new Error('invalid_tube');
+  if (n < 2 || n > 8192 || !(startRadius > 0 && finite(startRadius))) throw new Error('invalid_tube');
   // Parallel-transported frames also work for the sphere's latitude/longitude rings.
   let normal = new Vector3(0, 0, 1);
+  let along = 0;
   for (let i = 0; i < n; i++) {
+    if (i && slope) along += points[i].distanceTo(points[i - 1]);
+    const radius = startRadius + slope * along;
     const previous = points[closed ? (i + n - 1) % n : Math.max(0, i - 1)];
     const next = points[closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
     const tangent = next.clone().sub(previous).normalize();
@@ -107,11 +110,18 @@ function ringed(points: XY[], dash = false): XY[] {
   return out;
 }
 
+type Piece = { path: XY[]; offset: number };
+
 /** Segment dash lengths in source units, carrying phase across every vertex. */
 export function dashedPaths(points: XY[], pattern: number[]): XY[][] {
-  if (!pattern.length) return [points];
+  return dashedPieces(points, pattern).map(piece => piece.path);
+}
+
+function dashedPieces(points: XY[], pattern: number[]): Piece[] {
+  if (!pattern.length) return [{ path: points, offset: 0 }];
   if (pattern.length > 16 || pattern.some(n => !finite(n) || n <= 0)) throw new Error('invalid_dash');
-  const parts: XY[][] = [];
+  const parts: Piece[] = [];
+  let walked = 0, offset = 0;
   let phase = 0, remaining = pattern[0], current: XY[] = [points[0]];
   for (let i = 1; i < points.length; i++) {
     let start = points[i - 1];
@@ -122,15 +132,15 @@ export function dashedPaths(points: XY[], pattern: number[]): XY[][] {
       const step = Math.min(length, remaining), t = step / length;
       const stop: XY = [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t];
       if (phase % 2 === 0) current.push(stop);
-      remaining -= step;
+      walked += step; remaining -= step;
       if (remaining < EPS) {
-        if (phase % 2 === 0 && current.length > 1) parts.push(current);
-        phase = (phase + 1) % pattern.length; remaining = pattern[phase]; current = [stop];
+        if (phase % 2 === 0 && current.length > 1) parts.push({ path: current, offset });
+        phase = (phase + 1) % pattern.length; remaining = pattern[phase]; current = [stop]; offset = walked;
       }
       start = stop; length -= step;
     }
   }
-  if (phase % 2 === 0 && current.length > 1) parts.push(current);
+  if (phase % 2 === 0 && current.length > 1) parts.push({ path: current, offset });
   return parts;
 }
 
@@ -191,11 +201,15 @@ function extent(points: XY[]): XY {
 
 /** The pieces of a path that lie under its painted dashes. */
 export function spannedPaths(points: XY[], spans: [number, number][]): XY[][] {
+  return spannedPieces(points, spans).map(piece => piece.path);
+}
+
+function spannedPieces(points: XY[], spans: [number, number][]): Piece[] {
   if (spans.length > 8192 || spans.some(([from, to], i) => !(from >= 0 && to <= 1 && to > from) || (i > 0 && from < spans[i - 1][1]))) throw new Error('invalid_dash');
   const lengths = [0];
   for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
   const total = lengths[lengths.length - 1];
-  if (!(total > EPS)) return [points];
+  if (!(total > EPS)) return [{ path: points, offset: 0 }];
   let index = 1;
   const at = (length: number): XY => {
     while (index < points.length - 1 && lengths[index] < length) index++;
@@ -206,8 +220,8 @@ export function spannedPaths(points: XY[], spans: [number, number][]): XY[][] {
   return spans.map(([from, to]) => {
     const start = at(from * total), first = index, end = at(to * total);
     const between = points.slice(first, index).filter((_, i) => lengths[first + i] > from * total + EPS && lengths[first + i] < to * total - EPS);
-    return [start, ...between, end];
-  }).filter(path => distance(path[0], path[path.length - 1]) > EPS || path.length > 2);
+    return { path: [start, ...between, end], offset: from * total };
+  }).filter(({ path }) => distance(path[0], path[path.length - 1]) > EPS || path.length > 2);
 }
 
 function pyramid(points: XY[]): BufferGeometry {
@@ -318,7 +332,7 @@ function sheet([x, y, width, height]: [number, number, number, number], canvas: 
   return attributes(new PlaneGeometry(width, height).translate(x + (width - canvas[0]) / 2, (canvas[1] - height) / 2 - y, 0));
 }
 
-function localGeometry(mark: GeometryMark, roundCount: number, canvas: XY): BufferGeometry {
+function localGeometry(mark: GeometryMark, roundCount: number, canvas: XY, detail: boolean): BufferGeometry {
   const { shape, width } = mark;
   if (!(width > 0 && finite(width))) throw new Error('invalid_width');
   if (shape.kind === 'round') {
@@ -329,9 +343,20 @@ function localGeometry(mark: GeometryMark, roundCount: number, canvas: XY): Buff
   }
   const points = clean(shape.points, shape.kind === 'contour');
   if (shape.kind === 'path') {
-    // A hand-drawn stroke is cut where its paint is.
-    if (mark.dashSpans?.length) return combine(spannedPaths(points, mark.dashSpans).map(path => tube(ringed(path, true).map(p => new Vector3(...p, 0)), width / 2)));
-    return combine(dashedPaths(points, mark.dash).map(path => tube((mark.appearance ? ringed(path) : path).map(p => new Vector3(...p, 0)), width / 2)));
+    // Include gaps in the distance along the original stroke.
+    const widths = mark.strokeWidth;
+    if (widths && (!validPoint(widths) || widths.some(w => w <= 0))) throw new Error('invalid_width');
+    const [start, end] = widths ?? [width, width];
+    const length = widths ? points.slice(1).reduce((sum, p, i) => sum + distance(p, points[i]), 0) : 1;
+    const slope = (end - start) / (2 * length);
+    const widest = Math.max(start, end);
+    const sides = !detail || widest < 0.01 ? 6 : widest < 0.03 ? 8 : widest < 0.08 ? 12 : 16;
+    const spans = mark.dashSpans;
+    const pieces = spans?.length ? spannedPieces(points, spans) : dashedPieces(points, mark.dash);
+    return combine(pieces.map(({ path, offset }) => {
+      const rings = spans?.length || mark.appearance ? ringed(path, !!spans?.length) : path;
+      return tube(rings.map(p => new Vector3(...p, 0)), start / 2 + slope * offset, false, sides, slope);
+    }));
   }
   // A smooth cloud's solid has no edge sharp enough to outline; trace the contour itself.
   if (mark.primitive === 'cloudform' && !mark.filled) return stroke3d(points.map(p => new Vector3(...p, 0)), width, mark.dash, true);
@@ -413,6 +438,17 @@ function roundOutlinePoints(mark: GeometryMark, canvas: XY): Float32Array | null
 }
 
 export function buildScene(input: PreparedScene): ScenePacket {
+  try {
+    return buildWithDetail(input, true);
+  } catch (error) {
+    // Clipping can add triangles. Retry at the original six sides only for
+    // mesh limits, keeping the same taper and the same scene budgets.
+    if (!(error instanceof Error && ['mesh_budget_exceeded', 'triangle_budget_exceeded'].includes(error.message))) throw error;
+    return buildWithDetail(input, false);
+  }
+}
+
+function buildWithDetail(input: PreparedScene, detail: boolean): ScenePacket {
   const { scene } = input;
   if (scene.marks.length > 4096 || !validPoint(scene.canvas) || scene.canvas.some(v => v <= 0)) throw new Error('object_budget_exceeded');
   const output: ScenePacket = { ...input, meshes: [], canvas: scene.canvas, background: scene.background, ground: scene.ground, diagnostics: [...scene.diagnostics], recoveries: [...scene.recoveries],
@@ -452,7 +488,9 @@ export function buildScene(input: PreparedScene): ScenePacket {
       if (appearance?.objectBox && geometry.getAttribute('position').count) { geometry.dispose(); geometry = sheet(appearance.bounds, scene.canvas); }
       const positions = new Float32Array(geometry.getAttribute('position').array);
       const axisAttribute = geometry.getAttribute('axis');
-      const axis = role === 'object' && mark.shape.kind === 'path' && mark.appearance && axisAttribute ? new Float32Array(axisAttribute.array) : null;
+      // A tapered band already follows its painted centerline. Sampling paint
+      // across a wide bend can pick up another reach and inflate the tube.
+      const axis = role === 'object' && mark.shape.kind === 'path' && !mark.strokeWidth && mark.appearance && axisAttribute ? new Float32Array(axisAttribute.array) : null;
       if (!positions.length) { if (role === 'object') output.clippedObjects++; return; }
       if (positions.some(v => !finite(v))) throw new Error('invalid_vertices');
       const normals = new Float32Array(geometry.getAttribute('normal').array);
@@ -480,7 +518,7 @@ export function buildScene(input: PreparedScene): ScenePacket {
     } finally { geometry.dispose(); }
   };
   for (const mark of marks) {
-    append(world(localGeometry(lineDepth.mark(mark), roundCount, scene.canvas), mark.transform, scene.canvas), mark, 'object');
+    append(world(localGeometry(lineDepth.mark(mark), roundCount, scene.canvas, detail), mark.transform, scene.canvas), mark, 'object');
     if (mark.pairFill) append(world(prism(mark.pairFill.points), [1, 0, 0, 1, 0, 0], scene.canvas),
       { ...mark, color: mark.pairFill.color, opacity: mark.pairFill.opacity }, 'pair-fill');
   }

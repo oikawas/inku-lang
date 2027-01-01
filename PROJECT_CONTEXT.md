@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- Render 124 / Onpu 18 — Watercolor follows the underpainting. Colour mixing, brush direction and sway on small shapes have changed.
 - DDL 45 / DDL engine 93 / Render 123 / Score 0.28.0 — Curved bands and rotation along a path
 - Render 122 and Onpu 18 — Refined dense strokes and pastel fills, hand sway and the outlines of filled shapes.
 - DDL 44 / DDL engine 92 / Render 121 — Read counted groups and the English form `repeating a group of … in order`.

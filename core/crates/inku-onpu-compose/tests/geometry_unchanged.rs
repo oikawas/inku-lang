@@ -21,6 +21,9 @@
 //! Engine 122 curves circle outlines in w01, w03, w05, w06 and w09,
 //! and caps the bow of the long lines in w04 and w07. Only the SVGs
 //! of those marks change.
+//!
+//! Engine 124 changes only the appearance SVG for the watercolor in w02
+//! and four oil marks in w11 when mixing paint.
 
 use inku_render::geometry_export::{GeometryScene, export_geometry, export_geometry_marks};
 use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
@@ -141,7 +144,7 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w02",
-        "9a6a3aed60a8f1d6c2bf63102c359671296f7d40372cfd5e9e867d779d908236",
+        "fa20fbefcbc3050153fe834f5fdc9f9c0d4c130559b658cf31aa7711f91148f2",
     ),
     (
         "w03",
@@ -177,7 +180,7 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w11",
-        "1c8ca70ad91cab736e534c4090576ff34400f8e34b8aeebd6f5247dcb0c247c9",
+        "16b3c931d7047330fdae089c83c2011963ccbb0bf719ffb37829167d389ff096",
     ),
     (
         "w12",

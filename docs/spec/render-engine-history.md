@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `123` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `124` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `18` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `93` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `45` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,16 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 124 — Watercolor edges, colour mixing, brush direction and sway on small shapes
+
+Watercolor could recede and expose the paint beneath an otherwise matching shape. Both the wash and its outline now follow the sway of a closely matching underpainting. The wash extends slightly farther and its edge displacement falls to a quarter.
+
+Watercolor, painting knives and oil paint pick up nearby colours already on the paper. Colours mixed into the interior require enough overlap with earlier paint. Mixing follows bends in bands and paths and excludes holes in bands. Selecting layers keeps the same colours.
+
+Sweeps, brushmarks and brush fills follow the long axis of the shape. Nearly round or square faces covering over 30% of the paper take horizontal strokes. Small shapes drawn singly have fewer waves along short sides, with less sway at triangle corners. Rows of dots and long narrow shapes retain their sway.
+
+DDL 45, DDL engine 93, Score 0.28.0 and Onpu 18 are unchanged.
 
 ## engine 123 — Curved bands and rotation along a path
 

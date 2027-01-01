@@ -623,7 +623,17 @@ fn either_order_of_a_two_color_board_requires_contrast_with_both_colors() {
 
 #[test]
 fn an_inkless_wash_counts_as_ground() {
-    let ctx=law_tests::described_context(&format!("画面比1:1。\n背景を黒で埋める。\n画面の横0.5、縦0.5の位置に、幅1.0、高さ1.0の緑の水彩の薄い塗りの四角を1個置く。\n画面の横0.5、縦0.5の位置に、直径0.1の黄の塗りの円を1個置く。\n{ROW}"),Ja,&crate::laws::board_test_palette(false),"緑").0;
+    // Keep even the lighter rim below the ink threshold on this dark ground.
+    let mut palette = crate::laws::board_test_palette(false);
+    let green = palette
+        .observations
+        .as_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|paint| paint.abstract_color == Color::Green)
+        .unwrap();
+    green.concrete_rgb = [26, 36, 30];
+    let ctx=law_tests::described_context(&format!("画面比1:1。\n背景を黒で埋める。\n画面の横0.5、縦0.5の位置に、幅1.0、高さ1.0の緑の水彩の薄い塗りの四角を1個置く。\n画面の横0.5、縦0.5の位置に、直径0.1の黄の塗りの円を1個置く。\n{ROW}"),Ja,&palette,"緑").0;
     let wash = ctx.look(0, Color::Green).unwrap();
     assert!(wash.read && wash.lab.is_none(), "{wash:?}");
     assert!(unseen(&ctx, 1, "black"));

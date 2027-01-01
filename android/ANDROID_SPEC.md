@@ -58,7 +58,7 @@ A work drawn directly from instructions without any LLM call records no model. O
 
 ## 2026-12-22 Technical pen
 
-Android bundles the shared core's technical pen and shows it in the Saijiki v5 tool list. It supports DDL 45, DDL engine 93, Score 0.28.0, render engine 123 and onpu engine 18. Saved works' DDL and Saijiki are not migrated or rewritten.
+Android bundles the shared core's technical pen and shows it in the Saijiki v5 tool list. It supports DDL 45, DDL engine 93, Score 0.28.0, render engine 124 and onpu engine 18. Saved works' DDL and Saijiki are not migrated or rewritten.
 
 ## 2026-12-16 Position notation
 

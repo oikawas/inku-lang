@@ -9469,9 +9469,23 @@ fn lower_source_instruction(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn near_square_tile_uses_every_cell_without_cross_multiplying_large_ratios() {
-        use super::*;
+        // Comparing two candidate aspect ratios by their cross-products would
+        // overflow i128, even though the original grid is representable.
+        let scale = 10_i128.pow(15);
+        let domain = [scale - 1, scale - 2].map(|v| Rational::from_ratio(v, scale).unwrap());
+        let grid = placement_recipe(PlacementAction::Tile, 25, domain, [1, 0], false).unwrap();
+        assert!(matches!(
+            grid,
+            PlacementRecipe::Grid {
+                columns: 5,
+                rows: 5,
+                ..
+            }
+        ));
         for (w, h, expected) in [(250, 248, (5, 5)), (248, 250, (5, 5)), (250, 190, (6, 5))] {
             let domain = [w, h].map(|v| Rational::from_ratio(v, 1000).unwrap());
             let PlacementRecipe::Grid { columns, rows, .. } =
@@ -9482,8 +9496,6 @@ mod tests {
             assert_eq!((columns, rows), expected);
         }
     }
-
-    use super::*;
 
     /// A count of 0 never reaches a recipe today (`ExactCountZero` stops it).
     /// If a caller ever lets it through, a portrait Tile used to divide by a

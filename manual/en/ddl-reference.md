@@ -416,6 +416,12 @@ A row with no direction normally goes horizontally from left to right; when the 
 
 ### 3.11 Actions
 
+If the compiler cannot read a numeric placement and no shape in the sentence has a position, it omits the sentence instead of drawing at the center. A named position, relation, fill target or group placement keeps the sentence. Sentences without coordinates are unchanged by this rule.
+
+When tiling leaves gaps in the last row, choose the complete grid whose cells are closest to square. Use it if the longer side of a cell is at most 1.25 times the shorter side. Otherwise keep the original grid.
+
+In a horizontal row of two or more straight lines with no angle specified, lines longer than 1.5 times the center spacing turn 90 degrees. Specify a rotation of 0 degrees to keep them horizontal.
+
 | Action | Meaning |
 |---|---|
 | place / 置く | Place at one location; multiple marks form a bounded bundle around it |

@@ -610,7 +610,12 @@ fn unread_coordinates_omit_only_the_affected_sentence() {
     let result =
         compile("赤い円を置く。画面の横0.5、縦0.0から1.0まで、黒の点を8個散らす。青い円を置く。");
     assert_eq!(result.score().unwrap().instructions.len(), 2);
-    assert!(!result.upstream_diagnostics().is_empty());
+    assert!(result.upstream_diagnostics().iter().any(|issue| matches!(
+        &issue.disposition,
+        CompilerExecutionDisposition::Omitted {
+            unit: CompilerExecutionOmissionUnit::SourceInstructions { instruction_indices }
+        } if instruction_indices == &[1]
+    )));
     assert_eq!(
         compile("黒の点を8個散らす。")
             .score()

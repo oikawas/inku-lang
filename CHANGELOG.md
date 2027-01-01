@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Rows with unreadable coordinates no longer appear at the center. Tiling fills the last row when a complete grid has nearly square cells. Long lines in a horizontal row now stand upright when no angle is specified. (DDL 43, DDL engine 91)
+
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.

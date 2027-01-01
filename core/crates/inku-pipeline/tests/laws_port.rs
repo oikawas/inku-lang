@@ -217,7 +217,7 @@ fn the_composed_plans_print_the_composed_sources() {
 /// without the request's count rule. Two boards are the product's own since
 /// 2026-12-26: `ja-12-ichimatsu` and `ja-12-ichimatsu-wide` have an even number
 /// of columns, which the prototype cut to an odd one and the product lays a row
-/// a sentence.
+/// a sentence. In `ja-16`, the horizontal row of lines now spells out zero degrees.
 #[test]
 fn the_laws_print_as_the_prototype_printed_them() {
     let fixture = fixture();

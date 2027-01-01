@@ -5857,6 +5857,7 @@ fn edit_layer(
         numeric.size = Some(size?);
         layer.proportion = None;
     }
+    numeric.turn = row_turn(after);
     retouch(&mut layer, before, after, hand);
     // A pair is placed in numbers; a relation would move its marks again.
     let dropped = before.relation.is_some() && after.relation.is_none();
@@ -5963,6 +5964,17 @@ fn edit_opened(
 
 /// The numeric angle a turn is written with (0 up to 360), or `None` when the
 /// mark does not turn as printed.
+// An absent angle lets the compiler stand long lines across the row.
+fn row_turn(mark: &Instruction) -> Option<f64> {
+    (mark.primitive == Primitive::Line
+        && count_of(mark) >= 2
+        && matches!(
+            recipe(mark),
+            Some(ResolvedPlacementRecipe::HorizontalLine { .. })
+        ))
+    .then(|| turn_of(mark.rotation).unwrap_or(0.0))
+}
+
 fn turn_of(rotation: Option<f64>) -> Option<f64> {
     let turn = rotation.unwrap_or(0.0).rem_euclid(360.0);
     let text = inku_ddl::work_plan::number(turn);
@@ -6112,7 +6124,10 @@ fn edit_rebuilt(
             numeric.size = Some(numeric_size(mark, units)?);
             layer.proportion = None;
         }
-        if turned || (numbers && turn_of(mark.rotation).is_some()) {
+        if let Some(angle) = row_turn(mark) {
+            layer.turn = None;
+            numeric.turn = Some(angle);
+        } else if turned || (numbers && turn_of(mark.rotation).is_some()) {
             layer.turn = None;
             numeric.turn = turn_of(mark.rotation);
         }
@@ -6488,6 +6503,57 @@ mod tests {
 
     use super::*;
     use crate::core_boundary::{CompilerOptions, compile_committed};
+
+    #[test]
+    fn horizontal_line_row_round_trips_zero_turn() {
+        use inku_ddl::work_plan::{WorkPlan, WorkPlanLayer, print_work_plan_with_numbers};
+        let fixture: Value =
+            serde_json::from_str(include_str!("../tests/data/laws-port-v1.json")).unwrap();
+        let compiler: CompilerOptions =
+            serde_json::from_value(fixture["cases"][0]["compiler"].clone()).unwrap();
+        let lang = ResolvedInstructionLanguage::Ja;
+        let read = |text: &str| {
+            let doc = NormalizedDdlDocument::new(text, lang, vec![]).unwrap();
+            compile_committed(doc, &[], &compiler)
+                .unwrap()
+                .score
+                .unwrap()
+                .instructions
+                .remove(0)
+        };
+        let mark = read("回転0度の長さ0.6の黒い線を10本並べる。");
+        let layer = WorkPlanLayer {
+            shape: "line".into(),
+            action: "line_up".into(),
+            count: 10,
+            ..Default::default()
+        };
+        let edit = edit_rebuilt(
+            &layer,
+            &mark,
+            &mark,
+            false,
+            false,
+            true,
+            Units::of(compiler.host.canvas_format_id()).unwrap(),
+            false,
+        )
+        .unwrap();
+        assert_eq!(edit.numeric.turn, Some(0.0));
+        let plan = WorkPlan {
+            layers: vec![edit.layer],
+            ..Default::default()
+        };
+        let text =
+            print_work_plan_with_numbers(&plan, lang, &[], &[None], &[None], &[Some(edit.numeric)]);
+        assert!(text.contains("回転0度"), "{text}");
+        assert_eq!(read(&text).rotation.unwrap_or_default(), 0.0, "{text}");
+        assert_eq!(
+            read(&text.replace("回転0度の", "")).rotation,
+            Some(90.0),
+            "{text}"
+        );
+    }
 
     #[test]
     fn exact_grids_and_pattern_cells_match_the_compiler() {

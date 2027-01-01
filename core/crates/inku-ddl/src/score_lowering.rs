@@ -5912,6 +5912,19 @@ fn resolve_object_plan(
                 ),
             )?
         };
+        // Only unturned, overlapping straight lines stand across a horizontal row.
+        let mut angle = resolved.rotation;
+        if let (
+            PlacementRecipe::HorizontalLine { cell_width },
+            Primitive::Line,
+            None,
+            ResolvedGeometryDimensions::Line { length },
+        ) = (&recipe, resolved.primitive, angle, &resolved.dimensions)
+            && n >= 2
+            && !length.le(cell_width.mul_ratio(3, 2)?)?
+        {
+            angle = Some(90.0);
+        }
         let (fade, reversed) = match input.fade {
             Some(direction) => planned_fade(direction, &recipe, n)?,
             None => (inku_score::Fade::None, false),
@@ -5948,7 +5961,7 @@ fn resolve_object_plan(
             color_shift: resolved.color_shift,
             fade,
             reversed,
-            angle: resolved.rotation,
+            angle,
             layout_direction,
             line_axis,
             anchor,

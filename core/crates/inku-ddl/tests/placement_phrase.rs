@@ -576,6 +576,36 @@ fn macro_positions() {
 }
 
 #[test]
+fn only_long_unturned_horizontal_line_rows_stand_up() {
+    for (text, angle) in [
+        ("長さ0.15の黒い線を10本並べる。", 0.0),
+        ("長さ0.151の黒い線を10本並べる。", 90.0),
+        ("回転0度の長さ0.2の黒い線を10本並べる。", 0.0),
+        ("回転30度の長さ0.2の黒い線を10本並べる。", 30.0),
+        (
+            "横0.1、縦0.1から横0.5、縦0.5まで、長さ0.2の黒い線を10本並べる。",
+            0.0,
+        ),
+    ] {
+        let result = compile(text);
+        assert_eq!(
+            result
+                .score()
+                .unwrap_or_else(|| panic!(
+                    "{text} {:?} {:?}",
+                    result.upstream_diagnostics(),
+                    result.downstream_diagnostics()
+                ))
+                .instructions[0]
+                .rotation
+                .unwrap_or_default(),
+            angle,
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn path_phrases() {
     let en = compile(
         r#"Line up 5 blue thin pen empty circles radius 0.03 on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5)."#,

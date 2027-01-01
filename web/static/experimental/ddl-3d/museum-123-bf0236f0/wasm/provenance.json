@@ -1,8 +1,8 @@
 {
   "adapterVersion": "0.1.0",
   "mappingVersion": "solid-mapping-v1",
-  "coreBaseSha": "287e157fbad23ac16d5743cfffe65b3aeb0f854a",
+  "coreBaseSha": "bf0236f074dba62e5938d603755c51ae6a74b55d",
   "coreTrackedDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "coreHasLocalChanges": false,
-  "coreSourceSha256": "ea3829e2c09b1b41dcaa1eaa1527dd7c80c640d30a066396a9d264697473d5ec"
+  "coreSourceSha256": "2e49445047dbe02a272c8bb3157205d8b4c879944d0dead62fffca912ea89dbb"
 }

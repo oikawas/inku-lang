@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- You can now fade the color within a single face, line or arc. If a fade cannot be applied to one mark, the shape stays visible. A fade in a background instruction now leaves the background color in place.
+- You can now fade the color within a single face, line or arc. If a fade cannot be applied to one mark, the shape stays visible. A fade in a background instruction now leaves the background color in place. (DDL 46, DDL engine 94, render engine 125)
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.

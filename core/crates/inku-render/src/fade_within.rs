@@ -139,6 +139,22 @@ impl Field {
         if f.x0 >= f.x1 || f.y0 >= f.y1 {
             return None;
         }
+        // A stroke fades by distance along the paper, not across its narrow width.
+        if f.outward() && is_run(i) {
+            let (x, y) = ((f.x0 + f.x1) * 0.5, (f.y0 + f.y1) * 0.5);
+            let radius = points
+                .iter()
+                .map(|&p| {
+                    let p = if baked { f.local(p) } else { p };
+                    (p.x - x).dhypot(p.y - y)
+                })
+                .fold(0.0, f64::max)
+                + pad;
+            f.x0 = x - radius;
+            f.x1 = x + radius;
+            f.y0 = y - radius;
+            f.y1 = y + radius;
+        }
         if matches!(i.weight, Weight::Gouache | Weight::OilPaint) {
             let mut paper = i.clone();
             paper.rotation = None;
@@ -228,6 +244,13 @@ impl Field {
     }
 }
 
+fn is_run(i: &Instruction) -> bool {
+    matches!(
+        i.primitive,
+        Primitive::Line | Primitive::FreeLine | Primitive::Arc
+    )
+}
+
 pub(crate) fn apply(
     mark: Element,
     field: Option<Field>,
@@ -235,8 +258,20 @@ pub(crate) fn apply(
     c: MarkContext<'_>,
     part: &str,
 ) -> Element {
-    let Some(f) = field else { return mark };
-    let kind = if !f.outward() {
+    let Some(mut f) = field else { return mark };
+    // Expand only across the ramp. Its stops still sit at the measured ends.
+    // Both the noise filter and its source must cover the full hand movement.
+    if !f.outward() && is_run(i) {
+        let extra = 0.02 * c.canvas.unit() + f.margin;
+        if f.dir < 2 {
+            f.y0 -= extra;
+            f.y1 += extra;
+        } else {
+            f.x0 -= extra;
+            f.x1 += extra;
+        }
+    }
+    let kind = if !f.outward() || is_run(i) {
         "linear"
     } else if matches!(i.primitive, Primitive::Circle | Primitive::Ellipse) {
         "round"

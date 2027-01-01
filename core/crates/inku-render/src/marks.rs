@@ -1668,7 +1668,9 @@ fn path_mark(
             band,
         )
         .unwrap_or_else(plain);
-        if rings.len() > 1 || oil {
+        // A dry knife pull can project past a bend even on a single ring.
+        if rings.len() > 1 || oil || (i.weight == Weight::PaintingKnife && i.fade_within.is_some())
+        {
             let id = format!(
                 "stroke-face-{}-{}",
                 context.instruction_index, context.mark_index

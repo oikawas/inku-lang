@@ -72,6 +72,37 @@ fn the_dark_end_turns_with_the_triangle_and_the_short_stroke_runs_out() {
 }
 
 #[test]
+fn a_thin_line_has_room_to_wander_and_a_band_fades_in_a_circle() {
+    for weight in ["pen", "chalk", "gouache"] {
+        let picture = one(
+            json!({"primitive":"line","from":[0.1,0.5],"to":[0.9,0.5],"weight":weight,"fade_within":"left_to_right"}),
+        );
+        let tree = roxmltree::Document::parse(&picture).unwrap();
+        let mask = tree
+            .descendants()
+            .find(|n| {
+                n.has_tag_name("mask")
+                    && n.attribute("id")
+                        .unwrap_or_default()
+                        .starts_with("fade-linear-")
+            })
+            .unwrap();
+        for node in mask
+            .descendants()
+            .filter(|n| matches!(n.tag_name().name(), "mask" | "rect" | "filter"))
+        {
+            assert!(node.attribute("height").unwrap().parse::<f64>().unwrap() > 40.);
+        }
+    }
+    let band = one(
+        json!({"primitive":"line","from":[0.1,0.5],"to":[0.9,0.5],"stroke_width":[0.08,0.08],"weight":"technical_pen","fade_within":"outward"}),
+    );
+    let p = pixels(&band);
+    assert!(at(&p, 500, 530)[0] < 100);
+    assert!(band.contains("radialGradient") && band.contains("fade-linear-"));
+}
+
+#[test]
 fn baked_lines_use_the_whole_turned_run() {
     for mut mark in [
         json!({"primitive":"free_line"}),

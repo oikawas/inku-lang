@@ -35,20 +35,17 @@ class ModelPurposesTest {
             model("best", """{"purposes":["vision"],"recommendation_vision":5,"recommendation_llm":1}"""),
             model("alpha", """{"purposes":["vision"],"recommendation_vision":2}"""),
         )
+        // Only the shared llm keys are available. The legacy Vision score must not win.
+        for (model in models) {
+            for (key in listOf("tiers", "levels", "sort_keys")) {
+                val values = model.selection.getJSONObject(key)
+                values.remove("none")
+                values.remove("vision")
+            }
+        }
         assertEquals(listOf("legacy", "best", "alpha", "modest", "retired"),
             sortModels(models, { it }).map { it.id })
         assertEquals("★☆☆", modelRecommendationStars(models[3]))
-    }
-
-    @Test fun choicesNeedOnlyTheSharedSelectionKeys() {
-        val row = model("a", """{"recommendation_llm":5}""")
-        for (key in listOf("tiers", "levels", "sort_keys")) {
-            val values = row.selection.getJSONObject(key)
-            values.remove("none")
-            values.remove("vision")
-        }
-        assertEquals("★★★", modelRecommendationStars(row))
-        assertEquals(5.0, modelRecommendationLevel(row), 0.0)
-        assertEquals(2, sortModels(listOf(row, row), { it }).size)
+        assertEquals(1.0, modelRecommendationLevel(models[3]), 0.0)
     }
 }

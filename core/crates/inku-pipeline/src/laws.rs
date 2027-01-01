@@ -360,8 +360,34 @@ fn domain_of(instruction: &Instruction) -> Option<[f64; 2]> {
     resolved(instruction).map(|resolved| [resolved.domain.x, resolved.domain.y])
 }
 
+pub(crate) fn stroke_metrics(
+    i: &Instruction,
+    units: Units,
+) -> Option<inku_score::polyline::StrokeMetrics> {
+    if i.path.is_none() && i.stroke_width.is_none() {
+        return None;
+    }
+    let ends = [i.from_?, i.to?];
+    let points: Vec<_> = i
+        .path
+        .as_deref()
+        .unwrap_or(&ends)
+        .iter()
+        .map(|p| inku_score::Point::new(p.x * units.x, p.y * units.y))
+        .collect();
+    let width = i.stroke_width.unwrap_or_else(|| {
+        [inku_render::marks::mark_width(i, inku_render::types::CanvasSize::new(units.x, units.y));
+            2]
+    });
+    Some(inku_score::polyline::measure(&points, width))
+}
+
 /// Half the width and height of one mark, in short-edge units.
 pub(crate) fn extent(instruction: &Instruction, units: Units) -> (f64, f64) {
+    if let Some(m) = stroke_metrics(instruction, units) {
+        let [x, y, r, b] = m.bounds;
+        return ((r - x) / 2., (b - y) / 2.);
+    }
     if let Some(size) = instruction.size {
         return (size.x / 2.0, size.y / 2.0);
     }
@@ -385,6 +411,12 @@ pub(crate) fn largest_extent(instruction: &Instruction, units: Units) -> f64 {
 /// The box an instruction's marks cover, in canvas fractions (approximate:
 /// the anchor, the arrangement's spread and one mark's extent).
 fn mark_box(instruction: &Instruction, units: Units) -> [f64; 4] {
+    if instruction.path.is_some()
+        && let Some(m) = stroke_metrics(instruction, units)
+    {
+        let [x, y, r, b] = m.bounds;
+        return [x / units.x, y / units.y, r / units.x, b / units.y];
+    }
     let [mut x0, mut y0, mut x1, mut y1] = region_or_center(instruction);
     let (hx, hy) = extent(instruction, units);
     let spread = match recipe(instruction) {
@@ -442,10 +474,21 @@ pub(crate) fn mark_centers(instruction: &Instruction, units: Units) -> Option<Ve
                 .map(|p| inku_score::Point::new(p.x * units.x, p.y * units.y))
                 .collect();
             Some(
-                inku_score::polyline::centers(&path, count as usize)
-                    .iter()
-                    .map(|p| [p.x / units.x, p.y / units.y])
-                    .collect(),
+                (if instruction
+                    .arrangement
+                    .as_ref()
+                    .is_some_and(|a| a.follow_path == Some(true))
+                {
+                    inku_score::polyline::aligned(&path, count as usize)
+                        .into_iter()
+                        .map(|a| a.0)
+                        .collect()
+                } else {
+                    inku_score::polyline::centers(&path, count as usize)
+                })
+                .iter()
+                .map(|p| [p.x / units.x, p.y / units.y])
+                .collect(),
             )
         }
         ResolvedPlacementRecipe::Grid {
@@ -543,10 +586,39 @@ pub(crate) fn resolved_mut(
 }
 
 pub(crate) fn set_point_region(instruction: &mut Instruction, x: f64, y: f64) {
+    if instruction.path.is_some()
+        || instruction.stroke_width.is_some()
+        || matches!(
+            recipe(instruction),
+            Some(ResolvedPlacementRecipe::Polyline { .. })
+        )
+    {
+        let [cx, cy] = center_of(instruction);
+        shift_geometry(instruction, x - cx, y - cy);
+    }
     let region = [x, y, x, y];
     instruction.at = Some(inku_score::AtRegion { region });
     if let Some(resolved) = resolved_mut(instruction) {
         resolved.anchor = ResolvedPlacementAnchor::Named { region };
+    }
+}
+
+pub(crate) fn shift_geometry(i: &mut Instruction, dx: f64, dy: f64) {
+    let shift = |p: &mut inku_score::Point| {
+        p.x += dx;
+        p.y += dy;
+    };
+    if let Some(ResolvedPlacementRecipe::Polyline { points }) =
+        resolved_mut(i).map(|r| &mut r.recipe)
+    {
+        points.iter_mut().for_each(shift);
+    }
+    if i.path.is_some() || i.stroke_width.is_some() {
+        i.from_
+            .iter_mut()
+            .chain(i.to.iter_mut())
+            .chain(i.path.iter_mut().flatten())
+            .for_each(shift);
     }
 }
 
@@ -629,9 +701,15 @@ pub(crate) fn scale_geometry(instruction: &mut Instruction, factor: f64) {
         center.x = origin.x + (center.x - origin.x) * factor;
         center.y = origin.y + (center.y - origin.y) * factor;
     }
+    if let Some(width) = &mut instruction.stroke_width {
+        for w in width {
+            *w = (*w * factor).min(1.);
+        }
+    }
     for end in [instruction.from_.as_mut(), instruction.to.as_mut()]
         .into_iter()
         .flatten()
+        .chain(instruction.path.iter_mut().flatten())
     {
         end.x = 0.5 + (end.x - 0.5) * factor;
         end.y = 0.5 + (end.y - 0.5) * factor;
@@ -1800,7 +1878,20 @@ impl LawsContext {
 
     /// The layers each law may take in this work (the prototype's narrowing).
     fn candidates(&self, law: &str) -> Vec<usize> {
-        let movable = self.movable();
+        let mut movable = self.movable();
+        if matches!(
+            law,
+            "B5" | "B9" | "B10" | "B12" | "C1" | "C2" | "C3" | "C4" | "C5" | "C6"
+        ) {
+            let owned = layers(&self.score);
+            movable.retain(|layer| {
+                !owned.get(layer).is_some_and(|positions| {
+                    positions
+                        .iter()
+                        .any(|&i| self.score.instructions[i].uses_path_geometry())
+                })
+            });
+        }
         match law {
             "B1" | "B2" | "B3" | "B4" | "B7" | "B8" => movable,
             "B5" => movable
@@ -5683,6 +5774,13 @@ pub(crate) fn row_ends(instruction: &Instruction, units: Units) -> Option<Numeri
 /// its rotation (clockwise, y down) in short-edge units, at its anchor, and
 /// cut where the canvas cuts it.
 pub(crate) fn line_ends(instruction: &Instruction, units: Units) -> Option<NumericPlace> {
+    if let Some(path) = &instruction.path {
+        let (a, b) = (path.first()?, path.last()?);
+        return Some(NumericPlace::Segment {
+            from: [a.x, a.y],
+            to: [b.x, b.y],
+        });
+    }
     let (from, to) = (instruction.from_?, instruction.to?);
     let (mx, my) = ((from.x + to.x) / 2.0, (from.y + to.y) / 2.0);
     let [cx, cy] = center_of(instruction);
@@ -5819,6 +5917,14 @@ fn edit_layer(
     let mut layer = layer.clone();
     let mut numeric = NumericWriting::default();
     let after = *marks.first()?;
+    numeric.stroke_width = after.stroke_width;
+    numeric.follow_path = after
+        .arrangement
+        .as_ref()
+        .is_some_and(|a| a.follow_path == Some(true));
+    if let Some(path) = &after.path {
+        numeric.via = path[1..path.len() - 1].iter().map(|p| [p.x, p.y]).collect();
+    }
     // A pair B8 opened is its two marks; it is written as one sentence, so the
     // layers after it keep their source instructions (and the seeds they draw with).
     let paired = marks.len() == 2;

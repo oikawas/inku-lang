@@ -130,6 +130,8 @@ pub(crate) enum PlaceKind {
 /// sentence.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Numbers {
+    stroke_width: Option<[f64; 2]>,
+    follow_path: bool,
     placed_triangle: bool,
     phrase: bool,
     preserve_components: bool,
@@ -408,6 +410,8 @@ fn numbers_of(
                 .is_some_and(|t| t.contains('/') || !t.is_ascii())
         });
     Some(Numbers {
+        stroke_width: entity.stroke_width.map(|w| w.map(fraction)),
+        follow_path: entity.follow_path,
         placed_triangle: matches!(&entity.head, SemanticHead::Primitive(term)
             if term.identity.category == "shape" && term.identity.id == "triangle")
             && instruction
@@ -469,6 +473,18 @@ pub(crate) fn sentence_box(numbers: &Numbers, units: [f64; 2]) -> [f64; 4] {
                 (true, Some((width, height))) => (width / 2.0 / ux, height / 2.0 / uy),
                 _ => (0.0, 0.0),
             };
+            if !numbers.row && (values.len() > 4 || numbers.stroke_width.is_some()) {
+                let path: Vec<_> = values
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|p| inku_score::Point::new(p[0] * ux, p[1] * uy))
+                    .collect();
+                let [x, y, r, b] =
+                    inku_score::polyline::measure(&path, numbers.stroke_width.unwrap_or([0.; 2]))
+                        .bounds;
+                return [x / ux, y / uy, r / ux, b / uy];
+            }
             if values.len() > 4 {
                 let path: Vec<_> = values
                     .as_chunks::<2>()
@@ -477,6 +493,11 @@ pub(crate) fn sentence_box(numbers: &Numbers, units: [f64; 2]) -> [f64; 4] {
                     .map(|p| inku_score::Point::new(p[0] * ux, p[1] * uy))
                     .collect();
                 let mut bounds = [1.0_f64, 1.0_f64, 0.0_f64, 0.0_f64];
+                let path = if numbers.follow_path {
+                    inku_score::polyline::smooth(&path)
+                } else {
+                    path
+                };
                 for p in inku_score::polyline::centers(
                     &path,
                     usize::try_from(numbers.count.min(65536)).unwrap(),
@@ -3510,6 +3531,32 @@ mod tests {
                 assert_eq!(doc.lines, before);
             } else {
                 assert_ne!(doc.lines, before);
+            }
+        }
+    }
+
+    #[test]
+    fn placing_a_band_keeps_its_bend_and_both_widths() {
+        let band = "「川」（横0.32、縦0.3から横0.4、縦0.45から横0.55、縦0.4まで）に、幅0.02から0.03の青のペンの線を1本引く。";
+        let other = disc(0.8, 0.8, 0.1);
+        for law in [
+            "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B12", "B15", "B21", "C1",
+            "C2", "C3", "C4", "C5", "C6",
+        ] {
+            let rule = match law {
+                "B6" => json!({"main":2,"secondary":[1]}),
+                "B7" => json!({"thing":1,"against":2}),
+                _ => {
+                    json!({"targets":[{"thing":1,"at":"point_ul","path":"center_vertical","axis":"both","change":"spacing","toward":"right","ratio":"0.5","group":"2"}],"thing":1,"spot":"center"})
+                }
+            };
+            let mut doc = placed(&[(1, band), (2, &other)]);
+            measure(&mut doc, &two_things(law, rule), true);
+            let n = doc.numbers(0);
+            assert_eq!(n.values.len(), 6, "{law}");
+            assert!(n.stroke_width.is_some(), "{law}");
+            if ["B9", "B10", "B12"].contains(&law) {
+                assert_eq!(doc.lines[0], band, "{law}");
             }
         }
     }

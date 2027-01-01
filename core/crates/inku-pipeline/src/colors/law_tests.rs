@@ -796,3 +796,83 @@ fn c9_refuses_the_ground_paint_even_on_an_unreadable_digital_fill() {
         "invisible_color"
     );
 }
+
+#[test]
+fn kasane_keeps_every_point_and_width_of_the_band() {
+    let source = format!(
+        "{JA_HEAD}「川」（横0.1、縦0.3から横0.4、縦0.8から横0.9、縦0.2まで）に、幅0.06から0.1の青のペンの線を1本引く。"
+    );
+    let lines = layered(&source, Ja, &kasane("none", "small"));
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for line in &lines {
+        let score = compiled(&format!("{JA_HEAD}{line}"), Ja);
+        assert_eq!(score.instructions[0].path.as_ref().unwrap().len(), 3);
+        assert_eq!(score.instructions[0].stroke_width, Some([0.06, 0.1]));
+    }
+}
+
+#[test]
+fn band_area_follows_curve_length_and_mean_width() {
+    let source = format!(
+        "{JA_HEAD}「川」（横0.1、縦0.3から横0.4、縦0.8から横0.9、縦0.2まで）に、幅0.06から0.1の青のペンの線を1本引く。"
+    );
+    let (ctx, _) = context(&source, Ja);
+    let area = super::marks_area(&ctx.score, &[0], ctx.units);
+    assert!((0.10..0.13).contains(&area), "{area}");
+}
+
+#[test]
+fn color_laws_keep_a_band_in_the_written_scene() {
+    let source = format!(
+        "{JA_HEAD}「川」（横0.1、縦0.3から横0.4、縦0.8から横0.9、縦0.2まで）に、幅0.06から0.1の青のペンの線を1本引く。\n画面の横0.1、縦0.9から横0.9、縦0.9まで、直径0.03の黒の塗りの円を8個並べる。"
+    );
+    let (ctx, plan) = context(&source, Ja);
+    let mut applied = Vec::new();
+    for law in super::COLOR_LAWS {
+        let rule = match law {
+            "B11" | "B16" | "D6" => json!({"targets":[{"layer":1,"colors":["blue","red"]}]}),
+            "B13" => json!({"targets":[{"layer":1,"direction":"left_to_right"}]}),
+            "B14" => json!({"layers":[1]}),
+            "B17" => json!({"accent":"red"}),
+            "B18" => json!({"use":true}),
+            "B19" => json!({"layers":[0]}),
+            "B20" => json!({"accent_layer":1,"layer":0}),
+            "C7" => kasane("none", "small"),
+            "C8" => {
+                json!({"chord":"complement","assignments":[{"layer":0,"color":"blue"},{"layer":1,"color":"orange"}]})
+            }
+            "C9" => json!({"color":"red","layer":0,"area":"15-30","others":"keep"}),
+            "D1" | "D5" => json!({"hue":"red","layer":0}),
+            "D2" => json!({"vivid":"red","layer":0}),
+            "D3" => json!({"pair":[0,1],"partner_color":"orange"}),
+            "D4" => {
+                json!({"color":"blue","layers":[{"layer":0,"handling":"dense"},{"layer":1,"handling":"faint"}]})
+            }
+            "D7" => json!({"level":2}),
+            _ => unreachable!(),
+        };
+        let mut answer = json!({"main_law":law,"laws":{(law):rule},"reason":""});
+        if super::SOURCE_LAWS.contains(&law) {
+            answer["colors"] =
+                json!({"layers":[{"layer":0,"color":"blue"},{"layer":1,"color":"red"}]});
+        }
+        // Laws requiring other kinds of layers can decline this scene.
+        if let Ok(chosen) = apply_colors(&answer, &ctx) {
+            applied.push(law);
+            let (text, _) = apply_colors_with_definitions(&source, &plan, &chosen, Ja, &[]);
+            let score = compiled(&text, Ja);
+            assert!(
+                score
+                    .instructions
+                    .iter()
+                    .any(|i| i.path.as_ref().is_some_and(|p| p.len() == 3)
+                        && i.stroke_width == Some([0.06, 0.1])),
+                "{law}: {text}"
+            );
+        }
+    }
+    assert!(
+        applied.contains(&"C7") && applied.contains(&"D5"),
+        "{applied:?}"
+    );
+}

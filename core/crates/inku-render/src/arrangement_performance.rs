@@ -139,6 +139,7 @@ mod tests {
         Arrangement {
             count: 12,
             group_size: 1,
+            follow_path: None,
             layout: Layout::Horizontal,
             rows: None,
             cols: None,

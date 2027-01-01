@@ -224,6 +224,7 @@ pub(crate) fn is_numeric_size_keyword(keyword: GeometryKeyword) -> bool {
         keyword,
         GeometryKeyword::Radius
             | GeometryKeyword::Diameter
+            | GeometryKeyword::StrokeWidth
             | GeometryKeyword::Length
             | GeometryKeyword::Chord
             | GeometryKeyword::Sagitta
@@ -644,6 +645,14 @@ fn selection_at(
             },
         });
     }
+    if let Some(end_byte) = crate::numeric_range::follows_at(source, start_byte, language) {
+        return Some(Selection::Token {
+            end_byte,
+            kind: NeutralTokenKind::GeometryKeyword {
+                keyword: GeometryKeyword::FollowPath,
+            },
+        });
+    }
     // A numeric angle is one lexeme too, so its whole number is not read as a
     // count and the angle word it starts with is not read alone.
     if let Some(angle) = crate::numeric_range::numeric_angle_at(source, start_byte, language) {
@@ -664,6 +673,25 @@ fn selection_at(
         });
     }
     if let Some((end_byte, keyword)) = geometry_keyword_at(edition, source, start_byte, language) {
+        if keyword == GeometryKeyword::Width
+            && let Some((end, _)) = crate::numeric_range::stroke_at(source, end_byte, language)
+        {
+            // Leave paired dimensions and crescent widths on the ordinary geometry path.
+            let tail = source[end..].trim_start_matches([' ', '、', ',', '\t']);
+            if !tail.starts_with("高さ")
+                && !tail
+                    .get(..6)
+                    .is_some_and(|s| s.eq_ignore_ascii_case("height"))
+                && line_sentence(source, start_byte, language)
+            {
+                return Some(Selection::Token {
+                    end_byte: end,
+                    kind: NeutralTokenKind::GeometryKeyword {
+                        keyword: GeometryKeyword::StrokeWidth,
+                    },
+                });
+            }
+        }
         return Some(Selection::Token {
             end_byte,
             kind: NeutralTokenKind::GeometryKeyword { keyword },
@@ -1013,8 +1041,28 @@ fn read_shared_surfaces_by_place(
     }
 }
 
-/// Whether the character at `index` ends a sentence. A full stop between digits is a
-/// decimal point.
+fn line_sentence(source: &str, at: usize, lang: ResolvedInstructionLanguage) -> bool {
+    let start = source[..at]
+        .char_indices()
+        .rev()
+        .find(|&(i, c)| ends_sentence(source, i, c))
+        .map_or(0, |(i, c)| i + c.len_utf8());
+    let end = source[at..]
+        .char_indices()
+        .find(|&(i, c)| ends_sentence(source, at + i, c))
+        .map_or(source.len(), |(i, _)| at + i);
+    let sentence = &source[start..end];
+    if lang == ResolvedInstructionLanguage::Ja {
+        sentence.contains('線') && !sentence.contains("三日月")
+    } else {
+        sentence
+            .split(|c: char| !c.is_ascii_alphabetic())
+            .any(|w| w.eq_ignore_ascii_case("line") || w.eq_ignore_ascii_case("lines"))
+            && !sentence.to_ascii_lowercase().contains("crescent")
+    }
+}
+
+/// A full stop between digits is a decimal point.
 fn ends_sentence(source: &str, index: usize, character: char) -> bool {
     match character {
         '。' | '！' | '!' | '？' | '?' | '\n' | '\r' => true,
@@ -2022,6 +2070,11 @@ fn left_candidate_ends(edition: SaijikiEdition, source: &str) -> Rc<LeftCandidat
             )
             .chain(range.map(|range| range.span.end_byte))
             .chain(segment.map(|segment| segment.span.end_byte))
+            .chain(crate::numeric_range::follows_at(
+                source,
+                candidate_start,
+                ResolvedInstructionLanguage::Ja,
+            ))
             .chain(angle.map(|angle| angle.span.end_byte))
             .chain(fade.map(|fade| fade.span.end_byte))
         {

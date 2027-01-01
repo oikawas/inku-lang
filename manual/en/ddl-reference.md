@@ -261,7 +261,7 @@ Ordinary drawing heads are circle, ellipse, triangle, square, line, arc, free li
 
 A tall or wide form is written with a width and a height in numbers (3.7), not with a Saijiki word. `tall` / 縦長 and `wide` / 横長 belong to Saijiki v4 and earlier and are not read in direct input ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)). Giving a circle a width and a height does not turn it into an ellipse; mismatched dimensions are diagnosed.
 
-A free line has two ends like a line; performance decides the path between them. DDL does not provide arbitrary control points or an SVG path. The same conditions and seed reproduce its path. Use arc for a defined circular arc.
+Without a specified path, a free line has two ends like a line; performance decides the path between them. DDL does not provide arbitrary control points or an SVG path. The same conditions and seed reproduce its path. Use arc for a defined circular arc.
 
 ### 3.6 Line width and size
 
@@ -380,7 +380,13 @@ Points must differ and all four coordinates must lie in 0–1. As in 3.8, decima
 
 You can omit the name and write `from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2 to horizontal 0.8, vertical 0.4`. For either two points or a path, you can also leave the name unquoted, as in `on bend (from … to …)`.
 
-Repeating `to` in the two-point construction gives a path through 3–16 points (a polyline, DDL 35). It applies only to a standalone row of two or more marks.
+For one line or free line between two endpoints or along a path, `width 0.03` makes a band 3% of the short side wide. Use `width 0.1 to 0.3` to vary it from start to end. Width must be greater than 0 and at most 1. In a row it applies to each line. On a path both kinds of line follow the same curve. Omit width for the usual tool stroke. A two-point free line keeps its own bends. Avoid grain, brush marks, hatching and sweeps on bands.
+
+For example, `Draw one width 0.1 to 0.3 blue watercolor line on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5).`
+
+Use 3–48 points for a single line or 3–16 for a standalone row of at least two marks. For a row between two endpoints or on a path, `rotated with the path` aligns the horizontal axis with the path. Lines specified by length cross it at right angles. Omit numeric rotation. The top faces outward on loops, generally up on open paths and left of travel on straight vertical paths. Path strokes and aligned rows pass smoothly through the points except at turns of 120 degrees or more. Ordinary rows still follow straight segments.
+
+The following example shows a row without rotation (DDL 35).
 
 ```ddl-en
 Line up 8 black points on "around the pond" (from horizontal 0.3, vertical 0.3 to horizontal 0.7, vertical 0.3 to horizontal 0.7, vertical 0.7 to horizontal 0.3, vertical 0.7 to horizontal 0.3, vertical 0.3).

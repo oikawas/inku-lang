@@ -10,10 +10,9 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Small shapes drawn singly sway more gently, keeping triangle tips together and reducing deep dents along their sides.
 - Watercolor edges now follow matching underpainted shapes so less of the colour below shows around the rim.
-
 - Watercolor, painting knife and oil paint no longer pick up colours from distant shapes or later marks. When no nearby paint qualifies, the pigment takes a lighter or darker shade of its own colour.
-
 - Streaks in sweeps, brushmarks, gouache, brush and oil paint fills now follow the long axis of the shape. Nearly round or square faces covering more than 30% of the paper are brushed horizontally.
+- Draw a line or free line through up to 48 points. Give it a width to make a band, or two widths to taper it. You can also turn each mark in a row to follow the path. (DDL 45 / DDL engine 93 / Score 0.28.0 / Render 123)
 
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 

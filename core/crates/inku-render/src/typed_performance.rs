@@ -311,6 +311,12 @@ impl<'a> Builder<'a> {
         let mut hash = prefix.clone();
         hash.update(instance_ordinal.to_string().as_bytes());
         hash.update(b"]");
+        if original.path.is_some() || original.stroke_width.is_some() {
+            hash.update(
+                serde_json::to_vec(&(&original.path, original.stroke_width))
+                    .expect("finite stroke geometry"),
+            );
+        }
         if let Some(seed) = self.request.performance_seed {
             hash.update(format!(":render:{seed}").as_bytes());
         }
@@ -390,6 +396,18 @@ impl<'a> Builder<'a> {
         // recipe_centers makes one center per member and shape_centers only
         // moves them, so the centers number the members.
         debug_assert_eq!(centers.len(), count);
+        let aligned = if arrangement.follow_path == Some(true) && count > 1 {
+            let path: Vec<Point> = match &resolved.recipe {
+                ResolvedPlacementRecipe::Polyline { points } => points
+                    .iter()
+                    .map(|&p| crate::geometry::point_to_short_side_units(p, self.request.canvas))
+                    .collect(),
+                _ => vec![centers[0], centers[count - 1]],
+            };
+            inku_score::polyline::aligned(&path, count)
+        } else {
+            Vec::new()
+        };
         let anchored = !matches!(resolved.anchor, ResolvedPlacementAnchor::EnclosingGroup);
         let start = self.output.instructions.len();
         for (instance, &center) in centers.iter().enumerate() {
@@ -397,9 +415,14 @@ impl<'a> Builder<'a> {
                 context,
                 old,
                 resolved.first_instance_ordinal + instance as u64,
-                anchored.then_some(center),
+                anchored.then_some(aligned.get(instance).map_or(center, |a| a.0)),
                 innermost_fill,
             );
+            if let Some(&(_, angle)) = aligned.get(instance) {
+                let mark = self.output.instructions.last_mut().unwrap();
+                let cross = matches!(mark.primitive, Primitive::Line | Primitive::FreeLine);
+                mark.rotation = Some((angle + if cross { 90. } else { 0. }).rem_euclid(360.));
+            }
         }
         let end = self.output.instructions.len();
         // A single square can frame a later row, even in a one-cell grid.
@@ -1485,6 +1508,11 @@ fn translate_instruction_to(
     let moved = |point: Point| Point::new(point.x + normalized.x, point.y + normalized.y);
     let mut result = instruction.clone();
     result.at = None;
+    if let Some(path) = &mut result.path {
+        for p in path {
+            *p = moved(*p);
+        }
+    }
     result.from_ = result.from_.map(moved);
     result.to = result.to.map(moved);
     result.center = result.center.map(moved);

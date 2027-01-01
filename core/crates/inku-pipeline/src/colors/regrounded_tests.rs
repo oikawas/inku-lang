@@ -19,6 +19,9 @@ fn hex(text: &str) -> String {
     // direction (2026-12-19), which is never set here. A regrounded context
     // does not offer C9 choices, so its flat-fill cache is empty.
     let text = text
+        .replace("path: None, stroke_width: None, ", "")
+        .replace("follow_path: None, ", "")
+        .replace("via: [], stroke_width: None, follow_path: false, ", "")
         .replace(", process: None", "")
         .replace(", boards: {}", "")
         .replace(", shared_lines: {}", "")

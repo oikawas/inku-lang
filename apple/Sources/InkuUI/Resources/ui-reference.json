@@ -1,12 +1,12 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.733",
-  "build": "1826",
-  "buildDate": "2027-01-01T06:28:59.434Z",
+  "version": "v2.15.736",
+  "build": "1829",
+  "buildDate": "2027-01-01T08:47:47.018Z",
   "versions": {
-    "ddlSpec": "44",
-    "ddlEngine": "92",
-    "renderEngine": "122"
+    "ddlSpec": "45",
+    "ddlEngine": "93",
+    "renderEngine": "123"
   },
   "canvasMetadata": {
     "square": {
@@ -1736,9 +1736,9 @@
         "diagnosticReason.unsupported_numeric_range": "塗りの対象や、組み合わせの中の要素には、まだ数値の範囲を書けません。",
         "diagnosticReason.conflicting_numeric_positions": "同じ印に、食い違う数値の位置や範囲が書かれています。",
         "diagnosticReason.named_and_numeric_position_conflict": "同じ印に、位置の言葉と数値の位置（または範囲）が両立しない形で書かれています。",
-        "diagnosticReason.invalid_numeric_segment": "両端の二点か、道の3〜16点を座標0〜1で書きます。隣り合う点は別の位置にしてください。",
-        "diagnosticReason.unsupported_numeric_segment": "道は2個以上を単独で並べるときに使えます。二点なら1本の線・自由線の両端にも使えます。",
-        "diagnosticReason.numeric_segment_conflict": "数値で書いた二つの点（〜から〜まで）が向きと長さを決めるため、線の長さ・大きさ・向きの言葉や数値の角度、並べる向きの言葉とは一緒に書けません。",
+        "diagnosticReason.invalid_numeric_segment": "座標は0〜1で、二点か、線なら3〜48点、列なら3〜16点の道を書きます。隣り合う点は別の位置にしてください。線の幅は0より大きく1以下です。",
+        "diagnosticReason.unsupported_numeric_segment": "道には線・自由線を1本引くか、2個以上を単独で並べます。",
+        "diagnosticReason.numeric_segment_conflict": "二点や道が向きと長さを決めます。線の長さ・大きさ・向きや列の向きは省きます。回転を道に合わせるときは数値の角度を指定できません。",
         "diagnosticReason.invalid_numeric_angle": "数値で書いた角度（回転〜度）が正しくありません。0以上360未満の整数・小数・分数で書いてください。",
         "diagnosticReason.conflicting_fades": "一つの文に薄れ（〜へ薄れさせて）が二つ書かれています。一つにしてください。",
         "diagnosticReason.unsupported_fade": "向きの薄れ（左から右へ薄れさせてなど）は2個以上を並べる列にだけ、中心から外へ薄れさせては2個以上の列か散らしにだけ使えます。",
@@ -3997,9 +3997,9 @@
         "diagnosticReason.unsupported_numeric_range": "A numeric range cannot yet be written for a fill target or for a member of a coordinated group.",
         "diagnosticReason.conflicting_numeric_positions": "The same mark is given numeric positions or ranges that disagree.",
         "diagnosticReason.named_and_numeric_position_conflict": "The same mark is given a position word and a numeric position or range that cannot both hold.",
-        "diagnosticReason.invalid_numeric_segment": "Specify two endpoints or a path of 3 to 16 points. Use coordinates from 0 to 1 and distinct adjacent points.",
-        "diagnosticReason.unsupported_numeric_segment": "Use a path for a standalone row of two or more marks. Two points can also specify the ends of one line or free line.",
-        "diagnosticReason.numeric_segment_conflict": "Two points written in numbers (from … to …) already set the direction and the length, so they cannot be written with a line's length, size or direction words, a numeric angle, or a row's direction word.",
+        "diagnosticReason.invalid_numeric_segment": "Use coordinates from 0 to 1 and distinct adjacent points. Specify two endpoints or a path of 3 to 48 points for a line or 3 to 16 for a row. Line width must be greater than 0 and at most 1.",
+        "diagnosticReason.unsupported_numeric_segment": "Use a path for one line or free line, or a standalone row of two or more marks.",
+        "diagnosticReason.numeric_segment_conflict": "Endpoints or a path already set the direction and the length. Omit line length, size and direction or row direction. Do not combine a numeric angle with rotation along the path.",
         "diagnosticReason.invalid_numeric_angle": "The angle written in numbers (rotated … degrees) is not valid. Write an integer, decimal or fraction of degrees from 0 up to but not including 360.",
         "diagnosticReason.conflicting_fades": "Two fades (fading …) are written in one sentence. Write one.",
         "diagnosticReason.unsupported_fade": "A fade from one end (fading from left to right and the like) is only for a row of two or more marks, and fading outward from the center only for a row or a scatter of two or more.",
@@ -5198,7 +5198,7 @@
     }
   },
   "source": {
-    "commit": "88425e9eb07f7ea6a934ed842d0a6f8af35021da",
+    "commit": "6c31aaf32fcdb590c7d839b129d783bf3f8dd4c2",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "17d5a25a50158444d165faf846695320684038e88762759182fa7943e108d474",
@@ -5206,13 +5206,13 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "69a242d64f10f7a83f68111da2e2ab1cba78989a37ada711f46258c99e51e5a2",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "08151783c804168727d846e6a61b64fef9c88b6b44112a0c9f5c9d6246dda054",
-      "web/BUILD_NUMBER": "a26aac9b53b513dd8f5ca38755e74ef64bb77b262ca1af4734eee273c5e51dd1",
-      "server/src/inku_server/layer_versions.py": "c0908678e202cc2c8aa79361ba5e5ca5f10f5238d85105ce5fc56e3f43445103",
-      "core/crates/inku-render/src/lib.rs": "2013fa6fb8eb5316a37bb757bb7ebfe5d68ee0dc224b45f86f6a2a2316c69c3f",
-      "web/src/lib/i18n/ja.ts": "74fb686ef30e2fccaa890e2a2a5f19c8de3009175bef50b3b4194807decfecff",
+      "web/APP_VERSION": "109ffb5118cd51e27869f7b46686118b43d89043cdd50c4d47717c15e44f7d63",
+      "web/BUILD_NUMBER": "2259f6872d0864565a499e0f78fe214fd6870a8e883fad809a54372649005174",
+      "server/src/inku_server/layer_versions.py": "282083108402b82e20348e30faff2614f3825d04cdd216320d906ceb4897c53d",
+      "core/crates/inku-render/src/lib.rs": "501dd3a84824efc4e7cbea780547ee6225eed2f3cecad5819ffcbf9b19615de7",
+      "web/src/lib/i18n/ja.ts": "a431f9709b312dacb8cfce3ea66f28295fb539e83bae79d5f6d7cb4fab8d3505",
       "web/src/lib/i18n/types.ts": "751469c63d38e328615b6d6465afe2ffc9e17ea9d423e229c296d4888e2ad408",
-      "web/src/lib/i18n/en.ts": "936493944e2732ff039005c086cda94a8e2a587f46cfca9e33a6cc72435a891c"
+      "web/src/lib/i18n/en.ts": "36ae17c71ead6ab0a439555648d968f132bf9fe0d1b22f3166647829207cd29e"
     },
     "tooltipKeys": [
       "tooltipAppRailHelp",

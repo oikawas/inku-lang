@@ -193,7 +193,15 @@ fn prompt(message: Value, lang: inku_ddl::ResolvedInstructionLanguage) -> LlmPro
         })
     }) {
         response_schema["properties"]["placements"]["items"]["anyOf"][0]["properties"]["kind"]["enum"].as_array_mut().unwrap().push(json!("path"));
-        system.push_str(if lang.as_str()=="ja" {" 道は path で横縦を交互に3〜16点。隣接点は異なり、両端が同じなら輪。"}else{" For path give 3–16 alternating x,y pairs. Adjacent points differ. Matching ends form a loop."});
+        let stroke = message["targets"]
+            .as_array()
+            .is_some_and(|ts| ts.iter().any(|t| t.get("path_limit").is_some()));
+        system.push_str(match (lang.as_str(),stroke) {
+            ("ja",true) => " 道は path で横縦を交互に3〜16点（線は48点まで）。隣接点は異なり、両端が同じなら輪。",
+            ("ja",false) => " 道は path で横縦を交互に3〜16点。隣接点は異なり、両端が同じなら輪。",
+            (_,true) => " For path give 3–16 x,y pairs (up to 48 for one line). Adjacent points differ. Matching ends form a loop.",
+            (_,false) => " For path give 3–16 alternating x,y pairs. Adjacent points differ. Matching ends form a loop.",
+        });
     }
     if message["placed"]
         .as_array()
@@ -288,7 +296,7 @@ fn validate(
         .map(|x| x.as_f64().ok_or(bad))
         .collect::<Result<Vec<_>, _>>()?;
     if kind == "path" {
-        if n.len() > 32 {
+        if n.len() > 2 * target["path_limit"].as_u64().unwrap_or(16) as usize {
             return Err("too_many_points");
         }
         if n.len() < 6 || !n.len().is_multiple_of(2) {
@@ -424,7 +432,17 @@ impl PipelineSnapshot {
             migration |= migrated;
             indices.push(i);
             excluded.insert(p.sentence_number);
-            targets.push(json!({"id":indices.len(),"words":p.words,"allowed":allowed}));
+            let mut request = json!({"id":indices.len(),"words":p.words,"allowed":allowed});
+            if allowed.contains(&"path") {
+                let limit = placement_phrase::path_limit(
+                    lines[p.sentence_number - 1],
+                    self.config.language,
+                );
+                if limit > 16 {
+                    request["path_limit"] = json!(limit);
+                }
+            }
+            targets.push(request);
         }
         if explicit.is_some_and(|v| indices.is_empty() || v.iter().any(|i| !indices.contains(i))) {
             self.event(events, "placement_skipped", json!({"reason":"no_targets"}))?;

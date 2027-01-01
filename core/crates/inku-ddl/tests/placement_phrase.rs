@@ -289,8 +289,7 @@ fn actions_keep_the_same_score_and_rejections() {
     for action in [
         "赤い円を1個置く",
         "赤い弧を1個引く",
-        "黒い線を1本引く",
-        "黒い自由線を1本引く",
+        "黒い線を3本引く",
         "黒い線を2本引く",
         "赤い円を5個並べる",
         "赤い円を8個散らす",
@@ -773,16 +772,15 @@ fn path_limits_and_fade() {
     assert!(rejected.score().is_none());
     assert!(
         rejected
-            .upstream_diagnostics()
+            .downstream_diagnostics()
             .iter()
-            .any(|d| d.reason.as_str() == "invalid_numeric_segment")
+            .any(|d| d.reason == ScoreFieldGap::UnsupportedNumericSegment)
     );
     for action in [
         "白い点を1つ並べる",
         "白い点を8つ散らす",
         "白い点を敷き詰める",
-        "黒い線を1本引く",
-        "黒い自由線を1本引く",
+        "黒い線を3本引く",
         "白い点を1個置く",
     ] {
         let rejected = compile(&POND.replace("白い点を8つ並べる", action));
@@ -1249,6 +1247,175 @@ fn unrecognized_group_counts_preserve_the_original_omissions() {
                 .collect::<Vec<_>>(),
             downstream,
             "{line}"
+        );
+    }
+}
+
+#[test]
+fn stroke_path_and_rotation() {
+    for (text, width, follow) in [
+        (
+            "「川」（横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで）に、幅0.1から0.3の青の水彩の線を1本引く。",
+            Some([0.1, 0.3]),
+            false,
+        ),
+        (
+            r#"Draw one width 0.1 to 0.3 blue watercolor line on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5)."#,
+            Some([0.1, 0.3]),
+            false,
+        ),
+        (
+            "「川」（横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで）に、回転を道に合わせて、長さ0.03の黒のペンの線を60本並べる。",
+            None,
+            true,
+        ),
+        (
+            r#"Line up 5 blue thin pen empty circles radius 0.03 rotated with the path on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5)."#,
+            None,
+            true,
+        ),
+    ] {
+        let c = compile(text);
+        assert_eq!(
+            c.outcome(),
+            inku_ddl::ScoreLoweringOutcome::Complete,
+            "{text} {:?} {:?}",
+            c.upstream_diagnostics(),
+            c.downstream_diagnostics()
+        );
+        let score = c.score().unwrap();
+        assert_eq!(score.version, "0.28.0", "{text}");
+        let i = &score.instructions[0];
+        assert_eq!(i.stroke_width, width);
+        assert_eq!(i.path.is_some(), !follow);
+        assert_eq!(
+            i.arrangement.as_ref().unwrap().follow_path.unwrap_or(false),
+            follow
+        );
+    }
+}
+
+#[test]
+fn stroke_limits() {
+    for (text, width) in [
+        (
+            "横0.1、縦0.1から横0.9、縦0.9まで、幅1の黒い線を1本引く。",
+            1.,
+        ),
+        (
+            "横0.1、縦0.1から横0.9、縦0.9まで、幅1/8の黒い自由線を1本引く。",
+            0.125,
+        ),
+        (
+            "横0.1、縦0.1から横0.9、縦0.9まで、幅0.02の黒い線を8本並べる。",
+            0.02,
+        ),
+        (
+            "Draw one width 1/8 black free line from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9.",
+            0.125,
+        ),
+    ] {
+        let c = compile(text);
+        assert_eq!(
+            c.outcome(),
+            inku_ddl::ScoreLoweringOutcome::Complete,
+            "{text} {:?} {:?}",
+            c.upstream_diagnostics(),
+            c.downstream_diagnostics()
+        );
+        assert_eq!(
+            c.score().unwrap().instructions[0].stroke_width,
+            Some([width; 2])
+        );
+    }
+    for w in ["0", "1.1", "1/0"] {
+        let c = compile(&format!(
+            "横0.1、縦0.1から横0.9、縦0.9まで、幅{w}の黒い線を1本引く。"
+        ));
+        assert!(
+            c.upstream_diagnostics()
+                .iter()
+                .any(|d| d.reason.as_str() == "invalid_numeric_segment")
+        );
+    }
+    for n in [3, 16, 17, 48, 49] {
+        let pts = (0..n)
+            .map(|i| format!("横{}/50、縦0.5", i))
+            .collect::<Vec<_>>()
+            .join("から");
+        for (body, limit) in [("黒い線を1本引く", 48), ("白い点を8つ並べる", 16)] {
+            let text = format!("「道」（{pts}まで）に、{body}。");
+            let c = compile(&text);
+            assert_eq!(
+                c.score().is_some(),
+                n <= limit,
+                "{text} {:?} {:?}",
+                c.upstream_diagnostics(),
+                c.downstream_diagnostics()
+            );
+        }
+    }
+    for action in ["黒い線を1本引く", "黒い自由線を1本引く"] {
+        let c = compile(&POND.replace("白い点を8つ並べる", action));
+        let i = &c.score().unwrap().instructions[0];
+        assert_ne!(i.from_, i.to);
+        assert_eq!(i.path.as_ref().unwrap().len(), 5);
+    }
+}
+
+#[test]
+fn two_point_rotation_and_conflict() {
+    for text in [
+        "横0.1、縦0.1から横0.9、縦0.9まで、回転を道に合わせて、長さ0.03の黒い線を8本並べる。",
+        "Line up 5 black points rotated with the path from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9.",
+    ] {
+        let c = compile(text);
+        assert_eq!(
+            c.outcome(),
+            inku_ddl::ScoreLoweringOutcome::Complete,
+            "{text} {:?} {:?}",
+            c.upstream_diagnostics(),
+            c.downstream_diagnostics()
+        );
+        assert_eq!(c.score().unwrap().version, "0.28.0");
+    }
+    let c = compile(
+        "横0.1、縦0.1から横0.9、縦0.9まで、回転を道に合わせて、回転30度の長さ0.03の黒い線を8本並べる。",
+    );
+    assert_ne!(c.outcome(), inku_ddl::ScoreLoweringOutcome::Complete);
+}
+
+#[test]
+fn english_line_and_row_boundaries() {
+    for n in [3, 16, 17, 48, 49] {
+        let points = (0..n)
+            .map(|i| format!("horizontal {i}/50, vertical 0.5"))
+            .collect::<Vec<_>>()
+            .join(" to ");
+        for (action, limit) in [
+            ("Draw one black line", 48),
+            ("Draw one black free line", 48),
+            ("Line up 8 white points", 16),
+        ] {
+            let text = format!(r#"{action} on "road" (from {points})."#);
+            let c = compile(&text);
+            assert_eq!(
+                c.score().is_some(),
+                n <= limit,
+                "{text} {:?}",
+                c.upstream_diagnostics()
+            );
+        }
+    }
+    for w in ["0", "1.1", "1/0"] {
+        let c = compile(&format!(
+            "Draw one width {w} black line from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9."
+        ));
+        assert!(
+            c.upstream_diagnostics()
+                .iter()
+                .any(|d| d.reason.as_str() == "invalid_numeric_segment"),
+            "{w}"
         );
     }
 }

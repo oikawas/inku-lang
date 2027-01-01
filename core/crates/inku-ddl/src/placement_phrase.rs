@@ -207,12 +207,43 @@ pub(super) fn range(
     })
 }
 
+/// Vertex limit for a single sentence already known to accept a path.
+pub fn path_limit(sentence: &str, lang: ResolvedInstructionLanguage) -> usize {
+    let stroke = match lang {
+        ResolvedInstructionLanguage::Ja => sentence
+            .trim_end_matches(['。', ' ', '\n'])
+            .ends_with("引く"),
+        ResolvedInstructionLanguage::En => sentence
+            .trim_start()
+            .to_ascii_lowercase()
+            .starts_with("draw "),
+    };
+    if stroke {
+        MAX_STROKE_VIA_POINTS + 2
+    } else {
+        MAX_PATH_VIA_POINTS + 2
+    }
+}
+
 /// Keep the writer's wording when its retry still exceeds the vertex limit.
 pub fn clear_overlong_paths(source: &str, lang: ResolvedInstructionLanguage) -> Option<String> {
     let spans: Vec<_> = phrases(source, lang)
         .filter(|p| {
             p.keyword == GeometryKeyword::NumericSegment
-                && segment(source, *p, lang).is_some_and(|s| s.via.len() > MAX_PATH_VIA_POINTS)
+                && segment(source, *p, lang).is_some_and(|s| {
+                    if s.via.len() <= MAX_PATH_VIA_POINTS {
+                        return false;
+                    }
+                    // The retry may contain both rows and long single strokes.
+                    let begin = source[..p.span.start_byte]
+                        .rfind(['。', '\n'])
+                        .map_or(0, |at| at + source[at..].chars().next().unwrap().len_utf8());
+                    let end = source[p.span.end_byte..]
+                        .find(['。', '\n'])
+                        .map_or(source.len(), |i| p.span.end_byte + i);
+                    let sentence = &source[begin..end];
+                    s.via.len() + 2 > path_limit(sentence, lang)
+                })
         })
         .map(|p| p.body)
         .collect();

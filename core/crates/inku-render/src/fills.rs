@@ -524,6 +524,9 @@ pub(crate) fn render_interior_fill(
             context.seed_for(instruction),
             context.canvas.unit(),
             style.width,
+            instruction
+                .stroke_width
+                .map(|[a, b]| (a + b) * 0.5 * context.canvas.unit()),
             instruction.surface_intensity,
         ));
     }

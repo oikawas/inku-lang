@@ -396,6 +396,12 @@ impl From<&Instruction> for SeedPayload {
 pub fn instruction_seed(instruction: &Instruction, performance_seed: Option<Seed>) -> Seed {
     let mut key = serde_json::to_vec(&SeedPayload::from(instruction))
         .expect("seed payload contains only serializable canonical values");
+    if instruction.path.is_some() || instruction.stroke_width.is_some() {
+        key.extend(
+            serde_json::to_vec(&(&instruction.path, instruction.stroke_width))
+                .expect("finite stroke geometry"),
+        );
+    }
     if let Some(seed) = performance_seed {
         key.extend_from_slice(format!(":render:{seed}").as_bytes());
     }

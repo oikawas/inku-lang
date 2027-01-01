@@ -473,6 +473,8 @@ pub struct SemanticProportion {
 /// One independently owned head entity. A field is absent unless it has one explicit owner.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SemanticEntity {
+    pub stroke_width: Option<[crate::ExactFraction; 2]>,
+    pub follow_path: bool,
     pub shape_constraint: Option<crate::SemanticShapeConstraint>,
     pub head: SemanticHead,
     pub color: Option<SemanticTerm>,
@@ -1970,6 +1972,8 @@ impl ClauseTopologyEvidence {
 
 #[derive(Default)]
 struct AssociationRegion {
+    stroke_widths: Vec<([crate::ExactFraction; 2], SourceSpan)>,
+    follows: Vec<SourceSpan>,
     shape_constraints: Vec<crate::SemanticShapeConstraint>,
     heads: Vec<SemanticHead>,
     colors: Vec<SemanticTerm>,
@@ -2571,6 +2575,9 @@ fn build_semantic_entities(
                 .issues
                 .retain(|issue| !macro_parameter_binding_owns_span(binding, issue.span));
         }
+        let region = regions.entry(region_index).or_default();
+        region.stroke_widths.extend(geometry_analysis.stroke_widths);
+        region.follows.extend(geometry_analysis.follows);
         let consumed_geometry_numbers = geometry_analysis.consumed_numeric_spans.clone();
         owned_occurrence_count += geometry_analysis.geometries.len();
         owned_occurrence_count += geometry_analysis.positions.len();
@@ -3846,6 +3853,8 @@ fn associate_region(
     owned_region
         .numeric_segments
         .append(&mut region.numeric_segments);
+    owned_region.stroke_widths.append(&mut region.stroke_widths);
+    owned_region.follows.append(&mut region.follows);
     // An English angle follows its noun, as a numeric size does.
     owned_region
         .numeric_angles
@@ -4170,6 +4179,8 @@ fn associate_region(
         });
     }
     entities.push(SemanticEntity {
+        stroke_width: owned_region.stroke_widths.first().map(|w| w.0),
+        follow_path: !owned_region.follows.is_empty(),
         shape_constraint,
         head,
         color,
@@ -4326,6 +4337,20 @@ fn take_pre_head_region(
                 .into_iter()
                 .partition(|range| ownership.owns(&head, range.source().span));
             region.numeric_ranges = remaining;
+            owned
+        },
+        stroke_widths: {
+            let (owned, remaining) = std::mem::take(&mut region.stroke_widths)
+                .into_iter()
+                .partition(|(_, span)| ownership.owns(&head, *span));
+            region.stroke_widths = remaining;
+            owned
+        },
+        follows: {
+            let (owned, remaining) = std::mem::take(&mut region.follows)
+                .into_iter()
+                .partition(|span| ownership.owns(&head, *span));
+            region.follows = remaining;
             owned
         },
         numeric_segments: {
@@ -5017,6 +5042,15 @@ pub(crate) fn semantic_entity_value(entity: &SemanticEntity) -> Value {
         );
     }
     // Absent from older records, so an entity without a segment keeps its bytes.
+    if entity.follow_path {
+        record.insert("follow_path".to_owned(), Value::Bool(true));
+    }
+    if let Some(widths) = entity.stroke_width {
+        record.insert(
+            "stroke_width".to_owned(),
+            serde_json::json!(widths.map(|v| [v.numerator(), v.denominator()])),
+        );
+    }
     if let Some(segment) = &entity.numeric_segment {
         record.insert(
             "numeric_segment".to_owned(),

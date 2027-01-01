@@ -240,8 +240,22 @@ fn line_at(source: &str, at: usize) -> usize {
 /// a range or two points), its first size, its turn and its fade.
 fn numeric_of(instruction: &SemanticInstruction) -> NumericWriting {
     let entity = &instruction.entity;
-    let mut numeric = NumericWriting::default();
+    let mut numeric = NumericWriting {
+        stroke_width: entity.stroke_width.map(|w| w.map(fraction)),
+        follow_path: entity.follow_path,
+        ..Default::default()
+    };
     if let Some(segment) = &entity.numeric_segment {
+        // Preserve the word-only fallback for legacy polyline rows.
+        if entity.follow_path
+            || entity.stroke_width.is_some()
+            || !instruction
+                .action
+                .as_ref()
+                .is_some_and(|a| a.identity.id == "line_up")
+        {
+            numeric.via = segment.via.iter().map(|p| p.map(fraction)).collect();
+        }
         let ends = segment.ends.map(fraction);
         numeric.place = Some(NumericPlace::Segment {
             from: [ends[0], ends[1]],

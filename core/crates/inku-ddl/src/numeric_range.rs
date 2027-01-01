@@ -139,15 +139,36 @@ pub(crate) fn stroke_at(
     } else {
         english_number(source, skip_english_space(source, start))?
     };
-    let next = if ja {
-        let cursor = skip_japanese_space(source, end);
-        source[cursor..]
+    let connector = if ja {
+        let at = skip_japanese_space(source, end);
+        source[at..]
             .starts_with("から")
-            .then(|| japanese_number(source, skip_japanese_space(source, cursor + "から".len())))
-            .flatten()
+            .then_some(at + "から".len())
     } else {
         english_word(source, skip_english_space(source, end), "to")
-            .and_then(|at| english_number(source, skip_english_space(source, at)))
+    };
+    let next = if let Some(at) = connector {
+        let second = if ja {
+            let at = skip_japanese_space(source, at);
+            let at = if source[at..].starts_with('幅') {
+                at + "幅".len()
+            } else {
+                at
+            };
+            japanese_number(source, skip_japanese_space(source, at))
+        } else {
+            let at = skip_english_space(source, at);
+            english_number(
+                source,
+                skip_english_space(source, english_word(source, at, "width").unwrap_or(at)),
+            )
+        };
+        if second.is_none() {
+            return Some((end, None));
+        }
+        second
+    } else {
+        None
     };
     let (end, last) = next.map_or((end, first), |(end, last, _)| (end, last));
     Some((

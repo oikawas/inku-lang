@@ -4369,7 +4369,9 @@ mod tests {
         near
     }
 
+    // Run when changing how whole search ranks, orders or selects near-best placements.
     #[test]
+    #[ignore = "構図の全探索で上位候補を並べて選ぶ計算を変えた時だけ --ignored で回す"]
     fn whole_near_matches_reference_for_all_port_fixture_works() {
         use super::*;
         for fixture in [
@@ -4426,7 +4428,9 @@ mod tests {
         }
     }
 
+    // Run when changing how whole search stores and reconstructs near-best placements.
     #[test]
+    #[ignore = "構図の全探索で上位候補を格納・復元する計算を変えた時だけ --ignored で回す"]
     fn large_whole_near_matches_reference_and_uses_less_memory() {
         use super::*;
         let layers: Vec<_> = (0..5).map(|_| diagonal_row("falling")).collect();

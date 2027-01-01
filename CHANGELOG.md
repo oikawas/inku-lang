@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The AI now gets an example of how to space dial ticks and ring ornaments evenly along a curve and turn each mark to follow it. It also gets guidance to draw a spiral in one stroke to avoid visible seams.
+
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.

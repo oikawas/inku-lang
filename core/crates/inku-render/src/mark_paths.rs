@@ -97,6 +97,17 @@ pub(crate) fn contour_stroke_path(stroke: &ContourStrokeResult) -> String {
     bank_path(stroke, false)
 }
 
+/// The two rings of the edge round a filled face, wound against each other so
+/// that the non-zero rule keeps the paint where the inner bank crosses itself.
+fn face_ring_path(stroke: &ContourStrokeResult, curve: bool) -> String {
+    let back = stroke.right.iter().rev().copied().collect::<Vec<_>>();
+    format!(
+        "{} {}",
+        crate::edges::path(&stroke.left, curve),
+        crate::edges::path(&back, curve)
+    )
+}
+
 fn bank_path(stroke: &ContourStrokeResult, curve: bool) -> String {
     if stroke.closed {
         return format!(
@@ -975,7 +986,7 @@ pub(crate) fn hand_contour(
             base_width = base_width.min(short * 0.5);
         }
     }
-    let stroke = synthesize_contour_by(
+    let mut stroke = synthesize_contour_by(
         ContourStrokeRequest {
             centerline,
             base_width,
@@ -991,8 +1002,12 @@ pub(crate) fn hand_contour(
         hand,
         Some(context.canvas.unit()),
     );
+    let face_ring = is_face_ring(instruction, style, closed);
+    if face_ring {
+        sharpen_tips(&mut stroke, centerline, base_width, instruction.primitive);
+    }
     let curve = closed && crate::edges::curved(instruction, context, centerline);
-    let mut drawn = hand_contour_of(instruction, style, context, closed, &stroke, curve);
+    let mut drawn = hand_contour_of(instruction, style, context, face_ring, &stroke, curve);
     if broken_line::cuts(instruction)
         && let Some(dashes) = Dashes::along(
             instruction,
@@ -1011,15 +1026,125 @@ pub(crate) fn hand_contour(
     drawn
 }
 
+fn is_face_ring(instruction: &Instruction, style: &MarkStyle, closed: bool) -> bool {
+    closed && style.fill && crate::accepted_fills::solid_fill(instruction)
+}
+
+/// A face tip is fully sharpened below this interior angle and not at all from
+/// `TIP_NONE`, with a smooth step between.
+const TIP_FULL: f64 = std::f64::consts::FRAC_PI_4;
+const TIP_NONE: f64 = std::f64::consts::FRAC_PI_3;
+/// The flattest opening the edge is drawn in to: the taper of a sharper tip is
+/// no longer than that of this one (4 widths of the edge).
+const TIP_SPREAD: f64 = 0.5;
+
+/// Where a face ends in a sharp point, its edge draws in to that point: both
+/// banks meet on the tip of the face and open smoothly to their own width.
+fn sharpen_tips(
+    stroke: &mut ContourStrokeResult,
+    centerline: &[Point],
+    width: f64,
+    primitive: Primitive,
+) {
+    if matches!(primitive, Primitive::Circle | Primitive::Ellipse) || width <= 0.0 {
+        return;
+    }
+    debug_assert_eq!(stroke.left.len(), centerline.len());
+    debug_assert_eq!(stroke.right.len(), centerline.len());
+    debug_assert_eq!(stroke.samples.len(), centerline.len());
+    // Omit the seam duplicate only for finding corners, never for moving the banks.
+    let points = if centerline.len() > 1 && centerline.first() == centerline.last() {
+        &centerline[..centerline.len() - 1]
+    } else {
+        centerline
+    };
+    let count = points.len();
+    if count < 3 {
+        return;
+    }
+    // The direction towards the first point a stroke width away, either way round.
+    let arm = |from: usize, step: usize| {
+        let origin = points[from];
+        let mut at = from;
+        for _ in 0..count {
+            at = (at + step) % count;
+            if (points[at].x - origin.x).dhypot(points[at].y - origin.y) >= width {
+                break;
+            }
+        }
+        let (x, y) = (points[at].x - origin.x, points[at].y - origin.y);
+        let length = x.dhypot(y).max(1.0e-9);
+        (x / length, y / length)
+    };
+    let winding = broken_line::signed_area(points);
+    let angles = (0..count)
+        .map(|k| {
+            let (a, b) = (arm(k, 1), arm(k, count - 1));
+            // Outgoing arm crossed with the reversed incoming arm has
+            // the ring's sign at a convex tip. Leave inward notches alone.
+            let turn = a.0 * b.1 - a.1 * b.0;
+            if turn * winding > 0.0 {
+                turn.abs().datan2(a.0 * b.0 + a.1 * b.1)
+            } else {
+                std::f64::consts::PI
+            }
+        })
+        .collect::<Vec<_>>();
+    // Each tip: its point, the taper's opening and how strongly it applies.
+    let tips = (0..count)
+        .filter(|&k| {
+            angles[k] < TIP_NONE
+                && angles[k] <= angles[(k + 1) % count]
+                && angles[k] <= angles[(k + count - 1) % count]
+        })
+        .map(|k| {
+            let (sin, cos) = (angles[k] * 0.5).dsin_cos();
+            let t = ((TIP_NONE - angles[k]) / (TIP_NONE - TIP_FULL)).clamp(0.0, 1.0);
+            (
+                points[k],
+                (2.0 * sin / cos).max(TIP_SPREAD),
+                t * t * (3.0 - 2.0 * t),
+            )
+        })
+        .collect::<Vec<_>>();
+    if tips.is_empty() {
+        return;
+    }
+    let banks = stroke.left.iter_mut().zip(&mut stroke.right);
+    for (((left, right), sample), aim) in banks.zip(&mut stroke.samples).zip(centerline) {
+        let mut open: f64 = 1.0;
+        for (tip, spread, strength) in &tips {
+            let x = ((aim.x - tip.x).dhypot(aim.y - tip.y) * spread / width).min(2.0);
+            open = open.min(1.0 - strength * (1.0 - (x - x * x * 0.25)));
+        }
+        if open < 1.0 {
+            let center = Point::new((left.x + right.x) * 0.5, (left.y + right.y) * 0.5);
+            let drawn = Point::new(
+                aim.x + (center.x - aim.x) * open,
+                aim.y + (center.y - aim.y) * open,
+            );
+            for bank in [left, right] {
+                *bank = Point::new(
+                    drawn.x + (bank.x - center.x) * open,
+                    drawn.y + (bank.y - center.y) * open,
+                );
+            }
+            sample.point = drawn;
+            sample.width *= open;
+        }
+    }
+}
+
 /// The paint of one performed contour stroke.
 fn hand_contour_of(
     instruction: &Instruction,
     style: &MarkStyle,
     context: MarkContext<'_>,
-    closed: bool,
+    face_ring: bool,
     stroke: &ContourStrokeResult,
     curve: bool,
 ) -> Element {
+    let closed = stroke.closed;
     if !closed && sweeps_flat(instruction) {
         let points = stroke
             .samples
@@ -1064,7 +1189,7 @@ fn hand_contour_of(
     };
     if crate::media::owns(instruction.weight) && context.profile != SvgProfile::Compat {
         // A filled face of these media carries its own edge (`media::fill`).
-        if closed && style.fill && crate::accepted_fills::solid_fill(instruction) {
+        if face_ring {
             return Element::new("g").attr("class", "media-edge-in-face");
         }
         let _ids = crate::media::MarkIds::enter(format!(
@@ -1083,12 +1208,19 @@ fn hand_contour_of(
             instruction.surface_intensity,
         );
     }
+    let ring_or_banks = || {
+        if face_ring {
+            face_ring_path(stroke, curve)
+        } else {
+            bank_path(stroke, curve)
+        }
+    };
     if instruction.weight == Weight::OilPaint {
         let mut result = oil_paint_stroke(
-            bank_path(stroke, curve),
+            ring_or_banks(),
             &stroke.left,
             &stroke.right,
-            if closed && style.fill && crate::accepted_fills::solid_fill(instruction) {
+            if face_ring {
                 OilPaintStyle::filled(
                     &style.color,
                     style.stroke_opacity,
@@ -1097,13 +1229,12 @@ fn hand_contour_of(
                 )
             } else {
                 OilPaintStyle::stroke(&style.color, style.stroke_opacity, context.canvas)
-            },
+            }
+            .around_face(face_ring),
             context.seed_for(instruction),
             banks,
         );
-        if instruction.surface_intensity == SurfaceIntensity::Dense
-            && !(closed && style.fill && crate::accepted_fills::solid_fill(instruction))
-        {
+        if instruction.surface_intensity == SurfaceIntensity::Dense && !face_ring {
             result.push(crate::media::dense_stroke_accents(
                 instruction.weight,
                 &stroke.left,
@@ -1140,15 +1271,22 @@ fn hand_contour_of(
                 } else {
                     group.push(
                         Element::new("path")
-                            .attr("d", bank_path(stroke, curve))
+                            .attr("d", ring_or_banks())
                             .attr("fill", &style.color)
                             .attr("fill-opacity", format_number(style.stroke_opacity))
-                            .attr("fill-rule", if closed { "evenodd" } else { "nonzero" })
+                            .attr(
+                                "fill-rule",
+                                if closed && !face_ring {
+                                    "evenodd"
+                                } else {
+                                    "nonzero"
+                                },
+                            )
                             .attr("stroke", "none"),
                     );
                     if instruction.weight == Weight::Pen
                         && instruction.surface_intensity == SurfaceIntensity::Dense
-                        && !(closed && style.fill && crate::accepted_fills::solid_fill(instruction))
+                        && !face_ring
                     {
                         group.push(crate::media::dense_stroke_accents(
                             instruction.weight,
@@ -1207,6 +1345,143 @@ pub(crate) fn cloudform_path(points: &[Point]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn tip_stroke(points: &[Point], weight: Weight) -> ContourStrokeResult {
+        crate::stroke::synthesize_contour(ContourStrokeRequest {
+            centerline: points,
+            base_width: 12.,
+            weight,
+            seed: 431,
+            closed: true,
+            anchors: &BTreeSet::new(),
+            grid_step: 0.,
+            wild: false,
+            support: crate::support::DEFAULT_SUPPORT,
+            terminal: StrokeTerminal::Taper,
+        })
+    }
+
+    fn triangle_rule(weight: &str, filled: bool) -> String {
+        use crate::types::{RenderOptions, RenderRequest};
+        let score = serde_json::from_str(&format!(r#"{{"instructions":[{{"primitive":"triangle","position":[0.43,0.15],"size":[0.14,0.7],"weight":"{weight}","color":"blue","filled":{filled}}}]}}"#)).unwrap();
+        let svg = crate::render::render(RenderRequest {
+            score,
+            options: RenderOptions {
+                resolved_color_map: std::collections::BTreeMap::from([(
+                    "blue".to_owned(),
+                    "#2468ac".to_owned(),
+                )]),
+                catalog_id: None,
+                canvas: CanvasSize::new(1000., 1000.),
+                canvas_aspect_id: "square".to_owned(),
+                svg_profile: SvgProfile::Compat,
+                render_seed: Some(431),
+                composition_seed: None,
+                wild: false,
+                error_policy: Default::default(),
+            },
+        })
+        .unwrap()
+        .svg;
+        let ring = svg
+            .split("<path ")
+            .skip(1)
+            .filter_map(|s| s.split_once('>'))
+            .map(|(tag, _)| tag)
+            .find(|tag| tag.matches("M ").count() == 2 && tag.contains("fill-rule="))
+            .expect("two banks");
+        ring.split_once("fill-rule=\"")
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap()
+            .to_owned()
+    }
+
+    #[test]
+    fn face_tip_tapers_the_banks_and_samples_locally() {
+        let tip = Point::new(0., 0.);
+        let points = [
+            tip,
+            Point::new(2., 20.),
+            Point::new(6., 60.),
+            Point::new(20., 200.),
+            Point::new(-20., 200.),
+            Point::new(-6., 60.),
+            Point::new(-2., 20.),
+            tip,
+        ];
+        for (weight, name) in [
+            (Weight::OilPaint, "oil_paint"),
+            (Weight::Gouache, "gouache"),
+        ] {
+            assert_eq!(triangle_rule(name, true), "nonzero");
+            let before = tip_stroke(&points, weight);
+            let mut after = before.clone();
+            sharpen_tips(&mut after, &points, 12., Primitive::Triangle);
+            for i in [0, 7] {
+                assert_eq!(
+                    (after.left[i], after.right[i], after.samples[i].point),
+                    (tip, tip, tip)
+                );
+                assert_eq!(after.samples[i].width, 0.);
+            }
+            assert!(after.samples[1].width < before.samples[1].width);
+            assert_eq!(after.left[2..6], before.left[2..6]);
+            assert_eq!(after.right[2..6], before.right[2..6]);
+            assert_eq!(after.samples[2..6], before.samples[2..6]);
+        }
+    }
+
+    #[test]
+    fn face_tip_preserves_sixty_degrees_and_round_ends() {
+        for (primitive, x) in [
+            (Primitive::Triangle, 100.),
+            (Primitive::Circle, 10.),
+            (Primitive::Ellipse, 10.),
+        ] {
+            // Even a sharp local sample on a round shape must not taper.
+            let points = [
+                Point::new(0., 0.),
+                Point::new(x, 173.20508075688772),
+                Point::new(-x, 173.20508075688772),
+            ];
+            let before = tip_stroke(&points, Weight::OilPaint);
+            let mut after = before.clone();
+            sharpen_tips(&mut after, &points, 12., primitive);
+            assert_eq!(after, before);
+        }
+    }
+
+    #[test]
+    fn face_tip_leaves_an_inward_notch_in_either_winding() {
+        let mut points = [
+            Point::new(0., 0.),
+            Point::new(90., 0.),
+            Point::new(100., 120.),
+            Point::new(110., 0.),
+            Point::new(200., 0.),
+            Point::new(200., 200.),
+            Point::new(0., 200.),
+        ];
+        for i in [2, 4] {
+            let before = tip_stroke(&points, Weight::OilPaint);
+            let mut after = before.clone();
+            sharpen_tips(&mut after, &points, 12., Primitive::Polygon);
+            assert_eq!(after.samples[i], before.samples[i]);
+            assert_eq!(after.left[i], before.left[i]);
+            assert_eq!(after.right[i], before.right[i]);
+            points.reverse();
+        }
+    }
+
+    #[test]
+    fn face_tip_keeps_unfilled_outlines_evenodd() {
+        for name in ["oil_paint", "gouache"] {
+            assert_eq!(triangle_rule(name, false), "evenodd");
+        }
+    }
 
     #[test]
     fn varied_line_keeps_the_hand() {

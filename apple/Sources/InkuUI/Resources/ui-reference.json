@@ -1,12 +1,12 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.742",
-  "build": "1835",
-  "buildDate": "2027-01-01T12:23:37.748Z",
+  "version": "v2.15.744",
+  "build": "1837",
+  "buildDate": "2027-01-01T13:27:52.570Z",
   "versions": {
     "ddlSpec": "47",
     "ddlEngine": "95",
-    "renderEngine": "126"
+    "renderEngine": "127"
   },
   "canvasMetadata": {
     "square": {
@@ -5198,7 +5198,7 @@
     }
   },
   "source": {
-    "commit": "caccf9530f3ae1c67b34af4179f4c663dfa89609",
+    "commit": "d9f724e7a368de83e9006f12268d07d68c2612ac",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "17d5a25a50158444d165faf846695320684038e88762759182fa7943e108d474",
@@ -5206,10 +5206,10 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "69a242d64f10f7a83f68111da2e2ab1cba78989a37ada711f46258c99e51e5a2",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "d2362ee0c7fea5eadd9c7aeabb95c91ab61cdd5a8f3d5c47ee4475264b07731e",
-      "web/BUILD_NUMBER": "5d0d63b908112f96608b9f218d2beb8e2851befc0853bcd3ad8d77c8e685b887",
+      "web/APP_VERSION": "84a4c9ebf326107edfd56fe8f541c40b376502254c38cd981a8c5edc8c1f291c",
+      "web/BUILD_NUMBER": "bdc32c543dad637c33a3b04a8a8756e8f7545e2ff2226171c1bedede0e67c7a6",
       "server/src/inku_server/layer_versions.py": "26e9ef30d792537ccae5bdfb5143063e8f679e888f9c631b448c05611749f57e",
-      "core/crates/inku-render/src/lib.rs": "422a75df576cac9f0dc834bbfbd6bc52ecb75a8967336f21832177791e5ad919",
+      "core/crates/inku-render/src/lib.rs": "406dbe5493f9e76682286f9148d99bafd2273b0413681a85857431883e489f6d",
       "web/src/lib/i18n/ja.ts": "bace3c9304a32cf45d0ef7ca15d7b87139310125566ec5c70879f89557df1258",
       "web/src/lib/i18n/types.ts": "751469c63d38e328615b6d6465afe2ffc9e17ea9d423e229c296d4888e2ad408",
       "web/src/lib/i18n/en.ts": "273a7606ad3c5906547765e2c0c0715f21d6a5438fea4d8cd0c23751dc04f063"

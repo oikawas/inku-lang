@@ -453,7 +453,7 @@ fn box_of(points: &[Point]) -> [f64; 4] {
     )
 }
 
-fn signed_area(points: &[Point]) -> f64 {
+pub(crate) fn signed_area(points: &[Point]) -> f64 {
     points
         .iter()
         .zip(points.iter().cycle().skip(1))

@@ -117,6 +117,8 @@ pub(crate) struct OilPaintStyle<'a> {
     /// and capped in units (render engine 92).
     scale: f64,
     width_normal: Option<Point>,
+    /// The ring round a filled face: where its banks cross, the paint stays.
+    face_ring: bool,
 }
 
 impl<'a> OilPaintStyle<'a> {
@@ -129,7 +131,13 @@ impl<'a> OilPaintStyle<'a> {
             line: false,
             scale: 1.0,
             width_normal: None,
+            face_ring: false,
         }
+    }
+
+    pub(crate) fn around_face(mut self, face_ring: bool) -> Self {
+        self.face_ring = face_ring;
+        self
     }
 
     /// A drawn line, arc or the outline of an unfilled shape.
@@ -165,6 +173,7 @@ impl<'a> OilPaintStyle<'a> {
             line: false,
             scale: canvas.unit() / 1000.0,
             width_normal: None,
+            face_ring: false,
         }
     }
 
@@ -532,7 +541,14 @@ pub(crate) fn oil_paint_stroke(
             .attr("d", path)
             .attr("class", "oil-paint-body-v1")
             .attr("fill", style.color)
-            .attr("fill-rule", if closed { "evenodd" } else { "nonzero" })
+            .attr(
+                "fill-rule",
+                if closed && !style.face_ring {
+                    "evenodd"
+                } else {
+                    "nonzero"
+                },
+            )
             .attr("stroke", "none"),
     );
     if left.len() < 2 || left.len() != right.len() {

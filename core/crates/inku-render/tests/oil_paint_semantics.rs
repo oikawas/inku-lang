@@ -190,9 +190,13 @@ fn oil_accepted_intensities_preserve_pigment_and_shape_without_compat_clipping()
             .map(|tail| tail.split_once("</g>").unwrap().0)
             .collect::<Vec<_>>();
         assert!(groups.len() > 4);
+        let mut outlines = 0;
         for (index, group) in groups.iter().enumerate() {
             let body = elements(group, "path", "oil-paint-body-v1")[0];
-            let outline = attr(body, "fill-rule") == "evenodd";
+            // A closed outline has two banks, a fill pass or open stroke only one path.
+            let outline = attr(body, "d").matches('M').count() == 2;
+            outlines += usize::from(outline);
+            assert_eq!(attr(body, "fill-rule"), "nonzero");
             let expected_opacity = if index >= 2 && intensity == SurfaceIntensity::Faint {
                 0.54
             } else {
@@ -227,6 +231,7 @@ fn oil_accepted_intensities_preserve_pigment_and_shape_without_compat_clipping()
                 }
             }
         }
+        assert_eq!(outlines, 2);
         assert!(!svg.contains("solid-mottle"));
         assert!(!svg.contains("<filter"));
         assert!(!svg.contains("NaN"));

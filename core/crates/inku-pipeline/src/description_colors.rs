@@ -1422,8 +1422,21 @@ mod group_tests {
     }
 
     #[test]
-    fn alternating_members_keep_their_sentence() {
+    fn alternating_and_counted_members_keep_their_sentence() {
         for (lang, prefix, body) in [
+            (
+                Ja,
+                ["", "「帯」（横0.1〜0.9、縦0.4〜0.6）に、"],
+                "直径0.08の黒い塗りの円と一辺0.08の緑の塗りの四角の組を8個散らす。",
+            ),
+            (
+                En,
+                [
+                    "",
+                    r#"On "band" (horizontal 0.1 to 0.9, vertical 0.4 to 0.6), "#,
+                ],
+                "scatter 8 groups of a diameter 0.08 black flat circle and a side length 0.08 green flat square.",
+            ),
             (
                 Ja,
                 [

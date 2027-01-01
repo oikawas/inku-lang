@@ -347,6 +347,11 @@ pub fn parse_clause_stream(
             .sum::<usize>();
     }
 
+    if document.language() == ResolvedInstructionLanguage::En {
+        for clause in &mut clauses {
+            preserve_uncounted_plural(document, clause);
+        }
+    }
     Ok(ClauseStream {
         clauses,
         separators,
@@ -354,6 +359,117 @@ pub fn parse_clause_stream(
         canvas_ratio_declaration,
         title_lines,
     })
+}
+
+/// Match only one group, one outer count, and at least two members.
+/// The binder supplies word positions before assigning any number to a word.
+pub(crate) fn counted_group(
+    clause: &ClauseSegment,
+    language: ResolvedInstructionLanguage,
+    words: impl Iterator<Item = usize>,
+) -> Option<(usize, usize, Vec<usize>)> {
+    use crate::MarkerId::{EnGroupOf, EnGroupsOf, JaGroup};
+    let mut groups = clause.atoms.iter().enumerate().filter_map(|(i, a)| {
+        matches!(
+            a,
+            ClauseAtom::GrammarMarker {
+                marker_id: JaGroup | EnGroupOf | EnGroupsOf,
+                ..
+            }
+        )
+        .then_some(i)
+    });
+    let group = groups.next()?;
+    if groups.next().is_some() {
+        return None;
+    }
+    let mut number = None;
+    let mut heads = Vec::new();
+    for (i, atom) in clause.atoms.iter().enumerate() {
+        match atom {
+            ClauseAtom::UnattachedExactNumber(_) => {
+                if number.replace(i).is_some() {
+                    return None;
+                }
+            }
+            ClauseAtom::RemainingRole(t) if t.role == RemainingRoleKind::Sequence => return None,
+            ClauseAtom::CoreRole(t) if t.role == CoreRoleKind::Primitive => heads.push(i),
+            _ => {}
+        }
+    }
+    let number = number?;
+    heads.extend(words);
+    heads.sort_unstable();
+    heads.dedup();
+    if heads.len() < 2 {
+        return None;
+    }
+    let outside = match language {
+        ResolvedInstructionLanguage::En => number + 1 == group && heads[0] > group,
+        ResolvedInstructionLanguage::Ja => {
+            number > group && heads.last().is_some_and(|&h| h < group)
+        }
+    };
+    outside.then_some((group, number, heads))
+}
+
+/// Outside a counted list, retain the old unknown word "groups" and the
+/// separate preposition. Only the latter counts as a recognized delivery.
+fn preserve_uncounted_plural(document: &NormalizedDdlDocument, clause: &mut ClauseSegment) {
+    use crate::MarkerId::{EnGroupsOf, EnOf};
+    if !clause.atoms.iter().any(|a| {
+        matches!(
+            a,
+            ClauseAtom::GrammarMarker {
+                marker_id: EnGroupsOf,
+                ..
+            }
+        )
+    }) {
+        return;
+    }
+    let words = clause.atoms.iter().enumerate().filter_map(|(i, atom)| {
+        let ClauseAtom::UnresolvedDiagnostic(d) = atom else {
+            return None;
+        };
+        let found = crate::parser::qualified_macro_match(document, d.span.start_byte);
+        matches!(found, Some(crate::parser::QualifiedMacroMatch::ExactLock { end_byte, .. })
+            if end_byte == d.span.end_byte)
+        .then_some(i)
+    });
+    if counted_group(clause, document.language(), words).is_some() {
+        return;
+    }
+    let source = document.source();
+    for atom in std::mem::take(&mut clause.atoms) {
+        if let ClauseAtom::GrammarMarker {
+            marker_id: EnGroupsOf,
+            span,
+        } = atom
+        {
+            let word = SourceSpan {
+                start_byte: span.start_byte,
+                end_byte: span.start_byte + "groups".len(),
+            };
+            clause
+                .atoms
+                .push(ClauseAtom::UnresolvedDiagnostic(NeutralDiagnostic {
+                    span: word,
+                    surface: source[word.start_byte..word.end_byte].into(),
+                    kind: crate::NeutralDiagnosticKind::Unknown,
+                    recognized: false,
+                }));
+            clause.atoms.push(ClauseAtom::GrammarMarker {
+                marker_id: EnOf,
+                span: SourceSpan {
+                    start_byte: span.end_byte - 2,
+                    ..span
+                },
+            });
+        } else {
+            clause.atoms.push(atom);
+        }
+    }
 }
 
 /// Reads 点線, 破線 and 実線 written as the thing drawn (「点線を引く」) as the

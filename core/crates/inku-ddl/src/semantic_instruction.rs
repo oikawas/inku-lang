@@ -2880,7 +2880,7 @@ fn english_entity_prefix_is_clear(
                     | RemainingRoleKind::Proportion
             ),
             ClauseAtom::GrammarMarker { marker_id, span } => {
-                *marker_id == MarkerId::EnGroupOf
+                matches!(marker_id, MarkerId::EnGroupOf | MarkerId::EnGroupsOf)
                     || association
                         .clause_topology
                         .determiner_starts

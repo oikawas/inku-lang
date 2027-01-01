@@ -432,15 +432,15 @@ fn writing_system(language: ResolvedInstructionLanguage) -> Result<String, Promp
 // Keep both width tables in sync with inku-render/src/marks.rs:
 // thick_width and extra_thick_width divided by 1000.
 const WORDS_DRAWN_JA: &str = r#"# 語の描かれ方
-- 自由線は直線・弧・曲線をつなぐ。川・道・手すり・湯気・房は、継ぎ目を避け一文で「川」（横0.7、縦0から横0.4、縦0.5から横0.6、縦1まで）に、幅0.1から0.3の青の水彩の線を1本引く。道は滑らかで一巻き約8点、48点まで。幅は一定でもよい。帯に面の質感を付けない。
-- 泡・数珠・編み目・波打ち際の粒は円の列。目盛り・輪飾り・欄干は閉じた道などに、回転を道に合わせて、長さ0.03の黒のペンの線を60本並べる。
+- 自由線は直線・弧・曲線をつなぐ。川・道・手すり・湯気・房・何巻きもする渦は、継ぎ目を避け、巻きごとに分けず一文で「川」（横0.7、縦0から横0.4、縦0.5から横0.6、縦1まで）に、幅0.1から0.3の青の水彩の線を1本引く。道は滑らかで一巻き約8点、48点まで。幅は一定でもよい。帯に面の質感を付けない。
+- 泡・数珠・編み目・波打ち際の粒は円の列。目盛り・輪飾り・二つの輪をつなぐ柱のように、向きが少しずつ変わる列は、角度を計算して一つずつ置かず、一文で「縁」（横0.5、縦0.1から横0.7、縦0.154から横0.846、縦0.3から横0.9、縦0.5から横0.846、縦0.7から横0.7、縦0.846から横0.5、縦0.9から横0.3、縦0.846から横0.154、縦0.7から横0.1、縦0.5から横0.154、縦0.3から横0.3、縦0.154から横0.5、縦0.1まで）に、回転を道に合わせて、長さ0.03の黒のペンの線を60本並べる。線は道を直角に横切り、等しい間で並ぶ。円の道は12点で書き、16点を超えない。
 - 太さの語の幅は画材で違う（短辺を 1.0 とする。太い／ごく太い）。銀筆 0.0009／0.0015、ペン・製図ペン・デジタル 0.0035／0.006、エッチング 0.0039／0.006、鉛筆 0.0035／0.008、ガッシュ 0.008／0.022、チョーク 0.009／0.025、オイルパステル 0.014／0.03、水彩 0.015／0.045、油彩・ペインティングナイフ 0.027／0.06。
 - デジタルの塗りは、升目と走査線の見える画面の絵になり、白・灰・黒も、上は水色、下は桃色に染まる。手で塗った物や、むらの無い面は、ガッシュか製図ペンで書く。
 - 位置の点は、円・多角形では円の中心、三角では囲む箱のまんなかを指す。直径 D の円に内接する正三角形は、一辺を 0.866D とし、縦の位置を、円の中心から 0.125D÷（画面の高さ）だけ上げる。
 - 同じ形の列をだんだん薄くする時は、画材を替えず、並べる文に「左から右へ薄れさせて、」（列の向きに合わせる）か「中心から外へ薄れさせて、」を入れる。散らす文に使えるのは「中心から外へ薄れさせて、」だけである。"#;
 const WORDS_DRAWN_EN: &str = r#"# How words are drawn
-- A free line joins straight runs, arcs and curves. For a river, road, rail, steam or tassel, use one sentence to avoid seams. Draw one width 0.1 to 0.3 blue watercolor line on "river" (from horizontal 0.7, vertical 0 to horizontal 0.4, vertical 0.5 to horizontal 0.6, vertical 1). Use ~8 points per smooth turn, 48 max. Width may be constant. Omit band textures.
-- Keep circles for stitches, bubbles, beads and foam. For dial ticks, ring ornaments or railings, line up 60 black pen lines length 0.03 rotated with the path on a closed or open path.
+- A free line joins straight runs, arcs and curves. For a river, road, rail, steam, tassel or spiral of several turns, use one sentence, not one per quarter turn, to avoid seams. Draw one width 0.1 to 0.3 blue watercolor line on "river" (from horizontal 0.7, vertical 0 to horizontal 0.4, vertical 0.5 to horizontal 0.6, vertical 1). Use ~8 points per smooth turn, 48 max. Width may be constant. Omit band textures.
+- Keep circles for stitches, bubbles, beads and foam. For a row whose angle keeps turning, such as dial ticks, ring ornaments or posts joining two rings, do not compute angles and place the pieces one by one. Line up 60 black pen lines length 0.03 rotated with the path on "rim" (from horizontal 0.5, vertical 0.1 to horizontal 0.7, vertical 0.154 to horizontal 0.846, vertical 0.3 to horizontal 0.9, vertical 0.5 to horizontal 0.846, vertical 0.7 to horizontal 0.7, vertical 0.846 to horizontal 0.5, vertical 0.9 to horizontal 0.3, vertical 0.846 to horizontal 0.154, vertical 0.7 to horizontal 0.1, vertical 0.5 to horizontal 0.154, vertical 0.3 to horizontal 0.3, vertical 0.154 to horizontal 0.5, vertical 0.1). Each line crosses the path at right angles, evenly spaced. Write a circle with 12 points, never more than 16.
 - The width of thick and very thick depends on the tool (the short side is 1.0; thick / very thick): silverpoint 0.0009 / 0.0015; pen, technical pen, and digital 0.0035 / 0.006; etching 0.0039 / 0.006; pencil 0.0035 / 0.008; gouache 0.008 / 0.022; chalk 0.009 / 0.025; oil pastel 0.014 / 0.03; watercolor 0.015 / 0.045; oil paint and painting knife 0.027 / 0.06.
 - A digital fill is a picture on a screen with visible cells and scan lines, and it tints even white, gray, and black light blue at the top and pink at the bottom. Write hand-painted things and even surfaces with gouache or technical pen.
 - A position is the center of the circle for circles and polygons, and the middle of the bounding box for triangles. For a regular triangle inscribed in a circle of diameter D, write side length 0.866D, and raise its vertical position from the circle's center by 0.125D divided by the canvas height.
@@ -1976,6 +1976,43 @@ pub(crate) mod tests {
                     "{line}: {problem}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn ring_examples_draw_sixty_lines_aligned_with_the_path() {
+        use ResolvedInstructionLanguage::{En, Ja};
+        let compiler = a4_compiler();
+        for (language, words, start, end) in [
+            (Ja, WORDS_DRAWN_JA, "「縁」（", "並べる。"),
+            (En, WORDS_DRAWN_EN, "Line up 60 black pen lines", ")."),
+        ] {
+            let example = &words[words.find(start).unwrap()..];
+            let line = &example[..example.find(end).unwrap() + end.len()];
+            let source = image_ddl_source(line, w003(), language);
+            let doc = NormalizedDdlDocument::new(&source, language, Vec::new()).unwrap();
+            let result = compile_with_resources(doc.clone(), &[], &compiler).unwrap();
+            let check =
+                check_image_document_with_compilation(&doc, &[], &compiler, &result).unwrap();
+            assert!(
+                check.drawable && check.problems.is_empty(),
+                "{line}: {:?}",
+                check.problems
+            );
+            let [mark] = result.score().unwrap().instructions.as_slice() else {
+                panic!("expected one row: {line}");
+            };
+            assert_eq!(mark.primitive, inku_score::Primitive::Line);
+            let row = mark.arrangement.as_ref().unwrap();
+            assert_eq!(row.count, 60);
+            assert_eq!(row.follow_path, Some(true));
+            let inku_score::ResolvedPlacementRecipe::Polyline { points } =
+                &row.resolved.as_ref().unwrap().recipe
+            else {
+                panic!("expected a path: {line}");
+            };
+            assert_eq!(points.len(), 13);
+            assert_eq!(points.first(), points.last());
         }
     }
 

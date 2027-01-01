@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Wide strokes now rotate, so marks such as clock ticks can turn along a path. Lines and free lines drawn along a path keep their bends in 3D.
 - Wide strokes have smoother edges, so large loops look less angular.
 - Small shapes drawn singly sway more gently, keeping triangle tips together and reducing deep dents along their sides.
 - Watercolor edges now follow matching underpainted shapes so less of the colour below shows around the rim.

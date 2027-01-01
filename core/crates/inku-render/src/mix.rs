@@ -226,19 +226,8 @@ pub(crate) fn path<'a>(
     }) {
         return;
     }
-    let paths = paths
-        .map(|path| {
-            path.iter()
-                .map(|&p| {
-                    if c.geometry_transform.is_identity() {
-                        crate::marks::rotated_instruction_point(i, c, p)
-                    } else {
-                        p
-                    }
-                })
-                .collect()
-        })
-        .collect();
+    // path_mark has already placed and rotated these points.
+    let paths = paths.map(<[Point]>::to_vec).collect();
     record_paths(i, c, paths, band, band);
 }
 

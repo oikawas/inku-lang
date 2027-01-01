@@ -84,3 +84,30 @@ fn turns_from_120_degrees_keep_the_corner() {
         assert_eq!(bend, angle < 120., "{angle}");
     }
 }
+
+/// The outline's left, top, right and bottom, in pixels.
+fn face_bounds(svg: &str) -> [f64; 4] {
+    let face = &svg[svg.find("class=\"stroke-face\"").unwrap()..];
+    let d = face.split(" d=\"").nth(1).unwrap();
+    let numbers: Vec<f64> = d[..d.find('"').unwrap()]
+        .split(|c: char| !c.is_ascii_digit() && c != '.' && c != '-')
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    numbers.as_chunks::<2>().0.iter().fold(
+        [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
+        |[l, t, r, b], p| [l.min(p[0]), t.min(p[1]), r.max(p[0]), b.max(p[1])],
+    )
+}
+
+#[test]
+fn a_line_with_a_width_takes_its_rotation() {
+    for weight in ["technical_pen", "pen"] {
+        let turned = json!({"primitive":"line","from":[0.3,0.5],"to":[0.7,0.5],"rotation":90.0,"stroke_width":[0.05,0.05],"weight":weight,"color":"red"});
+        let upright = json!({"primitive":"line","from":[0.5,0.3],"to":[0.5,0.7],"stroke_width":[0.05,0.05],"weight":weight,"color":"red"});
+        let [turned, upright] =
+            [turned, upright].map(|mark| face_bounds(&draw(mark, SvgProfile::Compat)));
+        for (a, b) in turned.iter().zip(upright) {
+            assert!((a - b).abs() < 3.0, "{weight}: {turned:?} {upright:?}");
+        }
+    }
+}

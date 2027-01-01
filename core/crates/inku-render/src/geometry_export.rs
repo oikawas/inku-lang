@@ -1405,6 +1405,24 @@ fn export_scene(
                         points: points(sample_closed_catmull_rom(&controls, 3)),
                     }
                 }
+                MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to }
+                    if instruction.path.is_some() =>
+                {
+                    // The path is drawn in place of the straight ends.
+                    transform = AffineTransform::identity();
+                    GeometryShape::Path {
+                        points: points(crate::band::simplify(
+                            &crate::marks::path_centerline(
+                                instruction,
+                                from,
+                                to,
+                                context,
+                                &obstacles,
+                            ),
+                            unit * 0.0003,
+                        )),
+                    }
+                }
                 MarkGeometry::FreeLine { from, to } => {
                     transform = AffineTransform::identity();
                     GeometryShape::Path {
@@ -2420,6 +2438,28 @@ mod tests {
                 .svg
                 .contains("fill=\"#a2342a\"")
         );
+    }
+
+    #[test]
+    fn a_path_keeps_its_bend_and_its_whole_paint() {
+        for primitive in ["line", "free_line"] {
+            for width in [None, Some([0.02, 0.02])] {
+                let mut mark = serde_json::json!({"primitive":primitive,"from":[0.2,0.7],"to":[0.8,0.7],
+                    "path":[[0.2,0.7],[0.5,0.25],[0.8,0.7]],"weight":"gouache","color":"red"});
+                if let Some(width) = width {
+                    mark["stroke_width"] = serde_json::json!(width);
+                }
+                let (request, hard, budget) = scene_request(serde_json::json!([mark]), "0.28.0");
+                let scene = export_geometry(&request, &hard, budget, 16).unwrap();
+                let GeometryShape::Path { points } = &scene.marks[0].shape else {
+                    panic!("a path")
+                };
+                let top = points.iter().map(|p| p[1]).fold(f64::MAX, f64::min);
+                assert!(top < 0.26, "{primitive} {width:?}: {top}");
+                let [_, y, _, h] = scene.marks[0].appearance.as_ref().unwrap().bounds;
+                assert!(y < top && y + h > 0.7, "{primitive} {width:?}");
+            }
+        }
     }
 
     #[test]

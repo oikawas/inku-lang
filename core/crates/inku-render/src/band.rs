@@ -7,7 +7,7 @@ fn dist(a: Point, b: Point) -> f64 {
 }
 
 // Iterative Douglas–Peucker, including the start point of closed rings.
-fn simplify(path: &[Point], epsilon: f64) -> Vec<Point> {
+pub(crate) fn simplify(path: &[Point], epsilon: f64) -> Vec<Point> {
     let last = path.len() - 1;
     let mut stack = vec![(0, last)];
     let mut out = vec![path[0]];

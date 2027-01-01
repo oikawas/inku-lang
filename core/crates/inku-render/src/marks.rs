@@ -1514,6 +1514,35 @@ pub(crate) fn render_instruction_with_line_centerline(
     )
 }
 
+/// The centerline of a mark with a path or a width, in pixels, where it is drawn.
+pub(crate) fn path_centerline(
+    i: &Instruction,
+    from: Point,
+    to: Point,
+    context: MarkContext<'_>,
+    obstacles: &[Obstacle],
+) -> Vec<Point> {
+    let canvas = context.canvas;
+    // These marks carry no transform of their own, so every point is placed
+    // where it is drawn: geometry_point leaves the rotation out without one.
+    let pixel = |p| {
+        let p = point_to_pixels(p, canvas);
+        if context.geometry_transform.is_identity() {
+            rotated_instruction_point(i, context, p)
+        } else {
+            geometry_point(i, context, p)
+        }
+    };
+    if let Some(points) = &i.path {
+        let pixels: Vec<_> = points.iter().copied().map(pixel).collect();
+        inku_score::polyline::smooth(&pixels)
+    } else if i.primitive == Primitive::FreeLine {
+        free_line_centerline(i, from, to, context, obstacles).0
+    } else {
+        vec![pixel(from), pixel(to)]
+    }
+}
+
 /// A path goes through the same mark group, masks and paint order as any line.
 fn path_mark(
     i: &Instruction,
@@ -1523,15 +1552,7 @@ fn path_mark(
     obstacles: &[Obstacle],
 ) -> Element {
     let canvas = context.canvas;
-    let pixel = |p| geometry_point(i, context, point_to_pixels(p, canvas));
-    let line = if let Some(points) = &i.path {
-        let pixels: Vec<_> = points.iter().copied().map(pixel).collect();
-        inku_score::polyline::smooth(&pixels)
-    } else if i.primitive == Primitive::FreeLine {
-        free_line_centerline(i, from, to, context, obstacles).0
-    } else {
-        vec![pixel(from), pixel(to)]
-    };
+    let line = path_centerline(i, from, to, context, obstacles);
     let Some(width) = i.stroke_width else {
         crate::mix::path(i, context, std::iter::once(line.as_slice()), false);
         let mut samples = inku_score::polyline::centers(
@@ -1577,6 +1598,8 @@ fn path_mark(
     face.surface = None;
     face.from_ = None;
     face.to = None;
+    // The rings are already turned; the fill must not turn them again.
+    face.rotation = None;
     let mut style = mark_style(&face, context);
     style.width = (thinned_width(i.weight, i.thinness) / 1000.).min(width[0].min(width[1]) * 0.15)
         * canvas.unit();

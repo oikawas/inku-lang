@@ -462,6 +462,8 @@ Watercolor could recede and expose the paint beneath an otherwise matching shape
 
 Large loops drawn with wide strokes could look polygonal. Retaining more points along both the centerline and the outline makes the edges smoother.
 
+Wide strokes ignored rotation, so thick ticks placed around a clock face all stayed horizontal. The renderer now rotates the line before forming the band. In 3D, lines and free lines with a path previously appeared as straight segments between their endpoints. They now retain the bends in the path.
+
 Watercolor, painting knives and oil paint pick up nearby colours already on the paper. Colours mixed into the interior require enough overlap with earlier paint. Mixing follows bends in bands and paths and excludes holes in bands. Selecting layers keeps the same colours.
 
 Sweeps, brushmarks and brush fills follow the long axis of the shape. Nearly round or square faces covering over 30% of the paper take horizontal strokes. Small shapes drawn singly have fewer waves along short sides, with less sway at triangle corners. Rows of dots and long narrow shapes retain their sway.

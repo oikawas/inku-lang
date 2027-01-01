@@ -1904,6 +1904,10 @@ pub fn composition_targets(
                 let [x, y] = spot(place);
                 let spot_words = pick(&SPOT_WORDS, place, ja);
                 let extent = text(value, "extent");
+                let count = targets
+                    .iter()
+                    .filter_map(|t| t["count"].as_u64())
+                    .sum::<u64>();
                 for target in targets {
                     let thing = name(target["thing"].as_u64());
                     let count = text(target, "count");
@@ -1919,6 +1923,20 @@ pub fn composition_targets(
                             number(x),
                             number(y)
                         )
+                    });
+                }
+                if count >= 10
+                    && let Ok(side) = extent.parse::<f64>()
+                {
+                    let d = format!(
+                        "{:.3}",
+                        0.8 * side / f64::from(u32::try_from(count).unwrap()).sqrt()
+                    );
+                    let d = d.trim_end_matches('0').trim_end_matches('.');
+                    out.push(if ja {
+                        format!("一粒の直径（幅と高さのある形は、その平均）が約 {d} を超えると、粒どうしがくっついて塊に見える。一粒ずつ見せる物はこれより小さく書く。盛り上がった塊に見せる物は、これより大きくてよい。")
+                    } else {
+                        format!("When one mark is wider than about {d} (for a shape with a width and a height, their mean), the marks run together into one mass. Write marks meant to be seen one by one smaller than this; a heap meant to read as one mass may be larger.")
                     });
                 }
             }
@@ -2247,8 +2265,8 @@ pub(crate) const FIXED_MOTIF: [&str; 2] = [
 
 /// What follows [`REVIEW_MORE`] when the tool could not arrange a card.
 pub(crate) const UNARRANGED: [&str; 2] = [
-    r#"ただし、本文の unarranged は、道具が並べられなかったカードの物の番号である。画には、書いた文のまま出ている。その物には、決まり 28 と 29 のカードの決まり、targets の「1 文で書く」「1〜2 文で書く」「道具がその文から」、上の「1 文のまま直す」を当てない。繰り返しも含めて、並びの全部を、max_sentences の内で文に書く。数・範囲・色・文様は targets の言うとおりにする。C4 の物は、数・置き場・大きさを記述の言うとおりにする。道具は並べ直さない。"#,
-    r#"However, the message's unarranged gives the numbers of card things the tool could not arrange; the drawing shows them just as their sentences were written. For those things, do not apply the card rules in rules 28 and 29, the targets' "in one sentence", "in one or two sentences", "the tool makes" and "the tool draws the degrees", or "Correct a card's thing as one sentence" above. Write the whole arrangement yourself, its repeats too, within max_sentences. Keep the counts, extents, colors, and patterns the targets give; for a C4 thing, follow the description's counts, places, and sizes. The tool will not arrange it again."#,
+    r#"ただし、本文の unarranged は、道具が並べられなかったカードの物の番号である。画には、書いた文のまま出ている。その物には、決まり 28 と 29 のカードの決まり、targets の「1 文で書く」「1〜2 文で書く」「道具がその文から」、上の「1 文のまま直す」を当てない。繰り返しも含めて、並びの全部を、max_sentences の内で文に書く。数・範囲・色・文様は targets の言うとおりにする。C4 の物は、数・置き場・大きさを記述の言うとおりにする。道具は並べ直さない。C1 の物が 9 個以下なら、散らさずに、一つずつ位置を書いて置き、重なりは記述の言うとおりにする。"#,
+    r#"However, the message's unarranged gives the numbers of card things the tool could not arrange; the drawing shows them just as their sentences were written. For those things, do not apply the card rules in rules 28 and 29, the targets' "in one sentence", "in one or two sentences", "the tool makes" and "the tool draws the degrees", or "Correct a card's thing as one sentence" above. Write the whole arrangement yourself, its repeats too, within max_sentences. Keep the counts, extents, colors, and patterns the targets give; for a C4 thing, follow the description's counts, places, and sizes. The tool will not arrange it again. When a C1 thing has nine marks or fewer, do not scatter them: place them one by one, overlapping only as the description says."#,
 ];
 
 /// What follows [`REVIEW_MORE`] whenever the tool arranged C4 during writing.
@@ -2515,6 +2533,32 @@ mod tests {
             .unwrap();
             v["laws"]["B1"]["targets"][1]["span"] = json!("wide");
             assert!(conform(&v, &schema, "answer").is_err());
+        }
+    }
+
+    #[test]
+    fn dense_targets_use_the_combined_count_and_review_can_override_scattering() {
+        for (n, show) in [(4, false), (5, true)] {
+            let answer:CompositionAnswer=serde_json::from_value(json!({
+                "thesis":"x","form":"bands","things":[],"main_law":"C1",
+                "laws":{"C1":{"targets":[{"thing":1,"count":5},{"thing":2,"count":n}],"spot":"center","extent":"0.25"}},"reason":"x"
+            })).unwrap();
+            for (lang, rule, phrase) in [
+                (ResolvedInstructionLanguage::Ja, UNARRANGED[0], "散らさずに"),
+                (
+                    ResolvedInstructionLanguage::En,
+                    UNARRANGED[1],
+                    "do not scatter",
+                ),
+            ] {
+                assert_eq!(
+                    composition_targets(&answer, lang)
+                        .join(" ")
+                        .contains("0.063"),
+                    show
+                );
+                assert!(rule.contains(phrase));
+            }
         }
     }
 

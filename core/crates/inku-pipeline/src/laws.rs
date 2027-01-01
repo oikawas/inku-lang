@@ -4875,14 +4875,20 @@ impl Compiler<'_> {
         let (parts, side) = loop {
             let (parts, side) = pattern_plan(region, unit, pattern, units);
             let marks = rings * parts.iter().map(|part| part.marks()).sum::<u64>();
-            // One instruction draws MAX_PER_INSTRUCTION marks at most.
-            if (marks as i64 <= budget
-                && parts.iter().all(|part| part.marks() <= MAX_PER_INSTRUCTION))
-                || unit > 0.5
-            {
+            let marks_fit = marks as i64 <= budget
+                && parts.iter().all(|part| part.marks() <= MAX_PER_INSTRUCTION);
+            let remaining = self
+                .context
+                .limits
+                .max_instructions
+                .saturating_sub(self.score.instructions.len());
+            let instructions_fit = rings * parts.len() as u64 <= remaining as u64;
+            let next = unit * 1.15;
+            if unit > 0.5 || (marks_fit && (instructions_fit || next > first_unit * 1.25)) {
+                // Keep the existing steps. check_limits reports any remaining excess.
                 break (parts, side);
             }
-            unit *= 1.15;
+            unit = next;
         };
         if unit != first_unit {
             self.note("pattern_unit_widened", Some(layer), Some(unit));

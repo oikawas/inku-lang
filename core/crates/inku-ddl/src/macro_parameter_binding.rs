@@ -575,38 +575,44 @@ fn clause_facts(
             _ => None,
         })
         .filter(|_| invocations.len() > 1 || last_shape.is_some());
-    let sequence_counts = sequence.map(|(op, term)| match document.language() {
-        crate::ResolvedInstructionLanguage::Ja => {
-            // Both AとBを7個交互に and AとBを交互に7個 count the whole row.
-            let boundary = if term.canonical_surface_ja == "交互に" {
-                invocations
+    let sequence_counts = sequence
+        .map(|(op, term)| match document.language() {
+            crate::ResolvedInstructionLanguage::Ja => {
+                // Both AとBを7個交互に and AとBを交互に7個 count the whole row.
+                let boundary = if term.canonical_surface_ja == "交互に" {
+                    invocations
+                        .iter()
+                        .map(|word| word.resolved.atom_index)
+                        .chain(last_shape)
+                        .max()
+                        .unwrap_or(op)
+                } else {
+                    op
+                };
+                boundary + 1..clause.atoms.len()
+            }
+            crate::ResolvedInstructionLanguage::En => {
+                // "line up 8, alternating ..." or "line up 8, repeating ... in order".
+                let start = clause.atoms[..op]
                     .iter()
-                    .map(|word| word.resolved.atom_index)
-                    .chain(last_shape)
-                    .max()
-                    .unwrap_or(op)
-            } else {
-                op
-            };
-            boundary + 1..clause.atoms.len()
-        }
-        crate::ResolvedInstructionLanguage::En => {
-            // "line up 8, alternating ..." or "line up 8, repeating ... in order".
-            let start = clause.atoms[..op]
-                .iter()
-                .rposition(|atom| {
-                    matches!(
-                        atom,
-                        ClauseAtom::GrammarMarker {
-                            marker_id: crate::MarkerId::EnRepeating,
-                            ..
-                        }
-                    )
-                })
-                .unwrap_or(op);
-            0..start
-        }
-    });
+                    .rposition(|atom| {
+                        matches!(
+                            atom,
+                            ClauseAtom::GrammarMarker {
+                                marker_id: crate::MarkerId::EnRepeating,
+                                ..
+                            }
+                        )
+                    })
+                    .unwrap_or(op);
+                0..start
+            }
+        })
+        .or_else(|| {
+            let words = invocations.iter().map(|word| word.resolved.atom_index);
+            let (_, n, _) = crate::clause::counted_group(clause, document.language(), words)?;
+            Some(n..n + 1)
+        });
     let mut facts = Vec::new();
     let region_index = crate::semantic_association::sentence_region_index(
         &attachment.noun_phrase.clause_stream,

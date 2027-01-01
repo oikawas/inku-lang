@@ -130,6 +130,7 @@ pub(crate) enum PlaceKind {
 /// sentence.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Numbers {
+    placed_triangle: bool,
     phrase: bool,
     preserve_components: bool,
     pub(crate) kind: PlaceKind,
@@ -407,6 +408,12 @@ fn numbers_of(
                 .is_some_and(|t| t.contains('/') || !t.is_ascii())
         });
     Some(Numbers {
+        placed_triangle: matches!(&entity.head, SemanticHead::Primitive(term)
+            if term.identity.category == "shape" && term.identity.id == "triangle")
+            && instruction
+                .action
+                .as_ref()
+                .is_some_and(|a| a.identity.id == "place"),
         phrase,
         preserve_components,
         kind,
@@ -1108,6 +1115,54 @@ fn translate_thing(doc: &mut ThingDocument, thing: u64, dx: f64, dy: f64) -> Fit
     }
 }
 
+/// B8 aligns a single triangle by the center closest to the requested axes.
+/// Offsets are in short-edge units, rotated about the box center as in rendering.
+fn axis_move(doc: &ThingDocument, members: &[usize], axis: &str) -> [f64; 2] {
+    let [x, y] = center(doc.box_of(members).unwrap_or([0.5; 4]));
+    let shift = |x: f64, y: f64| {
+        [
+            if matches!(axis, "vertical" | "both") {
+                0.5 - x
+            } else {
+                0.0
+            },
+            if matches!(axis, "horizontal" | "both") {
+                0.5 - y
+            } else {
+                0.0
+            },
+        ]
+    };
+    let mut best = shift(x, y);
+    let [index] = members else { return best };
+    let n = doc.numbers(*index);
+    if !n.placed_triangle || n.count != 1 {
+        return best;
+    }
+    let [ux, uy] = doc.units;
+    let (w, h) = match n.kind {
+        PlaceKind::Point => mark_size(n).unwrap_or_default(),
+        PlaceKind::Range => (
+            (n.values[1] - n.values[0]).abs() * ux,
+            (n.values[3] - n.values[2]).abs() * uy,
+        ),
+        PlaceKind::Segment => return best,
+    };
+    if w <= 0.0 || h <= 0.0 {
+        return best;
+    }
+    let turn = n.rotation.to_radians();
+    // Centroid and circumcenter, relative to the box center.
+    for offset in [h / 6.0, w * w / (8.0 * h)] {
+        let delta = shift(x - offset * turn.dsin() / ux, y + offset * turn.dcos() / uy);
+        // Do not break a tie on rounding when adding the offset.
+        if doc.length(delta[0], delta[1]) + f64::EPSILON < doc.length(best[0], best[1]) {
+            best = delta;
+        }
+    }
+    best
+}
+
 /// Whether a thing's two parts are symmetric about the axis (`k` 0 the
 /// vertical one, 1 the horizontal one) where they stand: as far from it on
 /// either side, or both on it.
@@ -1416,18 +1471,8 @@ fn measure_mode(
                         .collect()
                 } else {
                     let members = m.doc.members(thing);
-                    let c = center(m.doc.box_of(&members).unwrap_or([0.5; 4]));
-                    let tx = if matches!(axis, "vertical" | "both") {
-                        0.5
-                    } else {
-                        c[0]
-                    };
-                    let ty = if matches!(axis, "horizontal" | "both") {
-                        0.5
-                    } else {
-                        c[1]
-                    };
-                    vec![(members, tx - c[0], ty - c[1])]
+                    let [dx, dy] = axis_move(m.doc, &members, axis);
+                    vec![(members, dx, dy)]
                 };
             let deviation = moves
                 .iter()
@@ -1776,6 +1821,37 @@ fn stacked(
     )
 }
 
+/// Measure curvature in physical paper units. A corner or a repeated center
+/// is not evidence of a smooth path.
+fn smooth_row(centers: &[[f64; 2]], order: &[usize], units: [f64; 2]) -> bool {
+    if order.len() < 4 {
+        return false;
+    }
+    let delta = |a: usize, b: usize| {
+        [
+            (centers[b][0] - centers[a][0]) * units[0],
+            (centers[b][1] - centers[a][1]) * units[1],
+        ]
+    };
+    let first = order[0];
+    let [x, y] = delta(first, order[order.len() - 1]);
+    let length = x.dhypot(y);
+    if length == 0.0
+        || !order.iter().any(|&i| {
+            let [u, v] = delta(first, i);
+            (x * v - y * u).abs() > OK_PLACE * length
+        })
+    {
+        return false;
+    }
+    order.windows(3).all(|w| {
+        let [a, b] = delta(w[0], w[1]);
+        let [c, d] = delta(w[1], w[2]);
+        let product = a.dhypot(b) * c.dhypot(d);
+        product > 0.0 && a * c + b * d >= (3.0_f64.sqrt() / 2.0) * product
+    })
+}
+
 /// B9, B10 and B12 on one thing: its parts' centers along the row's long
 /// side, at equal spacing, in progression or in beat groups.
 #[allow(clippy::too_many_lines)]
@@ -1888,6 +1964,17 @@ fn measure_row(m: &mut Measurer<'_>, law: &str, target: &Value) {
             .zip(&factors)
             .map(|(i, factor)| (parts[*i].clone(), *factor))
             .collect();
+        if deviation > OK_RATIO && smooth_row(&cs, &order, m.doc.units) {
+            m.record(
+                law,
+                thing,
+                Some(deviation),
+                "ratio",
+                MeasureState::Held,
+                "curved row",
+            );
+            return;
+        }
         m.settle(law, thing, Some(deviation), "ratio", OK_RATIO, far, |doc| {
             scale_parts(doc, &scaled)
         });
@@ -1946,6 +2033,21 @@ fn measure_row(m: &mut Measurer<'_>, law: &str, target: &Value) {
         .iter()
         .map(|(_, dx, dy)| m.doc.length(*dx, *dy))
         .fold(0.0, f64::max);
+    if smooth_row(&cs, &order, m.doc.units) {
+        if deviation <= OK_PLACE {
+            m.record(law, thing, Some(deviation), "place", MeasureState::Ok, "");
+        } else {
+            m.record(
+                law,
+                thing,
+                Some(deviation),
+                "place",
+                MeasureState::Held,
+                "curved row",
+            );
+        }
+        return;
+    }
     m.settle(
         law,
         thing,
@@ -2119,6 +2221,8 @@ fn names_law(line: &str, law: &str) -> bool {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CardRecord {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unit_removed: bool,
     pub law: String,
     pub things: Vec<u64>,
     pub motif: Vec<ThingSentence>,
@@ -2128,6 +2232,35 @@ pub struct CardRecord {
 }
 
 impl CardRecord {
+    /// Only remove a single placed shape, never a complete arrangement.
+    pub(crate) fn unused_unit(
+        &self,
+        lines: &[ThingSentence],
+        language: ResolvedInstructionLanguage,
+        definitions: &[MacroDefinition],
+    ) -> Option<usize> {
+        if self.law != "C2" || !self.unarranged() {
+            return None;
+        }
+        let [unit] = self.motif.as_slice() else {
+            return None;
+        };
+        let mut found = lines
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| self.things.contains(&s.thing));
+        let (index, line) = found.next()?;
+        if line != unit || found.next().is_some() {
+            return None;
+        }
+        let locks = locks_of(definitions)?;
+        let (plan, _, read) = plan_of(&line.text, language, definitions, Some(&locks))?;
+        let [layer] = plan.plan.layers.as_slice() else {
+            return None;
+        };
+        (read == [true] && layer.action == "place" && layer.count == 1).then_some(index)
+    }
+
     pub(crate) fn unarranged(&self) -> bool {
         !self.built && self.reason != "unchanged"
     }
@@ -2208,6 +2341,43 @@ fn plan_of(
         lines,
         read,
     ))
+}
+
+// Only the writing card has an opportunity to hand placement back to the writer.
+fn crowded_small_card(score: &Score, value: &Value) -> bool {
+    let Some(targets) = value["targets"].as_array() else {
+        return false;
+    };
+    let Some(extent) = value["extent"].as_str().and_then(|s| s.parse::<f64>().ok()) else {
+        return false;
+    };
+    let positions = layers(score);
+    let mut area = 0.0;
+    for target in targets {
+        let count = target["count"].as_u64().unwrap_or_default();
+
+        let Some(mark) = target["layer"]
+            .as_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .and_then(|i| positions.get(&i))
+            .and_then(|v| v.first())
+            .map(|&i| &score.instructions[i])
+        else {
+            continue;
+        };
+        if crate::laws::is_line(mark.primitive) || mark.primitive == inku_score::Primitive::Arc {
+            continue;
+        }
+        let axes = mark
+            .radius
+            .map(|r| 4.0 * r * r)
+            .or_else(|| mark.size.map(|s| s.x * s.y))
+            .unwrap_or_default();
+        area += std::f64::consts::FRAC_PI_4
+            * axes
+            * f64::from(u32::try_from(count).unwrap_or(u32::MAX));
+    }
+    area > extent * extent / 2.0
 }
 
 /// A card's value with its things named as the layers of their sentences: one
@@ -2306,6 +2476,7 @@ pub(crate) fn build_cards_with_locks(
             .collect();
         if law == "C4" && prior.is_some_and(|card| card.built) && motif.len() >= 2 {
             records.push(CardRecord {
+                unit_removed: false,
                 law: law.to_owned(),
                 things,
                 motif,
@@ -2328,6 +2499,7 @@ pub(crate) fn build_cards_with_locks(
             Ok(built) => {
                 sentences = built;
                 records.push(CardRecord {
+                    unit_removed: false,
                     law: law.to_owned(),
                     things,
                     motif,
@@ -2336,6 +2508,7 @@ pub(crate) fn build_cards_with_locks(
                 });
             }
             Err(reason) => records.push(CardRecord {
+                unit_removed: false,
                 law: law.to_owned(),
                 things,
                 motif,
@@ -2387,8 +2560,17 @@ fn build_card(
             .sum();
         counts.insert(layer, marks);
     }
+    let requested = value["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["count"].as_u64())
+        .sum::<u64>();
     let (value, kept) =
         card_value(law, value, &layers_of, &read, &counts).ok_or("not_one_sentence")?;
+    if law == "C1" && requested <= 9 && crowded_small_card(&score, &value) {
+        return Err("crowded_marks".into());
+    }
     let context = LawsContext::new_with_plugins(
         score,
         &composed,
@@ -2523,6 +2705,86 @@ mod tests {
                 .map(|i| doc.numbers(i).values.clone())
                 .collect(),
         )
+    }
+
+    #[test]
+    fn only_a_refused_single_pattern_unit_can_be_removed() {
+        for (text, eligible) in [
+            (
+                "place one yellow gouache thick empty sides 6 polygon diameter 0.125 rotated 30.0 degrees at horizontal 0.5, vertical 0.5.",
+                true,
+            ),
+            ("tile 20 red squares.", false),
+            ("place two blue circles.", false),
+            ("place one red circle and one blue circle.", false),
+        ] {
+            let lines = sentences(&[(1, text), (2, "place one red circle.")]);
+            let mut card:CardRecord=serde_json::from_value(json!({"law":"C2","things":[1],"motif":[lines[0]],"built":false,"reason":"too_many_instructions"})).unwrap();
+            assert!(!card.unit_removed);
+            assert_eq!(
+                card.unused_unit(&lines, ResolvedInstructionLanguage::En, &[])
+                    .is_some(),
+                eligible,
+                "{text}"
+            );
+            card.reason = "unchanged".into();
+            assert!(
+                card.unused_unit(&lines, ResolvedInstructionLanguage::En, &[])
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn pattern_instruction_budget_retries_one_step_only() {
+        let mut lines = sentences(&[(
+            1,
+            "place one blue gouache flat square width 0.125, height 0.125 at horizontal 0.5, vertical 0.5.",
+        )]);
+        lines.extend((0..58).map(|_| ThingSentence {
+            thing: 0,
+            text: "place one red circle diameter 0.02 at horizontal 0.1, vertical 0.1.".into(),
+        }));
+        let run = |pattern, colors| {
+            rhythm_card(
+                &lines,
+                "Aspect ratio 1:1.",
+                ResolvedInstructionLanguage::En,
+                "square",
+                "C2",
+                json!({"thing":1,"area":"whole","pattern":pattern,"unit":"1/8","colors":colors}),
+            )
+        };
+        let pie = run("ichimatsu", json!(["blue", "white"])).unwrap();
+        assert_eq!(pie.len(), 1);
+        assert!(
+            pie[0].text.contains("49") && pie[0].text.contains("0.142856"),
+            "{pie:?}"
+        );
+        assert_eq!(
+            run("kikko", json!(["yellow"])).unwrap_err(),
+            "too_many_instructions"
+        );
+    }
+
+    #[test]
+    fn dense_card_refuses_only_small_crowded_sets() {
+        let run = |count, diameter| {
+            let text = format!(
+                "scatter {count} blue pen circles diameter {diameter} in the range horizontal 0.1 to 0.4, vertical 0.1 to 0.4."
+            );
+            rhythm_card(
+                &sentences(&[(1, &text)]),
+                "Aspect ratio 1:1.",
+                ResolvedInstructionLanguage::En,
+                "square",
+                "C1",
+                json!({"targets":[{"thing":1,"count":count}],"spot":"center","extent":"0.25"}),
+            )
+        };
+        assert_eq!(run(9, "0.066491").unwrap_err(), "crowded_marks");
+        assert!(run(9, "0.066490").is_ok());
+        assert!(run(10, "0.1").is_ok());
     }
 
     #[test]
@@ -2966,6 +3228,107 @@ mod tests {
         assert!((doc.numbers(1).values[0] - 0.5).abs() < 1e-6);
     }
 
+    #[test]
+    fn b8_uses_the_nearest_triangle_center_in_paper_units() {
+        use MeasureState::{Far, Fitted, Ok};
+        let square = [1., 1.];
+        let portrait = [1., 2.];
+        for ([w, h, x, y], angle, units, axis, state, deviation, goal) in [
+            (
+                [0.335705, 0.290729, 0.5, 0.451545],
+                0,
+                square,
+                "both",
+                Ok,
+                0.,
+                0.451545,
+            ),
+            (
+                [0.34999, 0.3031, 0.5, 0.449483],
+                0,
+                square,
+                "both",
+                Ok,
+                0.,
+                0.449483,
+            ),
+            (
+                [0.357133, 0.309286, 0.5, 0.448452],
+                0,
+                square,
+                "both",
+                Ok,
+                0.,
+                0.448452,
+            ),
+            ([0.4, 0.2, 0.5, 0.5], 0, square, "both", Ok, 0., 0.5),
+            // A wide triangle's circumcenter lies 0.1 below its box center.
+            ([0.4, 0.2, 0.5, 0.3], 0, square, "both", Fitted, 0.1, 0.4),
+            ([0.4, 0.2, 0.5, 0.2], 0, square, "both", Far, 0.2, 0.2),
+            (
+                [0.4, 0.2, 0.3, 0.55],
+                180,
+                portrait,
+                "horizontal",
+                Ok,
+                0.,
+                0.55,
+            ),
+            ([0.4, 0.2, 0.6, 0.3], 90, portrait, "vertical", Ok, 0., 0.3),
+            ([0.2, 0.3, 0.5, 0.45], 0, square, "both", Ok, 0., 0.45),
+            // The centroid and box center are equidistant. Prefer the box.
+            (
+                [0.4, 0.3, 0.5, 0.475],
+                0,
+                square,
+                "both",
+                Fitted,
+                0.025,
+                0.5,
+            ),
+        ] {
+            let line = format!(
+                "place one red triangle width {w}, height {h} rotated {angle} degrees at horizontal {x}, vertical {y}."
+            );
+            let b8 = two_things("B8", json!({"targets":[{"thing":1,"axis":axis}]}));
+            let mut doc = ThingDocument::new(
+                &sentences(&[(1, &line)]),
+                ResolvedInstructionLanguage::En,
+                units,
+            );
+            let r = measure(&mut doc, &b8, true);
+            assert_eq!(r[0].state, state, "{line} {r:?}");
+            assert!(
+                (r[0].deviation.unwrap() - deviation).abs() < 1e-6,
+                "{line} {r:?}"
+            );
+            assert!((doc.numbers(0).values[1] - goal).abs() < 1e-6);
+            if state != MeasureState::Fitted {
+                assert_eq!(doc.lines, [line]);
+            }
+        }
+    }
+
+    #[test]
+    fn b8_keeps_the_box_center_for_a_composite_thing() {
+        let b8 = two_things("B8", json!({"targets":[{"thing":1,"axis":"both"}]}));
+        let lines = sentences(&[
+            (
+                1,
+                "place one red triangle width 0.4, height 0.2 at horizontal 0.5, vertical 0.4.",
+            ),
+            (
+                1,
+                "place one black circle diameter 0.01 at horizontal 0.5, vertical 0.4.",
+            ),
+        ]);
+        let mut doc = ThingDocument::new(&lines, ResolvedInstructionLanguage::En, [1., 1.]);
+        assert_eq!(measure(&mut doc, &b8, true)[0].state, MeasureState::Fitted);
+        for i in 0..2 {
+            assert!((doc.numbers(i).values[1] - 0.5).abs() < 1e-6);
+        }
+    }
+
     /// Two parts symmetric about B8's axis, or both on it, stand as they are;
     /// two that are neither go to 0.382 and 0.618.
     #[test]
@@ -3033,6 +3396,121 @@ mod tests {
             let mut no_law = make(&[(1, line)]);
             measure(&mut no_law, &answer, true);
             assert_eq!(no_law.lines[0], line);
+        }
+    }
+
+    #[test]
+    fn curved_rows_survive_measurement_and_refit() {
+        for (name, law, points, state) in [
+            (
+                "lane",
+                "B9",
+                &[
+                    [0.340905, 0.965458],
+                    [0.348126, 0.896753],
+                    [0.362489, 0.829179],
+                    [0.383837, 0.763477],
+                    [0.411936, 0.700366],
+                    [0.446477, 0.640538],
+                    [0.487084, 0.584649],
+                    [0.53331, 0.53331],
+                    [0.584649, 0.487084],
+                    [0.640538, 0.446477],
+                    [0.700366, 0.411936],
+                    [0.763477, 0.383837],
+                    [0.829179, 0.362489],
+                    [0.896753, 0.348126],
+                    [0.965458, 0.340905],
+                ] as &[[f64; 2]],
+                MeasureState::Held,
+            ),
+            (
+                "swing",
+                "B9",
+                &[
+                    [0.211, 0.539667],
+                    [0.089, 0.539667],
+                    [0.329, 0.539667],
+                    [0.451, 0.539667],
+                    [0.27, 0.746],
+                ] as &[[f64; 2]],
+                MeasureState::Fitted,
+            ),
+            (
+                "footprints",
+                "B10",
+                &[
+                    [0.009, 0.978],
+                    [0.0835, 0.9741],
+                    [0.1538, 0.963],
+                    [0.2193, 0.9454],
+                    [0.2796, 0.9223],
+                    [0.3345, 0.8944],
+                    [0.3843, 0.8632],
+                    [0.429, 0.8296],
+                    [0.4686, 0.7939],
+                    [0.5039, 0.7573],
+                    [0.535, 0.7202],
+                    [0.5621, 0.6829],
+                    [0.5854, 0.6456],
+                    [0.6051, 0.6085],
+                    [0.622, 0.5723],
+                    [0.6363, 0.537],
+                    [0.6481, 0.5027],
+                    [0.6576, 0.4695],
+                    [0.665, 0.4374],
+                    [0.6705, 0.4064],
+                    [0.6741, 0.3767],
+                    [0.6761, 0.3483],
+                ] as &[[f64; 2]],
+                MeasureState::Held,
+            ),
+            (
+                "sparrows",
+                "B9",
+                &[[0.80725, 0.4215], [0.8095, 0.4645], [0.9025, 0.4675]] as &[[f64; 2]],
+                MeasureState::Fitted,
+            ),
+            (
+                "pencils",
+                "B9",
+                &[
+                    [0.305, 0.25],
+                    [0.825, 0.25],
+                    [0.63, 0.855],
+                    [0.11, 0.65],
+                    [0.24, 0.65],
+                    [0.37, 0.65],
+                    [0.5, 0.65],
+                    [0.63, 0.9525],
+                    [0.76, 0.65],
+                    [0.89, 0.65],
+                ] as &[[f64; 2]],
+                MeasureState::Fitted,
+            ),
+        ] {
+            let answer:CompositionAnswer=serde_json::from_value(json!({
+"thesis":"x","form":"one_corner","things":[{"thing":1,"what":"円","role":"focal","kind":"cluster","quote":"円"}],
+"main_law":law,"laws":{(law):{"targets":[{"thing":1,"change":"spacing","toward":"top","ratio":"0.382"}]}},"reason":"r"
+})).unwrap();
+            let lines = points
+                .iter()
+                .map(|[x, y]| {
+                    format!("「物」（横{x:.6}、縦{y:.6}）に、直径0.002の黒の塗りの円を1個置く。")
+                })
+                .collect::<Vec<_>>();
+            let rows = lines.iter().map(|s| (1, s.as_str())).collect::<Vec<_>>();
+            let mut doc =
+                ThingDocument::new(&sentences(&rows), ResolvedInstructionLanguage::Ja, [1., 1.]);
+            let before = doc.lines.clone();
+            let records = measure(&mut doc, &answer, true);
+            assert_eq!(records[0].state, state, "{name}: {records:?}");
+            if state == MeasureState::Held {
+                refit(&mut doc, &answer);
+                assert_eq!(doc.lines, before);
+            } else {
+                assert_ne!(doc.lines, before);
+            }
         }
     }
 
@@ -3792,6 +4270,7 @@ mod tests {
             }
             for built in [false, true] {
                 let card = CardRecord {
+                    unit_removed: false,
                     law: law.to_owned(),
                     things: vec![1],
                     motif: written.clone(),

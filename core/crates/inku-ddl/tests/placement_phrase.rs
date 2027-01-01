@@ -1121,3 +1121,134 @@ fn a_scene_with_a_bound_count_moves_as_one_body() {
         );
     }
 }
+
+#[test]
+fn counted_groups_share_the_ordered_score() {
+    for (jp, en) in [
+        ("", ""),
+        (
+            "画面の横0.1〜0.9、縦0.4〜0.6の範囲に、",
+            "In the range horizontal 0.1 to 0.9, vertical 0.4 to 0.6, ",
+        ),
+        (
+            "画面の横0.3、縦0.7の位置に、",
+            "At horizontal 0.3, vertical 0.7, ",
+        ),
+        (
+            "画面の横0.1、縦0.5から横0.9、縦0.5まで、",
+            "From horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, ",
+        ),
+        (
+            "「帯」（横0.1〜0.9、縦0.4〜0.6）に、",
+            r#"On "band" (horizontal 0.1 to 0.9, vertical 0.4 to 0.6), "#,
+        ),
+    ] {
+        for (verb, action) in [
+            ("散らす", "scatter"),
+            ("並べる", "line up"),
+            ("置く", "place"),
+            ("敷き詰める", "tile"),
+        ] {
+            for (n, count) in [
+                (1, "one group"),
+                (2, "2 groups"),
+                (3, "three groups"),
+                (73, "73 groups"),
+            ] {
+                let (j, e) = if n == 3 {
+                    (
+                        "赤い円と黒い点と青い四角",
+                        "a red circle and a black point and a blue square",
+                    )
+                } else {
+                    ("赤い円と黒い点", "a red circle and a black point")
+                };
+                let reference = format!("{jp}{j}の組を順に繰り返して、{n}個{verb}。");
+                let score = |line: &str| {
+                    let result = compile(line);
+                    // Two endpoints are a row path. Other actions retain the
+                    // ordered form's rejection of that path.
+                    if jp.contains("から") && (action != "line up" || n == 1) {
+                        assert!(result.score().is_none(), "{line}");
+                        return Vec::new();
+                    }
+                    let score = result
+                        .score()
+                        .unwrap_or_else(|| panic!("{line} {:?}", result.upstream_diagnostics()));
+                    assert_eq!(
+                        score.placement_groups[0]
+                            .cycle_members
+                            .as_ref()
+                            .unwrap()
+                            .occurrence_count,
+                        n,
+                        "{line}"
+                    );
+                    serde_json::to_vec(score).unwrap()
+                };
+                let expected = score(&reference);
+                for line in [
+                    format!("{jp}{j}の組を{n}個{verb}。"),
+                    format!("{en}{action} {count} of {e}."),
+                    format!("{en}{action} {n}, repeating a group of {e} in order."),
+                ] {
+                    assert!(score(&line) == expected, "{line} vs {reference}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn unrecognized_group_counts_preserve_the_original_omissions() {
+    for (line, downstream) in [
+        (
+            "scatter groups of a red circle and a blue square.",
+            vec!["UnsupportedCoordinatedGroup"],
+        ),
+        (
+            "scatter 73 groups of a red circle.",
+            vec!["MissingPlaceAction"],
+        ),
+        (
+            "scatter 20 groups of three red circles and a blue square.",
+            vec!["UnsupportedCoordinatedGroup"],
+        ),
+        (
+            "scatter 3 groups of a red circle and a blue square alternating with a black point.",
+            vec!["MissingPlaceAction"; 3],
+        ),
+        (
+            "scatter 20 pairs of a red circle and a blue square.",
+            vec!["UnsupportedCoordinatedGroup"],
+        ),
+        (
+            "scatter 20 sets of a red circle and a blue square.",
+            vec!["UnsupportedCoordinatedGroup"],
+        ),
+    ] {
+        let result = compile(line);
+        assert!(
+            result.score().is_none_or(|s| s.instructions.is_empty()),
+            "{line}"
+        );
+        assert_eq!(
+            result
+                .upstream_diagnostics()
+                .iter()
+                .map(|d| d.reason.as_str())
+                .collect::<Vec<_>>(),
+            ["unresolved_clause"],
+            "{line}"
+        );
+        assert_eq!(
+            result
+                .downstream_diagnostics()
+                .iter()
+                .map(|d| format!("{:?}", d.reason))
+                .collect::<Vec<_>>(),
+            downstream,
+            "{line}"
+        );
+    }
+}

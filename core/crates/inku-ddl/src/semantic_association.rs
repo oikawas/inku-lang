@@ -1076,6 +1076,24 @@ fn collect_semantic_member_sequences(
             })
             .collect::<Vec<_>>();
         if operators.is_empty() {
+            if let Some((sequence, unit_head_starts)) = counted_group_sequence(
+                document,
+                clause,
+                clause_index,
+                &sentence_ends,
+                macro_parameter_binding,
+            ) {
+                if let Some(quantity) = &sequence.quantity {
+                    claimed_quantity_starts.insert(quantity.provenance.span.start_byte);
+                }
+                // The group word stands for the order word: it is owned once.
+                claimed_value_starts.insert(sequence.operator.provenance.source.span.start_byte);
+                pending.push(PendingSemanticSequence {
+                    target_head_start: unit_head_starts[0][0],
+                    sequence,
+                    unit_head_starts,
+                });
+            }
             continue;
         }
         if operators.len() > 1 {
@@ -1323,6 +1341,80 @@ fn collect_semantic_member_sequences(
     )
 }
 
+/// `AとBの組をN個` and `N groups of A and B`: a count on a group, with
+/// no order word, reads as the group repeated in order.
+fn counted_group_sequence(
+    document: &NormalizedDdlDocument,
+    clause: &crate::ClauseSegment,
+    clause_index: usize,
+    sentence_ends: &[usize],
+    binding: Option<&MacroParameterBindingResult>,
+) -> Option<(SemanticSequence, Vec<Vec<usize>>)> {
+    let words = binding
+        .into_iter()
+        .flat_map(|b| &b.complete)
+        .filter_map(|word| (word.clause_index == clause_index).then_some(word.atom_index));
+    let (group_index, number_index, heads) =
+        crate::clause::counted_group(clause, document.language(), words)?;
+    let group_atom = &clause.atoms[group_index];
+    let number_atom = &clause.atoms[number_index];
+    if binding.is_some_and(|b| macro_parameter_binding_owns_span(b, number_atom.span())) {
+        return None;
+    }
+    let ClauseAtom::UnattachedExactNumber(number) = number_atom else {
+        return None;
+    };
+    let region_index = indexed_sentence_region(sentence_ends, group_atom.span());
+    let mut operator = project_semantic_term(
+        document,
+        crate::saijiki::reader().asset_id(),
+        "jun",
+        "順に",
+        group_atom.span(),
+        region_index,
+        clause_index,
+        group_index,
+    );
+    operator.provenance.source.surface =
+        document.source()[group_atom.span().start_byte..group_atom.span().end_byte].to_owned();
+    let mut marked = heads.clone();
+    if document.language() == ResolvedInstructionLanguage::Ja {
+        marked.push(number_index);
+    }
+    let mut markers = member_sequence_markers(
+        document,
+        clause,
+        clause_index,
+        region_index,
+        group_index,
+        &marked,
+    );
+    markers.retain(|m| m.span != group_atom.span());
+    let sequence = SemanticSequence {
+        kind: SemanticSequenceKind::Units,
+        operator,
+        items: Vec::new(),
+        units: Vec::new(),
+        quantity: Some(SemanticQuantity {
+            value: number.value,
+            provenance: source_occurrence(
+                document,
+                number.span,
+                region_index,
+                clause_index,
+                number_index,
+            ),
+        }),
+        markers,
+        progression: SemanticSequenceProgression::Repeat,
+    };
+    let unit = heads
+        .iter()
+        .map(|&index| clause.atoms[index].span().start_byte)
+        .collect();
+    Some((sequence, vec![unit]))
+}
+
 fn sequence_field_candidate(atom: &ClauseAtom) -> bool {
     matches!(
         atom,
@@ -1457,7 +1549,7 @@ fn sequence_unit_head_indices(
         matches!(
             atom,
             ClauseAtom::GrammarMarker {
-                marker_id: MarkerId::JaGroup | MarkerId::EnGroupOf,
+                marker_id: MarkerId::JaGroup | MarkerId::EnGroupOf | MarkerId::EnGroupsOf,
                 ..
             }
         )
@@ -1496,6 +1588,21 @@ fn sequence_unit_head_indices(
                 .then_some(index)
             });
             let Some(with_index) = with_index else {
+                // `repeating a group of A and B in order`: the group is the one entry.
+                if operator_id == "in_order"
+                    && !clause.atoms[group_index + 1..]
+                        .iter()
+                        .any(|atom| matches!(atom, ClauseAtom::UnattachedExactNumber(_)))
+                {
+                    let grouped = selected
+                        .iter()
+                        .copied()
+                        .filter(|index| group_index < *index)
+                        .collect::<Vec<_>>();
+                    if grouped.len() >= 2 {
+                        return vec![grouped];
+                    }
+                }
                 return Vec::new();
             };
             let grouped = selected
@@ -3050,7 +3157,7 @@ fn associate_instrument_phrases(
             matches!(
                 atom,
                 ClauseAtom::GrammarMarker {
-                    marker_id: MarkerId::JaGroup | MarkerId::EnGroupOf,
+                    marker_id: MarkerId::JaGroup | MarkerId::EnGroupOf | MarkerId::EnGroupsOf,
                     ..
                 }
             )

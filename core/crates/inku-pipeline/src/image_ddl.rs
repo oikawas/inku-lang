@@ -1745,13 +1745,11 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn japanese_alternation_with_rotation_or_a_path_and_groups_without_repetition_are_ambiguous() {
+    fn japanese_alternation_with_rotation_or_a_path_is_ambiguous() {
         let ja = ResolvedInstructionLanguage::Ja;
         let compiler = a4_compiler();
         for line in [
             "画面の横0.1、縦0.5から横0.9、縦0.5まで、幅0.1、高さ0.05の回転30度の赤い楕円と幅0.05、高さ0.1の青い四角を交互に6個並べる。",
-            "赤い円と青い線の組を3個並べる。",
-            "直径0.02の黒い点と直径0.1の白い円の組を8個散らす。",
             "「列」（横0.1、縦0.5から横0.5、縦0.2から横0.9、縦0.5まで）に、直径0.1の赤い円と直径0.05の青い円を交互に6個並べる。",
         ] {
             let source = image_ddl_source(line, w003(), ja);
@@ -1761,6 +1759,50 @@ pub(crate) mod tests {
                 check.problems[0].kind, "ambiguous_entity_ownership",
                 "{line}"
             );
+        }
+    }
+
+    #[test]
+    fn over_budget_scene_groups_report_the_resource_limit() {
+        let package: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../docs/plugins/akikusa-nihonga/package.json"
+        ))
+        .unwrap();
+        let definitions: Vec<_> = package["words"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|w| MacroDefinition::from_json(&w["definition"].to_string()).unwrap())
+            .collect();
+        for repeat in ["", "順に繰り返して、"] {
+            let line = format!("｛すすき｝と円の組を{repeat}20個散らす。");
+            let doc = crate::description_laws::locked_document(
+                &line,
+                ResolvedInstructionLanguage::Ja,
+                &definitions,
+            )
+            .unwrap()
+            .with_definition_names(&definitions);
+            let check = check_image_document(&doc, &definitions, &a4_compiler()).unwrap();
+            assert!(
+                check.problems.iter().any(|p| p.kind == "resource_limit"),
+                "{line}: {:?}",
+                check.problems
+            );
+        }
+    }
+
+    #[test]
+    fn counted_groups_are_drawable() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let compiler = a4_compiler();
+        for line in [
+            "赤い円と青い線の組を3個並べる。",
+            "直径0.02の黒い点と直径0.1の白い円の組を8個散らす。",
+        ] {
+            let source = image_ddl_source(line, w003(), ja);
+            let check = check_image_ddl(&source, ja, &compiler).unwrap();
+            assert!(check.problems.is_empty(), "{line}: {:?}", check.problems);
         }
     }
 

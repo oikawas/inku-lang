@@ -1243,6 +1243,20 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.734 (2027-01-01 / Build 1827)
+
+- You can now write “Scatter 8 groups of a circle and a point.” The shapes in each group share a center. Saved pictures stay the same. Drawing an old instruction again uses the group count you wrote (DDL 44, DDL engine 92).
+
+## v2.15.733 (2027-01-01 / Build 1826)
+
+- Coloring a drawing from a description now preserves polygon sides, alternating colors and color transitions. It keeps broad continuations of the ground, faint veils and small details such as pupils. Color choices account for the surface underneath and recognize more color names, including 杏色 and mustard.
+
+## v2.15.732 (2027-01-01 / Build 1825)
+
+- Fixed a centering issue in In words that could move an inscribed triangle outside its circle.
+
+- In words now preserves gently curving rows such as lane markings and footprints. It checks for excessive overlap in small groups of large marks, retries patterns with slightly larger tiles and removes a lone unused tile when tiling fails.
+
 ## v2.15.731 (2027-01-01 / Build 1824)
 
 - In words and From image now give the writer guidance on curves, stroke widths and fills, triangle placement and sizing, and fading. The writer also gets guidance on keeping a scene inside a window or vessel instead of filling the canvas.

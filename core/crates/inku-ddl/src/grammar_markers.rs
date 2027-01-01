@@ -19,6 +19,7 @@ pub enum MarkerId {
     JaTo,
     JaBackground,
     EnGroupOf,
+    EnGroupsOf,
     EnBackground,
     EnA,
     EnAn,
@@ -84,6 +85,7 @@ impl MarkerId {
             Self::JaTo => "と",
             Self::JaBackground => "背景",
             Self::EnGroupOf => "group of",
+            Self::EnGroupsOf => "groups of",
             Self::EnBackground => "background",
             Self::EnA => "a",
             Self::EnAn => "an",
@@ -117,6 +119,7 @@ impl MarkerId {
             | Self::JaTo
             | Self::JaBackground => ResolvedInstructionLanguage::Ja,
             Self::EnGroupOf
+            | Self::EnGroupsOf
             | Self::EnBackground
             | Self::EnA
             | Self::EnAn
@@ -145,7 +148,7 @@ impl MarkerId {
             | Self::JaSequenceTe
             | Self::EnRepeating
             | Self::EnShiftingThrough => SEQUENCE,
-            Self::JaGroup | Self::EnGroupOf => GROUP,
+            Self::JaGroup | Self::EnGroupOf | Self::EnGroupsOf => GROUP,
             Self::JaWo => ATTACHMENT | FILL | SEQUENCE,
             Self::JaNi | Self::JaHe | Self::EnIn | Self::EnAt | Self::EnOn | Self::EnTo => {
                 ATTACHMENT
@@ -251,6 +254,11 @@ const GRAMMAR_MARKERS: &[GrammarMarkerDefinition] = &[
         priority: GRAMMAR_MARKER_PRIORITY,
     },
     GrammarMarkerDefinition {
+        id: MarkerId::EnGroupsOf,
+        match_kind: MarkerMatchKind::EnglishWord,
+        priority: GRAMMAR_MARKER_PRIORITY,
+    },
+    GrammarMarkerDefinition {
         id: MarkerId::EnBackground,
         match_kind: MarkerMatchKind::EnglishWord,
         priority: GRAMMAR_MARKER_PRIORITY,
@@ -333,7 +341,7 @@ mod tests {
 
     #[test]
     fn registry_has_unique_language_surface_and_identity_rows() {
-        assert_eq!(GRAMMAR_MARKERS.len(), 27);
+        assert_eq!(GRAMMAR_MARKERS.len(), 28);
         assert_eq!(
             GRAMMAR_MARKERS
                 .iter()

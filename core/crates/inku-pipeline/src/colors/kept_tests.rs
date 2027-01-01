@@ -4,7 +4,7 @@ use inku_ddl::ResolvedInstructionLanguage::Ja;
 
 // The answer fades this row so that it changes the picture even if both
 // circles keep their original colors.
-const ROW: &str = "画面の横0.1、縦0.9から横0.8、縦0.9まで、直径0.02の黒の塗りの円を4個並べる。";
+const ROW: &str = "画面の横0.1、縦0.9から横0.8、縦0.9まで、直径0.02の黒の塗りの円を5個並べる。";
 fn scene(ground: &str, base: &str, ink: &str, x: &str, description: &str) -> ColorsContext {
     let source = format!(
         "画面比1:1。\n背景を{ground}で埋める。\n画面の横0.4、縦0.5の位置に、直径0.6の{base}の塗りの円を1個置く。\n画面の横{x}、縦0.5の位置に、直径0.1の{ink}の塗りの円を1個置く。\n{ROW}"
@@ -138,7 +138,17 @@ fn color_words_protect_their_layers_and_ground() {
         ("ターコイズ", &[Color::Blue, Color::Green][..]),
         ("水色 空色 瑠璃", &[Color::Blue][..]),
         ("墨色", &[Color::Black, Color::Gray][..]),
-        ("オレンジ 栗色", &[Color::Orange][..]),
+        (
+            "オレンジ 栗色 杏色 蜜柑色 狐色 apricots",
+            &[Color::Orange][..],
+        ),
+        ("朽葉色 枯れ色 枯葉色", &[Color::Orange, Color::Yellow][..]),
+        ("芥子色 mustard", &[Color::Yellow, Color::Orange][..]),
+        ("卵色", &[Color::Yellow, Color::White][..]),
+        ("若葉色 mint", &[Color::Green][..]),
+        ("浅葱色", &[Color::Blue, Color::Green][..]),
+        ("鮭色 salmon", &[Color::Red, Color::Orange][..]),
+        ("peach", &[Color::Orange, Color::Red][..]),
         (
             "赤銅 柿色 煉瓦色 錆色 珊瑚色",
             &[Color::Red, Color::Orange][..],
@@ -200,6 +210,198 @@ fn color_words_protect_their_layers_and_ground() {
     assert!(layers.contains_key(&0) && layers.contains_key(&1));
 }
 
+#[test]
+fn held_boundaries_and_part_note() {
+    let rect = |width: &str, height: &str, ink: &str| {
+        format!("画面の横0.5、縦0.5の位置に、幅{width}、高さ{height}の{ink}の四角を1個置く。")
+    };
+    let base = rect("0.5", "0.5", "青の塗り");
+    for (prefix, mark, expected) in [
+        ("", rect("0.2", "0.5", "白の塗り"), Some(Held::Ground)),
+        ("", rect("0.199", "0.5", "白の塗り"), None),
+        ("", rect("0.21", "0.5", "白の刷き"), Some(Held::Ground)),
+        ("", rect("1", "0.5", "黒の薄い塗り"), Some(Held::Veil)),
+        ("", rect("1", "0.499", "黒の薄い塗り"), None),
+        (
+            base.as_str(),
+            rect("0.4", "0.5", "白の薄い塗り"),
+            Some(Held::Veil),
+        ),
+        (&base, rect("0.399", "0.5", "白の薄い塗り"), None),
+        (&base, rect("0.045", "0.04", "黒の塗り"), Some(Held::Point)),
+        (&base, rect("0.046", "0.04", "黒の塗り"), None),
+        (&base, rect("0.04", "0.04", "赤の塗り"), None),
+        (&base, rect("0.04", "0.04", "黒の空の"), None),
+        (
+            &base,
+            "画面の横0.49、縦0.5から横0.51、縦0.5まで、黒の線を1本引く。".into(),
+            None,
+        ),
+    ] {
+        let source = format!("画面比1:1。\n背景を白で埋める。\n{prefix}\n{mark}\n{ROW}");
+        let ctx = written(&source);
+        let layer = usize::from(!prefix.is_empty());
+        assert_eq!(ctx.score.instructions.len(), layer + 2, "{mark}");
+        assert_eq!(ctx.held.get(&layer).copied(), expected, "{mark}");
+        for (at, lang) in [Ja, inku_ddl::ResolvedInstructionLanguage::En]
+            .into_iter()
+            .enumerate()
+        {
+            let message = ctx.message("", lang);
+            assert_eq!(
+                message.matches(PART_NOTE[at]).count(),
+                usize::from(expected.is_some()),
+                "{mark}"
+            );
+            assert_eq!(
+                message.lines().any(|line| line.ends_with("| part")),
+                expected.is_some(),
+                "{mark}"
+            );
+        }
+    }
+}
+
+#[test]
+fn held_points_stop_at_four_and_exclude_fixed_and_object_colors() {
+    for count in [4, 5] {
+        let ctx = written(&format!(
+            "画面比1:1。\n背景を白で埋める。\n画面の横0.5、縦0.5の位置に、直径0.6の青の塗りの円を1個置く。\n画面の横0.4、縦0.5から横0.6、縦0.5まで、直径0.03の黒の塗りの円を{count}個並べる。"
+        ));
+        assert_eq!(
+            ctx.held.get(&1).copied(),
+            (count == 4).then_some(Held::Point)
+        );
+        if count == 4 {
+            for (objects, fixed) in [
+                (BTreeSet::from([1]), BTreeMap::new()),
+                (BTreeSet::new(), BTreeMap::from([(1, "C2".into())])),
+                (BTreeSet::new(), BTreeMap::from([(1, "B15".into())])),
+            ] {
+                assert!(
+                    held_layers(&ctx.score, &[1], &objects, &fixed, &ctx.now, ctx.units).is_empty()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn held_parts_survive_laws_that_change_the_rest() {
+    let support = "画面の横0.4、縦0.5の位置に、直径0.6の青の塗りの円を1個置く。";
+    for (role, mark) in [
+        (
+            Held::Ground,
+            "画面の横0.875、縦0.5の位置に、幅0.25、高さ0.5の白の塗りの四角を1個置く。",
+        ),
+        (
+            Held::Veil,
+            "画面の横0.4、縦0.5の位置に、直径0.56の黒の薄い塗りの円を1個置く。",
+        ),
+        (
+            Held::Point,
+            "画面の横0.4、縦0.5の位置に、直径0.03の白の塗りの円を1個置く。",
+        ),
+    ] {
+        let source = format!("画面比1:1。\n背景を白で埋める。\n{support}\n{mark}\n{ROW}");
+        let ctx = written(&source);
+        assert_eq!(ctx.held.get(&1), Some(&role));
+        assert!(!ctx.colorable.contains(&1));
+        assert_eq!(ctx.regrounded(Color::Red).unwrap().held, ctx.held);
+        for answer in [
+            json!({"main_law":"B14","laws":{"B14":{"layers":[2]},"D2":{"vivid":"yellow","layer":0}},"reason":""}),
+            json!({"main_law":"C9","laws":{"C9":{"color":"yellow","area":"15-30","layer":0,"others":"neutral"}},"reason":""}),
+            json!({"main_law":"B18","laws":{"B18":{"use":true}},"colors":{"layers":[{"layer":0,"color":"blue"},{"layer":2,"color":"yellow"}]},"reason":""}),
+            super::verification_tests::kasane(0, None),
+            json!({"main_law":"D5","laws":{"D5":{"hue":"red","layer":0}},"reason":""}),
+        ] {
+            let (score, _) =
+                paint_colors(&answer, &ctx).unwrap_or_else(|e| panic!("{role:?} {answer}: {e:?}"));
+            let marks = laws::layers(&score);
+            assert_eq!(marks[&1].len(), 1);
+            assert_eq!(
+                score.instructions[marks[&1][0]], ctx.score.instructions[1],
+                "{role:?} {answer}"
+            );
+        }
+        let stated = law_tests::described_context(
+            &source,
+            Ja,
+            &crate::laws::board_test_palette(false),
+            "白と黒",
+        )
+        .0;
+        assert!(stated.stated.contains_key(&1));
+        assert!(!stated.held.contains_key(&1));
+    }
+}
+
+#[test]
+fn supported_white_is_free_only_when_needed_for_the_second_hue() {
+    let base = "画面比1:1。\n背景を白で埋める。\n画面の横0.4、縦0.5の位置に、直径0.6の青の塗りの円を1個置く。\n画面の横0.4、縦0.5の位置に、直径0.1の白の塗りの円を1個置く。";
+    let answer = json!({"main_law":"D5","laws":{"D5":{"hue":"blue","layer":0}},"reason":""});
+    for spare in [true, false] {
+        let ctx = written(&if spare {
+            format!("{base}\n{ROW}")
+        } else {
+            base.to_owned()
+        });
+        assert!(ctx.colorable.contains(&1));
+        let (score, _) = paint_colors(&answer, &ctx).unwrap();
+        assert_eq!(score.instructions[1].color == Color::White, spare);
+    }
+}
+
+#[test]
+fn tool_search_rejects_a_color_that_merges_with_the_support() {
+    let ctx = scene("白", "青", "白", "0.4", "");
+    let (answer, _) = check(&fade(), &ctx, &ctx).unwrap();
+    let painting = Painting::new(&ctx, &answer, false);
+    let fixed = BTreeMap::from([(0, vec![Color::Blue]), (2, vec![Color::Black])]);
+    assert!(painting.seen(1, Color::Blue) >= VISIBLE);
+    assert!(
+        painting
+            .search(&[1], &fixed, Some(&[Color::Blue]))
+            .is_none()
+    );
+    assert!(
+        painting
+            .search(&[1], &fixed, Some(&[Color::White]))
+            .is_some()
+    );
+}
+
+#[test]
+fn unnamed_rows_keep_one_distinct_ink_except_under_b19() {
+    let source = format!(
+        "画面比1:1。\n背景を橙で埋める。\n画面の横0.1、縦0.3から横0.9、縦0.3まで、赤と黄を交互にして、直径0.06の塗りの円を8個並べる。\n{ROW}"
+    );
+    for (similar, strict) in [(false, false), (true, false), (false, true)] {
+        let mut palette = crate::laws::board_test_palette(false);
+        for paint in palette.observations.as_mut().unwrap() {
+            paint.concrete_rgb = match paint.abstract_color {
+                Color::Orange => [240, 120, 30],
+                Color::Red if !similar => [255, 35, 35],
+                Color::Red => [239, 120, 31],
+                Color::Yellow => [242, 121, 32],
+                _ => continue,
+            };
+        }
+        let ctx = law_tests::described_context(&source, Ja, &palette, "").0;
+        let value = if strict {
+            json!({"main_law":"B19","laws":{"B19":{"layers":[1]}},"reason":""})
+        } else {
+            json!({"main_law":"B14","laws":{"B14":{"layers":[1]}},"reason":""})
+        };
+        let (answer, _) = check(&value, &ctx, &ctx).unwrap();
+        let mut painting = Painting::new(&ctx, &answer, false);
+        let before = painting.colors_of(0);
+        assert_eq!(before.len(), 2);
+        painting.visible_fix().unwrap();
+        assert_eq!(painting.colors_of(0) == before, !similar && !strict);
+    }
+}
+
 fn named_layers(layers: Value) -> Value {
     json!({"main_law":"B14","laws":{"B14":{"layers":[2]},"B17":{"accent":"black"}},"colors":{"layers":layers},"reason":""})
 }
@@ -252,7 +454,7 @@ fn a_named_color_can_stand_out_from_its_support_alone() {
 #[test]
 fn the_new_support_color_decides_even_when_the_ground_changes() {
     for ground in ["黒", "白"] {
-        for (base, new, visible) in [("灰", "white", true), ("白", "gray", false)] {
+        for (base, new, visible) in [("灰", "white", true), ("黄", "gray", false)] {
             let ctx = scene(ground, base, "黒", "0.4", "");
             let mut a = named_layers(
                 json!([{"layer":1,"color":"blue"},{"layer":0,"color":new},{"layer":2,"color":"white"}]),

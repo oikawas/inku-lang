@@ -220,3 +220,35 @@ fn the_row_count_can_precede_or_follow_the_alternating_marker() {
         assert!(r.upstream_diagnostics().is_empty(), "{phrase}");
     }
 }
+#[test]
+fn a_counted_group_reserves_the_count_even_for_a_scene_word() {
+    for word in ["｛すすき｝", "｛葦｝"] {
+        let mut scores = Vec::new();
+        for repeat in ["", "順に繰り返して、"] {
+            let line = format!("{word}と円の組を{repeat}20個散らす。");
+            let (result, args) = compile(&line);
+            assert!(args.is_empty());
+            assert!(result.upstream_diagnostics().is_empty());
+            assert!(result.downstream_diagnostics().is_empty());
+            let score = result.score().unwrap();
+            let group = &score.placement_groups[0];
+            assert_eq!(group.members.len(), 1);
+            assert_eq!(group.cycle_members.as_ref().unwrap().occurrence_count, 20);
+            scores.push(serde_json::to_vec(score).unwrap());
+        }
+        assert_eq!(scores[0], scores[1], "{word}");
+    }
+}
+
+#[test]
+fn the_plural_group_count_precedes_an_english_word() {
+    for name in ["susuki", "reeds"] {
+        let line = format!("Scatter 3 groups of a {{{name}}} and a red circle.");
+        let (r, args) = compile(&line);
+        assert!(args.is_empty());
+        assert!(r.upstream_diagnostics().is_empty());
+        let group = &r.score().unwrap().placement_groups[0];
+        assert_eq!(group.members.len(), 1);
+        assert_eq!(group.cycle_members.as_ref().unwrap().occurrence_count, 3);
+    }
+}

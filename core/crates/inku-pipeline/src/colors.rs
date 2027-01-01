@@ -1600,8 +1600,7 @@ impl ColorsContext {
     }
 
     /// The drawn lightness difference of a layer in a color from the ground.
-    /// A layer the estimate does not read (a computer's screen) is taken as
-    /// seen.
+    /// A layer the estimate cannot read is taken as seen.
     fn seen(&self, layer: usize, color: Color) -> f64 {
         match self.look(layer, color) {
             Some(look) if look.read => look.contrast,

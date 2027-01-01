@@ -175,9 +175,15 @@ fn every_lower_copy_keeps_the_rows_fade() {
 
 #[test]
 fn unchanged_words_and_implicit_ink_follow_the_new_ground() {
-    let source = format!(
-        "{HEAD}{CIRCLE}｛青葉｝。\n｛雲｝。\n{REEDS}\n画面の横0.7、縦0.7の位置に、直径0.2の塗りの円を1個置く。"
-    );
+    let source = format!("{HEAD}{CIRCLE}｛青葉｝。\n｛雲｝。\n{REEDS}");
+    let mut answer = kasane(0, None);
+    answer["ground"] = json!("gray");
+    answer["laws"]["C7"]["omote"] = json!("white");
+    answer["laws"]["C7"]["ura"] = json!("black");
+    let (_, score) = verify(&source, Ja, &public_words(), answer);
+    assert_eq!(score.background, Color::Gray);
+
+    let source = format!("{HEAD}{CIRCLE}画面の横0.7、縦0.7の位置に、直径0.2の塗りの円を1個置く。");
     let mut answer = kasane(0, None);
     answer["ground"] = json!("purple");
     answer["laws"]["C7"]["omote"] = json!("white");

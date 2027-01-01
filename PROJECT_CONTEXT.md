@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- DDL 44 / DDL engine 92 / Render 121 — Read counted groups and the English form `repeating a group of … in order`.
 - DDL 42 / DDL engine 90 / Render 121 — Read object words alongside colored shapes and distinguish the sequence count from a scene word’s own count.
 - Render 121 and Onpu 18 — Large watercolor washes are less likely to break into small islands or leave holes along their edges.
 - Render 120 and Onpu 18 — Stacks of similar shapes now sway one tier at a time. A roof and wall or a head and body that meet at the edge can sway together.

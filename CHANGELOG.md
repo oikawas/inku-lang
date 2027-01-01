@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- You can now write “Scatter 8 groups of a circle and a point.” The shapes in each group share a center. Saved pictures stay the same. Drawing an old instruction again uses the group count you wrote (DDL 44, DDL engine 92).
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.

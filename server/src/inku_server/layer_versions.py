@@ -464,7 +464,10 @@
 # group of shapes.
 # 90: Keep word and shape members separate from color cycles and bind the
 # repetition count to the sequence, not to a scene word.
-DDL_ENGINE_VERSION = "91"
+# 91: Omit rows with unreadable positions, fill near-square tile grids
+# and stand long lines upright in horizontal rows.
+# 92: Repeat a counted group as one unit and reserve its count for the group.
+DDL_ENGINE_VERSION = "92"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -568,4 +571,7 @@ DDL_ENGINE_VERSION = "91"
 # 42: `黄色い` is a color word. `点線`, `破線` and `実線` name a line in a sentence
 # without a shape word. A leading point or two points, as well as a
 # range, places a group of shapes or shapes that alternate or repeat in order.
-DDL_VERSION = "43"
+# 43: Accept additional numeric positions and ranges for lines and rows.
+# 44: Read a count after 組 or before group of / groups of, and an
+# English group repeated in order.
+DDL_VERSION = "44"

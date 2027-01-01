@@ -472,6 +472,8 @@ a group of <shape A> and <shape B>
 
 Do not define it with parenthesized commands. Internal primitive count and outer occurrence count remain separate.
 
+To repeat a group, count it once before `group of` or `groups of` (DDL 44). `Scatter 8 groups of a diameter 0.1 white circle and a diameter 0.02 black point.` places eight white circles with a black point at the center of each. This is equivalent to writing `Scatter 8, repeating a group of a diameter 0.1 white circle and a diameter 0.02 black point in order.` The same rule applies to line up, place and tile.
+
 **Alternation takes exactly two entries.**
 
 ```ddl-ja

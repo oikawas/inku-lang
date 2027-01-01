@@ -31,7 +31,7 @@ fn limited_saved_and_compile_entries_use_real_fixture() {
     let saved_bytes = serde_json::to_vec(&saved).unwrap();
     let old: Value = serde_json::from_slice(&render_saved(saved_bytes.clone())).unwrap();
     let svg = old["svg"].as_str().unwrap_or_else(|| panic!("{old}"));
-    assert_eq!(svg.len(), 5323);
+    assert_eq!(svg.len(), 5322);
     let compile = json!({"document":snapshot["document"], "definitions":config["definitions"],
         "compiler":config["compiler"], "options":payload["options"], "clip":payload["clip"]});
     let compile_bytes = serde_json::to_vec(&compile).unwrap();

@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- When you describe something as red, yellow or deep blue, some catalogs now give you a closer match where you might previously have seen brown, yellow-green or light blue.
-
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
@@ -1238,6 +1236,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.743 (2027-01-01 / Build 1836)
+
+- When you describe something as red, yellow or deep blue, some catalogs now give you a closer match where you might previously have seen brown, yellow-green or light blue.
 
 ## v2.15.742 (2027-01-01 / Build 1835)
 

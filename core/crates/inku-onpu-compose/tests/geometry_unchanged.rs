@@ -17,6 +17,10 @@
 //!
 //! At engine 121 only w02's watercolor filter region and displacement scale
 //! changed. The circle and its exported geometry are unchanged.
+//!
+//! Engine 122 curves circle outlines in w01, w03, w05, w06 and w09,
+//! and caps the bow of the long lines in w04 and w07. Only the SVGs
+//! of those marks change.
 
 use inku_render::geometry_export::{GeometryScene, export_geometry, export_geometry_marks};
 use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
@@ -133,7 +137,7 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w01",
-        "47b22bbc1874705372b28425390e96a2e791d096fb002a1723e2378b7a0bd277",
+        "5b730895d2aa1c095171a5a6aa24ac0c5d1dc054ec5b45353c4bff04129d9340",
     ),
     (
         "w02",
@@ -141,23 +145,23 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w03",
-        "e3564172a78bf2a6936053b8e7f04f122c22cf78762e4994806529b265c507ed",
+        "b1da5d9d5ff060e93083d6906235c04314869ddbc9417c29f20f9cac48d68e6a",
     ),
     (
         "w04",
-        "45a0951d14d6c22c504b2d04fa87234e3d9ace074c46a6b988693675ab18c61d",
+        "474729843ebf833a069b0e6ae09c146b16b792497250ba1c60bb54f956dda155",
     ),
     (
         "w05",
-        "9125a2dfa730e8e8272d5f4b69a3275875e56cd8edba11e8deec13da33909b82",
+        "6c87134bb11f3160bb614afb9b76d46dca936317d49c476807dc64b48815bf10",
     ),
     (
         "w06",
-        "e5ed888ce7fba0233d8c71dfc810e6af2329af212a6da8964f63b54ff0086343",
+        "8712683d7491b3f97a7791ed2076266f669d8ffbb0662bf4cd7469df403f7df1",
     ),
     (
         "w07",
-        "9867382309ab3cfbaad24cf25931bf765c0259468b1b560fdae05fe6d1a52b58",
+        "38879cc5e73d4ad9e285bd8243eadac88b21d051f7a141b1145d5cf354cff732",
     ),
     (
         "w08",
@@ -165,7 +169,7 @@ const BEFORE: [(&str, &str); 13] = [
     ),
     (
         "w09",
-        "fbe00bd8bd064896a06f38f4208dd5dc1343c5270d890ad8836f1afcedd86508",
+        "d884760273f0133bdf5ac379950fa679c616646b8c5521c58ae3e1d1d5b49376",
     ),
     (
         "w10",

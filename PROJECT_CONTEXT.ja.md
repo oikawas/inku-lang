@@ -72,6 +72,7 @@ Webの画像タブはVisionのモデルで画像から直接DDLを書く。`POST
 
 ## 守るべき設計契約
 
+- Render 122・Onpu 18 — 濃い線の帯とパステルの面を整え、手の揺れと塗った形の縁を見直した。
 - DDL 44 / DDL engine 92 / Render 121 — 「円と点の組を8個」の数を組に適用し、英語の `8 groups of` と `repeating a group of … in order` を読む。
 - DDL 42 / DDL engine 90 / Render 121 — 物の語と色付きの図形を並べる。交互・順の全体の個数と、情景の語に直接書いた数を分ける。
 - Render 121・Onpu 18 — 大きな水彩の面で、縁がちぎれて小さな島や穴ができるのを抑えました。

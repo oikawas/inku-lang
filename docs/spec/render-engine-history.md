@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `121` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `122` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `18` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `92` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `44` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,16 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 122 — Dense marks, hand sway and outlines of filled shapes
+
+Highlights and shadows on dense oil paint, oil pastel and pen strokes could look like stripes at 40% of stroke width each. Cap each band at 1.2% of the shorter canvas side at the widest sample and scale its 8% inset by the same factor. The base width of dense oil pastel marks used to grow with one ninth of the shorter face dimension. Cap that term at 3% of the shorter canvas side, keeping the minimum of 1.5 tool widths and the density multiplier of 1.3. Instead of a second dark pass at 0.65 width, draw each mark once with a 70% chance of using darker pigment.
+
+The bow of a straight stroke used to grow in proportion to its length. Cap it at 2% of the shorter canvas side before the wild multiplier. Opposite edges of a closed shape sway independently by up to 15% of the shorter shape dimension, down from 40%. Excess sway bends the whole shape. Textured fills and clips follow the swaying edge. The tolerance for matching parts along a row used to be one quarter of the wider projected extent. Use the greater of that and the smaller of one quarter of the longer part's length and one third of the median spacing. Consecutive matching cloudforms, arcs and straight lines at the same place share the first hand.
+
+Watercolor, oil pastel, painting knife and etching omit outlines on texture alone. Keep the edge when its original width exceeds half the short side, or exceeds 15% of that side on shapes at least eight times as long as wide. Cap hand outlines at half the short side instead of always using the tool width. In consecutive flat fills of matching colour, tool, handling and opacity, earlier faces hide later outlines inside them. When the gap between arc and chord exceeds 0.05% of the shorter canvas side, curves replace straight segments on circle and ellipse outlines, internal bands, faces and clips. Technical pen circles and ellipses keep the fill aligned with the outline.
+
+For the twelve reference works only the render version and material digest changed in songs and layered performances. Onpu remains at 18.
 
 ## engine 121 — Edges of large watercolor washes
 

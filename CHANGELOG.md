@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Removed extra outlines on textured faces in watercolor and similar media, and reduced seams between consecutive flat fills of the same colour. Round outlines are smoother and narrow shapes have thinner edges. Technical pen fills now follow their circles and ellipses.
+- Removed extra outlines on textured faces in watercolor and similar media, and reduced seams between consecutive flat fills of the same colour. Round outlines are smoother and narrow shapes have thinner edges. Technical pen fills now follow their circles and ellipses. Highlights, shadows, paint ridges and streaks of blended colour follow the curves of circles and ellipses.
 
 - Reduced bowing in long lines and sway along the edges of narrow shapes. Textured fills now follow the outline. Parts in a row, such as bamboo joints and their shadows, move together, as do matching cloudforms, arcs and straight lines drawn one over another.
 

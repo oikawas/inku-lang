@@ -3892,6 +3892,49 @@ mod tests {
     }
 
     #[test]
+    fn rejected_pattern_is_removed_only_from_the_selected_final_document() {
+        let lines = [(0, "背景を白で埋める。"), (1, WOMAN), (2, SHADE)];
+        let run = |review, only| {
+            let start = composed_with(read_config(review));
+            let mut choice = composition(
+                json!({"C2":{"thing":1,"area":"whole","pattern":"kikko","colors":["white"],"unit":"1/8"}}),
+            );
+            choice["main_law"] = json!("C2");
+            if only {
+                choice["things"].as_array_mut().unwrap().truncate(1);
+            }
+            let writer = answer_text(&start, &choice.to_string()).snapshot;
+            assert_eq!(
+                tag(&writer),
+                "write_description_ddl",
+                "{:?}",
+                message(&writer)
+            );
+            sentences(&writer, if only { &lines[..2] } else { &lines }).snapshot
+        };
+        let removed = |state: &PipelineSnapshot| {
+            let c = composition_record(state);
+            assert!(c.cards[0].unit_removed, "{:?}", c.cards);
+            assert_eq!(c.things, [0, 2]);
+            assert_eq!(c.drawn.iter().map(|s| s.thing).collect::<Vec<_>>(), [0, 2]);
+            assert!(!committed_source(state).contains(WOMAN));
+            assert!(committed_source(state).contains(SHADE));
+        };
+        removed(&run(false, false));
+        let last = run(false, true);
+        assert!(!composition_record(&last).cards[0].unit_removed);
+        assert!(committed_source(&last).contains(WOMAN));
+        let pending = run(true, false);
+        assert!(!composition_record(&pending).cards[0].unit_removed);
+        let review = reply(&pending, drawn(&pending)).snapshot;
+        assert_eq!(message(&review)["unarranged"], json!([1]));
+        removed(&failed(&failed(&review).snapshot).snapshot);
+        let kept = sentences(&review, &lines).snapshot;
+        assert!(!composition_record(&kept).cards[0].unit_removed);
+        assert!(committed_source(&kept).contains(WOMAN));
+    }
+
+    #[test]
     fn a_card_is_built_by_the_tool_from_the_sentence_the_drawer_wrote() {
         let state = composed_start(SketchRequest::Off).snapshot;
         let laws = json!({

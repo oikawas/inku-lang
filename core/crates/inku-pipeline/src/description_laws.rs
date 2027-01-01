@@ -2176,6 +2176,8 @@ fn names_law(line: &str, law: &str) -> bool {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CardRecord {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unit_removed: bool,
     pub law: String,
     pub things: Vec<u64>,
     pub motif: Vec<ThingSentence>,
@@ -2185,6 +2187,35 @@ pub struct CardRecord {
 }
 
 impl CardRecord {
+    /// Only remove a single placed shape, never a complete arrangement.
+    pub(crate) fn unused_unit(
+        &self,
+        lines: &[ThingSentence],
+        language: ResolvedInstructionLanguage,
+        definitions: &[MacroDefinition],
+    ) -> Option<usize> {
+        if self.law != "C2" || !self.unarranged() {
+            return None;
+        }
+        let [unit] = self.motif.as_slice() else {
+            return None;
+        };
+        let mut found = lines
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| self.things.contains(&s.thing));
+        let (index, line) = found.next()?;
+        if line != unit || found.next().is_some() {
+            return None;
+        }
+        let locks = locks_of(definitions)?;
+        let (plan, _, read) = plan_of(&line.text, language, definitions, Some(&locks))?;
+        let [layer] = plan.plan.layers.as_slice() else {
+            return None;
+        };
+        (read == [true] && layer.action == "place" && layer.count == 1).then_some(index)
+    }
+
     pub(crate) fn unarranged(&self) -> bool {
         !self.built && self.reason != "unchanged"
     }
@@ -2400,6 +2431,7 @@ pub(crate) fn build_cards_with_locks(
             .collect();
         if law == "C4" && prior.is_some_and(|card| card.built) && motif.len() >= 2 {
             records.push(CardRecord {
+                unit_removed: false,
                 law: law.to_owned(),
                 things,
                 motif,
@@ -2422,6 +2454,7 @@ pub(crate) fn build_cards_with_locks(
             Ok(built) => {
                 sentences = built;
                 records.push(CardRecord {
+                    unit_removed: false,
                     law: law.to_owned(),
                     things,
                     motif,
@@ -2430,6 +2463,7 @@ pub(crate) fn build_cards_with_locks(
                 });
             }
             Err(reason) => records.push(CardRecord {
+                unit_removed: false,
                 law: law.to_owned(),
                 things,
                 motif,
@@ -2626,6 +2660,34 @@ mod tests {
                 .map(|i| doc.numbers(i).values.clone())
                 .collect(),
         )
+    }
+
+    #[test]
+    fn only_a_refused_single_pattern_unit_can_be_removed() {
+        for (text, eligible) in [
+            (
+                "place one yellow gouache thick empty sides 6 polygon diameter 0.125 rotated 30.0 degrees at horizontal 0.5, vertical 0.5.",
+                true,
+            ),
+            ("tile 20 red squares.", false),
+            ("place two blue circles.", false),
+            ("place one red circle and one blue circle.", false),
+        ] {
+            let lines = sentences(&[(1, text), (2, "place one red circle.")]);
+            let mut card:CardRecord=serde_json::from_value(json!({"law":"C2","things":[1],"motif":[lines[0]],"built":false,"reason":"too_many_instructions"})).unwrap();
+            assert!(!card.unit_removed);
+            assert_eq!(
+                card.unused_unit(&lines, ResolvedInstructionLanguage::En, &[])
+                    .is_some(),
+                eligible,
+                "{text}"
+            );
+            card.reason = "unchanged".into();
+            assert!(
+                card.unused_unit(&lines, ResolvedInstructionLanguage::En, &[])
+                    .is_none()
+            );
+        }
     }
 
     #[test]
@@ -4062,6 +4124,7 @@ mod tests {
             }
             for built in [false, true] {
                 let card = CardRecord {
+                    unit_removed: false,
                     law: law.to_owned(),
                     things: vec![1],
                     motif: written.clone(),

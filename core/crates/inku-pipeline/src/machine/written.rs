@@ -721,6 +721,7 @@ impl PipelineSnapshot {
                 }
             }
         } else {
+            let reviewer_arranged = usable.is_some() && self.review_owns_pattern();
             let document = match usable {
                 Some(document) => self.composed_description_document(document, stage)?,
                 None => {
@@ -735,7 +736,7 @@ impl PipelineSnapshot {
                         .ok_or(ProtocolError::InternalInvariant)?
                 }
             };
-            self.commit_written(written, document, events)
+            self.commit_written(written, document, reviewer_arranged, events)
         }
     }
 
@@ -936,7 +937,7 @@ impl PipelineSnapshot {
         };
         let size = review_drawing_size(self.config.compiler.host.canvas_format_id());
         let Some((width, height)) = size.filter(|_| review) else {
-            return self.commit_written(written, document, events);
+            return self.commit_written(written, document, false, events);
         };
         *self.written_record()?.before_review() = Some(document.source.clone());
         self.written_counts = None;
@@ -997,7 +998,7 @@ impl PipelineSnapshot {
                 )?;
                 self.record_stop(written.review(), false, "prompt")?;
                 self.image_fallback = None;
-                self.commit_written(written, document, events)
+                self.commit_written(written, document, false, events)
             }
         }
     }
@@ -1022,7 +1023,7 @@ impl PipelineSnapshot {
             json!({"reason": "undrawn"}),
         )?;
         self.record_stop(written.review(), false, "undrawn")?;
-        self.commit_written(written, document, events)
+        self.commit_written(written, document, false, events)
     }
 
     /// A writing or review stage whose attempts are spent: the kept DDL, or,
@@ -1072,6 +1073,7 @@ impl PipelineSnapshot {
             self.event(events, &format!("{prefix}_review_fallback"), payload)?;
             // Only a drawable first review replaces the already assembled
             // writing fallback and leaves counts for the second answer.
+            let reviewer_arranged = self.written_counts.is_some() && self.review_owns_pattern();
             let document = if written == Written::Description
                 && self.written_counts.is_some()
                 && self.composed().is_some()
@@ -1080,7 +1082,7 @@ impl PipelineSnapshot {
             } else {
                 document
             };
-            self.commit_written(written, document, events)
+            self.commit_written(written, document, reviewer_arranged, events)
         }
     }
 
@@ -1099,16 +1101,83 @@ impl PipelineSnapshot {
         Ok(())
     }
 
+    // A previously refused card is handed to the reviewer. Even an identical
+    // sentence in a selected review is then the reviewer's own arrangement.
+    fn review_owns_pattern(&self) -> bool {
+        self.composed().is_some_and(|c| {
+            c.cards
+                .iter()
+                .any(|card| card.law == "C2" && card.unarranged())
+        })
+    }
+
+    fn without_unused_pattern(
+        &mut self,
+        document: VisibleDocument,
+    ) -> Result<VisibleDocument, ProtocolError> {
+        let Some(composition) = self.composed() else {
+            return Ok(document);
+        };
+        let Some(index) = composition
+            .cards
+            .iter()
+            .position(|c| c.law == "C2" && c.unarranged())
+        else {
+            return Ok(document);
+        };
+        let (head, mut lines) = self.thing_sentences(&document.source);
+        let language = self.config.language;
+        let Some(i) =
+            composition.cards[index].unused_unit(&lines, language, &self.config.definitions)
+        else {
+            return Ok(document);
+        };
+        lines.remove(i);
+        let source = std::iter::once(head.as_str())
+            .chain(lines.iter().map(|s| s.text.as_str()))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let Ok(candidate) = self.new_document(source) else {
+            return Ok(document);
+        };
+        let Some(compiled) = self.compile_for_run(&candidate) else {
+            return Ok(document);
+        };
+        if compiled.score().is_none_or(|s| s.instructions.is_empty()) {
+            return Ok(document);
+        }
+        let mut doc = ThingDocument::new_with_definitions(
+            &lines,
+            language,
+            self.paper_units()?,
+            &self.config.definitions,
+        );
+        doc.resolved_rows(&candidate.source, &compiled);
+        let c = self.composition_mut()?;
+        c.cards[index].unit_removed = true;
+        if let (Some(answer), Some(last)) = (&c.answer, c.measures.last_mut()) {
+            last.after = crate::description_laws::measure_after_cards(&mut doc, answer, &c.cards);
+        }
+        c.drawn = lines;
+        Ok(candidate)
+    }
+
     /// Commit the DDL a run is left with; a composed description's work
     /// chooses its colors first when the run does.
     fn commit_written(
         &mut self,
         written: Written,
         document: VisibleDocument,
+        reviewer_arranged: bool,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
         self.image_fallback = None;
         self.written_counts = None;
+        let document = if written == Written::Description && !reviewer_arranged {
+            self.without_unused_pattern(document)?
+        } else {
+            document
+        };
         if written == Written::Description && self.colors_before_commit() {
             return self.begin_description_colors(document, events);
         }

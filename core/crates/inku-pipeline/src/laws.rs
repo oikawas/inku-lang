@@ -379,6 +379,28 @@ pub(crate) fn stroke_metrics(
         [inku_render::marks::mark_width(i, inku_render::types::CanvasSize::new(units.x, units.y));
             2]
     });
+    if i.has_closed_path() && i.stroke_width.is_none() {
+        let mut points = points;
+        if i.is_outline_face()
+            && let Some(turn) = i.rotation
+        {
+            let (s, c) = turn.to_radians().dsin_cos();
+            let (x, y) = (
+                (ends[0].x + ends[1].x) * units.x / 2.,
+                (ends[0].y + ends[1].y) * units.y / 2.,
+            );
+            for p in &mut points {
+                *p = inku_score::Point::new(
+                    x + (p.x - x) * c - (p.y - y) * s,
+                    y + (p.x - x) * s + (p.y - y) * c,
+                );
+            }
+        }
+        return Some(inku_score::polyline::measure_outline(
+            &points,
+            (!i.is_outline_face()).then_some(width[0]),
+        ));
+    }
     Some(inku_score::polyline::measure(&points, width))
 }
 
@@ -1638,7 +1660,11 @@ pub(crate) fn summaries(score: &Score, units: Units) -> Vec<LayerSummary> {
         let (hx, hy) = extent(first, units);
         out.push(LayerSummary {
             layer: index,
-            shape: first.primitive.as_str(),
+            shape: if first.is_outline_face() {
+                "outline shape"
+            } else {
+                first.primitive.as_str()
+            },
             tool: weight_name(first.weight),
             count,
             color: first.color.as_str(),
@@ -1893,7 +1919,16 @@ impl LawsContext {
             });
         }
         match law {
-            "B1" | "B2" | "B3" | "B4" | "B7" | "B8" => movable,
+            "B1" | "B2" | "B3" | "B4" | "B7" | "B8" => {
+                let owned = layers(&self.score);
+                movable.retain(|layer| {
+                    !owned.get(layer).is_some_and(|ps| {
+                        ps.iter()
+                            .any(|&i| self.score.instructions[i].is_outline_face())
+                    })
+                });
+                movable
+            }
             "B5" => movable
                 .into_iter()
                 .filter(|layer| {
@@ -3427,7 +3462,7 @@ fn untakeable(
     {
         let candidates = context.candidates("B6");
         if !candidates.contains(&main) {
-            let shape = context.shape(main).map_or("", Primitive::as_str);
+            let shape = context.summary(main).map_or("", |s| s.shape);
             let arranged = context.arranged(main).unwrap_or_default();
             return Err(refusal(
                 "subordination_main",
@@ -4565,7 +4600,14 @@ impl Compiler<'_> {
     fn aerial_size(&mut self) {
         if let Some(value) = self.laws.get("B15") {
             for layer in value["layers"].as_array().into_iter().flatten() {
-                for position in self.instructions_of(layer_number(layer)) {
+                let positions = self.instructions_of(layer_number(layer));
+                if positions
+                    .iter()
+                    .any(|&p| self.score.instructions[p].is_outline_face())
+                {
+                    continue;
+                }
+                for position in positions {
                     scale_geometry(&mut self.score.instructions[position], AERIAL);
                 }
             }

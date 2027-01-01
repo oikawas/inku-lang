@@ -48,7 +48,7 @@ DDL does not guess unknown synonyms or ambiguous ownership. Expressions such as 
 
 An explicit `normal-sized` and an omitted size are different inputs. Unwritten tools, colors, surfaces, and positions likewise remain unspecified in source meaning. The parser does not insert pen or black into the author's sentences.
 
-Performance resolves supported omissions through shared rules. An omitted tool resolves to pen, omitted continuity to solid, and an omitted surface on a closed shape to a flat fill. An omitted color compares the actual work background with the work's black and white, chooses the larger lightness distance, and chooses black on a tie. Charcoal ground and mezzotint use the color the ground shows over the background. Omission therefore does not mean “always black.”
+Performance resolves supported omissions through shared rules. An omitted tool resolves to pen, omitted continuity to solid, and an omitted surface on a shape such as a circle or square to a flat fill. An omitted color compares the actual work background with the work's black and white, chooses the larger lightness distance, and chooses black on a tie. Charcoal ground and mezzotint use the color the ground shows over the background. Omission therefore does not mean “always black.”
 
 ### 1.5 Sentence order has meaning
 
@@ -384,6 +384,8 @@ For one line or free line between two endpoints or along a path, `width 0.03` ma
 
 For example, `Draw one width 0.1 to 0.3 blue watercolor line on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5).`
 
+Draw one line or free line back to its start with flat or a texture word. Leave out the width. Use at least three distinct points that are not all in a straight line. Give a straight side three points, both ends and the middle. Place a point about every 30 degrees along a curve. Count the repeated start in the limit of 48 points. An omitted surface or empty leaves only the outline. A specified width makes a band.
+
 Use 3–48 points for a single line or 3–16 for a standalone row of at least two marks. For a row between two endpoints or on a path, `rotated with the path` aligns the horizontal axis with the path. Lines specified by length cross it at right angles. Omit numeric rotation. The top faces outward on loops, generally up on open paths and left of travel on straight vertical paths. Path strokes and aligned rows pass smoothly through the points except at turns of 120 degrees or more. Ordinary rows still follow straight segments.
 
 The following example shows a row without rotation (DDL 35).
@@ -599,10 +601,11 @@ Surfaces are empty, flat, sweep, brushmarks, grain, stipple, hatch, crosshatch a
 | Closed form with empty | Unfilled |
 | Closed form with flat or omitted surface | Filled |
 | Closed form with named texture | Texture belongs to that face |
-| Line, ordinary arc, or free line with sweep | A band three times the tool width (thick and very thick: three default widths plus what the thinness word adds), at 0.8 times its opacity |
-| Line, ordinary arc, or free line with grain | Increased ground tooth for that mark |
-| Line, ordinary arc, or free line with stipple, hatch, crosshatch or mezzotint | `unsupported_surface_without_face` omits only the word |
-| Line, ordinary arc, or free line with brushmarks | `unsupported_surface_brushmarks`; only the word is omitted |
+| Closed outline without width with flat or a texture | A face like a circle. Grain and sweep cover it and all five fades work |
+| Open line, ordinary arc, or open free line with sweep | A band three times the tool width (thick and very thick: three default widths plus what the thinness word adds), at 0.8 times its opacity |
+| Open line, ordinary arc, or open free line with grain | Increased ground tooth for that mark |
+| Open line, ordinary arc, or open free line with stipple, hatch, crosshatch or mezzotint | `unsupported_surface_without_face` omits only the word |
+| Open line, ordinary arc, or open free line with brushmarks | `unsupported_surface_brushmarks`; only the word is omitted |
 | Point with an explicit surface | Unsupported surface diagnostic; omit that field |
 | Crescent arc with flat | A filled crescent face |
 | Crescent arc with another surface | Unsupported combination diagnostic |
@@ -610,7 +613,7 @@ Surfaces are empty, flat, sweep, brushmarks, grain, stipple, hatch, crosshatch a
 Stipple is a surface technique; point is a drawing head. Placing many points differs from giving a circle a stipple face. Do not use the retired Japanese 点 spelling for stipple.
 
 Handling is dense, moderate, faint and bleeding. Bleeding is independent of intensity and sway.
-Diagnostics: `unsupported_surface_without_face` covers flat on lines/free lines and unsupported open-mark surfaces; `unsupported_fluctuation_on_point` covers point sway; `unsupported_surface_intensity_for_digital` covers handling on digital lines/outlines; `unsupported_continuity_without_line` covers dashed/dotted arcs and closed shapes. `unsupported_ink_spread_for_technical_pen` covers bleeding with a technical pen. Only the offending word is omitted.
+Diagnostics: `unsupported_surface_without_face` covers flat on open lines/free lines and unsupported open-mark surfaces; `unsupported_fluctuation_on_point` covers point sway; `unsupported_surface_intensity_for_digital` covers handling on digital lines/outlines; `unsupported_continuity_without_line` covers dashed/dotted arcs and closed shapes. `unsupported_ink_spread_for_technical_pen` covers bleeding with a technical pen. Only the offending word is omitted.
 
 ### 3.18 Fineness and underpainting
 
@@ -867,7 +870,7 @@ These are form nouns. A closed form below means circle, ellipse, triangle, squar
 | 四角 | `square` | A closed rectangle. Accepts width and height. Its canonical English word is square; a rectangle is not a separate primitive. | `幅0.4、高さ0.2の四角を置く。` / `Place a square width 0.4, height 0.2.` |
 | 線 | `line` | A straight line from its start to its end. Accepts draw, place, and the distribution actions. Its direction is written with two points. | `線を引く。` / `Draw a line.` |
 | 弧 | `arc` | A circular arc, normally open. Semicircle and crescent modify this noun. | `半円の弧を引く。` / `Draw a semicircle arc.` |
-| 自由線 | `free line` | A path between its ends, assembled for each performance from straight parts, arcs, and free bends. Its direction is written with two points. | `自由線を引く。` / `Draw a free line.` |
+| 自由線 | `free line` | A path between its ends, assembled for each performance from straight parts, arcs, and free bends. A path back to the start can take flat or a texture. | `自由線を引く。` / `Draw a free line.` |
 | 点 | `point` | A small, round, filled mark with its own identity, separate from circle. Accepts no surface, mark angle, or sway. Bleeding is allowed. | `緑の点を置く。` / `Place a green point.` |
 | 雲形 | `cloudform` | A closed irregular form whose contour is decided for each performance. Accepts width and height. | `幅0.4、高さ0.2の雲形を置く。` / `Place a cloudform width 0.4, height 0.2.` |
 | 多角形 | `polygon` | Five to eight sides; five when omitted. | `多角形を置く。` / `Place a polygon.` |
@@ -949,7 +952,7 @@ Surfaces are state nouns describing a closed face or a trace. Handling describes
 | 空 | `empty` | Leaves the face untouched and retains the contour. Carries the reference's default annotation. | `空の四角を置く。` / `Place an empty square.` |
 | 塗り | `flat` | Fills the face evenly. | `塗りの四角を置く。` / `Place a flat square.` |
 | 刷き | `sweep` | Sweeps the face twice at slightly different angles, merging each pass's bands into one film. On an open mark, makes a broad band. | `刷きの四角を置く。` / `Place a sweep square.` |
-| 刷毛目 | `brushmarks` | Lays bands one by one, leaving darker ridges where they overlap. Only on a closed form's face. | `刷毛目の四角を置く。` / `Place a brushmarks square.` |
+| 刷毛目 | `brushmarks` | Lays bands one by one, leaving darker ridges where they overlap. Use on a closed form or painted outline. | `刷毛目の四角を置く。` / `Place a brushmarks square.` |
 | 粒 | `grain` | Directional strokes broken by paper tooth. On an open mark, increases the ground's tooth. | `粒の四角を置く。` / `Place a grain square.` |
 | 点描 | `stipple` | Equal round dots build a tone that darkens from upper left to lower right. Separate from the point form. | `点描の円を置く。` / `Place a stipple circle.` |
 | 平行線 | `hatch` | Parallel lines filling a face; not a request for several line primitives. | `平行線の四角を置く。` / `Place a hatch square.` |
@@ -959,13 +962,13 @@ Surfaces are state nouns describing a closed face or a trace. Handling describes
 | Target | Acceptance and performance restrictions |
 |---|---|
 | Circle, ellipse, triangle, square, polygon, cloudform | Accept all nine words and perform the face. The seven named textures, alone, do not add a flat fill underneath. |
-| Line, ordinary arc, free line | Sweep and grain affect the trace. Stipple, hatch, crosshatch and mezzotint are omitted with `unsupported_surface_without_face`; flat on a line or free line is omitted too. Brushmarks uses `unsupported_surface_brushmarks`. |
+| Open line, ordinary arc, open free line | Sweep and grain affect the trace. Stipple, hatch, crosshatch and mezzotint are omitted with `unsupported_surface_without_face`; flat on an open line or open free line is omitted too. Brushmarks uses `unsupported_surface_brushmarks`. |
 | A point mark | Accepts none of the nine surface words. The point remains a round filled mark. |
 | A crescent arc | Accepts only flat as an explicit surface. Empty and the seven textures are not accepted. |
 
 Sweep has no faintness of its own. Add faint handling for `薄い刷き` / `faint sweep`. An open mark's sweep is a band three times the tool width at 0.8 of the tool opacity. A thick or very thick band adds to three default widths only what the thinness word adds to a round mark (for example, an very thick oil paint sweep is 84 per 1000 of the short side, not 180). On a face, sweep makes two films at 0.6 opacity per pass; brushmarks layers each band at 0.5. The tool and handling also affect the result.
 
-`塗りの弧` / `a flat arc` can also express the fill inside a closed contour made by two touching arcs. Adding flat to an ordinary arc or line alone does not invent another closed form.
+`塗りの弧` / `a flat arc` can also express the fill inside a closed contour made by two touching arcs. Adding flat to an ordinary arc or open line alone does not invent another closed form.
 
 ### 4.6. Handling — さばき
 
@@ -1101,7 +1104,7 @@ These words say how a mark's making shows. One sentence takes at most one of the
 | Japanese | English | Meaning and acceptance | Short usage |
 |---|---|---|---|
 | 削り跡 | `scraped` | Draws the thing, then scrapes its paint off with a knife. Accepted on any mark except the box of an object type. | `削り跡の赤の四角を1個置く。` / `Place one scraped red square.` |
-| 塗り残し | `reserved` | Does not draw the thing; inside its shape the marks of other statements are left out and the ground shows. Accepted only on a closed form, a point or a crescent arc. On a line, an arc or a free line, `unsupported_process` omits only the word. | `塗り残しの楕円を1個置く。` / `Place one reserved ellipse.` |
+| 塗り残し | `reserved` | Does not draw the thing; inside its shape the marks of other statements are left out and the ground shows. Accepted only on a closed form (including a painted outline), a point or a crescent arc. On an open line, ordinary arc or open free line, `unsupported_process` omits only the word. | `塗り残しの楕円を1個置く。` / `Place one reserved ellipse.` |
 | 重ね描き | `restated` | Draws the same thing three times, thinly, each shifted a little. Accepted on any mark except the box of an object type. | `重ね描きの赤の円を1個置く。` / `Place one restated red circle.` |
 
 None of the three goes on the box of an object type or on a macro; the caller's word is turned away as unbound. Two or more of them in one sentence are all omitted with `conflicting_surface_processes`. They combine with the words of color, tool, handling and the like. On an arc of a pair whose two arcs close a fill, the word is dropped when drawing, and the pair is drawn as without it.

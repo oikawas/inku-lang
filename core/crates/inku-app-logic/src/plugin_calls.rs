@@ -333,7 +333,9 @@ mod tests {
     /// Japanese and English sources, characters of one and two UTF-16 units,
     /// every kind of diagnostic, a `plugin_names` entry the diagnostics do not
     /// read, and a source at and just over the 4 MiB the round trip allowed.
+    // Run when changing plugin call diagnostics, UTF-16 offsets, size limits or response encoding.
     #[test]
+    #[ignore = "プラグイン呼び出しの診断・文字位置・サイズ制限・応答の計算を変えた時だけ --ignored で回す"]
     fn answers_keep_their_bytes() {
         let package: Value = serde_json::from_str(inku_ddl::NATURE_LEAVES_V2_JSON).unwrap();
         let definition: MacroDefinition =

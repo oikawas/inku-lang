@@ -42,6 +42,61 @@ fn policy() -> HardResourcePolicy {
     }
 }
 
+#[test]
+fn a_closed_path_needs_an_explicit_face_word_and_no_width() {
+    let line = "「半月」（横0.3、縦0.5から横0.327、縦0.4から横0.4、縦0.327から横0.5、縦0.3から横0.6、縦0.327から横0.673、縦0.4から横0.7、縦0.5から横0.5、縦0.5から横0.3、縦0.5まで）に、黄のガッシュの塗りの線を1本引く。";
+    for text in [
+        line,
+        r#"Draw one flat yellow gouache line on "half moon" (from horizontal 0.3, vertical 0.5 to horizontal 0.327, vertical 0.4 to horizontal 0.4, vertical 0.327 to horizontal 0.5, vertical 0.3 to horizontal 0.6, vertical 0.327 to horizontal 0.673, vertical 0.4 to horizontal 0.7, vertical 0.5 to horizontal 0.5, vertical 0.5 to horizontal 0.3, vertical 0.5)."#,
+    ] {
+        let i = instruction(text);
+        assert!(i.is_outline_face() && i.filled);
+        assert_eq!(i.path.unwrap().len(), 9);
+    }
+    for word in [
+        "点描",
+        "平行線",
+        "交差線",
+        "メゾチント",
+        "刷毛目",
+        "粒",
+        "刷き",
+        "下塗りの細かい点描",
+    ] {
+        let i = instruction(&line.replace("塗り", word));
+        assert!(i.is_outline_face() && i.surface.is_some());
+        assert_eq!(i.filled, word.starts_with("下塗り"));
+    }
+    for word in [
+        "左から右へ",
+        "右から左へ",
+        "上から下へ",
+        "下から上へ",
+        "中心から外へ",
+    ] {
+        let source = line.replace("黄の", &format!("{word}薄れさせて、黄の"));
+        let s = compile(&source).score.unwrap();
+        assert_eq!(s.version, "0.30.0");
+        assert!(s.instructions[0].fade_within.is_some() && s.instructions[0].is_outline_face());
+    }
+    for text in [
+        line.replace("塗りの", ""),
+        line.replace("塗り", "空"),
+        line.replace("黄の", "幅0.05の黄の"),
+        line.replace("横0.3、縦0.5まで", "横0.1、縦0.5まで"),
+    ] {
+        let s = compile(&text).score.unwrap();
+        assert_eq!(s.version, "0.28.0");
+        assert!(!s.instructions[0].filled && !s.instructions[0].is_outline_face());
+    }
+    let dashed = compile(&line.replace("塗り", "破線の塗り"));
+    assert!(matches!(
+        dashed.gaps.as_slice(),
+        [ScoreFieldGap::UnsupportedContinuityWithoutLine { .. }]
+    ));
+    assert!(dashed.score.unwrap().instructions[0].is_outline_face());
+}
+
 fn language(source: &str) -> ResolvedInstructionLanguage {
     if source.is_ascii() {
         ResolvedInstructionLanguage::En

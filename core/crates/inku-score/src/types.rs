@@ -759,13 +759,14 @@ pub enum ScoreEdition {
     V0_27,
     V0_28,
     V0_29,
+    V0_30,
 }
 
 impl ScoreEdition {
     /// The newest Score edition this core can read and write.
-    pub const LATEST: Self = Self::V0_29;
+    pub const LATEST: Self = Self::V0_30;
 
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 30] = [
         Self::V0_1,
         Self::V0_2,
         Self::V0_3,
@@ -795,6 +796,7 @@ impl ScoreEdition {
         Self::V0_27,
         Self::V0_28,
         Self::V0_29,
+        Self::V0_30,
     ];
 
     /// The edition a version string names.
@@ -851,6 +853,7 @@ impl ScoreEdition {
             Self::V0_27 => "0.27.0",
             Self::V0_28 => "0.28.0",
             Self::V0_29 => "0.29.0",
+            Self::V0_30 => "0.30.0",
             Self::V0_25 => "0.25.0",
         }
     }
@@ -1375,6 +1378,38 @@ pub struct Instruction {
 }
 
 impl Instruction {
+    /// Crossing lobes may cancel in signed area. Look for a turn instead.
+    #[must_use]
+    pub fn encloses_face(path: &[Point]) -> bool {
+        if path.len() < 4 || path.first() != path.last() {
+            return false;
+        }
+        let p = path[0];
+        let Some(q) = path.iter().find(|q| **q != p) else {
+            return false;
+        };
+        path.iter().any(|r| {
+            let a = (q.x - p.x) * (r.y - p.y);
+            let b = (q.y - p.y) * (r.x - p.x);
+            (a - b).abs() > 1e-14 * (a.abs() + b.abs())
+        })
+    }
+
+    #[must_use]
+    pub fn is_outline_face(&self) -> bool {
+        matches!(self.primitive, Primitive::Line | Primitive::FreeLine)
+            && self.stroke_width.is_none()
+            && (self.filled || self.surface.is_some())
+            && self.path.as_deref().is_some_and(Self::encloses_face)
+    }
+
+    #[must_use]
+    pub fn has_closed_path(&self) -> bool {
+        self.path
+            .as_ref()
+            .is_some_and(|p| p.len() >= 3 && p.first() == p.last())
+    }
+
     pub fn uses_path_geometry(&self) -> bool {
         self.path.is_some()
             || self.stroke_width.is_some()
@@ -1404,16 +1439,18 @@ impl Instruction {
     /// stated intensity could reach no other mark.
     #[must_use]
     pub fn is_closed_solid_fill(&self) -> bool {
-        let closed = matches!(
-            self.primitive,
-            Primitive::Circle
-                | Primitive::Ellipse
-                | Primitive::Square
-                | Primitive::Triangle
-                | Primitive::Polygon
-                | Primitive::Cloudform
-                | Primitive::Point
-        ) || self.arc_form == Some(ArcForm::Crescent);
+        let closed = self.is_outline_face()
+            || matches!(
+                self.primitive,
+                Primitive::Circle
+                    | Primitive::Ellipse
+                    | Primitive::Square
+                    | Primitive::Triangle
+                    | Primitive::Polygon
+                    | Primitive::Cloudform
+                    | Primitive::Point
+            )
+            || self.arc_form == Some(ArcForm::Crescent);
         let solid = self.surface.as_ref().is_none_or(|surface| {
             matches!(
                 surface.texture,

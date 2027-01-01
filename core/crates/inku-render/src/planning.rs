@@ -133,6 +133,11 @@ pub(crate) fn move_copy(
     let anchor = instruction_anchor_on_canvas(instruction, canvas);
     let delta = Point::new(target.x - anchor.x, target.y - anchor.y);
     let mut moved = instruction.clone();
+    if instruction.is_outline_face() {
+        for p in moved.path.iter_mut().flatten() {
+            *p = clamp_point(Point::new(p.x + delta.x, p.y + delta.y));
+        }
+    }
     moved.at = None;
     if !keep_relation {
         moved.relation = None;
@@ -326,6 +331,19 @@ fn performed_instruction_bounds_with_options(
 ) -> Option<Bounds> {
     let rotation = instruction.rotation.unwrap_or(0.0);
     match instruction.primitive {
+        _ if instruction.is_outline_face() => {
+            let anchor = point_to_short_side_units(
+                instruction_anchor_on_canvas(instruction, canvas),
+                canvas,
+            );
+            let path: Vec<_> = instruction
+                .path
+                .as_ref()?
+                .iter()
+                .map(|&p| rotate_point(point_to_short_side_units(p, canvas), anchor, rotation))
+                .collect();
+            bounds_for_points(&inku_score::polyline::smooth_outline(&path))
+        }
         // A free line is bounded by its chord here, as a Line is: its path is
         // built only when the mark is drawn (I-715).
         Primitive::Line | Primitive::FreeLine => {
@@ -964,6 +982,15 @@ pub fn scale_instruction(instruction: &Instruction, scale: f64) -> Instruction {
         return instruction.clone();
     }
     let mut scaled = instruction.clone();
+    if instruction.is_outline_face() {
+        let pivot = instruction_anchor(instruction);
+        for p in scaled.path.iter_mut().flatten() {
+            *p = Point::new(
+                pivot.x + (p.x - pivot.x) * scale,
+                pivot.y + (p.y - pivot.y) * scale,
+            );
+        }
+    }
     let anchor = instruction_anchor(instruction);
     if let (Some(start), Some(end)) = (instruction.from_, instruction.to) {
         scaled.from_ = Some(Point::new(
@@ -1007,6 +1034,15 @@ pub fn scale_instruction_on_canvas(
         Some(canvas),
     );
     let mut scaled = instruction.clone();
+    if instruction.is_outline_face() {
+        let pivot = instruction_anchor(instruction);
+        for p in scaled.path.iter_mut().flatten() {
+            *p = Point::new(
+                pivot.x + (p.x - pivot.x) * scale,
+                pivot.y + (p.y - pivot.y) * scale,
+            );
+        }
+    }
     if let (Some(start), Some(end)) = (instruction.from_, instruction.to) {
         let start = point_to_short_side_units(start, Some(canvas));
         let end = point_to_short_side_units(end, Some(canvas));

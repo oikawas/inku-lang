@@ -334,7 +334,7 @@ const WASH_BAND_OPACITY: f64 = 0.35;
 const SWEEP_BAND_OPACITY: f64 = 0.8;
 
 fn band_opacity(instruction: &Instruction) -> Option<f64> {
-    if is_closed(instruction.primitive) {
+    if instruction.is_outline_face() || is_closed(instruction.primitive) {
         return None;
     }
     match instruction.surface.as_ref()?.texture {
@@ -1520,7 +1520,64 @@ pub(crate) fn render_instruction_with_line_centerline(
     )
 }
 
-/// The centerline of a mark with a path or a width, in pixels, where it is drawn.
+/// Bake rotation once, keeping the inverse available for the local fade.
+pub(crate) fn outline_transform<'a, 'b>(
+    i: &'a Instruction,
+    mut c: MarkContext<'b>,
+) -> (std::borrow::Cow<'a, Instruction>, MarkContext<'b>) {
+    if i.is_outline_face()
+        && let Some(turn) = i.rotation
+    {
+        let pivot = point_to_pixels(
+            crate::planning::instruction_anchor_on_canvas(i, Some(c.canvas)),
+            c.canvas,
+        );
+        c.geometry_transform =
+            c.geometry_transform
+                .compose(crate::affine::AffineTransform::around(
+                    pivot,
+                    1.,
+                    1.,
+                    turn,
+                    Point::new(0., 0.),
+                ));
+        let mut face = i.clone();
+        face.rotation = None;
+        return (std::borrow::Cow::Owned(face), c);
+    }
+    (std::borrow::Cow::Borrowed(i), c)
+}
+
+pub(crate) fn outline_contour(i: &Instruction, c: MarkContext<'_>) -> Vec<Point> {
+    let p = Point::new(0., 0.);
+    let line = path_centerline(i, p, p, c, &[]);
+    let contour = crate::band::simplify(&line, c.canvas.unit() * 0.00015);
+    let mut samples = Vec::new();
+    let step = c.canvas.unit() * 0.004;
+    for w in contour.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let n = ((b.x - a.x).dhypot(b.y - a.y) / step)
+            .ceil()
+            .clamp(1., 1024.) as usize;
+        for j in 0..n {
+            let t = j as f64 / n as f64;
+            samples.push(Point::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
+        }
+    }
+    if samples.len() >= 3
+        && let Some(v) = i.variation.as_ref().filter(|v| needs_contour_variation(v))
+    {
+        return crate::geometry::varied_outline(
+            &samples,
+            v,
+            c.seed_for(i),
+            amplitude_for_length(i, c.canvas, measured_path_length(&samples, true)),
+        );
+    }
+    samples
+}
+
+/// The centerline in pixels, where it is drawn.
 pub(crate) fn path_centerline(
     i: &Instruction,
     from: Point,
@@ -1541,7 +1598,11 @@ pub(crate) fn path_centerline(
     };
     if let Some(points) = &i.path {
         let pixels: Vec<_> = points.iter().copied().map(pixel).collect();
-        inku_score::polyline::smooth(&pixels)
+        if i.stroke_width.is_none() && i.has_closed_path() {
+            inku_score::polyline::smooth_outline(&pixels)
+        } else {
+            inku_score::polyline::smooth(&pixels)
+        }
     } else if i.primitive == Primitive::FreeLine {
         free_line_centerline(i, from, to, context, obstacles).0
     } else {
@@ -1710,6 +1771,42 @@ pub(crate) fn render_with_edge_mask(
     obstacles: &[Obstacle],
     edge_mask: Option<Element>,
 ) -> Element {
+    if instruction.is_outline_face() {
+        // A texture supplies its own wash. Do not stroke the boundary as a line.
+        if !instruction.filled
+            && instruction
+                .surface
+                .as_ref()
+                .is_some_and(|s| crate::surfaces::is_named_texture(s.texture))
+        {
+            return Element::new("g");
+        }
+        let points = crate::surface_geometry::surface_contour(geometry, instruction, context)
+            .unwrap_or_default();
+        if points.len() < 3 {
+            return Element::new("g");
+        }
+        let mut style = mark_style(instruction, context);
+        style.edge_mask = edge_mask;
+        accepted_fills::prepare_style(instruction, &mut style);
+        if uses_hand_stroke(instruction.weight) {
+            let mut group = accepted_fills::group(instruction, context);
+            if let Some(fill) = render_interior_fill(instruction, &points, &style, context) {
+                group.push(fill);
+            }
+            let edge = hand_contour(
+                instruction,
+                &points,
+                &BTreeSet::new(),
+                &closed_edge_style(instruction, &style),
+                context,
+                true,
+            );
+            return closed_mark_group(instruction, group, edge);
+        }
+        let shape = Element::new("path").attr("d", crate::mark_paths::polygon_path(&points));
+        return mechanical_closed_mark(instruction, &points, shape, &style, context);
+    }
     if (instruction.path.is_some() || instruction.stroke_width.is_some())
         && let MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } = geometry
     {

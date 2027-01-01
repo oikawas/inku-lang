@@ -171,11 +171,11 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `125` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `126` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `18` | the same input produces a different Onpu or sound |
-| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `94` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
-| `ddl_version` | the DDL language itself (grammar, keywords) | `46` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
-| Score `version` | the JSON Score schema | `0.29.0` | the schema's structure changes |
+| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `95` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
+| `ddl_version` | the DDL language itself (grammar, keywords) | `47` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
+| Score `version` | the JSON Score schema | `0.30.0` | the schema's structure changes |
 | `MODEL_CONFIG_VERSION` | the model catalog's (`model_catalog.json`) content | `3.1.0+<hash of the content>` | **changes by itself whenever the catalog file changes** (since 2026-10-13: the content's hash is added to `version`; it used to be raised by hand). A change lays the catalog's model information whole over the matching ids an installation stored (the stored model list, the publication choices, and the installation's names and paid-plan marks survive) |
 | `APP_VERSION` | the application version | v2.15.743 | every stamping. **`web/APP_VERSION` is the one file that owns it**, and the UI, `/api/info` `version` and the CLI all read it |
 | `server/pyproject.toml` | the distributed package | 2.15.387 | **only when a release is tagged**. Returned as `/api/info` `release_version`; it lags the application version while releases are on hold |
@@ -455,6 +455,14 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 126 — Painted outlines
+
+DDL 47 / DDL engine 95 / Render 126 / Score 0.30.0
+
+Draw one line or free line back to its start with flat or a texture word. Leave out the width. Use at least three distinct points that are not all in a straight line. Give a straight side three points, both ends and the middle. Place a point about every 30 degrees along a curve. Count the repeated start in the limit of 48 points. An omitted surface or empty leaves only the outline. A specified width makes a band.
+
+On closed paths without a width, turns of at least 63 degrees in screen space stay sharp. Straight runs stay straight and the other points join smoothly. The fill uses the nonzero winding rule. Open paths and bands keep their previous joins. Onpu stays at 18.
 
 ## engine 125 — Fading within one mark
 

@@ -337,6 +337,12 @@ object InkuStringsEn : InkuStrings {
     override val pipelineAnswerProposalFirst = "Answer the completion proposal before editing the DDL."
     override val pipelineDiagnostics = "Drawing diagnostics"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
+        "unsupported_surface_without_face" -> "A face word (stipple, hatch, crosshatch, mezzotint, flat) works only on a closed shape or a line or free line that returns to its start without a specified width. The word is omitted here."
+        "unsupported_surface_brushmarks" -> "Brushmarks works only on a closed shape or a line or free line that returns to its start without a specified width. The word is omitted here."
+        "unsupported_process" -> "Reserved works only on a closed shape or a line or free line that returns to its start without a specified width. The word is omitted here."
+        "unsupported_surface_fineness" -> "A texture word (fine-grained, coarse-grained, packed, sparse) goes only on the texture of a closed shape, including a line or free line that returns to its start without a specified width."
+        "unsupported_surface_underlayer" -> "The texture word underpainted goes only on the texture of a closed shape, including a line or free line that returns to its start without a specified width."
+        "unsupported_continuity_without_line" -> "Dashed and dotted work only on lines and free lines. They are omitted on painted loops and arcs."
         "unsupported_fade" -> "A fade cannot be used this way. It works on one face or line, on a row of two or more, and on a scatter of two or more (outward from the center only). It does not work on the background or a single point, and one outline-only shape cannot fade outward from the center."
         "fade_direction_off_axis" -> "The fade does not run along the line or row. Use left or right for a horizontal one, and top or bottom for a vertical one."
         "geometry_extent_out_of_bounds" -> "The shape extended beyond the paper and was omitted when this work was drawn."

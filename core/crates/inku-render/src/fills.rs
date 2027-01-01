@@ -36,6 +36,7 @@ fn fill_seed(seed: Seed, index: usize) -> Seed {
 }
 
 fn scanline_segments(
+    nonzero: bool,
     contour: &[Point],
     angle: f64,
     spacing: f64,
@@ -66,10 +67,13 @@ fn scanline_segments(
             if (da <= 0.0 && db > 0.0) || (db <= 0.0 && da > 0.0) {
                 let t = da / (da - db);
                 let point = Point::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
-                hits.push(point.x * direction.x + point.y * direction.y);
+                hits.push((
+                    point.x * direction.x + point.y * direction.y,
+                    if db > da { 1 } else { -1 },
+                ));
             }
         }
-        hits.sort_by(f64::total_cmp);
+        let hits = crate::surface_geometry::crossings(hits, nonzero);
         for pair in (0..hits.len().saturating_sub(1)).step_by(2) {
             result.push((
                 row,
@@ -346,9 +350,16 @@ fn oil_paint_fill(
     );
     let mut strokes = Vec::new();
     let (mut xx, mut xy, mut yy) = (0.0_f64, 0.0_f64, 0.0_f64);
-    for (order, (row, mut start, mut end)) in scanline_segments(contour, angle, spacing, seed, 0.24)
-        .into_iter()
-        .enumerate()
+    for (order, (row, mut start, mut end)) in scanline_segments(
+        instruction.is_outline_face(),
+        contour,
+        angle,
+        spacing,
+        seed,
+        0.24,
+    )
+    .into_iter()
+    .enumerate()
     {
         let length = (end.x - start.x).dhypot(end.y - start.y);
         if length <= width {
@@ -580,7 +591,14 @@ pub(crate) fn render_face_fill(
         .unwrap_or_else(|| hash01(0, seed, "fill-angle") * std::f64::consts::PI);
     let classic_spacing = (style.width * FILL_SPACING_WIDTH_GAIN)
         .max(context.canvas.unit() * FILL_SPACING_UNIT_RATIO);
-    let classic_segments = scanline_segments(contour, angle, classic_spacing, seed, 0.24);
+    let classic_segments = scanline_segments(
+        instruction.is_outline_face(),
+        contour,
+        angle,
+        classic_spacing,
+        seed,
+        0.24,
+    );
     let row_count = classic_segments
         .iter()
         .map(|(row, _, _)| *row)
@@ -594,7 +612,14 @@ pub(crate) fn render_face_fill(
     } else {
         (style.width / FILL_COVERAGE_TARGET, 0.84)
     };
-    let segments = scanline_segments(contour, angle, spacing, seed, jitter);
+    let segments = scanline_segments(
+        instruction.is_outline_face(),
+        contour,
+        angle,
+        spacing,
+        seed,
+        jitter,
+    );
     let mut group = Element::new("g").attr("class", "fill-v2");
     group.push(
         Element::new("path")

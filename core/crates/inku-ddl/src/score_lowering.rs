@@ -4218,6 +4218,12 @@ fn lower_verified_stage15_shared<'a>(
         version: if instructions
             .iter()
             .chain(object_templates.iter().flat_map(|t| &t.body.instructions))
+            .any(inku_score::Instruction::is_outline_face)
+        {
+            inku_score::ScoreEdition::V0_30.as_str().to_owned()
+        } else if instructions
+            .iter()
+            .chain(object_templates.iter().flat_map(|t| &t.body.instructions))
             .any(|i| i.fade_within.is_some())
         {
             inku_score::ScoreEdition::V0_29.as_str().to_owned()
@@ -7170,7 +7176,37 @@ fn resolve_complete_object<'a>(
     let technical_pen = input
         .touch
         .is_some_and(|touch| touch.category == "touch" && touch.id == "technical_pen");
-    let process = lay_process_word(input, primitive, &mut gaps);
+    let outline = matches!(primitive, Primitive::Line | Primitive::FreeLine)
+        && count == 1
+        && input.stroke_width.is_none()
+        && input.action.is_some_and(|a| a.id == "draw")
+        && input
+            .surface
+            .is_some_and(|s| s.category == "surface" && s.id != "none")
+        && input.numeric_segment.is_some_and(|seg| {
+            if seg.via.len() < 2 {
+                return false;
+            }
+            let Ok([x, y, u, v]) = segment_ends(seg) else {
+                return false;
+            };
+            if x != u || y != v {
+                return false;
+            }
+            let (Ok(x), Ok(y)) = (x.to_f64(), y.to_f64()) else {
+                return false;
+            };
+            let start = Point::new(x, y);
+            let mut path = vec![start];
+            path.extend(
+                seg.via
+                    .iter()
+                    .map(|[x, y]| Point::new(fraction_value(*x), fraction_value(*y))),
+            );
+            path.push(start);
+            Instruction::encloses_face(&path)
+        });
+    let process = lay_process_word(input, primitive, outline, &mut gaps);
     if technical_pen
         && let Some(identity) = input.surface_process
         && matches!(identity.id, "scraped" | "restated")
@@ -7213,7 +7249,7 @@ fn resolve_complete_object<'a>(
     // only the word (the author's choice, 2026-11-17).
     if let Some(identity) = input.continuity
         && style.is_some_and(|style| style != LineStyle::Solid)
-        && !matches!(primitive, Primitive::Line | Primitive::FreeLine)
+        && (outline || !matches!(primitive, Primitive::Line | Primitive::FreeLine))
     {
         gaps.push(ScoreFieldGap::UnsupportedContinuityWithoutLine {
             category: identity.category.to_owned(),
@@ -7265,7 +7301,8 @@ fn resolve_complete_object<'a>(
         });
         (true, None)
     } else {
-        let closes_area = arc_form.is_some()
+        let closes_area = outline
+            || arc_form.is_some()
             || matches!(
                 primitive,
                 Primitive::Circle
@@ -7350,8 +7387,9 @@ fn resolve_complete_object<'a>(
             None => (closes_area, None),
         }
     };
-    let (filled, surface) =
-        lay_texture_words(input, primitive, arc_form, filled, surface, &mut gaps);
+    let (filled, surface) = lay_texture_words(
+        input, primitive, arc_form, filled, surface, outline, &mut gaps,
+    );
     if technical_pen && surface.is_some() {
         for identity in [input.surface_fineness, input.surface_density]
             .into_iter()
@@ -8134,6 +8172,7 @@ fn lower_segment_geometry(ends: [Rational; 4]) -> Result<LoweredGeometry, ScoreF
 fn lay_process_word(
     input: ScoreLoweringInput<'_>,
     primitive: Primitive,
+    outline: bool,
     gaps: &mut Vec<ScoreFieldGap>,
 ) -> Option<Process> {
     let identity = input.surface_process?;
@@ -8143,19 +8182,21 @@ fn lay_process_word(
         ("process", "restated") => Some(Process::Restated),
         _ => None,
     };
-    let closed = matches!(
-        primitive,
-        Primitive::Circle
-            | Primitive::Ellipse
-            | Primitive::Square
-            | Primitive::Triangle
-            | Primitive::Polygon
-            | Primitive::Point
-            | Primitive::Cloudform
-    ) || (primitive == Primitive::Arc
-        && input
-            .proportion_arc_form
-            .is_some_and(|form| form.id == "crescent"));
+    let closed = outline
+        || matches!(
+            primitive,
+            Primitive::Circle
+                | Primitive::Ellipse
+                | Primitive::Square
+                | Primitive::Triangle
+                | Primitive::Polygon
+                | Primitive::Point
+                | Primitive::Cloudform
+        )
+        || (primitive == Primitive::Arc
+            && input
+                .proportion_arc_form
+                .is_some_and(|form| form.id == "crescent"));
     match process {
         Some(process) if closed || process != Process::Reserved => Some(process),
         _ => {
@@ -8197,18 +8238,20 @@ fn lay_texture_words(
     arc_form: Option<inku_score::ArcForm>,
     filled: bool,
     mut surface: Option<SurfaceSpec>,
+    outline: bool,
     gaps: &mut Vec<ScoreFieldGap>,
 ) -> (bool, Option<SurfaceSpec>) {
     let lays_texture = arc_form.is_none()
-        && matches!(
-            primitive,
-            Primitive::Circle
-                | Primitive::Ellipse
-                | Primitive::Square
-                | Primitive::Triangle
-                | Primitive::Polygon
-                | Primitive::Cloudform
-        )
+        && (outline
+            || matches!(
+                primitive,
+                Primitive::Circle
+                    | Primitive::Ellipse
+                    | Primitive::Square
+                    | Primitive::Triangle
+                    | Primitive::Polygon
+                    | Primitive::Cloudform
+            ))
         && surface.as_ref().is_some_and(|spec| {
             matches!(
                 spec.texture,

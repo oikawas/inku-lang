@@ -480,9 +480,13 @@ pub(crate) fn sentence_box(numbers: &Numbers, units: [f64; 2]) -> [f64; 4] {
                     .iter()
                     .map(|p| inku_score::Point::new(p[0] * ux, p[1] * uy))
                     .collect();
-                let [x, y, r, b] =
+                let [x, y, r, b] = if numbers.stroke_width.is_none() && path.first() == path.last()
+                {
+                    inku_score::polyline::measure_outline(&path, Some(0.))
+                } else {
                     inku_score::polyline::measure(&path, numbers.stroke_width.unwrap_or([0.; 2]))
-                        .bounds;
+                }
+                .bounds;
                 return [x / ux, y / uy, r / ux, b / uy];
             }
             if values.len() > 4 {
@@ -1278,14 +1282,19 @@ fn measure_mode(
                 At::Horizontal(y) => (1, y),
             };
             let span = thing_span(target, m.kind(thing));
-            if span == GuideSpan::Edge {
+            // A guide may replace two ends, never a prefix of a path.
+            let has_path = members.iter().any(|&idx| {
+                let n = m.doc.numbers(idx);
+                n.kind == PlaceKind::Segment && n.values.len() > 4
+            });
+            if !has_path && span == GuideSpan::Edge {
                 measure_edge(&mut m, law, thing, &members, b, k, place);
                 continue;
             }
             let full = span == GuideSpan::Full;
             let parts = m.doc.parts_of(thing);
             let first = m.doc.numbers(members[0]).clone();
-            if members.len() == 1 && first.kind == PlaceKind::Segment && !first.row {
+            if !has_path && members.len() == 1 && first.kind == PlaceKind::Segment && !first.row {
                 // One line lies along the law's line: full from 0.118 to 0.882,
                 // current keeping its length.
                 let goal = along(&first.values, k, place, full);
@@ -1310,7 +1319,7 @@ fn measure_mode(
                 );
                 continue;
             }
-            if matches!(m.kind(thing), "line" | "row") && parts.len() >= 2 {
+            if !has_path && matches!(m.kind(thing), "line" | "row") && parts.len() >= 2 {
                 if let Some(goals) = stacked(m.doc, &members, k, place, c, full) {
                     // A bundle of lines stacked across the law's line: its
                     // center goes onto the line, each line kept in the bundle.
@@ -2365,7 +2374,7 @@ fn plan_of(
 }
 
 // Only the writing card has an opportunity to hand placement back to the writer.
-fn crowded_small_card(score: &Score, value: &Value) -> bool {
+fn crowded_small_card(score: &Score, value: &Value, format: &str) -> bool {
     let Some(targets) = value["targets"].as_array() else {
         return false;
     };
@@ -2386,6 +2395,13 @@ fn crowded_small_card(score: &Score, value: &Value) -> bool {
         else {
             continue;
         };
+        if mark.is_outline_face()
+            && let Some(m) =
+                crate::laws::Units::of(format).and_then(|u| crate::laws::stroke_metrics(mark, u))
+        {
+            area += m.area() * f64::from(u32::try_from(count).unwrap_or(u32::MAX));
+            continue;
+        }
         if crate::laws::is_line(mark.primitive) || mark.primitive == inku_score::Primitive::Arc {
             continue;
         }
@@ -2589,7 +2605,8 @@ fn build_card(
         .sum::<u64>();
     let (value, kept) =
         card_value(law, value, &layers_of, &read, &counts).ok_or("not_one_sentence")?;
-    if law == "C1" && requested <= 9 && crowded_small_card(&score, &value) {
+    if law == "C1" && requested <= 9 && crowded_small_card(&score, &value, ground.canvas_format_id)
+    {
         return Err("crowded_marks".into());
     }
     let context = LawsContext::new_with_plugins(
@@ -2806,6 +2823,34 @@ mod tests {
         assert_eq!(run(9, "0.066491").unwrap_err(), "crowded_marks");
         assert!(run(9, "0.066490").is_ok());
         assert!(run(10, "0.1").is_ok());
+    }
+
+    #[test]
+    fn guides_translate_a_whole_path_including_the_closing_point() {
+        for line in [
+            "「岸」（横0.2、縦0.4から横0.6、縦0.4から横0.6、縦0.6から横0.2、縦0.4まで）に、赤のガッシュの塗りの線を1本引く。",
+            "「川」（横0.2、縦0.4から横0.6、縦0.4から横0.6、縦0.6まで）に、幅0.1の青の水彩の線を1本引く。",
+        ] {
+            for span in ["edge", "full"] {
+                let mut doc = ThingDocument::new(
+                    &sentences(&[(1, line)]),
+                    ResolvedInstructionLanguage::Ja,
+                    [1., 1.],
+                );
+                let before = doc.numbers(0).values.clone();
+                assert!(before.len() > 4);
+                measure(&mut doc, &guide_answer("line", "line_top", span), true);
+                let after = &doc.numbers(0).values;
+                assert_ne!(&before, after);
+                assert_eq!(before.len(), after.len());
+                for (k, (a, b)) in before.iter().zip(after).enumerate() {
+                    assert!(
+                        (a - b - (before[k % 2] - after[k % 2])).abs() < 1e-6,
+                        "{line} {after:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

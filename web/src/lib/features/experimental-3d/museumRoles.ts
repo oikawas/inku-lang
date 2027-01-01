@@ -72,7 +72,7 @@ function roleOf(p:Part):[Role,PlaceKind?] {
 }
 
 function nested(a:Part,b:Part){
-	if(a===b || a.primitive!==b.primitive || a.primitive==='line') return false;
+	if(a===b || a.primitive!==b.primitive || (a.primitive==='line' && (a.stroke || b.stroke || !a.filled || !b.filled))) return false;
 	if(Math.hypot(a.mid[0]-b.mid[0],a.mid[1]-b.mid[1])>=.03) return false;
 	const [aw,ah]=a.size,[bw,bh]=b.size;
 	if(!(aw*ah*bw*bh>0)) return false;

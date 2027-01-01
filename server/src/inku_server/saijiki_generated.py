@@ -462,9 +462,10 @@ CATEGORIES = [{'key': 'katachi',
             {'id': 'solid',
              'surface_ja': '塗り',
              'surface_en': 'flat',
-             'description': {'ja': '閉じた形の面を一様に塗る。線・弧・自由線には効かない。',
-                             'en': 'Fills the face of a closed shape evenly. Not on lines, arcs or '
-                                   'free lines.'},
+             'description': {'ja': '閉じた形と、幅を書かず始点に戻る線・自由線の中を一様に塗る。開いた線・自由線や弧には効かない。',
+                             'en': 'Fills a closed shape evenly, including a line or free line '
+                                   'that returns to its start without a specified width. Does not '
+                                   'apply to open lines, open free lines or arcs.'},
              'default': False,
              'prompt': True,
              'display': True,

@@ -6,6 +6,7 @@ use crate::marks::MarkContext;
 use crate::types::{CanvasSize, Instruction, Point};
 
 struct Face {
+    outline: Option<Vec<Point>>,
     position: usize,
     kind: (u8, usize),
     center: Point,
@@ -36,6 +37,20 @@ impl Faces {
         {
             return;
         }
+        if let Some(path) = outline(i, c) {
+            self.selected = self.painted.iter().rposition(|face| {
+                face.position < before
+                    && face.outline.as_ref().is_some_and(|other| {
+                        let tol = crate::edges::sides(&path).1 * 0.02;
+                        other.len() == path.len()
+                            && other
+                                .iter()
+                                .zip(&path)
+                                .all(|(a, b)| (a.x - b.x).dhypot(a.y - b.y) <= tol)
+                    })
+            });
+            return;
+        }
         self.selected = shape(geometry, c.canvas).and_then(|(kind, center, size)| {
             let tol = 0.02 * size.x.min(size.y);
             self.painted.iter().rposition(|face| {
@@ -60,8 +75,14 @@ impl Faces {
         c: MarkContext<'_>,
         points: &[Point],
     ) {
-        if let Some((kind, center, size)) = shape(geometry, c.canvas) {
+        let outline = outline(i, c);
+        if let Some((kind, center, size)) = shape(geometry, c.canvas).or_else(|| {
+            outline
+                .as_ref()
+                .map(|path| ((5, path.len()), path[0], Point::new(0., 0.)))
+        }) {
             self.painted.push(Face {
+                outline,
                 position,
                 kind,
                 center,
@@ -81,6 +102,22 @@ impl Faces {
         let face = &self.painted[self.selected?];
         (face.contour == points).then_some(face.half_width)
     }
+}
+
+use inku_score::math::DetFloat;
+fn outline(i: &Instruction, c: MarkContext<'_>) -> Option<Vec<Point>> {
+    if !i.is_outline_face() {
+        return None;
+    }
+    Some(
+        i.path
+            .as_ref()?
+            .iter()
+            .map(|&p| {
+                crate::marks::geometry_point(i, c, crate::geometry::point_to_pixels(p, c.canvas))
+            })
+            .collect(),
+    )
 }
 
 fn shape(geometry: MarkGeometry, canvas: CanvasSize) -> Option<((u8, usize), Point, Point)> {

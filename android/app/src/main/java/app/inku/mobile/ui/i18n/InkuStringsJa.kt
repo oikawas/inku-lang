@@ -332,6 +332,12 @@ object InkuStringsJa : InkuStrings {
     override val pipelineAnswerProposalFirst = "補完候補に答えてから、DDLを編集してください。"
     override val pipelineDiagnostics = "描画の診断"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
+        "unsupported_surface_without_face" -> "面を敷く語（点描・平行線・交差線・メゾチント・塗り）は、閉じた形と、幅を書かず始点に戻る線・自由線にだけ効きます。ここでは、その語を外して描きます。"
+        "unsupported_surface_brushmarks" -> "刷毛目は、閉じた形と、幅を書かず始点に戻る線・自由線にだけ効きます。ここでは、その語を外して描きます。"
+        "unsupported_process" -> "塗り残しは、閉じた形と、幅を書かず始点に戻る線・自由線にだけ効きます。ここでは、その語を外して描きます。"
+        "unsupported_surface_fineness" -> "きめの語（細かい・粗い・密な・疎な）は、閉じた形の質感にだけ使えます。幅を書かず始点に戻る線・自由線も含みます。"
+        "unsupported_surface_underlayer" -> "きめの下塗りは、閉じた形の質感にだけ使えます。幅を書かず始点に戻る線・自由線も含みます。"
+        "unsupported_continuity_without_line" -> "破線・点線は線と自由線にだけ効きます。中を塗る輪郭や弧では、その語を外して描きます。"
         "unsupported_fade" -> "この書き方では薄れを使えません。使えるのは、1個の面や線、2個以上を並べた列、2個以上の散らし（中心から外へだけ）です。背景と1個の点には使えません。輪郭だけの形1個には、中心から外へを使えません。"
         "fade_direction_off_axis" -> "薄れの向きが線や列の向きに合いません。横なら左右、縦なら上下の向きを書いてください。"
         "geometry_extent_out_of_bounds" -> "この作品を描いたとき、形が紙からはみ出したため描かれませんでした。"

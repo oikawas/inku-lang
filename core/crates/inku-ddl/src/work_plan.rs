@@ -187,13 +187,20 @@ fn plan_term(category_key: &str, word: &crate::SaijikiWordAsset) -> Option<(Stri
 /// Whether a layer's mark has neither a fill nor a textured face, as the compiler lowers it:
 /// an explicitly empty surface, or a line, a free line or an open arc whose surface is not
 /// one of the marks a stroke keeps (粒・刷き). A closed shape without a surface is filled.
-fn digital_mark_is_bare(layer: &WorkPlanLayer) -> bool {
+fn digital_mark_is_bare(layer: &WorkPlanLayer, numeric: Option<&NumericWriting>) -> bool {
     let surface = layer.attribute(WorkPlanSlot::Surface);
     if surface == Some("empty") {
         return true;
     }
     let open = match layer.shape.as_str() {
-        "line" | "free_line" => true,
+        "line" | "free_line" => {
+            !(surface.is_some()
+                && numeric.is_some_and(|n| {
+                    n.stroke_width.is_none()
+                        && n.via.len() >= 2
+                        && matches!(n.place,Some(NumericPlace::Segment{from,to}) if from==to)
+                }))
+        }
         "arc" => !matches!(
             layer.attribute(WorkPlanSlot::Proportion),
             Some("semicircle" | "crescent")
@@ -206,7 +213,11 @@ fn digital_mark_is_bare(layer: &WorkPlanLayer) -> bool {
 
 /// Whether the printer leaves out a layer's handling: a digital mark with neither a fill nor
 /// a textured face does not show it (Saijiki v4), and the compiler would leave it out.
-fn handling_unseen(layer: &WorkPlanLayer, slot: WorkPlanSlot) -> bool {
+fn handling_unseen(
+    layer: &WorkPlanLayer,
+    slot: WorkPlanSlot,
+    numeric: Option<&NumericWriting>,
+) -> bool {
     let technical_pen = layer.attribute(WorkPlanSlot::Tool) == Some("technical_pen");
     let technical_unseen = technical_pen
         && match slot {
@@ -224,7 +235,7 @@ fn handling_unseen(layer: &WorkPlanLayer, slot: WorkPlanSlot) -> bool {
     technical_unseen
         || slot == WorkPlanSlot::Handling
             && layer.attribute(WorkPlanSlot::Tool) == Some("digital")
-            && digital_mark_is_bare(layer)
+            && digital_mark_is_bare(layer, numeric)
 }
 
 /// The plan slot of a きめ word: the size (細かい・粗い) or the packing (密な・疎な) of a
@@ -970,7 +981,7 @@ pub fn normalize_work_plan_with_plugins(
         // cells whose tone does not follow the handling, and the compiler leaves the word
         // out (Saijiki v4); the plan does not print it there.
         if out.attribute(WorkPlanSlot::Tool) == Some("digital")
-            && digital_mark_is_bare(&out)
+            && digital_mark_is_bare(&out, None)
             && let Some(value) = out.attributes.remove(&WorkPlanSlot::Handling)
         {
             note(Some(index), "handling", value, "unsupported_for_tool");
@@ -1460,7 +1471,7 @@ fn print_layer_ja(
     }
     if let Some(bleeding) = layer
         .attribute(WorkPlanSlot::Bleeding)
-        .filter(|_| !handling_unseen(layer, WorkPlanSlot::Bleeding))
+        .filter(|_| !handling_unseen(layer, WorkPlanSlot::Bleeding, numeric))
     {
         out.push_str(&surface(WorkPlanSlot::Bleeding, bleeding, ja));
         out.push_str(no);
@@ -1496,7 +1507,7 @@ fn print_layer_ja(
         ]
     };
     for &slot in order {
-        if slot == WorkPlanSlot::Color && cycle.is_some() || handling_unseen(layer, slot) {
+        if slot == WorkPlanSlot::Color && cycle.is_some() || handling_unseen(layer, slot, numeric) {
             continue;
         }
         if let Some(value) = layer.attribute(slot) {
@@ -1550,7 +1561,7 @@ fn print_layer_en(
     }
     if let Some(bleeding) = layer
         .attribute(WorkPlanSlot::Bleeding)
-        .filter(|_| !handling_unseen(layer, WorkPlanSlot::Bleeding))
+        .filter(|_| !handling_unseen(layer, WorkPlanSlot::Bleeding, numeric))
     {
         words.push(surface(WorkPlanSlot::Bleeding, bleeding, en));
     }
@@ -1568,7 +1579,7 @@ fn print_layer_en(
         WorkPlanSlot::Density,
         WorkPlanSlot::Surface,
     ] {
-        if slot == WorkPlanSlot::Color && cycle.is_some() || handling_unseen(layer, slot) {
+        if slot == WorkPlanSlot::Color && cycle.is_some() || handling_unseen(layer, slot, numeric) {
             continue;
         }
         if let Some(value) = layer.attribute(slot) {

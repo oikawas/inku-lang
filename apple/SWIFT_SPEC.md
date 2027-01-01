@@ -130,7 +130,7 @@ This section describes the current screens of the iPhone layout (`inkuPhoneLayou
 
 ## 2026-12-22 Technical pen
 
-The macOS and iOS vocabulary and illustrations include the technical pen in saijiki v5 and bundle Web's Japanese and English diagnostics. Drawing limits use the minimum and maximum bytes per mark across tools. They follow DDL 46, DDL engine 94, Score 0.29.0, render engine 125 and Onpu 18. Saved documents, scores and drawings are unchanged.
+The macOS and iOS vocabulary and illustrations include the technical pen in saijiki v5 and bundle Web's Japanese and English diagnostics. Drawing limits use the minimum and maximum bytes per mark across tools. They follow DDL 47, DDL engine 95, Score 0.30.0, render engine 126 and Onpu 18. Saved documents, scores and drawings are unchanged.
 
 ## Score version notices
 

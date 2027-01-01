@@ -433,6 +433,7 @@ fn writing_system(language: ResolvedInstructionLanguage) -> Result<String, Promp
 // thick_width and extra_thick_width divided by 1000.
 const WORDS_DRAWN_JA: &str = r#"# 語の描かれ方
 - 自由線は直線・弧・曲線をつなぐ。川・道・手すり・湯気・房・何巻きもする渦は、継ぎ目を避け、巻きごとに分けず一文で「川」（横0.7、縦0から横0.4、縦0.5から横0.6、縦1まで）に、幅0.1から0.3の青の水彩の線を1本引く。道は滑らかで一巻き約8点、48点まで。幅は一定でもよい。帯に面の質感を付けない。
+- 半月・扇の紙・木の葉・角の丸い四角・手袋・急須・鳥や魚の体のように、円・楕円・四角・三角・多角形・雲形の一つでは言えない面は、形を継ぎ足さず、輪郭を一周して始めの点に戻る線を1本引き、塗りか質感の語を付けると、中が塗られる。「半月」（横0.3、縦0.5から横0.327、縦0.4から横0.4、縦0.327から横0.5、縦0.3から横0.6、縦0.327から横0.673、縦0.4から横0.7、縦0.5から横0.5、縦0.5から横0.3、縦0.5まで）に、黄のガッシュの塗りの線を1本引く。大きく折れる点は角になり、ほかは滑らかにつながる。まっすぐな辺は両端とまんなかの3点、丸い所は30度ごとに1点ほどで、全部で48点まで。幅は書かない（書くと帯になる）。塗りの語が無ければ輪郭だけになる。一つの形で言える物には使わない。
 - 泡・数珠・編み目・波打ち際の粒は円の列。目盛り・輪飾り・二つの輪をつなぐ柱のように、向きが少しずつ変わる列は、角度を計算して一つずつ置かず、一文で「縁」（横0.5、縦0.1から横0.7、縦0.154から横0.846、縦0.3から横0.9、縦0.5から横0.846、縦0.7から横0.7、縦0.846から横0.5、縦0.9から横0.3、縦0.846から横0.154、縦0.7から横0.1、縦0.5から横0.154、縦0.3から横0.3、縦0.154から横0.5、縦0.1まで）に、回転を道に合わせて、長さ0.03の黒のペンの線を60本並べる。線は道を直角に横切り、等しい間で並ぶ。円の道は12点で書き、16点を超えない。
 - 太さの語の幅は画材で違う（短辺を 1.0 とする。太い／ごく太い）。銀筆 0.0009／0.0015、ペン・製図ペン・デジタル 0.0035／0.006、エッチング 0.0039／0.006、鉛筆 0.0035／0.008、ガッシュ 0.008／0.022、チョーク 0.009／0.025、オイルパステル 0.014／0.03、水彩 0.015／0.045、油彩・ペインティングナイフ 0.027／0.06。
 - デジタルの塗りは、升目と走査線の見える画面の絵になり、白・灰・黒も、上は水色、下は桃色に染まる。手で塗った物や、むらの無い面は、ガッシュか製図ペンで書く。
@@ -441,6 +442,7 @@ const WORDS_DRAWN_JA: &str = r#"# 語の描かれ方
 - 暮れる空・深まる水・灯りのこぼれ・光の帯・消えていく線のように、一つの面や線の中で色が移る所は、大きさの違う輪や帯を重ねず、1個を置く文か、線を1本引く文に、薄れの句を入れる。句は左から右・右から左・上から下・下から上・中心から外の五つで、名指した側が書いた濃さのまま、反対の側で消えて下の色が見える。「空の上」（横0.5、縦0.3）に、上から下へ薄れさせて、幅1、高さ0.6の青のガッシュの塗りの四角を1個置く。灯りは塗りの楕円に「中心から外へ」。形を回すと薄れも一緒に回る（180度回した三角や弧の、画面の上を濃くするには「下から上へ」）。背景の文と点には使わない。輪郭だけの形に「中心から外へ」は使わない。"#;
 const WORDS_DRAWN_EN: &str = r#"# How words are drawn
 - A free line joins straight runs, arcs and curves. For a river, road, rail, steam, tassel or spiral of several turns, use one sentence, not one per quarter turn, to avoid seams. Draw one width 0.1 to 0.3 blue watercolor line on "river" (from horizontal 0.7, vertical 0 to horizontal 0.4, vertical 0.5 to horizontal 0.6, vertical 1). Use ~8 points per smooth turn, 48 max. Width may be constant. Omit band textures.
+- For a face that no single circle, ellipse, square, triangle, polygon or cloudform can say, such as a half moon, a fan's paper, a leaf, a rounded square, a mitten, a teapot, or the body of a bird or fish, do not piece shapes together. Draw one line around its outline back to the first point, with flat or a texture word, and its inside is painted. Draw one flat yellow gouache line on "half moon" (from horizontal 0.3, vertical 0.5 to horizontal 0.327, vertical 0.4 to horizontal 0.4, vertical 0.327 to horizontal 0.5, vertical 0.3 to horizontal 0.6, vertical 0.327 to horizontal 0.673, vertical 0.4 to horizontal 0.7, vertical 0.5 to horizontal 0.5, vertical 0.5 to horizontal 0.3, vertical 0.5). Points that turn sharply stay corners and the rest join smoothly. Give a straight side three points, its two ends and its middle, and a round part about one point per 30 degrees, 48 in all. Write no width, which would make a band. Without a surface word only the outline is drawn. Do not use this for what one shape can say.
 - Keep circles for stitches, bubbles, beads and foam. For a row whose angle keeps turning, such as dial ticks, ring ornaments or posts joining two rings, do not compute angles and place the pieces one by one. Line up 60 black pen lines length 0.03 rotated with the path on "rim" (from horizontal 0.5, vertical 0.1 to horizontal 0.7, vertical 0.154 to horizontal 0.846, vertical 0.3 to horizontal 0.9, vertical 0.5 to horizontal 0.846, vertical 0.7 to horizontal 0.7, vertical 0.846 to horizontal 0.5, vertical 0.9 to horizontal 0.3, vertical 0.846 to horizontal 0.154, vertical 0.7 to horizontal 0.1, vertical 0.5 to horizontal 0.154, vertical 0.3 to horizontal 0.3, vertical 0.154 to horizontal 0.5, vertical 0.1). Each line crosses the path at right angles, evenly spaced. Write a circle with 12 points, never more than 16.
 - The width of thick and very thick depends on the tool (the short side is 1.0; thick / very thick): silverpoint 0.0009 / 0.0015; pen, technical pen, and digital 0.0035 / 0.006; etching 0.0039 / 0.006; pencil 0.0035 / 0.008; gouache 0.008 / 0.022; chalk 0.009 / 0.025; oil pastel 0.014 / 0.03; watercolor 0.015 / 0.045; oil paint and painting knife 0.027 / 0.06.
 - A digital fill is a picture on a screen with visible cells and scan lines, and it tints even white, gray, and black light blue at the top and pink at the bottom. Write hand-painted things and even surfaces with gouache or technical pen.
@@ -1293,10 +1295,10 @@ pub(crate) fn known_hint(
             "A size word that this shape does not take. Circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take length or two endpoints, with width for bands; arcs take chord and sagitta."
         }
         "UnsupportedSurfaceIdentity" if ja => {
-            "この形はその面の語を持てない。点・線・弧・自由線に塗り・空などの面の語を付けない。"
+            "この形はその面の語を持てない。塗りや面の質感を使えるのは、閉じた形と、幅を書かず始点に戻る線・自由線だけ。"
         }
         "UnsupportedSurfaceIdentity" => {
-            "This shape cannot take that surface word. Do not give points, lines, arcs, or free lines a surface word such as flat or empty."
+            "This shape cannot take that surface word. Use flat or a face texture only on a closed shape or a line or free line that returns to its start without a specified width."
         }
         "UnsupportedNumericSegment" if ja => {
             "二点（から…まで）は、1 本の線・自由線の両端か、並べる列の端にだけ使う。複数の線を引くなら、1 本ずつ書くか、範囲に散らす。"
@@ -1978,6 +1980,32 @@ pub(crate) mod tests {
                     "{line}: {problem}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn half_moon_examples_paint_one_closed_path() {
+        use ResolvedInstructionLanguage::{En, Ja};
+        let compiler = a4_compiler();
+        for (language, words, start, end) in [
+            (Ja, WORDS_DRAWN_JA, "「半月」（", "引く。"),
+            (
+                En,
+                WORDS_DRAWN_EN,
+                "Draw one flat yellow gouache line",
+                ").",
+            ),
+        ] {
+            let example = &words[words.find(start).unwrap()..];
+            let line = &example[..example.find(end).unwrap() + end.len()];
+            let source = image_ddl_source(line, w003(), language);
+            let doc = NormalizedDdlDocument::new(&source, language, Vec::new()).unwrap();
+            let result = compile_with_resources(doc, &[], &compiler).unwrap();
+            let [mark] = result.score().unwrap().instructions.as_slice() else {
+                panic!("expected one half moon: {line}");
+            };
+            assert!(mark.is_outline_face() && mark.filled, "{line}");
+            assert_eq!(mark.path.as_ref().unwrap().len(), 9);
         }
     }
 

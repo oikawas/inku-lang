@@ -1094,6 +1094,9 @@ fn drawings(
 /// Fill a mark as the printed `flat` does: a face that was not filled loses
 /// its texture, and an underpainted one keeps the texture over its fill.
 fn lay_flat(instruction: &mut Instruction) {
+    if instruction.has_closed_path() && !instruction.is_outline_face() {
+        return;
+    }
     if !instruction.filled {
         instruction.surface = None;
         instruction.filled = true;
@@ -2017,9 +2020,10 @@ fn held_layers(
             continue;
         };
         let marks = || positions.iter().map(|&p| &score.instructions[p]);
-        if !marks()
-            .all(|mark| (mark.filled || mark.surface.is_some()) && !laws::is_line(mark.primitive))
-        {
+        if !marks().all(|mark| {
+            mark.is_outline_face()
+                || (mark.filled || mark.surface.is_some()) && !laws::is_line(mark.primitive)
+        }) {
             continue;
         }
         let area = marks_area(score, positions, units);
@@ -3012,7 +3016,12 @@ impl ColorsContext {
             .iter()
             .copied()
             .filter(|layer| {
-                self.movable(*layer) && self.first_primitive(*layer).and_then(area_factor).is_some()
+                self.movable(*layer)
+                    && (self.first_primitive(*layer).and_then(area_factor).is_some()
+                        || positions.get(layer).is_some_and(|ps| {
+                            ps.iter()
+                                .all(|&i| self.score.instructions[i].is_outline_face())
+                        }))
             })
             .filter_map(|layer| {
                 let area = marks_area(&self.score, positions.get(&layer)?, self.units);
@@ -6782,6 +6791,19 @@ fn kasane_shows(mark: &Instruction, units: Units, offset: f64) -> f64 {
     let region = laws::placed_region(mark).unwrap_or([0.5; 4]);
     let [dx, dy] = kasane_shift(region, offset, offset);
     let (dx, dy) = (dx * units.x, dy * units.y);
+    if mark.is_outline_face()
+        && let Some(path) = &mark.path
+    {
+        let (s, c) = mark.rotation.unwrap_or_default().to_radians().dsin_cos();
+        let points: Vec<_> = path
+            .iter()
+            .map(|p| inku_score::Point::new(p.x * units.x, p.y * units.y))
+            .collect();
+        return inku_score::polyline::outline_exposure(
+            &points,
+            inku_score::Point::new(dx * c + dy * s, dy * c - dx * s),
+        );
+    }
     if laws::is_line(mark.primitive) || mark.primitive == Primitive::Arc {
         let width = laws::stroke_metrics(mark, units)
             .map_or_else(|| stroke_width(mark, units), |s| s.mean_width);

@@ -8,7 +8,7 @@
 import math
 from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, GetPydanticSchema, field_validator, model_validator
 
 from .limits import DEFAULT_LIMITS, Limits, current_limits, max_cluster_count
 
@@ -660,8 +660,25 @@ class ResolvedArrangement(BaseModel):
     ordinal_scheme: InstanceOrdinalScheme = Field(description="Scheme for numbering the instances. Currently always source_member_then_instance_v1.")
 
 
+def _output_description(description: str) -> GetPydanticSchema:
+    """Document the response without changing the shared Score validation schema or its digest."""
+    def describe(schema, handler):
+        result = handler(schema)
+        if handler.mode == "serialization":
+            result["description"] = description
+        return result
+
+    return GetPydanticSchema(get_pydantic_json_schema=describe)
+
+
 class Arrangement(BaseModel):
-    follow_path: Optional[bool] = None
+    follow_path: Annotated[
+        Optional[bool],
+        _output_description("Rotate each instance to follow the direction of the arrangement path."),
+    ] = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+    )
     model_config = ConfigDict(extra="forbid")
 
     """複数の同一図形を並べる指定。Renderer が展開し N 個 of SVG 要素を生成する。"""
@@ -822,8 +839,22 @@ class Arrangement(BaseModel):
 
 
 class Instruction(BaseModel):
-    path: Optional[list[Coord]] = Field(default=None, min_length=3, max_length=48)
-    stroke_width: Optional[Coord] = None
+    path: Annotated[
+        Optional[list[Coord]],
+        _output_description("Ordered points of a line or free line, including both endpoints."),
+    ] = Field(
+        default=None,
+        min_length=3,
+        max_length=48,
+        exclude_if=lambda value: value is None,
+    )
+    stroke_width: Annotated[
+        Optional[Coord],
+        _output_description("Widths at the start and end of a line or free line, as fractions of the shorter canvas side."),
+    ] = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+    )
 
     @model_validator(mode="after")
     def _path_geometry(self) -> "Instruction":
@@ -963,9 +994,12 @@ class Instruction(BaseModel):
         default=None,
         description="直前 instruction への関係。DDL に exact previous-object phrase がある時だけ使う。1 instruction につき最大1つ。coerce は追加せず、invalid は drop",
     )
-    fade_within: Optional[Literal[
-        "left_to_right", "right_to_left", "top_to_bottom", "bottom_to_top", "outward"
-    ]] = Field(default=None, exclude_if=lambda value: value is None)
+    fade_within: Annotated[
+        Optional[Literal[
+            "left_to_right", "right_to_left", "top_to_bottom", "bottom_to_top", "outward"
+        ]],
+        _output_description("Direction in which a single mark fades to transparent, relative to the mark before rotation."),
+    ] = Field(default=None, exclude_if=lambda value: value is None)
     # The aspect tool (2026-12-06). It sits before `surface_intensity`, not at
     # the tail: the tail is `thinness`, `surface` (the test of this pins it, and
     # SPEC.md §1 explains why). The core's `Instruction` keeps it last, where its

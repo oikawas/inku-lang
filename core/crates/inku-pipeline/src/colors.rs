@@ -120,6 +120,15 @@ const WHEEL: [Color; 6] = [
     Color::Green,
 ];
 const NEUTRAL: [Color; 3] = [Color::White, Color::Gray, Color::Black];
+/// The layers kept for what they do (`held_layers`): the share of the canvas
+/// an area in the ground's color goes on with the ground from, the share a
+/// veil over the whole page covers, how much of the layer under it a veil
+/// covers, and the size and number of the small points.
+const HELD_GROUND: f64 = 0.10;
+const HELD_PAGE: f64 = 0.50;
+const HELD_COVER: f64 = 0.80;
+const HELD_POINT: f64 = 0.045;
+const HELD_POINTS: u32 = 4;
 /// B18: the light values of Goethe, by name.
 const LIGHT_VALUE: [(Color, f64); 6] = [
     (Color::Yellow, 9.0),
@@ -582,7 +591,18 @@ fn warm(place: f64) -> bool {
 // --- the colors the description states (F0) -----------------------------------------------------
 
 /// The Japanese color words, found anywhere, and the names each is drawn with.
-const JA_WORDS: [(&str, &[Color]); 61] = [
+const JA_WORDS: [(&str, &[Color]); 72] = [
+    ("杏色", &[Color::Orange]),
+    ("蜜柑色", &[Color::Orange]),
+    ("狐色", &[Color::Orange]),
+    ("朽葉色", &[Color::Orange, Color::Yellow]),
+    ("枯れ色", &[Color::Orange, Color::Yellow]),
+    ("枯葉色", &[Color::Orange, Color::Yellow]),
+    ("芥子色", &[Color::Yellow, Color::Orange]),
+    ("卵色", &[Color::Yellow, Color::White]),
+    ("若葉色", &[Color::Green]),
+    ("浅葱色", &[Color::Blue, Color::Green]),
+    ("鮭色", &[Color::Red, Color::Orange]),
     ("白", &[Color::White]),
     ("黒", &[Color::Black]),
     ("灰", &[Color::Gray]),
@@ -647,7 +667,12 @@ const JA_WORDS: [(&str, &[Color]); 61] = [
 ];
 
 /// The English color words, found as whole words in any case.
-const EN_WORDS: [(&str, &[Color]); 51] = [
+const EN_WORDS: [(&str, &[Color]); 56] = [
+    ("mustard", &[Color::Yellow, Color::Orange]),
+    ("mint", &[Color::Green]),
+    ("peach", &[Color::Orange, Color::Red]),
+    ("salmon", &[Color::Red, Color::Orange]),
+    ("apricots", &[Color::Orange]),
     ("white", &[Color::White]),
     ("black", &[Color::Black]),
     ("gray", &[Color::Gray]),
@@ -980,6 +1005,8 @@ pub struct ColorsContext {
     /// The layers that are the rows of one board, whose colors alternate
     /// across them.
     boards: BTreeSet<usize>,
+    /// The layers kept for what they do in the picture.
+    held: BTreeMap<usize, Held>,
     summaries: Vec<laws::LayerSummary>,
     object_labels: BTreeMap<usize, (String, String)>,
     object_sources: BTreeMap<usize, Color>,
@@ -1378,6 +1405,11 @@ impl ColorsContext {
             .collect();
         let (mut now, mut by_color) = drawings(&painter, &score, &colorable, &object_sources)?;
         see_boards(&boards, &score, &paints, &mut now, &mut by_color);
+        let held = held_layers(&score, &colorable, &objects, &fixed, &now, units);
+        let colorable: Vec<usize> = colorable
+            .into_iter()
+            .filter(|layer| !held.contains_key(layer))
+            .collect();
         let by = |layer: usize| summaries.iter().find(|summary| summary.layer == layer);
         let movable = |layer: &usize| {
             by(*layer).is_some_and(|summary| !matches!(summary.arranged, Some("plugin" | "fill")))
@@ -1425,6 +1457,7 @@ impl ColorsContext {
             stated_ground,
             plugins,
             boards,
+            held,
             summaries,
             object_labels,
             object_sources,
@@ -1475,6 +1508,7 @@ impl ColorsContext {
             stated_ground: self.stated_ground.clone(),
             plugins: self.plugins.clone(),
             boards: self.boards.clone(),
+            held: self.held.clone(),
             summaries: self.summaries.clone(),
             object_labels: self.object_labels.clone(),
             object_sources: self.object_sources.clone(),
@@ -1924,6 +1958,87 @@ fn marks_area(score: &Score, positions: &[usize], units: laws::Units) -> f64 {
         .sum()
 }
 
+/// What a layer the stage keeps does in the picture: it goes on with the
+/// ground, mixes the color of what it lies over, or marks it with a point.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Held {
+    Ground,
+    Veil,
+    Point,
+}
+
+/// The layers kept for what they do in the picture, whose colors no law
+/// changes: a broad area in the ground's color laid on the ground, a thin
+/// neutral veil over another color, and a few small neutral points (an eye, a
+/// glint) on another layer.
+fn held_layers(
+    score: &Score,
+    colorable: &[usize],
+    objects: &BTreeSet<usize>,
+    fixed: &BTreeMap<usize, String>,
+    now: &Drawing,
+    units: laws::Units,
+) -> BTreeMap<usize, Held> {
+    let layers = laws::layers(score);
+    let one_color = |layer: usize| -> Option<Color> {
+        let colors = layer_colors(score, layers.get(&layer)?);
+        let mut colors = colors.iter();
+        let color = color_named(colors.next()?)?;
+        colors.next().is_none().then_some(color)
+    };
+    let mut held = BTreeMap::new();
+    for &layer in colorable {
+        if objects.contains(&layer) || fixed.contains_key(&layer) {
+            continue;
+        }
+        let (Some(color), Some(positions)) = (one_color(layer), layers.get(&layer)) else {
+            continue;
+        };
+        let marks = || positions.iter().map(|&p| &score.instructions[p]);
+        if !marks()
+            .all(|mark| (mark.filled || mark.surface.is_some()) && !laws::is_line(mark.primitive))
+        {
+            continue;
+        }
+        let area = marks_area(score, positions, units);
+        let under = now.resting.get(&layer).copied();
+        if color == score.background && under.is_none() && area >= HELD_GROUND {
+            held.insert(layer, Held::Ground);
+            continue;
+        }
+        if !NEUTRAL.contains(&color) || !marks().all(|mark| mark.filled) {
+            continue;
+        }
+        let thin = marks().all(|mark| mark.surface_intensity == SurfaceIntensity::Faint);
+        if thin && area >= HELD_PAGE {
+            held.insert(layer, Held::Veil);
+            continue;
+        }
+        let Some(under) = under.filter(|under| one_color(*under) != Some(color)) else {
+            continue;
+        };
+        if thin
+            && layers
+                .get(&under)
+                .is_some_and(|below| area >= HELD_COVER * marks_area(score, below, units))
+        {
+            held.insert(layer, Held::Veil);
+            continue;
+        }
+        let largest = marks()
+            .map(|mark| {
+                let (x, y) = laws::extent(mark, units);
+                laws::py_max(2.0 * x, 2.0 * y)
+            })
+            .fold(0.0, f64::max);
+        let count: u32 = marks().map(count_of).sum();
+        if count <= HELD_POINTS && largest <= HELD_POINT {
+            held.insert(layer, Held::Point);
+        }
+    }
+    held
+}
+
 /// An instruction drawn in one color: its colors in turn are dropped.
 fn paint_instruction(instruction: &mut Instruction, color: Color) {
     instruction.color = color;
@@ -2336,6 +2451,11 @@ const BOARD_NOTE: [&str; 2] = [
     "The layers whose reason is board are the rows of one board of two colors in turn.",
 ];
 
+const PART_NOTE: [&str; 2] = [
+    "reason が part の層は、地の続きの広い面、下の色に重ねた薄い幕、物の上の小さな点のどれか。",
+    "A layer whose reason is part is a broad area continuing the ground, a thin veil over another color, or a small point on an object.",
+];
+
 const FIXED_LAYER_COLUMNS: &str = "layer | shape | color | area | contrast | chroma | reason";
 
 const FACTS_NOTE: [&str; 2] = [
@@ -2646,6 +2766,14 @@ impl ColorsContext {
             .enumerate()
             .filter_map(|(i, &v)| v.then_some(i))
             .collect();
+        for layers in [
+            &mut self.multi,
+            &mut self.graded,
+            &mut self.deterministic,
+            &mut self.scatter_small,
+        ] {
+            layers.retain(|layer| !self.shared_lines.contains(layer));
+        }
         if !self.shared_lines.is_empty() && !self.holds("D4") {
             self.already.remove("D4");
         }
@@ -3088,12 +3216,13 @@ impl ColorsContext {
             );
             let color = if object.is_some() { "" } else { summary.color };
             if !colorable {
-                // Not colorable: a stated color, a row of a board, a scene word
-                // or an object word without a color (`ColorsContext::build`).
+                // Keep the same precedence as the decisions in ColorsContext.
                 let reason = if line.stated.is_some() {
                     "stated"
                 } else if self.boards.contains(&layer) {
                     "board"
+                } else if self.held.contains_key(&layer) {
+                    "part"
                 } else {
                     "plugin"
                 };
@@ -3132,6 +3261,9 @@ impl ColorsContext {
             rows.push(FIXED_LAYER_HEAD[at].to_owned());
             if !self.boards.is_empty() {
                 rows.push(BOARD_NOTE[at].to_owned());
+            }
+            if !self.held.is_empty() {
+                rows.push(PART_NOTE[at].to_owned());
             }
             rows.push(FIXED_LAYER_COLUMNS.to_owned());
             rows.extend(fixed_rows);
@@ -4026,6 +4158,20 @@ fn kept_because(context: &ColorsContext, layer: usize) -> Option<(String, String
             "a row of a board of two colors".to_owned(),
         ));
     }
+    if let Some(held) = context.held.get(&layer) {
+        let (ja, en) = match held {
+            Held::Ground => (
+                "地の続きの広い面",
+                "a broad area that goes on with the ground",
+            ),
+            Held::Veil => (
+                "下の色に重ねた薄い幕",
+                "a thin veil over the color under it",
+            ),
+            Held::Point => ("物の上の小さな点", "a small point on another layer"),
+        };
+        return Some((ja.to_owned(), en.to_owned()));
+    }
     context.plugins.contains(&layer).then(|| {
         (
             "情景の語の色".to_owned(),
@@ -4153,6 +4299,15 @@ fn chosen_ground(answer: &Value, context: &ColorsContext) -> Result<Option<Color
 fn told_apart(ink: [f64; 3], strength: f64, under: [f64; 3]) -> bool {
     let drawn = [0, 1, 2].map(|k| under[k] + strength * (ink[k] - under[k]));
     laws::tile_contrast(drawn, under) >= VISIBLE
+}
+
+/// Whether each color of a layer is told apart from each of the layer under it.
+fn all_apart(apart: &[[bool; 9]; 9], top: &[Color], below: &[Color]) -> bool {
+    top.iter().all(|color| {
+        below
+            .iter()
+            .all(|under| apart[index_of(*color)][index_of(*under)])
+    })
 }
 
 /// A new ground that hides a layer seen on the work's ground (2026-10-21): a
@@ -5568,13 +5723,46 @@ impl<'a> Painting<'a> {
                     .unwrap_or(&COLORS)
                     .iter()
                     .copied()
-                    .filter(|color| self.seen(*layer, *color) >= VISIBLE)
+                    .filter(|color| {
+                        self.seen(*layer, *color) >= VISIBLE
+                            || self.stays_on_layers(*layer) && self.shown(*layer, *color)
+                    })
                     .collect()
             })
             .collect();
         if options.iter().any(Vec::is_empty) {
             return None;
         }
+        // The layers a free layer lies on, when the two are told apart now,
+        // with the pairs of colors that tell them apart: a color the tool picks
+        // does not melt a layer into the one under it.
+        let over: Vec<(usize, usize, [[bool; 9]; 9])> = free
+            .iter()
+            .filter(|layer| self.stays_on_layers(**layer))
+            .filter_map(|&layer| {
+                let on = self.on(layer)?;
+                let strength = self.context.strength(layer);
+                let apart = COLORS.map(|color| {
+                    COLORS.map(|under| {
+                        told_apart(
+                            self.context.paint(color).lab,
+                            strength,
+                            self.context.under_lab(on, under),
+                        )
+                    })
+                });
+                let now = (self.context.colors_now(layer), self.context.colors_now(on));
+                all_apart(&apart, &now.0, &now.1).then_some((layer, on, apart))
+            })
+            .collect();
+        let melts = |colors: &BTreeMap<usize, Vec<Color>>| {
+            over.iter().any(
+                |(layer, on, apart)| match (colors.get(layer), colors.get(on)) {
+                    (Some(top), Some(below)) => !all_apart(apart, top, below),
+                    _ => false,
+                },
+            )
+        };
         let before_near = if self.context.ground_from.is_none()
             && self.context.fixed.values().any(|law| law == "B15")
         {
@@ -5588,7 +5776,8 @@ impl<'a> Painting<'a> {
             for (layer, color) in chosen {
                 prior.push((*layer, colors.insert(*layer, vec![*color])));
             }
-            let result = self.tool_predicate(colors)
+            let result = !melts(colors)
+                && self.tool_predicate(colors)
                 && self
                     .aerial_broken_with_before(colors, || before_near)
                     .is_none();
@@ -5754,7 +5943,35 @@ impl<'a> Painting<'a> {
                 ));
             }
         }
-        let Some(found) = self.search(&free, &fixed, None) else {
+        // A neutral on another layer, seen there, stays as it is (a white petal
+        // on a blue flower) as long as the rule can be kept with it; the other
+        // layers carry the hues.
+        let neutral: Vec<usize> = free
+            .iter()
+            .copied()
+            .filter(|layer| {
+                let colors = self.colors_of(*layer);
+                self.on(*layer).is_some()
+                    && !colors.is_empty()
+                    && colors
+                        .iter()
+                        .all(|color| NEUTRAL.contains(color) && self.shown(*layer, *color))
+            })
+            .collect();
+        let found = (!neutral.is_empty())
+            .then(|| {
+                let rest: Vec<usize> = free
+                    .iter()
+                    .copied()
+                    .filter(|layer| !neutral.contains(layer))
+                    .collect();
+                let mut kept = fixed.clone();
+                kept.extend(neutral.iter().map(|layer| (*layer, self.colors_of(*layer))));
+                self.search(&rest, &kept, None)
+            })
+            .flatten()
+            .or_else(|| self.search(&free, &fixed, None));
+        let Some(found) = found else {
             return Err(refusal(
                 "no_combination",
                 format!(
@@ -5858,17 +6075,21 @@ impl<'a> Painting<'a> {
         })
     }
 
+    /// The layer a layer's colors are seen against; B19 reads every layer
+    /// against the ground.
+    fn on(&self, layer: usize) -> Option<usize> {
+        self.context
+            .seen_against(layer)
+            .filter(|_| self.law("B19").is_none())
+    }
+
     /// Whether a color the answer gives a layer is seen: against the ground
     /// or, but under B19, the layer it lies on in the colors as they are now.
     fn shown(&self, layer: usize, color: Color) -> bool {
         if self.seen(layer, color) >= VISIBLE {
             return true;
         }
-        let Some(on) = self
-            .context
-            .seen_against(layer)
-            .filter(|_| self.law("B19").is_none())
-        else {
+        let Some(on) = self.on(layer) else {
             return false;
         };
         // On another layer, a layer may keep a color it had, as one the answer
@@ -5913,6 +6134,17 @@ impl<'a> Painting<'a> {
             }
             let mut colors = self.colors_of(layer);
             colors.sort_by_key(|color| color.as_str());
+            // Marks of several colors in turn are seen by one of them, in
+            // lightness or in color; B19 reads the lightness of them all.
+            let several = colors.len() > 1
+                && self.law("B19").is_none()
+                && colors.iter().any(|color| {
+                    told_apart(
+                        self.context.paint(*color).lab,
+                        self.context.strength(layer),
+                        self.context.paint(self.ground()).lab,
+                    )
+                });
             let Some(unseen) = colors
                 .into_iter()
                 .find(|color| self.seen(layer, *color) < VISIBLE)
@@ -5930,7 +6162,7 @@ impl<'a> Painting<'a> {
                 }
             }
             // A layer on other layers is seen against them, not the ground.
-            if self.stays_on_layers(layer) || self.board_seen(layer) {
+            if several || self.stays_on_layers(layer) || self.board_seen(layer) {
                 continue;
             }
             let fixed: BTreeMap<usize, Vec<Color>> = self
@@ -6515,7 +6747,7 @@ fn print_colors(context: &ColorsContext, painted: &Painted) -> Option<ColorsPrin
                     .insert(WorkPlanSlot::Color, colors[0].as_str().to_owned());
             }
             None => {
-                if colors_changed || numeric.cycle.is_some() {
+                if colors_changed {
                     numeric.cycle = None;
                     numeric.shift = false;
                     edited

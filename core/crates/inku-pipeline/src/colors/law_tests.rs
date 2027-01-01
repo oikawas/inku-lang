@@ -58,7 +58,7 @@ pub(super) fn described_context(
         limits: crate::laws::ScoreLimits::of(&config.compiler),
     })
     .unwrap();
-    (context.with_shared_lines(&plan.shared), plan)
+    (context.with_shared_lines(&plan.word_only()), plan)
 }
 
 /// The source the colors print for an answer, or the refusal's code.
@@ -86,6 +86,120 @@ fn painted_source(
 ) -> Result<String, String> {
     let answer = json!({"main_law": law, "laws": {law: value}, "reason": ""});
     answered(source, language, &answer)
+}
+
+#[test]
+fn reprinting_polygons_keeps_each_side_count() {
+    for (ja, en, sides) in [
+        ("五角形", "pentagon", 5),
+        ("六角形", "hexagon", 6),
+        ("七角形", "heptagon", 7),
+        ("八角形", "octagon", 8),
+    ] {
+        for (language, source) in [
+            (
+                Ja,
+                format!(
+                    "{JA_HEAD}画面の横0.1、縦0.3から横0.9、縦0.3まで、半径0.05の青の塗りの{ja}を6個並べる。\n画面の横0.5、縦0.8の位置に、直径0.2の赤の塗りの円を1個置く。"
+                ),
+            ),
+            (
+                En,
+                format!(
+                    "{EN_HEAD}Line up 6 blue flat {en} radius 0.05 from horizontal 0.1, vertical 0.3 to horizontal 0.9, vertical 0.3.\nPlace one red flat circle diameter 0.2 at horizontal 0.5, vertical 0.8."
+                ),
+            ),
+        ] {
+            for (law, value) in [
+                ("B14", json!({"layers":[0]})),
+                ("C7", kasane("none", "small")),
+                (
+                    "D4",
+                    json!({"color":"blue","layers":[{"layer":0,"handling":"dense"},{"layer":1,"handling":"faint"}]}),
+                ),
+                (
+                    "B11",
+                    json!({"targets":[{"layer":0,"colors":["black","red"]}]}),
+                ),
+            ] {
+                let after = painted_source(&source, language, law, &value)
+                    .unwrap_or_else(|e| panic!("{law} {e}: {source}"));
+                let score = compiled(&after, language);
+                assert_eq!(
+                    score.instructions.len(),
+                    if law == "C7" { 3 } else { 2 },
+                    "{after}"
+                );
+                for mark in &score.instructions[..score.instructions.len() - 1] {
+                    assert_eq!(mark.sides, Some(sides), "{law}: {after}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn reprinting_a_fade_preserves_the_color_sequence() {
+    for (sequence, shift) in [
+        ("黄と赤を交互にして", false),
+        ("黄・橙・赤の順に段々に移して", true),
+    ] {
+        let source = format!(
+            "{JA_HEAD}画面の横0.1、縦0.3から横0.9、縦0.3まで、{sequence}、直径0.06の塗りの円を8個並べる。"
+        );
+        let after = painted_source(&source, Ja, "B14", &json!({"layers":[0]})).unwrap();
+        let read = |text| {
+            plan_of(text, Ja)
+                .unwrap()
+                .printed
+                .numeric
+                .remove(0)
+                .unwrap()
+        };
+        let before = read(&source);
+        let printed = read(&after);
+        assert!(before.cycle.is_some());
+        assert_eq!(printed.cycle, before.cycle, "{after}");
+        assert_eq!(printed.shift, shift);
+        assert!(printed.fade.is_some(), "{after}");
+    }
+}
+
+#[test]
+fn word_only_recoloring_never_substitutes_the_neighbor() {
+    let anchor = "画面の横0.5、縦0.5の位置に、直径0.7の青の塗りの円を1個置く。";
+    for line in [
+        "画面の横0.5、縦0.4の位置に、一辺0.1の赤の塗りの正形の三角を1個置く。",
+        "画面の横0.5、縦0.4の位置に、直径0.1の重ね描きの赤のガッシュの塗りの円を1個置く。",
+        "画面の横0.7、縦0.4の位置に、前の形と鏡写しの直径0.1の赤の塗りの円を1個置く。",
+        "画面の横0.1、縦0.3から横0.5、縦0.4から横0.9、縦0.3まで、直径0.06の赤の塗りの円を8個並べる。",
+    ] {
+        let source = format!(
+            "{JA_HEAD}{anchor}\n{line}\n画面の横0.1、縦0.9から横0.9、縦0.9まで、直径0.03の黒の塗りの円を8個並べる。"
+        );
+        let (ctx, plan) = context(&source, Ja);
+        assert_eq!(plan.word_only(), [false, true, false], "{line}");
+        assert!(ctx.colorable.contains(&1), "{line}");
+        for list in [
+            &ctx.multi,
+            &ctx.graded,
+            &ctx.deterministic,
+            &ctx.scatter_small,
+            &ctx.handling_layers(),
+            &ctx.kasane_layers(),
+        ] {
+            assert!(!list.contains(&1), "{line}");
+        }
+        // Isolate the print path from whole-picture color-law constraints.
+        let value = json!({"main_law":"B14","laws":{"B14":{"layers":[2]}},"reason":""});
+        let (answer, _) = super::check(&value, &ctx, &ctx).unwrap();
+        let mut painting = super::Painting::new(&ctx, &answer, false);
+        painting.set_layer_color(1, super::Color::Green);
+        let chosen =
+            super::ColorsChosen::for_print_test(super::print_colors(&ctx, &painting.out).unwrap());
+        let (after, _) = apply_colors_with_definitions(&source, &plan, &chosen, Ja, &[]);
+        assert_eq!(after.lines().nth(3).unwrap(), line.replace('赤', "緑"));
+    }
 }
 
 fn kasane(naka: &str, offset: &str) -> Value {

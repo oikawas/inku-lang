@@ -23,6 +23,7 @@ fn hex(text: &str) -> String {
         .replace(", boards: {}", "")
         .replace(", shared_lines: {}", "")
         .replace(", resting: {}", "")
+        .replace(", held: {}", "")
         .replace(", flat: {}", "")
         .replace(", free_line_direction: None", "")
         .replace(

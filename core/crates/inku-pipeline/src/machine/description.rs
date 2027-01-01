@@ -630,7 +630,7 @@ impl PipelineSnapshot {
         .drawn(&drawn)?;
         let context =
             self.colors_context_of(&score, &plan.printed, &LawsHandoff::default(), description)?;
-        let context = context.with_shared_lines(&plan.shared);
+        let context = context.with_shared_lines(&plan.word_only());
         Some((plan, context, super::shortfalls(&compiled)))
     }
 

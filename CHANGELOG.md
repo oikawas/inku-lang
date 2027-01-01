@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Draw a line or free line through up to 48 points. Give it a width to make a band, or two widths to taper it. You can also turn each mark in a row to follow the path. (DDL 45 / DDL engine 93 / Score 0.28.0 / Render 123)
-
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
@@ -1238,6 +1236,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.737 (2027-01-01 / Build 1830)
+
+- Draw a line or free line through up to 48 points. Give it a width to make a band, or two widths to taper it. You can also turn each mark in a row to follow the path. (DDL 45 / DDL engine 93 / Score 0.28.0 / Render 123)
 
 ## v2.15.736 (2027-01-01 / Build 1829)
 

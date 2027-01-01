@@ -491,6 +491,30 @@ pub(crate) fn parse_neutral_lexemes_in(
     document: &NormalizedDdlDocument,
 ) -> NeutralParseResult {
     let _memo = ParseMemoGuard::new();
+    let plain = read_lexemes(edition, document, &[]);
+    if !plain.tokens.iter().any(|t| {
+        matches!(
+            t.kind,
+            NeutralTokenKind::GeometryKeyword {
+                keyword: GeometryKeyword::Width
+            }
+        )
+    }) {
+        return plain;
+    }
+    let widths = stroke_width_offsets(document.source(), &plain.tokens);
+    if widths.is_empty() {
+        plain
+    } else {
+        read_lexemes(edition, document, &widths)
+    }
+}
+
+fn read_lexemes(
+    edition: SaijikiEdition,
+    document: &NormalizedDdlDocument,
+    widths: &[usize],
+) -> NeutralParseResult {
     let source = document.source();
     let language = document.language();
     let mut tokens: Vec<NeutralToken> = Vec::new();
@@ -533,7 +557,20 @@ pub(crate) fn parse_neutral_lexemes_in(
             })
             .or_else(|| selection_at(edition, document, cursor, language))
         {
-            Some(Selection::Token { end_byte, kind }) => {
+            Some(Selection::Token {
+                mut end_byte,
+                mut kind,
+            }) => {
+                if widths.binary_search(&cursor).is_ok() {
+                    kind = NeutralTokenKind::GeometryKeyword {
+                        keyword: GeometryKeyword::StrokeWidth,
+                    };
+                    if let Some((end, _)) =
+                        crate::numeric_range::stroke_at(source, end_byte, language)
+                    {
+                        end_byte = end;
+                    }
+                }
                 tokens.push(NeutralToken {
                     span: SourceSpan {
                         start_byte: cursor,
@@ -673,25 +710,6 @@ fn selection_at(
         });
     }
     if let Some((end_byte, keyword)) = geometry_keyword_at(edition, source, start_byte, language) {
-        if keyword == GeometryKeyword::Width
-            && let Some((end, _)) = crate::numeric_range::stroke_at(source, end_byte, language)
-        {
-            // Leave paired dimensions and crescent widths on the ordinary geometry path.
-            let tail = source[end..].trim_start_matches([' ', '、', ',', '\t']);
-            if !tail.starts_with("高さ")
-                && !tail
-                    .get(..6)
-                    .is_some_and(|s| s.eq_ignore_ascii_case("height"))
-                && line_sentence(source, start_byte, language)
-            {
-                return Some(Selection::Token {
-                    end_byte: end,
-                    kind: NeutralTokenKind::GeometryKeyword {
-                        keyword: GeometryKeyword::StrokeWidth,
-                    },
-                });
-            }
-        }
         return Some(Selection::Token {
             end_byte,
             kind: NeutralTokenKind::GeometryKeyword { keyword },
@@ -1041,25 +1059,66 @@ fn read_shared_surfaces_by_place(
     }
 }
 
-fn line_sentence(source: &str, at: usize, lang: ResolvedInstructionLanguage) -> bool {
-    let start = source[..at]
-        .char_indices()
-        .rev()
-        .find(|&(i, c)| ends_sentence(source, i, c))
-        .map_or(0, |(i, c)| i + c.len_utf8());
-    let end = source[at..]
-        .char_indices()
-        .find(|&(i, c)| ends_sentence(source, at + i, c))
-        .map_or(source.len(), |(i, _)| at + i);
-    let sentence = &source[start..end];
-    if lang == ResolvedInstructionLanguage::Ja {
-        sentence.contains('線') && !sentence.contains("三日月")
-    } else {
-        sentence
-            .split(|c: char| !c.is_ascii_alphabetic())
-            .any(|w| w.eq_ignore_ascii_case("line") || w.eq_ignore_ascii_case("lines"))
-            && !sentence.to_ascii_lowercase().contains("crescent")
+// Decide ownership from the words the edition actually recognized. A movement
+// ("line up"), a material or a modifier cannot supply a shape head.
+fn stroke_width_offsets(source: &str, tokens: &[NeutralToken]) -> Vec<usize> {
+    let mut offsets = Vec::new();
+    let mut start = 0;
+    for (i, t) in tokens.iter().enumerate() {
+        let next = tokens
+            .get(i + 1)
+            .map_or(source.len(), |n| n.span.start_byte);
+        if i + 1 < tokens.len()
+            && !matches!(
+                t.kind,
+                NeutralTokenKind::GrammarMarker(MarkerId::JaTo | MarkerId::EnAnd)
+            )
+            && !source[t.span.end_byte..next]
+                .char_indices()
+                .any(|(j, c)| ends_sentence(source, t.span.end_byte + j, c))
+        {
+            continue;
+        }
+        let group = &tokens[start..=i];
+        start = i + 1;
+        // A height makes this a conventional size pair in either order.
+        // Leave both dimensions and their diagnostics to the geometry reader.
+        if group.iter().any(|token| {
+            matches!(
+                token.kind,
+                NeutralTokenKind::GeometryKeyword {
+                    keyword: GeometryKeyword::Height
+                }
+            )
+        }) {
+            continue;
+        }
+        let mut heads = group.iter().filter_map(|token| match &token.kind {
+            NeutralTokenKind::SaijikiWord {
+                category_key,
+                canonical_surface_ja,
+                ..
+            } if category_key == "katachi" => Some(canonical_surface_ja.as_str()),
+            NeutralTokenKind::ConstrainedShape { .. } => Some(""),
+            _ => None,
+        });
+        if matches!(heads.next(), Some("線" | "自由線")) && heads.next().is_none() {
+            offsets.extend(
+                group
+                    .iter()
+                    .filter(|t| {
+                        matches!(
+                            t.kind,
+                            NeutralTokenKind::GeometryKeyword {
+                                keyword: GeometryKeyword::Width
+                            }
+                        )
+                    })
+                    .map(|t| t.span.start_byte),
+            );
+        }
     }
+    offsets
 }
 
 /// A full stop between digits is a decimal point.

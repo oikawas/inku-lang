@@ -63,6 +63,21 @@ fn turn(a: Point, b: Point, c: Point) -> f64 {
     d
 }
 
+// Continue the turn by one chord of the same length beyond an open end.
+// Reflect the next direction about the first, avoiding angle wrap at ±pi.
+fn continued(end: Point, second: Point, third: Point, straight: Point) -> Point {
+    let bend = turn(end, second, third);
+    let a = dist(end, second);
+    let b = dist(second, third);
+    if !(1.0..120.0).contains(&bend) || a == 0. || b == 0. {
+        return straight;
+    }
+    let (ux, uy) = ((second.x - end.x) / a, (second.y - end.y) / a);
+    let (vx, vy) = ((third.x - second.x) / b, (third.y - second.y) / b);
+    let twice = 2. * (ux * vx + uy * vy);
+    Point::new(end.x - a * (twice * ux - vx), end.y - a * (twice * uy - vy))
+}
+
 pub fn smooth(points: &[Point]) -> Vec<Point> {
     let n = points.len();
     if n < 3 {
@@ -85,6 +100,16 @@ pub fn smooth(points: &[Point]) -> Vec<Point> {
         let (p1, p2) = (points[i], points[i + 1]);
         let before = Point::new(2.0 * p1.x - p2.x, 2.0 * p1.y - p2.y);
         let after = Point::new(2.0 * p2.x - p1.x, 2.0 * p2.y - p1.y);
+        let before = if !closed && i == 0 {
+            continued(p1, p2, points[2], before)
+        } else {
+            before
+        };
+        let after = if !closed && i == n - 2 {
+            continued(p2, p1, points[n - 3], after)
+        } else {
+            after
+        };
         let p0 = neighbor(i).map_or(before, |v| v.0);
         let p3 = neighbor(i + 1).map_or(after, |v| v.1);
         let t1 = dist(p0, p1).sqrt().max(1e-6);
@@ -201,6 +226,32 @@ mod tests {
         assert_eq!(centers(&path, 4), [path[0], p(0.5, 0.), path[1], path[2]]);
         assert_eq!(centers(&path, 2), [path[0], path[2]]);
         assert_eq!(centers(&path, 1), [p(0.75, 0.)]);
+    }
+}
+
+#[test]
+fn three_points_continue_the_turn_without_overshooting_on_reversal() {
+    let p = Point::new;
+    for points in [
+        [p(0., 0.), p(1., 1.), p(2., 0.)],
+        [p(0., 0.), p(0.08, 0.08), p(1., 0.)],
+    ] {
+        let curve = smooth(&points);
+        let mut backwards = points;
+        backwards.reverse();
+        let reversed = smooth(&backwards);
+        assert!(curve[1].y > curve[1].x * 1.5);
+        for (a, b) in curve.iter().zip(reversed.iter().rev()) {
+            assert!(dist(*a, *b) < 1e-12);
+            assert!((0.0..=points[2].x).contains(&a.x) && (0.0..=1.0).contains(&a.y));
+        }
+    }
+    for last in [p(2., 0.001), p(0.2, 0.1)] {
+        let points = [p(0., 0.), p(1., 0.), last];
+        assert_eq!(
+            continued(points[0], points[1], last, p(-1., 0.)),
+            p(-1., 0.)
+        );
     }
 }
 

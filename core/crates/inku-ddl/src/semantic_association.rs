@@ -4178,6 +4178,15 @@ fn associate_region(
             upstream_diagnostic: None,
         });
     }
+    if owned_region.stroke_widths.len() > 1 {
+        issues.push(SemanticAssociationIssue {
+            kind: SemanticAssociationIssueKind::InvalidNumericSegment,
+            region_index,
+            occurrences: Vec::new(),
+            causal_provenance: SemanticIssueCausalProvenance::Unattributed,
+            upstream_diagnostic: None,
+        });
+    }
     entities.push(SemanticEntity {
         stroke_width: owned_region.stroke_widths.first().map(|w| w.0),
         follow_path: !owned_region.follows.is_empty(),

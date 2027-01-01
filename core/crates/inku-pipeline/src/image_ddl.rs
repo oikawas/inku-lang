@@ -432,14 +432,14 @@ fn writing_system(language: ResolvedInstructionLanguage) -> Result<String, Promp
 // Keep both width tables in sync with inku-render/src/marks.rs:
 // thick_width and extra_thick_width divided by 1000.
 const WORDS_DRAWN_JA: &str = r#"# 語の描かれ方
-- 自由線は、直線・弧・自由な曲がりを、折れや継ぎ目でつないだ線になる。川・道・手すり・湯気・房は、継ぎ目が出ないよう一文で「川」（横0.7、縦0から横0.4、縦0.5から横0.6、縦1まで）に、幅0.1から0.3の青の水彩の線を1本引く。道は滑らかで一巻き約8点、48点まで。幅は一定でもよい。帯に面の質感を付けない。
+- 自由線は直線・弧・曲線をつなぐ。川・道・手すり・湯気・房は、継ぎ目を避け一文で「川」（横0.7、縦0から横0.4、縦0.5から横0.6、縦1まで）に、幅0.1から0.3の青の水彩の線を1本引く。道は滑らかで一巻き約8点、48点まで。幅は一定でもよい。帯に面の質感を付けない。
 - 泡・数珠・編み目・波打ち際の粒は円の列。目盛り・輪飾り・欄干は閉じた道などに、回転を道に合わせて、長さ0.03の黒のペンの線を60本並べる。
 - 太さの語の幅は画材で違う（短辺を 1.0 とする。太い／ごく太い）。銀筆 0.0009／0.0015、ペン・製図ペン・デジタル 0.0035／0.006、エッチング 0.0039／0.006、鉛筆 0.0035／0.008、ガッシュ 0.008／0.022、チョーク 0.009／0.025、オイルパステル 0.014／0.03、水彩 0.015／0.045、油彩・ペインティングナイフ 0.027／0.06。
 - デジタルの塗りは、升目と走査線の見える画面の絵になり、白・灰・黒も、上は水色、下は桃色に染まる。手で塗った物や、むらの無い面は、ガッシュか製図ペンで書く。
 - 位置の点は、円・多角形では円の中心、三角では囲む箱のまんなかを指す。直径 D の円に内接する正三角形は、一辺を 0.866D とし、縦の位置を、円の中心から 0.125D÷（画面の高さ）だけ上げる。
 - 同じ形の列をだんだん薄くする時は、画材を替えず、並べる文に「左から右へ薄れさせて、」（列の向きに合わせる）か「中心から外へ薄れさせて、」を入れる。散らす文に使えるのは「中心から外へ薄れさせて、」だけである。"#;
 const WORDS_DRAWN_EN: &str = r#"# How words are drawn
-- A free line joins straight runs, arcs, and free curves at corners and joints. For a river, road, rail, steam or tassel, avoid seams by using one sentence. Draw one width 0.1 to 0.3 blue watercolor line on "river" (from horizontal 0.7, vertical 0 to horizontal 0.4, vertical 0.5 to horizontal 0.6, vertical 1). Smooth paths take about 8 points per turn, 48 at most. Constant width works too. Omit surface textures on bands.
+- A free line joins straight runs, arcs and curves. For a river, road, rail, steam or tassel, use one sentence to avoid seams. Draw one width 0.1 to 0.3 blue watercolor line on "river" (from horizontal 0.7, vertical 0 to horizontal 0.4, vertical 0.5 to horizontal 0.6, vertical 1). Use ~8 points per smooth turn, 48 max. Width may be constant. Omit band textures.
 - Keep circles for stitches, bubbles, beads and foam. For dial ticks, ring ornaments or railings, line up 60 black pen lines length 0.03 rotated with the path on a closed or open path.
 - The width of thick and very thick depends on the tool (the short side is 1.0; thick / very thick): silverpoint 0.0009 / 0.0015; pen, technical pen, and digital 0.0035 / 0.006; etching 0.0039 / 0.006; pencil 0.0035 / 0.008; gouache 0.008 / 0.022; chalk 0.009 / 0.025; oil pastel 0.014 / 0.03; watercolor 0.015 / 0.045; oil paint and painting knife 0.027 / 0.06.
 - A digital fill is a picture on a screen with visible cells and scan lines, and it tints even white, gray, and black light blue at the top and pink at the bottom. Write hand-painted things and even surfaces with gouache or technical pen.
@@ -1285,10 +1285,10 @@ pub(crate) fn known_hint(
             "Write a regular triangle's size as a side length, not as a width and height or a diameter. A regular square takes a side length, or an equal width and height. A polygon takes 5 to 8 sides and a diameter or radius. Do not turn a triangle or a square into a polygon."
         }
         "GeometryDimensionMismatch" if ja => {
-            "この形に合わない寸法の語を使った。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高で書く。"
+            "この形に合わない寸法の語を使った。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、帯の太さは幅、弧は弦長と矢高で書く。"
         }
         "GeometryDimensionMismatch" => {
-            "A size word that this shape does not take. Circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take a length or two points; arcs take a chord and a sagitta."
+            "A size word that this shape does not take. Circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take length or two endpoints, with width for bands; arcs take chord and sagitta."
         }
         "UnsupportedSurfaceIdentity" if ja => {
             "この形はその面の語を持てない。点・線・弧・自由線に塗り・空などの面の語を付けない。"
@@ -1355,7 +1355,7 @@ const WRITING_JA: &str = r#"あなたは inku の写し手である。添えた�
 # 画面と数
 1. 画面は添えた画像と同じ比である。画面比の文は core が 1 文目に書くので、書かない。
 2. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
-3. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。長い辺の向きの寸法は 1.0 を超えてよい。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、弧は弦長と矢高。
+3. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。長い辺の向きの寸法は 1.0 を超えてよい。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、帯の太さは幅、弧は弦長と矢高。
 4. 数は小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。
 5. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 6. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
@@ -1374,7 +1374,7 @@ const WRITING_EN: &str = r#"You are inku's tracer. Draw the attached image in in
 # Canvas and numbers
 1. The canvas has the attached image's ratio. The core writes the aspect ratio sentence first; do not write one.
 2. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
-3. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. A size along the long side may exceed 1.0. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take a length or two points; arcs take a chord and a sagitta.
+3. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. A size along the long side may exceed 1.0. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take length or two endpoints, with width for bands; arcs take chord and sagitta.
 4. Write numbers as decimals with a point (0.0, 0.5, 1.0), at most six decimal places.
 5. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 6. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.

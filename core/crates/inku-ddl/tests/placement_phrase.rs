@@ -1419,3 +1419,111 @@ fn english_line_and_row_boundaries() {
         );
     }
 }
+
+#[test]
+fn only_a_line_head_without_height_owns_stroke_width() {
+    for text in [
+        "画面の横0.1、縦0.2の位置に、幅0.1、高さ0.05の黒のペンの太い実線の自由線を1本引く。",
+        "画面の横0.5、縦0.618の位置に、幅0.1146、高さ0.0955の赤い水彩の薄い揺れる塗りの自由線を1本置く。",
+        "画面の横0.1、縦0.2から横0.9、縦0.2まで、幅0.05、高さ0.05の黒のペンの太い実線の自由線を6本引く。",
+        "横0.1、縦0.2から横0.9、縦0.2まで、幅0.1、高さ0.05の黒い線を1本引く。",
+        "横0.1、縦0.2から横0.9、縦0.2まで、高さ0.05、幅0.1の黒い線を1本引く。",
+        "横0.1、縦0.2から横0.9、縦0.2まで、幅0.1、高さ0.05の黒い自由線を1本引く。",
+        "横0.1、縦0.2から横0.9、縦0.2まで、高さ0.05、幅0.1の黒い自由線を1本引く。",
+        "Draw one black line width 0.1, height 0.05 from horizontal 0.1, vertical 0.2 to horizontal 0.9, vertical 0.2.",
+        "Draw one black line height 0.05, width 0.1 from horizontal 0.1, vertical 0.2 to horizontal 0.9, vertical 0.2.",
+        "Draw one black free line width 0.1, height 0.05 from horizontal 0.1, vertical 0.2 to horizontal 0.9, vertical 0.2.",
+        "Draw one black free line height 0.05, width 0.1 from horizontal 0.1, vertical 0.2 to horizontal 0.9, vertical 0.2.",
+        "Line up 4 red squares width 0.1 from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.",
+        "line up 5 red squares height 0.2, width 0.1 from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.",
+        "Line up 5 red arcs width 0.1 from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.",
+        "高さ0.2、幅0.1の赤の線影の四角を1個置く。",
+        "高さ0.2、幅0.1の赤の点線の四角を1個置く。",
+        "高さ0.2、幅0.1の赤の破線の四角を1個置く。",
+        "長さ0.1の線と幅0.1の円の組を2個散らす。",
+        "幅0.1の円と長さ0.1の線の組を2個散らす。",
+        "Scatter 2 groups of a line and a circle width 0.1.",
+        "Scatter 2 groups of a circle width 0.1 and a line.",
+    ] {
+        let lang = resolve_instruction_language(text, Some("auto"), "ja").unwrap();
+        let d = NormalizedDdlDocument::new(text, lang, vec![]).unwrap();
+        let tokens = parse_neutral_lexemes(&d).tokens;
+        assert!(
+            tokens.iter().any(|t| matches!(
+                t.kind,
+                NeutralTokenKind::GeometryKeyword {
+                    keyword: GeometryKeyword::Width
+                }
+            )),
+            "{text}"
+        );
+        assert!(
+            !tokens.iter().any(|t| matches!(
+                t.kind,
+                NeutralTokenKind::GeometryKeyword {
+                    keyword: GeometryKeyword::StrokeWidth
+                }
+            )),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_height_on_a_neighbor_does_not_cancel_a_stroke_width() {
+    for (lang, text) in [
+        (Ja, "幅0.1、高さ0.2の四角と幅0.03の線の組を2個散らす。"),
+        (
+            En,
+            "Scatter 2 groups of a free line width 0.03 and a square width 0.1, height 0.2.",
+        ),
+    ] {
+        let doc = NormalizedDdlDocument::new(text, lang, vec![]).unwrap();
+        let tokens = parse_neutral_lexemes(&doc).tokens;
+        let widths: Vec<_> = tokens
+            .iter()
+            .filter(|token| {
+                matches!(
+                    token.kind,
+                    NeutralTokenKind::GeometryKeyword {
+                        keyword: GeometryKeyword::StrokeWidth
+                    }
+                )
+            })
+            .collect();
+        assert_eq!(widths.len(), 1, "{text}");
+        assert!(widths[0].surface.ends_with("0.03"));
+    }
+}
+
+#[test]
+fn repeated_width_names_both_ends_and_extra_widths_are_reported() {
+    for (short, long) in [
+        (
+            "横0.1、縦0.1から横0.9、縦0.9まで、幅0.1から0.3の黒い線を1本引く。",
+            "横0.1、縦0.1から横0.9、縦0.9まで、幅0.1から幅0.3の黒い線を1本引く。",
+        ),
+        (
+            "Draw one width 0.1 to 0.3 black free line from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9.",
+            "Draw one width 0.1 to width 0.3 black free line from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9.",
+        ),
+    ] {
+        let parsed = compile(long);
+        assert_eq!(
+            parsed.score().unwrap().instructions[0].stroke_width,
+            Some([0.1, 0.3])
+        );
+        assert_eq!(parsed.score(), compile(short).score());
+    }
+    for w in [
+        "0.1 width 0.3",
+        "0.1 to width 0",
+        "0.1 to width",
+        "0.1 to width 0.2 to width 0.3",
+    ] {
+        let c = compile(&format!(
+            "Draw one width {w} black line from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9."
+        ));
+        assert!(!c.upstream_diagnostics().is_empty(), "{w}");
+    }
+}

@@ -269,6 +269,7 @@ def test_bootstrap_admin_password_allows_explicit_insecure_dev_flag(monkeypatch)
     assert db._bootstrap_admin_password() == "inku-admin"
 
 
+@pytest.mark.usefixtures("isolated_log_dir")
 def test_api_main_disables_reload_by_default(monkeypatch):
     calls = []
     fake_uvicorn = types.SimpleNamespace(run=lambda *args, **kwargs: calls.append((args, kwargs)))
@@ -282,6 +283,7 @@ def test_api_main_disables_reload_by_default(monkeypatch):
     assert calls == [(("inku_server.api:app",), {"host": "127.0.0.1", "port": 8100, "reload": False})]
 
 
+@pytest.mark.usefixtures("isolated_log_dir")
 def test_api_main_enables_reload_only_when_requested(monkeypatch):
     calls = []
     fake_uvicorn = types.SimpleNamespace(run=lambda *args, **kwargs: calls.append((args, kwargs)))
@@ -2589,7 +2591,7 @@ def test_an_account_renders_one_at_a_time_and_waits_its_turn():
     assert turns.acquire("a", timeout=5), "the second render is drawn once the first ends"
 
 
-def test_log_retention_settings_are_admin_only():
+def test_log_retention_settings_are_admin_only(isolated_log_dir):
     suffix = uuid.uuid4().hex[:8]
     group = db.add_user_group(f"log-retention-{suffix}")
     user = db.add_user(
@@ -2621,7 +2623,7 @@ def test_log_retention_settings_are_admin_only():
         assert data["compress"] is False
         # The stored policy is applied in process now, so the response describes
         # where it landed instead of what the operator should paste.
-        assert data["log_dir"]
+        assert Path(data["log_dir"]) == isolated_log_dir
         assert "systemd" not in data
 
         status_r = client.get("/api/settings/status", headers=admin_headers)

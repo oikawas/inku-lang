@@ -1,3 +1,4 @@
+import logging
 import os
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -50,6 +51,23 @@ def pytest_sessionfinish(session, exitstatus):
             path.unlink()
         except FileNotFoundError:
             pass
+
+
+@pytest.fixture
+def isolated_log_dir(tmp_path, monkeypatch):
+    """Keep startup and policy changes away from the user's logs."""
+    from inku_server import logging_setup
+
+    directory = tmp_path / "logs"
+    monkeypatch.setenv("INKU_LOG_DIR", str(directory))
+    root = logging.getLogger()
+    handlers, level = list(root.handlers), root.level
+    try:
+        yield directory
+    finally:
+        logging_setup.configure_logging({"enabled": False})
+        root.handlers[:] = handlers
+        root.setLevel(level)
 
 
 @pytest.fixture

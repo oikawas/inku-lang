@@ -112,7 +112,7 @@ const FILL_INTENSITY: [IntensityProfile; 3] = [
         pastel_stroke_tooth: 0.03,
         pastel_width: 1.3,
         pastel_overlap: 0.20,
-        pastel_coverage: 1.0,
+        pastel_coverage: 0.7,
         knife_tooth: 0.10,
         knife_opacity: 1.0,
         knife_ridge: 0.34,
@@ -139,12 +139,17 @@ const STROKE_INTENSITY: [(f64, f64, f64, f64, f64); 3] = [
 ];
 /// Position, width and tones of the dense pen, oil and pastel stroke accents.
 const DENSE_ACCENTS: (f64, f64, [f64; 2]) = (0.08, 0.40, [-0.35, 0.35]);
-/// Pen pools and the widths of the knife and pastel accents.
+/// The widest a dense accent gets, as a share of the canvas's short side. Wider
+/// ones read as stripes, not as the shine and shade of thick paint.
+const DENSE_ACCENT_LIMIT: f64 = 0.012;
+/// Pen pools and the width of the knife ridge.
 const PEN_POOL_TONE: f64 = -0.7;
 const PEN_POOL_TURN_COS: f64 = 0.94;
 const PEN_POOL_SPAN: f64 = 0.06;
 const KNIFE_RIDGE_WIDTH: f64 = 0.30;
-const PASTEL_OVERLAP_WIDTH: f64 = 0.65;
+/// Cap the size-driven width before applying dense handling. The tool's
+/// own stroke still sets a minimum of one and a half stroke widths.
+const DENSE_PASTEL_MARK_LIMIT: f64 = 0.03;
 /// Dense fill layers keep their pigment's hue and chroma, moving its lightness
 /// by at most these fractions and limits, without mixing black or white.
 const PIGMENT_DARK_FRACTION: f64 = 0.20;
@@ -425,8 +430,16 @@ pub(crate) fn dense_stroke_accents(
     right: &[Point],
     closed: bool,
     color: &str,
+    unit: f64,
 ) -> Element {
     let (offset, width, tones) = DENSE_ACCENTS;
+    let widest = left
+        .iter()
+        .zip(right)
+        .map(|(a, b)| (a.x - b.x).dhypot(a.y - b.y))
+        .fold(0.0, f64::max);
+    let scale = (DENSE_ACCENT_LIMIT * unit / (widest * width).max(1e-9)).min(1.0);
+    let (offset, width) = (offset * scale, width * scale);
     let mut group = Element::new("g").attr("class", "dense-stroke-accents");
     for (center, tone) in [offset, 1.0 - offset - width].into_iter().zip(tones) {
         if let Some(band) = streak_band(left, right, closed, center, width, 0.0, 1.0) {
@@ -1182,6 +1195,7 @@ fn oil_pastel_stroke(
             right,
             closed,
             color,
+            unit,
         ));
     }
     group
@@ -1996,7 +2010,10 @@ fn oil_pastel_fill(
     let d = closed_d(contour);
     let (x0, y0, x1, y1) = bounds(contour);
     let size = (x1 - x0).min(y1 - y0).max(1.0);
-    let width = (stroke_width * 1.5).max(size / 9.0).max(unit * 0.006);
+    let mut width = (stroke_width * 1.5).max(size / 9.0).max(unit * 0.006);
+    if profile.pastel_overlap > 0.0 {
+        width = width.min((stroke_width * 1.5).max(unit * DENSE_PASTEL_MARK_LIMIT));
+    }
     let frequency = 300.0 / unit.max(1.0);
     let (clip, base_tooth, stroke_tooth) =
         (fresh("op-clip"), fresh("op-base"), fresh("op-strokes"));
@@ -2098,51 +2115,38 @@ fn oil_pastel_fill(
         } else {
             color.to_owned()
         };
+        // Most marks of a dense face are laid in the darker pigment; the rest
+        // keep the plain one and show between them.
+        let dark =
+            profile.pastel_overlap > 0.0 && hash01(i, seed, "op-overlap") < profile.pastel_coverage;
+        let mut mark = path(&format!(
+            "M {} {} Q {} {} {} {}",
+            n(a.x),
+            n(a.y),
+            n(control.x),
+            n(control.y),
+            n(b.x),
+            n(b.y)
+        ));
+        if dark {
+            mark.set_attr("class", "pastel-dense-pigment-layer");
+        }
         strokes.push(
-            path(&format!(
-                "M {} {} Q {} {} {} {}",
-                n(a.x),
-                n(a.y),
-                n(control.x),
-                n(control.y),
-                n(b.x),
-                n(b.y)
-            ))
-            .attr("fill", "none")
-            .attr(
-                "stroke",
-                bristle_tone(&pigment, (hash01(i, seed, "op-tone") - 0.5) * 0.10),
-            )
-            .attr(
-                "stroke-width",
-                n(width * profile.pastel_width * (0.7 + 0.25 * hash01(i, seed, "op-width"))),
-            )
-            .attr("stroke-linecap", "round"),
-        );
-        if profile.pastel_overlap > 0.0 && hash01(i, seed, "op-overlap") < profile.pastel_coverage {
-            strokes.push(
-                path(&format!(
-                    "M {} {} Q {} {} {} {}",
-                    n(a.x),
-                    n(a.y),
-                    n(control.x),
-                    n(control.y),
-                    n(b.x),
-                    n(b.y)
-                ))
-                .attr("class", "pastel-dense-pigment-layer")
-                .attr("fill", "none")
+            mark.attr("fill", "none")
                 .attr(
                     "stroke",
-                    layered_pigment(&pigment, -profile.pastel_overlap, PIGMENT_DARK_LIMIT),
+                    if dark {
+                        layered_pigment(&pigment, -profile.pastel_overlap, PIGMENT_DARK_LIMIT)
+                    } else {
+                        bristle_tone(&pigment, (hash01(i, seed, "op-tone") - 0.5) * 0.10)
+                    },
                 )
                 .attr(
                     "stroke-width",
-                    n(width * profile.pastel_width * PASTEL_OVERLAP_WIDTH),
+                    n(width * profile.pastel_width * (0.7 + 0.25 * hash01(i, seed, "op-width"))),
                 )
                 .attr("stroke-linecap", "round"),
-            );
-        }
+        );
     }
     face.push(strokes);
     group.push(face);
@@ -2524,4 +2528,54 @@ fn etching_fill_varied(
     }
     group.push(face);
     group
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{svg::Node, types::CanvasSize};
+
+    #[test]
+    fn dense_oil_bands_scale_once_at_the_widest_sample() {
+        for (w, h, short) in [
+            (1000., 1000., 1000.),
+            (800., 1200., 800.),
+            (1200., 800., 800.),
+        ] {
+            let canvas = CanvasSize::new(w, h);
+            // Ten percent wide at the middle, half as wide on either side.
+            let widths = [0.05, 0.05, 0.10, 0.05, 0.05];
+            let left = [0., 1., 2., 3., 4.].map(|x| Point::new(x, 0.0));
+            let right: [Point; 5] =
+                std::array::from_fn(|i| Point::new(left[i].x, widths[i] * short));
+            let accents = dense_stroke_accents(
+                Weight::OilPaint,
+                &left,
+                &right,
+                false,
+                "#2468ac",
+                canvas.unit(),
+            );
+            assert_eq!(accents.children().len(), 2);
+            let mut tones = Vec::new();
+            for (node, offset) in accents.children().iter().zip([0.024, 0.856]) {
+                let Node::Element(path) = node else {
+                    panic!("expected a band")
+                };
+                tones.push(path.attribute("fill").unwrap());
+                // At full width the gap is 0.0024 and the band 0.012 of
+                // the short side. Both halve together as the banks narrow.
+                let mut expected = Vec::new();
+                for i in 0..5 {
+                    expected.push(Point::new(left[i].x, right[i].y * offset));
+                }
+                for i in (0..5).rev() {
+                    let band = if i == 0 || i == 4 { 0.0 } else { 0.12 };
+                    expected.push(Point::new(left[i].x, right[i].y * (offset + band)));
+                }
+                assert_eq!(path.attribute("d").unwrap(), closed_d(&expected));
+            }
+            assert_ne!(tones[0], tones[1]);
+        }
+    }
 }

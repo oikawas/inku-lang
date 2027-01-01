@@ -39,6 +39,74 @@ fn hash(svg: &str) -> u64 {
 }
 
 #[test]
+fn narrow_dense_strokes_keep_their_svg() {
+    // Engine 121, seed 431, before limiting the shine and shade.
+    for (weight, expected) in [
+        ("oil_paint", 8931200556634115288),
+        ("oil_pastel", 12523821746806506905),
+        ("pen", 2165578463612420950),
+    ] {
+        let mut req = request(weight, false);
+        req.score.instructions[0].surface_intensity = SurfaceIntensity::Dense;
+        let svg = render(req).unwrap().svg;
+        assert!(svg.contains("dense-stroke-accents"), "{weight}");
+        assert_eq!(hash(&svg), expected, "{weight}");
+    }
+}
+
+#[test]
+fn dense_pastel_lays_each_track_once_in_one_of_two_tones() {
+    let mut req = request("oil_pastel", true);
+    // Use the blue from the bounded OKLCH test, where a darker
+    // pigment survives conversion back to 8-bit sRGB.
+    let pigment = "#2c3e91";
+    req.options
+        .resolved_color_map
+        .insert("blue".into(), pigment.into());
+    let lightness = oklch(pigment).0;
+    req.score.instructions[0] = serde_json::from_value(serde_json::json!({
+        "primitive":"square", "position":[0.0,0.0], "size":[1.0,1.0],
+        "weight":"oil_pastel", "color":"blue", "filled":true
+    }))
+    .unwrap();
+    req.score.instructions[0].surface_intensity = SurfaceIntensity::Dense;
+    let limit = req.options.canvas.unit() * 0.03 * 1.3;
+    let svg = render(req).unwrap().svg;
+    let strokes = svg
+        .split_once("filter=\"url(#op-strokes")
+        .unwrap()
+        .1
+        .split_once("</g>")
+        .unwrap()
+        .0;
+    let mut tracks = std::collections::BTreeSet::new();
+    let mut dark = 0;
+    for path in strokes.split("<path ").skip(1) {
+        let tag = path.split_once('>').unwrap().0;
+        let attr = |key: &str| tag.split_once(key).unwrap().1.split('"').next().unwrap();
+        assert!(tracks.insert(attr("d=\"")), "duplicate track: {tag}");
+        let width: f64 = attr("stroke-width=\"").parse().unwrap();
+        assert!(width > 0.0 && width <= limit, "{width}");
+        let shaded = tag.contains("pastel-dense-pigment-layer");
+        let drop = lightness - oklch(attr("stroke=\"")).0;
+        if shaded {
+            assert!(drop > 0.0, "{tag}");
+        } else {
+            assert!(drop.abs() < 0.055, "{tag}");
+        }
+        dark += usize::from(shaded);
+    }
+    assert!(dark > 0 && dark < tracks.len());
+}
+
+#[test]
+fn faint_pastel_fill_keeps_its_svg() {
+    let mut req = request("oil_pastel", true);
+    req.score.instructions[0].surface_intensity = SurfaceIntensity::Faint;
+    assert_eq!(hash(&render(req).unwrap().svg), 1721956653643334999);
+}
+
+#[test]
 fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
     // FNV-1a of the unmarked SVG rendered by the engine-101 base, seed 431. The etching's
     // hash moved at engine 111 and only by the drypoint's texture filter, which no mark

@@ -892,6 +892,7 @@ pub(crate) fn hand_line(
                     &right,
                     false,
                     &style.color,
+                    context.canvas.unit(),
                 ));
             }
         }
@@ -1070,6 +1071,7 @@ fn hand_contour_of(
                 &stroke.right,
                 closed,
                 &style.color,
+                context.canvas.unit(),
             ));
         }
         return result;
@@ -1115,6 +1117,7 @@ fn hand_contour_of(
                             &stroke.right,
                             closed,
                             &style.color,
+                            context.canvas.unit(),
                         ));
                     }
                 }

@@ -1086,6 +1086,51 @@ pub enum NumericPlace {
     },
 }
 
+impl NumericWriting {
+    fn path_text(&self, ja: bool) -> Option<String> {
+        if self.via.is_empty() {
+            return None;
+        }
+        let NumericPlace::Segment { from, to } = self.place? else {
+            return None;
+        };
+        let points = std::iter::once(&from)
+            .chain(&self.via)
+            .chain(std::iter::once(&to))
+            .map(|&[x, y]| {
+                if ja {
+                    format!("横{}、縦{}", number(x), number(y))
+                } else {
+                    format!("horizontal {}, vertical {}", number(x), number(y))
+                }
+            })
+            .collect::<Vec<_>>();
+        Some(if ja {
+            format!("画面の{}まで、", points.join("から"))
+        } else {
+            format!(" from {}", points.join(" to "))
+        })
+    }
+    fn width_text(&self, ja: bool) -> Option<String> {
+        let [a, b] = self.stroke_width?;
+        let range = if a == b {
+            number(a)
+        } else {
+            format!(
+                "{}{}{}",
+                number(a),
+                if ja { "から" } else { " to " },
+                number(b)
+            )
+        };
+        Some(if ja {
+            format!("幅{range}の")
+        } else {
+            format!("width {range}")
+        })
+    }
+}
+
 impl NumericPlace {
     /// `画面の横0.382、縦0.5の位置に、`: the place with the words after it.
     fn written_ja(self) -> String {
@@ -1244,6 +1289,12 @@ impl NumericSize {
 /// no angle word).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct NumericWriting {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub via: Vec<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_width: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub follow_path: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<NumericPlace>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1339,7 +1390,11 @@ fn print_layer_ja(
     let no = MarkerId::JaNo.surface();
     let mut out = String::new();
     if let Some(place) = numeric.and_then(|numeric| numeric.place) {
-        out.push_str(&place.written_ja());
+        out.push_str(
+            &numeric
+                .and_then(|n| n.path_text(true))
+                .unwrap_or_else(|| place.written_ja()),
+        );
     } else if let Some(p) = &layer.place {
         out.push_str(&p.written(true));
     } else if let Some(range) = range {
@@ -1374,6 +1429,12 @@ fn print_layer_ja(
     if let Some(fade) = numeric.and_then(|numeric| numeric.fade) {
         out.push_str(fade.written_ja());
         out.push('、');
+    }
+    if numeric.is_some_and(|n| n.follow_path) {
+        out.push_str("回転を道に合わせて、");
+    }
+    if let Some(width) = numeric.and_then(|n| n.width_text(true)) {
+        out.push_str(&width);
     }
     // A numeric size heads the noun phrase, before every word of the layer, and
     // a numeric angle follows it.
@@ -1535,6 +1596,12 @@ fn print_layer_en(
             });
         }
     }
+    if let Some(width) = numeric.and_then(|n| n.width_text(false)) {
+        words.insert(0, width);
+    }
+    if numeric.is_some_and(|n| n.follow_path) {
+        words.push("rotated with the path".into());
+    }
     // A numeric size follows the noun it measures, and a numeric angle follows it.
     if let Some(size) = numeric
         .and_then(|numeric| numeric.size)
@@ -1562,7 +1629,11 @@ fn print_layer_en(
     };
     let mut out = format!("{action} {count} {}", words.join(" "));
     if let Some(place) = numeric.and_then(|numeric| numeric.place) {
-        out.push_str(&place.written_en());
+        out.push_str(
+            &numeric
+                .and_then(|n| n.path_text(false))
+                .unwrap_or_else(|| place.written_en()),
+        );
     } else if let Some(p) = &layer.place {
         out.push_str(&p.written(false));
     } else if let Some(range) = range {

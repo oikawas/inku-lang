@@ -212,7 +212,31 @@ pub fn clear_overlong_paths(source: &str, lang: ResolvedInstructionLanguage) -> 
     let spans: Vec<_> = phrases(source, lang)
         .filter(|p| {
             p.keyword == GeometryKeyword::NumericSegment
-                && segment(source, *p, lang).is_some_and(|s| s.via.len() > MAX_PATH_VIA_POINTS)
+                && segment(source, *p, lang).is_some_and(|s| {
+                    if s.via.len() <= MAX_PATH_VIA_POINTS {
+                        return false;
+                    }
+                    // The retry may contain both rows and long single strokes.
+                    let begin = source[..p.span.start_byte]
+                        .rfind(['。', '\n'])
+                        .map_or(0, |at| at + source[at..].chars().next().unwrap().len_utf8());
+                    let end = source[p.span.end_byte..]
+                        .find(['。', '\n'])
+                        .map_or(source.len(), |i| p.span.end_byte + i);
+                    let sentence = &source[begin..end];
+                    let stroke = match lang {
+                        ResolvedInstructionLanguage::Ja => sentence.contains("引く"),
+                        ResolvedInstructionLanguage::En => {
+                            sentence.to_ascii_lowercase().contains("draw ")
+                        }
+                    };
+                    s.via.len()
+                        > if stroke {
+                            MAX_STROKE_VIA_POINTS
+                        } else {
+                            MAX_PATH_VIA_POINTS
+                        }
+                })
         })
         .map(|p| p.body)
         .collect();

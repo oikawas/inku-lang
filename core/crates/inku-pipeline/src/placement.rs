@@ -138,7 +138,7 @@ fn coordinates(kind: &str, numbers: &[String]) -> Option<Vec<f64>> {
         .collect::<Option<Vec<_>>>()?;
     match (kind, values.as_slice()) {
         ("angle", [_]) => Some(values),
-        ("path", v) if (6..=32).contains(&v.len()) && v.len().is_multiple_of(2) => Some(values),
+        ("path", v) if (6..=96).contains(&v.len()) && v.len().is_multiple_of(2) => Some(values),
         ("point", [_, _]) | ("segment", [_, _, _, _]) => Some(values),
         ("range", [l, r, t, b]) if l < r && t < b => Some(values),
         _ => None,
@@ -1381,4 +1381,18 @@ mod tests {
         assert_eq!(p["overlay"]["x"], 0.75);
         assert_eq!(p["overlay"]["y"], 0.3);
     }
+}
+
+#[test]
+fn path_overlay_keeps_all_stroke_vertices() {
+    let points: Vec<_> = (0..48)
+        .flat_map(|i| [format!("0.{i:02}"), "0.5".to_owned()])
+        .collect();
+    assert_eq!(
+        mark("path", &points).unwrap()["points"]
+            .as_array()
+            .unwrap()
+            .len(),
+        48
+    );
 }

@@ -796,3 +796,27 @@ fn c9_refuses_the_ground_paint_even_on_an_unreadable_digital_fill() {
         "invisible_color"
     );
 }
+
+#[test]
+fn kasane_keeps_every_point_and_width_of_the_band() {
+    let source = format!(
+        "{JA_HEAD}「川」（横0.1、縦0.3から横0.4、縦0.8から横0.9、縦0.2まで）に、幅0.06から0.1の青のペンの線を1本引く。"
+    );
+    let lines = layered(&source, Ja, &kasane("none", "small"));
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for line in &lines {
+        let score = compiled(&format!("{JA_HEAD}{line}"), Ja);
+        assert_eq!(score.instructions[0].path.as_ref().unwrap().len(), 3);
+        assert_eq!(score.instructions[0].stroke_width, Some([0.06, 0.1]));
+    }
+}
+
+#[test]
+fn band_area_follows_curve_length_and_mean_width() {
+    let source = format!(
+        "{JA_HEAD}「川」（横0.1、縦0.3から横0.4、縦0.8から横0.9、縦0.2まで）に、幅0.06から0.1の青のペンの線を1本引く。"
+    );
+    let (ctx, _) = context(&source, Ja);
+    let area = super::marks_area(&ctx.score, &[0], ctx.units);
+    assert!((0.10..0.13).contains(&area), "{area}");
+}

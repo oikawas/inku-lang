@@ -238,3 +238,42 @@ fn orientation_keeps_the_outside_and_top_on_reversal() {
         }
     }
 }
+
+/// A stroke in short-side units. Use the same samples for size, ink and placement.
+pub struct StrokeMetrics {
+    pub bounds: [f64; 4],
+    pub length: f64,
+    pub mean_width: f64,
+}
+impl StrokeMetrics {
+    pub fn area(&self) -> f64 {
+        self.length * self.mean_width
+    }
+}
+
+pub fn measure(points: &[Point], width: [f64; 2]) -> StrokeMetrics {
+    let path = smooth(points);
+    let length = path.windows(2).map(|w| dist(w[0], w[1])).sum::<f64>();
+    let mut bounds = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    let mut along = 0.;
+    for (at, p) in path.iter().enumerate() {
+        if at > 0 {
+            along += dist(path[at - 1], *p);
+        }
+        let r = 0.5 * (width[0] + (width[1] - width[0]) * along / length.max(1e-15));
+        bounds[0] = bounds[0].min(p.x - r);
+        bounds[1] = bounds[1].min(p.y - r);
+        bounds[2] = bounds[2].max(p.x + r);
+        bounds[3] = bounds[3].max(p.y + r);
+    }
+    StrokeMetrics {
+        bounds,
+        length,
+        mean_width: f64::midpoint(width[0], width[1]),
+    }
+}

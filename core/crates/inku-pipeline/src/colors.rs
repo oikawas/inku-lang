@@ -1946,6 +1946,9 @@ fn marks_area(score: &Score, positions: &[usize], units: laws::Units) -> f64 {
         .map(|position| {
             let instruction = &score.instructions[*position];
             let (hx, hy) = laws::extent(instruction, units);
+            if let Some(stroke) = laws::stroke_metrics(instruction, units) {
+                return f64::from(count_of(instruction)) * stroke.area();
+            }
             let one = match area_factor(instruction.primitive) {
                 Some(factor) => factor * (2.0 * hx) * (2.0 * hy),
                 None if laws::is_line(instruction.primitive) => {
@@ -5278,6 +5281,7 @@ impl<'a> Painting<'a> {
                             region[2] + dx,
                             region[3] + dy,
                         ];
+                        laws::shift_geometry(&mut clone, dx, dy);
                         clone.at = Some(inku_score::AtRegion { region: moved });
                         if let Some(resolved) = laws::resolved_mut(&mut clone) {
                             resolved.anchor =
@@ -6628,7 +6632,10 @@ fn kasane_shows(mark: &Instruction, units: Units, offset: f64) -> f64 {
     let (dx, dy) = (dx * units.x, dy * units.y);
     if laws::is_line(mark.primitive) || mark.primitive == Primitive::Arc {
         let canvas = inku_render::types::CanvasSize::new(units.x, units.y);
-        let width = inku_render::marks::mark_width(mark, canvas);
+        let width = laws::stroke_metrics(mark, units).map_or_else(
+            || inku_render::marks::mark_width(mark, canvas),
+            |s| s.mean_width,
+        );
         return (dx.abs().max(dy.abs()) / width).min(1.0);
     }
     // Undo the rotation, then normalize to a box of width and height one.
@@ -6792,6 +6799,12 @@ fn print_colors(context: &ColorsContext, painted: &Painted) -> Option<ColorsPrin
                 turn: numeric.turn,
                 sides: numeric.sides,
                 fade: numeric.fade,
+                via: copy.path.as_ref().map_or_else(
+                    || numeric.via.clone(),
+                    |path| path[1..path.len() - 1].iter().map(|p| [p.x, p.y]).collect(),
+                ),
+                stroke_width: numeric.stroke_width,
+                follow_path: numeric.follow_path,
                 ..NumericWriting::default()
             };
             out.under.insert(out.printed.plan.layers.len());

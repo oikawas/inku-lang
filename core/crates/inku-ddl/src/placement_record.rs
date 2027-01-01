@@ -45,7 +45,7 @@ pub(crate) fn valid(kind: &str, values: &[ExactFraction]) -> bool {
             ("point", [_, _]) => true,
             ("range", [a, b, c, d]) => a.is_below(*b) && c.is_below(*d),
             ("path", v) => {
-                (6..=32).contains(&v.len())
+                (6..=96).contains(&v.len())
                     && v.len().is_multiple_of(2)
                     && v.windows(4).step_by(2).all(|w| w[..2] != w[2..])
             }

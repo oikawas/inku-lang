@@ -130,6 +130,8 @@ pub(crate) enum PlaceKind {
 /// sentence.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Numbers {
+    stroke_width: Option<[f64; 2]>,
+    follow_path: bool,
     placed_triangle: bool,
     phrase: bool,
     preserve_components: bool,
@@ -408,6 +410,8 @@ fn numbers_of(
                 .is_some_and(|t| t.contains('/') || !t.is_ascii())
         });
     Some(Numbers {
+        stroke_width: entity.stroke_width.map(|w| w.map(fraction)),
+        follow_path: entity.follow_path,
         placed_triangle: matches!(&entity.head, SemanticHead::Primitive(term)
             if term.identity.category == "shape" && term.identity.id == "triangle")
             && instruction
@@ -469,6 +473,16 @@ pub(crate) fn sentence_box(numbers: &Numbers, units: [f64; 2]) -> [f64; 4] {
                 (true, Some((width, height))) => (width / 2.0 / ux, height / 2.0 / uy),
                 _ => (0.0, 0.0),
             };
+            if !numbers.row && (values.len() > 4 || numbers.stroke_width.is_some()) {
+                let path: Vec<_> = values
+                    .chunks_exact(2)
+                    .map(|p| inku_score::Point::new(p[0] * ux, p[1] * uy))
+                    .collect();
+                let [x, y, r, b] =
+                    inku_score::polyline::measure(&path, numbers.stroke_width.unwrap_or([0.; 2]))
+                        .bounds;
+                return [x / ux, y / uy, r / ux, b / uy];
+            }
             if values.len() > 4 {
                 let path: Vec<_> = values
                     .as_chunks::<2>()
@@ -477,6 +491,11 @@ pub(crate) fn sentence_box(numbers: &Numbers, units: [f64; 2]) -> [f64; 4] {
                     .map(|p| inku_score::Point::new(p[0] * ux, p[1] * uy))
                     .collect();
                 let mut bounds = [1.0_f64, 1.0_f64, 0.0_f64, 0.0_f64];
+                let path = if numbers.follow_path {
+                    inku_score::polyline::smooth(&path)
+                } else {
+                    path
+                };
                 for p in inku_score::polyline::centers(
                     &path,
                     usize::try_from(numbers.count.min(65536)).unwrap(),

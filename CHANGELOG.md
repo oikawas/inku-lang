@@ -1239,6 +1239,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.736 (2027-01-01 / Build 1829)
+
+- Kasane now uses darker colors beneath small shapes that sit on another color and skips thin outlines.
+
 ## v2.15.735 (2027-01-01 / Build 1828)
 
 - Removed extra outlines on textured faces in watercolor and similar media, and reduced seams between consecutive flat fills of the same colour. Round outlines are smoother and narrow shapes have thinner edges. Technical pen fills now follow their circles and ellipses. Highlights, shadows, paint ridges and streaks of blended colour follow the curves of circles and ellipses.

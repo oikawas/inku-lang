@@ -100,6 +100,9 @@ const KASANE_SMALL: f64 = 0.008;
 const KASANE_MEDIUM: f64 = 0.016;
 /// When half the lower color shows, it reads as a second mark.
 const KASANE_LIMIT: f64 = 0.5;
+const KASANE_LIGHTNESS_GAP: f64 = 0.09;
+const KASANE_SMALL_AREA: f64 = 0.03;
+const KASANE_MIN_OUTLINE: f64 = 0.005;
 /// C9: the ranges of the canvas its layer may take, with the least of each. A
 /// layer is offered the ranges its area reaches as it is.
 const C9_AREAS: [(&str, f64); 2] = [("15-30", 0.15), ("30-50", 0.30)];
@@ -1025,6 +1028,8 @@ pub struct ColorsContext {
     /// The layers of enough marks for a gradation to run through them.
     graded: Vec<usize>,
     deterministic: Vec<usize>,
+    /// Small C7 overlays on the original paper, retained across ground changes.
+    small_overlays: BTreeSet<usize>,
     scatter_small: Vec<usize>,
     pairs: Vec<(usize, usize)>,
     vivid: Vec<Color>,
@@ -1470,6 +1475,7 @@ impl ColorsContext {
             multi,
             graded,
             deterministic,
+            small_overlays: BTreeSet::new(),
             scatter_small,
             pairs,
             vivid,
@@ -1480,6 +1486,7 @@ impl ColorsContext {
             ground_from: None,
             limits: input.limits,
         };
+        context.small_overlays = context.find_small_overlays();
         context.flat = context.find_flat();
         context.already = context.find_already();
         (context.feasible, context.hue_layers) = context.find_feasible();
@@ -1522,6 +1529,7 @@ impl ColorsContext {
             multi: self.multi.clone(),
             graded: self.graded.clone(),
             deterministic: self.deterministic.clone(),
+            small_overlays: self.small_overlays.clone(),
             scatter_small: self.scatter_small.clone(),
             pairs: Vec::new(),
             vivid: self.vivid.clone(),
@@ -2861,6 +2869,53 @@ impl ColorsContext {
         })
     }
 
+    fn find_small_overlays(&self) -> BTreeSet<usize> {
+        let layers = laws::layers(&self.score);
+        let limit = KASANE_SMALL_AREA * self.units.x * self.units.y;
+        self.deterministic
+            .iter()
+            .filter_map(|&layer| {
+                let positions = layers.get(&layer)?;
+                let below = layers.get(&self.rests_on(layer)?)?;
+                (positions
+                    .iter()
+                    .all(|&i| kasane_area(&self.score.instructions[i], self.units) < limit)
+                    && layer_colors(&self.score, positions) != layer_colors(&self.score, below))
+                .then_some(layer)
+            })
+            .collect()
+    }
+
+    fn dark_under(&self, outer: Color, under: Color) -> bool {
+        self.paint(outer).lightness - self.paint(under).lightness + f64::EPSILON
+            >= KASANE_LIGHTNESS_GAP
+    }
+
+    fn kasane_hint(&self, layers: &[usize], ja: bool) -> String {
+        let small: Vec<_> = layers
+            .iter()
+            .filter(|l| self.small_overlays.contains(l))
+            .map(ToString::to_string)
+            .collect();
+        let Some((last, others)) = small.split_last() else {
+            return String::new();
+        };
+        if ja {
+            return format!(
+                "（{} は小さい層。裏と中は、表より lightness が 0.09 以上低い色にする）",
+                small.join(", ")
+            );
+        }
+        let subject = if others.is_empty() {
+            format!("{last} is a small layer")
+        } else {
+            format!("{} and {last} are small layers", others.join(", "))
+        };
+        format!(
+            " ({subject}: take an inner and a middle color at least 0.09 lower in lightness than the outer)"
+        )
+    }
+
     /// The layers a kasane may take: deterministic ones whose sentence has no
     /// joint (the copies printed before a sentence would become the previous
     /// shape its joint names). Each mark must cover more than half its copy.
@@ -2877,13 +2932,19 @@ impl ColorsContext {
                     .is_some_and(Option::is_none)
                     && layers.get(layer).is_some_and(|positions| {
                         positions.iter().all(|&position| {
-                            kasane_shows(
-                                &self.score.instructions[position],
-                                self.units,
-                                KASANE_SMALL,
-                            ) < KASANE_LIMIT
+                            let mark = &self.score.instructions[position];
+                            !thin_outline(mark, self.units)
+                                && kasane_shows(mark, self.units, KASANE_SMALL) < KASANE_LIMIT
                         })
                     })
+            })
+            .filter(|layer| {
+                !self.small_overlays.contains(layer)
+                    || self
+                        .nameable_colors(*layer)
+                        .into_iter()
+                        .filter_map(color_named)
+                        .any(|outer| COLORS.iter().any(|&under| self.dark_under(outer, under)))
             })
             .collect()
     }
@@ -3408,7 +3469,11 @@ impl ColorsContext {
                         )
                     }
                 }
-                "C7" => seen_line("targets: ", self.seen_in(&self.kasane_layers(), 1)),
+                "C7" => {
+                    let layers=self.seen_in(&self.kasane_layers(), 1);
+                    let hint=self.kasane_hint(&layers,ja);
+                    seen_line("targets: ", layers) + &hint
+                },
                 "C8" => seen_line(
                     if ja {
                         "assignments の layer: "
@@ -5223,6 +5288,53 @@ impl<'a> Painting<'a> {
                 targets.push(layer);
             }
         }
+        let mut too_light = Vec::new();
+        for (role, &(color, _)) in under.iter().enumerate() {
+            if !self.context.dark_under(omote, color) {
+                too_light.push((
+                    if role == 0 {
+                        ("裏", "inner")
+                    } else {
+                        ("中", "middle")
+                    },
+                    color.as_str(),
+                ));
+            }
+        }
+        if !too_light.is_empty() {
+            let mut removed = Vec::new();
+            targets.retain(|layer| {
+                if self.context.small_overlays.contains(layer) {
+                    self.note("c7_light_under", Some(*layer), None);
+                    removed.push(layer.to_string());
+                    false
+                } else {
+                    true
+                }
+            });
+            if targets.is_empty() {
+                let layers = removed.join(", ");
+                let colors = |ja: bool| {
+                    too_light
+                        .iter()
+                        .map(|&((j, e), name)| format!("{} {name}", if ja { j } else { e }))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                let outer = omote.as_str();
+                return Err(refusal(
+                    "c7_light_under",
+                    format!(
+                        "C7: 層 {layers} の{}が明るすぎる。表 {outer} より lightness が 0.09 以上低い色にする",
+                        colors(true)
+                    ),
+                    format!(
+                        "C7: Too light for layer {layers}: {}. Choose colors at least 0.09 lower in lightness than the outer {outer}.",
+                        colors(false)
+                    ),
+                ));
+            }
+        }
         let marks = |painting: &Self, layer: usize| -> u64 {
             painting
                 .positions(layer)
@@ -6625,17 +6737,43 @@ fn kasane_shift(region: [f64; 4], d: f64, offset: f64) -> [f64; 2] {
     }
 }
 
+fn stroke_width(mark: &Instruction, units: Units) -> f64 {
+    inku_render::marks::mark_width(mark, inku_render::types::CanvasSize::new(units.x, units.y))
+}
+
+fn thin_outline(mark: &Instruction, units: Units) -> bool {
+    !mark.filled
+        && mark.surface.is_none()
+        && area_factor(mark.primitive).is_some()
+        && stroke_width(mark, units) < KASANE_MIN_OUTLINE
+}
+
+/// One mark, in square short-side units. A row is judged by each mark,
+/// not by its count or the extent of the whole row.
+fn kasane_area(mark: &Instruction, units: Units) -> f64 {
+    if let Some(stroke) = laws::stroke_metrics(mark, units) {
+        return stroke.area();
+    }
+    let (hx, hy) = laws::extent(mark, units);
+    let (w, h) = (2.0 * hx, 2.0 * hy);
+    match mark.primitive {
+        Primitive::Polygon => 0.7 * w * h,
+        Primitive::Cloudform => 0.75 * w * h,
+        _ => area_factor(mark.primitive).map_or_else(
+            || w.max(h) * stroke_width(mark, units),
+            |factor| factor * w * h,
+        ),
+    }
+}
+
 /// Fraction of the lower mark exposed by the shift, in short-side units.
 fn kasane_shows(mark: &Instruction, units: Units, offset: f64) -> f64 {
     let region = laws::placed_region(mark).unwrap_or([0.5; 4]);
     let [dx, dy] = kasane_shift(region, offset, offset);
     let (dx, dy) = (dx * units.x, dy * units.y);
     if laws::is_line(mark.primitive) || mark.primitive == Primitive::Arc {
-        let canvas = inku_render::types::CanvasSize::new(units.x, units.y);
-        let width = laws::stroke_metrics(mark, units).map_or_else(
-            || inku_render::marks::mark_width(mark, canvas),
-            |s| s.mean_width,
-        );
+        let width = laws::stroke_metrics(mark, units)
+            .map_or_else(|| stroke_width(mark, units), |s| s.mean_width);
         return (dx.abs().max(dy.abs()) / width).min(1.0);
     }
     // Undo the rotation, then normalize to a box of width and height one.
@@ -7132,5 +7270,174 @@ mod message_tests {
             .collect();
         assert_eq!(back, pairs);
         assert_eq!(grouped_pairs(&[(0, 1)], "; "), "0-1");
+    }
+}
+
+#[cfg(test)]
+mod kasane_tests {
+    use super::*;
+    use inku_ddl::ResolvedInstructionLanguage::{En, Ja};
+    fn scene(x: &str, ink: &str) -> ColorsContext {
+        let text = format!(
+            "画面比1:1。\n背景を白で埋める。\n画面の横0.4、縦0.5の位置に、直径0.6の青の塗りの円を1個置く。\n画面の横{x}、縦0.5の位置に、直径0.1の{ink}の塗りの円を1個置く。"
+        );
+        law_tests::described_context(&text, Ja, &crate::laws::board_test_palette(false), "").0
+    }
+
+    #[test]
+    fn unchanged_requests_on_bare_paper() {
+        use sha2::{Digest, Sha256};
+        let ctx = scene("0.88", "赤");
+        assert!(ctx.small_overlays.is_empty());
+        for (lang, expected) in [
+            (
+                Ja,
+                "dad643d0fca83796f414307c533f2604c8d5d1ef8728d567388801a9600c47e9",
+            ),
+            (
+                En,
+                "ded9f8007cf4851aa09675ef2e8bf661fe32a86f73bbdad5cc5fc721de0e50d0",
+            ),
+        ] {
+            assert_eq!(
+                Sha256::digest(ctx.message("test", lang))
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn every_mark_must_be_small_on_a_different_color() {
+        let mut ctx = scene("0.4", "赤");
+        assert_eq!(ctx.small_overlays, BTreeSet::from([1]));
+        assert!(
+            ctx.regrounded(Color::Yellow)
+                .unwrap()
+                .small_overlays
+                .contains(&1)
+        );
+        assert!(scene("0.4", "青").small_overlays.is_empty());
+        ctx.fixed.insert(1, "B15".to_owned());
+        assert!(ctx.find_small_overlays().is_empty());
+        ctx.fixed.clear();
+        for (x, y) in [(1., 1.), (1., 2.), (2., 1.)] {
+            ctx.units.x = x;
+            ctx.units.y = y;
+            for (area, small) in [(0.02999, true), (0.03, false), (0.03001, false)] {
+                let mark = &mut ctx.score.instructions[1];
+                mark.primitive = Primitive::Square;
+                mark.radius = None;
+                mark.size = Some(inku_score::Point::new(0.25, area * 4. * x * y));
+                assert_eq!(ctx.find_small_overlays().contains(&1), small);
+            }
+        }
+        ctx.score
+            .instructions
+            .push(ctx.score.instructions[1].clone());
+        ctx.score.instructions[1].size = Some(inku_score::Point::new(0.1, 0.1));
+        assert!(!ctx.find_small_overlays().contains(&1));
+    }
+
+    #[test]
+    fn closed_outlines_use_the_rendered_stroke_width() {
+        use inku_score::{Thinness, Weight};
+        let mut ctx = scene("0.88", "赤");
+        for shape in [
+            Primitive::Circle,
+            Primitive::Ellipse,
+            Primitive::Square,
+            Primitive::Triangle,
+            Primitive::Polygon,
+            Primitive::Cloudform,
+        ] {
+            for (weight, thinness, filled, eligible) in [
+                (Weight::Pen, Some(Thinness::Fine), false, false),
+                (Weight::Gouache, Some(Thinness::Thick), false, true),
+                (Weight::Watercolor, None, false, true),
+                (Weight::Pen, None, true, true),
+            ] {
+                let mark = &mut ctx.score.instructions[0];
+                mark.primitive = shape;
+                mark.weight = weight;
+                mark.thinness = thinness;
+                mark.filled = filled;
+                assert_eq!(
+                    ctx.kasane_layers().contains(&0),
+                    eligible,
+                    "{shape:?} {weight:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn textured_faces_are_not_thin_outlines() {
+        use inku_score::Weight;
+        let mut ctx = scene("0.88", "赤");
+        for weight in [Weight::Chalk, Weight::Pencil] {
+            let mark = &mut ctx.score.instructions[0];
+            mark.weight = weight;
+            mark.filled = false;
+            mark.surface = None;
+            assert!(thin_outline(mark, ctx.units));
+            assert!(!ctx.kasane_layers().contains(&0));
+            for texture in ["grain", "brushmarks"] {
+                ctx.score.instructions[0].surface =
+                    Some(serde_json::from_value(json!({"texture": texture})).unwrap());
+                assert!(ctx.kasane_layers().contains(&0), "{weight:?} {texture}");
+            }
+        }
+    }
+
+    #[test]
+    fn small_targets_are_listed_only_if_a_dark_undercolor_exists() {
+        let mut ctx = scene("0.4", "赤");
+        assert!(ctx.choice_lines(0).iter().any(|s|s=="- C7: targets: 0, 1（1 は小さい層。裏と中は、表より lightness が 0.09 以上低い色にする）"));
+        assert!(ctx.choice_lines(1).iter().any(|s|s=="- C7: targets: 0, 1 (1 is a small layer: take an inner and a middle color at least 0.09 lower in lightness than the outer)"));
+        ctx.small_overlays = BTreeSet::from([5, 9]);
+        assert_eq!(
+            ctx.kasane_hint(&[2, 5, 9], false),
+            " (5 and 9 are small layers: take an inner and a middle color at least 0.09 lower in lightness than the outer)"
+        );
+        ctx.small_overlays = BTreeSet::from([1]);
+        for paint in &mut ctx.paints {
+            paint.lightness = 0.5;
+        }
+        ctx.paints[index_of(Color::Red)].lightness = 0.59;
+        assert!(ctx.dark_under(Color::Red, Color::Black));
+        assert!(ctx.kasane_layers().contains(&1));
+        ctx.paints[index_of(Color::Red)].lightness = 0.58999;
+        assert_eq!(ctx.kasane_layers(), [0]);
+    }
+
+    #[test]
+    fn only_the_small_target_loses_a_light_undercolor() {
+        let ctx = scene("0.4", "赤");
+        let answer = |targets: Value, inner: &str, middle: &str| json!({"main_law":"C7","laws":{"C7":{"targets":targets,"omote":"red","ura":inner,"naka":middle,"kasane_name":"test","offset":"small"}},"reason":""});
+        let (_, mixed, _) = painted(&answer(json!([1, 0]), "yellow", "none"), &ctx).unwrap();
+        assert!(mixed.kasane.contains_key(&0));
+        assert!(!mixed.kasane.contains_key(&1));
+        assert!(
+            mixed
+                .notes
+                .iter()
+                .any(|n| n.code == "c7_light_under" && n.layer == Some(1))
+        );
+        for (inner, middle, ja, en) in [
+            ("yellow", "none", "裏 yellow", "inner yellow"),
+            ("black", "yellow", "中 yellow", "middle yellow"),
+        ] {
+            let err = painted(&answer(json!([1]), inner, middle), &ctx)
+                .err()
+                .unwrap();
+            assert_eq!(err.code, "c7_light_under");
+            assert!(err.ja.contains("層 1") && err.ja.contains(ja));
+            assert!(err.en.contains("layer 1") && err.en.contains(en));
+        }
+        let (_, retry, _) = painted(&answer(json!([1]), "black", "none"), &ctx).unwrap();
+        assert_eq!(retry.kasane[&1], [Color::Black]);
     }
 }

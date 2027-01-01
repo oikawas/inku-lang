@@ -1,8 +1,8 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.735",
-  "build": "1828",
-  "buildDate": "2027-01-01T08:43:18.497Z",
+  "version": "v2.15.736",
+  "build": "1829",
+  "buildDate": "2027-01-01T08:47:47.018Z",
   "versions": {
     "ddlSpec": "45",
     "ddlEngine": "93",
@@ -5198,7 +5198,7 @@
     }
   },
   "source": {
-    "commit": "cd1399c0668bec4211800f5ff193a32138f95488",
+    "commit": "6c31aaf32fcdb590c7d839b129d783bf3f8dd4c2",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "17d5a25a50158444d165faf846695320684038e88762759182fa7943e108d474",
@@ -5206,8 +5206,8 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "69a242d64f10f7a83f68111da2e2ab1cba78989a37ada711f46258c99e51e5a2",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "7d8007e755318185dab38e825d3ac570f8bad9c1993a1c3542a2494699e605d7",
-      "web/BUILD_NUMBER": "c1fd655e2b7c4ce1422ae7a58979482ea420a04f9853c3527895595460adb79a",
+      "web/APP_VERSION": "109ffb5118cd51e27869f7b46686118b43d89043cdd50c4d47717c15e44f7d63",
+      "web/BUILD_NUMBER": "2259f6872d0864565a499e0f78fe214fd6870a8e883fad809a54372649005174",
       "server/src/inku_server/layer_versions.py": "282083108402b82e20348e30faff2614f3825d04cdd216320d906ceb4897c53d",
       "core/crates/inku-render/src/lib.rs": "501dd3a84824efc4e7cbea780547ee6225eed2f3cecad5819ffcbf9b19615de7",
       "web/src/lib/i18n/ja.ts": "a431f9709b312dacb8cfce3ea66f28295fb539e83bae79d5f6d7cb4fab8d3505",

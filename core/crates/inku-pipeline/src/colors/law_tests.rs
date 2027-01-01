@@ -813,7 +813,7 @@ fn c9_offers_only_colors_seen_after_flattening() {
 }
 
 #[test]
-fn c9_refuses_the_ground_paint_even_on_an_unreadable_digital_fill() {
+fn c9_refuses_the_ground_paint_on_a_readable_digital_fill() {
     use inku_score::Color;
     let mut palette = crate::laws::board_test_palette(false);
     // Make blue one of the three strong colors.
@@ -829,7 +829,7 @@ fn c9_refuses_the_ground_paint_even_on_an_unreadable_digital_fill() {
     let source = textured_square("digital flat").replace("with white", "with blue");
     let ctx = context_with_palette(&source, En, &palette).0;
     assert!(ctx.vivid.contains(&Color::Blue));
-    assert!(!ctx.look(0, Color::Blue).unwrap().read);
+    assert!(ctx.look(0, Color::Blue).unwrap().read);
     let line = c9_line(&ctx);
     assert!(line.contains("→") && !line.contains("blue"), "{line}");
     assert_eq!(

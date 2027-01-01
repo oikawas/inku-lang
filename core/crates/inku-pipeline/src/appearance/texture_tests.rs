@@ -356,3 +356,97 @@ fn ink_counts_only_the_area_of_the_sampled_face() {
         assert!((measured.ink - area).abs() < area * 0.05, "{measured:?}");
     }
 }
+
+#[test]
+fn a_large_face_counts_once_among_many_small_marks() {
+    let mut marks = vec![parts(
+        r##"<path d="M0 0 L40 0 L40 100 L0 100 Z" fill="#000000"/>"##,
+    )];
+    for i in 0..50 {
+        let x = 50 + (i % 5) * 10;
+        let y = 2 + (i / 5) * 10;
+        marks.push(parts(&format!(
+            r##"<path d="M{x} {y} h2 v2 h-2 Z" fill="#000000"/>"##
+        )));
+    }
+    let ink = sampled(&marks).ink;
+    assert!((ink - 0.42).abs() <= 0.05, "{ink}");
+}
+
+fn word_look(ground: &str, sentence: &str) -> Look {
+    let words = crate::colors::verification_tests::public_words();
+    let source = format!("画面比1:1。\n背景を{ground}で埋める。\n{sentence}");
+    let doc = inku_ddl::NormalizedDdlDocument::new(
+        &source,
+        inku_ddl::ResolvedInstructionLanguage::Ja,
+        crate::description_laws::locks_of(&words).unwrap(),
+    )
+    .unwrap();
+    let score = crate::core_boundary::compile_committed(
+        doc,
+        &words,
+        &crate::focused_flow::config().compiler,
+    )
+    .unwrap()
+    .score
+    .unwrap();
+    look(&crate::description_colors::drawn_layers(&score).0)
+}
+
+#[test]
+fn sea_and_snow_cover_different_shares_of_white_paper() {
+    let sea = word_look("白", "｛海｝。");
+    let snow = word_look("白", "｛雪｝。");
+    assert!((0.12..=0.25).contains(&sea.ink), "{sea:?}");
+    assert!(snow.ink < 0.15, "{snow:?}");
+}
+
+#[test]
+fn reeds_are_visible_on_black_paper() {
+    let reeds = word_look(
+        "黒",
+        "画面の横0.7、縦0.6の位置に、幅0.14、高さ0.7の｛葦｝を1本置く。",
+    );
+    assert!(reeds.read && reeds.contrast >= 0.25, "{reeds:?}");
+}
+
+#[test]
+fn computer_fill_covers_the_square() {
+    let square = look(&sample("computer", "flat", "square", true));
+    assert!(
+        square.read && (0.26..=0.29).contains(&square.ink),
+        "{square:?}"
+    );
+}
+
+#[test]
+fn a_word_of_fine_lines_keeps_its_stroke_estimate_when_samples_miss() {
+    let svg = r##"<svg><g id="layer_10_content"><g id="instruction_0">
+        <path d="M10 10 L90 10 L90 90" fill="none" stroke="#000000" stroke-width="0.5"/>
+    </g></g></svg>"##;
+    let marks = [read_svg(svg).unwrap().remove(&0).unwrap()];
+    assert!(sampled(&marks).lab.is_none());
+    let estimate = |composed| {
+        layer_look(
+            &marks,
+            composed,
+            [0; 3],
+            [255; 3],
+            false,
+            1.0,
+            CanvasSize::new(100.0, 100.0),
+            &mut Shares::default(),
+        )
+    };
+    let word = estimate(true);
+    assert!(word.ink > 0.0, "{word:?}");
+    assert_eq!(word.ink.to_bits(), estimate(false).ink.to_bits());
+}
+
+#[test]
+fn a_corner_crossing_still_subtracts_the_inner_ring() {
+    let outer = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+    let inner = vec![[-1.0, -1.0], [9.0, 1.0], [9.0, 9.0], [1.0, 9.0]];
+    let area = filled_area(&[outer, inner]);
+    assert!((area - (100.0 - 80.0)).abs() < 1e-9, "{area}");
+}

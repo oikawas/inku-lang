@@ -90,11 +90,27 @@ fn composed_plan_of(
                     .to_owned(),
             ),
         };
-        let layer = plan_layer(&SemanticInstruction {
+        let mut layer = plan_layer(&SemanticInstruction {
             relation: None,
             ..instruction.clone()
         })
         .ok_or("unsupported_sentence")?;
+        // Mirror description_colors::layer_of for color arguments on object words.
+        if let SemanticHead::MacroInvocation(head) = &instruction.entity.head
+            && head.object_aspect.is_some()
+            && let Some(color) = head.parameters.iter().find_map(|p| match &p.value {
+                inku_ddl::SemanticMacroParameterValue::SemanticRef(id)
+                    if id.category == "color" =>
+                {
+                    Some(&id.id)
+                }
+                _ => None,
+            })
+        {
+            layer
+                .attributes
+                .insert(inku_ddl::work_plan::WorkPlanSlot::Color, color.clone());
+        }
         let range = instruction
             .entity
             .numeric_range

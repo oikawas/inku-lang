@@ -209,8 +209,14 @@ impl Painter {
                 }
             }
             let marks = drawn.get(&layer).map_or(&[][..], Vec::as_slice);
+            let composed = positions.len() > 1
+                || score
+                    .object_templates
+                    .iter()
+                    .any(|template| positions.contains(&template.instruction_index));
             let look = layer_look(
                 marks,
+                composed,
                 self.rgb(first.color),
                 ground,
                 points,
@@ -1160,10 +1166,22 @@ fn filled_area(rings: &[Vec<[f64; 2]>]) -> f64 {
         if ring.len() < 3 {
             continue;
         }
+        // At a corner the two outlines can cross. Let a majority of up to
+        // 16 evenly spaced vertices decide which ring encloses the other.
+        let stride = ring.len().div_ceil(16);
+        let samples = ring.iter().step_by(stride);
         let depth = rings
             .iter()
             .enumerate()
-            .filter(|(other, outer)| *other != k && outer.len() >= 3 && inside(ring[0], outer))
+            .filter(|(other, outer)| {
+                *other != k
+                    && outer.len() >= 3
+                    && samples
+                        .clone()
+                        .filter(|&&point| inside(point, outer))
+                        .count()
+                        > samples.len() / 2
+            })
             .count();
         let area = ring_area(ring).abs();
         total += if depth % 2 == 0 { area } else { -area };
@@ -1295,7 +1313,12 @@ impl Walk<'_> {
                 .is_some_and(|id| id.starts_with("surface_"))
             || matches!(
                 node.attribute("class"),
-                Some("media-watercolor-wash" | "proto-knife-face" | "proto-etching-face")
+                Some(
+                    "media-watercolor-wash"
+                        | "proto-knife-face"
+                        | "proto-etching-face"
+                        | "computer-crt-fill-v1"
+                )
             );
         let fill = if built && node.tag_name().name() == "g" {
             paint_of(node.attribute("fill"))
@@ -1342,8 +1365,8 @@ impl Walk<'_> {
             let class = node.attribute("class").map(str::to_owned);
             let mask = round4(mask);
             let texture = textured && class.as_deref() != Some("surface-base-wash-v1");
-            // A fill drawn with a pattern (the computer's screen) has no paint
-            // to read; it is kept so the layer is known to have it.
+            // Keep pattern references distinct from solid paints. The computer
+            // screen's elements are sampled together as a built surface.
             let paint = match node.attribute("fill") {
                 Some(fill) if fill.trim().starts_with("url(") => Some(PATTERN.to_owned()),
                 None if around.fill.is_some() => Some(PATTERN.to_owned()),
@@ -1903,6 +1926,7 @@ fn dashed_over(marks: &[Mark], paint: &str, scale: f64) -> Option<(f64, f64)> {
 #[allow(clippy::too_many_arguments)]
 fn layer_look(
     marks: &[Mark],
+    composed: bool,
     paint: [u8; 3],
     ground: [u8; 3],
     points: bool,
@@ -1920,13 +1944,18 @@ fn layer_look(
         .map(|element| element.area)
         .sum();
     let own = own_marks(marks, &code);
-    if marks.iter().flatten().any(|element| element.built) {
+    let built = marks.iter().flatten().any(|element| element.built);
+    if composed || built {
         let (opacity, width, _) = own.unwrap_or((1.0, 0.0, false));
-        return textured_look(marks, ground, scale, canvas, opacity, width * scale, shares);
+        let look = textured_look(marks, ground, scale, canvas, opacity, width * scale, shares);
+        // The samples can miss every fine line in a word without a surface.
+        if built || look.lab.is_some() {
+            return look;
+        }
     }
     let (Some((opacity, width, line)), false) = (own, pattern > 0.0) else {
         // Nothing in its own paint, or a pattern fill whose colors are not
-        // read (the computer's screen): the paint as it is, over the largest
+        // read: the paint as it is, over the largest
         // outline each mark fills.
         let lab = lab_of(paint);
         let filled: f64 = marks
@@ -2104,13 +2133,30 @@ fn textured_look(
         .collect();
     let base = unit(ground);
     let base_lab = lab_of_unit(base);
-    let step_marks = laid.len().div_ceil(TEXTURE_MARKS).max(1);
+    // A large mark represents only itself. Subsample the rest in drawing order.
+    let area = |mark: &Laid<'_>| {
+        let [left, top, right, bottom] = mark.bounds;
+        (right.min(canvas.width) - left.max(0.0)).max(0.0)
+            * (bottom.min(canvas.height) - top.max(0.0)).max(0.0)
+    };
+    let total: f64 = laid.iter().map(area).sum();
     #[allow(clippy::cast_precision_loss)]
-    let side = (TEXTURE_PIXELS / (laid.len().div_ceil(step_marks).max(1) as f64).sqrt()).ceil();
+    let (large, small): (Vec<_>, Vec<_>) = laid
+        .iter()
+        .partition(|mark| laid.len() > TEXTURE_MARKS && area(mark) * TEXTURE_MARKS as f64 > total);
+    let slots = TEXTURE_MARKS.saturating_sub(large.len()).max(1);
+    let stride = small.len().div_ceil(slots).max(1);
+    let count = large.len() + small.len().div_ceil(stride);
+    #[allow(clippy::cast_precision_loss)]
+    let side = (TEXTURE_PIXELS / (count.max(1) as f64).sqrt()).ceil();
     // The Lab and the canvas area of each sampled pixel that is ink.
     let mut kept: Vec<([f64; 3], f64)> = Vec::new();
     let mut turn = 0_usize;
-    for mark in laid.iter().step_by(step_marks) {
+    let samples = large
+        .into_iter()
+        .map(|mark| (mark, 1))
+        .chain(small.into_iter().step_by(stride).map(|mark| (mark, stride)));
+    for (mark, times) in samples {
         let [left, top, right, bottom] = mark.bounds;
         let (left, top) = (left.max(0.0) - pixel, top.max(0.0) - pixel);
         let (right, bottom) = (
@@ -2130,7 +2176,7 @@ fn textured_look(
         let across = |span: f64| (span / pixel).ceil().clamp(1.0, side);
         let (columns, rows) = (across(right - left), across(bottom - top));
         #[allow(clippy::cast_precision_loss)]
-        let weight = (right - left) * (bottom - top) / (columns * rows) * step_marks as f64;
+        let weight = (right - left) * (bottom - top) / (columns * rows) * times as f64;
         let mut row = 0.0;
         while row < rows {
             let mut column = 0.0;

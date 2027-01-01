@@ -35,6 +35,7 @@ pub struct SemanticBackground {
     pub action: SemanticTerm,
     pub head: SourceOccurrence,
     pub markers: Vec<SourceOccurrence>,
+    pub(crate) omitted_fades: Vec<SourceOccurrence>,
 }
 
 impl SemanticBackground {
@@ -46,6 +47,7 @@ impl SemanticBackground {
         ]
         .into_iter()
         .chain(&self.markers)
+        .chain(&self.omitted_fades)
     }
 }
 
@@ -539,6 +541,7 @@ fn associate_backgrounds(
             let mut action = None;
             let mut head = None;
             let mut markers = Vec::new();
+            let mut omitted_fades = Vec::new();
             for (atom_index, atom) in clause.atoms.iter().enumerate() {
                 if association
                     .association
@@ -560,6 +563,10 @@ fn associate_backgrounds(
                     atom_index,
                 };
                 match atom {
+                    ClauseAtom::FunctionWord {
+                        geometry_keyword: Some(crate::GeometryKeyword::Fade),
+                        ..
+                    } => omitted_fades.push(source()),
                     ClauseAtom::CoreRole(term)
                         if term.role == CoreRoleKind::Color && color.is_none() =>
                     {
@@ -642,6 +649,7 @@ fn associate_backgrounds(
                 action: action.unwrap(),
                 head: head.unwrap(),
                 markers,
+                omitted_fades,
             })
         })
         .collect()

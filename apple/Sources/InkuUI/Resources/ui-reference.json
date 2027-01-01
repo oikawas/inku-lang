@@ -4,9 +4,9 @@
   "build": "1829",
   "buildDate": "2027-01-01T08:47:47.018Z",
   "versions": {
-    "ddlSpec": "45",
-    "ddlEngine": "93",
-    "renderEngine": "124"
+    "ddlSpec": "46",
+    "ddlEngine": "94",
+    "renderEngine": "125"
   },
   "canvasMetadata": {
     "square": {
@@ -1741,8 +1741,8 @@
         "diagnosticReason.numeric_segment_conflict": "二点や道が向きと長さを決めます。線の長さ・大きさ・向きや列の向きは省きます。回転を道に合わせるときは数値の角度を指定できません。",
         "diagnosticReason.invalid_numeric_angle": "数値で書いた角度（回転〜度）が正しくありません。0以上360未満の整数・小数・分数で書いてください。",
         "diagnosticReason.conflicting_fades": "一つの文に薄れ（〜へ薄れさせて）が二つ書かれています。一つにしてください。",
-        "diagnosticReason.unsupported_fade": "向きの薄れ（左から右へ薄れさせてなど）は2個以上を並べる列にだけ、中心から外へ薄れさせては2個以上の列か散らしにだけ使えます。",
-        "diagnosticReason.fade_direction_off_axis": "薄れの向きが列の向きに合いません。横の列には左右の向き、縦の列には上下の向きを書いてください。",
+        "diagnosticReason.unsupported_fade": "この書き方では薄れを使えません。背景と点には使えず、輪郭だけの形では中心から外へ薄れさせられません。",
+        "diagnosticReason.fade_direction_off_axis": "薄れの向きが線や列の向きに合いません。横なら左右、縦なら上下の向きを書いてください。",
         "diagnosticReason.unsupported_color_shift": "色を段々に移す（〜の順に段々に移して）のは、並べる列と敷き詰めだけです。",
         "diagnosticReason.color_shift_longer_than_count": "段々に移す色が、痕の数より多くなっています。痕を色の数以上にしてください。",
         "diagnosticReason.shift_needs_colors": "段々に移せるのは色の列だけです。形や組の列は「〜の順に繰り返して」で書いてください。",
@@ -4002,8 +4002,8 @@
         "diagnosticReason.numeric_segment_conflict": "Endpoints or a path already set the direction and the length. Omit line length, size and direction or row direction. Do not combine a numeric angle with rotation along the path.",
         "diagnosticReason.invalid_numeric_angle": "The angle written in numbers (rotated … degrees) is not valid. Write an integer, decimal or fraction of degrees from 0 up to but not including 360.",
         "diagnosticReason.conflicting_fades": "Two fades (fading …) are written in one sentence. Write one.",
-        "diagnosticReason.unsupported_fade": "A fade from one end (fading from left to right and the like) is only for a row of two or more marks, and fading outward from the center only for a row or a scatter of two or more.",
-        "diagnosticReason.fade_direction_off_axis": "The fade does not run along its row. Write left or right for a horizontal row, and top or bottom for a vertical one.",
+        "diagnosticReason.unsupported_fade": "This fade cannot be used here. Backgrounds and points cannot fade, and an outline alone cannot fade outward from the center.",
+        "diagnosticReason.fade_direction_off_axis": "The fade does not run along the line or row. Use left or right for a horizontal one, and top or bottom for a vertical one.",
         "diagnosticReason.unsupported_color_shift": "Colors shifting through in order are only for marks that line up or a tile.",
         "diagnosticReason.color_shift_longer_than_count": "More colors shift through the marks than there are marks. Use at least as many marks as colors.",
         "diagnosticReason.shift_needs_colors": "Only colors shift through in order. Write a sequence of shapes or groups with repeating … in order.",

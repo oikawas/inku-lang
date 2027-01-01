@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- DDL 46 / DDL engine 94 / Render 125 / Score 0.29.0 — A single face, line or arc can fade from one side to the other or outward from the center.
 - Render 124 / Onpu 18 — Watercolor follows the underpainting. Colour mixing, brush direction and sway on small shapes have changed.
 - DDL 45 / DDL engine 93 / Render 123 / Score 0.28.0 — Curved bands and rotation along a path
 - Render 122 and Onpu 18 — Refined dense strokes and pastel fills, hand sway and the outlines of filled shapes.

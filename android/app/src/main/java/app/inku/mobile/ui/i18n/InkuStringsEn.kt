@@ -337,6 +337,8 @@ object InkuStringsEn : InkuStrings {
     override val pipelineAnswerProposalFirst = "Answer the completion proposal before editing the DDL."
     override val pipelineDiagnostics = "Drawing diagnostics"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
+        "unsupported_fade" -> "This fade cannot be used here. Backgrounds and points cannot fade, and an outline alone cannot fade outward from the center."
+        "fade_direction_off_axis" -> "The fade does not run along the line or row. Use left or right for a horizontal one, and top or bottom for a vertical one."
         "geometry_extent_out_of_bounds" -> "The shape extended beyond the paper and was omitted when this work was drawn."
         "placement_unplaced" -> "A placement phrase has empty parentheses."
         "invalid_exact_decimal" -> "Use a positive number without a sign for each dimension. Use at most six decimal places. For fractions, use a numerator and denominator from 1 to 1,000,000."

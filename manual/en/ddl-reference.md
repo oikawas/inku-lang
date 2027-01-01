@@ -398,7 +398,7 @@ Line up 8 black points on "around the pond" (from horizontal 0.3, vertical 0.3 t
 
 - Adjacent points must differ. A path that repeats a point in a row is refused.
 - On an open path the marks are equally spaced along the path length, including both ends. A path that returns to its start (a loop) does not draw a second mark on the start. On square paper the example above puts a dot at each corner and halfway along each side.
-- A loop accepts only “fading outward from the center”. A directional fade such as “fading from left to right” cannot be given.
+- A row of two or more on a loop accepts only “fading outward from the center”. A directional fade such as “fading from left to right” cannot be given.
 - It is not available for a one-mark line-up, scatter, tile, or fill.
 - The Score becomes 0.26.0 (§18). In the screen's “Show placements”, grabbing the polyline moves the whole path.
 
@@ -538,7 +538,13 @@ Line up 9 circles diameter 0.12 in the range horizontal 0.1 to 0.9, vertical 0.4
 
 The result is three yellow, three orange, and three red marks. This is a finite color assignment, not continuous color interpolation. Ten marks would be four yellow, three orange, and three red. Shift supports line-up and tile, with at least as many marks as colors. It does not support scatter or shifting a sequence of shapes.
 
-Five fading constructions are accepted:
+Use one of the five phrases on one shape, line, free line, arc or cloudform. A line may follow a closed path or fade across its width. The named side or center keeps its strength and the opposite edge fades to zero. The fade turns with the shape. On a point, on a background or for an outward fade on an unfilled outline without texture, only the fade is omitted (`unsupported_fade`). A two-point line with no width and no extent in the chosen direction keeps the line and reports `fade_direction_off_axis`.
+
+```
+Place one flat blue gouache square width 1, height 0.6 fading from top to bottom at "upper sky" (horizontal 0.5, vertical 0.3).
+```
+
+For two or more marks, use the following rules.
 
 | English | Japanese | Supported placement |
 |---|---|---|
@@ -548,7 +554,7 @@ Five fading constructions are accepted:
 | fading from bottom to top | 下から上へ薄れさせて | The same |
 | fading outward from the center | 中心から外へ薄れさせて | A row or scatter of at least two |
 
-English appends `, fading …` to the command. Japanese puts `…薄れさせて、` before placement. Positions stay fixed while marks fade from the named end. A left-to-right fade on a vertical row is off-axis and invalid. Tile, one mark, and directional fading on scatter are unsupported. Do not combine two fades on one command.
+English appends `, fading …` to the command. Japanese puts `…薄れさせて、` before placement. Positions stay fixed while marks fade from the named end. A left-to-right fade on a vertical row is off-axis and invalid. Tile, fill and directional fading on a scatter of two or more are unsupported. Do not combine two fades on one command.
 
 Handling `faint` still sets each mark's base intensity and may accompany a fade across several marks.
 

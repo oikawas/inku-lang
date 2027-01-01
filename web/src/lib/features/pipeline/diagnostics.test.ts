@@ -162,8 +162,8 @@ test('a fade and colors that shift are said in words, in each language', () => {
 		assert.match(formatPipelineDiagnostic(upstream, en), english);
 	}
 	for (const [type, japanese, english] of [
-		['unsupported_fade', /2個以上を並べる列にだけ/, /only for a row of two or more marks/],
-		['fade_direction_off_axis', /薄れの向きが列の向きに合いません。/, /does not run along its row/],
+		['unsupported_fade', /背景と点には使えず/, /Backgrounds and points cannot fade/],
+		['fade_direction_off_axis', /薄れの向きが線や列の向きに合いません。/, /does not run along the line or row/],
 		['unsupported_color_shift', /並べる列と敷き詰めだけです。/, /only for marks that line up or a tile/],
 		['color_shift_longer_than_count', /痕の数より多くなっています。/, /than there are marks/],
 		['unsupported_ink_spread_for_technical_pen', /製図ペンの痕には、にじみの揺れを使えません。/, /Ink spread cannot be used on a technical pen mark/],

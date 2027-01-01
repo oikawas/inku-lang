@@ -262,6 +262,7 @@ pub enum ScoreAppearanceField {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScoreInstructionField {
+    FadeWithin,
     LayoutDirection,
     FluctuationAmplitude,
     InkSpread,

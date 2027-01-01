@@ -4890,6 +4890,16 @@ fn resolve_projected_instruction<'a, T>(
                 field,
                 resolution,
             });
+        } else if matches!(
+            reason,
+            ScoreFieldGap::UnsupportedFade | ScoreFieldGap::FadeDirectionOffAxis
+        ) && single_fade_candidate(input)
+        {
+            projected.fade = None;
+            instruction_field_omissions.push(InstructionFieldOmission {
+                reason,
+                field: ScoreInstructionField::FadeWithin,
+            });
         } else if let Some(field) = instruction_field_for_gap(&reason) {
             omit_instruction_field(&mut projected, field);
             instruction_field_omissions.push(InstructionFieldOmission { reason, field });
@@ -5132,6 +5142,7 @@ fn omit_appearance_field(input: &mut ScoreLoweringInput<'_>, field: ScoreAppeara
 
 fn omit_instruction_field(input: &mut ScoreLoweringInput<'_>, field: ScoreInstructionField) {
     match field {
+        ScoreInstructionField::FadeWithin => input.fade = None,
         ScoreInstructionField::LayoutDirection => input.layout_direction = None,
         ScoreInstructionField::FluctuationAmplitude => input.fluctuation[0] = None,
         ScoreInstructionField::InkSpread => input.ink_spread = None,
@@ -5717,6 +5728,7 @@ fn lower_complete_instruction(
         resolved.appearance,
         geometric,
     );
+    instruction.fade_within = resolved.fade_within;
     instruction.stroke_width = input.stroke_width.map(|w| w.map(fraction_value));
     if let Some(seg) = input.numeric_segment.filter(|s| !s.via.is_empty()) {
         let mut points = vec![instruction.from_.unwrap()];
@@ -5782,6 +5794,7 @@ pub(crate) fn lower_resolved_object_template(
         geometric,
     );
     instruction.stroke_width = object.stroke_width;
+    instruction.fade_within = object.fade_within;
     if let Some(points) = &object.stroke_path {
         attach_path(&mut instruction, points.clone(), object.domain)?;
     }
@@ -5863,6 +5876,7 @@ fn instruction_from_resolved_geometry(
 }
 
 struct ResolvedObject {
+    fade_within: Option<inku_score::FadeWithin>,
     arc_form: Option<inku_score::ArcForm>,
     primitive: Primitive,
     count: u32,
@@ -6010,11 +6024,12 @@ fn resolve_object_plan(
         {
             angle = Some(90.0);
         }
-        let (fade, reversed) = match input.fade {
+        let (fade, reversed) = match input.fade.filter(|_| resolved.fade_within.is_none()) {
             Some(direction) => planned_fade(direction, &recipe, n)?,
             None => (inku_score::Fade::None, false),
         };
         Ok(ObjectPlacementPlan {
+            fade_within: resolved.fade_within,
             stroke_path,
             follow_path: input.follow_path,
             stroke_width: input.stroke_width.map(|w| w.map(fraction_value)),
@@ -6065,6 +6080,56 @@ fn resolve_object_plan(
     // failure into a global stop. This checks one template, never its copies.
     lower_resolved_object_template(&object, context).map_err(|gap| vec![gap])?;
     Ok(object)
+}
+
+// Decide from the written quantity, before any resource limit reduces it.
+fn single_fade_candidate(input: ScoreLoweringInput<'_>) -> bool {
+    input.count.unwrap_or(1) == 1
+        && input.group_region.is_none()
+        && input.object_aspect.is_none()
+        && input
+            .action
+            .is_some_and(|a| matches!(a.id, "place" | "draw" | "line_up" | "scatter"))
+}
+
+fn within_mark(
+    input: ScoreLoweringInput<'_>,
+    primitive: Primitive,
+    has_face: bool,
+) -> Result<Option<inku_score::FadeWithin>, ScoreFieldGap> {
+    use crate::FadeDirection::*;
+    use inku_score::FadeWithin as F;
+    let Some(direction) = input.fade.filter(|_| single_fade_candidate(input)) else {
+        return Ok(None);
+    };
+    if primitive == Primitive::Point
+        || (direction == Outward
+            && !has_face
+            && !matches!(
+                primitive,
+                Primitive::Line | Primitive::FreeLine | Primitive::Arc
+            ))
+    {
+        return Err(ScoreFieldGap::UnsupportedFade);
+    }
+    if input.stroke_width.is_none()
+        && matches!(primitive, Primitive::Line | Primitive::FreeLine)
+        && let Some(seg) = input.numeric_segment.filter(|s| s.via.is_empty())
+    {
+        let [x, y, u, v] = segment_ends(seg)?;
+        if (matches!(direction, LeftToRight | RightToLeft) && x == u)
+            || (matches!(direction, TopToBottom | BottomToTop) && y == v)
+        {
+            return Err(ScoreFieldGap::FadeDirectionOffAxis);
+        }
+    }
+    Ok(Some(match direction {
+        LeftToRight => F::LeftToRight,
+        RightToLeft => F::RightToLeft,
+        TopToBottom => F::TopToBottom,
+        BottomToTop => F::BottomToTop,
+        Outward => F::Outward,
+    }))
 }
 
 /// The fade a row or a scatter takes for a fade written in words, and whether
@@ -7597,6 +7662,13 @@ fn resolve_complete_object<'a>(
             gaps.push(ScoreFieldGap::UnsupportedInstructionMeaning);
         }
     }
+    let fade_within = match within_mark(input, primitive, filled || surface.is_some()) {
+        Ok(f) => f,
+        Err(gap) => {
+            gaps.push(gap);
+            None
+        }
+    };
     if !gaps.is_empty() {
         return Err(gaps);
     }
@@ -7627,6 +7699,7 @@ fn resolve_complete_object<'a>(
         }
     }
     Ok(ResolvedObject {
+        fade_within,
         arc_form,
         primitive,
         count,

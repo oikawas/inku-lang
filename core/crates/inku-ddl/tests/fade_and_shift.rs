@@ -10,8 +10,8 @@ use inku_ddl::{
     ScoreFieldGap, ScoreLoweringContext, compile_ddl_to_score_with_resources,
 };
 use inku_score::{
-    Color, Fade, HardResourcePolicy, Instruction, OperationalResourceBudget, Point,
-    ResolvedPlacementRecipe, ResourceBudget, ResourceDemand, Score,
+    Color, Fade, FadeWithin, HardResourcePolicy, Instruction, OperationalResourceBudget, Point,
+    Primitive, ResolvedPlacementRecipe, ResourceBudget, ResourceDemand, Score,
 };
 
 const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
@@ -54,6 +54,7 @@ struct Compiled {
     /// None when every instruction was left out.
     score: Option<Score>,
     gaps: Vec<ScoreFieldGap>,
+    upstream_spans: Vec<String>,
     upstream: Vec<String>,
 }
 
@@ -71,6 +72,11 @@ fn compile(source: &str) -> Compiled {
     );
     Compiled {
         score: result.score().cloned(),
+        upstream_spans: result
+            .upstream_diagnostics()
+            .iter()
+            .filter_map(|d| d.span.map(|p| source[p.start_byte..p.end_byte].to_owned()))
+            .collect(),
         gaps: result
             .downstream_diagnostics()
             .iter()
@@ -264,8 +270,84 @@ fn an_english_fade_reads_as_the_japanese_one() {
     }
 }
 
+#[test]
+fn the_two_sky_examples_place_one_fading_square() {
+    for source in [
+        "「空の上」（横0.5、縦0.3）に、上から下へ薄れさせて、幅1、高さ0.6の青のガッシュの塗りの四角を1個置く。",
+        "Place one flat blue gouache square width 1, height 0.6 fading from top to bottom at \"upper sky\" (horizontal 0.5, vertical 0.3).",
+    ] {
+        let mark = instruction(source);
+        assert_eq!(mark.primitive, Primitive::Square);
+        assert_eq!(mark.fade_within, Some(FadeWithin::TopToBottom));
+    }
+}
+
+#[test]
+fn a_single_mark_takes_all_five_fades() {
+    for (phrase, expected) in [
+        ("左から右", FadeWithin::LeftToRight),
+        ("右から左", FadeWithin::RightToLeft),
+        ("上から下", FadeWithin::TopToBottom),
+        ("下から上", FadeWithin::BottomToTop),
+        ("中心から外", FadeWithin::Outward),
+    ] {
+        let mark = instruction(&format!(
+            "画面の横0.5、縦0.5の位置に、{phrase}へ薄れさせて、赤い半径0.1の円を1個置く。"
+        ));
+        assert_eq!(mark.fade_within, Some(expected));
+    }
+    for source in [
+        "「川」（横0.2、縦0.2から横0.8、縦0.2まで）に、上から下へ薄れさせて、幅0.1の青の水彩の線を1本引く。",
+        "「川」（横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4から横0.2、縦0.2まで）に、上から下へ薄れさせて、青の水彩の線を1本引く。",
+    ] {
+        assert_eq!(
+            instruction(source).fade_within,
+            Some(FadeWithin::TopToBottom)
+        );
+    }
+}
+
+#[test]
+fn only_an_ineffective_phrase_is_left_out() {
+    for (source, gap) in [
+        (
+            "画面の横0.5、縦0.5の位置に、左から右へ薄れさせて、直径0.01の赤い点を1個置く。",
+            ScoreFieldGap::UnsupportedFade,
+        ),
+        (
+            "画面の横0.5、縦0.5の位置に、中心から外へ薄れさせて、赤い半径0.1の空の円を1個置く。",
+            ScoreFieldGap::UnsupportedFade,
+        ),
+        (
+            "「川」（横0.2、縦0.2から横0.8、縦0.2まで）に、上から下へ薄れさせて、青の水彩の線を1本引く。",
+            ScoreFieldGap::FadeDirectionOffAxis,
+        ),
+    ] {
+        let result = compile(source);
+        assert_eq!(result.gaps, [gap], "{source}");
+        let score = result.score.unwrap();
+        assert_eq!(score.instructions.len(), 1);
+        assert_eq!(score.instructions[0].fade_within, None);
+    }
+    for (source, phrase) in [
+        (
+            "背景を左から右へ薄れさせて、青で埋める。\n画面の横0.5、縦0.5の位置に、赤い半径0.1の円を1個置く。",
+            "左から右へ薄れさせて",
+        ),
+        (
+            "Fill the background with blue fading from left to right.\nPlace one red circle radius 0.1 at horizontal 0.5, vertical 0.5.",
+            "fading from left to right",
+        ),
+    ] {
+        let result = compile(source);
+        assert_eq!(result.upstream, ["unsupported_fade"]);
+        assert_eq!(result.upstream_spans, [phrase]);
+        assert_eq!(result.score.unwrap().background, Color::Blue);
+    }
+}
+
 /// A fade where the marks cannot fade so is left out with its reason, never
-/// dropped in silence: a tile, one mark, a direction on a scatter, a
+/// dropped in silence: a tile or fill, a direction on a scatter, a
 /// direction across a row, and two fades in one sentence.
 #[test]
 fn marks_that_cannot_fade_so_are_left_out_with_a_reason() {
@@ -275,7 +357,11 @@ fn marks_that_cannot_fade_so_are_left_out_with_a_reason() {
             ScoreFieldGap::UnsupportedFade,
         ),
         (
-            "画面の横0.5、縦0.5の位置に、中心から外へ薄れさせて、赤い半径0.1の円を1個置く。",
+            "下の3分の2（横0〜1、縦1/3〜1）に、左から右へ薄れさせて、赤い一辺0.12の四角を1個敷き詰める。",
+            ScoreFieldGap::UnsupportedFade,
+        ),
+        (
+            "下の3分の2（横0〜1、縦1/3〜1）に、左から右へ薄れさせて、赤い一辺0.12の四角を1個埋める。",
             ScoreFieldGap::UnsupportedFade,
         ),
         (

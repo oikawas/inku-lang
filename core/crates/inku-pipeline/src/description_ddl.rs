@@ -1716,9 +1716,9 @@ const ROTATION_RULE_JA: &str =
     "17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。";
 const POSITION_RULE_EN: &str = "13. Write a position as \"at horizontal X, vertical Y\". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is \"in the range horizontal a to b, vertical c to d\", and two points are \"from horizontal X1, vertical Y1 to horizontal X2, vertical Y2\". Two points are only the ends of one line or free line, or of a line-up.";
 const ROTATION_RULE_EN: &str = "17. Write a rotation as \"rotated N degrees\" after the size: clockwise on the screen, at least 0 and below 360.";
-const WORDS_POSITION_RULE_JA: &str = "13. 位置は言葉と半角小数を一緒に書く。点は「月の下」（横0.5、縦0.7）に、範囲は「空」（横0〜1、縦0〜0.3）に、二点は「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。言葉は改行なしの1〜200字。空の括弧を返さない。カードの物にも位置の言葉と数を書く。線1本は48点、単独で2個以上並べる列は16点まで。「川沿い」（横0.1、縦0.3から横0.4、縦0.6から横0.8、縦0.5まで）に、のように道を書く。隣接点は別にする。始終点が同じなら輪。輪には方向の薄れを使わない。カードには使わない。直す行も同じ決まりに従い、変えない句を保つ。";
+const WORDS_POSITION_RULE_JA: &str = "13. 位置は言葉と半角小数を一緒に書く。点は「月の下」（横0.5、縦0.7）に、範囲は「空」（横0〜1、縦0〜0.3）に、二点は「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。言葉は改行なしの1〜200字。空の括弧を返さない。カードの物にも位置の言葉と数を書く。線1本は48点、単独で2個以上並べる列は16点まで。「川沿い」（横0.1、縦0.3から横0.4、縦0.6から横0.8、縦0.5まで）に、のように道を書く。隣接点は別にする。始終点が同じなら輪。輪に並べる列には方向の薄れを使わない。カードには使わない。直す行も同じ決まりに従い、変えない句を保つ。";
 const WORDS_ROTATION_RULE_JA: &str = "17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。傾きは記述から読む。丸い点は回さず、線・自由線は始点と終点を書く。";
-const WORDS_POSITION_RULE_EN: &str = "13. Give both words and ASCII decimals for a position. Use at \"below the moon\" (horizontal 0.5, vertical 0.7), in \"sky\" (horizontal 0 to 1, vertical 0 to 0.3), or on \"diagonal\" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9). Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. Two points are only the ends of one line or free line, or of a line-up. Use 1–200 characters on one line. Never leave parentheses empty. Keep words and coordinates together for card motifs too. Use up to 48 points for one line or 16 for a standalone row of two or more, as in on \"river\" (from horizontal 0.1, vertical 0.3 to horizontal 0.4, vertical 0.6 to horizontal 0.8, vertical 0.5). Adjacent points differ. Matching endpoints form a loop without directional fade. Do not use paths for cards. Apply this rule to edited lines too and retain unchanged phrases.";
+const WORDS_POSITION_RULE_EN: &str = "13. Give both words and ASCII decimals for a position. Use at \"below the moon\" (horizontal 0.5, vertical 0.7), in \"sky\" (horizontal 0 to 1, vertical 0 to 0.3), or on \"diagonal\" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9). Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. Two points are only the ends of one line or free line, or of a line-up. Use 1–200 characters on one line. Never leave parentheses empty. Keep words and coordinates together for card motifs too. Use up to 48 points for one line or 16 for a standalone row of two or more, as in on \"river\" (from horizontal 0.1, vertical 0.3 to horizontal 0.4, vertical 0.6 to horizontal 0.8, vertical 0.5). Adjacent points differ. Matching endpoints form a loop. Do not use a directional fade for a row on a loop. Do not use paths for cards. Apply this rule to edited lines too and retain unchanged phrases.";
 const WORDS_ROTATION_RULE_EN: &str = "17. Write a rotation as \"rotated N degrees\" after the size: clockwise on the screen, at least 0 and below 360. Read a tilt from the description. Do not rotate points. Give both endpoints for a line or free line.";
 
 const KOTEI_SECTION_JA: &str = "# こうてい（描き方の工程）
@@ -2395,99 +2395,99 @@ mod tests {
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "04cc19e03e9ed1c543973d0b613026cdd1c3bc815d5315ff0abe087e90269a7a",
+            "d49738ae4ebebdc85799507463987569aaf6c1cf26ed0749e6a951e6f3ea7406",
         ),
         (
             "plain/Ja/read=true/review",
-            "b5b0e423c1dbe847a00c6f94506ea190b163eed1b5e8d322a95e73a168a787e9",
+            "a006af7987e1ea430853403f4f0f25efdb2e8102716ddbccf7794000b0111242",
         ),
         (
             "plain/Ja/read=true/again",
-            "26d58b7ac6af91f9c78b70d6e7fa6e812ee36fcf97a228f737d8c46dacb48e69",
+            "96e117994b4f8455c7d2e9454547c96c167f73c8e1a3a14c266be1d9d187b185",
         ),
         (
             "composed/Ja/read=true/write",
-            "c0fd63e8add82d2023d94920a94e0b71ed6da029266ef00a7cb15cf5805cce57",
+            "8036a0dc70ae1227fb2d0543ab95aa024178306a7919b1af8e63187643a2823e",
         ),
         (
             "composed/Ja/read=true/review",
-            "cb6cf7b1e9480570b0c112b8707fd2f9f20d6ad20d0b88a792b16b264e47700f",
+            "efc31a57f4465108ce410bc3cec29cea6fdb47d9a21494d89d5c22c383b10963",
         ),
         (
             "composed/Ja/read=true/again",
-            "b2f02fa6022b22e641c8aef312a14c5f7d87f8a10c689035689e813504c9e3f0",
+            "e5535c8d8bb5f139b5d84bf448cc6bb960a848f7f693fb1941eafe75aa117987",
         ),
         (
             "plain/Ja/read=false/write",
-            "5c2fe4269c382ff8aff975b964e7eda1609a361297f8e93507b8479240774053",
+            "41b8b778a93a5a35ce65fbd9d3454d3d70057a552d64e99abeada9e0b05f3b53",
         ),
         (
             "plain/Ja/read=false/review",
-            "c1d6cb771534a5f2a606271936171951d1957b9a8ccfe9c76ed7a509eb83b752",
+            "ce864fca5251b45d33c70836264c0876dd488dbd2dc285def2d35cfa12755a10",
         ),
         (
             "plain/Ja/read=false/again",
-            "236ca012a3be25792745fac7467896057476c45c4547cb6088a072f63359f0f3",
+            "aa8f313d2598bc267e4c5421b66e5fbd9fef0c54e72ba8cda5cdb939912ea93a",
         ),
         (
             "composed/Ja/read=false/write",
-            "08b7221ca4f165f0efdb8bfdbac4ef22e16aaec48633eb6d7a5e15b0dc353327",
+            "96fc8c508544a7cdf8691d557ad903f51c51dfe9ae527289291a2a519b2ccb33",
         ),
         (
             "composed/Ja/read=false/review",
-            "64e17ab1d5766c7f04eb3f5609d41af18defbe96e4f1287ad2ad4588b13abcb6",
+            "b1243622271ad54e63fc82d692d44fe0189b3a9e63a88289dde0f3b998acf303",
         ),
         (
             "composed/Ja/read=false/again",
-            "f28e3d2de552fa2a37aa86e64b27c33bc27985165e18a5fbdb858819a0499c12",
+            "9585449d3148e6ff48a2049e799f995391593880c6774e10dac4cdeb1a0cee33",
         ),
         (
             "plain/En/read=true/write",
-            "239d76169dcf821ab7c511aca0a650ef704989eb682b4a4d1b62e794a30eb3a8",
+            "2dba72535668312ef0cf62bdc9d062aed77c996113206a6d3e769124226834f9",
         ),
         (
             "plain/En/read=true/review",
-            "6162905c6b82a9010e3a6b2dce47cd5590b8a86f8af175f40f85324186fcafef",
+            "ca533bb32d4a4240ce865d7add9383ea1c075db39afe4ba471e4eda821e44758",
         ),
         (
             "plain/En/read=true/again",
-            "8e5dbda6be32018b4e4388daeecdadef696d7a66e7e9dbd86c9cb77b31cf172f",
+            "1ec7670e0870ca1580d0bab76816d2f66c476d6d70aeb6baf91986c5ccf5c7cb",
         ),
         (
             "composed/En/read=true/write",
-            "036af9aa2ad9b0051153ce7fbafa533729c290b8e8ff2fd72e0476b7afc22fe1",
+            "74e4fc8e7c4a3f5fa4809ee13518c4c9dcf145747fda63957d555bc3b6842be4",
         ),
         (
             "composed/En/read=true/review",
-            "519854a7ee3d2c22e6ba49b1bbd18d6cb51d7508168c6043a4d8fcc339dbe4c3",
+            "fa15c15629053a5966c52f59267fb585b26a2b147a2389f9b940d0c878de9754",
         ),
         (
             "composed/En/read=true/again",
-            "43e53efdcf7d0c5c558302f9e9417ed0b86f37404e83750c4feba765e1532a0a",
+            "00f406933ec6b9065e0324fcceddc875f36c38149c9686ccd6368bc9bcadddf8",
         ),
         (
             "plain/En/read=false/write",
-            "ab1ec087a9914784c73472905bd103502eeb46042315fd75812261ac6a8510d4",
+            "8df2a9eebcc8c1cf5499374ec9f6270bc0d75b300a47de8fe9448e8a90075c28",
         ),
         (
             "plain/En/read=false/review",
-            "668d59aa71a9a1bdca7a83f8a29d6414a37fb81f7a5f82956453c9fe9068ad65",
+            "f7cb5569896819b65912f48fa6dc59472d19c21d7145be8d20d801ce433c4862",
         ),
         (
             "plain/En/read=false/again",
-            "c9d6e7df80613ba7b6a7773a70cee1f9257d1209cdf48cf63ff4a929a915de50",
+            "2e681d2dbabe059c03ab7bb0f6dc0e1f80015b04c3b8250834e46e50e11f41ea",
         ),
         (
             "composed/En/read=false/write",
-            "7773851250ff4f5e7cce6740f0f44ea69d4187d08b1f145a7beacc45f553413c",
+            "bd76039f4653547091086356a12411199e9e01a9fb342b9f2ecad4a756c723f7",
         ),
         (
             "composed/En/read=false/review",
-            "cb8f1d74aaff9f4448083ac69ce54e8d44ebfcc8e5eee99e3145ed0e980070ab",
+            "54850cf67da5299442825ba75debf04db6fc9ff5ce08151726eadcc489f1b57e",
         ),
         (
             "composed/En/read=false/again",
-            "4eb54361b57e3ac01e69efb14e67f6da8a64c070cf6f54ae1bfa43c8ef68a7b7",
+            "2a5d67783d978d7116ffc882a6a26db484b1b3384573fb984587ac32abd74306",
         ),
     ];
 

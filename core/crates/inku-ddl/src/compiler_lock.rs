@@ -929,6 +929,9 @@ fn project_deliveries(
         .map(|clause| clause.span)
         .collect::<Vec<_>>();
     for background in &semantic_document.background_candidates {
+        for fade in &background.omitted_fades {
+            add_blocking(&mut projection, "unsupported_fade", Some(fade.span));
+        }
         add_explicit(
             &mut projection,
             background.head.span,

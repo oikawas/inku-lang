@@ -412,6 +412,7 @@ pub enum PlacementRecipe {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ObjectPlacementPlan {
+    pub(crate) fade_within: Option<inku_score::FadeWithin>,
     pub(crate) stroke_width: Option<[f64; 2]>,
     pub(crate) stroke_path: Option<Vec<inku_score::Point>>,
     pub(crate) follow_path: bool,

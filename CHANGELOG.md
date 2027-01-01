@@ -8,12 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Wide strokes now rotate, so marks such as clock ticks can turn along a path. Lines and free lines drawn along a path keep their bends in 3D.
-- Wide strokes have smoother edges, so large loops look less angular.
-- Small shapes drawn singly sway more gently, keeping triangle tips together and reducing deep dents along their sides.
-- Watercolor edges now follow matching underpainted shapes so less of the colour below shows around the rim.
-- Watercolor, painting knife and oil paint no longer pick up colours from distant shapes or later marks. When no nearby paint qualifies, the pigment takes a lighter or darker shade of its own colour.
-- Streaks in sweeps, brushmarks, gouache, brush and oil paint fills now follow the long axis of the shape. Nearly round or square faces covering more than 30% of the paper are brushed horizontally.
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
@@ -1242,6 +1236,15 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.738 (2027-01-01 / Build 1831)
+
+- Wide strokes now rotate, so marks such as clock ticks can turn along a path. Lines and free lines drawn along a path keep their bends in 3D.
+- Wide strokes have smoother edges, so large loops look less angular.
+- Small shapes drawn singly sway more gently, keeping triangle tips together and reducing deep dents along their sides.
+- Watercolor edges now follow matching underpainted shapes so less of the colour below shows around the rim.
+- Watercolor, painting knife and oil paint no longer pick up colours from distant shapes or later marks. When no nearby paint qualifies, the pigment takes a lighter or darker shade of its own colour.
+- Streaks in sweeps, brushmarks, gouache, brush and oil paint fills now follow the long axis of the shape. Nearly round or square faces covering more than 30% of the paper are brushed horizontally.
 
 ## v2.15.737 (2027-01-01 / Build 1830)
 

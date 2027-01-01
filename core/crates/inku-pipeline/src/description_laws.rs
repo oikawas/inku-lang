@@ -130,6 +130,7 @@ pub(crate) enum PlaceKind {
 /// sentence.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Numbers {
+    placed_triangle: bool,
     phrase: bool,
     preserve_components: bool,
     pub(crate) kind: PlaceKind,
@@ -407,6 +408,12 @@ fn numbers_of(
                 .is_some_and(|t| t.contains('/') || !t.is_ascii())
         });
     Some(Numbers {
+        placed_triangle: matches!(&entity.head, SemanticHead::Primitive(term)
+            if term.identity.category == "shape" && term.identity.id == "triangle")
+            && instruction
+                .action
+                .as_ref()
+                .is_some_and(|a| a.identity.id == "place"),
         phrase,
         preserve_components,
         kind,
@@ -1108,6 +1115,54 @@ fn translate_thing(doc: &mut ThingDocument, thing: u64, dx: f64, dy: f64) -> Fit
     }
 }
 
+/// B8 aligns a single triangle by the center closest to the requested axes.
+/// Offsets are in short-edge units, rotated about the box center as in rendering.
+fn axis_move(doc: &ThingDocument, members: &[usize], axis: &str) -> [f64; 2] {
+    let [x, y] = center(doc.box_of(members).unwrap_or([0.5; 4]));
+    let shift = |x: f64, y: f64| {
+        [
+            if matches!(axis, "vertical" | "both") {
+                0.5 - x
+            } else {
+                0.0
+            },
+            if matches!(axis, "horizontal" | "both") {
+                0.5 - y
+            } else {
+                0.0
+            },
+        ]
+    };
+    let mut best = shift(x, y);
+    let [index] = members else { return best };
+    let n = doc.numbers(*index);
+    if !n.placed_triangle || n.count != 1 {
+        return best;
+    }
+    let [ux, uy] = doc.units;
+    let (w, h) = match n.kind {
+        PlaceKind::Point => mark_size(n).unwrap_or_default(),
+        PlaceKind::Range => (
+            (n.values[1] - n.values[0]).abs() * ux,
+            (n.values[3] - n.values[2]).abs() * uy,
+        ),
+        PlaceKind::Segment => return best,
+    };
+    if w <= 0.0 || h <= 0.0 {
+        return best;
+    }
+    let turn = n.rotation.to_radians();
+    // Centroid and circumcenter, relative to the box center.
+    for offset in [h / 6.0, w * w / (8.0 * h)] {
+        let delta = shift(x - offset * turn.dsin() / ux, y + offset * turn.dcos() / uy);
+        // Do not break a tie on rounding when adding the offset.
+        if doc.length(delta[0], delta[1]) + f64::EPSILON < doc.length(best[0], best[1]) {
+            best = delta;
+        }
+    }
+    best
+}
+
 /// Whether a thing's two parts are symmetric about the axis (`k` 0 the
 /// vertical one, 1 the horizontal one) where they stand: as far from it on
 /// either side, or both on it.
@@ -1416,18 +1471,8 @@ fn measure_mode(
                         .collect()
                 } else {
                     let members = m.doc.members(thing);
-                    let c = center(m.doc.box_of(&members).unwrap_or([0.5; 4]));
-                    let tx = if matches!(axis, "vertical" | "both") {
-                        0.5
-                    } else {
-                        c[0]
-                    };
-                    let ty = if matches!(axis, "horizontal" | "both") {
-                        0.5
-                    } else {
-                        c[1]
-                    };
-                    vec![(members, tx - c[0], ty - c[1])]
+                    let [dx, dy] = axis_move(m.doc, &members, axis);
+                    vec![(members, dx, dy)]
                 };
             let deviation = moves
                 .iter()
@@ -3181,6 +3226,107 @@ mod tests {
         let mut doc = placed(&row);
         assert_eq!(measure(&mut doc, &b9, true)[0].state, MeasureState::Fitted);
         assert!((doc.numbers(1).values[0] - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn b8_uses_the_nearest_triangle_center_in_paper_units() {
+        use MeasureState::{Far, Fitted, Ok};
+        let square = [1., 1.];
+        let portrait = [1., 2.];
+        for ([w, h, x, y], angle, units, axis, state, deviation, goal) in [
+            (
+                [0.335705, 0.290729, 0.5, 0.451545],
+                0,
+                square,
+                "both",
+                Ok,
+                0.,
+                0.451545,
+            ),
+            (
+                [0.34999, 0.3031, 0.5, 0.449483],
+                0,
+                square,
+                "both",
+                Ok,
+                0.,
+                0.449483,
+            ),
+            (
+                [0.357133, 0.309286, 0.5, 0.448452],
+                0,
+                square,
+                "both",
+                Ok,
+                0.,
+                0.448452,
+            ),
+            ([0.4, 0.2, 0.5, 0.5], 0, square, "both", Ok, 0., 0.5),
+            // A wide triangle's circumcenter lies 0.1 below its box center.
+            ([0.4, 0.2, 0.5, 0.3], 0, square, "both", Fitted, 0.1, 0.4),
+            ([0.4, 0.2, 0.5, 0.2], 0, square, "both", Far, 0.2, 0.2),
+            (
+                [0.4, 0.2, 0.3, 0.55],
+                180,
+                portrait,
+                "horizontal",
+                Ok,
+                0.,
+                0.55,
+            ),
+            ([0.4, 0.2, 0.6, 0.3], 90, portrait, "vertical", Ok, 0., 0.3),
+            ([0.2, 0.3, 0.5, 0.45], 0, square, "both", Ok, 0., 0.45),
+            // The centroid and box center are equidistant. Prefer the box.
+            (
+                [0.4, 0.3, 0.5, 0.475],
+                0,
+                square,
+                "both",
+                Fitted,
+                0.025,
+                0.5,
+            ),
+        ] {
+            let line = format!(
+                "place one red triangle width {w}, height {h} rotated {angle} degrees at horizontal {x}, vertical {y}."
+            );
+            let b8 = two_things("B8", json!({"targets":[{"thing":1,"axis":axis}]}));
+            let mut doc = ThingDocument::new(
+                &sentences(&[(1, &line)]),
+                ResolvedInstructionLanguage::En,
+                units,
+            );
+            let r = measure(&mut doc, &b8, true);
+            assert_eq!(r[0].state, state, "{line} {r:?}");
+            assert!(
+                (r[0].deviation.unwrap() - deviation).abs() < 1e-6,
+                "{line} {r:?}"
+            );
+            assert!((doc.numbers(0).values[1] - goal).abs() < 1e-6);
+            if state != MeasureState::Fitted {
+                assert_eq!(doc.lines, [line]);
+            }
+        }
+    }
+
+    #[test]
+    fn b8_keeps_the_box_center_for_a_composite_thing() {
+        let b8 = two_things("B8", json!({"targets":[{"thing":1,"axis":"both"}]}));
+        let lines = sentences(&[
+            (
+                1,
+                "place one red triangle width 0.4, height 0.2 at horizontal 0.5, vertical 0.4.",
+            ),
+            (
+                1,
+                "place one black circle diameter 0.01 at horizontal 0.5, vertical 0.4.",
+            ),
+        ]);
+        let mut doc = ThingDocument::new(&lines, ResolvedInstructionLanguage::En, [1., 1.]);
+        assert_eq!(measure(&mut doc, &b8, true)[0].state, MeasureState::Fitted);
+        for i in 0..2 {
+            assert!((doc.numbers(i).values[1] - 0.5).abs() < 1e-6);
+        }
     }
 
     /// Two parts symmetric about B8's axis, or both on it, stand as they are;

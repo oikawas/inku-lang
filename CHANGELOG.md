@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed a centering issue in In words that could move an inscribed triangle outside its circle.
 - In words now preserves gently curving rows such as lane markings and footprints. It checks for excessive overlap in small groups of large marks, retries patterns with slightly larger tiles and removes a lone unused tile when tiling fails.
 - In words and From image now give the writer guidance on curves, stroke widths and fills, triangle placement and sizing, and fading. The writer also gets guidance on keeping a scene inside a window or vessel instead of filling the canvas.
 

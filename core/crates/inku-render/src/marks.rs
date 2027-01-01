@@ -350,6 +350,9 @@ const BAND_WIDTH_SCALE: f64 = 3.0;
 
 /// Stroke width in canvas units, including the full band of a sweep or wash.
 pub fn mark_width(instruction: &Instruction, canvas: CanvasSize) -> f64 {
+    if let Some([a, b]) = instruction.stroke_width {
+        return (a + b) * 0.5 * canvas.unit();
+    }
     if band_opacity(instruction).is_some() {
         return open_band_width(instruction, canvas);
     }
@@ -1494,6 +1497,145 @@ pub(crate) fn render_instruction_with_line_centerline(
     )
 }
 
+/// A path goes through the same mark group, masks and paint order as any line.
+fn path_mark(
+    i: &Instruction,
+    from: Point,
+    to: Point,
+    context: MarkContext<'_>,
+    obstacles: &[Obstacle],
+) -> Element {
+    let canvas = context.canvas;
+    let pixel = |p| geometry_point(i, context, point_to_pixels(p, canvas));
+    let line = if let Some(points) = &i.path {
+        let pixels: Vec<_> = points.iter().copied().map(pixel).collect();
+        inku_score::polyline::smooth(&pixels)
+    } else if i.primitive == Primitive::FreeLine {
+        free_line_centerline(i, from, to, context, obstacles).0
+    } else {
+        vec![pixel(from), pixel(to)]
+    };
+    let Some(width) = i.stroke_width else {
+        let mut samples = inku_score::polyline::centers(
+            &line,
+            ((crate::mark_paths::measured_path_length(&line, false) / (canvas.unit() * 0.004))
+                .ceil() as usize)
+                .clamp(8, 4096),
+        );
+        if line.first() == line.last() {
+            samples.push(line[0]);
+        }
+        return crate::mark_paths::hand_contour(
+            i,
+            &samples,
+            &BTreeSet::new(),
+            &mark_style(i, context),
+            context,
+            false,
+        );
+    };
+    let rings = crate::band::rings(&line, width, canvas.unit());
+    let Some(outer) = rings.iter().max_by(|a, b| {
+        let area = |r: &[Point]| {
+            r.iter()
+                .zip(r.iter().cycle().skip(1))
+                .map(|(a, b)| a.x * b.y - a.y * b.x)
+                .sum::<f64>()
+                .abs()
+        };
+        area(a).total_cmp(&area(b))
+    }) else {
+        return Element::new("g");
+    };
+    let mut face = i.clone();
+    face.primitive = Primitive::Polygon;
+    face.filled = true;
+    face.surface = None;
+    face.from_ = None;
+    face.to = None;
+    let mut style = mark_style(&face, context);
+    style.width = (thinned_width(i.weight, i.thinness) / 1000.).min(width[0].min(width[1]) * 0.15)
+        * canvas.unit();
+    accepted_fills::prepare_style(&face, &mut style);
+    let mut group = accepted_fills::group(&face, context);
+    let d = || {
+        rings
+            .iter()
+            .map(|r| crate::mark_paths::polygon_path(r))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let mut whole = Element::new("g").attr("class", "stroke-face");
+    let mut defs = Element::new("defs");
+    let bounds = outer.iter().fold(
+        [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
+        |[l, t, r, b], p| [l.min(p.x), t.min(p.y), r.max(p.x), b.max(p.y)],
+    );
+    let [l, t, r, b] = bounds;
+    let rect = [
+        Point::new(l, t),
+        Point::new(r, t),
+        Point::new(r, b),
+        Point::new(l, b),
+    ];
+    let geometry = MarkGeometry::Square {
+        position: Point::new(l / canvas.width, t / canvas.height),
+        size: Point::new((r - l) / canvas.unit(), (b - t) / canvas.unit()),
+    };
+    for def in accepted_fills::closed_contour_definitions(&face, geometry, context) {
+        defs.push(def);
+    }
+    let plain = || {
+        Element::new("path")
+            .attr("d", d())
+            .attr("fill", &style.color)
+            .attr(
+                "fill-opacity",
+                format_number(style.fill_opacity.unwrap_or(style.stroke_opacity)),
+            )
+            .attr("stroke", "none")
+    };
+    let oil = i.weight == Weight::OilPaint;
+    if context.profile == SvgProfile::Compat || i.weight == Weight::TechnicalPen {
+        group.push(plain());
+    } else {
+        // Lay oil passes across the whole face and clip once, avoiding cut
+        // ends at the inside of bends. A compound clip also keeps holes open.
+        let mut fill =
+            render_interior_fill(&face, if oil { &rect } else { outer }, &style, context)
+                .unwrap_or_else(plain);
+        if rings.len() > 1 || oil {
+            let id = format!(
+                "stroke-face-{}-{}",
+                context.instruction_index, context.mark_index
+            );
+            let mut clip = Element::new("clipPath").attr("id", &id);
+            clip.push(Element::new("path").attr("d", d()));
+            defs.push(clip);
+            let mut wrapper = Element::new("g").attr("clip-path", format!("url(#{id})"));
+            wrapper.push(fill);
+            fill = wrapper;
+        }
+        group.push(fill);
+    }
+    let mut edges = Element::new("g");
+    if uses_hand_stroke(i.weight) && context.profile != SvgProfile::Compat {
+        for ring in &rings {
+            edges.push(crate::mark_paths::hand_contour(
+                &face,
+                ring,
+                &BTreeSet::new(),
+                &closed_edge_style(&face, &style),
+                context,
+                true,
+            ));
+        }
+    }
+    whole.push(defs);
+    whole.push(closed_mark_group(&face, group, edges));
+    whole
+}
+
 pub(crate) fn render_with_edge_mask(
     instruction: &Instruction,
     geometry: MarkGeometry,
@@ -1502,6 +1644,11 @@ pub(crate) fn render_with_edge_mask(
     obstacles: &[Obstacle],
     edge_mask: Option<Element>,
 ) -> Element {
+    if (instruction.path.is_some() || instruction.stroke_width.is_some())
+        && let MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } = geometry
+    {
+        return path_mark(instruction, from, to, context, obstacles);
+    }
     let mut style = mark_style(instruction, context);
     style.edge_mask = edge_mask;
     accepted_fills::prepare_style(instruction, &mut style);

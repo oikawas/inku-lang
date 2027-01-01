@@ -12,6 +12,7 @@ mod anchor_schedule;
 pub mod arc;
 pub mod arrangement;
 pub(crate) mod arrangement_performance;
+mod band;
 mod broken_line;
 pub mod checked_performance;
 pub mod cloudform;

@@ -1832,12 +1832,13 @@ pub(crate) fn fill(
     seed: Seed,
     unit: f64,
     stroke_width: f64,
+    band_width: Option<f64>,
     intensity: SurfaceIntensity,
 ) -> Element {
     match weight {
-        Weight::Watercolor => {
-            watercolor_fill(contour, curve, color, opacity, seed, unit, intensity)
-        }
+        Weight::Watercolor => watercolor_fill(
+            contour, curve, color, opacity, seed, unit, intensity, band_width,
+        ),
         Weight::OilPastel => {
             oil_pastel_fill(contour, curve, color, seed, unit, stroke_width, intensity)
         }
@@ -1877,6 +1878,7 @@ fn wash_wobble(size: f64) -> Displacement {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn watercolor_fill(
     contour: &[Point],
     curve: bool,
@@ -1885,12 +1887,13 @@ fn watercolor_fill(
     seed: Seed,
     unit: f64,
     intensity: SurfaceIntensity,
+    band_width: Option<f64>,
 ) -> Element {
     let factor = fill_intensity(intensity).wash;
     let opacity = opacity * factor;
     let d = crate::edges::path(contour, curve);
     let (x0, y0, x1, y1) = bounds(contour);
-    let size = (x1 - x0).min(y1 - y0).max(1.0);
+    let size = band_width.unwrap_or((x1 - x0).min(y1 - y0)).max(1.0);
     let (wash, clip, rim_blur, wobble) = (
         fresh("wc-wash"),
         fresh("wc-clip"),

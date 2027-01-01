@@ -2391,103 +2391,103 @@ mod tests {
     /// then for polygon dimensions, English word order, row endpoints and
     /// the English draw and place guidance. Japanese rows were refreshed
     /// for the group and rotation rules. English rows include the single-shape path rule.
-    /// Both languages include the guide to how words are drawn and DDL 45 path examples.
+    /// Both languages include the guide to how words are drawn and the DDL 47 painted outline example.
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "d49738ae4ebebdc85799507463987569aaf6c1cf26ed0749e6a951e6f3ea7406",
+            "612b42800f0e34fba807c97b0b3d0e8a80f96d2850505dc2d42be8b91bdaddb8",
         ),
         (
             "plain/Ja/read=true/review",
-            "a006af7987e1ea430853403f4f0f25efdb2e8102716ddbccf7794000b0111242",
+            "aa95b218cca3d20ea2abbd38192cbc716877b42586defaf6926afdccb686d0f6",
         ),
         (
             "plain/Ja/read=true/again",
-            "96e117994b4f8455c7d2e9454547c96c167f73c8e1a3a14c266be1d9d187b185",
+            "12140c295cf48329619c5fb0b70c129fd153acec8107bf96186e039cc16a0d87",
         ),
         (
             "composed/Ja/read=true/write",
-            "8036a0dc70ae1227fb2d0543ab95aa024178306a7919b1af8e63187643a2823e",
+            "9da19a0233d5e8cf5040d60ad9188bf4ace83e86d943ecfa4428404ec25bfd1e",
         ),
         (
             "composed/Ja/read=true/review",
-            "efc31a57f4465108ce410bc3cec29cea6fdb47d9a21494d89d5c22c383b10963",
+            "d4c37c04e89e5909b5df72f3ecf50ef7329e50d630527567db79460e86c8735a",
         ),
         (
             "composed/Ja/read=true/again",
-            "e5535c8d8bb5f139b5d84bf448cc6bb960a848f7f693fb1941eafe75aa117987",
+            "69b9a6de34315aaa8647c7cf3cbe1ab93236924db91a3fadc2771cb91be1c04f",
         ),
         (
             "plain/Ja/read=false/write",
-            "41b8b778a93a5a35ce65fbd9d3454d3d70057a552d64e99abeada9e0b05f3b53",
+            "c03786d8fcfa34d4183980ac41553d61ffca0f05d89181b5330b8af05b5b7d18",
         ),
         (
             "plain/Ja/read=false/review",
-            "ce864fca5251b45d33c70836264c0876dd488dbd2dc285def2d35cfa12755a10",
+            "fb1319439623d68b1e6fb35c7d327cd355e3838b1e1d3bfc005506cd94835b24",
         ),
         (
             "plain/Ja/read=false/again",
-            "aa8f313d2598bc267e4c5421b66e5fbd9fef0c54e72ba8cda5cdb939912ea93a",
+            "501d8d28e6040075ab1a8aee8dd143df092b3841a904fe857b5b1fc6483711c3",
         ),
         (
             "composed/Ja/read=false/write",
-            "96fc8c508544a7cdf8691d557ad903f51c51dfe9ae527289291a2a519b2ccb33",
+            "df2e904c7830321b8caa9f612bd0076fa4dfab3de0ce07ee07e4fd8055f78d0b",
         ),
         (
             "composed/Ja/read=false/review",
-            "b1243622271ad54e63fc82d692d44fe0189b3a9e63a88289dde0f3b998acf303",
+            "885aeb56d4d639b5f8e226c4acb749e6c6a6f6ccb7151505fd8d0f151cba1d35",
         ),
         (
             "composed/Ja/read=false/again",
-            "9585449d3148e6ff48a2049e799f995391593880c6774e10dac4cdeb1a0cee33",
+            "1cb5dc6ca2166250e045acf785c4cc8064d0da463d0ecf6cfa46819554089fae",
         ),
         (
             "plain/En/read=true/write",
-            "2dba72535668312ef0cf62bdc9d062aed77c996113206a6d3e769124226834f9",
+            "72318b75f82da31a56ec5f9a3a7b5f12d3e0df961a5269401923285bd5cf42a4",
         ),
         (
             "plain/En/read=true/review",
-            "ca533bb32d4a4240ce865d7add9383ea1c075db39afe4ba471e4eda821e44758",
+            "cece2302644d58e73da7f9ee8da1d7fc93f5b7567dde7b474c12da9487c80116",
         ),
         (
             "plain/En/read=true/again",
-            "1ec7670e0870ca1580d0bab76816d2f66c476d6d70aeb6baf91986c5ccf5c7cb",
+            "4033ded40a4c096b3ef3c286d1b9c6204dd342955437fe485cc4664a6c5dc7b5",
         ),
         (
             "composed/En/read=true/write",
-            "74e4fc8e7c4a3f5fa4809ee13518c4c9dcf145747fda63957d555bc3b6842be4",
+            "20d8058f23e1b89797e8a7dfdb51b6511516b7d7f9e4647ef0081391d0cdb464",
         ),
         (
             "composed/En/read=true/review",
-            "fa15c15629053a5966c52f59267fb585b26a2b147a2389f9b940d0c878de9754",
+            "6198883993751a927f0a9923a14ce528b4b1bd57e8486b0a3947232e36fad887",
         ),
         (
             "composed/En/read=true/again",
-            "00f406933ec6b9065e0324fcceddc875f36c38149c9686ccd6368bc9bcadddf8",
+            "614e97a6e90a3e83f37f6b89d348c88e9bfb6f2b7bbf405534ce6baed6f52af9",
         ),
         (
             "plain/En/read=false/write",
-            "8df2a9eebcc8c1cf5499374ec9f6270bc0d75b300a47de8fe9448e8a90075c28",
+            "f267aa18ec29f71456c32d624937ef9a8c1f144f3d6723fe1c4b873c510e24e5",
         ),
         (
             "plain/En/read=false/review",
-            "f7cb5569896819b65912f48fa6dc59472d19c21d7145be8d20d801ce433c4862",
+            "6bde0952c9c9dfb361e4a88b4e68754699546e52174508cbc2e5d3bd8cc44fd8",
         ),
         (
             "plain/En/read=false/again",
-            "2e681d2dbabe059c03ab7bb0f6dc0e1f80015b04c3b8250834e46e50e11f41ea",
+            "f27eeab932fedc4130fa68dc787345a3d7548d6534a8778714dee3d52398b0fc",
         ),
         (
             "composed/En/read=false/write",
-            "bd76039f4653547091086356a12411199e9e01a9fb342b9f2ecad4a756c723f7",
+            "a719bb1c106b59fa330aa69e6b8f8fb1043aa945965116f15d91cde4eb100623",
         ),
         (
             "composed/En/read=false/review",
-            "54850cf67da5299442825ba75debf04db6fc9ff5ce08151726eadcc489f1b57e",
+            "edb8b737832c75a100b32de516a90ea12062c7c347c4936dd610d57be7c4e3d2",
         ),
         (
             "composed/En/read=false/again",
-            "2a5d67783d978d7116ffc882a6a26db484b1b3384573fb984587ac32abd74306",
+            "218240b212c963f8602ed2dc09a8f0991af13c8a9532dab94df395e79727192a",
         ),
     ];
 

@@ -79,6 +79,7 @@ impl EdgeRun {
             || !uses_hand_stroke(i.weight)
             || crate::media::owns(i.weight)
             || !i.filled
+            || i.fade_within.is_some()
             || i.mode_ != InstructionMode::Additive
             || i.surface_intensity == SurfaceIntensity::Faint
             || i.surface

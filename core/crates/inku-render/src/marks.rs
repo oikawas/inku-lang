@@ -875,7 +875,7 @@ pub(crate) fn export_arc_centerline(
     performed_arc_centerline(instruction, arc, context)
 }
 
-fn performed_arc_centerline(
+pub(crate) fn performed_arc_centerline(
     instruction: &Instruction,
     arc: ArcSpan,
     context: MarkContext<'_>,
@@ -970,7 +970,13 @@ pub(crate) fn render_closed_arc_pair_fill(
         Vec::new()
     };
     Ok(Some(crate::ink_spread::wrap(
-        group,
+        crate::fade_within::apply(
+            group,
+            crate::fade_within::Field::pair(follower, follower_context, &contour),
+            follower,
+            follower_context,
+            "pair",
+        ),
         follower,
         follower_context,
         &[held.as_slice()],
@@ -1630,6 +1636,7 @@ fn path_mark(
         size: Point::new((r - l) / canvas.unit(), (b - t) / canvas.unit()),
     };
     let band = Some(crate::brush_dir::Band {
+        instruction: i,
         outer,
         rings: &rings,
     });

@@ -22,6 +22,7 @@ fn hex(text: &str) -> String {
         .replace("path: None, stroke_width: None, ", "")
         .replace("follow_path: None, ", "")
         .replace("via: [], stroke_width: None, follow_path: false, ", "")
+        .replace(", fade_within: None", "")
         .replace(", process: None", "")
         .replace(", boards: {}", "")
         .replace(", shared_lines: {}", "")

@@ -173,6 +173,7 @@ fn surface_seed_payload(
     let Instruction {
         path: _,
         stroke_width: _,
+        fade_within: _,
         primitive,
         note,
         from_,

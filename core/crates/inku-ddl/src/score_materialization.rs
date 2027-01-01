@@ -483,13 +483,20 @@ pub fn materialize_selected_composition(
     let score = Score {
         version: if instructions
             .iter()
+            .chain(object_templates.iter().flat_map(|t| &t.body.instructions))
+            .any(|i| i.fade_within.is_some())
+        {
+            inku_score::ScoreEdition::V0_29
+        } else if instructions
+            .iter()
             .any(inku_score::Instruction::uses_path_geometry)
             || object_templates.iter().any(|t| {
                 t.body
                     .instructions
                     .iter()
                     .any(inku_score::Instruction::uses_path_geometry)
-            }) {
+            })
+        {
             inku_score::ScoreEdition::V0_28
         } else if instructions
             .iter()

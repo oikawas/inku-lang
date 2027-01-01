@@ -264,6 +264,7 @@ pub fn build_render_metadata(score: &Score, profile: SvgProfile) -> RenderMetada
                 || visible_instructions.iter().any(|(_, instruction)| {
                     // The media of Saijiki v3 draw plain lines and faces in Compat.
                     instruction.ink_spread.is_some()
+                        || instruction.fade_within.is_some()
                         || crate::media::owns(instruction.weight)
                         // A scraped mark is cut by coarse bands there, without
                         // the knife's wavering edges and the residue lines.
@@ -933,6 +934,13 @@ pub(crate) fn paint_object_body(
                 geometry,
                 context,
             ));
+            let fade = crate::fade_within::Field::mask(
+                instruction,
+                geometry,
+                context,
+                body_entry.line_centerline.as_deref(),
+                obstacles,
+            );
             let mark = render_with_edge_mask(
                 instruction,
                 geometry,
@@ -968,6 +976,7 @@ pub(crate) fn paint_object_body(
             } else {
                 mark
             };
+            let mark = crate::fade_within::apply(mark, fade, instruction, context, "mark");
             let mut mark = if closed_arc_pair_spread_marks.contains(&performed_index) {
                 mark
             } else {
@@ -2257,6 +2266,13 @@ fn render_attempt(
                 allowance.add_mark();
                 let definitions_start = (material_definitions.len(), surface_definitions.len());
                 material_definitions.extend(accepted_fills::definitions(single, geometry, context));
+                let fade = crate::fade_within::Field::mask(
+                    single,
+                    geometry,
+                    context,
+                    line_centerline,
+                    &obstacles,
+                );
                 let base_mark = render_with_edge_mask(
                     single,
                     geometry,
@@ -2289,6 +2305,7 @@ fn render_attempt(
                 } else {
                     base_mark
                 };
+                let mark = crate::fade_within::apply(mark, fade, single, context, "mark");
                 let mut mark = if closed_arc_pair_spread_marks.contains(&performed_index) {
                     mark
                 } else {

@@ -539,6 +539,11 @@ pub(crate) fn render_face_fill(
                 .stroke_width
                 .map(|[a, b]| (a + b) * 0.5 * context.canvas.unit()),
             instruction.surface_intensity,
+            crate::fade_within::Field::for_fill(
+                band.map_or(instruction, |b| b.instruction),
+                context,
+                contour,
+            ),
         ));
     }
     if instruction.weight == Weight::OilPaint {

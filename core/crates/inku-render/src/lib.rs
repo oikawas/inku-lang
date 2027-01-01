@@ -22,6 +22,7 @@ pub mod determinism;
 mod edges;
 pub mod effects;
 mod element_bounds;
+mod fade_within;
 pub mod fill_geometry;
 pub mod fills;
 mod flat_brush;

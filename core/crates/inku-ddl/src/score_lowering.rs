@@ -4215,13 +4215,20 @@ fn lower_verified_stage15_shared<'a>(
         ScoreLoweringOutcome::Complete
     };
     let score = (objects.is_none() && outcome != ScoreLoweringOutcome::Stopped).then(|| Score {
-        version: if instructions.iter().any(Instruction::uses_path_geometry)
+        version: if instructions
+            .iter()
+            .chain(object_templates.iter().flat_map(|t| &t.body.instructions))
+            .any(|i| i.fade_within.is_some())
+        {
+            inku_score::ScoreEdition::V0_29.as_str().to_owned()
+        } else if instructions.iter().any(Instruction::uses_path_geometry)
             || object_templates.iter().any(|t| {
                 t.body
                     .instructions
                     .iter()
                     .any(Instruction::uses_path_geometry)
-            }) {
+            })
+        {
             inku_score::ScoreEdition::V0_28.as_str().to_owned()
         } else if instructions
             .iter()
@@ -5850,6 +5857,7 @@ fn instruction_from_resolved_geometry(
         surface_intensity: appearance.surface_intensity,
         thinness: appearance.thinness,
         surface: appearance.surface,
+        fade_within: None,
         process: appearance.process,
     }
 }

@@ -777,11 +777,22 @@ fn layer_colors(score: &Score, positions: &[usize]) -> BTreeSet<&'static str> {
     found
 }
 
-fn layer_fade(score: &Score, positions: &[usize]) -> Fade {
-    positions
+#[derive(Debug, Clone, PartialEq)]
+struct LayerFade {
+    row: Fade,
+    within: Vec<(usize, inku_score::FadeWithin)>,
+}
+fn layer_fade(score: &Score, positions: &[usize]) -> LayerFade {
+    let row = positions
         .iter()
         .find_map(|&i| score.instructions[i].arrangement.as_ref())
-        .map_or(Fade::None, |a| a.fade)
+        .map_or(Fade::None, |a| a.fade);
+    let within = positions
+        .iter()
+        .enumerate()
+        .filter_map(|(k, &i)| score.instructions[i].fade_within.map(|f| (k, f)))
+        .collect();
+    LayerFade { row, within }
 }
 
 // An object instruction places a template. Its own ink is a placeholder.
@@ -6974,7 +6985,7 @@ pub struct ColorsChosen {
     pub print: ColorsPrint,
     /// For each printed layer of the plan after the colors, the colors its
     /// instructions should compile to and its fade.
-    expected: Vec<(BTreeSet<&'static str>, Fade)>,
+    expected: Vec<(BTreeSet<&'static str>, LayerFade)>,
 }
 
 impl ColorsChosen {
@@ -7031,7 +7042,12 @@ impl ColorsChosen {
                     let fades = |s: &Score, positions: &[usize]| {
                         positions
                             .iter()
-                            .map(|i| s.instructions[*i].arrangement.as_ref().map(|a| a.fade))
+                            .map(|i| {
+                                (
+                                    s.instructions[*i].arrangement.as_ref().map(|a| a.fade),
+                                    s.instructions[*i].fade_within,
+                                )
+                            })
                             .collect::<Vec<_>>()
                     };
                     compiled_colors(base, before) == compiled_colors(score, after)
@@ -7171,11 +7187,14 @@ pub fn apply_colors(answer: &Value, context: &ColorsContext) -> Result<ColorsCho
         } else {
             layer_colors(&painted.score, marks)
         };
-        let fade = match painted.fades.get(&layer) {
-            Some(FadeDirection::Outward) => Fade::Outward,
-            Some(_) => Fade::Directional,
-            None => layer_fade(&painted.score, positions),
-        };
+        let mut fade = layer_fade(&painted.score, positions);
+        if let Some(direction) = painted.fades.get(&layer) {
+            fade.row = if matches!(direction, FadeDirection::Outward) {
+                Fade::Outward
+            } else {
+                Fade::Directional
+            };
+        }
         expected.push((colors, fade));
     }
     let laws: Vec<&'static str> = COLOR_LAWS

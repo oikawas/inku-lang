@@ -1261,6 +1261,14 @@ impl Walk<'_> {
     }
 
     fn node(&self, node: roxmltree::Node<'_, '_>, around: Around, out: &mut Vec<Element>) {
+        // A white ramp is a source for the mask, never a painted rectangle.
+        if node.tag_name().name() == "mask"
+            && node
+                .attribute("id")
+                .is_some_and(|id| id.starts_with("fade-") || id.starts_with("op-fade-"))
+        {
+            return;
+        }
         let own = attribute(node, "opacity").unwrap_or(1.0);
         let here = around.opacity * own;
         // The first group that lowers the opacity holds it for all it holds:
@@ -1302,8 +1310,17 @@ impl Walk<'_> {
             Some(value) => {
                 around.mask
                     * reference(Some(value))
-                        .and_then(|id| self.masks.get(id))
-                        .copied()
+                        .map(|id| {
+                            if id.starts_with("fade-linear-") {
+                                0.49
+                            } else if id.starts_with("fade-round-") {
+                                0.33
+                            } else if id.starts_with("fade-box-") {
+                                0.26
+                            } else {
+                                self.masks.get(id).copied().unwrap_or(1.)
+                            }
+                        })
                         .unwrap_or(1.0)
             }
             None => around.mask,
@@ -1427,6 +1444,17 @@ impl Walk<'_> {
         for child in node.children().filter(roxmltree::Node::is_element) {
             self.node(child, around.clone(), out);
         }
+    }
+}
+#[test]
+fn fade_masks_contribute_density_without_a_painted_rectangle() {
+    for (kind, mean) in [("linear", 0.49), ("round", 0.33), ("box", 0.26)] {
+        let svg = format!(
+            r##"<svg><g id="layer_10_content"><g id="instruction_0"><defs><mask id="fade-{kind}-mark-0-0"><rect width="30" height="30" fill="url(#white-ramp)"/></mask></defs><g mask="url(#fade-{kind}-mark-0-0)"><rect width="10" height="10" fill="#112233"/></g></g></g></svg>"##
+        );
+        let groups = read_svg(&svg).unwrap();
+        assert_eq!(groups[&0].len(), 1);
+        assert_eq!(groups[&0][0].opacity, mean);
     }
 }
 

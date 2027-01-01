@@ -149,8 +149,16 @@ fn authored_fades_survive_recoloring_another_layer() {
         (3, Fade::Directional),
         (4, Fade::Outward),
     ] {
-        assert_eq!(layer_fade(&score, &layers[&index]), fade);
+        assert_eq!(layer_fade(&score, &layers[&index]).row, fade);
     }
+}
+
+#[test]
+fn a_one_mark_fade_is_part_of_the_layer_identity() {
+    let (_, mut score) = verify(&format!("{HEAD}{CIRCLE}{ROW}"), Ja, &[], kasane(1, None));
+    let plain = layer_fade(&score, &[0]);
+    score.instructions[0].fade_within = Some(inku_score::FadeWithin::Outward);
+    assert_ne!(plain, layer_fade(&score, &[0]));
 }
 
 #[test]
@@ -160,7 +168,7 @@ fn every_lower_copy_keeps_the_rows_fade() {
         let layers = laws::layers(&score);
         assert_eq!(layers.len(), 3 + usize::from(middle.is_some()));
         for marks in layers.values().skip(1) {
-            assert_eq!(layer_fade(&score, marks), Fade::Directional);
+            assert_eq!(layer_fade(&score, marks).row, Fade::Directional);
         }
     }
 }

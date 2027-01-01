@@ -538,6 +538,13 @@ string_enum!(Fade {
     Outward => "outward",
     Directional => "directional",
 });
+string_enum!(FadeWithin {
+    LeftToRight => "left_to_right",
+    RightToLeft => "right_to_left",
+    TopToBottom => "top_to_bottom",
+    BottomToTop => "bottom_to_top",
+    Outward => "outward",
+});
 string_enum!(RhythmSpacing {
     None,
     Syncopated,
@@ -751,13 +758,14 @@ pub enum ScoreEdition {
     V0_26,
     V0_27,
     V0_28,
+    V0_29,
 }
 
 impl ScoreEdition {
     /// The newest Score edition this core can read and write.
-    pub const LATEST: Self = Self::V0_28;
+    pub const LATEST: Self = Self::V0_29;
 
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
         Self::V0_1,
         Self::V0_2,
         Self::V0_3,
@@ -786,6 +794,7 @@ impl ScoreEdition {
         Self::V0_26,
         Self::V0_27,
         Self::V0_28,
+        Self::V0_29,
     ];
 
     /// The edition a version string names.
@@ -841,6 +850,7 @@ impl ScoreEdition {
             Self::V0_26 => "0.26.0",
             Self::V0_27 => "0.27.0",
             Self::V0_28 => "0.28.0",
+            Self::V0_29 => "0.29.0",
             Self::V0_25 => "0.25.0",
         }
     }
@@ -1354,6 +1364,9 @@ pub struct Instruction {
     pub thinness: Option<Thinness>,
     #[serde(default)]
     pub surface: Option<SurfaceSpec>,
+    /// A density ramp in the mark's own axes, independent of row fading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fade_within: Option<FadeWithin>,
     /// How the mark's making shows (the aspect tool, Score 0.25.0). Absent for
     /// every Score written before it. It stays the last field: the declaration
     /// order rides along into the DDL engine's reading.
@@ -2788,16 +2801,27 @@ impl Score {
     /// Reject descriptors introduced after the declared Score edition or with
     /// geometry that belongs to an open arc.
     pub fn validate_schema_edition(&self) -> Result<(), &'static str> {
-        for mark in self
-            .instructions
-            .iter()
-            .chain(
-                self.object_templates
-                    .iter()
-                    .flat_map(|t| &t.body.instructions),
-            )
-            .filter(|i| i.uses_path_geometry())
-        {
+        for mark in self.instructions.iter().chain(
+            self.object_templates
+                .iter()
+                .flat_map(|t| &t.body.instructions),
+        ) {
+            if mark.fade_within.is_some() {
+                if !self.edition_at_least(ScoreEdition::V0_29) {
+                    return Err("fade_within requires Score version 0.29.0");
+                }
+                if mark.primitive == Primitive::Point
+                    || mark
+                        .arrangement
+                        .as_ref()
+                        .is_some_and(|a| a.count != 1 || a.group_size != 1 || a.fade != Fade::None)
+                {
+                    return Err("fade_within requires a single non-point mark");
+                }
+            }
+            if !mark.uses_path_geometry() {
+                continue;
+            }
             if !self.edition_at_least(ScoreEdition::V0_28) {
                 return Err("path geometry requires Score version 0.28.0");
             }

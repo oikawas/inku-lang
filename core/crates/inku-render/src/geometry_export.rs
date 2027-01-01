@@ -320,6 +320,14 @@ fn mark_appearance(
                     document.push_definition_once(definition);
                 }
             }
+            let fade = crate::fade_within::Field::mask(
+                instruction,
+                geometry,
+                context,
+                line_centerline,
+                obstacles,
+            );
+            mark = crate::fade_within::apply(mark, fade, instruction, context, "mark");
             if spread {
                 let held = document.reference_definitions();
                 mark = crate::ink_spread::wrap(mark, instruction, context, &[held.as_slice()]);
@@ -2418,6 +2426,51 @@ mod tests {
         assert_paint_is_in_the_flat_picture("small in box", object_request([0.5, 0.5], vec![t]));
     }
 
+    #[test]
+    fn fade_covers_the_part_beyond_the_paper() {
+        let (request, hard, budget) = scene_request(
+            serde_json::json!([{"primitive":"square","position":[0.9,0.4],"size":[0.2,0.2],"color":"red","filled":true,"weight":"computer","fade_within":"right_to_left"}]),
+            "0.29.0",
+        );
+        let wide = export_geometry_beyond_paper(&request, &hard, budget, 16, 0.75).unwrap();
+        let svg = wide.marks[0]
+            .appearance
+            .as_ref()
+            .unwrap()
+            .beyond_svg
+            .as_ref()
+            .unwrap();
+        assert!(
+            svg.contains("fade-linear-") && svg.contains("x1=\"1100\"") && dangling(svg).is_empty()
+        );
+    }
+
+    #[test]
+    fn fades_are_kept_in_isolated_paint_and_large_knife_fits() {
+        for weight in ["computer", "painting_knife"] {
+            let mark = serde_json::json!({"primitive":"square","position":[0.01,0.01],"size":[0.98,0.98],"weight":weight,"color":"red","filled":true,"fade_within":"left_to_right"});
+            let scene = assert_paint_is_in_the_flat_picture(
+                weight,
+                scene_request(serde_json::json!([mark]), "0.29.0"),
+            );
+            let svg = &scene.marks[0].appearance.as_ref().unwrap().svg;
+            eprintln!("{weight} appearance {} bytes", svg.len());
+            assert!(svg.len() < super::MARK_SVG_BYTES);
+            assert_eq!(svg.contains("fade-linear-"), weight == "computer");
+        }
+        let child = serde_json::json!({"primitive":"square","position":[0.1,0.1],"size":[0.8,0.8],"weight":"computer","color":"red","rotation":90.0,"filled":true,"fade_within":"left_to_right"});
+        let (mut request, hard, budget) = object_request([0.5, 0.5], vec![child]);
+        request.score.version = "0.29.0".into();
+        request.score.object_templates[0].body.version = "0.29.0".into();
+        let scene = assert_paint_is_in_the_flat_picture("turned child", (request, hard, budget));
+        assert!(
+            scene
+                .marks
+                .iter()
+                .filter_map(|m| m.appearance.as_ref())
+                .any(|p| p.svg.contains("fade-linear-") && p.svg.contains("matrix("))
+        );
+    }
     #[test]
     fn isolated_wash_mixes_with_a_curved_band() {
         let scene = assert_paint_is_in_the_flat_picture(

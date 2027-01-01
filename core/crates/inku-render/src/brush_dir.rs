@@ -77,6 +77,7 @@ pub(crate) fn angle(
 // Neither box describes the direction or the painted area of a band.
 #[derive(Clone, Copy)]
 pub(crate) struct Band<'a> {
+    pub instruction: &'a Instruction,
     pub outer: &'a [Point],
     pub rings: &'a [Vec<Point>],
 }

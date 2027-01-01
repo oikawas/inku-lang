@@ -1213,6 +1213,7 @@ fn knife_pull(
     tooth: &str,
     ridge: f64,
     ridge_clip: Option<&str>,
+    fade: Option<(f64, bool)>,
 ) -> Element {
     let mut mark = Element::new("g").attr("class", "proto-knife-mark");
     let count = spine.len();
@@ -1281,10 +1282,13 @@ fn knife_pull(
         base = mix(&base, other, amount);
         ridge_pigment = mix(color, other, amount);
     }
-    let dry = h(0, "pk-dry") < 0.4;
+    let (dryness, short) = fade.unwrap_or((-1.0, false));
+    let dry = h(0, "pk-dry") < 0.4 + dryness.max(0.);
     let head = 0.10 + 0.08 * h(0, "pk-head");
-    let body_end = if dry {
-        0.55 + 0.15 * h(0, "pk-dry-at")
+    let body_end = if dry && short {
+        0.82 + 0.1 * h(0, "pk-dry-at")
+    } else if dry {
+        0.55 + 0.15 * h(0, "pk-dry-at") - 0.2 * dryness.max(0.)
     } else {
         1.0
     };
@@ -1369,6 +1373,7 @@ fn knife_pull(
             .attr(
                 "stop-opacity",
                 match (whole, dry) {
+                    _ if fade.is_some() => "1",
                     (true, true) => "0.72",
                     (true, false) => "0.8",
                     (false, true) => "0.8",
@@ -1743,6 +1748,7 @@ fn knife_stroke(
             &tooth,
             stroke_intensity(intensity).4,
             ridge_clip.as_deref(),
+            None,
         ));
         // Pulls overlap a little where the knife was set down again.
         start = end - (end - start) * 0.12;
@@ -1792,15 +1798,23 @@ pub(crate) fn fill(
     stroke_width: f64,
     band_width: Option<f64>,
     intensity: SurfaceIntensity,
+    fade: Option<crate::fade_within::Field>,
 ) -> Element {
     match weight {
         Weight::Watercolor => watercolor_fill(
             contour, curve, color, opacity, seed, unit, intensity, band_width,
         ),
-        Weight::OilPastel => {
-            oil_pastel_fill(contour, curve, color, seed, unit, stroke_width, intensity)
-        }
-        Weight::PaintingKnife => knife_fill(contour, curve, color, seed, unit, intensity),
+        Weight::OilPastel => oil_pastel_fill(
+            contour,
+            curve,
+            color,
+            seed,
+            unit,
+            stroke_width,
+            intensity,
+            fade,
+        ),
+        Weight::PaintingKnife => knife_fill(contour, curve, color, seed, unit, intensity, fade),
         Weight::Etching => etching_fill(
             contour,
             curve,
@@ -2013,6 +2027,7 @@ fn oil_pastel_fill(
     unit: f64,
     stroke_width: f64,
     intensity: SurfaceIntensity,
+    fade: Option<crate::fade_within::Field>,
 ) -> Element {
     let profile = fill_intensity(intensity);
     let d = crate::edges::path(contour, curve);
@@ -2054,12 +2069,13 @@ fn oil_pastel_fill(
     // Colour mixing: patches of the Score's other colours laid first, showing
     // through the tooth and between the strokes; a share of the strokes lean
     // to another colour (below). None: the author's choice.
+    let mut ground = Element::new("g");
     let share = mix_share(Weight::OilPastel);
     if share > 0.0 {
         let patches = (5.0 * share * (x1 - x0) * (y1 - y0) / (width * width * 4.0)).ceil() as i64;
         for k in 0..patches.min(400) {
             if let Some(other) = other_color(color, hash01(k, seed, "op-under-pick")) {
-                face.push(
+                ground.push(
                     Element::new("ellipse")
                         .attr("cx", n(x0 + (x1 - x0) * hash01(k, seed, "op-under-x")))
                         .attr("cy", n(y0 + (y1 - y0) * hash01(k, seed, "op-under-y")))
@@ -2076,11 +2092,22 @@ fn oil_pastel_fill(
             }
         }
     }
-    face.push(
+    ground.push(
         path(&d)
             .attr("fill", color)
             .attr("filter", format!("url(#{base_tooth})")),
     );
+    if let Some(field) = fade {
+        face.push(crate::fade_within::pastel_base(
+            ground,
+            field,
+            &fresh("op-fade"),
+        ));
+    } else {
+        for child in ground.children() {
+            face.push(child.clone());
+        }
+    }
     // Short, slightly bent strokes, scattered over the face; their direction
     // turns slowly across it, so no line of strokes runs straight through.
     let base = (hash01(0, seed, "op-angle") - 0.5) * 1.2 - 0.6;
@@ -2139,6 +2166,18 @@ fn oil_pastel_fill(
         if dark {
             mark.set_attr("class", "pastel-dense-pigment-layer");
         }
+        if let Some(field) = fade {
+            let density = field.mark_density(
+                a,
+                Point::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0),
+                b,
+                hash01(i, seed, "xf-rank"),
+            );
+            if density < 0.02 {
+                continue;
+            }
+            mark.set_attr("stroke-opacity", n(density));
+        }
         strokes.push(
             mark.attr("fill", "none")
                 .attr(
@@ -2161,6 +2200,189 @@ fn oil_pastel_fill(
     group
 }
 
+type FadedPull = (Vec<(Point, f64)>, i64, f64);
+/// The pulls of a faded knife face: large ones on the full side, then ever
+/// shorter, thinner and fewer ones drawn along the fade, all fully opaque.
+fn knife_thinned(
+    field: &crate::fade_within::Field,
+    contour: &[Point],
+    cell: f64,
+    seed: Seed,
+) -> Vec<FadedPull> {
+    use std::f64::consts::{PI, TAU};
+    let (x0, y0, x1, y1) = field.bounds();
+    let smooth = |x: f64| {
+        let x = x.clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let inside = |p: Point| {
+        let mut hit = false;
+        for k in 0..contour.len() {
+            let (a, b) = (contour[k], contour[(k + 1) % contour.len()]);
+            if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x) {
+                hit = !hit;
+            }
+        }
+        hit
+    };
+    let pull = |centre: Point, angle: f64, length: f64, breadth: f64, i: i64| {
+        let bend = (hash01(i, seed, "pk-bend") - 0.5) * 0.16 * length;
+        let (sin, cos) = angle.dsin_cos();
+        let p0 = Point::new(centre.x - cos * length * 0.5, centre.y - sin * length * 0.5);
+        let p1 = Point::new(centre.x + cos * length * 0.5, centre.y + sin * length * 0.5);
+        let control = Point::new(centre.x - sin * bend * 2.0, centre.y + cos * bend * 2.0);
+        let (half0, half1) = (
+            breadth * 0.525,
+            breadth * 0.5 * (0.8 + 0.15 * hash01(i, seed, "pk-taper")),
+        );
+        (0..=8)
+            .map(|k| {
+                let t = f64::from(k) / 8.0;
+                let (a, b, c) = ((1.0 - t) * (1.0 - t), 2.0 * (1.0 - t) * t, t * t);
+                (
+                    Point::new(
+                        a * p0.x + b * control.x + c * p1.x,
+                        a * p0.y + b * control.y + c * p1.y,
+                    ),
+                    half0 + (half1 - half0) * t,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut laid = Vec::new();
+    if field.outward() {
+        let (cx, cy, a, b) = (
+            (x0 + x1) / 2.0,
+            (y0 + y1) / 2.0,
+            (x1 - x0) / 2.0,
+            (y1 - y0) / 2.0,
+        );
+        let size = 2.0 * a.min(b);
+        let base = 0.2;
+        let count = 96_i64;
+        let mut dabs = Vec::new();
+        for k in 0..count {
+            let i = 700_000 + k;
+            let r = ((k as f64 + 0.5) / count as f64).dpowf(0.6) * 0.86;
+            let turn = k as f64 * 2.399963 + (hash01(i, seed, "pk-jx") - 0.5) * 0.4;
+            if hash01(i, seed, "pk-skip") < 0.72 * smooth((r - 0.42) / 0.4) {
+                continue;
+            }
+            let (sin, cos) = turn.dsin_cos();
+            let centre = Point::new(cx + a * r * cos, cy + b * r * sin);
+            let length = size
+                * base
+                * (1.0 - 0.6 * smooth((r - 0.15) / 0.7))
+                * (0.85 + 0.3 * hash01(i, seed, "pk-scale"));
+            let spread = hash01(i, seed, "pk-angle") - 0.5;
+            let angle = (b * cos).datan2(-a * sin) + spread * 60_f64.to_radians();
+            let breadth = length / (1.7 + 0.6 * hash01(i, seed, "pk-len"));
+            dabs.push((centre, angle, length, breadth, i, r));
+        }
+        // No dab left alone far out.
+        let all = dabs.iter().map(|d| d.0).collect::<Vec<_>>();
+        dabs.retain(|d| {
+            d.5 < 0.55
+                || all
+                    .iter()
+                    .filter(|p| (p.x - d.0.x).dhypot(p.y - d.0.y) < size * 0.11)
+                    .count()
+                    > 1
+        });
+        for (centre, angle, length, breadth, i, r) in dabs.into_iter().rev() {
+            laid.push((pull(centre, angle, length, breadth, i), i, r * 0.3));
+        }
+        return laid;
+    }
+    let heading = field.heading();
+    let drift = hash01(0, seed, "pk-base") * PI;
+    let phase = hash01(0, seed, "pk-field-x") * TAU;
+    // (spacing, offset, salt): an under layer and the large planes on the full
+    // side, and a fine grid of small pulls on the thinning side.
+    let size = (x1 - x0).min(y1 - y0).max(1.0);
+    for (layer, spacing, offset) in [
+        (2_i64, cell * 0.42, 0.0),
+        (1, cell * 0.56, 0.5),
+        (0, cell * 0.78, 0.0),
+    ] {
+        let mut mine = Vec::new();
+        let columns = ((x1 - x0) / spacing).ceil() as i64 + 1;
+        let rows = ((y1 - y0) / spacing).ceil() as i64 + 1;
+        for row in -1..rows {
+            for column in -1..columns {
+                let i = layer * 1_000_000 + row * 1_000 + column;
+                let centre = Point::new(
+                    x0 + (column as f64 + 0.5 + offset + (hash01(i, seed, "pk-jx") - 0.5) * 0.8)
+                        * spacing,
+                    y0 + (row as f64 + 0.5 + offset + (hash01(i, seed, "pk-jy") - 0.5) * 0.8)
+                        * spacing,
+                );
+                let u = field.t(centre);
+                let wander = u + (hash01(i, seed, "xf-rank") - 0.5) * 0.14;
+                let own = drift
+                    + 0.6 * ((centre.x - x0) / size * 2.2 + phase).dsin()
+                    + (hash01(i, seed, "pk-angle") - 0.5) * 0.5;
+                let mut off = (own - heading).rem_euclid(TAU);
+                if off > PI {
+                    off -= TAU;
+                }
+                let angle = heading + off * (1.0 - smooth(u / 0.35));
+                let (breadth, length, dry);
+                if layer < 2 {
+                    let cut = wander > 0.56 && u > 0.5;
+                    if cut {
+                        continue;
+                    }
+                    let scale = 0.8 + 0.45 * hash01(i, seed, "pk-scale");
+                    breadth = cell
+                        * (0.55 + 0.25 * hash01(i, seed, "pk-breadth"))
+                        * scale
+                        * (1.0 - 0.3 * u);
+                    length = breadth * (2.4 + 1.2 * hash01(i, seed, "pk-len")) * (0.85 - 0.6 * u);
+                    dry = u * 0.4;
+                } else {
+                    let keep = if u < 0.5 {
+                        1.0
+                    } else {
+                        0.85 * ((0.99 - u) / 0.49).clamp(0.0, 1.0)
+                    };
+                    if u < 0.22 || hash01(i, seed, "pk-skip") > keep {
+                        continue;
+                    }
+                    let scale = 0.6 * (1.0 - u) + 0.2;
+                    breadth = cell * (0.55 + 0.25 * hash01(i, seed, "pk-breadth")) * scale;
+                    length = breadth * (2.8 + 1.8 * hash01(i, seed, "pk-len"));
+                    dry = u;
+                }
+                let spine = pull(centre, angle, length, breadth, i);
+                if field.t(spine[8].0) > 0.985 {
+                    continue;
+                }
+                if u > 0.6 {
+                    let (sin, cos) = angle.dsin_cos();
+                    let corner =
+                        |p: Point, side: f64| Point::new(p.x - sin * side, p.y + cos * side);
+                    let half = breadth * 0.5;
+                    if ![spine[0].0, spine[8].0]
+                        .iter()
+                        .all(|p| inside(corner(*p, half)) && inside(corner(*p, -half)))
+                    {
+                        continue;
+                    }
+                }
+                mine.push((spine, i, dry, u, hash01(i, seed, "pk-order")));
+            }
+        }
+        // The farthest first: a pull from the full side lies over its end.
+        if layer == 2 {
+            mine.sort_by(|a, b| b.3.total_cmp(&a.3));
+        } else {
+            mine.sort_by(|a, b| a.4.total_cmp(&b.4));
+        }
+        laid.extend(mine.into_iter().map(|m| (m.0, m.1, m.2)));
+    }
+    laid
+}
 fn knife_fill(
     contour: &[Point],
     curve: bool,
@@ -2168,6 +2390,7 @@ fn knife_fill(
     seed: Seed,
     unit: f64,
     intensity: SurfaceIntensity,
+    fade: Option<crate::fade_within::Field>,
 ) -> Element {
     let profile = fill_intensity(intensity);
     let d = crate::edges::path(contour, curve);
@@ -2181,6 +2404,77 @@ fn knife_fill(
     defs.push(clip_path);
     let mut group = Element::new("g").attr("class", "proto-knife-face");
     let mut face = Element::new("g").attr("clip-path", format!("url(#{clip})"));
+    if let Some(field) = fade {
+        let local = contour.iter().map(|&p| field.local(p)).collect::<Vec<_>>();
+        let (l, t, r, b) = field.bounds();
+        let cell = ((r - l).min(b - t) / 2.5).max(unit * 0.03);
+        let laid = knife_thinned(&field, &local, cell, seed);
+        if !field.outward() {
+            // No hole on the full side: paint under the pulls up to about half of
+            // the way.
+            let (x0, y0, x1, y1) = field.bounds();
+            let (w, h) = (x1 - x0, y1 - y0);
+            // The edge is torn, never a straight step.
+            let steps = 22_i64;
+            let depth = |k: i64| 0.41 + 0.12 * hash01(k, seed, "pk-floor");
+            let at = |along: f64, across: f64| {
+                let heading = field.heading();
+                let (sin, cos) = heading.dsin_cos();
+                if cos > 0.5 {
+                    Point::new(x0 + w * along, y0 + h * across)
+                } else if cos < -0.5 {
+                    Point::new(x1 - w * along, y0 + h * across)
+                } else if sin > 0.5 {
+                    Point::new(x0 + w * across, y0 + h * along)
+                } else {
+                    Point::new(x0 + w * across, y1 - h * along)
+                }
+            };
+            let mut outline = vec![at(0.0, 0.0)];
+            for k in 0..=steps {
+                outline.push(at(depth(k), k as f64 / steps as f64));
+            }
+            outline.push(at(0.0, 1.0));
+            for point in &mut outline {
+                *point = field.placed(*point);
+            }
+            face.push(path(&closed_d(&outline)).attr("fill", bristle_tone(color, -0.06)));
+        }
+        let lamp = field.outward();
+        for (mut spine, i, dry) in laid {
+            for (p, _) in &mut spine {
+                *p = field.placed(*p);
+            }
+            face.push(knife_pull(
+                &spine,
+                color,
+                seed,
+                i,
+                unit,
+                true,
+                &tooth,
+                profile.knife_ridge,
+                None,
+                Some((dry, lamp)),
+            ));
+        }
+        if face.references(&tooth) {
+            let share = if !lamp {
+                profile.knife_tooth.max(0.4)
+            } else {
+                profile.knife_tooth
+            };
+            defs.push(local_tooth_filter(
+                &tooth,
+                260.0 / unit.max(1.0),
+                share,
+                &noise_seed(seed, "pk-tooth"),
+            ));
+        }
+        group.push(defs);
+        group.push(face);
+        return group;
+    }
     if profile.knife_opacity < 1.0 {
         face.set_attr("opacity", n(profile.knife_opacity));
     }
@@ -2276,6 +2570,7 @@ fn knife_fill(
             true,
             &tooth,
             profile.knife_ridge,
+            None,
             None,
         ));
     }

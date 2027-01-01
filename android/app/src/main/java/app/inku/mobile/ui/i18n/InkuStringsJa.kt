@@ -332,7 +332,7 @@ object InkuStringsJa : InkuStrings {
     override val pipelineAnswerProposalFirst = "補完候補に答えてから、DDLを編集してください。"
     override val pipelineDiagnostics = "描画の診断"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
-        "unsupported_fade" -> "この書き方では薄れを使えません。背景と点には使えず、輪郭だけの形では中心から外へ薄れさせられません。"
+        "unsupported_fade" -> "この書き方では薄れを使えません。使えるのは、1個の面や線、2個以上を並べた列、2個以上の散らし（中心から外へだけ）です。背景と1個の点には使えません。輪郭だけの形1個には、中心から外へを使えません。"
         "fade_direction_off_axis" -> "薄れの向きが線や列の向きに合いません。横なら左右、縦なら上下の向きを書いてください。"
         "geometry_extent_out_of_bounds" -> "この作品を描いたとき、形が紙からはみ出したため描かれませんでした。"
         "placement_unplaced" -> "位置の句の括弧が空です。"

@@ -162,7 +162,7 @@ test('a fade and colors that shift are said in words, in each language', () => {
 		assert.match(formatPipelineDiagnostic(upstream, en), english);
 	}
 	for (const [type, japanese, english] of [
-		['unsupported_fade', /背景と点には使えず/, /Backgrounds and points cannot fade/],
+		['unsupported_fade', /2個以上を並べた列、2個以上の散らし（中心から外へだけ）/, /a row of two or more, and on a scatter of two or more \(outward from the center only\)/],
 		['fade_direction_off_axis', /薄れの向きが線や列の向きに合いません。/, /does not run along the line or row/],
 		['unsupported_color_shift', /並べる列と敷き詰めだけです。/, /only for marks that line up or a tile/],
 		['color_shift_longer_than_count', /痕の数より多くなっています。/, /than there are marks/],

@@ -337,7 +337,7 @@ object InkuStringsEn : InkuStrings {
     override val pipelineAnswerProposalFirst = "Answer the completion proposal before editing the DDL."
     override val pipelineDiagnostics = "Drawing diagnostics"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
-        "unsupported_fade" -> "This fade cannot be used here. Backgrounds and points cannot fade, and an outline alone cannot fade outward from the center."
+        "unsupported_fade" -> "A fade cannot be used this way. It works on one face or line, on a row of two or more, and on a scatter of two or more (outward from the center only). It does not work on the background or a single point, and one outline-only shape cannot fade outward from the center."
         "fade_direction_off_axis" -> "The fade does not run along the line or row. Use left or right for a horizontal one, and top or bottom for a vertical one."
         "geometry_extent_out_of_bounds" -> "The shape extended beyond the paper and was omitted when this work was drawn."
         "placement_unplaced" -> "A placement phrase has empty parentheses."

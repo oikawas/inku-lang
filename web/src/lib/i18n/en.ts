@@ -305,7 +305,7 @@ export const en: LangPack = {
 		numeric_segment_conflict: 'Endpoints or a path already set the direction and the length. Omit line length, size and direction or row direction. Do not combine a numeric angle with rotation along the path.',
 		invalid_numeric_angle: 'The angle written in numbers (rotated … degrees) is not valid. Write an integer, decimal or fraction of degrees from 0 up to but not including 360.',
 		conflicting_fades: 'Two fades (fading …) are written in one sentence. Write one.',
-		unsupported_fade: 'This fade cannot be used here. Backgrounds and points cannot fade, and an outline alone cannot fade outward from the center.',
+		unsupported_fade: 'A fade cannot be used this way. It works on one face or line, on a row of two or more, and on a scatter of two or more (outward from the center only). It does not work on the background or a single point, and one outline-only shape cannot fade outward from the center.',
 		fade_direction_off_axis: 'The fade does not run along the line or row. Use left or right for a horizontal one, and top or bottom for a vertical one.',
 		unsupported_color_shift: 'Colors shifting through in order are only for marks that line up or a tile.',
 		color_shift_longer_than_count: 'More colors shift through the marks than there are marks. Use at least as many marks as colors.',

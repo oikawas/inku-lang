@@ -1578,7 +1578,7 @@ const WRITING_JA: &str = r#"あなたは inku の描き手である。作者の�
 # 画面と数
 12. 画面の比は本文の canvas.ratio である。画面比の文は core が 1 文目に書くので、書かない。
 13. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
-14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、弧は弦長と矢高。
+14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、帯の太さは幅、弧は弦長と矢高。
 15. 位置・範囲・二点・寸法・回転の数は、小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。個数（「1個」「3本」「18本」）は、小数点の無い整数で書く。
 16. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
@@ -1612,7 +1612,7 @@ const WRITING_UNREAD_JA: &str = r#"あなたは inku の描き手である。作
 # 画面と数
 12. 画面の比は本文の canvas.ratio である。画面比の文は core が 1 文目に書くので、書かない。
 13. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
-14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、弧は弦長と矢高。
+14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、帯の太さは幅、弧は弦長と矢高。
 15. 位置・範囲・二点・寸法・回転の数は、小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。個数（「1個」「3本」「18本」）は、小数点の無い整数で書く。
 16. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
@@ -1646,7 +1646,7 @@ const WRITING_EN: &str = r#"You are inku's drawer. You receive the author's desc
 # Canvas and numbers
 12. The canvas ratio is the message's canvas.ratio. The core writes the aspect ratio sentence first; do not write one.
 13. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
-14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take a length or two points; arcs take a chord and a sagitta.
+14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take length or two endpoints, with width for bands; arcs take chord and sagitta.
 15. Write positions, ranges, two points, sizes, and rotations as decimals with a point (0.0, 0.5, 1.0), at most six decimal places. Write counts ("one", "three", "18") as words or whole numbers without a point.
 16. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 17. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.
@@ -1680,7 +1680,7 @@ const WRITING_UNREAD_EN: &str = r#"You are inku's drawer. You receive the author
 # Canvas and numbers
 12. The canvas ratio is the message's canvas.ratio. The core writes the aspect ratio sentence first; do not write one.
 13. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
-14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take a length or two points; arcs take a chord and a sagitta.
+14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take length or two endpoints, with width for bands; arcs take chord and sagitta.
 15. Write positions, ranges, two points, sizes, and rotations as decimals with a point (0.0, 0.5, 1.0), at most six decimal places. Write counts ("one", "three", "18") as words or whole numbers without a point.
 16. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 17. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.
@@ -2395,99 +2395,99 @@ mod tests {
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "fb6f791a0677d512abeaa00026753972646f8b69b9251a9d0f0b7db458590dc3",
+            "e8b67bf5b84626bcf92c38dbe1fe71157ea6a4d0d97e30f93e5b2a3140971200",
         ),
         (
             "plain/Ja/read=true/review",
-            "ed7a4d1057ae561a509f241e84285ee870de84949cc4076ccf7dd75cbef73f35",
+            "5c3080b661161902cf748b18a43bcefdef4e98df6e9e98233edd631090f07ca5",
         ),
         (
             "plain/Ja/read=true/again",
-            "29fbdf1f89b49bd4e1a788eea1025e26a2336b54e164b160a53d0b83168ae74c",
+            "053f380348949b143d2384fdb17ca924cc6c4fb3e49803766fe067d5096a659d",
         ),
         (
             "composed/Ja/read=true/write",
-            "2c55a1b64de45ef878e85e18025f1b1163858ea9ffee3dcd46addb2573769875",
+            "4788c8c6cd28e6a04c46d3156fd7915dcc8ee5606919ff947ac24232200ba61d",
         ),
         (
             "composed/Ja/read=true/review",
-            "f8bdd7b9f503d41f370978721425d0bd426f716fd7051dfb45359f4b38c5b5d4",
+            "85ccd14adf7a5115455c9252076158b1928f6045475ad9bc54c789b106e8b194",
         ),
         (
             "composed/Ja/read=true/again",
-            "e94e1937a9c7e8a8492bd5238847b114668af072dda15ab87c28c093ca80dd8d",
+            "d0a7d7dca9d9bac3a8cfa595da6be081194d73e549d1f418c181c50e4412b07d",
         ),
         (
             "plain/Ja/read=false/write",
-            "fdf4cb6771a54f6c1628dc64ae8d36f518cfb1a94d4046fadbf6af0ca5dbfc22",
+            "966d99dd718bc6fa817553b83acacd8048e4bf08bd70a63ae2d1560dd2649e57",
         ),
         (
             "plain/Ja/read=false/review",
-            "70e282869d4a117d15fc85456ec985a6e5c079375b2368b25508d095f1812d2f",
+            "e275a18035f0a648267478790791cf97caa0cb63def11bad31b648d81467799f",
         ),
         (
             "plain/Ja/read=false/again",
-            "aa858bcdb45e6bc548e8de54de55f8d47c0b788c630e3628d80871be0a0921c6",
+            "43eda4458f381196e9c92e02c5848c11e5d0520d432de22c85927e0a793fdc25",
         ),
         (
             "composed/Ja/read=false/write",
-            "0c0325721b0b846773a95827fa8168daad3bb706b9f8847ff4182636e8022c30",
+            "265f7062640c1216e09fb47e384429f9ba84a7d8f9616e01723dc64b3a1a3382",
         ),
         (
             "composed/Ja/read=false/review",
-            "8e6d155543fb2914eee2f3688d18cd3a7c971ee07cdaf64fad9f8a9259d537bc",
+            "c9756fd408a7cd42a83a685307dd89972a0df4ac3f340b009e0534ed172d28fd",
         ),
         (
             "composed/Ja/read=false/again",
-            "e90a52dcbc808dffc4044a5a9085998477304c98aa9934655d189176a19f72e9",
+            "ee0bdc91054e6c86647b094e3f74eaab1c45d608e61700cde2d8b30eb6b1dd2c",
         ),
         (
             "plain/En/read=true/write",
-            "9922e76bf1b4fd9354353c79d5e006d16212b90a91f4850ee4b50bce0cc7718b",
+            "07d29358a1a36e152a6cbc50e9b6ef08a689d409e6d36f8e386fbeac495f4ad5",
         ),
         (
             "plain/En/read=true/review",
-            "38bb4dadf10b3a6c6bd2954cde5d4251fb9b9dceecfa43cb3cb4c4cfb34d2533",
+            "5cb97b9c9a86433957b532b0feac3e32babb623284c3b3ce6e13bc239c504940",
         ),
         (
             "plain/En/read=true/again",
-            "c2928cf80fccbfee2770780bdc733aa44a7d7fd5057fafca8a2163acaa86a4b0",
+            "df9b22fb90a59ea007f628592cfe7edec440ca141294816befa44fc9b841e50a",
         ),
         (
             "composed/En/read=true/write",
-            "276dd4d7da069a33aae7879adad9e2be95b5176b928ccbff2bd6b896a8c039b7",
+            "8cf6e300a49d2bb96e49bed5e46c0c34c9da35c169dda22a52c0586053c5260a",
         ),
         (
             "composed/En/read=true/review",
-            "071f04ed3043e2f4773c9ecae4d6f37557bb17a365fb4f23aa16cfd8bfde491d",
+            "aa07fb8a5f8a0ca40a15f3c239d66cb32166ad5ec2a776e947a13e2a8e4a4c78",
         ),
         (
             "composed/En/read=true/again",
-            "ad8a5cd17679a92f9dcc4655ed893a1afa44b3f14f415294c1ca883ad46ceb2f",
+            "e5528d3ef1a1d49567e3cde53b8c33649d526d3c6577dce13acfd2add9aaedfb",
         ),
         (
             "plain/En/read=false/write",
-            "974e23acc87924eb9afaff37893f882d13122dc7615c5517c08f3d039e3d5bc7",
+            "bf94cb74dafc8e68fa3591f00eff63177ca5d873e4d6353100098ae05828b1b6",
         ),
         (
             "plain/En/read=false/review",
-            "f4421873c2b911c8f1d2964a308d56b00713ac47cd881999811f04ff75064377",
+            "90ee45f7ec12917ce88cf02b68aa1e0d61068d2ab09cd9cd0c058240b2d3b06e",
         ),
         (
             "plain/En/read=false/again",
-            "d6e660f72c901509756307d12d8e8c25a751322c997bb686d01f17aba9a516e9",
+            "6763cc8f642881b019b30a376af02afd4f233f4c5d967fe5e907bde0f0059172",
         ),
         (
             "composed/En/read=false/write",
-            "1f2b126a12f45bc5f930db252d4f868496bbe239d6887674f6e7f2e1ca3ab70a",
+            "fe85a4050b9244700667eddb7255aafa73b577afe50665e6c54de3da902ec309",
         ),
         (
             "composed/En/read=false/review",
-            "7d0d154e914b874998360caab0e655e3ae3c88ba79171edd6cfb1d740e8461c8",
+            "03ebf22f50e323995fd059bcf3031107ffba9aaa6138ee8abbc0fc2ca5aeaa26",
         ),
         (
             "composed/En/read=false/again",
-            "d3262424b9ad5a0c9d1813ae713712d02f9b28ffcc781d687531f60351829e29",
+            "a2895645bf8a5522c4fea857f7baba20eab5b91ccbfb9639ef6186d2dccddeb9",
         ),
     ];
 

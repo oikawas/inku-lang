@@ -1230,6 +1230,7 @@ fn export_scene(
     let mut pair_spread_marks = std::collections::BTreeSet::new();
     let mut pair_positions = std::collections::BTreeMap::new();
     let mut edges = crate::edges::EdgeRun::default();
+    let repeated = plan.repeated_sources();
     for (performed_index, (instruction, performed)) in ordered {
         if instruction.process.is_some() {
             scene.diagnostics.push(format!(
@@ -1294,6 +1295,13 @@ fn export_scene(
             }
         }
         for (instance_index, copy) in copies.iter().enumerate() {
+            let _sway = crate::geometry::SwayScope::enter(
+                unit,
+                performed.transform,
+                with_appearance
+                    && copies.len() == 1
+                    && !repeated.contains(&performed.original_instruction_index),
+            );
             let instruction = &copy.instruction;
             let geometry = MarkGeometry::of(instruction).map_err(|e| e.to_string())?;
             let context = context_of(instruction, performed, instance_index, copy.effects);
@@ -2379,6 +2387,17 @@ mod tests {
                 index == 1
             );
         }
+    }
+
+    #[test]
+    fn tiny_shapes_keep_their_painted_contour_in_3d() {
+        let mut t = serde_json::json!({"primitive":"triangle","position":[0.4,0.4],"size":[0.02,0.02],"filled":true,"weight":"gouache","color":"blue","variation":{"quality":"perlin","frequency":"medium","amplitude":"fine","dimensions":["position_x","position_y"]}});
+        assert_paint_is_in_the_flat_picture(
+            "small",
+            scene_request(serde_json::json!([t]), "0.25.0"),
+        );
+        t["size"] = serde_json::json!([0.2, 0.2]);
+        assert_paint_is_in_the_flat_picture("small in box", object_request([0.5, 0.5], vec![t]));
     }
 
     #[test]

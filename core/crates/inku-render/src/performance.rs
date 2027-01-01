@@ -114,6 +114,14 @@ pub struct PerformancePlan {
 }
 
 impl PerformancePlan {
+    pub(crate) fn repeated_sources(&self) -> std::collections::BTreeSet<usize> {
+        let mut seen = std::collections::BTreeSet::new();
+        self.performed
+            .iter()
+            .map(|p| p.original_instruction_index)
+            .filter(|i| !seen.insert(*i))
+            .collect()
+    }
     /// Each performed instruction with what the renderer reads about it.
     ///
     /// # Panics

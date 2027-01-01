@@ -14,10 +14,9 @@ use crate::free_line::{
 };
 use crate::geometry::{
     ArcGeometry, SEGMENT_TARGET_RATIO, STROKE_SAMPLE_TARGET_RATIO, arc_points,
-    arc_points_with_variation, circle_points, closed_contour_with_variation,
-    crescent_contour_points, edge_contour_with_anchors, ellipse_perimeter,
-    open_line_with_variation, open_path_with_variation, point_to_pixels, polygon_points,
-    size_to_pixels, stroke_sample_count,
+    arc_points_with_variation, circle_points, crescent_contour_points, edge_contour_with_anchors,
+    ellipse_perimeter, open_line_with_variation, open_path_with_variation, point_to_pixels,
+    polygon_points, size_to_pixels, stroke_sample_count, varied_round,
 };
 use crate::mark_geometry::{ArcSpan, MarkGeometry};
 use crate::mark_paths::{
@@ -1130,12 +1129,13 @@ fn render_affine_round(
         .as_ref()
         .filter(|variation| needs_contour_variation(variation))
     {
-        contour = closed_contour_with_variation(
+        contour = varied_round(
             &contour,
             center,
             variation,
             context.seed_for(instruction),
             amplitude_for_length(instruction, context.canvas, radii.perimeter()),
+            (2. * rx, 2. * ry),
         );
     }
     render_affine_closed(instruction, &contour, &BTreeSet::new(), style, context)
@@ -1339,12 +1339,13 @@ fn render_round(
         .as_ref()
         .filter(|variation| needs_contour_variation(variation))
     {
-        contour = closed_contour_with_variation(
+        contour = varied_round(
             &contour,
             center,
             variation,
             context.seed_for(instruction),
             amplitude_for_length(instruction, context.canvas, radii.perimeter()),
+            (2. * rx, 2. * ry),
         );
     }
     if let Some(below) = crate::mix::followed(instruction) {

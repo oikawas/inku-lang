@@ -811,6 +811,7 @@ pub(crate) fn paint_object_body(
     // spread again (as in `render_attempt`).
     let mut closed_arc_pair_spread_marks = BTreeSet::new();
     let mut edges = crate::edges::EdgeRun::default();
+    let repeated = performed.repeated_sources();
     for (performed_index, (instruction, body_entry)) in
         performed.performed_instructions().enumerate()
     {
@@ -898,6 +899,11 @@ pub(crate) fn paint_object_body(
             }
         }
         for (body_mark_index, copy) in expanded.iter().enumerate() {
+            let _sway = crate::geometry::SwayScope::enter(
+                options.canvas.unit(),
+                box_transform.compose(body_transform),
+                expanded.len() == 1 && !repeated.contains(&body_entry.original_instruction_index),
+            );
             let instruction: &Instruction = &copy.0;
             let geometry = MarkGeometry::of(instruction)?;
             let context = MarkContext {
@@ -2043,6 +2049,7 @@ fn render_attempt(
     let segmented_display = has_technical_pen && !structured && !has_fill_scopes;
     let mut touch_segment: Option<Element> = None;
     let mut edges = crate::edges::EdgeRun::default();
+    let repeated = performance.repeated_sources();
     for (performed_index, (instruction, performed)) in ordered {
         let visible = reveal.shows(performed.original_instruction_index);
         let instruction_index = performed.instruction_index;
@@ -2146,6 +2153,11 @@ fn render_attempt(
             }
         }
         for (mark_index, copy) in expanded.iter().enumerate() {
+            let _sway = crate::geometry::SwayScope::enter(
+                request.options.canvas.unit(),
+                instruction_transform,
+                expanded.len() == 1 && !repeated.contains(&performed.original_instruction_index),
+            );
             let single: &Instruction = &copy.0;
             if let Some(template) = object_templates.get(&performed.original_instruction_index) {
                 let mut body_diagnostics = Vec::new();
@@ -3007,6 +3019,25 @@ mod tests {
             part: LayerPart::Held,
         }));
         (whole, held)
+    }
+
+    #[test]
+    fn small_triangle_keeps_its_sway_when_selected() {
+        let t = serde_json::json!({"primitive":"triangle","position":[0.4,0.4],"size":[0.02,0.02],"filled":true,"weight":"gouache","color":"blue","variation":{"quality":"perlin","frequency":"medium","amplitude":"fine","dimensions":["position_x","position_y"]}});
+        let (whole, held) = whole_and_second_layer(serde_json::json!([
+            {"primitive":"circle","center":[0.1,0.1],"radius":0.05,"weight":"pen","color":"red"},t
+        ]));
+        let d = whole
+            .split_once("class=\"solid-base-fill-v1\"")
+            .unwrap()
+            .0
+            .rsplit_once(" d=\"")
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap();
+        assert!(held.contains(d));
     }
 
     #[test]

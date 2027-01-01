@@ -11,6 +11,49 @@ use crate::types::{
 };
 
 pub const SEGMENT_TARGET_RATIO: f64 = 0.01;
+
+// Keep the paper scale in local coordinates for all passes over one mark.
+// A repeated object also excludes all the marks inside it.
+thread_local! {
+    static PAPER: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+pub(crate) struct SwayScope(Option<f64>);
+impl SwayScope {
+    pub(crate) fn enter(
+        unit: f64,
+        transform: crate::affine::AffineTransform,
+        single: bool,
+    ) -> Self {
+        let scale = transform.a.dhypot(transform.b);
+        let paper = if single && scale > 0. && PAPER.get() != Some(0.) {
+            unit / scale
+        } else {
+            0.
+        };
+        Self(PAPER.replace(Some(paper)))
+    }
+}
+impl Drop for SwayScope {
+    fn drop(&mut self) {
+        PAPER.set(self.0);
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Small {
+    ratio: f64,
+    wave: f64,
+}
+fn small((w, h): (f64, f64)) -> Option<Small> {
+    let paper = PAPER.get()?;
+    let short = w.min(h);
+    let limit = 0.03 * paper;
+    let eps = 1e-12 * paper;
+    (short > 0. && short + eps < limit && w.max(h) <= 3. * short + eps).then(|| Small {
+        ratio: short / limit,
+        wave: 0.016 * paper,
+    })
+}
 pub const SEGMENT_COUNT_MIN: usize = 32;
 pub const SEGMENT_COUNT_MAX: usize = 200;
 pub const STROKE_SAMPLE_TARGET_RATIO: f64 = 1.0 / 49.0;
@@ -120,7 +163,15 @@ pub fn line_with_variation(
     amplitude: f64,
     canvas: CanvasSize,
 ) -> Vec<Point> {
-    varied_line(start, end, variation, seed, amplitude, canvas, None)
+    varied_line(
+        start,
+        end,
+        variation,
+        seed,
+        amplitude,
+        canvas,
+        LineSway::Edge(None),
+    )
 }
 
 /// An open line's varied centerline. Its ends stay where the Score put them,
@@ -138,7 +189,15 @@ pub fn open_line_with_variation(
     canvas: CanvasSize,
 ) -> Vec<Point> {
     let span = settle_span(variation);
-    varied_line(start, end, variation, seed, amplitude, canvas, Some(span))
+    varied_line(
+        start,
+        end,
+        variation,
+        seed,
+        amplitude,
+        canvas,
+        LineSway::Open(span),
+    )
 }
 
 /// A free line's varied centerline (I-715). Each inner point moves along the
@@ -197,6 +256,12 @@ pub fn open_path_with_variation(
     varied
 }
 
+enum LineSway {
+    Open(f64),
+    Edge(Option<Small>),
+    Triangle(Small),
+}
+
 fn varied_line(
     start: Point,
     end: Point,
@@ -204,7 +269,7 @@ fn varied_line(
     seed: Seed,
     amplitude: f64,
     canvas: CanvasSize,
-    settle_within: Option<f64>,
+    sway: LineSway,
 ) -> Vec<Point> {
     let dx = end.x - start.x;
     let dy = end.y - start.y;
@@ -212,6 +277,14 @@ fn varied_line(
     if length < 1.0e-6 {
         return vec![start, end];
     }
+    let (settle_within, small) = match sway {
+        LineSway::Open(span) => (Some(span), None),
+        LineSway::Edge(s) => (None, s),
+        // Full offsets next to a fixed sharp tip can reverse the two sides.
+        LineSway::Triangle(s) => (Some(0.16), Some(s)),
+    };
+    let cycles = frequency_cycles(variation.frequency);
+    let limited = small.map(|s| (length / s.wave).clamp(1., cycles));
     let perpendicular = Point::new(-dy / length, dx / length);
     let axis_x = variation.dimensions.contains(&Dimension::PositionX);
     let axis_y = variation.dimensions.contains(&Dimension::PositionY);
@@ -221,7 +294,8 @@ fn varied_line(
     for index in 1..segments {
         let t = index as f64 / segments as f64;
         let mut point = Point::new(start.x + t * dx, start.y + t * dy);
-        let mut offset = sample_offset(t, variation, seed, index, amplitude);
+        let at = limited.map_or(t, |n| t * n / cycles);
+        let mut offset = sample_offset(at, variation, seed, index, amplitude);
         if let Some(span) = settle_within {
             offset *= settle(t, span);
         }
@@ -247,7 +321,24 @@ pub fn sample_offset_periodic(
     segment: usize,
     amplitude: f64,
 ) -> f64 {
-    let frequency = frequency_cycles(variation.frequency);
+    periodic(
+        t,
+        variation,
+        seed,
+        segment,
+        amplitude,
+        frequency_cycles(variation.frequency),
+    )
+}
+
+fn periodic(
+    t: f64,
+    variation: &Variation,
+    seed: Seed,
+    segment: usize,
+    amplitude: f64,
+    frequency: f64,
+) -> f64 {
     match variation.quality {
         Quality::Wave => {
             (t * std::f64::consts::TAU * frequency + wave_phase(seed)).dsin() * amplitude
@@ -292,20 +383,41 @@ pub fn closed_contour_with_variation(
     seed: Seed,
     amplitude: f64,
 ) -> Vec<Point> {
+    varied_round(points, center, variation, seed, amplitude, extent(points))
+}
+
+// A sampled circle may miss a diameter. Use the stated size at the 3% boundary.
+pub(crate) fn varied_round(
+    points: &[Point],
+    center: Point,
+    variation: &Variation,
+    seed: Seed,
+    amplitude: f64,
+    size: (f64, f64),
+) -> Vec<Point> {
     let axis_x = variation.dimensions.contains(&Dimension::PositionX);
     let axis_y = variation.dimensions.contains(&Dimension::PositionY);
     let count = points.len();
-    let (amplitude, bend) = split_amplitude(points, variation, amplitude);
+    let small = small(size);
+    let (amplitude, bend) = limited_amplitude(points, variation, amplitude, small);
+    let mut cycles = frequency_cycles(variation.frequency);
+    if let Some(s) = small {
+        let length: f64 = (0..count)
+            .map(|i| distance(points[i], points[(i + 1) % count]))
+            .sum();
+        cycles = (length / s.wave).round_ties_even().clamp(2., cycles);
+    }
     let varied: Vec<Point> = points
         .iter()
         .enumerate()
         .map(|(index, point)| {
-            let offset = sample_offset_periodic(
+            let offset = periodic(
                 index as f64 / count as f64,
                 variation,
                 seed,
                 index,
                 amplitude,
+                cycles,
             );
             offset_contour_point(*point, offset, center, axis_x, axis_y)
         })
@@ -316,6 +428,19 @@ pub fn closed_contour_with_variation(
 /// The largest share of a closed shape's short side that its two sides may sway
 /// against each other.
 const SWAY_CAP_SHARE: f64 = 0.15;
+
+fn limited_amplitude(
+    points: &[Point],
+    variation: &Variation,
+    amplitude: f64,
+    small: Option<Small>,
+) -> (f64, f64) {
+    let (local, bend) = split_amplitude(points, variation, amplitude);
+    let Some(s) = small else { return (local, bend) };
+    let (w, h) = extent(points);
+    let cap = (0.05 + (SWAY_CAP_SHARE - 0.05) * s.ratio) * w.min(h);
+    (local.min(cap), bend * s.ratio)
+}
 
 /// How much of a closed shape's sway its two sides may do
 /// against each other, and how much bends the shape as a whole.
@@ -398,8 +523,9 @@ pub fn edge_contour_with_anchors(
 ) -> AnchoredContour {
     let mut points = Vec::new();
     let mut anchors = BTreeSet::new();
+    let small = small(extent(corners));
     let (amplitude, bend) = variation.map_or((amplitude, 0.0), |variation| {
-        split_amplitude(corners, variation, amplitude)
+        limited_amplitude(corners, variation, amplitude, small)
     });
     let mut base = Vec::new();
     for index in 0..corners.len() {
@@ -407,13 +533,17 @@ pub fn edge_contour_with_anchors(
         let end = corners[(index + 1) % corners.len()];
         anchors.insert(points.len());
         let edge = if let Some(variation) = variation {
-            line_with_variation(
+            varied_line(
                 start,
                 end,
                 variation,
                 seed + (index as Seed + 1) * 7_919,
                 amplitude,
                 canvas,
+                match small {
+                    Some(s) if corners.len() == 3 => LineSway::Triangle(s),
+                    _ => LineSway::Edge(small),
+                },
             )
         } else {
             let segments = stroke_sample_count(distance(start, end), canvas);

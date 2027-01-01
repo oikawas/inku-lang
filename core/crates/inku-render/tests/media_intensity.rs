@@ -516,6 +516,44 @@ fn edge_picture(marks: Vec<serde_json::Value>) -> String {
     render(req).unwrap().svg
 }
 
+fn small_triangle(width: f64, height: f64) -> serde_json::Value {
+    serde_json::json!({"primitive":"triangle","position":[0.4,0.4],"size":[width,height],"filled":true,"weight":"gouache","color":"blue","variation":{"quality":"perlin","frequency":"medium","amplitude":"fine","dimensions":["position_x","position_y"]}})
+}
+#[test]
+fn repeated_thin_and_boundary_shapes_keep_their_svg() {
+    let mut row = small_triangle(0.02, 0.02);
+    row["arrangement"] = serde_json::json!({"count":3,"layout":"horizontal"});
+    for (mark, expected) in [
+        (small_triangle(0.03, 0.03), 5380406649619045744),
+        (small_triangle(0.08, 0.02), 16062370675369081801),
+        (row, 11038643259258141962),
+    ] {
+        assert_eq!(hash(&edge_picture(vec![mark])), expected);
+    }
+}
+
+#[test]
+fn small_triangle_keeps_its_sides_and_tip() {
+    let svg = edge_picture(vec![small_triangle(0.02, 0.02)]);
+    let d = svg
+        .split_once("class=\"solid-base-fill-v1\"")
+        .unwrap()
+        .0
+        .rsplit_once(" d=\"")
+        .unwrap()
+        .1
+        .split('"')
+        .next()
+        .unwrap();
+    let pts = path_points(d);
+    assert_eq!(pts[0], (410., 400.));
+    assert!(pts[1].0 < 410. && pts.last().unwrap().0 > 410.);
+    for (x, y) in pts {
+        let side = ((x - 410.).abs() * 2. - (y - 400.)).abs() / 5_f64.sqrt();
+        assert!(side.min((420. - y).abs()) <= 3., "{x},{y}");
+    }
+}
+
 #[test]
 fn unmatched_washes_keep_their_svg() {
     let top = wash(0.1, 0.5, 0.5);

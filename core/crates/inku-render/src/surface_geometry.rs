@@ -211,12 +211,13 @@ fn swayed_mark_contour(
             let length = crate::mark_paths::measured_path_length(&moved, true);
             count = count.max(stroke_sample_count(length, canvas));
         }
-        crate::geometry::closed_contour_with_variation(
+        crate::geometry::varied_round(
             &circle_points(center, rx, ry, count),
             center,
             variation,
             context.seed_for(instruction),
             crate::mark_paths::amplitude_for_length(instruction, canvas, perimeter),
+            (2. * rx, 2. * ry),
         )
     };
     let corners = |corners: Vec<Point>| {

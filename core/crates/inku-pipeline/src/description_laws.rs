@@ -1776,6 +1776,37 @@ fn stacked(
     )
 }
 
+/// Measure curvature in physical paper units. A corner or a repeated center
+/// is not evidence of a smooth path.
+fn smooth_row(centers: &[[f64; 2]], order: &[usize], units: [f64; 2]) -> bool {
+    if order.len() < 4 {
+        return false;
+    }
+    let delta = |a: usize, b: usize| {
+        [
+            (centers[b][0] - centers[a][0]) * units[0],
+            (centers[b][1] - centers[a][1]) * units[1],
+        ]
+    };
+    let first = order[0];
+    let [x, y] = delta(first, order[order.len() - 1]);
+    let length = x.hypot(y);
+    if length == 0.0
+        || !order.iter().any(|&i| {
+            let [u, v] = delta(first, i);
+            (x * v - y * u).abs() > OK_PLACE * length
+        })
+    {
+        return false;
+    }
+    order.windows(3).all(|w| {
+        let [a, b] = delta(w[0], w[1]);
+        let [c, d] = delta(w[1], w[2]);
+        let product = a.hypot(b) * c.hypot(d);
+        product > 0.0 && a * c + b * d >= (3.0_f64.sqrt() / 2.0) * product
+    })
+}
+
 /// B9, B10 and B12 on one thing: its parts' centers along the row's long
 /// side, at equal spacing, in progression or in beat groups.
 #[allow(clippy::too_many_lines)]
@@ -1888,6 +1919,17 @@ fn measure_row(m: &mut Measurer<'_>, law: &str, target: &Value) {
             .zip(&factors)
             .map(|(i, factor)| (parts[*i].clone(), *factor))
             .collect();
+        if deviation > OK_RATIO && smooth_row(&cs, &order, m.doc.units) {
+            m.record(
+                law,
+                thing,
+                Some(deviation),
+                "ratio",
+                MeasureState::Held,
+                "curved row",
+            );
+            return;
+        }
         m.settle(law, thing, Some(deviation), "ratio", OK_RATIO, far, |doc| {
             scale_parts(doc, &scaled)
         });
@@ -1946,6 +1988,21 @@ fn measure_row(m: &mut Measurer<'_>, law: &str, target: &Value) {
         .iter()
         .map(|(_, dx, dy)| m.doc.length(*dx, *dy))
         .fold(0.0, f64::max);
+    if smooth_row(&cs, &order, m.doc.units) {
+        if deviation <= OK_PLACE {
+            m.record(law, thing, Some(deviation), "place", MeasureState::Ok, "");
+        } else {
+            m.record(
+                law,
+                thing,
+                Some(deviation),
+                "place",
+                MeasureState::Held,
+                "curved row",
+            );
+        }
+        return;
+    }
     m.settle(
         law,
         thing,
@@ -3131,6 +3188,121 @@ mod tests {
             let mut no_law = make(&[(1, line)]);
             measure(&mut no_law, &answer, true);
             assert_eq!(no_law.lines[0], line);
+        }
+    }
+
+    #[test]
+    fn curved_rows_survive_measurement_and_refit() {
+        for (name, law, points, state) in [
+            (
+                "lane",
+                "B9",
+                &[
+                    [0.340905, 0.965458],
+                    [0.348126, 0.896753],
+                    [0.362489, 0.829179],
+                    [0.383837, 0.763477],
+                    [0.411936, 0.700366],
+                    [0.446477, 0.640538],
+                    [0.487084, 0.584649],
+                    [0.53331, 0.53331],
+                    [0.584649, 0.487084],
+                    [0.640538, 0.446477],
+                    [0.700366, 0.411936],
+                    [0.763477, 0.383837],
+                    [0.829179, 0.362489],
+                    [0.896753, 0.348126],
+                    [0.965458, 0.340905],
+                ] as &[[f64; 2]],
+                MeasureState::Held,
+            ),
+            (
+                "swing",
+                "B9",
+                &[
+                    [0.211, 0.539667],
+                    [0.089, 0.539667],
+                    [0.329, 0.539667],
+                    [0.451, 0.539667],
+                    [0.27, 0.746],
+                ] as &[[f64; 2]],
+                MeasureState::Fitted,
+            ),
+            (
+                "footprints",
+                "B10",
+                &[
+                    [0.009, 0.978],
+                    [0.0835, 0.9741],
+                    [0.1538, 0.963],
+                    [0.2193, 0.9454],
+                    [0.2796, 0.9223],
+                    [0.3345, 0.8944],
+                    [0.3843, 0.8632],
+                    [0.429, 0.8296],
+                    [0.4686, 0.7939],
+                    [0.5039, 0.7573],
+                    [0.535, 0.7202],
+                    [0.5621, 0.6829],
+                    [0.5854, 0.6456],
+                    [0.6051, 0.6085],
+                    [0.622, 0.5723],
+                    [0.6363, 0.537],
+                    [0.6481, 0.5027],
+                    [0.6576, 0.4695],
+                    [0.665, 0.4374],
+                    [0.6705, 0.4064],
+                    [0.6741, 0.3767],
+                    [0.6761, 0.3483],
+                ] as &[[f64; 2]],
+                MeasureState::Held,
+            ),
+            (
+                "sparrows",
+                "B9",
+                &[[0.80725, 0.4215], [0.8095, 0.4645], [0.9025, 0.4675]] as &[[f64; 2]],
+                MeasureState::Fitted,
+            ),
+            (
+                "pencils",
+                "B9",
+                &[
+                    [0.305, 0.25],
+                    [0.825, 0.25],
+                    [0.63, 0.855],
+                    [0.11, 0.65],
+                    [0.24, 0.65],
+                    [0.37, 0.65],
+                    [0.5, 0.65],
+                    [0.63, 0.9525],
+                    [0.76, 0.65],
+                    [0.89, 0.65],
+                ] as &[[f64; 2]],
+                MeasureState::Fitted,
+            ),
+        ] {
+            let answer:CompositionAnswer=serde_json::from_value(json!({
+"thesis":"x","form":"one_corner","things":[{"thing":1,"what":"円","role":"focal","kind":"cluster","quote":"円"}],
+"main_law":law,"laws":{(law):{"targets":[{"thing":1,"change":"spacing","toward":"top","ratio":"0.382"}]}},"reason":"r"
+})).unwrap();
+            let lines = points
+                .iter()
+                .map(|[x, y]| {
+                    format!("「物」（横{x:.6}、縦{y:.6}）に、直径0.002の黒の塗りの円を1個置く。")
+                })
+                .collect::<Vec<_>>();
+            let rows = lines.iter().map(|s| (1, s.as_str())).collect::<Vec<_>>();
+            let mut doc =
+                ThingDocument::new(&sentences(&rows), ResolvedInstructionLanguage::Ja, [1., 1.]);
+            let before = doc.lines.clone();
+            let records = measure(&mut doc, &answer, true);
+            assert_eq!(records[0].state, state, "{name}: {records:?}");
+            if state == MeasureState::Held {
+                refit(&mut doc, &answer);
+                assert_eq!(doc.lines, before);
+            } else {
+                assert_ne!(doc.lines, before);
+            }
         }
     }
 

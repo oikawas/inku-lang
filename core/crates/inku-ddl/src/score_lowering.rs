@@ -6724,6 +6724,30 @@ fn fill_shape_reference_area(
     Ok(reduced_ratio(area))
 }
 
+/// Prefer an exact grid with cells within 5:4. Share the choice with the
+/// law printer. Keep the existing grid on ties and for degenerate domains.
+#[allow(clippy::cast_precision_loss)]
+pub fn tile_counts(n: u64, fallback: u64, aspect: f64) -> (u64, u64) {
+    let mut best = (fallback, n.div_ceil(fallback));
+    if n.is_multiple_of(fallback) || !aspect.is_finite() {
+        return best;
+    }
+    let mut limit = 1.25;
+    for short in (1..=n.isqrt()).rev() {
+        if !n.is_multiple_of(short) {
+            continue;
+        }
+        let long = n / short;
+        let ratio = aspect * short as f64 / long as f64;
+        let distortion = ratio.max(ratio.recip());
+        if distortion <= limit {
+            best = (long, short);
+            limit = distortion;
+        }
+    }
+    best
+}
+
 pub(crate) fn placement_recipe(
     action: PlacementAction,
     n: u64,
@@ -6787,8 +6811,8 @@ pub(crate) fn placement_recipe(
                     low = middle + 1;
                 }
             }
-            let long_count = low;
-            let short_count = n.div_ceil(long_count);
+            let (long_count, short_count) =
+                tile_counts(n, low, aspect.to_f64().unwrap_or(f64::INFINITY));
             let (columns, rows) = if landscape {
                 (long_count, short_count)
             } else {
@@ -9432,6 +9456,20 @@ fn lower_source_instruction(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn near_square_tile_uses_every_cell_without_cross_multiplying_large_ratios() {
+        use super::*;
+        for (w, h, expected) in [(250, 248, (5, 5)), (248, 250, (5, 5)), (250, 190, (6, 5))] {
+            let domain = [w, h].map(|v| Rational::from_ratio(v, 1000).unwrap());
+            let PlacementRecipe::Grid { columns, rows, .. } =
+                placement_recipe(PlacementAction::Tile, 25, domain, [1, 0], false).unwrap()
+            else {
+                panic!()
+            };
+            assert_eq!((columns, rows), expected);
+        }
+    }
+
     use super::*;
 
     /// A count of 0 never reaches a recipe today (`ExactCountZero` stops it).

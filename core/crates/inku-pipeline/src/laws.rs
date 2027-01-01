@@ -768,7 +768,8 @@ fn tile(count: u32, w: f64, h: f64) -> (u64, u64) {
         let target = n as f64 * if landscape { w / h } else { h / w };
         (1..=n).find(|k| (k * k) as f64 >= target).unwrap_or(n)
     };
-    let short = n.div_ceil(long);
+    let aspect = if landscape { w / h } else { h / w };
+    let (long, short) = inku_ddl::score_lowering::tile_counts(n, long, aspect);
     if landscape {
         (long, short)
     } else {
@@ -6487,6 +6488,28 @@ mod tests {
 
     use super::*;
     use crate::core_boundary::{CompilerOptions, compile_committed};
+
+    #[test]
+    fn exact_grids_and_pattern_cells_match_the_compiler() {
+        assert_eq!(tile(25, 0.25, 0.248), (5, 5));
+        assert_eq!(tile(25, 1.25, 1.0), (5, 5));
+        assert_eq!(tile(25, 1.251, 1.0), (6, 5));
+        assert_eq!(tile(25, 0.0, 1.0), (1, 25));
+        let units = Units::of("square").unwrap();
+        for pattern in ["ichimatsu", "uroko", "kikko", "shippo", "seigaiha"] {
+            let (parts, _) = pattern_plan([0.0, 0.0, 1.0, 1.0], 0.125, pattern, units);
+            assert!(!parts.is_empty());
+            for part in parts {
+                if let Part::Grid([x, y, right, bottom], cols, rows) = part {
+                    assert_eq!(
+                        tile(u32::try_from(cols * rows).unwrap(), right - x, bottom - y),
+                        (cols, rows),
+                        "{pattern}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn tile_visibility_includes_both_boundaries() {

@@ -313,6 +313,10 @@ pub fn closed_contour_with_variation(
     bend_whole(points, varied, variation, seed, bend)
 }
 
+/// The largest share of a closed shape's short side that its two sides may sway
+/// against each other.
+const SWAY_CAP_SHARE: f64 = 0.15;
+
 /// How much of a closed shape's sway its two sides may do
 /// against each other, and how much bends the shape as a whole.
 fn split_amplitude(points: &[Point], variation: &Variation, amplitude: f64) -> (f64, f64) {
@@ -325,7 +329,7 @@ fn split_amplitude(points: &[Point], variation: &Variation, amplitude: f64) -> (
     if axis_x != axis_y && axis_x == (w > h) {
         return (amplitude, 0.0);
     }
-    let cap = 0.4 * w.min(h);
+    let cap = SWAY_CAP_SHARE * w.min(h);
     if amplitude <= cap {
         return (amplitude, 0.0);
     }
@@ -339,29 +343,6 @@ fn extent(points: &[Point]) -> (f64, f64) {
         v.clone().fold(f64::MIN, f64::max) - v.fold(f64::MAX, f64::min)
     };
     (f(|p| p.x), f(|p| p.y))
-}
-
-/// The stated outline moved by its bend alone: what a surface fills.
-pub(crate) fn bent_outline(
-    corners: &[Point],
-    variation: &Variation,
-    seed: Seed,
-    amplitude: f64,
-) -> Vec<Point> {
-    let (_, bend) = split_amplitude(corners, variation, amplitude);
-    if bend <= 0.0 {
-        return corners.to_vec();
-    }
-    let steps = if corners.len() <= 12 { 48 } else { 1 };
-    let mut base = Vec::with_capacity(corners.len() * steps);
-    for index in 0..corners.len() {
-        let (a, b) = (corners[index], corners[(index + 1) % corners.len()]);
-        for step in 0..steps {
-            let t = step as f64 / steps as f64;
-            base.push(Point::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
-        }
-    }
-    bend_whole(&base, base.clone(), variation, seed, bend)
 }
 
 fn bend_whole(
@@ -779,13 +760,12 @@ mod thin_sway {
                     Dimension::PositionY
                 }];
                 let draw = |amp| closed_contour_with_variation(&base, center, &v, 7, amp);
-                for amp in [1., 2., 20.] {
+                for amp in [0.5, 0.75, 20.] {
                     let varied = draw(amp);
                     let (local, bend) = split_amplitude(&base, &v, amp);
-                    if x == tall && amp > 2. {
-                        assert_eq!(local, 2.);
+                    if x == tall && amp > 0.75 {
+                        assert_eq!(local, 0.75);
                         assert!(bend > 0.);
-                        assert_ne!(bent_outline(&base, &v, 7, amp), base);
                     } else {
                         for (i, p) in base.iter().enumerate() {
                             let off = sample_offset_periodic(i as f64 / 96., &v, 7, i, amp);
@@ -793,7 +773,7 @@ mod thin_sway {
                         }
                     }
                 }
-                for (a, b) in draw(2.).iter().zip(draw(2. + 1e-9)) {
+                for (a, b) in draw(0.75).iter().zip(draw(0.75 + 1e-9)) {
                     assert!((a.x - b.x).abs() + (a.y - b.y).abs() < 2e-9);
                 }
             }
@@ -887,10 +867,32 @@ mod thin_sway {
     }
 
     #[test]
-    fn surface_follows_the_same_bend_before_rotation_and_affine_transform() {
+    fn thin_rectangles_and_triangles_limit_independent_edge_sway() {
+        let corners = [
+            Point::new(0., 0.),
+            Point::new(480., 0.),
+            Point::new(480., 5.),
+            Point::new(0., 5.),
+        ];
+        let v = mark("medium").variation.unwrap();
+        for n in [3, 4] {
+            let (local, bend) = split_amplitude(&corners[..n], &v, 20.);
+            assert_eq!(local, 0.75);
+            assert!(bend > 0.);
+        }
+    }
+
+    #[test]
+    fn brushmarks_follow_the_entire_edge_through_rotation_and_affine_transform() {
         use crate::affine::AffineTransform;
         use crate::marks::{MarkContext, geometry_points};
-        let m = mark("medium");
+        let mut m = mark("medium");
+        m.surface = Some(
+            serde_json::from_value(serde_json::json!({
+                "texture":"brushmarks","tone_steps":3
+            }))
+            .unwrap(),
+        );
         let colors = std::collections::BTreeMap::new();
         let canvas = CanvasSize::new(1000., 1000.);
         let v = m.variation.as_ref().unwrap();
@@ -933,15 +935,7 @@ mod thin_sway {
             .unwrap();
             let seed = context.seed_for(&m);
             let edge = edge_contour_with_anchors(&corners, Some(v), seed, amp, canvas);
-            let mut shared = edge.points[..48].to_vec();
-            let local = line_with_variation(corners[0], corners[1], v, seed + 7919, 2., canvas);
-            for (p, q) in shared.iter_mut().zip(local) {
-                p.y -= q.y - 400.;
-            }
-            assert!(shared.iter().any(|p| (p.y - 400.).abs() > 0.1));
-            for (a, b) in geometry_points(&m, context, &shared).iter().zip(&surface) {
-                assert!((a.x - b.x).abs() + (a.y - b.y).abs() < 1e-9);
-            }
+            assert_eq!(surface, geometry_points(&m, context, &edge.points));
         }
     }
 }

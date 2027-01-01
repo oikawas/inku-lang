@@ -39,11 +39,37 @@ fn hash(svg: &str) -> u64 {
 }
 
 #[test]
-fn narrow_dense_strokes_keep_their_svg() {
-    // Engine 121, seed 431, before limiting the shine and shade.
+fn short_lines_and_uncapped_shape_keep_their_svg() {
+    // Seed 431 before limiting the line gesture and local edge sway.
     for (weight, expected) in [
-        ("oil_paint", 8931200556634115288),
-        ("oil_pastel", 12523821746806506905),
+        ("gouache", 17340306739986729391),
+        ("watercolor", 17432444942489886712),
+        ("chalk", 14911607458145177599),
+        ("pencil", 1121475488304949680),
+    ] {
+        let mut req = request(weight, false);
+        req.score.instructions[0] = if weight == "pencil" {
+            serde_json::from_value(serde_json::json!({
+                "primitive":"square","position":[0.2,0.2],"size":[0.6,0.6],"weight":weight,
+                "variation":{"amplitude":"fine","frequency":"medium","quality":"perlin",
+                             "dimensions":["position_x","position_y"]}
+            }))
+        } else {
+            serde_json::from_value(serde_json::json!({
+                "primitive":"line","from":[0.1,0.5],"to":[0.2,0.5],"weight":weight
+            }))
+        }
+        .unwrap();
+        assert_eq!(hash(&render(req).unwrap().svg), expected, "{weight}");
+    }
+}
+
+#[test]
+fn narrow_dense_strokes_keep_their_svg() {
+    // Seed 431 with the line gesture capped, below the accent width limit.
+    for (weight, expected) in [
+        ("oil_paint", 58493365816227659),
+        ("oil_pastel", 16066761626082268290),
         ("pen", 2165578463612420950),
     ] {
         let mut req = request(weight, false);
@@ -133,10 +159,10 @@ fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
 }
 
 #[test]
-fn watercolor_line_keeps_its_original_svg() {
+fn watercolor_line_keeps_its_capped_gesture_svg() {
     assert_eq!(
         hash(&render(request("watercolor", false)).unwrap().svg),
-        1321280270861077194
+        11120742653834488260
     );
 }
 

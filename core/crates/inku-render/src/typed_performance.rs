@@ -456,6 +456,40 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Statements next to each other that lay a straight line, a cloud form or
+    /// an arc on the same spot perform with the first one's hand, so they stay
+    /// together.
+    fn share_hands(&mut self) {
+        let canvas = self.request.canvas;
+        for index in 1..self.dense.len() {
+            let (before, after) = (&self.dense[index - 1], &self.dense[index]);
+            let single = |dense: &DenseInstruction| {
+                self.request.score.instructions[dense.original_index]
+                    .arrangement
+                    .as_ref()
+                    .is_some_and(|arrangement| arrangement.count == 1)
+            };
+            if before.original_index + 1 != after.original_index
+                || before.context_path != after.context_path
+                || !single(before)
+                || !single(after)
+                || !same_spot(
+                    &self.output.instructions[index - 1],
+                    &self.output.instructions[index],
+                    canvas,
+                )
+            {
+                continue;
+            }
+            let Some(seed) = before.seed_override else {
+                continue;
+            };
+            self.dense[index].seed_override = Some(seed);
+            self.dense[index - 1].effects.shared_hand = true;
+            self.dense[index].effects.shared_hand = true;
+        }
+    }
+
     fn group_range(&self, id: GroupId) -> (usize, usize) {
         match id {
             GroupId::Placement(index) => {
@@ -1248,6 +1282,7 @@ impl<'a> Builder<'a> {
     ) -> (Score, TypedExecutionPlan, Vec<usize>, Vec<usize>) {
         self.expand_range(0, 0, self.request.score.instructions.len(), &[], None);
         self.sway_members();
+        self.share_hands();
         self.clone_top_level_state();
         self.remap_relations();
         self.placements.sort_by_key(|placement| {
@@ -1737,6 +1772,77 @@ pub(crate) fn resolve_with_digest(
         execution.rendered_instruction_indices.dedup();
     }
     Ok(performance)
+}
+
+/// Whether the later statement lays the same straight line, cloud form or arc on
+/// the earlier one without hiding it outright. A crescent is a filled face and
+/// stays out, as does a free line.
+fn same_spot(
+    under: &crate::types::Instruction,
+    over: &crate::types::Instruction,
+    canvas: Option<crate::types::CanvasSize>,
+) -> bool {
+    use crate::types::Primitive;
+    if under.primitive != over.primitive
+        || !matches!(
+            over.primitive,
+            Primitive::Line | Primitive::Cloudform | Primitive::Arc
+        )
+        || under.variation != over.variation
+        || under.arc_form != over.arc_form
+        || over.arc_form == Some(crate::types::ArcForm::Crescent)
+    {
+        return false;
+    }
+    let turn = (under.rotation.unwrap_or_default() - over.rotation.unwrap_or_default()).abs();
+    if turn > 3.0 {
+        return false;
+    }
+    let close = |a: Option<f64>, b: Option<f64>| match (a, b) {
+        (Some(a), Some(b)) => (a - b).abs() <= 3.0,
+        (a, b) => a.is_none() && b.is_none(),
+    };
+    if !close(under.angle_start, over.angle_start) || !close(under.angle_end, over.angle_end) {
+        return false;
+    }
+    let bounds = |i: &crate::types::Instruction| {
+        crate::planning::performed_instruction_bounds_on_canvas(i, None, 0, canvas)
+    };
+    let (Some(a), Some(b)) = (bounds(under), bounds(over)) else {
+        return false;
+    };
+    let size = |b: &crate::planning::Bounds| (b.max.x - b.min.x, b.max.y - b.min.y);
+    let ((aw, ah), (bw, bh)) = (size(&a), size(&b));
+    let reach = aw.max(ah).max(bw).max(bh);
+    let (ac, bc) = (a.center(), b.center());
+    if (ac.x - bc.x).abs() > 0.03 * reach || (ac.y - bc.y).abs() > 0.03 * reach {
+        return false;
+    }
+    let same_size = (aw - bw).abs() <= 0.03 * reach && (ah - bh).abs() <= 0.03 * reach;
+    // Nested cloud forms share one hand at any size; lines and arcs only at one
+    // size.
+    if over.primitive != Primitive::Cloudform && !same_size {
+        return false;
+    }
+    for (p, q) in [(under.from_, over.from_), (under.to, over.to)] {
+        if let (Some(p), Some(q)) = (p, q)
+            && ((p.x - q.x).abs() > 0.03 * reach || (p.y - q.y).abs() > 0.03 * reach)
+        {
+            return false;
+        }
+    }
+    // A flat opaque shape of one tool on the same size would hide the one under
+    // it completely; those keep their own hands, as a rainbow's bands do.
+    let flat = |i: &crate::types::Instruction| {
+        i.filled
+            && i.thinness.is_none()
+            && i.surface_intensity != crate::types::SurfaceIntensity::Faint
+            && i.surface
+                .as_ref()
+                .is_none_or(|s| s.texture == crate::types::SurfaceTexture::Solid)
+            && i.weight != crate::types::Weight::Watercolor
+    };
+    !(same_size && flat(under) && flat(over) && under.weight == over.weight)
 }
 
 #[cfg(test)]

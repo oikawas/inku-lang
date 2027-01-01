@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Reduced bowing in long lines and sway along the edges of narrow shapes. Textured fills now follow the outline. Parts in a row, such as bamboo joints and their shadows, move together, as do matching cloudforms, arcs and straight lines drawn one over another.
+
 - Limited highlights and shadows on wide, dense strokes so they no longer look like stripes. Dense oil pastel fills now use narrower marks on large surfaces and mix light and dark marks to avoid outlining each one.
 
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.

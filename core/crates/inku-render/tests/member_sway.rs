@@ -115,6 +115,129 @@ fn assert_one_body(body: &[Instruction], other: &[Instruction], offset: Point, r
 const STATED_WIDTH: f64 = 0.12;
 
 #[test]
+fn bamboo_joints_sway_with_their_shadows() {
+    let layer = |index, y, width, color| {
+        placed(
+            index,
+            5,
+            0.5,
+            y,
+            json!({"kind":"vertical_line","cell_height":0.15}),
+            mark("ellipse", width, 0.016, color),
+        )
+    };
+    let rows = members(vec![
+        layer(0, 0.5, 0.052, "black"),
+        layer(1, 0.506, 0.048, "blue"),
+    ]);
+    assert!(sways(&rows[0]));
+    for (joint, shadow) in rows[0].iter().zip(&rows[1]) {
+        assert!((turn(joint) - turn(shadow)).abs() < 1e-9);
+        assert!((width(joint) / 0.052 - width(shadow) / 0.048).abs() < 1e-9);
+    }
+}
+
+fn singles(marks: Vec<Value>) -> Vec<Value> {
+    marks
+        .into_iter()
+        .enumerate()
+        .map(|(index, mark)| placed(index, 1, 0.5, 0.5, json!({"kind":"place"}), mark))
+        .collect()
+}
+
+#[test]
+fn only_consecutive_matching_marks_inherit_the_first_hand() {
+    let line =
+        json!({"primitive":"line","from":[0.2,0.5],"to":[0.8,0.5],"weight":"pen","color":"red"});
+    let circle = json!({"primitive":"circle","radius":0.1,"weight":"pen","color":"blue"});
+    let moon = json!({"primitive":"arc","arc_form":"crescent","filled":true,"size":[0.2,0.2],"weight":"pen","color":"blue"});
+    let plan = perform(
+        singles(vec![
+            line.clone(),
+            line.clone(),
+            line.clone(),
+            circle.clone(),
+            circle,
+            moon.clone(),
+            moon,
+            line,
+        ]),
+        json!([]),
+    );
+    let seeds = plan.instruction_seed_overrides();
+    assert_eq!(seeds.len(), 8);
+    assert!(seeds[0].is_some());
+    assert_eq!(seeds[..3], [seeds[0]; 3]);
+    assert_ne!(seeds[3], seeds[4]);
+    assert_ne!(seeds[5], seeds[6]);
+    assert_ne!(seeds[2], seeds[7]);
+}
+
+#[cfg(feature = "geometry-export")]
+#[test]
+fn nested_clouds_scale_together_and_two_color_dashes_align() {
+    use inku_render::geometry_export::{GeometryShape, export_geometry};
+    use inku_render::types::{RenderOptions, RenderRequest, SvgProfile};
+    let mut marks = vec![
+        mark("cloudform", 0.4, 0.32, "red"),
+        mark("cloudform", 0.2, 0.16, "blue"),
+    ];
+    for mut shape in [
+        arc(160.),
+        json!({"primitive":"line","from":[0.2,0.5],"to":[0.8,0.5]}),
+    ] {
+        shape["weight"] = json!("pen");
+        shape["style"] = json!("dashed");
+        for color in ["red", "blue"] {
+            shape["color"] = json!(color);
+            marks.push(shape.clone());
+        }
+    }
+    let req = RenderRequest {
+        score: score(singles(marks), json!([])),
+        options: RenderOptions {
+            resolved_color_map: [
+                ("red".into(), "#cc0000".into()),
+                ("blue".into(), "#0000cc".into()),
+            ]
+            .into(),
+            catalog_id: None,
+            canvas: CanvasSize::new(1000., 1000.),
+            canvas_aspect_id: "square".into(),
+            svg_profile: SvgProfile::Display,
+            render_seed: Some(2718),
+            composition_seed: Some(2718),
+            wild: false,
+            error_policy: Default::default(),
+        },
+    };
+    let policy = req.score.resource_policy.clone().unwrap();
+    let scene = export_geometry(&req, &policy.hard_policy, policy.operational_budget, 10).unwrap();
+    let marks = scene.marks;
+    assert_eq!(marks.len(), 6);
+    let [
+        GeometryShape::Contour { points: a },
+        GeometryShape::Contour { points: b },
+    ] = [&marks[0].shape, &marks[1].shape]
+    else {
+        panic!("expected cloud contours")
+    };
+    // Geometry export samples three points per cloud control point.
+    assert_eq!(a.len(), 49 * 3);
+    assert_eq!(b.len(), a.len());
+    for (p, q) in a.iter().zip(b) {
+        for axis in 0..2 {
+            assert!(((p[axis] - a[0][axis]) - 2. * (q[axis] - b[0][axis])).abs() < 1e-8);
+        }
+    }
+    for pair in marks[2..].chunks_exact(2) {
+        assert_ne!(pair[0].color, pair[1].color);
+        assert!(pair[0].dash_spans.len() > 1);
+        assert_eq!(pair[0].dash_spans, pair[1].dash_spans);
+    }
+}
+
+#[test]
 fn default_arcs_still_sway_in_horizontal_and_vertical_rows() {
     // The DDL default has a 6/25 chord and 3/50 sagitta.
     let default = inku_render::arc::arc_from_endpoints_and_sagitta(

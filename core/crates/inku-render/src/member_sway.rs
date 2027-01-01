@@ -375,6 +375,18 @@ fn gather_things(
 /// them stands at none of the places left.
 fn places_among(mine: &[Placed], places: &[Placed], axis: LineAxis) -> Option<Vec<usize>> {
     let mut taken = vec![false; places.len()];
+    // The usual step between places; one place alone has none.
+    let spacing = {
+        let mut at: Vec<f64> = places.iter().map(|p| axis.along(p.center)).collect();
+        at.sort_by(f64::total_cmp);
+        let mut steps: Vec<f64> = at
+            .windows(2)
+            .map(|pair| pair[1] - pair[0])
+            .filter(|step| *step > 1.0e-6)
+            .collect();
+        steps.sort_by(f64::total_cmp);
+        steps.get(steps.len() / 2).copied().unwrap_or(f64::INFINITY)
+    };
     mine.iter()
         .map(|member| {
             let at = axis.along(member.center);
@@ -386,7 +398,11 @@ fn places_among(mine: &[Placed], places: &[Placed], axis: LineAxis) -> Option<Ve
                 .min_by(|left, right| apart(left.1).total_cmp(&apart(right.1)))?;
             let width = member.extent(axis).max(place.extent(axis));
             taken[index] = true;
-            (apart(place) <= (SAME_PLACE_SHARE * width).max(1.0e-6)).then_some(index)
+            // A narrow part laid along a long one (a bamboo joint and its shadow)
+            // may stand a quarter of its length off, within a third of the step.
+            let along_length = (member.length().max(place.length()) / 4.0).min(spacing / 3.0);
+            let allowed = (SAME_PLACE_SHARE * width).max(along_length);
+            (apart(place) <= allowed.max(1.0e-6)).then_some(index)
         })
         .collect()
 }

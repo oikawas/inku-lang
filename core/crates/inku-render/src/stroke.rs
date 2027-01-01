@@ -11,6 +11,10 @@ use crate::types::{Point, Seed, Weight};
 
 const HAND_GROUP_SIZE: f64 = 0.35;
 const HAND_GROUP_ROTATION: f64 = 27.0;
+/// The largest share of the paper's short side that a line's gesture may reach,
+/// before the wild gain.
+const GESTURE_CAP_SHARE: f64 = 0.02;
+
 const WILD_GAIN: f64 = 3.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -641,6 +645,10 @@ pub(crate) fn synthesize_line(
         delta.y / (sample_count - 1) as f64,
     );
     let mut gesture_amplitude = length * grammar.gesture;
+    // A long line must not bow away from what it follows.
+    if let Some(side) = short_side {
+        gesture_amplitude = gesture_amplitude.min(GESTURE_CAP_SHARE * side);
+    }
     if wild && !grammar.periodic {
         gesture_amplitude *= WILD_GAIN;
     }
@@ -1079,6 +1087,35 @@ mod tests {
     }
 
     #[test]
+    fn long_lines_limit_the_gesture_before_adding_fine_sway() {
+        use crate::types::CanvasSize;
+        for (w, h) in [(1000., 1000.), (800., 1200.), (1200., 800.)] {
+            let side = CanvasSize::new(w, h).unit();
+            for weight in [Weight::Gouache, Weight::Watercolor, Weight::Chalk] {
+                let line = StrokeRequest {
+                    start: Point::new(0., 0.),
+                    end: Point::new(0.9 * w, 0.),
+                    weight,
+                    seed: 431,
+                    base_width: 5.,
+                    sample_count: 101,
+                    wild: false,
+                    grid_step: 0.,
+                    support: crate::support::DEFAULT_SUPPORT,
+                };
+                let mut noise = StrokeNoise::new(line.seed);
+                let result = synthesize_line(line, BandHand::ROUND, Some(side));
+                for s in result.samples {
+                    let bow = s.point.y - s.lateral;
+                    let expected = 0.02 * side * edge_window(s.t) * noise.gesture_lateral(s.t);
+                    assert!((bow - expected).abs() < 1e-9);
+                    assert!(bow.abs() <= 0.02 * side);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn wide_lines_and_contours_keep_their_width_at_fades() {
         let points: Vec<_> = (0..101)
             .map(|i| Point::new(f64::from(i) * 10.0, 0.0))
@@ -1093,7 +1130,8 @@ mod tests {
             .unwrap();
         let line = StrokeRequest {
             start: points[0],
-            end: points[100],
+            // Stay below the gesture limit to isolate the width at fades.
+            end: points[15],
             base_width: 60.0,
             weight,
             seed,

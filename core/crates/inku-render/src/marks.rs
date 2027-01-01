@@ -100,6 +100,16 @@ pub struct MarkContext<'a> {
 }
 
 impl MarkContext<'_> {
+    /// The instruction and mark numbers that seed a cloud outline; statements
+    /// sharing one hand leave them out.
+    pub(crate) fn cloud_place(self) -> (u64, usize) {
+        if self.effects.shared_hand {
+            (0, 0)
+        } else {
+            (self.instruction_index, self.mark_index)
+        }
+    }
+
     /// The seed of a mark's hand: its texture, wobble and spread. A later take
     /// of a restated mark moves the hand, not the form.
     pub(crate) fn seed_for(self, instruction: &Instruction) -> Seed {
@@ -1264,8 +1274,8 @@ fn render_affine_instruction(
                 center: point_to_pixels(center, canvas),
                 size: size_to_pixels(size, canvas),
                 performance_seed: Some(context.shape_seed_for(instruction)),
-                instruction_index: context.instruction_index,
-                mark_index: context.mark_index,
+                instruction_index: context.cloud_place().0,
+                mark_index: context.cloud_place().1,
                 variation: instruction.variation.as_ref(),
                 weight: instruction.weight,
                 point_count: 49,
@@ -1420,8 +1430,8 @@ fn render_cloudform(
         center: point_to_pixels(center, context.canvas),
         size: size_to_pixels(size, context.canvas),
         performance_seed: Some(context.shape_seed_for(instruction)),
-        instruction_index: context.instruction_index,
-        mark_index: context.mark_index,
+        instruction_index: context.cloud_place().0,
+        mark_index: context.cloud_place().1,
         variation: instruction.variation.as_ref(),
         weight: instruction.weight,
         point_count: 49,
@@ -1661,8 +1671,8 @@ pub(crate) fn free_line_obstacle(
                 center: point_to_pixels(center, canvas),
                 size: size_to_pixels(size, canvas),
                 performance_seed: Some(context.shape_seed_for(instruction)),
-                instruction_index: context.instruction_index,
-                mark_index: context.mark_index,
+                instruction_index: context.cloud_place().0,
+                mark_index: context.cloud_place().1,
                 variation: instruction.variation.as_ref(),
                 weight: instruction.weight,
                 point_count: 49,

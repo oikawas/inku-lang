@@ -60,6 +60,10 @@ pub struct MarkEffects {
     /// Which of several takes of one mark this is (a mark drawn again, 重ね描き).
     /// 0 is the only take of every other mark.
     pub take: u16,
+    /// This statement lays a straight line, a cloud form or an arc on the same
+    /// spot as its neighbor and performs with the same hand. A cloud outline
+    /// then takes no account of its own place in the Score.
+    pub shared_hand: bool,
 }
 
 /// An atmosphere an author's color hint may name.

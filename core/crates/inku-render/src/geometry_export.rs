@@ -1382,8 +1382,16 @@ fn export_scene(
                         center: point_to_pixels(center, canvas),
                         size: size_to_pixels(size, canvas),
                         performance_seed: Some(context.seed_for(instruction)),
-                        instruction_index: performed.instruction_index as u64,
-                        mark_index: instance_index,
+                        instruction_index: if performed.effects.shared_hand {
+                            0
+                        } else {
+                            performed.instruction_index as u64
+                        },
+                        mark_index: if performed.effects.shared_hand {
+                            0
+                        } else {
+                            instance_index
+                        },
                         variation: instruction.variation.as_ref(),
                         weight: instruction.weight,
                         point_count: 49,

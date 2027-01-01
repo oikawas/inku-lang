@@ -182,6 +182,98 @@ pub(crate) fn mark_extent_bbox(
     Some((min.x, min.y, max.x - min.x, max.y - min.y))
 }
 
+/// The varied contour the mark's own edge is drawn from, so that the surface
+/// meets it. `None` where the edge does not vary or is drawn another way.
+fn swayed_mark_contour(
+    geometry: MarkGeometry,
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+) -> Option<Vec<Point>> {
+    let canvas = context.canvas;
+    let variation = instruction
+        .variation
+        .as_ref()
+        .filter(|variation| crate::determinism::needs_contour_variation(variation))?;
+    let round = |center: Point, rx: f64, ry: f64, perimeter: f64| {
+        let mut count = stroke_sample_count(perimeter, canvas);
+        if !context.geometry_transform.is_identity() {
+            let provisional = circle_points(center, rx, ry, count);
+            let moved = geometry_points(instruction, context, &provisional);
+            let length = crate::mark_paths::measured_path_length(&moved, true);
+            count = count.max(stroke_sample_count(length, canvas));
+        }
+        crate::geometry::closed_contour_with_variation(
+            &circle_points(center, rx, ry, count),
+            center,
+            variation,
+            context.seed_for(instruction),
+            crate::mark_paths::amplitude_for_length(instruction, canvas, perimeter),
+        )
+    };
+    let corners = |corners: Vec<Point>| {
+        let length = crate::mark_paths::measured_path_length(&corners, true);
+        crate::geometry::edge_contour_with_anchors(
+            &corners,
+            Some(variation),
+            context.seed_for(instruction),
+            crate::mark_paths::amplitude_for_length(instruction, canvas, length),
+            canvas,
+        )
+        .points
+    };
+    Some(match geometry {
+        MarkGeometry::Circle { center, radius } => {
+            let radius = radius * canvas.unit();
+            round(
+                point_to_pixels(center, canvas),
+                radius,
+                radius,
+                std::f64::consts::TAU * radius,
+            )
+        }
+        MarkGeometry::Ellipse { center, size } => {
+            let size = size_to_pixels(size, canvas);
+            let (rx, ry) = (size.x / 2.0, size.y / 2.0);
+            round(
+                point_to_pixels(center, canvas),
+                rx,
+                ry,
+                ellipse_perimeter(rx, ry),
+            )
+        }
+        MarkGeometry::Square { position, size } => {
+            let p = point_to_pixels(position, canvas);
+            let s = size_to_pixels(size, canvas);
+            corners(vec![
+                p,
+                Point::new(p.x + s.x, p.y),
+                Point::new(p.x + s.x, p.y + s.y),
+                Point::new(p.x, p.y + s.y),
+            ])
+        }
+        MarkGeometry::Triangle { position, size } => {
+            let p = point_to_pixels(position, canvas);
+            let s = size_to_pixels(size, canvas);
+            corners(vec![
+                Point::new(p.x + s.x / 2.0, p.y),
+                Point::new(p.x, p.y + s.y),
+                Point::new(p.x + s.x, p.y + s.y),
+            ])
+        }
+        MarkGeometry::Polygon {
+            center,
+            radius,
+            sides,
+        } => corners(polygon_points(
+            point_to_pixels(center, canvas),
+            radius * canvas.unit(),
+            sides,
+            0.0,
+        )),
+        _ => return None,
+    })
+}
+
 /// The closed outline a surface fills, in pixels after the group transform.
 ///
 /// Lines and open Arcs have none.
@@ -191,6 +283,13 @@ pub(crate) fn surface_contour(
     context: MarkContext<'_>,
 ) -> Option<Vec<Point>> {
     let canvas = context.canvas;
+    if let Some(points) = swayed_mark_contour(geometry, instruction, context) {
+        return Some(if context.geometry_transform.is_identity() {
+            points
+        } else {
+            geometry_points(instruction, context, &points)
+        });
+    }
     let contour = match geometry {
         MarkGeometry::Circle { center, radius } => {
             let center = point_to_pixels(center, canvas);
@@ -249,8 +348,8 @@ pub(crate) fn surface_contour(
                 center: point_to_pixels(center, canvas),
                 size: size_to_pixels(size, canvas),
                 performance_seed: Some(context.shape_seed_for(instruction)),
-                instruction_index: context.instruction_index,
-                mark_index: context.mark_index,
+                instruction_index: context.cloud_place().0,
+                mark_index: context.cloud_place().1,
                 variation: instruction.variation.as_ref(),
                 weight: instruction.weight,
                 point_count: 49,
@@ -264,28 +363,6 @@ pub(crate) fn surface_contour(
         )),
         MarkGeometry::Line { .. } | MarkGeometry::FreeLine { .. } | MarkGeometry::Arc(_) => None,
     };
-    let contour = contour.map(|points| {
-        if matches!(
-            geometry,
-            MarkGeometry::Cloudform { .. } | MarkGeometry::Crescent { .. }
-        ) {
-            return points;
-        }
-        let Some(variation) = instruction
-            .variation
-            .as_ref()
-            .filter(|variation| crate::determinism::needs_contour_variation(variation))
-        else {
-            return points;
-        };
-        let length = crate::mark_paths::measured_path_length(&points, true);
-        crate::geometry::bent_outline(
-            &points,
-            variation,
-            context.seed_for(instruction),
-            crate::mark_paths::amplitude_for_length(instruction, canvas, length),
-        )
-    });
     contour.map(|points| {
         if !context.geometry_transform.is_identity() {
             geometry_points(instruction, context, &points)

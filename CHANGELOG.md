@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Draw a line or free line through up to 48 points. Give it a width to make a band, or two widths to taper it. You can also turn each mark in a row to follow the path. (DDL 45 / DDL engine 93 / Score 0.28.0 / Render 123)
+
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.

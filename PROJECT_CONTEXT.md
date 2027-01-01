@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- DDL 45 / DDL engine 93 / Render 123 / Score 0.28.0 — Curved bands and rotation along a path
 - Render 122 and Onpu 18 — Refined dense strokes and pastel fills, hand sway and the outlines of filled shapes.
 - DDL 44 / DDL engine 92 / Render 121 — Read counted groups and the English form `repeating a group of … in order`.
 - DDL 42 / DDL engine 90 / Render 121 — Read object words alongside colored shapes and distinguish the sequence count from a scene word’s own count.

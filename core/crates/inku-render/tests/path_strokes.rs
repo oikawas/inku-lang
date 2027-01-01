@@ -51,3 +51,20 @@ fn a_crossing_and_a_hole_are_one_face() {
         }
     }
 }
+
+#[test]
+fn spiral_is_smaller_than_a_row_of_370_discs() {
+    let path: Vec<_> = (0..=32)
+        .map(|i| {
+            let t = f64::from(i) / 32.0;
+            let (sin, cos) = (t * std::f64::consts::TAU * 3.0).sin_cos();
+            let radius = 0.05 + t * 0.38;
+            [0.5 + radius * cos, 0.5 + radius * sin]
+        })
+        .collect();
+    let mark = json!({"primitive":"line","from":path[0],"to":path[32],"path":path,"stroke_width":[0.03,0.03],"weight":"pen","color":"red"});
+    let svg = draw(mark, SvgProfile::Display);
+    assert!(svg.contains("stroke-face"));
+    eprintln!("spiral {} bytes", svg.len());
+    assert!(svg.len() < 60_000);
+}

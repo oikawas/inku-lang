@@ -475,7 +475,9 @@ pub(crate) fn sentence_box(numbers: &Numbers, units: [f64; 2]) -> [f64; 4] {
             };
             if !numbers.row && (values.len() > 4 || numbers.stroke_width.is_some()) {
                 let path: Vec<_> = values
-                    .chunks_exact(2)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|p| inku_score::Point::new(p[0] * ux, p[1] * uy))
                     .collect();
                 let [x, y, r, b] =
@@ -3529,6 +3531,32 @@ mod tests {
                 assert_eq!(doc.lines, before);
             } else {
                 assert_ne!(doc.lines, before);
+            }
+        }
+    }
+
+    #[test]
+    fn placing_a_band_keeps_its_bend_and_both_widths() {
+        let band = "「川」（横0.32、縦0.3から横0.4、縦0.45から横0.55、縦0.4まで）に、幅0.02から0.03の青のペンの線を1本引く。";
+        let other = disc(0.8, 0.8, 0.1);
+        for law in [
+            "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B12", "B15", "B21", "C1",
+            "C2", "C3", "C4", "C5", "C6",
+        ] {
+            let rule = match law {
+                "B6" => json!({"main":2,"secondary":[1]}),
+                "B7" => json!({"thing":1,"against":2}),
+                _ => {
+                    json!({"targets":[{"thing":1,"at":"point_ul","path":"center_vertical","axis":"both","change":"spacing","toward":"right","ratio":"0.5","group":"2"}],"thing":1,"spot":"center"})
+                }
+            };
+            let mut doc = placed(&[(1, band), (2, &other)]);
+            measure(&mut doc, &two_things(law, rule), true);
+            let n = doc.numbers(0);
+            assert_eq!(n.values.len(), 6, "{law}");
+            assert!(n.stroke_width.is_some(), "{law}");
+            if ["B9", "B10", "B12"].contains(&law) {
+                assert_eq!(doc.lines[0], band, "{law}");
             }
         }
     }

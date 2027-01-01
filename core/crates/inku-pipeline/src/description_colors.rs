@@ -246,7 +246,16 @@ fn numeric_of(instruction: &SemanticInstruction) -> NumericWriting {
         ..Default::default()
     };
     if let Some(segment) = &entity.numeric_segment {
-        numeric.via = segment.via.iter().map(|p| p.map(fraction)).collect();
+        // Preserve the word-only fallback for legacy polyline rows.
+        if entity.follow_path
+            || entity.stroke_width.is_some()
+            || !instruction
+                .action
+                .as_ref()
+                .is_some_and(|a| a.identity.id == "line_up")
+        {
+            numeric.via = segment.via.iter().map(|p| p.map(fraction)).collect();
+        }
         let ends = segment.ends.map(fraction);
         numeric.place = Some(NumericPlace::Segment {
             from: [ends[0], ends[1]],

@@ -833,7 +833,7 @@ fn path_request_and_retry() {
     );
     let line = start(r#"draw one black thick line on "road" ()."#, None, None);
     assert!(
-        !message(&line)["targets"][0]["allowed"]
+        message(&line)["targets"][0]["allowed"]
             .as_array()
             .unwrap()
             .contains(&json!("path"))

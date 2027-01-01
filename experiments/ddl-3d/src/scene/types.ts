@@ -11,7 +11,7 @@ export interface PaintAppearance {
 export interface GeometryMark {
   sourceIndex: number; performedIndex: number; instanceIndex: number;
   primitive: string; shape: Shape; transform: [number, number, number, number, number, number];
-  color: string; width: number; filled: boolean; opacity: number; dash: number[]; weight: string;
+  color: string; width: number; strokeWidth?: [number, number]; filled: boolean; opacity: number; dash: number[]; weight: string;
   /** Where the painted dashes of a hand-drawn stroke lie on its path, as shares of its length. */
   dashSpans?: [number, number][];
   clips: XY[][];

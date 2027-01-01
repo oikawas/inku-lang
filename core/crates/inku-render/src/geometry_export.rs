@@ -48,6 +48,9 @@ pub struct GeometryMark {
     pub transform: [f64; 6],
     pub color: String,
     pub width: f64,
+    /// Endpoint diameters for tapered strokes. Width remains the mean.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stroke_width: Option<[f64; 2]>,
     pub filled: bool,
     pub opacity: f64,
     /// The lengths of a broken line's dashes and gaps in turn, in canvas
@@ -1653,6 +1656,7 @@ fn export_scene(
                 transform: matrix(transform),
                 color: style.color,
                 width: style.width / unit,
+                stroke_width: instruction.stroke_width.filter(|[a, b]| a != b),
                 filled: style.fill,
                 opacity: if style.fill {
                     style.fill_opacity.unwrap_or(style.stroke_opacity)
@@ -1834,6 +1838,9 @@ fn place_fitted_marks_on_paper(marks: &mut [GeometryMark], frame: CanvasSize, pa
         let [.., x, y] = mark.transform;
         [mark.transform[4], mark.transform[5]] = on_paper([x, y]);
         mark.width *= scale;
+        if let Some(widths) = &mut mark.stroke_width {
+            *widths = widths.map(|width| width * scale);
+        }
         for dash in &mut mark.dash {
             *dash *= scale;
         }
@@ -2438,6 +2445,34 @@ mod tests {
                 .svg
                 .contains("fill=\"#a2342a\"")
         );
+    }
+
+    #[test]
+    fn only_tapered_strokes_export_endpoint_widths() {
+        for primitive in ["line", "free_line"] {
+            for curved in [false, true] {
+                for width in [None, Some([0.03, 0.03]), Some([0.03, 0.24])] {
+                    let mut mark = serde_json::json!({"primitive":primitive,"from":[0.2,0.7],
+                        "to":[0.8,0.7],"weight":"pen","color":"red"});
+                    if curved {
+                        mark["path"] = serde_json::json!([[0.2, 0.7], [0.5, 0.25], [0.8, 0.7]]);
+                    }
+                    if let Some(width) = width {
+                        mark["stroke_width"] = serde_json::json!(width);
+                    }
+                    let (request, hard, budget) =
+                        scene_request(serde_json::json!([mark]), "0.28.0");
+                    let scene = export_geometry(&request, &hard, budget, 16).unwrap();
+                    let json = serde_json::to_value(&scene.marks[0]).unwrap();
+                    if width == Some([0.03, 0.24]) {
+                        assert_eq!(json["strokeWidth"], serde_json::json!([0.03, 0.24]));
+                        assert!((scene.marks[0].width - 0.135).abs() < 1e-9);
+                    } else {
+                        assert!(json.get("strokeWidth").is_none());
+                    }
+                }
+            }
+        }
     }
 
     #[test]

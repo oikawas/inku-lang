@@ -3010,6 +3010,24 @@ mod tests {
     }
 
     #[test]
+    fn a_selected_wash_keeps_the_sway_of_the_hidden_face() {
+        let (whole, held) = whole_and_second_layer(serde_json::json!([
+            {"primitive":"circle","center":[0.5,0.5],"radius":0.2,"filled":true,"weight":"pen","color":"red",
+             "variation":{"amplitude":"fine","frequency":"medium","quality":"perlin","dimensions":["position_x","position_y"]}},
+            {"primitive":"circle","center":[0.5,0.5],"radius":0.2,"filled":true,"weight":"watercolor","color":"blue"}
+        ]));
+        let mask = whole
+            .split_once("<clipPath id=\"wc-clip")
+            .unwrap()
+            .1
+            .split_once("</clipPath>")
+            .unwrap()
+            .0;
+        assert!(held.contains(mask));
+        assert!(!held.contains("instruction_000_circle_red"));
+    }
+
+    #[test]
     fn a_selected_wash_still_mixes_with_the_hidden_face() {
         let (whole, held) = whole_and_second_layer(serde_json::json!([
             {"primitive":"circle","center":[0.45,0.5],"radius":0.14,"filled":true,"weight":"pen","color":"red"},

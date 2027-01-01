@@ -2382,6 +2382,17 @@ mod tests {
     }
 
     #[test]
+    fn isolated_wash_follows_the_underpainting() {
+        let lower = serde_json::json!({"primitive":"circle","center":[0.5,0.5],"radius":0.2,"weight":"gouache","color":"red","filled":true,
+             "variation":{"amplitude":"fine","frequency":"medium","quality":"perlin","dimensions":["position_x","position_y"]}});
+        let top = serde_json::json!({"primitive":"ellipse","center":[0.5,0.5],"size":[0.4,0.4],"weight":"watercolor","color":"blue","filled":true});
+        assert_paint_is_in_the_flat_picture(
+            "wash",
+            scene_request(serde_json::json!([lower, top]), "0.25.0"),
+        );
+    }
+
+    #[test]
     fn isolated_mix_uses_only_paint_below_the_wash() {
         let scene = assert_paint_is_in_the_flat_picture(
             "underpainting",

@@ -508,6 +508,124 @@ fn wash(x: f64, w: f64, h: f64) -> serde_json::Value {
         "size":[w,h], "weight":"watercolor", "color":"blue", "filled":true})
 }
 
+fn edge_picture(marks: Vec<serde_json::Value>) -> String {
+    let mut req = request("watercolor", true);
+    req.score =
+        serde_json::from_value(serde_json::json!({"version":"0.25.0","instructions":marks}))
+            .unwrap();
+    render(req).unwrap().svg
+}
+
+#[test]
+fn unmatched_washes_keep_their_svg() {
+    let top = wash(0.1, 0.5, 0.5);
+    let mut wider = wash(0.1, 0.515, 0.5);
+    wider["weight"] = "gouache".into();
+    let hashes = [
+        16810088641180772309,
+        17730053953911112979,
+        17418907933168539784,
+    ];
+    for (marks, expected) in [
+        vec![top.clone()],
+        vec![top.clone(), top.clone()],
+        vec![wider, top],
+    ]
+    .into_iter()
+    .zip(hashes)
+    {
+        let svg = edge_picture(marks);
+        assert_eq!(hash(&svg), expected);
+    }
+}
+
+fn path_points(d: &str) -> Vec<(f64, f64)> {
+    d.split_whitespace()
+        .collect::<Vec<_>>()
+        .split(|s| matches!(*s, "M" | "L" | "C" | "Z"))
+        .filter(|v| v.len() >= 2)
+        .map(|v| {
+            (
+                v[v.len() - 2].parse().unwrap(),
+                v[v.len() - 1].parse().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn wash_follows_the_swayed_underpainting() {
+    use serde_json::json;
+    for shape in [
+        "ellipse",
+        "circle",
+        "square",
+        "triangle",
+        "polygon",
+        "cloudform",
+    ] {
+        let mut top = json!({"primitive":shape,"color":"blue","weight":"watercolor","filled":true});
+        if matches!(shape, "square" | "triangle") {
+            top["position"] = json!([0.3, 0.3]);
+        } else {
+            top["center"] = json!([0.5, 0.5]);
+        }
+        if matches!(shape, "circle" | "polygon") {
+            top["radius"] = json!(0.2);
+        } else {
+            top["size"] = json!([0.4, 0.3]);
+        }
+        if shape == "polygon" {
+            top["sides"] = json!(5);
+        }
+        let mut lower = top.clone();
+        lower["weight"] = "gouache".into();
+        lower["variation"] = json!({"amplitude":"fine","frequency":"medium","quality":"perlin","dimensions":["position_x","position_y"]});
+        let svg = edge_picture(vec![lower.clone(), top.clone()]);
+        let base = svg
+            .split_once("class=\"solid-base-fill-v1\"")
+            .unwrap()
+            .0
+            .rsplit_once(" d=\"")
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap();
+        let clip = svg
+            .split_once("<clipPath id=\"wc-clip")
+            .unwrap()
+            .1
+            .split_once(" d=\"")
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap();
+        let a = path_points(base);
+        let b = path_points(clip);
+        assert_eq!(a.len(), b.len(), "{shape}");
+        assert!(a.len() > 3);
+        let scale = wash_scales(&svg)[0];
+        assert!(scale > 1. && scale < 12., "{shape} {scale}");
+        for ((x, y), (u, v)) in a.iter().zip(b) {
+            let distance = (x - u).dhypot(y - v);
+            assert!(
+                distance > scale * 0.2 && distance < 6.,
+                "{shape} {distance}"
+            );
+        }
+        if shape == "circle" {
+            top["filled"] = json!(false);
+            let line = edge_picture(vec![lower.clone(), top.clone()]);
+            lower["variation"]["quality"] = "wave".into();
+            let other = edge_picture(vec![lower, top]);
+            let edge = |s: &str| hash(s.split_once("media-watercolor").unwrap().1);
+            assert_ne!(edge(&line), edge(&other));
+        }
+    }
+}
+
 #[test]
 fn watercolor_edges_change_from_quadratic_to_linear_at_one_hundred_pixels() {
     for (width, scales) in [

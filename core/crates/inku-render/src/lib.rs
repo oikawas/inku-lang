@@ -57,6 +57,7 @@ pub mod surfaces;
 pub mod svg;
 mod typed_performance;
 pub mod types;
+mod wash;
 
 /// Version of the Rust host boundary, independent from the Render Engine version.
 pub const CORE_API_VERSION: &str = "0.1.0";

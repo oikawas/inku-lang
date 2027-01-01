@@ -21,6 +21,7 @@ struct History {
     replay: Option<usize>,
     margin: f64,
     choices: Vec<Choices>,
+    washes: Option<crate::wash::Faces>,
 }
 
 struct Choices {
@@ -42,13 +43,13 @@ impl Scope {
         unit: f64,
         mut instructions: impl Iterator<Item = &'a Instruction>,
     ) -> Self {
-        let active = instructions.any(|i| {
-            matches!(
-                i.weight,
-                Weight::Watercolor | Weight::PaintingKnife | Weight::OilPaint
-            )
+        let mut active = false;
+        let water = instructions.any(|i| {
+            active |= matches!(i.weight, Weight::PaintingKnife | Weight::OilPaint);
+            i.weight == Weight::Watercolor
         });
-        Self(HISTORY.replace(active.then(|| History {
+        Self(HISTORY.replace((water || active).then(|| History {
+            washes: water.then(Default::default),
             margin: 0.02 * unit,
             ..History::default()
         })))
@@ -83,10 +84,32 @@ pub(crate) fn active() -> bool {
     HISTORY.with_borrow(|h| h.is_some())
 }
 
+pub(crate) fn followed(i: &Instruction) -> Option<Vec<Point>> {
+    if i.weight != Weight::Watercolor {
+        return None;
+    }
+    HISTORY.with_borrow(|h| h.as_ref()?.washes.as_ref()?.contour())
+}
+
+pub(crate) fn undercoat_width(points: &[Point]) -> Option<f64> {
+    HISTORY.with_borrow(|h| h.as_ref()?.washes.as_ref()?.width(points))
+}
+
 pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: MarkContext<'_>) {
     if !active() {
         return;
     }
+    HISTORY.with_borrow_mut(|h| {
+        let Some(h) = h else { return };
+        if let Some(washes) = &mut h.washes {
+            washes.select(
+                h.replay.unwrap_or(h.shapes.len()),
+                geometry,
+                instruction,
+                context,
+            );
+        }
+    });
     let place = |p: Point| {
         if context.geometry_transform.is_identity() {
             crate::marks::rotated_instruction_point(instruction, context, p)
@@ -121,6 +144,19 @@ pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: M
             else {
                 return record(instruction, context, Vec::new(), false);
             };
+            if instruction.filled
+                && instruction.weight != Weight::Watercolor
+                && instruction.mode_ == InstructionMode::Additive
+            {
+                HISTORY.with_borrow_mut(|h| {
+                    let Some(h) = h else { return };
+                    if h.replay.is_none()
+                        && let Some(washes) = &mut h.washes
+                    {
+                        washes.remember(h.shapes.len(), geometry, instruction, context, &points);
+                    }
+                });
+            }
             if context.geometry_transform.is_identity() {
                 for p in &mut points {
                     *p = crate::marks::rotated_instruction_point(instruction, context, *p);

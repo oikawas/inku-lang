@@ -1846,6 +1846,12 @@ fn watercolor_fill(
 ) -> Element {
     let factor = fill_intensity(intensity).wash;
     let opacity = opacity * factor;
+    let grown = crate::mix::undercoat_width(contour).map(|half| {
+        let (x0, y0, x1, y1) = bounds(contour);
+        let reach = wash_wobble((x1 - x0).min(y1 - y0).max(1.)).reach();
+        crate::wash::grown(contour, half + 0.5 * 0.25 * reach)
+    });
+    let contour = grown.as_deref().unwrap_or(contour);
     let d = crate::edges::path(contour, curve);
     let (x0, y0, x1, y1) = bounds(contour);
     let size = (x1 - x0).min(y1 - y0).max(1.0);
@@ -1875,7 +1881,7 @@ fn watercolor_fill(
     // The edge's wobble, with the look of the Server's PNG (`Displacement`).
     // Everything in the group is kept inside the shape; the wobble moves it by
     // the displacement's reach at most.
-    let shake = wash_wobble(size);
+    let shake = wash_wobble(size).enlarged(if grown.is_some() { 0.25 } else { 1. });
     let mut wobble_filter = filter(&wobble, Region::around(contour, shake.reach(), unit));
     wobble_filter.push(turbulence(
         1.0 / (size * 0.12),

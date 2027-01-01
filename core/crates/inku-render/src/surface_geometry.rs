@@ -292,6 +292,9 @@ pub(crate) fn surface_contour(
     context: MarkContext<'_>,
 ) -> Option<Vec<Point>> {
     let canvas = context.canvas;
+    if let Some(points) = crate::mix::followed(instruction) {
+        return Some(points);
+    }
     if let Some(points) = swayed_mark_contour(geometry, instruction, context) {
         return Some(if context.geometry_transform.is_identity() {
             points

@@ -365,6 +365,28 @@ fn disk(weight: &str, color: &str, x: f64) -> Value {
 }
 
 #[test]
+fn a_wash_in_an_object_follows_the_lower_hand() {
+    let mut base = disk("gouache", "red", 0.5);
+    let top = disk("watercolor", "blue", 0.5);
+    let clip = |lower: Value| {
+        let svg = svg(&inside(&[], &[lower, top.clone()]), SvgProfile::Display);
+        svg.split_once("wc-clip")
+            .unwrap()
+            .1
+            .split_once(" d=\"")
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    let plain = clip(base.clone());
+    base["variation"] = json!({"amplitude":"fine","frequency":"medium","quality":"perlin","dimensions":["position_x","position_y"]});
+    assert_ne!(plain, clip(base));
+}
+
+#[test]
 fn unmixed_media_keep_their_svg() {
     for (weight, expected) in [
         ("oil_pastel", 357026036638202274),

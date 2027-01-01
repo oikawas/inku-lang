@@ -784,7 +784,10 @@ fn render_affine_closed(
     style: &MarkStyle,
     context: MarkContext<'_>,
 ) -> Element {
-    let contour = geometry_points(instruction, context, contour);
+    let followed = crate::mix::followed(instruction);
+    let empty = BTreeSet::new();
+    let anchors = if followed.is_some() { &empty } else { anchors };
+    let contour = followed.unwrap_or_else(|| geometry_points(instruction, context, contour));
     let geometry = apply_style(
         Element::new("path").attr("d", polygon_path(&contour)),
         style,
@@ -1344,6 +1347,9 @@ fn render_round(
             amplitude_for_length(instruction, context.canvas, radii.perimeter()),
         );
     }
+    if let Some(below) = crate::mix::followed(instruction) {
+        contour = below;
+    }
     let geometry = match radii {
         Radii::Circle(radius) => Element::new("circle")
             .attr("cx", format_number(center.x))
@@ -1448,7 +1454,8 @@ fn render_cloudform(
         weight: instruction.weight,
         point_count: 49,
     });
-    let sampled = sample_closed_catmull_rom(&controls, 5);
+    let sampled = crate::mix::followed(instruction)
+        .unwrap_or_else(|| sample_closed_catmull_rom(&controls, 5));
     let geometry = apply_style(
         Element::new("path")
             .attr("d", cloudform_path(&controls))
@@ -1822,6 +1829,13 @@ fn render_corner_shape(
         ),
         context.canvas,
     );
+    let mut contour = contour;
+    let mut varied = varied;
+    if let Some(below) = crate::mix::followed(instruction) {
+        contour.points = below;
+        contour.anchors.clear();
+        varied = true;
+    }
     let points = if varied { &contour.points } else { corners };
     let geometry = apply_style(
         Element::new("polygon").attr("points", points_attribute(points)),

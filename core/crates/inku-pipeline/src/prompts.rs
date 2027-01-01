@@ -2305,7 +2305,7 @@ fn writing_shape_grammar_ja() -> String {
     format!(
         r#"単独の形の文は「[<位置句>] [<head前修飾句>]<head>{wo} [<数量句>] <動作>。」と組む。位置句は受理された位置に「{ni}」を一つ付けた句、head は描く対象一つ、数量句は数と対象に合う助数詞一つの句である。数量句に助数詞があれば、つなぐ時に足さない。動作はうごきの語で文を閉じる。
 色・道具・線の連続性・形の向き・面・揺らぎ・数値の寸法・太さ・形・辺数は head 前修飾句にまとめ、名詞は「{no}」、形容は受理された形容形で head へ結ぶ。修飾句は head の直前の接続までで、head を含まない（「赤いペンの実線の空の」＋「円」、「青いチョークの塗りの」＋「四角」）。境目に接続語を足さず、面の名詞を動詞の連体節に開かない。例はつなぎ方だけで、属性・対象・構図を写さない。
-組・交互・順に繰り返す複数の形では、組全体の位置を文頭に一つ書く。寸法は各形の前に書く。これらの形に向きは書かず、向きの違う形は一つずつの文に分ける。例「画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。」同じ組を何個も置く時は、「直径0.02の黒い点と直径0.1の白い円の組を順に繰り返して、8個散らす。」のように「順に繰り返して」を入れる。三点以上を通る道には、一つの形だけを並べる。
+組・交互・順に繰り返す複数の形では、組全体の位置を文頭に一つ書く。寸法は各形の前に書く。これらの形に向きは書かず、向きの違う形は一つずつの文に分ける。例「画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。」同じ組を何個も置く時は、「直径0.02の黒い点と直径0.1の白い円の組を順に繰り返して、8個散らす。」のように「順に繰り返して」を入れる。組の形は、同じ中心に重なる。三点以上を通る道には、一つの形だけを並べる。
 かたちの行の弧形の語（半円・三日月）は head にせず、「<弧形の語>{no}弧」の形で弧の head の直前に一つだけ結び、その弧の arc_form を決める。弧でない head には付けない。三日月の弧だけは幅一つで大きさを書く。例「幅0.36の三日月の弧」。高さは形の比で決まる。
 形の向きと揺らぎは head の前の属性にし、揺らぎを動作の前後の説明にしない。列の向きは二点で書く。組・順序の配置・鏡写しはそれぞれの構文を使い、この骨格に縮めない。出す前に、全ての単独の形の文で修飾句と head、head と「{wo}」、数量句、文末の動作がこの形で結ばれているかを照らし、照らした事は出さない。"#
     )
@@ -2313,7 +2313,7 @@ fn writing_shape_grammar_ja() -> String {
 
 const WRITING_SHAPE_GRAMMAR_EN: &str = r#"Build each standalone drawing command as <action> [<quantity>] [<pre-head modifiers>] <head> [<size>] [<rotation>] [<position phrase>]. The quantity is one complete count, the head one drawing subject, the position phrase one position preposition with an accepted place, and the action an accepted motions word. Use draw only for a line, a free line, or an arc; to put any other shape at one spot, use place, as in "place one red circle". Do not repeat a connector or count part when joining these slots.
 Put color, tool, continuity, surface, fluctuation, thinness, shape form, and sides in the pre-head modifiers, which exclude the head: "red pen solid empty" + "circle", "yellow gouache flat sides 6" + "polygon". Write the size after the head and the rotation after the size: "polygon" + "diameter 0.1 rotated 30 degrees". Add no connector at this boundary and do not turn a surface noun into a relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
-Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle. Line up only one kind of shape on a path of three or more points.
+Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle. To put the same group many times, count the groups: "scatter 8 groups of a diameter 0.1 white circle and a diameter 0.02 black point." The shapes of a group share one center. Line up only one kind of shape on a path of three or more points.
 An arc-form word in the forms row (semicircle, crescent) is never a head: attach one directly before an arc head as "<arc-form word> arc" to set that arc's arc_form, and never to another head. Only a crescent arc takes width alone, as in "crescent arc width 0.36". Its aspect ratio determines its height.
 Use degrees for rotation. Fluctuation modifies the head; do not add fluctuation as wording around the action. Use two endpoints for a row. Groups, ordered placements, and mirroring keep their own grammar; do not reduce them to this form. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure, and do not output the checks."#;
 
@@ -2324,7 +2324,7 @@ fn standalone_shape_grammar_ja() -> String {
     format!(
         r#"各単独図形命令を「[<位置句>] [<head前修飾句>]<head>{wo} [<数量句>] <動作>。」として組み立てる。位置句は受理位置に「{ni}」を一つ付けた句、headは描画対象一つ、数量句は数と対象に合う助数詞一つを結合した句である。数量句が既に助数詞を含むなら、命令への接続時に助数詞を加えない。動作はうごきの語形で文末を閉じる。
 色・道具・線の連続性・図形の向き・面・揺らぎ・数値の寸法・太さ・形・辺数はhead前修飾句へまとめる。名詞修飾は「{no}」、形容修飾は受理された形容形でheadへ結ぶ。修飾句はhead直前の接続までを含み、head自体は含まない。接続例は「赤いペンの実線の空の」＋「円」、「青いチョークの塗りの」＋「四角」。境界に接続語を再挿入せず、面の名詞を動詞の連体節へ展開しない。例は接続だけを示し、属性・対象・構図を今回の記述へ転写しない。
-組・交互・順に繰り返す複数の形では、組全体の位置を文頭に一つ書く。寸法は各形の前に書く。これらの形に向きは書かず、向きの違う形は一つずつの文に分ける。例「画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。」同じ組を何個も置く時は、「直径0.02の黒い点と直径0.1の白い円の組を順に繰り返して、8個散らす。」のように「順に繰り返して」を入れる。三点以上を通る道には、一つの形だけを並べる。
+組・交互・順に繰り返す複数の形では、組全体の位置を文頭に一つ書く。寸法は各形の前に書く。これらの形に向きは書かず、向きの違う形は一つずつの文に分ける。例「画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。」同じ組を何個も置く時は、「直径0.02の黒い点と直径0.1の白い円の組を順に繰り返して、8個散らす。」のように「順に繰り返して」を入れる。組の形は、同じ中心に重なる。三点以上を通る道には、一つの形だけを並べる。
 accepted_saijiki_vocabularyのかたち行で弧形を表す語（半円・三日月）は独立headにせず、対応する弧headの直前へ名詞修飾として一つ結ぶ。「<受理済みの弧形語>{no}弧」の形を使い、その弧の既存arc_formを決める。非弧headへ転用しない。三日月の弧だけは幅一つで大きさを書く。例「幅0.36の三日月の弧」。高さは形の比で決まる。
 図形の回転は度数でhead前に書き、列の向きは二点で書く。揺らぎもhead前の属性として結び、動作の前後へ説明句として移さない。出力前に全ての単独図形命令で、修飾句とhead、headと「{wo}」、数量句、文末動作がこの構造で結ばれることを照合する。組・順序配置・鏡写しはそれぞれの既存構文を使い、この単独図形骨格へ縮約しない。照合内容は出力しない。"#
     )
@@ -2332,7 +2332,7 @@ accepted_saijiki_vocabularyのかたち行で弧形を表す語（半円・三�
 
 const STANDALONE_SHAPE_GRAMMAR_EN: &str = r#"Assemble every standalone drawing command as <action> [<quantity>] [<pre-head modifier phrase>] <head> [<size>] [<rotation>] [<position phrase>]. A quantity is one complete count expression, the head names one drawing subject, and a position phrase contains one position preposition and the accepted place. Do not repeat a connector or count component when joining complete slots. Use an accepted movement word as the command's action. Use draw only for a line, a free line, or an arc; to put any other shape at one spot, use place, as in "place one red circle".
 Keep color, tool, continuity, surface, fluctuation, thinness, shape form, and sides in the pre-head modifier phrase. That phrase excludes the final head: "red pen solid empty" + "circle", or "yellow gouache flat sides 6" + "polygon". Write the size after the head and the rotation after the size: "polygon" + "diameter 0.1 rotated 30 degrees". Do not insert another connector at this boundary or expand a surface noun into a verbal relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
-Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle. Line up only one kind of shape on a path of three or more points.
+Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle. To put the same group many times, count the groups: "scatter 8 groups of a diameter 0.1 white circle and a diameter 0.02 black point." The shapes of a group share one center. Line up only one kind of shape on a path of three or more points.
 An arc-form term in the forms row of accepted_saijiki_vocabulary (semicircle, crescent) is never an independent head. Attach one immediately before its corresponding arc head as an accepted noun modifier, in the form "<accepted arc-form term> arc"; it selects that arc's existing arc_form. Do not attach it to a non-arc head. Only a crescent arc takes width alone, as in "crescent arc width 0.36". Its aspect ratio determines its height.
 Write rotation in degrees and use two endpoints for a row. Fluctuation also modifies the head rather than becoming extra wording around the action. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure. Groups, ordered placements, and mirroring retain their own existing grammar and must not be reduced to this standalone form. Do not output the checks."#;
 
@@ -3045,7 +3045,7 @@ mod tests {
 
     #[test]
     fn writing_and_hole_grammars_limit_paths_to_one_shape() {
-        let rule = "これらの形に向きは書かず、向きの違う形は一つずつの文に分ける。例「画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。」同じ組を何個も置く時は、「直径0.02の黒い点と直径0.1の白い円の組を順に繰り返して、8個散らす。」のように「順に繰り返して」を入れる。三点以上を通る道には、一つの形だけを並べる。";
+        let rule = "これらの形に向きは書かず、向きの違う形は一つずつの文に分ける。例「画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。」同じ組を何個も置く時は、「直径0.02の黒い点と直径0.1の白い円の組を順に繰り返して、8個散らす。」のように「順に繰り返して」を入れる。組の形は、同じ中心に重なる。三点以上を通る道には、一つの形だけを並べる。";
         for (language, count) in [
             (ResolvedInstructionLanguage::Ja, 1),
             (ResolvedInstructionLanguage::En, 0),
@@ -3065,6 +3065,8 @@ mod tests {
                 );
                 if language == ResolvedInstructionLanguage::Ja {
                     assert!(grammar.contains(&format!("寸法は各形の前に書く。{rule}\n")));
+                } else {
+                    assert!(grammar.contains(r#"To put the same group many times, count the groups: "scatter 8 groups of a diameter 0.1 white circle and a diameter 0.02 black point." The shapes of a group share one center."#));
                 }
             }
         }

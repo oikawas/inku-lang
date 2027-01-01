@@ -13,6 +13,7 @@ pub mod arc;
 pub mod arrangement;
 pub(crate) mod arrangement_performance;
 mod broken_line;
+mod brush_dir;
 pub mod checked_performance;
 pub mod cloudform;
 pub mod compat_clip;

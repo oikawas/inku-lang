@@ -280,7 +280,7 @@ fn interior_for_closed_contour(
             .attr("stroke", "none"),
     );
     // A brush fill lays a darker deposit through a second band set, turned
-    // 35° from the first, over the unchanged 0.92 floor (render engine 88).
+    // 6° from aligned bands or 35° otherwise, over the unchanged 0.92 floor.
     if matches!(
         crate::marks::drawn_as(instruction.weight),
         Weight::BrushThin | Weight::BrushThick
@@ -1216,13 +1216,25 @@ fn brush_mask(
                 ),
             )
     };
-    let angle = (2.0 * brush_mark_unit(name, 0, context) - 1.0) * 60.0;
-    let bands = band_set(format!("{id}-bands"), angle, [1, 2]);
-    let dark_bands = band_set(
-        format!("{id}-dark-bands"),
-        angle + BRUSH_DARK_BAND_TURN_DEGREES,
-        [3, 4],
+    let along = crate::surface_geometry::surface_contour(geometry, instruction, context).and_then(
+        |contour| {
+            crate::brush_dir::angle(
+                instruction,
+                context,
+                &contour,
+                context.seed_for(instruction),
+            )
+        },
     );
+    let (angle, dark_turn) = match along {
+        Some(angle) => (angle.to_degrees(), 6.0),
+        None => (
+            (2.0 * brush_mark_unit(name, 0, context) - 1.0) * 60.0,
+            BRUSH_DARK_BAND_TURN_DEGREES,
+        ),
+    };
+    let bands = band_set(format!("{id}-bands"), angle, [1, 2]);
+    let dark_bands = band_set(format!("{id}-dark-bands"), angle + dark_turn, [3, 4]);
     // Normal keeps an 8% lift between bands; dense closes it further; faint thins the whole deposit.
     let (floor, deposit) = match instruction.surface_intensity {
         SurfaceIntensity::Normal => (0.92, 1.0),

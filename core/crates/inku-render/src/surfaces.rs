@@ -1621,7 +1621,8 @@ fn render_vectors(
             // however close the density lays them (render engine 89).
             let band_spacing = (context.canvas.unit() * (0.052 - density * 0.024)).max(10.0) * size;
             let spacing = (band_spacing / count_ratio).max(6.0);
-            let base_angle = hash01(0, seed, "fill-angle") * std::f64::consts::PI;
+            let base_angle = crate::brush_dir::angle(instruction, context, contour, seed)
+                .unwrap_or_else(|| hash01(0, seed, "fill-angle") * std::f64::consts::PI);
             // The bands of one pass of 刷き are laid wet into each other: opaque
             // inside the pass, with the opacity and the filter once on it
             // (render engine 90). A saved wash keeps a band per sweep, and so

@@ -429,24 +429,41 @@ fn writing_system(language: ResolvedInstructionLanguage) -> Result<String, Promp
     Ok(format!("{header}\n\n{}", writing_tail(language)?))
 }
 
+// Keep both width tables in sync with inku-render/src/marks.rs:
+// thick_width and extra_thick_width divided by 1000.
+const WORDS_DRAWN_JA: &str = r#"# 語の描かれ方
+- 自由線は、直線・弧・自由な曲がりを、折れや継ぎ目でつないだ線になる。触手・蔓・髪・煙・小川のようになめらかに揺れる線は、線に「波打つ」を付けるか、弧をつないで書く。
+- 太さの語の幅は画材で違う（短辺を 1.0 とする。太い／ごく太い）。銀筆 0.0009／0.0015、ペン・製図ペン・デジタル 0.0035／0.006、エッチング 0.0039／0.006、鉛筆 0.0035／0.008、ガッシュ 0.008／0.022、チョーク 0.009／0.025、オイルパステル 0.014／0.03、水彩 0.015／0.045、油彩・ペインティングナイフ 0.027／0.06。一本の帯は、幅の足りる画材を選んで一本で書く。
+- デジタルの塗りは、升目と走査線の見える画面の絵になり、白・灰・黒も、上は水色、下は桃色に染まる。手で塗った物や、むらの無い面は、ガッシュか製図ペンで書く。
+- 位置の点は、円・多角形では円の中心、三角では囲む箱のまんなかを指す。直径 D の円に内接する正三角形は、一辺を 0.866D とし、縦の位置を、円の中心から 0.125D÷（画面の高さ）だけ上げる。
+- 同じ形の列をだんだん薄くする時は、画材を替えず、並べる文に「左から右へ薄れさせて、」（列の向きに合わせる）か「中心から外へ薄れさせて、」を入れる。散らす文に使えるのは「中心から外へ薄れさせて、」だけである。"#;
+const WORDS_DRAWN_EN: &str = r#"# How words are drawn
+- A free line joins straight runs, arcs, and free curves at corners and joints. Write a line that sways smoothly (a tentacle, a vine, hair, smoke, a stream) as a line with an undulating word, or as arcs joined end to end.
+- The width of thick and very thick depends on the tool (the short side is 1.0; thick / very thick): silverpoint 0.0009 / 0.0015; pen, technical pen, and digital 0.0035 / 0.006; etching 0.0039 / 0.006; pencil 0.0035 / 0.008; gouache 0.008 / 0.022; chalk 0.009 / 0.025; oil pastel 0.014 / 0.03; watercolor 0.015 / 0.045; oil paint and painting knife 0.027 / 0.06. Write one band as one mark, with a tool wide enough for it.
+- A digital fill is a picture on a screen with visible cells and scan lines, and it tints even white, gray, and black light blue at the top and pink at the bottom. Write hand-painted things and even surfaces with gouache or technical pen.
+- A position is the center of the circle for circles and polygons, and the middle of the bounding box for triangles. For a regular triangle inscribed in a circle of diameter D, write side length 0.866D, and raise its vertical position from the circle's center by 0.125D divided by the canvas height.
+- To fade a row of one shape step by step, keep the same tool and add "fading from left to right" (the way the row runs) or "fading outward from the center" to the line-up. A scatter takes only "fading outward from the center"."#;
+
 /// The numeric examples and the shared guide after a DDL-writing request's
 /// header, which the requests that write from a description share
 /// (`description_ddl`).
 pub(crate) fn writing_tail(language: ResolvedInstructionLanguage) -> Result<String, PromptError> {
-    let (examples_title, examples, guide_title) = match language {
+    let (examples_title, examples, guide_title, drawn) = match language {
         ResolvedInstructionLanguage::Ja => (
             "# 数の文の例（語のつなぎ方の見本。数・色・形は写さない）",
             &EXAMPLES_JA[..],
             "# DDL の手引き",
+            WORDS_DRAWN_JA,
         ),
         ResolvedInstructionLanguage::En => (
             "# Numeric sentence examples (how phrases join; do not copy their numbers, colors, or shapes)",
             &EXAMPLES_EN[..],
             "# DDL guide",
+            WORDS_DRAWN_EN,
         ),
     };
     Ok(format!(
-        "{examples_title}\n{}\n\n{guide_title}\n{}\n\n# tool_marks\n{}\n\n# saijiki_word_meanings\n{}",
+        "{examples_title}\n{}\n\n{guide_title}\n{}\n\n{drawn}\n\n# tool_marks\n{}\n\n# saijiki_word_meanings\n{}",
         examples.join("\n"),
         ddl_writing_guide(language)?,
         saijiki_tool_guidance(language).map_err(|_| PromptError::SaijikiProjection)?,
@@ -1259,9 +1276,11 @@ pub(crate) fn known_hint(
         "resource_limit" => {
             "The marks or sentences exceed the limits. Reduce the counts or merge sentences."
         }
-        "ShapeConstraintMismatch" if ja => "多角形の大きさは、幅と高さでなく、直径か半径で書く。",
+        "ShapeConstraintMismatch" if ja => {
+            "正形の三角の大きさは、幅と高さや直径でなく、一辺で書く。正形の四角は一辺か、同じ幅と高さで書く。多角形は辺数を 5〜8 とし、直径か半径で書く。三角や四角を多角形に書き換えない。"
+        }
         "ShapeConstraintMismatch" => {
-            "Write a polygon's size as a diameter or radius, not as a width and height."
+            "Write a regular triangle's size as a side length, not as a width and height or a diameter. A regular square takes a side length, or an equal width and height. A polygon takes 5 to 8 sides and a diameter or radius. Do not turn a triangle or a square into a polygon."
         }
         "GeometryDimensionMismatch" if ja => {
             "この形に合わない寸法の語を使った。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高で書く。"
@@ -1334,7 +1353,7 @@ const WRITING_JA: &str = r#"あなたは inku の写し手である。添えた�
 # 画面と数
 1. 画面は添えた画像と同じ比である。画面比の文は core が 1 文目に書くので、書かない。
 2. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
-3. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。長い辺の向きの寸法は 1.0 を超えてよい。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高。
+3. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。長い辺の向きの寸法は 1.0 を超えてよい。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、弧は弦長と矢高。
 4. 数は小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。
 5. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 6. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
@@ -1353,7 +1372,7 @@ const WRITING_EN: &str = r#"You are inku's tracer. Draw the attached image in in
 # Canvas and numbers
 1. The canvas has the attached image's ratio. The core writes the aspect ratio sentence first; do not write one.
 2. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
-3. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. A size along the long side may exceed 1.0. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take a length or two points; arcs take a chord and a sagitta.
+3. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. A size along the long side may exceed 1.0. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take a length or two points; arcs take a chord and a sagitta.
 4. Write numbers as decimals with a point (0.0, 0.5, 1.0), at most six decimal places.
 5. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 6. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.
@@ -1867,13 +1886,13 @@ pub(crate) mod tests {
                 En,
                 "Place one yellow gouache flat sides 6 polygon width 0.1, height 0.1 at horizontal 0.5, vertical 0.5.",
                 size,
-                "Write a polygon's size as a diameter or radius, not as a width and height.",
+                "Write a regular triangle's size as a side length, not as a width and height or a diameter. A regular square takes a side length, or an equal width and height. A polygon takes 5 to 8 sides and a diameter or radius. Do not turn a triangle or a square into a polygon.",
             ),
             (
                 Ja,
                 "画面の横0.5、縦0.5の位置に、幅0.1、高さ0.1の多角形を1個置く。",
                 size,
-                "多角形の大きさは、幅と高さでなく、直径か半径で書く。",
+                "正形の三角の大きさは、幅と高さや直径でなく、一辺で書く。正形の四角は一辺か、同じ幅と高さで書く。多角形は辺数を 5〜8 とし、直径か半径で書く。三角や四角を多角形に書き換えない。",
             ),
             (
                 Ja,
@@ -1913,6 +1932,67 @@ pub(crate) mod tests {
                     "{line}: {problem}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn writer_guidance_examples_draw_in_both_languages() {
+        use ResolvedInstructionLanguage::{En, Ja};
+        let compiler = a4_compiler();
+        let check = |language, text: &str| {
+            let source = image_ddl_source(text, w003(), language);
+            let result = check_image_ddl(&source, language, &compiler).unwrap();
+            assert!(
+                result.drawable && result.problems.is_empty(),
+                "{text}: {:?}",
+                result.problems
+            );
+        };
+        for (ja, en) in [
+            ("銀筆", "silverpoint"),
+            ("鉛筆", "pencil"),
+            ("ペン", "pen"),
+            ("チョーク", "chalk"),
+            ("オイルパステル", "oil pastel"),
+            ("ガッシュ", "gouache"),
+            ("水彩", "watercolor"),
+            ("油彩", "oil paint"),
+            ("ペインティングナイフ", "painting knife"),
+            ("エッチング", "etching"),
+            ("デジタル", "digital"),
+            ("製図ペン", "technical pen"),
+        ] {
+            assert!(WORDS_DRAWN_JA.contains(ja) && WORDS_DRAWN_EN.contains(en));
+            check(Ja, &format!("長さ0.3の黒の{ja}のごく太い線を1本引く。"));
+            check(
+                En,
+                &format!("draw one black {en} very thick line length 0.3."),
+            );
+        }
+        for (ja, en) in [
+            (
+                "長さ0.3の黒のペンの波打つ線を1本引く。",
+                "draw one black pen undulating line length 0.3.",
+            ),
+            (
+                "一辺0.3の黒のペンの正形の三角を1個置く。",
+                "place one black pen regular triangle side length 0.3.",
+            ),
+            (
+                "横0.1、縦0.5から横0.9、縦0.5まで、左から右へ薄れさせて、直径0.03の赤のペンの円を7個並べる。",
+                "from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5, line up 7 red pen circles diameter 0.03 fading from left to right.",
+            ),
+            (
+                "中心から外へ薄れさせて、直径0.03の赤のペンの円を7個並べる。",
+                "line up 7 red pen circles diameter 0.03 fading outward from the center.",
+            ),
+            (
+                "中心から外へ薄れさせて、直径0.01の白のペンの点を40個散らす。",
+                "scatter 40 white pen points diameter 0.01 fading outward from the center.",
+            ),
+        ] {
+            check(Ja, ja);
+            check(En, en);
         }
     }
 

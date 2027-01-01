@@ -2514,7 +2514,8 @@ mod tests {
         };
         let added = size(&en) - size(&empty);
         eprintln!("stage1 English one plugin added bytes: {added}");
-        assert!(added <= 1500);
+        // Allow only the extra 247 bytes of scene guidance.
+        assert!(added <= 1500 + 247);
         let plugins = work_plan_plugins([&definition]);
         let plan = |name: &str| {
             format!(
@@ -2639,7 +2640,8 @@ mod tests {
         };
         let plugin_bytes = size(&with_plugin) - size(&without);
         eprintln!("stage1 Japanese one plugin added bytes: {plugin_bytes}");
-        assert!(plugin_bytes <= 1500, "{plugin_bytes}");
+        // Preserve the previous budget outside the new scene guidance.
+        assert!(plugin_bytes <= 1500 + 210, "{plugin_bytes}");
         let system_schema = with_plugin
             .system
             .split_once("# response_schema\n")

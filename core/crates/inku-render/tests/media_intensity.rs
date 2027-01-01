@@ -75,6 +75,43 @@ fn textured_media_leave_only_the_face_except_on_thin_marks() {
 }
 
 #[test]
+fn oil_ridges_and_dense_bands_follow_the_edge() {
+    for shape in ["ellipse", "square"] {
+        let mut req = request("oil_paint", false);
+        req.score.instructions[0] = serde_json::from_value(serde_json::json!({
+            "weight":"oil_paint","primitive":shape,"center":[0.588,0.571],"position":[0.5,0.5],
+            "size":[0.18,0.04],"color":"blue","surface_intensity":"dense"
+        }))
+        .unwrap();
+        let svg = render(req).unwrap().svg;
+        let (body, accents) = svg.split_once("dense-stroke-accents").unwrap();
+        let mut ridges = 0;
+        let check = |tag: &str| {
+            let d = tag.split_once("d=\"").unwrap().1.split('"').next().unwrap();
+            assert_eq!(d.contains(" C "), shape == "ellipse", "{shape}: {d}");
+            if shape == "ellipse" {
+                assert_eq!(d.matches(" L ").count(), 1);
+            }
+        };
+        for tag in body
+            .split("<path ")
+            .skip(1)
+            .map(|s| s.split('>').next().unwrap())
+            .filter(|s| s.contains("oil-paint-ridge-"))
+        {
+            check(tag);
+            ridges += 1;
+        }
+        assert!(ridges > 0);
+        let bands = accents.split_once("</g>").unwrap().0;
+        assert_eq!(bands.matches("<path ").count(), 2);
+        for tag in bands.split("<path ").skip(1) {
+            check(tag);
+        }
+    }
+}
+
+#[test]
 fn narrow_ellipse_keeps_its_inner_bank() {
     let mut req = request("gouache", false);
     req.score.instructions[0] = serde_json::from_value(serde_json::json!({

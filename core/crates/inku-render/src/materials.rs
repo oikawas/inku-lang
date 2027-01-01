@@ -521,8 +521,9 @@ pub(crate) fn oil_paint_stroke(
     right: &[Point],
     style: OilPaintStyle<'_>,
     seed: Seed,
-    closed: bool,
+    banks: crate::media::Banks,
 ) -> Element {
+    let closed = banks.closed();
     let mut group = Element::new("g")
         .attr("class", "oil-paint-stroke-v1")
         .attr("opacity", format_number(style.opacity));
@@ -620,11 +621,13 @@ pub(crate) fn oil_paint_stroke(
                 continue;
             }
             damp_oil_band(&mut bank_a, &mut bank_b, style.width_normal);
-            simplify_oil_ridge(&mut bank_a, &mut bank_b, false, style.tolerance);
+            if !banks.curved() {
+                simplify_oil_ridge(&mut bank_a, &mut bank_b, false, style.tolerance);
+            }
             bank_a.extend(bank_b.into_iter().rev());
             group.push(
                 Element::new("path")
-                    .attr("d", crate::mark_paths::polygon_path(&bank_a))
+                    .attr("d", crate::edges::band_path(&bank_a, banks.curved()))
                     .attr(
                         "class",
                         if is_dark {
@@ -649,7 +652,7 @@ pub(crate) fn oil_paint_stroke(
     // A share of the passes carry a streak of another colour of the same Score
     // (the author's choice of 12%, てざわりの整理 step 6).
     if let Some(streak) =
-        crate::media::oil_mix_streak(left, right, style.color, seed, closed, style.width_normal)
+        crate::media::oil_mix_streak(left, right, style.color, seed, banks, style.width_normal)
     {
         group.push(streak);
     }
@@ -927,7 +930,7 @@ mod tests {
             &right,
             OilPaintStyle::stroke("#ffffff", 1.0, CanvasSize::new(1000.0, 1000.0)),
             91,
-            false,
+            crate::media::Banks::Open,
         );
         let mut count = 0;
         let mut widest = 0.0_f64;

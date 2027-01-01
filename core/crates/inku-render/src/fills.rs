@@ -127,7 +127,7 @@ fn stroke_path(
                 OilPaintStyle::plain(&style.color, opacity)
             },
             seed,
-            false,
+            crate::media::Banks::Open,
         );
     }
     with_texture_filter(
@@ -438,7 +438,7 @@ fn oil_paint_fill(
                 &stroke.right,
                 pass_style,
                 pass_seed,
-                false,
+                crate::media::Banks::Open,
             )
         })
         .collect::<Vec<_>>();

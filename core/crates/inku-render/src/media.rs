@@ -355,6 +355,15 @@ pub(crate) enum Banks {
     Ring { curve: bool },
 }
 
+impl Banks {
+    pub(crate) fn curved(self) -> bool {
+        matches!(self, Self::Ring { curve: true })
+    }
+    pub(crate) fn closed(self) -> bool {
+        matches!(self, Self::Ring { .. })
+    }
+}
+
 /// The outline of a stroke between its two banks: one polygon for an open
 /// stroke, two rings (filled even-odd) for a closed one.
 fn banks_d(left: &[Point], right: &[Point], banks: Banks) -> String {
@@ -438,10 +447,11 @@ pub(crate) fn dense_stroke_accents(
     weight: Weight,
     left: &[Point],
     right: &[Point],
-    closed: bool,
+    banks: Banks,
     color: &str,
     unit: f64,
 ) -> Element {
+    let closed = banks.closed();
     let (offset, width, tones) = DENSE_ACCENTS;
     let widest = left
         .iter()
@@ -454,7 +464,7 @@ pub(crate) fn dense_stroke_accents(
     for (center, tone) in [offset, 1.0 - offset - width].into_iter().zip(tones) {
         if let Some(band) = streak_band(left, right, closed, center, width, 0.0, 1.0) {
             group.push(
-                path(&closed_d(&band))
+                path(&crate::edges::band_path(&band, banks.curved()))
                     .attr("fill", bristle_tone(color, tone))
                     .attr("fill-opacity", "1"),
             );
@@ -463,7 +473,10 @@ pub(crate) fn dense_stroke_accents(
     if weight == Weight::Pen {
         for (start, end) in [(0.0, 0.22), (0.78, 1.0)] {
             if let Some(band) = streak_band(left, right, closed, 0.10, 0.80, start, end) {
-                group.push(path(&closed_d(&band)).attr("fill", bristle_tone(color, PEN_POOL_TONE)));
+                group.push(
+                    path(&crate::edges::band_path(&band, banks.curved()))
+                        .attr("fill", bristle_tone(color, PEN_POOL_TONE)),
+                );
             }
         }
         let centers = left
@@ -487,7 +500,8 @@ pub(crate) fn dense_stroke_accents(
                     (t + PEN_POOL_SPAN).min(1.0),
                 ) {
                     group.push(
-                        path(&closed_d(&band)).attr("fill", bristle_tone(color, PEN_POOL_TONE)),
+                        path(&crate::edges::band_path(&band, banks.curved()))
+                            .attr("fill", bristle_tone(color, PEN_POOL_TONE)),
                     );
                 }
             }
@@ -506,9 +520,10 @@ pub(crate) fn oil_mix_streak(
     right: &[Point],
     color: &str,
     seed: Seed,
-    closed: bool,
+    banks: Banks,
     width_normal: Option<Point>,
 ) -> Option<Element> {
+    let closed = banks.closed();
     let share = mix_share(Weight::OilPaint);
     if share <= 0.0 || hash01(0, seed, "oil-mix") >= share {
         return None;
@@ -529,7 +544,7 @@ pub(crate) fn oil_mix_streak(
                 far.reverse();
             }
             group.push(
-                path(&closed_d(&band))
+                path(&crate::edges::band_path(&band, banks.curved()))
                     .attr(
                         "fill",
                         mix(
@@ -1193,7 +1208,7 @@ fn oil_pastel_stroke(
             streak_band(left, right, closed, center, width, start, end),
         ) {
             group.push(
-                path(&closed_d(&band))
+                path(&crate::edges::band_path(&band, banks.curved()))
                     .attr("fill", mix(&other, color, 0.3))
                     .attr("filter", format!("url(#{core_tooth})")),
             );
@@ -1204,7 +1219,7 @@ fn oil_pastel_stroke(
             Weight::OilPastel,
             left,
             right,
-            closed,
+            banks,
             color,
             unit,
         ));
@@ -2575,7 +2590,7 @@ mod tests {
                 Weight::OilPaint,
                 &left,
                 &right,
-                false,
+                Banks::Open,
                 "#2468ac",
                 canvas.unit(),
             );

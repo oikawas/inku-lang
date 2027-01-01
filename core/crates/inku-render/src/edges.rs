@@ -186,3 +186,41 @@ pub(crate) fn masked(edge: Element, mask: &Element) -> Element {
     group.push(cut);
     group
 }
+
+/// A strip between two banks laid along a round edge: near bank, then the far
+/// bank backwards. Each bank is curved through its own samples.
+pub(crate) fn band_path(band: &[Point], curve: bool) -> String {
+    let half = band.len() / 2;
+    if !curve || half < 3 || !band.len().is_multiple_of(2) {
+        return polygon_path(band);
+    }
+    let n = format_number;
+    let mut d = String::new();
+    for (k, bank) in [&band[..half], &band[half..]].into_iter().enumerate() {
+        d.push_str(&format!(
+            "{} {} {}",
+            if k == 0 { "M" } else { " L" },
+            n(bank[0].x),
+            n(bank[0].y)
+        ));
+        for i in 0..half - 1 {
+            let (a, b, c, e) = (
+                bank[i.saturating_sub(1)],
+                bank[i],
+                bank[i + 1],
+                bank[(i + 2).min(half - 1)],
+            );
+            d.push_str(&format!(
+                " C {} {} {} {} {} {}",
+                n(b.x + (c.x - a.x) / 6.),
+                n(b.y + (c.y - a.y) / 6.),
+                n(c.x - (e.x - b.x) / 6.),
+                n(c.y - (e.y - b.y) / 6.),
+                n(c.x),
+                n(c.y)
+            ));
+        }
+    }
+    d.push_str(" Z");
+    d
+}

@@ -871,7 +871,7 @@ pub(crate) fn hand_line(
             &right,
             OilPaintStyle::stroke(&style.color, style.stroke_opacity, context.canvas),
             seed,
-            false,
+            crate::media::Banks::Open,
         ));
     } else if instruction.weight != Weight::Computer {
         // A computer line is drawn by its lattice cells alone (render engine 84).
@@ -894,7 +894,7 @@ pub(crate) fn hand_line(
                     instruction.weight,
                     &run[..middle],
                     &right,
-                    false,
+                    crate::media::Banks::Open,
                     &style.color,
                     context.canvas.unit(),
                 ));
@@ -1053,6 +1053,11 @@ fn hand_contour_of(
             return with_texture_filter(group, instruction.weight, context.use_filters);
         }
     }
+    let banks = if stroke.closed {
+        crate::media::Banks::Ring { curve }
+    } else {
+        crate::media::Banks::Open
+    };
     if crate::media::owns(instruction.weight) && context.profile != SvgProfile::Compat {
         // A filled face of these media carries its own edge (`media::fill`).
         if closed && style.fill && crate::accepted_fills::solid_fill(instruction) {
@@ -1066,11 +1071,7 @@ fn hand_contour_of(
             instruction.weight,
             &stroke.left,
             &stroke.right,
-            if stroke.closed {
-                crate::media::Banks::Ring { curve }
-            } else {
-                crate::media::Banks::Open
-            },
+            banks,
             &style.color,
             style.stroke_opacity,
             context.seed_for(instruction),
@@ -1094,7 +1095,7 @@ fn hand_contour_of(
                 OilPaintStyle::stroke(&style.color, style.stroke_opacity, context.canvas)
             },
             context.seed_for(instruction),
-            closed,
+            banks,
         );
         if instruction.surface_intensity == SurfaceIntensity::Dense
             && !(closed && style.fill && crate::accepted_fills::solid_fill(instruction))
@@ -1103,7 +1104,7 @@ fn hand_contour_of(
                 instruction.weight,
                 &stroke.left,
                 &stroke.right,
-                closed,
+                banks,
                 &style.color,
                 context.canvas.unit(),
             ));
@@ -1149,7 +1150,7 @@ fn hand_contour_of(
                             instruction.weight,
                             &stroke.left,
                             &stroke.right,
-                            closed,
+                            banks,
                             &style.color,
                             context.canvas.unit(),
                         ));

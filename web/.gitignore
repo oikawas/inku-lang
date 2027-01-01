@@ -25,4 +25,4 @@ vite.config.ts.timestamp-*
 
 # Keep local builds out; commit only the registered distribution.
 /static/experimental/ddl-3d/*
-!/static/experimental/ddl-3d/museum-126-e804d756/
+!/static/experimental/ddl-3d/museum-127-f53a9875/

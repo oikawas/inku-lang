@@ -386,6 +386,52 @@ pub fn closed_contour_with_variation(
     varied_round(points, center, variation, seed, amplitude, extent(points))
 }
 
+// Walk the perimeter in arc length and displace along the outward normal.
+pub(crate) fn varied_outline(
+    points: &[Point],
+    variation: &Variation,
+    seed: Seed,
+    amplitude: f64,
+) -> Vec<Point> {
+    let n = points.len();
+    let size = crate::edges::outline_sides(points);
+    let small = small(size);
+    let (amplitude, bend) = limited_amplitude(points, variation, amplitude, small);
+    let cap = small.map_or(SWAY_CAP_SHARE, |s| 0.05 + (SWAY_CAP_SHARE - 0.05) * s.ratio) * size.0;
+    let length = crate::mark_paths::measured_path_length(points, true);
+    let area = points
+        .iter()
+        .zip(points.iter().cycle().skip(1))
+        .map(|(a, b)| a.x * b.y - a.y * b.x)
+        .sum::<f64>();
+    let outward = if area < 0. { -1. } else { 1. };
+    let cycles = frequency_cycles(variation.frequency);
+    let cycles = small.map_or(cycles, |s| {
+        (length / s.wave).round_ties_even().clamp(2., cycles)
+    });
+    let mut along = 0.;
+    let mut varied = Vec::with_capacity(n);
+    for (k, p) in points.iter().enumerate() {
+        let a = points[(k + n - 1) % n];
+        let b = points[(k + 1) % n];
+        let d = periodic(
+            along / length.max(1e-9),
+            variation,
+            seed,
+            k,
+            amplitude.min(cap),
+            cycles,
+        );
+        let scale = outward * d / distance(a, b).max(1e-9);
+        varied.push(Point::new(
+            p.x + (b.y - a.y) * scale,
+            p.y - (b.x - a.x) * scale,
+        ));
+        along += distance(*p, b);
+    }
+    bend_whole(points, varied, variation, seed, bend)
+}
+
 // A sampled circle may miss a diameter. Use the stated size at the 3% boundary.
 pub(crate) fn varied_round(
     points: &[Point],

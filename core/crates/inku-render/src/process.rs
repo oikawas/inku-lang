@@ -653,7 +653,14 @@ impl ReserveUnion {
     /// of overlapping contours too large to melt within the work limit; the
     /// second part lists the first contour (an index into `contours`) of each
     /// such cluster, so a caller can say the reserve was not drawn.
-    pub(crate) fn new(contours: &[Vec<Point>]) -> (Option<Self>, Vec<usize>) {
+    #[cfg(test)]
+    fn new(contours: &[Vec<Point>]) -> (Option<Self>, Vec<usize>) {
+        Self::from_contours(contours, &[])
+    }
+    pub(crate) fn from_contours(
+        contours: &[Vec<Point>],
+        nonzero: &[bool],
+    ) -> (Option<Self>, Vec<usize>) {
         let mut shapes: Vec<Vec<Point>> = Vec::new();
         let mut origins: Vec<usize> = Vec::new();
         let mut too_complex: Vec<usize> = Vec::new();
@@ -699,7 +706,11 @@ impl ReserveUnion {
         }
         let mut pieces = Vec::new();
         for members in groups.into_values() {
-            if let [only] = members.as_slice() {
+            // Split a painted path at its crossings even when reserved alone.
+            // The resulting disjoint trapezoids are safe for evenodd clipping.
+            if let [only] = members.as_slice()
+                && !nonzero.get(origins[*only]).copied().unwrap_or(false)
+            {
                 pieces.push(Piece {
                     bbox: boxes[*only],
                     points: shapes[*only].clone(),

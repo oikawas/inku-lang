@@ -21,7 +21,7 @@ pub(crate) fn shape_bbox(
     instruction: &Instruction,
     context: MarkContext<'_>,
 ) -> Option<(f64, f64, f64, f64)> {
-    if !context.geometry_transform.is_identity() {
+    if instruction.is_outline_face() || !context.geometry_transform.is_identity() {
         let contour = surface_contour(geometry, instruction, context)?;
         let min_x = contour
             .iter()
@@ -98,6 +98,7 @@ pub(crate) fn mark_bbox(
 ) -> Option<(f64, f64, f64, f64)> {
     let canvas = context.canvas;
     let (center, half) = match geometry {
+        _ if instruction.is_outline_face() => return shape_bbox(geometry, instruction, context),
         MarkGeometry::Line { .. } | MarkGeometry::FreeLine { .. } => return None,
         MarkGeometry::Crescent { center, size } => {
             let size = size_to_pixels(size, canvas);
@@ -296,6 +297,9 @@ pub(crate) fn surface_contour(
     if let Some(points) = crate::mix::followed(instruction) {
         return Some(points);
     }
+    if instruction.is_outline_face() {
+        return Some(crate::marks::outline_contour(instruction, context));
+    }
     if let Some(points) = swayed_mark_contour(geometry, instruction, context) {
         return Some(if context.geometry_transform.is_identity() {
             points
@@ -385,6 +389,56 @@ pub(crate) fn surface_contour(
     })
 }
 
+pub(crate) fn winding(p: Point, points: &[Point]) -> i32 {
+    let mut n = 0;
+    for (j, a) in points.iter().enumerate() {
+        let b = points[(j + 1) % points.len()];
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y) {
+            n += if b.y > a.y { 1 } else { -1 };
+        }
+    }
+    n
+}
+pub(crate) fn contains(p: Point, points: &[Point], nonzero: bool) -> bool {
+    if nonzero {
+        winding(p, points) != 0
+    } else {
+        point_in_polygon(p, points)
+    }
+}
+
+/// Reduce crossings to the boundaries of visible intervals. Ordinary shapes
+/// retain their original sorted pairs, including ties.
+pub(crate) fn crossings(mut hits: Vec<(f64, i32)>, nonzero: bool) -> Vec<f64> {
+    hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut n = 0;
+    hits.into_iter()
+        .filter_map(|(x, step)| {
+            let before = n;
+            n += step;
+            (!nonzero || before == 0 || n == 0).then_some(x)
+        })
+        .collect()
+}
+
+#[test]
+fn overlapping_turns_keep_their_stipples_and_hatches() {
+    let rect = [
+        Point::new(0., 0.),
+        Point::new(3., 0.),
+        Point::new(3., 2.),
+        Point::new(0., 2.),
+    ];
+    let path = [rect, rect].concat();
+    let p = Point::new(1., 1.);
+    assert!(!contains(p, &path, false));
+    assert!(contains(p, &path, true));
+    assert_eq!(
+        line_spans(true, &path, p, Point::new(1., 0.)),
+        vec![(-1., 2.)]
+    );
+}
+
 pub(crate) fn point_in_polygon(point: Point, contour: &[Point]) -> bool {
     let mut inside = false;
     for index in 0..contour.len() {
@@ -401,6 +455,7 @@ pub(crate) fn point_in_polygon(point: Point, contour: &[Point]) -> bool {
 }
 
 pub(crate) fn scanline_segments(
+    nonzero: bool,
     contour: &[Point],
     angle: f64,
     spacing: f64,
@@ -430,10 +485,13 @@ pub(crate) fn scanline_segments(
             if (da <= 0.0 && db > 0.0) || (db <= 0.0 && da > 0.0) {
                 let t = da / (da - db);
                 let point = Point::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
-                hits.push(point.x * direction.x + point.y * direction.y);
+                hits.push((
+                    point.x * direction.x + point.y * direction.y,
+                    if db > da { 1 } else { -1 },
+                ));
             }
         }
-        hits.sort_by(f64::total_cmp);
+        let hits = crossings(hits, nonzero);
         for pair in (0..hits.len().saturating_sub(1)).step_by(2) {
             let start = Point::new(
                 normal.x * offset + direction.x * hits[pair],
@@ -452,7 +510,12 @@ pub(crate) fn scanline_segments(
     result
 }
 
-pub(crate) fn line_spans(contour: &[Point], point: Point, direction: Point) -> Vec<(f64, f64)> {
+pub(crate) fn line_spans(
+    nonzero: bool,
+    contour: &[Point],
+    point: Point,
+    direction: Point,
+) -> Vec<(f64, f64)> {
     let mut hits = Vec::new();
     for edge in 0..contour.len() {
         let a = contour[edge];
@@ -467,19 +530,20 @@ pub(crate) fn line_spans(contour: &[Point], point: Point, direction: Point) -> V
         if !(0.0..1.0).contains(&edge_t) {
             continue;
         }
-        hits.push(
+        hits.push((
             (delta.x + edge_vector.x * edge_t) * direction.x
                 + (delta.y + edge_vector.y * edge_t) * direction.y,
-        );
+            if denominator > 0. { 1 } else { -1 },
+        ));
     }
-    hits.sort_by(f64::total_cmp);
+    let hits = crossings(hits, nonzero);
     (0..hits.len().saturating_sub(1))
         .step_by(2)
         .map(|index| (hits[index], hits[index + 1]))
         .collect()
 }
 
-pub(crate) fn scatter(contour: &[Point], count: usize, seed: Seed) -> Vec<Point> {
+pub(crate) fn scatter(nonzero: bool, contour: &[Point], count: usize, seed: Seed) -> Vec<Point> {
     if count == 0 || contour.len() < 3 {
         return Vec::new();
     }
@@ -503,7 +567,7 @@ pub(crate) fn scatter(contour: &[Point], count: usize, seed: Seed) -> Vec<Point>
     let diagonal = (max_x - min_x).dhypot(max_y - min_y).max(1.0e-6);
     let rows = ((count as f64 * 1.6).sqrt().round_ties_even() as usize).max(2);
     let spacing = diagonal / rows as f64;
-    let segments = scanline_segments(contour, angle, spacing, seed);
+    let segments = scanline_segments(nonzero, contour, angle, spacing, seed);
     let lengths = segments
         .iter()
         .map(|(_, start, end)| (end.x - start.x).dhypot(end.y - start.y))
@@ -532,7 +596,7 @@ pub(crate) fn scatter(contour: &[Point], count: usize, seed: Seed) -> Vec<Point>
             );
             let drift = (n_stream.unit(salt_index as i64) - 0.5) * spacing * 0.8;
             let shifted = Point::new(point.x + normal.x * drift, point.y + normal.y * drift);
-            points.push(if point_in_polygon(shifted, contour) {
+            points.push(if contains(shifted, contour, nonzero) {
                 shifted
             } else {
                 point

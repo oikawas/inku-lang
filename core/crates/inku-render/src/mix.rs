@@ -7,6 +7,7 @@ use inku_score::math::DetFloat;
 use std::cell::RefCell;
 
 struct Shape {
+    nonzero: bool,
     color: String,
     paths: Vec<Vec<Point>>,
     closed: bool,
@@ -16,6 +17,13 @@ struct Shape {
 
 impl Shape {
     fn contains(&self, p: Point) -> bool {
+        if self.nonzero {
+            return self.filled
+                && self
+                    .paths
+                    .iter()
+                    .any(|path| crate::surface_geometry::winding(p, path) != 0);
+        }
         self.filled
             && self
                 .paths
@@ -121,7 +129,8 @@ pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: M
             );
         }
     });
-    if (instruction.stroke_width.is_some() || instruction.path.is_some())
+    if !instruction.is_outline_face()
+        && (instruction.stroke_width.is_some() || instruction.path.is_some())
         && matches!(
             geometry,
             MarkGeometry::Line { .. } | MarkGeometry::FreeLine { .. }
@@ -147,7 +156,9 @@ pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: M
     let canvas = context.canvas;
     let pixels = |p: Point| crate::geometry::point_to_pixels(p, canvas);
     let (points, closed) = match geometry {
-        MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } => {
+        MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to }
+            if !instruction.is_outline_face() =>
+        {
             (vec![place(pixels(from)), place(pixels(to))], false)
         }
         MarkGeometry::Arc(span) => {
@@ -189,7 +200,11 @@ pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: M
                     *p = crate::marks::rotated_instruction_point(instruction, context, *p);
                 }
             }
-            let step = points.len().div_ceil(48).max(1);
+            let step = if instruction.is_outline_face() {
+                1
+            } else {
+                points.len().div_ceil(48).max(1)
+            };
             (points.into_iter().step_by(step).collect(), true)
         }
     };
@@ -208,7 +223,7 @@ pub(crate) fn record(
         context,
         vec![points],
         closed,
-        closed && instruction.filled,
+        closed && (instruction.filled || instruction.is_outline_face()),
     );
 }
 
@@ -280,6 +295,7 @@ fn record_paths(
         );
         h.current = Some(h.shapes.len());
         h.shapes.push(Shape {
+            nonzero: instruction.is_outline_face(),
             paths,
             bbox,
             color,
@@ -454,6 +470,7 @@ fn overlaps(shapes: &[Shape], shape: &Shape, colors: &[String]) -> Vec<String> {
 #[test]
 fn adjacent_strips_add_up_but_duplicate_coats_do_not() {
     let strip = |x: f64, w: f64| Shape {
+        nonzero: false,
         color: "red".into(),
         closed: true,
         filled: true,

@@ -31,7 +31,7 @@ def count_field_description(limits: Limits = DEFAULT_LIMITS) -> str:
 COUNT_FIELD_DESCRIPTION = count_field_description(DEFAULT_LIMITS)
 
 Coord = tuple[float, float]
-ScoreVersion = Literal["0.29.0", "0.28.0", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
+ScoreVersion = Literal["0.30.0", "0.29.0", "0.28.0", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
 
 Primitive = Literal[
     "line",
@@ -1083,9 +1083,24 @@ class Instruction(BaseModel):
         return self
 
 
+def is_outline_face(ins: "Instruction") -> bool:
+    path = ins.path
+    if (ins.primitive not in {"line", "free_line"} or ins.stroke_width is not None
+            or not (ins.filled or ins.surface is not None)
+            or not path or len(path) < 4 or path[0] != path[-1]):
+        return False
+    x, y = path[0]
+    u, v = next((point for point in path if point != path[0]), path[0])
+    for px, py in path:
+        a, b = (u - x) * (py - y), (v - y) * (px - x)
+        if abs(a - b) > 1e-14 * (abs(a) + abs(b)):
+            return True
+    return False
+
+
 def closed_solid_fill(ins: "Instruction") -> bool:
     """閉じた図形の平らな塗りか。Score 0.17.0 より前は、濃淡の指定はこの痕にしか届かない。"""
-    closed = ins.primitive in CLOSED_SHAPES or ins.primitive == "point" or ins.arc_form == "crescent"
+    closed = is_outline_face(ins) or ins.primitive in CLOSED_SHAPES or ins.primitive == "point" or ins.arc_form == "crescent"
     solid = ins.surface is None or ins.surface.texture in {"none", "solid"}
     return closed and solid and fill_is_asked_for(ins)
 
@@ -1692,28 +1707,28 @@ class ScoreBody(BaseModel):
     @model_validator(mode="after")
     def _validate_composite_arrangements(self) -> "Score":
         """A composite is one contiguous, non-overlapping instruction span."""
-        if self.version != "0.29.0" and (
+        if self.version not in {"0.30.0", "0.29.0"} and (
             any(i.fade_within is not None for i in self.instructions)
             or isinstance(self, Score) and any(i.fade_within is not None for t in self.object_templates for i in t.body.instructions)
         ):
             raise ValueError("fade_within requires Score version 0.29.0")
-        if self.version not in {"0.28.0", "0.29.0"} and any(
+        if self.version not in {"0.28.0", "0.29.0", "0.30.0"} and any(
             i.path is not None or i.stroke_width is not None
             or (i.arrangement and i.arrangement.follow_path is not None) for i in self.instructions
         ):
             raise ValueError("path geometry requires Score version 0.28.0")
-        if self.version not in {"0.27.0", "0.28.0", "0.29.0"} and any(instruction.weight == "technical_pen" for instruction in self.instructions):
+        if self.version not in {"0.27.0", "0.28.0", "0.29.0", "0.30.0"} and any(instruction.weight == "technical_pen" for instruction in self.instructions):
             raise ValueError("technical pen requires Score version 0.27.0")
-        if self.version not in {"0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.29.0"} and any(
+        if self.version not in {"0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.29.0", "0.30.0"} and any(
             instruction.process is not None for instruction in self.instructions
         ):
             raise ValueError("process requires Score version 0.25.0")
-        if self.version not in {"0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.29.0"} and any(
+        if self.version not in {"0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.29.0", "0.30.0"} and any(
             instruction.weight in {"gouache", "watercolor", "oil_pastel", "painting_knife", "etching"}
             for instruction in self.instructions
         ):
             raise ValueError("a Saijiki v3 tool requires Score version 0.24.0")
-        version = "0.22.0" if self.version in {"0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.29.0"} else self.version
+        version = "0.22.0" if self.version in {"0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.29.0", "0.30.0"} else self.version
         if version == "0.1.0" and any(
             instruction.arc_form is not None for instruction in self.instructions
         ):
@@ -1939,7 +1954,7 @@ class ScoreBody(BaseModel):
             row = instruction.arrangement
             if row and row.resolved and isinstance(row.resolved.recipe, PolylineRecipe):
                 vertices = row.resolved.recipe.points
-                if (self.version not in {"0.26.0", "0.27.0", "0.28.0", "0.29.0"} or row.jitter != 0 or row.path != "none"
+                if (self.version not in {"0.26.0", "0.27.0", "0.28.0", "0.29.0", "0.30.0"} or row.jitter != 0 or row.path != "none"
                         or row.rhythm_spacing != "none" or isinstance(row.resolved.anchor, EnclosingGroupPlacementAnchor)
                         or (row.fade == "directional" and vertices[0] == vertices[-1])):
                     raise ValueError("invalid polyline arrangement or edition")
@@ -2044,11 +2059,11 @@ class Score(ScoreBody):
 
     @model_validator(mode="after")
     def _validate_object_templates(self) -> "Score":
-        if self.object_templates and self.version not in {"0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.29.0"}:
+        if self.object_templates and self.version not in {"0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0", "0.29.0", "0.30.0"}:
             raise ValueError("object templates require Score version 0.23.0")
         owners: set[int] = set()
         for template in self.object_templates:
-            if self.version not in {"0.27.0", "0.28.0", "0.29.0"} and any(instruction.weight == "technical_pen" for instruction in template.body.instructions):
+            if self.version not in {"0.27.0", "0.28.0", "0.29.0", "0.30.0"} and any(instruction.weight == "technical_pen" for instruction in template.body.instructions):
                 raise ValueError("technical pen requires Score version 0.27.0")
             if template.instruction_index in owners:
                 raise ValueError("object template owners must be unique")

@@ -173,7 +173,8 @@ impl Field {
         if i.fade_within.is_none() || !native(i, true) || c.profile == SvgProfile::Compat {
             return None;
         }
-        let baked = !c.geometry_transform.is_identity()
+        let baked = i.is_outline_face()
+            || !c.geometry_transform.is_identity()
             || i.stroke_width.is_some()
             || (i.primitive == Primitive::Arc && i.arc_form.is_none());
         let mut f = Self::measure(i, c, points, baked, 0.)?;
@@ -195,6 +196,18 @@ impl Field {
         let half = crate::marks::mark_width(i, c.canvas) * 0.5;
         match g {
             MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } => {
+                if i.is_outline_face() {
+                    if native(i, crate::accepted_fills::solid_fill(i)) {
+                        return None;
+                    }
+                    return Self::measure(
+                        i,
+                        c,
+                        &crate::surface_geometry::surface_contour(g, i, c)?,
+                        true,
+                        0.,
+                    );
+                }
                 if native(i, i.stroke_width.is_some()) {
                     return None;
                 }
@@ -245,10 +258,11 @@ impl Field {
 }
 
 fn is_run(i: &Instruction) -> bool {
-    matches!(
-        i.primitive,
-        Primitive::Line | Primitive::FreeLine | Primitive::Arc
-    )
+    !i.is_outline_face()
+        && matches!(
+            i.primitive,
+            Primitive::Line | Primitive::FreeLine | Primitive::Arc
+        )
 }
 
 pub(crate) fn apply(

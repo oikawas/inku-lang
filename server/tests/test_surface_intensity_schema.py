@@ -6,6 +6,19 @@ from pydantic import ValidationError
 from inku_server.schema import Instruction, Score
 
 
+def test_painted_loop_can_fade_without_rejecting_older_paths() -> None:
+    from inku_server.schema import is_outline_face
+
+    a, b, c, d = [0.1, 0.1], [0.9, 0.9], [0.9, 0.1], [0.1, 0.9]
+    mark = {"primitive": "line", "from": a, "to": b, "path": [a, b, c, d, a], "filled": True}
+    for version in ("0.28.0", "0.30.0"):
+        value = mark if version == "0.28.0" else {**mark, "fade_within": "outward"}
+        score = Score.model_validate({"version": version, "instructions": [value]})
+        assert is_outline_face(score.instructions[0])
+    for change in ({"filled": False}, {"path": [a, b, a]}, {"stroke_width": [0.1, 0.1]}):
+        assert not is_outline_face(Instruction.model_validate({**mark, **change}))
+
+
 def test_surface_intensity_wire_defaults_and_supported_fill_domain() -> None:
     old = {"version": "0.3.0", "instructions": [{"primitive": "circle", "filled": True}]}
     original = Score.model_validate(old).model_dump_json(by_alias=True)

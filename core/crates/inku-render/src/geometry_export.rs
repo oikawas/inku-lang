@@ -176,7 +176,13 @@ fn mark_bounds(
         geometry,
         instruction,
         MarkContext {
-            geometry_transform: AffineTransform::identity(),
+            // A painted path is already in page coordinates and exports an
+            // identity matrix. Keep its baked transform for the paint bounds.
+            geometry_transform: if instruction.is_outline_face() {
+                context.geometry_transform
+            } else {
+                AffineTransform::identity()
+            },
             ..context
         },
     )
@@ -1316,6 +1322,8 @@ fn export_scene(
             let instruction = &copy.instruction;
             let geometry = MarkGeometry::of(instruction).map_err(|e| e.to_string())?;
             let context = context_of(instruction, performed, instance_index, copy.effects);
+            let (face, context) = crate::marks::outline_transform(instruction, context);
+            let instruction: &Instruction = &face;
             if instruction.primitive == Primitive::Arc && instruction.arc_form.is_none() {
                 arc_appearances.insert(
                     (performed_index, instance_index),
@@ -1344,6 +1352,19 @@ fn export_scene(
             let mut transform = performed.transform.compose(rotation);
             let points = |p: Vec<Point>| p.into_iter().map(|p| xy(p, unit)).collect::<Vec<_>>();
             let mut shape = match geometry {
+                _ if instruction.is_outline_face() => {
+                    transform = AffineTransform::identity();
+                    GeometryShape::Contour {
+                        points: points(
+                            crate::surface_geometry::surface_contour(
+                                geometry,
+                                instruction,
+                                context,
+                            )
+                            .unwrap_or_default(),
+                        ),
+                    }
+                }
                 MarkGeometry::Circle { center, radius } => GeometryShape::Round {
                     center: xy(point_to_pixels(center, canvas), unit),
                     radii: [radius, radius],
@@ -1507,6 +1528,7 @@ fn export_scene(
                 .templates
                 .contains_key(&performed.original_instruction_index);
             if matches!(painting, Painting::DrawnLines)
+                && !instruction.is_outline_face()
                 && !is_object
                 && matches!(geometry, MarkGeometry::Line { .. })
             {
@@ -1613,7 +1635,8 @@ fn export_scene(
                     }
                     appearance
                 })?;
-                if let MarkGeometry::FreeLine { from, to } = geometry
+                if !instruction.is_outline_face()
+                    && let MarkGeometry::FreeLine { from, to } = geometry
                     && let Some(boxed) = &boxed_obstacles
                 {
                     let (path, _) = free_line_centerline(instruction, from, to, context, boxed);
@@ -1665,7 +1688,7 @@ fn export_scene(
                 color: style.color,
                 width: style.width / unit,
                 stroke_width: instruction.stroke_width.filter(|[a, b]| a != b),
-                filled: style.fill,
+                filled: style.fill || instruction.is_outline_face(),
                 opacity: if style.fill {
                     style.fill_opacity.unwrap_or(style.stroke_opacity)
                 } else {
@@ -2526,6 +2549,25 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_rotated_painted_loop_exports_one_filled_contour_in_page_coordinates() {
+        let mark = serde_json::json!({"primitive":"line","from":[0.2,0.4],"to":[0.8,0.6],
+            "path":[[0.2,0.4],[0.8,0.4],[0.8,0.6],[0.2,0.6],[0.2,0.4]],"filled":true,
+            "rotation":90,"weight":"gouache","color":"red","fade_within":"left_to_right"});
+        let (request, hard, budget) = scene_request(serde_json::json!([mark]), "0.30.0");
+        let scene = export_geometry(&request, &hard, budget, 16).unwrap();
+        let m = &scene.marks[0];
+        assert!(m.filled);
+        let GeometryShape::Contour { points } = &m.shape else {
+            panic!("painted face")
+        };
+        assert!(points.iter().all(|[x, _]| (0.399..=0.601).contains(x)));
+        assert!(points.iter().any(|p| p[1] < 0.21));
+        assert_eq!(m.transform, [1., 0., 0., 1., 0., 0.]);
+        let [left, top, width, height] = m.appearance.as_ref().unwrap().bounds;
+        assert!(points.iter().all(|[x,y]|(left..=left+width).contains(x)&&(top..=top+height).contains(y)));
     }
 
     #[test]

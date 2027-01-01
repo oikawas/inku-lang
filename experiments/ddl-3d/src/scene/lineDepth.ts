@@ -40,7 +40,7 @@ export function lineDepthLayout(marks: GeometryMark[], canvas: XY) {
   });
   const pins: { node: number; mark: GeometryMark }[] = [];
   // Other solids stay rigid. A line's endpoint follows the solid's own depth.
-  const rigid = marks.filter(mark => mark.primitive !== 'line').map(mark => {
+  const rigid = marks.filter(mark => mark.primitive !== 'line' || mark.shape.kind === 'contour' && mark.filled).map(mark => {
     const [a, b, c, d, e, f] = mark.transform, det = a*d - b*c;
     return { mark, contains(point: XY) {
       if (Math.abs(det) < 1e-8) return false;

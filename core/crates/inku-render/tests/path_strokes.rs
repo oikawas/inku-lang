@@ -23,6 +23,18 @@ fn draw(mark: serde_json::Value, profile: SvgProfile) -> String {
     .unwrap()
 }
 #[test]
+fn a_loop_is_a_face_in_display_and_compat_only_when_painted() {
+    for profile in [SvgProfile::Display, SvgProfile::Compat] {
+        let mut mark = json!({"primitive":"line","from":[0.2,0.2],"to":[0.8,0.8],"path":[[0.2,0.2],[0.8,0.2],[0.8,0.8],[0.2,0.8],[0.2,0.2]],"weight":"technical_pen","color":"red"});
+        let bare = draw(mark.clone(), profile);
+        mark["filled"] = json!(true);
+        let face = draw(mark, profile);
+        assert_ne!(bare, face);
+        assert!(face.contains("fill=\"#cc0000\""));
+        assert!(!face.contains("stroke-face"));
+    }
+}
+#[test]
 fn materials_and_widths() {
     for weight in inku_score::Weight::ALL {
         for width in [0.01, 0.03, 0.08, 0.25] {

@@ -7,7 +7,7 @@ use crate::marks::MarkContext;
 use crate::types::{Instruction, Point};
 
 /// Area, and the direction and side ratio of the principal axes, of a polygon.
-fn moments(points: &[Point]) -> Option<(f64, f64, f64)> {
+pub(crate) fn moments(points: &[Point]) -> Option<(f64, f64, f64)> {
     let n = points.len();
     if n < 3 {
         return None;

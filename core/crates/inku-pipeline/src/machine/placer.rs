@@ -105,7 +105,11 @@ fn placed(line: &str, id: usize, c: &PipelineConfig, units: [f64; 2]) -> Option<
         crate::core_boundary::compile_committed(doc, &c.definitions, &c.compiler).ok()?;
     let score = delivery.score?;
     let item = score.instructions.first()?;
-    let shape = serde_json::to_value(item.primitive).ok()?;
+    let shape = if item.is_outline_face() {
+        json!("outline shape")
+    } else {
+        serde_json::to_value(item.primitive).ok()?
+    };
     let bbox = laws::sentence_box(&n, units);
     let mut row = json!({"sentence":id,"shape":shape,"box":bbox});
     if n.count > 1 || score.instructions.len() > 1 || n.kind == PlaceKind::Range {
@@ -113,6 +117,9 @@ fn placed(line: &str, id: usize, c: &PipelineConfig, units: [f64; 2]) -> Option<
     }
     let center = laws::center(bbox);
     row["center"] = json!(center);
+    if item.has_closed_path() {
+        return Some(row);
+    }
     row["angle"] = json!(n.rotation);
     if let (Some(a), Some(b)) = (&item.from_, &item.to) {
         row["ends"] = json!([a, b]);

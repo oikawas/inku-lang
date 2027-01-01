@@ -17,7 +17,7 @@ use crate::materials::{texture_filter_id, with_texture_filter};
 use crate::palette::resolve_color;
 use crate::stroke::{ContourStrokeRequest, StrokeTerminal, synthesize_contour};
 use crate::surface_geometry::{
-    line_spans, point_in_polygon, scanline_segments, scatter, shape_bbox, surface_contour,
+    line_spans, scanline_segments, scatter, shape_bbox, surface_contour,
 };
 use crate::svg::{Element, Node, format_number};
 use crate::types::{
@@ -1266,7 +1266,7 @@ fn stipple_face(
                     + cell
                         * (row as f64 + STIPPLE_JITTER * (hash01(index, seed, "stipple-y") - 0.5)),
             );
-            if !point_in_polygon(point, contour) {
+            if !crate::surface_geometry::contains(point, contour, instruction.is_outline_face()) {
                 continue;
             }
             let t =
@@ -1586,7 +1586,10 @@ fn render_vectors(
             let count = ((SURFACE_MARK_MAX as f64 * cover * count_ratio) as usize)
                 .min(((22.0 + density * 120.0) * area_factor * cover * count_ratio) as usize);
             let radius = (context.canvas.unit() * (0.002 + scale * 0.004)).max(0.45) * size;
-            for (index, point) in scatter(contour, count, seed).into_iter().enumerate() {
+            for (index, point) in scatter(instruction.is_outline_face(), contour, count, seed)
+                .into_iter()
+                .enumerate()
+            {
                 // A dab is at most 1.65 `radius` round, and its stroke runs at
                 // most 1.75 of that from its point.
                 if !reaches_canvas(instruction, context, point, point, radius * 3.0) {
@@ -1638,7 +1641,13 @@ fn render_vectors(
                     + (hash01(layer as i64, seed, "wash-angle") - 0.5) * 16_f64.to_radians();
                 let mut bodies = Vec::new();
                 let mut streaks = Vec::new();
-                for (_, start, end) in scanline_segments(contour, angle, spacing, layer_seed) {
+                for (_, start, end) in scanline_segments(
+                    instruction.is_outline_face(),
+                    contour,
+                    angle,
+                    spacing,
+                    layer_seed,
+                ) {
                     let sweep_width = mark_width(instruction, context.canvas).max(
                         band_spacing
                             * (SURFACE_WASH_WIDTH_BASE
@@ -1741,9 +1750,10 @@ fn render_vectors(
                     let row_point =
                         Point::new(center.x + normal.x * offset, center.y + normal.y * offset);
                     let stroke_index = row + layer as i64 * 4096;
-                    for (span_index, (start_t, end_t)) in line_spans(contour, row_point, direction)
-                        .into_iter()
-                        .enumerate()
+                    for (span_index, (start_t, end_t)) in
+                        line_spans(instruction.is_outline_face(), contour, row_point, direction)
+                            .into_iter()
+                            .enumerate()
                     {
                         let start = Point::new(
                             row_point.x + direction.x * start_t,
@@ -1850,7 +1860,7 @@ pub(crate) fn render_surface(
     if matches!(
         surface.texture,
         SurfaceTexture::None | SurfaceTexture::Solid
-    ) || !owns_surface(instruction.primitive)
+    ) || (!instruction.is_outline_face() && !owns_surface(instruction.primitive))
     {
         return None;
     }
@@ -2221,7 +2231,7 @@ mod tests {
             Point::new(5.0, 4.0),
             Point::new(0.0, 10.0),
         ];
-        let points = scatter(&contour, 40, 17);
+        let points = scatter(false, &contour, 40, 17);
         assert!(!points.is_empty());
         assert!(
             points

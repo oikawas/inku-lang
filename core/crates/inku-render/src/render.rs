@@ -241,7 +241,7 @@ pub fn build_render_metadata(score: &Score, profile: SvgProfile) -> RenderMetada
         .copied()
         .filter_map(|(instruction_index, instruction)| {
             let surface = instruction.surface.as_ref()?;
-            (owns_surface(instruction.primitive)
+            ((instruction.is_outline_face() || owns_surface(instruction.primitive))
                 && !matches!(
                     surface.texture,
                     SurfaceTexture::None | SurfaceTexture::Solid
@@ -324,6 +324,9 @@ pub(crate) fn process_bbox(
     };
     let unit = context.canvas.unit();
     let (x, y, width, height) = match geometry {
+        _ if instruction.is_outline_face() => {
+            crate::surface_geometry::shape_bbox(geometry, instruction, context)?
+        }
         MarkGeometry::Line { from, to } => {
             let (from, to) = ends(from, to);
             process::open_bbox(from, to, false, unit)
@@ -917,6 +920,8 @@ pub(crate) fn paint_object_body(
                 )),
                 ..context
             };
+            let (face, context) = crate::marks::outline_transform(instruction, context);
+            let instruction: &Instruction = &face;
             check_mark_extent(geometry, instruction, context)?;
             crate::mix::mark(geometry, instruction, context);
             drawn(
@@ -1229,7 +1234,9 @@ fn plain_outline(
     instruction: &Instruction,
     context: MarkContext<'_>,
 ) -> Option<Vec<crate::types::Point>> {
-    if let MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } = geometry {
+    if !instruction.is_outline_face()
+        && let MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } = geometry
+    {
         let end = |point| {
             crate::marks::geometry_point(
                 instruction,
@@ -1959,6 +1966,7 @@ fn render_attempt(
     let mut reserve_used = false;
     let (reserve, reserve_too_complex): (Option<ReserveUnion>, bool) = {
         let mut contours = Vec::new();
+        let mut nonzero = Vec::new();
         let mut owners = Vec::new();
         for (performed_index, (instruction, performed)) in ordered.iter() {
             if process_of(*performed_index, instruction) != Some(Process::Reserved)
@@ -2000,6 +2008,8 @@ fn render_attempt(
                     oil_fill_pass_limit,
                     effects: copy.1,
                 };
+                let (face, context) = crate::marks::outline_transform(single, context);
+                let single: &Instruction = &face;
                 if let Some(mut contour) =
                     crate::surface_geometry::surface_contour(geometry, single, context)
                 {
@@ -2010,11 +2020,12 @@ fn render_attempt(
                         }
                     }
                     contours.push(contour);
+                    nonzero.push(single.is_outline_face());
                     owners.push(performed.original_instruction_index);
                 }
             }
         }
-        let (reserve, too_complex) = ReserveUnion::new(&contours);
+        let (reserve, too_complex) = ReserveUnion::from_contours(&contours, &nonzero);
         // One warning for each cluster of reserves that could not be melted,
         // naming the first of them.
         for &contour in &too_complex {
@@ -2259,6 +2270,8 @@ fn render_attempt(
                     oil_fill_pass_limit,
                     effects: MarkEffects { take, ..copy.1 },
                 };
+                let (face, context) = crate::marks::outline_transform(single, context);
+                let single: &Instruction = &face;
                 check_mark_extent(geometry, single, context)?;
                 if take == 0 {
                     crate::mix::mark(geometry, single, context);

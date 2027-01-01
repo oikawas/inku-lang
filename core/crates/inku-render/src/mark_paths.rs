@@ -141,7 +141,7 @@ pub(crate) fn uses_hand_stroke(weight: Weight) -> bool {
 }
 
 fn instruction_support(instruction: &Instruction, support: Support) -> Support {
-    if is_closed(instruction.primitive) {
+    if instruction.is_outline_face() || is_closed(instruction.primitive) {
         return support;
     }
     instruction.surface.as_ref().map_or(support, |surface| {
@@ -951,7 +951,11 @@ pub(crate) fn hand_contour(
     };
     let mut base_width = style.width;
     if closed {
-        let (short, long) = crate::edges::sides(centerline);
+        let (short, long) = if instruction.is_outline_face() {
+            crate::edges::outline_sides(centerline)
+        } else {
+            crate::edges::sides(centerline)
+        };
         // Test the original width: on small grains and narrow reflections
         // the edge is the visible part of the mark.
         let thin = style.width > 0.5 * short || (long >= 8. * short && style.width > 0.15 * short);

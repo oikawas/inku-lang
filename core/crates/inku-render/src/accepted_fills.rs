@@ -8,7 +8,7 @@ use crate::geometry::{point_to_pixels, size_to_pixels};
 use crate::mark_geometry::MarkGeometry;
 use crate::mark_paths::{grid_step, polygon_path};
 use crate::marks::{MarkContext, MarkStyle, mark_style, weight_opacity};
-use crate::surface_geometry::{point_in_polygon, shape_bbox};
+use crate::surface_geometry::shape_bbox;
 use crate::svg::{Element, format_number};
 use crate::types::{
     ArcForm, Instruction, Point, Primitive, SurfaceIntensity, SurfaceTexture, SvgProfile, Weight,
@@ -50,7 +50,8 @@ fn active_for_closed_contour(instruction: &Instruction, closed_contour: bool) ->
     instruction.weight != Weight::OilPaint
         && !crate::media::owns(instruction.weight)
         && solid_fill(instruction)
-        && (closed_contour
+        && (instruction.is_outline_face()
+            || closed_contour
             || matches!(
                 instruction.primitive,
                 Primitive::Circle
@@ -194,7 +195,11 @@ fn interior_for_closed_contour(
     let path = crate::edges::face_path(instruction, context, contour);
     if instruction.weight == Weight::Computer {
         let id = identifier(context);
-        let cells = computer_cells(contour, grid_step(Weight::Computer, context.canvas));
+        let cells = computer_cells(
+            instruction.is_outline_face(),
+            contour,
+            grid_step(Weight::Computer, context.canvas),
+        );
         let step = grid_step(Weight::Computer, context.canvas);
         let silhouette = computer_runs(&cells, step, None);
         let colors =
@@ -895,7 +900,7 @@ fn engraving(
     definitions
 }
 
-fn computer_cells(contour: &[Point], step: f64) -> Vec<(i64, i64, usize)> {
+fn computer_cells(nonzero: bool, contour: &[Point], step: f64) -> Vec<(i64, i64, usize)> {
     const BAYER: [[u8; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
     let (x0, x1) = contour
         .iter()
@@ -912,7 +917,7 @@ fn computer_cells(contour: &[Point], step: f64) -> Vec<(i64, i64, usize)> {
     for l in (y0 / step).floor() as i64..=(y1 / step).ceil() as i64 {
         for k in (x0 / step).floor() as i64..=(x1 / step).ceil() as i64 {
             let (x, y) = (k as f64 * step, l as f64 * step);
-            if point_in_polygon(Point::new(x, y), contour) {
+            if crate::surface_geometry::contains(Point::new(x, y), contour, nonzero) {
                 let t = (0.2 * (x - x0) / width + (y - y0) / height) / 1.04;
                 let threshold =
                     (f64::from(BAYER[l.rem_euclid(4) as usize][k.rem_euclid(4) as usize]) + 0.5)
@@ -983,7 +988,7 @@ mod computer_lattice_tests {
             Point::new(806.0, 806.0),
             Point::new(794.0, 806.0),
         ];
-        let cells = computer_cells(&p, 18.0);
+        let cells = computer_cells(false, &p, 18.0);
         assert_eq!(cells.len(), 1);
         assert_eq!((cells[0].0, cells[0].1), (44, 44));
     }

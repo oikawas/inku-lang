@@ -21,6 +21,19 @@ fn bounds(points: &[Point]) -> [f64; 4] {
     )
 }
 
+pub(crate) fn outline_sides(points: &[Point]) -> (f64, f64) {
+    let Some((_, angle, _)) = crate::brush_dir::moments(points) else {
+        return sides(points);
+    };
+    let (s, c) = angle.dsin_cos();
+    sides(
+        &points
+            .iter()
+            .map(|p| Point::new(p.x * c + p.y * s, p.y * c - p.x * s))
+            .collect::<Vec<_>>(),
+    )
+}
+
 pub(crate) fn sides(points: &[Point]) -> (f64, f64) {
     let [l, t, r, b] = bounds(points);
     ((r - l).min(b - t), (r - l).max(b - t))

@@ -89,6 +89,49 @@ fn painted_source(
 }
 
 #[test]
+fn a_painted_path_keeps_its_points_and_surface_through_color_and_aerial_perspective() {
+    use crate::laws::{self, ComposedPlan, LawsContext, ScoreLimits};
+    let text = format!(
+        "{JA_HEAD}「月」（横0.1、縦0.1から横0.9、縦0.1から横0.9、縦0.5から横0.1、縦0.5から横0.1、縦0.1まで）に、青のガッシュの塗りの線を1本引く。\n画面の横0.5、縦0.8の位置に、直径0.2の緑の塗りの円を1個置く。"
+    );
+    let (ctx, plan) = context(&text, Ja);
+    let first = &ctx.score.instructions[0];
+    assert!(first.is_outline_face());
+    assert!(ctx.c9_layers().contains_key(&0));
+    assert!(ctx.now.looks[&0].read);
+    assert!((super::kasane_area(first, ctx.units) - 0.32).abs() < 1e-8);
+    let mut bare = first.clone();
+    bare.filled = false;
+    super::lay_flat(&mut bare);
+    assert!(!bare.filled);
+    let after = answered(&text, Ja, &c9_answer("red", "30-50", "keep")).unwrap();
+    let painted = compiled(&after, Ja);
+    assert_eq!(painted.instructions[0].path, first.path);
+    assert!(painted.instructions[0].is_outline_face());
+    let config = crate::focused_flow::config();
+    let composed = ComposedPlan {
+        plan: plan.printed.plan,
+        ranges: plan.printed.ranges,
+        joints: plan.printed.joints,
+    };
+    let laws = LawsContext::new(
+        ctx.score.clone(),
+        &composed,
+        &laws::board_test_palette(false),
+        "square",
+        ScoreLimits::of(&config.compiler),
+    )
+    .unwrap();
+    let aerial = json!({"main_law":"B15","laws":{"B15":{"layers":[0]}},"description_counts":[],"reason":"月"});
+    let chosen = laws::apply_laws_without_count_rule(&aerial, &laws, &composed).unwrap();
+    assert!(
+        chosen.print.numeric[0]
+            .as_ref()
+            .is_none_or(|n| n.size.is_none())
+    );
+}
+
+#[test]
 fn reprinting_polygons_keeps_each_side_count() {
     for (ja, en, sides) in [
         ("五角形", "pentagon", 5),

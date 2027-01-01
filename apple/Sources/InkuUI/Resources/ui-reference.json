@@ -1,12 +1,12 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.736",
-  "build": "1829",
-  "buildDate": "2027-01-01T08:47:47.018Z",
+  "version": "v2.15.742",
+  "build": "1835",
+  "buildDate": "2027-01-01T12:23:37.748Z",
   "versions": {
-    "ddlSpec": "46",
-    "ddlEngine": "94",
-    "renderEngine": "125"
+    "ddlSpec": "47",
+    "ddlEngine": "95",
+    "renderEngine": "126"
   },
   "canvasMetadata": {
     "square": {
@@ -1750,15 +1750,15 @@
         "diagnosticReason.conflicting_surface_densities": "一つの痕に、詰まり方の語（密な・疎な）が二つ書かれています。一つにしてください。",
         "diagnosticReason.conflicting_surface_underlayers": "一つの痕に、きめの下塗りが二つ書かれています。一つにしてください。",
         "diagnosticReason.conflicting_surface_processes": "一つの文に、削り跡・塗り残し・重ね描きのうち二つ以上が書かれています。それらを外して描きます。",
-        "diagnosticReason.unsupported_surface_fineness": "きめの語（細かい・粗い・密な・疎な）は、閉じた形の質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）にだけ使えます。",
-        "diagnosticReason.unsupported_surface_underlayer": "きめの下塗りは、閉じた形の質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）にだけ使えます。",
-        "diagnosticReason.unsupported_surface_without_face": "面を敷く語（点描・平行線・交差線・メゾチント・塗り）は、閉じた形にだけ効きます。線・弧・自由線では、その語を外して描きます。",
+        "diagnosticReason.unsupported_surface_fineness": "きめの語（細かい・粗い・密な・疎な）は、閉じた形の質感にだけ使えます。幅を書かず始点に戻る線・自由線も含みます。",
+        "diagnosticReason.unsupported_surface_underlayer": "きめの下塗りは、閉じた形の質感にだけ使えます。幅を書かず始点に戻る線・自由線も含みます。",
+        "diagnosticReason.unsupported_surface_without_face": "面を敷く語（点描・平行線・交差線・メゾチント・塗り）は、閉じた形と、幅を書かず始点に戻る線・自由線にだけ効きます。ここでは、その語を外して描きます。",
         "diagnosticReason.unsupported_fluctuation_on_point": "揺れの語は点には効きません。その語を外して点を描きます。",
         "diagnosticReason.unsupported_surface_intensity_for_digital": "デジタルの痕のさばき（濃い・程よい・薄い）は、塗りか質感の面がある時だけ効きます。ここでは、その語を外して描きます。",
         "diagnosticReason.unsupported_ink_spread_for_technical_pen": "製図ペンの痕には、にじみの揺れを使えません。ここでは、その語を外して描きます。",
-        "diagnosticReason.unsupported_continuity_without_line": "破線・点線は、線と自由線にだけ効きます。弧・閉じた形では、その語を外して描きます。",
-        "diagnosticReason.unsupported_surface_brushmarks": "刷毛目は、閉じた形（円・楕円・三角・四角・多角形・雲形）の面にだけ使えます。線・弧・自由線では外して描きます。",
-        "diagnosticReason.unsupported_process": "塗り残しは、線・弧・自由線には添えられません。その語を外して描きます。",
+        "diagnosticReason.unsupported_continuity_without_line": "破線・点線は線と自由線にだけ効きます。中を塗る輪郭や弧では、その語を外して描きます。",
+        "diagnosticReason.unsupported_surface_brushmarks": "刷毛目は、閉じた形と、幅を書かず始点に戻る線・自由線にだけ効きます。ここでは、その語を外して描きます。",
+        "diagnosticReason.unsupported_process": "塗り残しは、閉じた形と、幅を書かず始点に戻る線・自由線にだけ効きます。ここでは、その語を外して描きます。",
         "diagnosticReason.fluctuation_amplitude_without_quality": "揺れの幅の語（小さく・大きく）は、揺れる・波打つと一緒に書いてください。それだけでは揺れを作りません。",
         "diagnosticReason.ambiguous_entity_ownership": "この言葉がどの形のものか決められませんでした。",
         "diagnosticReason.imported_plugin_not_installed": "取り込んだ定義はこの機器に導入されていません。",
@@ -4011,15 +4011,15 @@
         "diagnosticReason.conflicting_surface_densities": "Two packing words (packed, sparse) are written on one mark. Write one.",
         "diagnosticReason.conflicting_surface_underlayers": "The texture word underpainted is written twice on one mark. Write it once.",
         "diagnosticReason.conflicting_surface_processes": "Two or more of scraped, reserved and restated are written on one sentence. Those words are left out and the mark is drawn without them.",
-        "diagnosticReason.unsupported_surface_fineness": "A texture word (fine-grained, coarse-grained, packed, sparse) goes only on the texture of a closed shape (sweep, brushmarks, grain, stipple, hatch, crosshatch, mezzotint).",
-        "diagnosticReason.unsupported_surface_underlayer": "The texture word underpainted goes only on the texture of a closed shape (sweep, brushmarks, grain, stipple, hatch, crosshatch, mezzotint).",
-        "diagnosticReason.unsupported_surface_without_face": "A word that lays a face (stipple, hatch, crosshatch, mezzotint, flat) works only on a closed shape. On a line, an arc or a free line, the word is left out.",
+        "diagnosticReason.unsupported_surface_fineness": "A texture word (fine-grained, coarse-grained, packed, sparse) goes only on the texture of a closed shape, including a line or free line that returns to its start without a specified width.",
+        "diagnosticReason.unsupported_surface_underlayer": "The texture word underpainted goes only on the texture of a closed shape, including a line or free line that returns to its start without a specified width.",
+        "diagnosticReason.unsupported_surface_without_face": "A face word (stipple, hatch, crosshatch, mezzotint, flat) works only on a closed shape or a line or free line that returns to its start without a specified width. The word is omitted here.",
         "diagnosticReason.unsupported_fluctuation_on_point": "A sway word does not work on a point. The word is left out and the point is drawn.",
         "diagnosticReason.unsupported_surface_intensity_for_digital": "On a digital mark, a handling word (dense, moderate, faint) works only with a fill or a textured face. Here the word is left out.",
         "diagnosticReason.unsupported_ink_spread_for_technical_pen": "Ink spread cannot be used on a technical pen mark. Here the word is left out.",
-        "diagnosticReason.unsupported_continuity_without_line": "Dashed and dotted work only on a line and a free line. On an arc or a closed shape, the word is left out.",
-        "diagnosticReason.unsupported_surface_brushmarks": "Brushmarks goes only on the face of a closed shape (circle, ellipse, triangle, square, polygon, cloudform); on a line, an arc or a free line it is left out.",
-        "diagnosticReason.unsupported_process": "Reserved cannot go on a line, an arc or a free line. The word is left out and the mark is drawn without it.",
+        "diagnosticReason.unsupported_continuity_without_line": "Dashed and dotted work only on lines and free lines. They are omitted on painted loops and arcs.",
+        "diagnosticReason.unsupported_surface_brushmarks": "Brushmarks works only on a closed shape or a line or free line that returns to its start without a specified width. The word is omitted here.",
+        "diagnosticReason.unsupported_process": "Reserved works only on a closed shape or a line or free line that returns to its start without a specified width. The word is omitted here.",
         "diagnosticReason.fluctuation_amplitude_without_quality": "Write an amplitude word (narrowly, broadly) with swaying or undulating. Alone it makes no sway.",
         "diagnosticReason.ambiguous_entity_ownership": "Which shape these words belong to could not be decided.",
         "diagnosticReason.imported_plugin_not_installed": "The imported definition is not installed on this device.",
@@ -4813,8 +4813,8 @@
     },
     "omote:塗り": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><defs><clipPath id=\"surface-clip\"><rect x=\"50\" y=\"20\" width=\"80\" height=\"52\" rx=\"2\"/></clipPath></defs><g clip-path=\"url(#surface-clip)\"><rect x=\"50\" y=\"20\" width=\"80\" height=\"52\" rx=\"2\" fill=\"#2b2b2b\"/></g><rect x=\"50\" y=\"20\" width=\"80\" height=\"52\" rx=\"2\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"4\"/></svg>",
-      "effectJa": "閉じた形の面を一様に塗る。線・弧・自由線には効かない。",
-      "effectEn": "Fills the face of a closed shape evenly. Not on lines, arcs or free lines.",
+      "effectJa": "閉じた形と、幅を書かず始点に戻る線・自由線の中を一様に塗る。開いた線・自由線や弧には効かない。",
+      "effectEn": "Fills a closed shape evenly, including a line or free line that returns to its start without a specified width. Does not apply to open lines, open free lines or arcs.",
       "exampleJa": "塗りの四角を置く",
       "exampleEn": "Place a flat square"
     },
@@ -5198,7 +5198,7 @@
     }
   },
   "source": {
-    "commit": "6c31aaf32fcdb590c7d839b129d783bf3f8dd4c2",
+    "commit": "caccf9530f3ae1c67b34af4179f4c663dfa89609",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "17d5a25a50158444d165faf846695320684038e88762759182fa7943e108d474",
@@ -5206,13 +5206,13 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "69a242d64f10f7a83f68111da2e2ab1cba78989a37ada711f46258c99e51e5a2",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "109ffb5118cd51e27869f7b46686118b43d89043cdd50c4d47717c15e44f7d63",
-      "web/BUILD_NUMBER": "2259f6872d0864565a499e0f78fe214fd6870a8e883fad809a54372649005174",
-      "server/src/inku_server/layer_versions.py": "282083108402b82e20348e30faff2614f3825d04cdd216320d906ceb4897c53d",
-      "core/crates/inku-render/src/lib.rs": "501dd3a84824efc4e7cbea780547ee6225eed2f3cecad5819ffcbf9b19615de7",
-      "web/src/lib/i18n/ja.ts": "a431f9709b312dacb8cfce3ea66f28295fb539e83bae79d5f6d7cb4fab8d3505",
+      "web/APP_VERSION": "d2362ee0c7fea5eadd9c7aeabb95c91ab61cdd5a8f3d5c47ee4475264b07731e",
+      "web/BUILD_NUMBER": "5d0d63b908112f96608b9f218d2beb8e2851befc0853bcd3ad8d77c8e685b887",
+      "server/src/inku_server/layer_versions.py": "26e9ef30d792537ccae5bdfb5143063e8f679e888f9c631b448c05611749f57e",
+      "core/crates/inku-render/src/lib.rs": "422a75df576cac9f0dc834bbfbd6bc52ecb75a8967336f21832177791e5ad919",
+      "web/src/lib/i18n/ja.ts": "bace3c9304a32cf45d0ef7ca15d7b87139310125566ec5c70879f89557df1258",
       "web/src/lib/i18n/types.ts": "751469c63d38e328615b6d6465afe2ffc9e17ea9d423e229c296d4888e2ad408",
-      "web/src/lib/i18n/en.ts": "36ae17c71ead6ab0a439555648d968f132bf9fe0d1b22f3166647829207cd29e"
+      "web/src/lib/i18n/en.ts": "273a7606ad3c5906547765e2c0c0715f21d6a5438fea4d8cd0c23751dc04f063"
     },
     "tooltipKeys": [
       "tooltipAppRailHelp",

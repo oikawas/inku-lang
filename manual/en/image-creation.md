@@ -124,9 +124,9 @@ Place three small red circles in the upper right.
 | Order | alternating, in order |
 | Touch | silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, digital, technical pen |
 | Continuity | solid, dashed, dotted |
-| Surfaces | empty, flat, sweep, brushmarks (on a closed shape), grain, stipple, hatch, crosshatch, mezzotint |
+| Surfaces | empty, flat, sweep, brushmarks (on a closed shape or painted outline), grain, stipple, hatch, crosshatch, mezzotint |
 | Handling | dense, moderate, faint, bleeding |
-| Texture | fine-grained, coarse-grained, packed, sparse, underpainted (on the texture of a closed shape) |
+| Texture | fine-grained, coarse-grained, packed, sparse, underpainted (on the texture of a closed shape or painted outline) |
 | Thickness | very thin, thin, thick, very thick |
 | Processes | scraped, reserved, restated |
 | Grounds | paper, washi, ink wash ground, charcoal ground, canvas, drawing paper, mezzotint, aspect ratio |

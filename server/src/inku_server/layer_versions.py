@@ -469,7 +469,8 @@
 # 92: Repeat a counted group as one unit and reserve its count for the group.
 # 93: Resolve tapered paths and rows aligned to the local tangent.
 # 94 keeps a single mark and the background when a fade is inapplicable.
-DDL_ENGINE_VERSION = "94"
+# 95 keeps surface words on a closed path without a specified width.
+DDL_ENGINE_VERSION = "95"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -578,4 +579,5 @@ DDL_ENGINE_VERSION = "94"
 # English group repeated in order.
 # 45: Width on lines, single strokes through paths, and path rotation.
 # 46 allows the five fade phrases on a single mark.
-DDL_VERSION = "46"
+# 47 allows flat or textured fills inside a closed path.
+DDL_VERSION = "47"

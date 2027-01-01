@@ -1081,6 +1081,18 @@ fn stroke_width_offsets(source: &str, tokens: &[NeutralToken]) -> Vec<usize> {
         }
         let group = &tokens[start..=i];
         start = i + 1;
+        // A height makes this a conventional size pair in either order.
+        // Leave both dimensions and their diagnostics to the geometry reader.
+        if group.iter().any(|token| {
+            matches!(
+                token.kind,
+                NeutralTokenKind::GeometryKeyword {
+                    keyword: GeometryKeyword::Height
+                }
+            )
+        }) {
+            continue;
+        }
         let mut heads = group.iter().filter_map(|token| match &token.kind {
             NeutralTokenKind::SaijikiWord {
                 category_key,

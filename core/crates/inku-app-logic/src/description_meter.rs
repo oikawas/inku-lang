@@ -208,25 +208,27 @@ pub fn count_description_meter(
 mod tests {
     use super::*;
 
-    fn poison<T: Send + 'static>(cell: &'static OnceLock<Mutex<Option<T>>>) {
-        let mutex = cell.get_or_init(|| Mutex::new(None));
-        let _ = std::thread::spawn(move || {
-            let _guard = mutex
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            panic!("poison the cache");
-        })
-        .join();
-        assert!(mutex.is_poisoned());
+    #[test]
+    fn a_poisoned_dictionary_cache_discards_the_entry_and_recovers() {
+        // Other tests may read the real dictionaries concurrently and clear
+        // their poison before we inspect it. Exercise the same cache helper.
+        static CELL: OnceLock<Mutex<Option<u8>>> = OnceLock::new();
+        let panic = std::panic::catch_unwind(|| {
+            let mut entry = cache(&CELL);
+            *entry = Some(1);
+            panic!("interrupted dictionary update");
+        });
+        assert!(panic.is_err());
+        assert!(CELL.get().unwrap().is_poisoned());
+        {
+            let mut entry = cache(&CELL);
+            assert_eq!(*entry, None);
+            *entry = Some(2);
+        }
+        assert_eq!(*cache(&CELL), Some(2));
     }
 
-    // A panic while a dictionary cache is held poisons its Mutex. The next
-    // call must read the dictionary again, not answer `meter_internal_invariant`
-    // until the process restarts.
-    #[test]
-    fn a_poisoned_dictionary_cache_is_read_again() {
-        poison(&ENGLISH);
-        poison(&JAPANESE);
+    fn check_missing_resources_after_successful_reads() {
         let missing = |language: &str| {
             serde_json::from_slice::<serde_json::Value>(&count_description_meter(
                 "古池や hello".to_owned(),
@@ -288,16 +290,7 @@ mod tests {
         }
         assert_eq!(count("\u{feff}古池や\u{feff}", "ja"), count("古池や", "ja"));
         assert_eq!(kana_mora(&katakana("きゃっとラーメン")), 7);
-        let missing = count_description_meter(
-            "古池や".to_owned(),
-            "ja".to_owned(),
-            "/missing-inku-meter-resource".to_owned(),
-        );
-        assert!(
-            serde_json::from_slice::<serde_json::Value>(&missing)
-                .unwrap()
-                .get("error")
-                .is_some()
-        );
+        // A cached dictionary must not mask a change to a missing path.
+        check_missing_resources_after_successful_reads();
     }
 }

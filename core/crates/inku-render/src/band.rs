@@ -36,7 +36,16 @@ fn simplify(path: &[Point], epsilon: f64) -> Vec<Point> {
     out
 }
 
-pub(crate) fn rings(points: &[Point], width: [f64; 2], unit: f64) -> Vec<Vec<Point>> {
+// A technical pen has a crisp edge. Textured strokes can use fewer vertices.
+pub(crate) const TECHNICAL_OUTLINE: f64 = 0.00005;
+pub(crate) const STANDARD_OUTLINE: f64 = 0.00015;
+
+pub(crate) fn rings(
+    points: &[Point],
+    width: [f64; 2],
+    unit: f64,
+    outline_tolerance: f64,
+) -> Vec<Vec<Point>> {
     let cell = unit * (width[0].min(width[1]) * 0.2).clamp(0.0005, 0.002);
     let points = simplify(points, unit * 0.00003);
     let mut length = vec![0.];
@@ -48,9 +57,14 @@ pub(crate) fn rings(points: &[Point], width: [f64; 2], unit: f64) -> Vec<Vec<Poi
         .into_iter()
         .map(|s| (width[0] + (width[1] - width[0]) * s / total) * unit * 0.5)
         .collect();
-    union_outline(&points, &radius, cell, unit)
+    union_outline(&points, &radius, cell, outline_tolerance)
 }
-fn union_outline(path: &[Point], radius: &[f64], mut cell: f64, unit: f64) -> Vec<Vec<Point>> {
+fn union_outline(
+    path: &[Point],
+    radius: &[f64],
+    mut cell: f64,
+    outline_tolerance: f64,
+) -> Vec<Vec<Point>> {
     use std::collections::BTreeMap;
     let pad = radius.iter().copied().fold(0.0, f64::max) + cell * 3.0;
     let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
@@ -128,7 +142,7 @@ fn union_outline(path: &[Point], radius: &[f64], mut cell: f64, unit: f64) -> Ve
         }
         if ring.len() >= 3 {
             ring.push(ring[0]);
-            let mut simple = simplify(&ring, unit * 0.00005);
+            let mut simple = simplify(&ring, outline_tolerance);
             simple.pop();
             if simple.len() >= 3 {
                 out.push(simple);
@@ -147,21 +161,27 @@ mod tests {
         let center = Point::new(unit * 0.5, unit * 0.5);
         let mut path = crate::geometry::circle_points(center, 0.45 * unit, 0.45 * unit, 1024);
         path.push(path[0]);
-        let rings = rings(&path, [0.05; 2], unit);
-        assert_eq!(rings.len(), 2);
-        let outer = rings
-            .iter()
-            .find(|ring| dist(ring[0], center) > 0.45 * unit)
-            .unwrap();
-        for (&p, &q) in outer.iter().zip(outer.iter().cycle().skip(1)) {
-            // The farthest point is an endpoint, the nearest is the clamped projection.
-            let (dx, dy) = (q.x - p.x, q.y - p.y);
-            let t = (((center.x - p.x) * dx + (center.y - p.y) * dy)
-                / (dx * dx + dy * dy).max(1e-20))
-            .clamp(0., 1.);
-            for point in [p, Point::new(p.x + t * dx, p.y + t * dy)] {
-                let error = (dist(center, point) - unit * 0.475).abs();
-                assert!(error <= unit * 0.0001, "{point:?}: {error}");
+        for ratio in [TECHNICAL_OUTLINE, STANDARD_OUTLINE] {
+            let tolerance = unit * ratio;
+            let rings = rings(&path, [0.05; 2], unit, tolerance);
+            assert_eq!(rings.len(), 2);
+            let outer = rings
+                .iter()
+                .find(|ring| dist(ring[0], center) > 0.45 * unit)
+                .unwrap();
+            for (&p, &q) in outer.iter().zip(outer.iter().cycle().skip(1)) {
+                // The farthest point is an endpoint, the nearest is the clamped projection.
+                let (dx, dy) = (q.x - p.x, q.y - p.y);
+                let t = (((center.x - p.x) * dx + (center.y - p.y) * dy)
+                    / (dx * dx + dy * dy).max(1e-20))
+                .clamp(0., 1.);
+                for point in [p, Point::new(p.x + t * dx, p.y + t * dy)] {
+                    let error = (dist(center, point) - unit * 0.475).abs();
+                    assert!(
+                        error <= tolerance + unit * 0.00005,
+                        "{point:?}: {error} at tolerance {tolerance}"
+                    );
+                }
             }
         }
     }
@@ -178,7 +198,7 @@ mod tests {
         let path = inku_score::polyline::smooth(&p);
         let length = crate::mark_paths::measured_path_length(&path, false);
         for width in [0.01, 0.03, 0.08, 0.25] {
-            let rings = rings(&path, [width, width], 1.);
+            let rings = rings(&path, [width, width], 1., STANDARD_OUTLINE);
             assert_eq!(rings.len(), 2);
             let area = rings
                 .iter()

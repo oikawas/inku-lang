@@ -1552,7 +1552,12 @@ fn path_mark(
             false,
         );
     };
-    let rings = crate::band::rings(&line, width, canvas.unit());
+    let outline_ratio = if i.weight == Weight::TechnicalPen {
+        crate::band::TECHNICAL_OUTLINE
+    } else {
+        crate::band::STANDARD_OUTLINE
+    };
+    let rings = crate::band::rings(&line, width, canvas.unit(), canvas.unit() * outline_ratio);
     crate::mix::path(i, context, rings.iter().map(Vec::as_slice), true);
     let Some(outer) = rings.iter().max_by(|a, b| {
         let area = |r: &[Point]| {

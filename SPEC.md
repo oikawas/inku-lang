@@ -4464,7 +4464,7 @@ implementation history, and the [version history](docs/spec/render-engine-histor
 
 **Curved bands and rotation along a path (DDL 45 / DDL engine 93 / Render 123)**
 
-For one line or free line between two endpoints or along a path, `width 0.03` makes a band 3% of the short side wide. Use `width 0.1 to 0.3` to vary it from start to end. Width must be greater than 0 and at most 1. In a row it applies to each line. On a path both kinds of line follow the same curve. Omit width for the usual tool stroke. A two-point free line keeps its own bends. Avoid grain, brush marks, hatching and sweeps on bands. Render engine 124 smooths the edges of wide strokes on large loops. It simplifies the centerline and outline with tolerances of 0.00003 and 0.00005 times the shorter paper side, respectively. Mixing uses the same outline.
+For one line or free line between two endpoints or along a path, `width 0.03` makes a band 3% of the short side wide. Use `width 0.1 to 0.3` to vary it from start to end. Width must be greater than 0 and at most 1. In a row it applies to each line. On a path both kinds of line follow the same curve. Omit width for the usual tool stroke. A two-point free line keeps its own bends. Avoid grain, brush marks, hatching and sweeps on bands. Render engine 124 smooths the edges of wide strokes on large loops. The centerline simplification tolerance is 0.00003 times the shorter paper side. The outline tolerance is 0.00005 times that side for the technical pen and 0.00015 for other tools. Mixing uses the same outline.
 
 For example, `Draw one width 0.1 to 0.3 blue watercolor line on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5).`
 

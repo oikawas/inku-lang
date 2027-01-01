@@ -98,7 +98,7 @@ impl WrittenPlacement {
                     } else {
                         "path"
                     },
-                    phrase.map_or(empty, |p| p.words),
+                    seg.annotation.unwrap_or(empty),
                     seg.ends[..2]
                         .iter()
                         .copied()
@@ -200,7 +200,7 @@ pub fn written(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
     collect(doc, false, false)
 }
 
-/// Include unquoted numeric positions only for work with recorded numeric writers.
+/// Include other bare positions as well as paths for recorded numeric writers.
 pub fn written_with_numbers(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
     collect(doc, true, false)
 }
@@ -230,7 +230,7 @@ fn collect(doc: &NormalizedDdlDocument, bare: bool, turns: bool) -> Vec<WrittenP
                 && let Some(p) = WrittenPlacement::read(doc, *span, *k, clause.span, i + 1)
                 && (p.kind == "angle") == turns
                 && (!turns || p.quotes.is_none())
-                && (bare || !p.words.is_empty())
+                && (bare || p.kind == "path" || !p.words.is_empty())
             {
                 out.push(p)
             }
@@ -332,6 +332,7 @@ fn known(r: &Value) -> bool {
     valid(kind, &values)
         && r["words"].as_str().is_some_and(|words| {
             !words.is_empty()
+                || (kind == "path" && matches!(r["by"].as_str(), Some("author" | "drag_origin")))
                 || (r.get("refs").is_none_or(|v| {
                     v.as_array().is_some_and(|a| {
                         a.iter()
@@ -408,7 +409,9 @@ impl PlacementRecord {
             .unwrap_or_else(|| json!({"schema":SCHEMA,"placements":[]}));
         let entries = record["placements"].as_array().unwrap();
         let mut free = entries.iter().map(known).collect::<Vec<_>>();
-        let phrases = if entries.iter().any(|r| known(r) && r["words"] == "") {
+        let phrases = if entries.iter().any(|r| {
+            known(r) && r["words"] == "" && matches!(r["by"].as_str(), Some("composition" | "law"))
+        }) {
             written_with_numbers(doc)
         } else {
             written(doc)

@@ -213,11 +213,12 @@ pub fn numeric_range_at(
     }
 }
 
-/// One numeric segment lexeme. `ends` holds the first point and then the second,
+/// One numeric segment lexeme. `ends` holds the first and last points,
 /// each horizontal then vertical. A value is `None` when its spelling cannot be
 /// represented within the value limits.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct NumericSegmentLexeme {
+    pub annotation: Option<SourceSpan>,
     pub via: Vec<SegmentPoint>,
     pub span: SourceSpan,
     pub ends: [Option<ExactFraction>; 4],
@@ -240,6 +241,7 @@ pub(crate) fn numeric_segment_at(
         ResolvedInstructionLanguage::Ja => japanese_segment(source, start),
         ResolvedInstructionLanguage::En => english_segment(source, start),
     }
+    .or_else(|| named_segment(source, start, language))
 }
 
 /// One point of a segment: its values and their spans, horizontal then vertical.
@@ -256,6 +258,7 @@ fn segment_lexeme(
     to: SegmentPoint,
 ) -> NumericSegmentLexeme {
     NumericSegmentLexeme {
+        annotation: None,
         via: Vec::new(),
         span: SourceSpan {
             start_byte: start,
@@ -459,11 +462,44 @@ fn japanese_segment_body(source: &str, start: usize) -> Option<NumericSegmentLex
     let cursor = source[start..]
         .strip_prefix("画面の")
         .map_or(start, |_| start + "画面の".len());
-    let (cursor, from) = japanese_point(source, cursor)?;
-    let cursor = literal(source, skip_japanese_space(source, cursor), "から")?;
-    let (cursor, to) = japanese_point(source, cursor)?;
-    let end = literal(source, skip_japanese_space(source, cursor), "まで")?;
-    Some(segment_lexeme(start, end, from, to))
+    let mut segment = segment_body(source, cursor, ResolvedInstructionLanguage::Ja)?;
+    segment.span.start_byte = start;
+    Some(segment)
+}
+
+fn named_segment(
+    source: &str,
+    start: usize,
+    lang: ResolvedInstructionLanguage,
+) -> Option<NumericSegmentLexeme> {
+    let ja = lang == ResolvedInstructionLanguage::Ja;
+    let (open, space): (usize, fn(char) -> bool) = if ja {
+        (japanese_words_open(source, start)?, is_japanese_space)
+    } else {
+        (english_words_open(source, start)?, is_english_space)
+    };
+    let words = words_span(source, start, open, space)?;
+    let inner = open + source[open..].chars().next()?.len_utf8();
+    let skip = |at| {
+        if ja {
+            skip_japanese_space(source, at)
+        } else {
+            skip_english_space(source, at)
+        }
+    };
+    let mut segment = segment_body(source, skip(inner), lang)?;
+    let close = skip(segment.span.end_byte);
+    let ch = source[close..].chars().next()?;
+    let end = close + ch.len_utf8();
+    if !(ch == ')' || (ja && ch == '）')) || (ja && !followed_by_ni(source, end)) {
+        return None;
+    }
+    segment.span = SourceSpan {
+        start_byte: start,
+        end_byte: end,
+    };
+    segment.annotation = Some(words);
+    Some(segment)
 }
 
 // `横A、縦B`.
@@ -502,7 +538,7 @@ fn japanese_numbers_only(source: &str, start: usize) -> Option<NumericRangeLexem
     })
 }
 
-fn japanese_with_words(source: &str, start: usize) -> Option<NumericRangeLexeme> {
+fn japanese_words_open(source: &str, start: usize) -> Option<usize> {
     if !japanese_words_left_boundary(source, start) {
         return None;
     }
@@ -522,6 +558,11 @@ fn japanese_with_words(source: &str, start: usize) -> Option<NumericRangeLexeme>
         }
         cursor += character.len_utf8();
     };
+    Some(open)
+}
+
+fn japanese_with_words(source: &str, start: usize) -> Option<NumericRangeLexeme> {
+    let open = japanese_words_open(source, start)?;
     let body = japanese_body(source, open + source[open..].chars().next()?.len_utf8())?;
     let close = skip_japanese_space(source, body.end);
     let closing = source[close..].chars().next()?;
@@ -725,11 +766,52 @@ fn english_angle(source: &str, start: usize) -> Option<NumericAngleLexeme> {
 
 // `from horizontal A, vertical B to horizontal C, vertical D`.
 fn english_segment(source: &str, start: usize) -> Option<NumericSegmentLexeme> {
-    let cursor = english_word(source, start, "from")?;
-    let (cursor, from) = english_point(source, skip_english_space_required(source, cursor)?)?;
-    let cursor = english_word(source, skip_english_space_required(source, cursor)?, "to")?;
-    let (end, to) = english_point(source, skip_english_space_required(source, cursor)?)?;
-    Some(segment_lexeme(start, end, from, to))
+    segment_body(source, start, ResolvedInstructionLanguage::En)
+}
+
+// The quoted, unquoted and unnamed forms use the same sequence of points.
+fn segment_body(
+    source: &str,
+    start: usize,
+    lang: ResolvedInstructionLanguage,
+) -> Option<NumericSegmentLexeme> {
+    let ja = lang == ResolvedInstructionLanguage::Ja;
+    let (mut cursor, from) = if ja {
+        japanese_point(source, start)?
+    } else {
+        english_point(
+            source,
+            skip_english_space_required(source, english_word(source, start, "from")?)?,
+        )?
+    };
+    let mut via = Vec::new();
+    loop {
+        let (end, to) = if ja {
+            japanese_point(
+                source,
+                literal(source, skip_japanese_space(source, cursor), "から")?,
+            )?
+        } else {
+            let word = english_word(source, skip_english_space_required(source, cursor)?, "to")?;
+            english_point(source, skip_english_space_required(source, word)?)?
+        };
+        let finish = if ja {
+            literal(source, skip_japanese_space(source, end), "まで")
+        } else {
+            let more = skip_english_space_required(source, end)
+                .and_then(|at| english_word(source, at, "to"))
+                .and_then(|at| skip_english_space_required(source, at))
+                .and_then(|at| english_word(source, at, "horizontal"));
+            more.is_none().then_some(end)
+        };
+        if let Some(end) = finish {
+            let mut result = segment_lexeme(start, end, from, to);
+            result.via = via;
+            return Some(result);
+        }
+        via.push(to);
+        cursor = end;
+    }
 }
 
 // `horizontal A, vertical B`; the comma is optional, as in a numeric point.
@@ -772,7 +854,7 @@ fn english_numbers_only(source: &str, start: usize) -> Option<NumericRangeLexeme
     })
 }
 
-fn english_with_words(source: &str, start: usize) -> Option<NumericRangeLexeme> {
+fn english_words_open(source: &str, start: usize) -> Option<usize> {
     if !english_follows_place_preposition(source, start) {
         return None;
     }
@@ -789,6 +871,11 @@ fn english_with_words(source: &str, start: usize) -> Option<NumericRangeLexeme> 
         }
         cursor += character.len_utf8();
     };
+    Some(open)
+}
+
+fn english_with_words(source: &str, start: usize) -> Option<NumericRangeLexeme> {
+    let open = english_words_open(source, start)?;
     let body = english_body(source, open + 1)?;
     let close = skip_english_space(source, body.end);
     if !source[close..].starts_with(')') {

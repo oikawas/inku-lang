@@ -12,6 +12,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
 
+- You can now write a path without a name, or leave the name unquoted for two points or a path. Drag the path to move all its points together.
+
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
 - On Android, tap the dotted words of an expanded position phrase again to hide its numbers.

@@ -378,6 +378,8 @@ Points must differ and all four coordinates must lie in 0–1. As in 3.8, decima
 
 #### Paths of three or more points
 
+You can omit the name and write `from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2 to horizontal 0.8, vertical 0.4`. For either two points or a path, you can also leave the name unquoted, as in `on bend (from … to …)`.
+
 Repeating `to` in the two-point construction gives a path through 3–16 points (a polyline, DDL 35). It applies only to a standalone row of two or more marks.
 
 ```ddl-en

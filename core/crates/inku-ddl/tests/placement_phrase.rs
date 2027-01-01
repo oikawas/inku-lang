@@ -812,12 +812,21 @@ fn path_limits_and_fade() {
 }
 
 #[test]
-fn unquoted_paths_do_not_activate_the_new_recipe() {
+fn unquoted_paths_use_the_same_polyline_recipe() {
+    for via in ["", "から横0.8、縦0.4"] {
+        let body = format!("（横0.2、縦0.2から横0.8、縦0.2{via}まで）に、白い点を4つ並べる。");
+        let named = compile(&format!("右の内側{body}"));
+        let quoted = compile(&format!("「右の内側」{body}"));
+        assert_eq!(
+            named.score().unwrap().instructions,
+            quoted.score().unwrap().instructions
+        );
+    }
     for text in [
         "画面の横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで、白い点を4つ並べる。",
         "Line up 5 blue thin pen empty circles radius 0.03 from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5.",
     ] {
-        assert!(compile(text).score().is_none_or(|s| s.version != "0.26.0"));
+        assert_eq!(compile(text).score().unwrap().version, "0.26.0", "{text}");
     }
 }
 

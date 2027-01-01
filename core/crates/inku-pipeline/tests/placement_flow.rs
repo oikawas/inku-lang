@@ -1256,3 +1256,35 @@ fn references_to_unmeasured_sentences_keep_only_what_a_record_can_follow() {
         assert_eq!(row["refs"].as_array().unwrap().len(), kept, "{record}");
     }
 }
+
+#[test]
+fn dragging_an_unrecorded_path_translates_every_vertex() {
+    use inku_pipeline::placement::{placement_rewrite_json, placement_states_json};
+    for source in [
+        "右の内側（横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで）に、白い点を4つ並べる。",
+        "横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで、白い点を4つ並べる。",
+        "Line up 4 white points from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2 to horizontal 0.8, vertical 0.4.",
+    ] {
+        let input =
+            json!({"source": source, "operation":"move", "index":0, "drag":[0,0,10,10,100,100]});
+        let bytes = serde_json::to_vec(&input).unwrap();
+        let state: Value = serde_json::from_slice(&placement_states_json(&bytes)).unwrap();
+        assert_eq!(state["placements"][0]["overlay"]["shape"], "polyline");
+        let moved: Value = serde_json::from_slice(&placement_rewrite_json(&bytes)).unwrap();
+        assert_eq!(
+            moved["placement_record"]["placements"][0]["by"],
+            "drag_origin"
+        );
+        let updated: Value =
+            serde_json::from_slice(&placement_states_json(&serde_json::to_vec(&moved).unwrap()))
+                .unwrap();
+        assert_eq!(updated["placements"][0]["state"], "numbers_changed");
+        assert_eq!(
+            moved["source"],
+            source
+                .replace("0.2", "0.3")
+                .replace("0.8", "0.9")
+                .replace("0.4", "0.5")
+        );
+    }
+}

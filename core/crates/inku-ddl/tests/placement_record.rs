@@ -228,3 +228,30 @@ fn settle_of_a_record_whose_shape_was_broken_answers_nothing() {
         assert_eq!(outcome, None, "{broken}");
     }
 }
+
+#[test]
+fn paths_move_without_a_quoted_name_or_a_record() {
+    for source in [
+        "右の内側（横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで）に、白い点を4つ並べる。",
+        "横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで、白い点を4つ並べる。",
+        "Line up 4 white points on bend (from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2 to horizontal 0.8, vertical 0.4).",
+    ] {
+        let doc = doc(source);
+        let record = PlacementRecord::resolve(&doc, None, None);
+        let path = &record.phrases[0];
+        assert_eq!(path.kind, "path");
+        let moved = path
+            .moved(
+                &doc,
+                &["0.3", "0.3", "0.9", "0.3", "0.9", "0.5"].map(String::from),
+            )
+            .unwrap();
+        assert_eq!(
+            moved,
+            source
+                .replace("0.2", "0.3")
+                .replace("0.8", "0.9")
+                .replace("0.4", "0.5")
+        );
+    }
+}

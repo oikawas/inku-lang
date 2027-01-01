@@ -2210,6 +2210,43 @@ fn plan_of(
     ))
 }
 
+// Only the writing card has an opportunity to hand placement back to the writer.
+fn crowded_small_card(score: &Score, value: &Value) -> bool {
+    let Some(targets) = value["targets"].as_array() else {
+        return false;
+    };
+    let Some(extent) = value["extent"].as_str().and_then(|s| s.parse::<f64>().ok()) else {
+        return false;
+    };
+    let positions = layers(score);
+    let mut area = 0.0;
+    for target in targets {
+        let count = target["count"].as_u64().unwrap_or_default();
+
+        let Some(mark) = target["layer"]
+            .as_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .and_then(|i| positions.get(&i))
+            .and_then(|v| v.first())
+            .map(|&i| &score.instructions[i])
+        else {
+            continue;
+        };
+        if crate::laws::is_line(mark.primitive) || mark.primitive == inku_score::Primitive::Arc {
+            continue;
+        }
+        let axes = mark
+            .radius
+            .map(|r| 4.0 * r * r)
+            .or_else(|| mark.size.map(|s| s.x * s.y))
+            .unwrap_or_default();
+        area += std::f64::consts::FRAC_PI_4
+            * axes
+            * f64::from(u32::try_from(count).unwrap_or(u32::MAX));
+    }
+    area > extent * extent / 2.0
+}
+
 /// A card's value with its things named as the layers of their sentences: one
 /// layer a thing, or for C1 each sentence of a thing, and the layers whose
 /// count stays (each sentence of a C1 thing written in two keeps its own
@@ -2387,8 +2424,17 @@ fn build_card(
             .sum();
         counts.insert(layer, marks);
     }
+    let requested = value["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["count"].as_u64())
+        .sum::<u64>();
     let (value, kept) =
         card_value(law, value, &layers_of, &read, &counts).ok_or("not_one_sentence")?;
+    if law == "C1" && requested <= 9 && crowded_small_card(&score, &value) {
+        return Err("crowded_marks".into());
+    }
     let context = LawsContext::new_with_plugins(
         score,
         &composed,
@@ -2523,6 +2569,58 @@ mod tests {
                 .map(|i| doc.numbers(i).values.clone())
                 .collect(),
         )
+    }
+
+    #[test]
+    fn pattern_instruction_budget_retries_one_step_only() {
+        let mut lines = sentences(&[(
+            1,
+            "place one blue gouache flat square width 0.125, height 0.125 at horizontal 0.5, vertical 0.5.",
+        )]);
+        lines.extend((0..58).map(|_| ThingSentence {
+            thing: 0,
+            text: "place one red circle diameter 0.02 at horizontal 0.1, vertical 0.1.".into(),
+        }));
+        let run = |pattern, colors| {
+            rhythm_card(
+                &lines,
+                "Aspect ratio 1:1.",
+                ResolvedInstructionLanguage::En,
+                "square",
+                "C2",
+                json!({"thing":1,"area":"whole","pattern":pattern,"unit":"1/8","colors":colors}),
+            )
+        };
+        let pie = run("ichimatsu", json!(["blue", "white"])).unwrap();
+        assert_eq!(pie.len(), 1);
+        assert!(
+            pie[0].text.contains("49") && pie[0].text.contains("0.142856"),
+            "{pie:?}"
+        );
+        assert_eq!(
+            run("kikko", json!(["yellow"])).unwrap_err(),
+            "too_many_instructions"
+        );
+    }
+
+    #[test]
+    fn dense_card_refuses_only_small_crowded_sets() {
+        let run = |count, diameter| {
+            let text = format!(
+                "scatter {count} blue pen circles diameter {diameter} in the range horizontal 0.1 to 0.4, vertical 0.1 to 0.4."
+            );
+            rhythm_card(
+                &sentences(&[(1, &text)]),
+                "Aspect ratio 1:1.",
+                ResolvedInstructionLanguage::En,
+                "square",
+                "C1",
+                json!({"targets":[{"thing":1,"count":count}],"spot":"center","extent":"0.25"}),
+            )
+        };
+        assert_eq!(run(9, "0.066491").unwrap_err(), "crowded_marks");
+        assert!(run(9, "0.066490").is_ok());
+        assert!(run(10, "0.1").is_ok());
     }
 
     #[test]

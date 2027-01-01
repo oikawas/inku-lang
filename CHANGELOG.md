@@ -8,15 +8,9 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- In words and From image now give the writer guidance on curves, stroke widths and fills, triangle placement and sizing, and fading. The writer also gets guidance on keeping a scene inside a window or vessel instead of filling the canvas.
-
-- Rows with unreadable coordinates no longer appear at the center. Tiling fills the last row when a complete grid has nearly square cells. Long lines in a horizontal row now stand upright when no angle is specified. (DDL 43, DDL engine 91)
-
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.
-
-- You can now write a path without a name, or leave the name unquoted for two points or a path. Drag the path to move all its points together.
 
 - On Mac, iPad, and iPhone, the Cards section of work information now shows “rewritten in review” in the interface language and displays all motif sentences in their recorded order.
 
@@ -1242,6 +1236,14 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.731 (2027-01-01 / Build 1824)
+
+- In words and From image now give the writer guidance on curves, stroke widths and fills, triangle placement and sizing, and fading. The writer also gets guidance on keeping a scene inside a window or vessel instead of filling the canvas.
+
+- Rows with unreadable coordinates no longer appear at the center. Tiling fills the last row when a complete grid has nearly square cells. Long lines in a horizontal row now stand upright when no angle is specified. (DDL 43, DDL engine 91)
+
+- You can now write a path without a name, or leave the name unquoted for two points or a path. Drag the path to move all its points together.
 
 ## v2.15.730 (2027-01-01 / Build 1823)
 

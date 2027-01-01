@@ -2313,7 +2313,7 @@ fn writing_shape_grammar_ja() -> String {
 
 const WRITING_SHAPE_GRAMMAR_EN: &str = r#"Build each standalone drawing command as <action> [<quantity>] [<pre-head modifiers>] <head> [<size>] [<rotation>] [<position phrase>]. The quantity is one complete count, the head one drawing subject, the position phrase one position preposition with an accepted place, and the action an accepted motions word. Use draw only for a line, a free line, or an arc; to put any other shape at one spot, use place, as in "place one red circle". Do not repeat a connector or count part when joining these slots.
 Put color, tool, continuity, surface, fluctuation, thinness, shape form, and sides in the pre-head modifiers, which exclude the head: "red pen solid empty" + "circle", "yellow gouache flat sides 6" + "polygon". Write the size after the head and the rotation after the size: "polygon" + "diameter 0.1 rotated 30 degrees". Add no connector at this boundary and do not turn a surface noun into a relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
-Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.
+Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle. Line up only one kind of shape on a path of three or more points.
 An arc-form word in the forms row (semicircle, crescent) is never a head: attach one directly before an arc head as "<arc-form word> arc" to set that arc's arc_form, and never to another head. Only a crescent arc takes width alone, as in "crescent arc width 0.36". Its aspect ratio determines its height.
 Use degrees for rotation. Fluctuation modifies the head; do not add fluctuation as wording around the action. Use two endpoints for a row. Groups, ordered placements, and mirroring keep their own grammar; do not reduce them to this form. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure, and do not output the checks."#;
 
@@ -2332,7 +2332,7 @@ accepted_saijiki_vocabularyのかたち行で弧形を表す語（半円・三�
 
 const STANDALONE_SHAPE_GRAMMAR_EN: &str = r#"Assemble every standalone drawing command as <action> [<quantity>] [<pre-head modifier phrase>] <head> [<size>] [<rotation>] [<position phrase>]. A quantity is one complete count expression, the head names one drawing subject, and a position phrase contains one position preposition and the accepted place. Do not repeat a connector or count component when joining complete slots. Use an accepted movement word as the command's action. Use draw only for a line, a free line, or an arc; to put any other shape at one spot, use place, as in "place one red circle".
 Keep color, tool, continuity, surface, fluctuation, thinness, shape form, and sides in the pre-head modifier phrase. That phrase excludes the final head: "red pen solid empty" + "circle", or "yellow gouache flat sides 6" + "polygon". Write the size after the head and the rotation after the size: "polygon" + "diameter 0.1 rotated 30 degrees". Do not insert another connector at this boundary or expand a surface noun into a verbal relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
-Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.
+Grouped, alternating or repeating shapes take another order: put the position of the whole group first, put each size before its own shape, and give these shapes no rotation. Example: In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle. Line up only one kind of shape on a path of three or more points.
 An arc-form term in the forms row of accepted_saijiki_vocabulary (semicircle, crescent) is never an independent head. Attach one immediately before its corresponding arc head as an accepted noun modifier, in the form "<accepted arc-form term> arc"; it selects that arc's existing arc_form. Do not attach it to a non-arc head. Only a crescent arc takes width alone, as in "crescent arc width 0.36". Its aspect ratio determines its height.
 Write rotation in degrees and use two endpoints for a row. Fluctuation also modifies the head rather than becoming extra wording around the action. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure. Groups, ordered placements, and mirroring retain their own existing grammar and must not be reduced to this standalone form. Do not output the checks."#;
 
@@ -3042,7 +3042,7 @@ mod tests {
     }
 
     #[test]
-    fn only_japanese_writing_and_hole_grammars_explain_group_repetition_and_paths() {
+    fn writing_and_hole_grammars_limit_paths_to_one_shape() {
         let rule = "これらの形に向きは書かず、向きの違う形は一つずつの文に分ける。例「画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。」同じ組を何個も置く時は、「直径0.02の黒い点と直径0.1の白い円の組を順に繰り返して、8個散らす。」のように「順に繰り返して」を入れる。三点以上を通る道には、一つの形だけを並べる。";
         for (language, count) in [
             (ResolvedInstructionLanguage::Ja, 1),
@@ -3053,6 +3053,14 @@ mod tests {
                 standalone_shape_grammar(language),
             ] {
                 assert_eq!(grammar.matches(rule).count(), count);
+                assert_eq!(
+                    grammar
+                        .matches(
+                            "Line up only one kind of shape on a path of three or more points."
+                        )
+                        .count(),
+                    1 - count
+                );
                 if language == ResolvedInstructionLanguage::Ja {
                     assert!(grammar.contains(&format!("寸法は各形の前に書く。{rule}\n")));
                 }

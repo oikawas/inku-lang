@@ -225,6 +225,13 @@ pub(crate) fn project_compilation_for_execution(
         });
     }
 
+    omit_unplaced_sentences(
+        compilation.document.source(),
+        semantic,
+        &omitted_relation_indices,
+        &mut keep,
+        &mut diagnostics,
+    );
     omit_typed_dependencies(
         semantic,
         &omitted_spans,
@@ -543,6 +550,94 @@ pub(crate) fn project_compilation_for_execution(
         projection,
         diagnostics,
     }))
+}
+
+/// Recover by sentence, not by clause: a placement may precede several heads.
+fn omit_unplaced_sentences(
+    source: &str,
+    semantic: &crate::SemanticDocumentResult,
+    omitted_relations: &BTreeSet<usize>,
+    keep: &mut [bool],
+    diagnostics: &mut [CompilerExecutionDiagnostic],
+) {
+    let ast = &semantic.ast;
+    let stream = &semantic.instruction_association.association.clause_stream;
+    let mut candidates = std::collections::BTreeMap::<usize, Vec<usize>>::new();
+    for (i, diagnostic) in diagnostics.iter().enumerate() {
+        if let Some(span) = diagnostic.span {
+            candidates
+                .entry(crate::semantic_association::sentence_region_index(
+                    stream, span,
+                ))
+                .or_default()
+                .push(i);
+        }
+    }
+    if candidates.is_empty() {
+        return;
+    }
+    let mut placed = BTreeSet::new();
+    for group in &ast.group_predicates {
+        if group.position.is_some() || group.relation.is_some() || group.fill_target.is_some() {
+            for &i in &ast.coordinated_head_groups[group.group_index].member_instruction_indices {
+                placed.insert(ast.instructions[i].entity.head.source().region_index);
+            }
+        }
+    }
+    let mut heads = std::collections::BTreeMap::<usize, Vec<usize>>::new();
+    for (i, instruction) in ast.instructions.iter().enumerate() {
+        let entity = &instruction.entity;
+        let region = entity.head.source().region_index;
+        if entity.numeric_position.is_some()
+            || entity.numeric_range.is_some()
+            || entity.numeric_segment.is_some()
+            || instruction.position.is_some()
+            || instruction.fill_target.is_some()
+            || (instruction.relation.is_some() && !omitted_relations.contains(&i))
+        {
+            placed.insert(region);
+        }
+        heads.entry(region).or_default().push(i);
+    }
+    for clause in &stream.clauses {
+        let span = clause.span;
+        let text = &source[span.start_byte..span.end_byte];
+        if !writes_coordinate(text) {
+            continue;
+        }
+        let region = crate::semantic_association::sentence_region_index(stream, span);
+        if placed.contains(&region) {
+            continue;
+        }
+        let Some(indices) = heads.remove(&region) else {
+            continue;
+        };
+        let Some(issues) = candidates.get(&region) else {
+            continue;
+        };
+        if !indices.iter().any(|&i| keep[i]) {
+            continue;
+        }
+        for &i in &indices {
+            keep[i] = false;
+        }
+        let unit = macro_or_instruction_unit(ast, &indices);
+        for &i in issues {
+            diagnostics[i].disposition =
+                CompilerExecutionDisposition::Omitted { unit: unit.clone() };
+        }
+    }
+}
+
+fn writes_coordinate(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    ["横", "縦", "horizontal", "vertical"].iter().any(|&axis| {
+        lower.match_indices(axis).any(|(i, _)| {
+            let number = lower[i + axis.len()..].trim_start();
+            let number = number.strip_prefix('.').unwrap_or(number);
+            number.starts_with(|c: char| c.is_ascii_digit() || ('０'..='９').contains(&c))
+        })
+    })
 }
 
 fn relation_omission_unit(

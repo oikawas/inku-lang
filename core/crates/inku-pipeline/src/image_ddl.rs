@@ -1237,6 +1237,18 @@ pub(crate) fn known_hint(
 ) -> Option<&'static str> {
     let ja = language == ResolvedInstructionLanguage::Ja;
     Some(match kind {
+        "conflicting_numeric_positions" if ja => {
+            "この文には場所が二つ以上ある。1 文の場所は一つにする。三点以上の道は「名前」（横…、縦…から横…、縦…から横…、縦…まで）に、の形で書き、一つの形だけを並べる。"
+        }
+        "conflicting_numeric_positions" => {
+            r#"This sentence has more than one place. Write one place per sentence. Write a path of three or more points as on "name" (from horizontal …, vertical … to horizontal …, vertical … to horizontal …, vertical …), and line up one kind of shape on it."#
+        }
+        "invalid_numeric_segment" if ja => {
+            "道の点は2〜16点とし、横と縦は0〜1の数で書く。「横X、縦Y」を「から」でつなぎ、最後を「まで」で閉じる。隣り合う点に同じ場所を書かない。"
+        }
+        "invalid_numeric_segment" => {
+            "Use 2 to 16 points with coordinates from 0 to 1. Join points written as horizontal X, vertical Y with \"to\". Do not write the same point twice in a row."
+        }
         "unresolved_clause" if ja => {
             "compiler がこの文を読めなかった。歳時記の語と上の文法で書き直す。数は小数で書く。"
         }

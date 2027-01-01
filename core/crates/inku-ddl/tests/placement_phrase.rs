@@ -606,6 +606,22 @@ fn only_long_unturned_horizontal_line_rows_stand_up() {
 }
 
 #[test]
+fn unread_coordinates_omit_only_the_affected_sentence() {
+    let result =
+        compile("赤い円を置く。画面の横0.5、縦0.0から1.0まで、黒の点を8個散らす。青い円を置く。");
+    assert_eq!(result.score().unwrap().instructions.len(), 2);
+    assert!(!result.upstream_diagnostics().is_empty());
+    assert_eq!(
+        compile("黒の点を8個散らす。")
+            .score()
+            .unwrap()
+            .instructions
+            .len(),
+        1
+    );
+}
+
+#[test]
 fn path_phrases() {
     let en = compile(
         r#"Line up 5 blue thin pen empty circles radius 0.03 on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5)."#,

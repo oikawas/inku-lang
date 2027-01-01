@@ -25,6 +25,7 @@ fn hex(text: &str) -> String {
         .replace(", resting: {}", "")
         .replace(", held: {}", "")
         .replace(", flat: {}", "")
+        .replace(", small_overlays: {}", "")
         .replace(", free_line_direction: None", "")
         .replace(
             ", limits: ScoreLimits { max_instructions: 64, max_marks: 400 }",

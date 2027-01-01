@@ -991,35 +991,6 @@ struct ColorRow {
     same_paint_as: Vec<&'static str>,
 }
 
-/// The deterministic layers and their classification on the original paper.
-/// Both travel together when trying a different ground.
-#[derive(Clone)]
-struct KasaneCandidates {
-    layers: Vec<usize>,
-    small: BTreeSet<usize>,
-}
-
-impl std::ops::Deref for KasaneCandidates {
-    type Target = Vec<usize>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.layers
-    }
-}
-
-impl std::fmt::Debug for KasaneCandidates {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // Keep the plain layer list for works without small overlays.
-        if self.small.is_empty() {
-            return self.layers.fmt(f);
-        }
-        f.debug_struct("KasaneCandidates")
-            .field("layers", &self.layers)
-            .field("small", &self.small)
-            .finish()
-    }
-}
-
 /// What a work's layers allow the color laws, read from the Score of the
 /// document the laws stage printed and from how it is drawn.
 #[derive(Clone, Debug)]
@@ -1056,7 +1027,9 @@ pub struct ColorsContext {
     multi: Vec<usize>,
     /// The layers of enough marks for a gradation to run through them.
     graded: Vec<usize>,
-    deterministic: KasaneCandidates,
+    deterministic: Vec<usize>,
+    /// Small C7 overlays on the original paper, retained across ground changes.
+    small_overlays: BTreeSet<usize>,
     scatter_small: Vec<usize>,
     pairs: Vec<(usize, usize)>,
     vivid: Vec<Color>,
@@ -1501,10 +1474,8 @@ impl ColorsContext {
             shared_lines: BTreeSet::new(),
             multi,
             graded,
-            deterministic: KasaneCandidates {
-                layers: deterministic,
-                small: BTreeSet::new(),
-            },
+            deterministic,
+            small_overlays: BTreeSet::new(),
             scatter_small,
             pairs,
             vivid,
@@ -1515,7 +1486,7 @@ impl ColorsContext {
             ground_from: None,
             limits: input.limits,
         };
-        context.deterministic.small = context.small_overlays();
+        context.small_overlays = context.find_small_overlays();
         context.flat = context.find_flat();
         context.already = context.find_already();
         (context.feasible, context.hue_layers) = context.find_feasible();
@@ -1558,6 +1529,7 @@ impl ColorsContext {
             multi: self.multi.clone(),
             graded: self.graded.clone(),
             deterministic: self.deterministic.clone(),
+            small_overlays: self.small_overlays.clone(),
             scatter_small: self.scatter_small.clone(),
             pairs: Vec::new(),
             vivid: self.vivid.clone(),
@@ -2805,7 +2777,7 @@ impl ColorsContext {
         for layers in [
             &mut self.multi,
             &mut self.graded,
-            &mut self.deterministic.layers,
+            &mut self.deterministic,
             &mut self.scatter_small,
         ] {
             layers.retain(|layer| !self.shared_lines.contains(layer));
@@ -2894,7 +2866,7 @@ impl ColorsContext {
         })
     }
 
-    fn small_overlays(&self) -> BTreeSet<usize> {
+    fn find_small_overlays(&self) -> BTreeSet<usize> {
         let layers = laws::layers(&self.score);
         let limit = KASANE_SMALL_AREA * self.units.x * self.units.y;
         self.deterministic
@@ -2919,7 +2891,7 @@ impl ColorsContext {
     fn kasane_hint(&self, layers: &[usize], ja: bool) -> String {
         let small: Vec<_> = layers
             .iter()
-            .filter(|l| self.deterministic.small.contains(l))
+            .filter(|l| self.small_overlays.contains(l))
             .map(ToString::to_string)
             .collect();
         let Some((last, others)) = small.split_last() else {
@@ -2964,7 +2936,7 @@ impl ColorsContext {
                     })
             })
             .filter(|layer| {
-                !self.deterministic.small.contains(layer)
+                !self.small_overlays.contains(layer)
                     || self
                         .nameable_colors(*layer)
                         .into_iter()
@@ -5329,7 +5301,7 @@ impl<'a> Painting<'a> {
         if !too_light.is_empty() {
             let mut removed = Vec::new();
             targets.retain(|layer| {
-                if self.context.deterministic.small.contains(layer) {
+                if self.context.small_overlays.contains(layer) {
                     self.note("c7_light_under", Some(*layer), None);
                     removed.push(layer.to_string());
                     false
@@ -6767,6 +6739,7 @@ fn stroke_width(mark: &Instruction, units: Units) -> f64 {
 
 fn thin_outline(mark: &Instruction, units: Units) -> bool {
     !mark.filled
+        && mark.surface.is_none()
         && area_factor(mark.primitive).is_some()
         && stroke_width(mark, units) < KASANE_MIN_OUTLINE
 }
@@ -7301,7 +7274,7 @@ mod kasane_tests {
     fn unchanged_requests_on_bare_paper() {
         use sha2::{Digest, Sha256};
         let ctx = scene("0.88", "赤");
-        assert!(ctx.deterministic.small.is_empty());
+        assert!(ctx.small_overlays.is_empty());
         for (lang, expected) in [
             (
                 Ja,
@@ -7325,17 +7298,16 @@ mod kasane_tests {
     #[test]
     fn every_mark_must_be_small_on_a_different_color() {
         let mut ctx = scene("0.4", "赤");
-        assert_eq!(ctx.deterministic.small, BTreeSet::from([1]));
+        assert_eq!(ctx.small_overlays, BTreeSet::from([1]));
         assert!(
             ctx.regrounded(Color::Yellow)
                 .unwrap()
-                .deterministic
-                .small
+                .small_overlays
                 .contains(&1)
         );
-        assert!(scene("0.4", "青").deterministic.small.is_empty());
+        assert!(scene("0.4", "青").small_overlays.is_empty());
         ctx.fixed.insert(1, "B15".to_owned());
-        assert!(ctx.small_overlays().is_empty());
+        assert!(ctx.find_small_overlays().is_empty());
         ctx.fixed.clear();
         for (x, y) in [(1., 1.), (1., 2.), (2., 1.)] {
             ctx.units.x = x;
@@ -7345,14 +7317,14 @@ mod kasane_tests {
                 mark.primitive = Primitive::Square;
                 mark.radius = None;
                 mark.size = Some(inku_score::Point::new(0.25, area * 4. * x * y));
-                assert_eq!(ctx.small_overlays().contains(&1), small);
+                assert_eq!(ctx.find_small_overlays().contains(&1), small);
             }
         }
         ctx.score
             .instructions
             .push(ctx.score.instructions[1].clone());
         ctx.score.instructions[1].size = Some(inku_score::Point::new(0.1, 0.1));
-        assert!(!ctx.small_overlays().contains(&1));
+        assert!(!ctx.find_small_overlays().contains(&1));
     }
 
     #[test]
@@ -7388,16 +7360,35 @@ mod kasane_tests {
     }
 
     #[test]
+    fn textured_faces_are_not_thin_outlines() {
+        use inku_score::Weight;
+        let mut ctx = scene("0.88", "赤");
+        for weight in [Weight::Chalk, Weight::Pencil] {
+            let mark = &mut ctx.score.instructions[0];
+            mark.weight = weight;
+            mark.filled = false;
+            mark.surface = None;
+            assert!(thin_outline(mark, ctx.units));
+            assert!(!ctx.kasane_layers().contains(&0));
+            for texture in ["grain", "brushmarks"] {
+                ctx.score.instructions[0].surface =
+                    Some(serde_json::from_value(json!({"texture": texture})).unwrap());
+                assert!(ctx.kasane_layers().contains(&0), "{weight:?} {texture}");
+            }
+        }
+    }
+
+    #[test]
     fn small_targets_are_listed_only_if_a_dark_undercolor_exists() {
         let mut ctx = scene("0.4", "赤");
         assert!(ctx.choice_lines(0).iter().any(|s|s=="- C7: targets: 0, 1（1 は小さい層。裏と中は、表より lightness が 0.09 以上低い色にする）"));
         assert!(ctx.choice_lines(1).iter().any(|s|s=="- C7: targets: 0, 1 (1 is a small layer: take an inner and a middle color at least 0.09 lower in lightness than the outer)"));
-        ctx.deterministic.small = BTreeSet::from([5, 9]);
+        ctx.small_overlays = BTreeSet::from([5, 9]);
         assert_eq!(
             ctx.kasane_hint(&[2, 5, 9], false),
             " (5 and 9 are small layers: take an inner and a middle color at least 0.09 lower in lightness than the outer)"
         );
-        ctx.deterministic.small = BTreeSet::from([1]);
+        ctx.small_overlays = BTreeSet::from([1]);
         for paint in &mut ctx.paints {
             paint.lightness = 0.5;
         }

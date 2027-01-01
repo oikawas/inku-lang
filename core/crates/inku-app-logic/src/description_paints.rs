@@ -3,8 +3,8 @@
 //! Some catalogs hold two or three paints in one hue band, and `render_seed`
 //! picks one of them for the work (`inku_render::palette`). A description that
 //! says 「真っ赤」 or "pure red" means a red that looks red, so for those words,
-//! and for vermilion, the paint is chosen here by hand instead. A plain color
-//! word (「赤」, "red", "bright red") keeps the seed's choice.
+//! and for vermilion, the paint is chosen here by hand instead. Five bands
+//! also use that choice for ordinary red, yellow or specifically deep blue.
 //!
 //! The choice is written into the work's color map as `recolor:<other paint>`
 //! entries, the form a changed color arrangement already uses. A work has one
@@ -28,6 +28,8 @@ struct Band {
     outright: &'static str,
     /// The paint for 「朱」 and "vermilion"; only a red band has one.
     vermilion: Option<&'static str>,
+    /// Also use the outright paint for a named red, yellow or deep blue.
+    also_when_named: bool,
 }
 
 /// Chosen by eye, not by a hue rule: the paint nearest the middle of the band
@@ -39,6 +41,7 @@ const BANDS: [Band; 13] = [
         paints: &["#7c2f26", "#a2342a"],
         outright: "#a2342a",
         vermilion: Some("#a2342a"),
+        also_when_named: false,
     },
     Band {
         catalog: "ink_season",
@@ -46,6 +49,7 @@ const BANDS: [Band; 13] = [
         paints: &["#8c2d1d", "#d3381c"],
         outright: "#d3381c",
         vermilion: Some("#d3381c"),
+        also_when_named: false,
     },
     Band {
         catalog: "fresco_study",
@@ -53,6 +57,7 @@ const BANDS: [Band; 13] = [
         paints: &["#a0522d", "#c7432f"],
         outright: "#c7432f",
         vermilion: Some("#c7432f"),
+        also_when_named: true,
     },
     Band {
         catalog: "open_air_light",
@@ -60,6 +65,7 @@ const BANDS: [Band; 13] = [
         paints: &["#a3bd5b", "#ffce00"],
         outright: "#ffce00",
         vermilion: None,
+        also_when_named: true,
     },
     Band {
         catalog: "ink_porcelain",
@@ -67,6 +73,7 @@ const BANDS: [Band; 13] = [
         paints: &["#c91f24", "#ff4d00"],
         outright: "#c91f24",
         vermilion: Some("#ff4d00"),
+        also_when_named: false,
     },
     Band {
         catalog: "cool_material",
@@ -74,6 +81,7 @@ const BANDS: [Band; 13] = [
         paints: &["#2c3e50", "#4f8fb8"],
         outright: "#4f8fb8",
         vermilion: None,
+        also_when_named: false,
     },
     Band {
         catalog: "dye_earth",
@@ -81,6 +89,7 @@ const BANDS: [Band; 13] = [
         paints: &["#6b7d3a", "#d6b72a"],
         outright: "#d6b72a",
         vermilion: None,
+        also_when_named: true,
     },
     Band {
         catalog: "vivid_material",
@@ -88,6 +97,7 @@ const BANDS: [Band; 13] = [
         paints: &["#c7a000", "#fff200"],
         outright: "#fff200",
         vermilion: None,
+        also_when_named: false,
     },
     Band {
         catalog: "weathered_heritage",
@@ -95,6 +105,7 @@ const BANDS: [Band; 13] = [
         paints: &["#004225", "#48684d"],
         outright: "#004225",
         vermilion: None,
+        also_when_named: false,
     },
     Band {
         catalog: "sea_stone",
@@ -104,6 +115,7 @@ const BANDS: [Band; 13] = [
         paints: &["#005bae", "#89cff0"],
         outright: "#005bae",
         vermilion: None,
+        also_when_named: true,
     },
     Band {
         catalog: "moss_bark",
@@ -111,6 +123,7 @@ const BANDS: [Band; 13] = [
         paints: &["#3e5a41", "#5da55f"],
         outright: "#5da55f",
         vermilion: None,
+        also_when_named: false,
     },
     Band {
         catalog: "neon_plate",
@@ -118,6 +131,7 @@ const BANDS: [Band; 13] = [
         paints: &["#00b7eb", "#2f52d9"],
         outright: "#2f52d9",
         vermilion: None,
+        also_when_named: true,
     },
     Band {
         catalog: "lantern_dew",
@@ -125,6 +139,7 @@ const BANDS: [Band; 13] = [
         paints: &["#402445", "#453a6e"],
         outright: "#453a6e",
         vermilion: None,
+        also_when_named: false,
     },
 ];
 
@@ -149,8 +164,7 @@ static JA_VERMILION: LazyLock<Regex> = LazyLock::new(|| {
     regex(r"朱(?:色|塗|漆|肉|墨|赤|[いくのにをでがとはもへやだ、。，．\s」）)]|$)")
 });
 
-/// English words that say a color outright. "Bright", "deep" and "vivid" name
-/// a range and stay with the seed; "true blue" is an idiom.
+/// English words that say a color outright. "True blue" is an idiom.
 static EN_OUTRIGHT: LazyLock<Regex> = LazyLock::new(|| {
     regex(
         r"\b(?:pure[ -](red|blue|yellow|green|purple)|true[ -](red|yellow|green|purple)|fire[ -]engine[ -](red))\b",
@@ -200,9 +214,90 @@ fn en_denied(before: &str) -> bool {
     denied.as_str().starts_with("anything") || !denied.as_str().contains(" but ")
 }
 
+/// A single map covers the whole work. Keep the seed's choice when the
+/// description also needs a pink or a light blue in the same band.
+fn named_colors(text: &str) -> BTreeSet<&'static str> {
+    static OTHER_RED: LazyLock<Regex> = LazyLock::new(|| {
+        regex(
+            "^(?:人|ちゃ|ん坊|裸|面|恥|の他人|道|外線|紫|茶|銅|煉瓦|レンガ|土|錆|さび|ワイン|玉ねぎ|玉葱|カブ|かぶ)",
+        )
+    });
+    // An outright phrase has already been checked for denial as a whole.
+    static OUTRIGHT_PREFIX: LazyLock<Regex> = LazyLock::new(|| regex(r"\b(?:pure|true)[ -]$"));
+    static RED_BEFORE: LazyLock<Regex> = LazyLock::new(|| {
+        regex(
+            r"(?:\b(?:brick|wine|dark|deep|rust|rose|coral|copper|earth|fire[ -]engine)|berry)[ -]$",
+        )
+    });
+    static RED_AFTER: LazyLock<Regex> =
+        LazyLock::new(|| regex(r"^[ -](?:brown|violet|purple|onion|cabbage|wine|clay|earth)\b"));
+    static YELLOW_AFTER: LazyLock<Regex> = LazyLock::new(|| regex(r"^[ -](?:green|brown)\b"));
+    static PINK: LazyLock<Regex> = LazyLock::new(|| {
+        regex(r"桜|桃|ピンク|薄紅|薄赤|\b(?:pink|rosy|blush|cherry[ -]blossom|pale[ -]red)\b")
+    });
+    static LIGHT_BLUE: LazyLock<Regex> = LazyLock::new(|| {
+        regex(
+            r"水色|空色|(?:淡い|薄い|明るい)青|\b(?:pale|light|bright|brilliant|ice|sky|powder|baby)[ -]blue\b",
+        )
+    });
+    static JA: LazyLock<Regex> =
+        LazyLock::new(|| regex("赤|黄|(?:深い|深く|濃い|濃く|暗い)の?青|群青"));
+    static EN: LazyLock<Regex> = LazyLock::new(|| {
+        regex(r"\b(?:red|scarlet|yellow|(?:deep|dark)(?:er|est)?[ -]blue|cobalt|ultramarine)\b")
+    });
+
+    let mut colors = BTreeSet::new();
+    for word in JA.find_iter(text) {
+        let after = &text[word.end()..];
+        let color = match word.as_str() {
+            "赤" if OTHER_RED.is_match(after) => continue,
+            "赤" => "red",
+            "黄" if after.starts_with(['昏', '泉', '砂', '土', '金', '河', '緑', '葉']) => {
+                continue;
+            }
+            "黄" => "yellow",
+            _ => "blue",
+        };
+        if !ja_denied(color, &text[..word.start()], after) {
+            colors.insert(color);
+        }
+    }
+    let mut scarlet = false;
+    for word in EN.find_iter(text) {
+        let before = &text[..word.start()];
+        let after = &text[word.end()..];
+        if en_denied(before) {
+            continue;
+        }
+        let color = match word.as_str() {
+            "scarlet" => {
+                scarlet = true;
+                continue;
+            }
+            "red" | "yellow" if OUTRIGHT_PREFIX.is_match(before) => continue,
+            "red" if RED_BEFORE.is_match(before) || RED_AFTER.is_match(after) => continue,
+            "red" => "red",
+            "yellow" if YELLOW_AFTER.is_match(after) => continue,
+            "yellow" => "yellow",
+            _ => "blue",
+        };
+        colors.insert(color);
+    }
+    if scarlet {
+        colors.insert("red");
+    } else if PINK.is_match(text) {
+        colors.remove("red");
+    }
+    if LIGHT_BLUE.is_match(text) {
+        colors.remove("blue");
+    }
+    colors
+}
+
 /// What a description says about paints.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct NamedPaints {
+    additional: BTreeSet<&'static str>,
     outright: BTreeSet<&'static str>,
     vermilion: bool,
 }
@@ -240,6 +335,7 @@ impl NamedPaints {
                 && !ja_denied("vermilion", before, rest)
         });
         let lower = text.to_ascii_lowercase();
+        named.additional = named_colors(&lower);
         for found in EN_OUTRIGHT.captures_iter(&lower) {
             let word = found.get(0).expect("the whole match");
             let color = found
@@ -274,6 +370,8 @@ impl NamedPaints {
                 band.outright
             } else if let (true, Some(paint)) = (self.vermilion, band.vermilion) {
                 paint
+            } else if band.also_when_named && self.additional.contains(band.color) {
+                band.outright
             } else {
                 continue;
             };
@@ -299,6 +397,168 @@ mod tests {
     fn read(text: &str) -> (Vec<&'static str>, bool) {
         let named = NamedPaints::read(text);
         (named.outright.into_iter().collect(), named.vermilion)
+    }
+
+    #[test]
+    fn additional_words_respect_compounds_denials_and_other_paints() {
+        fn check(catalog: &str, key: &str, paint: &str, yes: &[&str], no: &[&str]) {
+            for text in yes {
+                let map = NamedPaints::read(text).recolors(catalog);
+                assert_eq!(map.get(key).map(String::as_str), Some(paint), "{text}");
+            }
+            for text in no {
+                assert!(
+                    NamedPaints::read(text).recolors(catalog).is_empty(),
+                    "{text}"
+                );
+            }
+        }
+
+        check(
+            "fresco_study",
+            "recolor:#a0522d",
+            "#c7432f",
+            &[
+                "赤",
+                "赤い",
+                "赤の",
+                "赤く",
+                "RED",
+                "bright red",
+                "scarlet",
+                "pink and scarlet",
+                "赤紫と赤い花",
+                "not blue but red",
+                "桜と真っ赤",
+            ],
+            &[
+                "赤人",
+                "赤ちゃん",
+                "赤ん坊",
+                "赤裸",
+                "赤面",
+                "赤恥",
+                "赤の他人",
+                "赤道",
+                "赤外線",
+                "赤紫",
+                "赤茶",
+                "赤銅",
+                "赤煉瓦",
+                "赤レンガ",
+                "赤土",
+                "赤錆",
+                "赤さび",
+                "赤ワイン",
+                "赤玉ねぎ",
+                "赤玉葱",
+                "赤カブ",
+                "赤かぶ",
+                "brick-red",
+                "wine red",
+                "dark red",
+                "deep red",
+                "rust red",
+                "rose red",
+                "coral red",
+                "copper red",
+                "raspberry red",
+                "earth red",
+                "red-brown",
+                "red violet",
+                "red purple",
+                "red onion",
+                "red cabbage",
+                "red wine",
+                "red clay",
+                "red earth",
+                "赤ではなく",
+                "赤以外",
+                "not red",
+                "not scarlet",
+                "not a very bright pure red",
+                "桜と赤",
+                "赤と桃",
+                "ピンクと赤",
+                "薄紅と赤",
+                "薄赤",
+                "rosy and red",
+                "blush red",
+                "cherry blossom and red",
+                "pale red",
+                "[赤い花]",
+            ],
+        );
+        check(
+            "open_air_light",
+            "recolor:#a3bd5b",
+            "#ffce00",
+            &[
+                "黄",
+                "黄色",
+                "黄色い",
+                "黄の",
+                "yellow",
+                "YELLOW",
+                "黄葉と黄色い桶",
+            ],
+            &[
+                "黄昏",
+                "黄泉",
+                "黄砂",
+                "黄土",
+                "黄金",
+                "黄河",
+                "黄緑",
+                "黄葉",
+                "yellow-green",
+                "yellow brown",
+                "not yellow",
+                "黄色を使わない",
+            ],
+        );
+        check(
+            "neon_plate",
+            "recolor:#00b7eb",
+            "#2f52d9",
+            &[
+                "深い青",
+                "深く青",
+                "濃い青",
+                "濃く青",
+                "暗い青",
+                "深いの青",
+                "群青",
+                "deep blue",
+                "deeper-blue",
+                "deepest blue",
+                "dark blue",
+                "darker blue",
+                "darkest-blue",
+                "cobalt",
+                "ultramarine",
+                "真っ青と水色",
+            ],
+            &[
+                "青",
+                "blue",
+                "群青と水色",
+                "空色と深い青",
+                "淡い青と濃い青",
+                "薄い青と群青",
+                "明るい青と暗い青",
+                "pale blue and cobalt",
+                "light-blue and deep blue",
+                "bright blue and cobalt",
+                "brilliant blue and cobalt",
+                "ice blue and cobalt",
+                "sky blue and cobalt",
+                "powder blue and cobalt",
+                "baby-blue and ultramarine",
+                "not deep blue",
+                "群青ではなく",
+            ],
+        );
     }
 
     #[test]
@@ -339,7 +599,7 @@ mod tests {
     }
 
     #[test]
-    fn plain_colors_denials_and_other_meanings_are_not_read() {
+    fn plain_colors_denials_and_other_meanings_are_not_outright() {
         for text in [
             "",
             "赤い丸と青い線",

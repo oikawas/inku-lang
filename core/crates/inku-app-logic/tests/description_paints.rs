@@ -1,4 +1,4 @@
-//! A color the description says outright fixes that paint for the work.
+//! A description can fix a paint for the work within a catalog hue band.
 use std::collections::{BTreeMap, BTreeSet};
 
 use inku_app_logic::shipping_defaults;
@@ -117,6 +117,36 @@ fn outright_words_fix_their_own_paint_and_no_other_color_moves() {
 }
 
 #[test]
+fn named_colors_replace_only_the_five_specified_paints() {
+    let changes = [
+        ("fresco_study", "red", "#a0522d", "#c7432f"),
+        ("open_air_light", "yellow", "#a3bd5b", "#ffce00"),
+        ("dye_earth", "yellow", "#6b7d3a", "#d6b72a"),
+        ("neon_plate", "blue", "#00b7eb", "#2f52d9"),
+        ("sea_stone", "blue", "#89cff0", "#005bae"),
+    ];
+    let mut exercised = BTreeSet::new();
+    for seed in 0..40 {
+        let mut expected = auto_paints("", seed);
+        for (catalog, color, from, to) in changes {
+            let paint = expected.get_mut(catalog).unwrap().get_mut(color).unwrap();
+            // Night Sea in sea_stone also serves as purple and must stay.
+            if paint == from {
+                exercised.insert(catalog);
+                *paint = to.to_owned();
+            }
+        }
+        for text in [
+            "赤い丸、黄色の線、深い青の空",
+            "bright red, yellow and deeper-blue",
+        ] {
+            assert_eq!(auto_paints(text, seed), expected, "{text} seed {seed}");
+        }
+    }
+    assert_eq!(exercised.len(), changes.len());
+}
+
+#[test]
 fn red_and_vermilion_take_their_own_paint_in_the_porcelain_catalog() {
     for seed in 0..10 {
         for (description, red) in [
@@ -138,7 +168,17 @@ fn red_and_vermilion_take_their_own_paint_in_the_porcelain_catalog() {
 fn a_description_without_such_a_word_answers_as_one_not_sent() {
     for mode in ["fixed", "auto"] {
         let without = manifest(&request(None, "ink_porcelain", mode, 7));
-        for description in ["", "赤い丸を置く", "a bright red circle"] {
+        for description in [
+            "",
+            "赤紫の丸を置く",
+            "a brick red circle",
+            "赤ではなく黄緑",
+            "not yellow",
+            "桃と赤い丸",
+            "pink and red",
+            "深い青と水色",
+            "deep blue and sky blue",
+        ] {
             let with = manifest(&request(Some(description), "ink_porcelain", mode, 7));
             assert_eq!(with, without, "{mode} {description}");
         }

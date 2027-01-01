@@ -8,6 +8,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Fixed a centering issue in In words that could move an inscribed triangle outside its circle.
+
+- In words now preserves gently curving rows such as lane markings and footprints. It checks for excessive overlap in small groups of large marks, retries patterns with slightly larger tiles and removes a lone unused tile when tiling fails.
+
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.

@@ -2178,6 +2178,7 @@ mod tests {
     fn review_card_exceptions_are_independent_and_other_prompts_keep_their_bytes() {
         use crate::description_laws::CardRecord;
         let card = |law: &str, reason: &str, things| CardRecord {
+            unit_removed: false,
             law: law.into(),
             things,
             built: reason.is_empty(),

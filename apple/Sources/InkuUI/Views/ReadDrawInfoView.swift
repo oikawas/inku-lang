@@ -29,7 +29,7 @@ struct ReadDrawInfoView: View {
     private let forms: [String: (String, String)] = ["one_corner": ("一角", "one corner"), "all_over": ("全面", "all over"), "bands": ("横の帯", "bands"), "dividing_line": ("場を分ける線", "dividing line"), "grid": ("格子", "grid"), "flock_and_stray": ("群れと一つの逸脱", "flock and a stray"), "unequal_triangle": ("不等辺の三角", "unequal triangle")]
     private let roles: [String: (String, String)] = ["field": ("場", "field"), "focal": ("主", "focal"), "secondary": ("従", "secondary"), "scattered": ("散在", "scattered"), "accent": ("添え", "accent")]
     private let kinds: [String: (String, String)] = ["cluster": ("1か所の形", "cluster"), "row": ("列", "row"), "surface": ("面", "surface"), "line": ("線", "line")]
-    private let measures: [String: (String, String)] = ["ok": ("合う", "fits"), "off": ("少しずれ", "a little off"), "far": ("大きくずれ", "far off"), "fitted": ("合わせた", "fitted"), "clamped": ("範囲の端に合わせた", "clamped"), "off_canvas": ("画の外", "off the canvas"), "unmeasurable": ("測れない", "unmeasurable"), "not_measured": ("測っていない", "not measured")]
+    private let measures: [String: (String, String)] = ["ok": ("合う", "fits"), "off": ("少しずれ", "a little off"), "far": ("大きくずれ", "far off"), "fitted": ("合わせた", "fitted"), "clamped": ("範囲の端に合わせた", "clamped"), "off_canvas": ("画の外", "off the canvas"), "held": ("元のまま残した", "left as written"), "unmeasurable": ("測れない", "unmeasurable"), "not_measured": ("測っていない", "not measured")]
     private let figures: [String: (String, String)] = ["speaker": ("語り手", "speaker"), "speaker_part": ("語り手の体の一部", "part of the speaker's body"), "addressee": ("語りかける相手", "addressee"), "third": ("ほかの人", "someone else")]
     private let changes: [String: (String, String)] = ["color_word": ("色の語を書き換えた", "color word rewritten"), "printed": ("数つきで印字し直した", "printed again with numbers"), "ground": ("背景の文を替えた", "background sentence changed"), "ground_added": ("背景の文を足した", "background sentence added")]
     var reading: String { DrawPresentation.readingNote(record["reading_state"].string, japanese: ja) }
@@ -52,9 +52,17 @@ struct ReadDrawInfoView: View {
         let built = card["built"].bool == true
         var status = built ? l("作った", "built") : l("作らなかった", "not built")
         if !built, let reason = card["reason"].string, !reason.isEmpty {
-            let text = reason == "rewritten_in_review"
-                ? l("見直しで描き手が書き直した", "rewritten in review") : reason
+            let text: String
+            if reason == "crowded_marks" {
+                text = l("粒が大きく重なる", "marks overlap too much")
+            } else {
+                text = reason == "rewritten_in_review"
+                    ? l("見直しで描き手が書き直した", "rewritten in review") : reason
+            }
             status += display.inParentheses(text)
+            if card["unit_removed"].bool == true {
+                status += l("、敷けなかった文様の単位を外した", ", removed the unused pattern unit")
+            }
         }
         let motif = card["motif"]
         let text = motif.string ?? motif.array?.compactMap { $0["text"].string }.joined(separator: " ") ?? ""

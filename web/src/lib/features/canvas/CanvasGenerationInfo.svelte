@@ -493,7 +493,7 @@
 							<ul class="detail-read-list">
 								{#each detailComposition.cards as card, index (index)}
 									{@const motif = cardMotif(card.motif)}
-									<li>{card.law ? lawNameWithCode(card.law, isJapanese) : ''} · {card.built ? (isJapanese ? '作った' : 'built') : `${isJapanese ? '作らなかった' : 'not built'}${card.reason ? inParens(cardReason(card.reason, isJapanese)) : ''}`}{motif ? ` · ${motif}` : ''}</li>
+									<li>{card.law ? lawNameWithCode(card.law, isJapanese) : ''} · {card.built ? (isJapanese ? '作った' : 'built') : `${isJapanese ? '作らなかった' : 'not built'}${card.reason ? inParens(cardReason(card.reason, isJapanese, card.unit_removed)) : ''}`}{motif ? ` · ${motif}` : ''}</li>
 								{/each}
 							</ul>
 						{/if}

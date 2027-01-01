@@ -116,7 +116,9 @@ export function cardMotif(motif: string | { thing: number; text: string }[] | un
 	return Array.isArray(motif) ? motif.map(line => line.text).join(' ') : motif ?? '';
 }
 
-export function cardReason(reason: string, isJapanese: boolean): string {
+export function cardReason(reason: string, isJapanese: boolean, unitRemoved = false): string {
+	if (unitRemoved) return isJapanese ? reason + '、敷けなかった文様の単位を外した' : reason + ', removed the unused pattern unit';
+	if (reason === 'crowded_marks') return isJapanese ? '粒が大きく重なる' : 'marks overlap too much';
 	return reason === 'rewritten_in_review' ? (isJapanese ? '見直しで描き手が書き直した' : 'rewritten in review') : reason;
 }
 
@@ -140,7 +142,7 @@ export type CompositionRecord = {
 		after?: { law?: string; thing?: number | number[] | null; deviation?: number | null; unit?: string; state?: string; detail?: string }[];
 		[key: string]: unknown;
 	}[];
-	cards?: { law?: string; things?: number[]; motif?: string | { thing: number; text: string }[]; built?: boolean; reason?: string | null }[];
+	cards?: { law?: string; things?: number[]; motif?: string | { thing: number; text: string }[]; built?: boolean; unit_removed?: boolean; reason?: string | null }[];
 	things?: number[];
 	colors?: CompositionColorsRecord | null;
 	[key: string]: unknown;
@@ -207,6 +209,7 @@ export function compositionColorsChanges(record: CompositionColorsRecord | null 
 const MEASURE_LABELS: Record<string, [string, string]> = {
 	ok: ['合う', 'fits'], off: ['少しずれ', 'a little off'], far: ['大きくずれ', 'far off'],
 	fitted: ['合わせた', 'fitted'], clamped: ['範囲の端に合わせた', 'clamped'], off_canvas: ['画の外', 'off the canvas'],
+	held: ['元のまま残した', 'left as written'],
 	unmeasurable: ['測れない', 'unmeasurable'], not_measured: ['測っていない', 'not measured'],
 };
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-	cardMotif, cardReason,
+	cardMotif, cardReason, compositionMeasureLabel,
 	DEFAULT_COMPOSITION_MODE,
 	DEFAULT_DRAW_ROUTE,
 	DRAW_ROUTES,
@@ -33,6 +33,11 @@ test('card motifs show the sentences and the review reason in both languages', (
 	assert.equal(cardReason('rewritten_in_review', true), '見直しで描き手が書き直した');
 	assert.equal(cardReason('rewritten_in_review', false), 'rewritten in review');
 	assert.equal(cardReason('compile', false), 'compile');
+	assert.equal(cardReason('too_many_instructions', true, true), 'too_many_instructions、敷けなかった文様の単位を外した');
+	assert.equal(cardReason('too_many_instructions', false, true), 'too_many_instructions, removed the unused pattern unit');
+	assert.equal(cardReason('crowded_marks', false), 'marks overlap too much');
+	assert.equal(compositionMeasureLabel('held', true), '元のまま残した');
+	assert.equal(compositionMeasureLabel('held', false), 'left as written');
 });
 import { paintStageLabel, runningStageLabel } from './paintStream.ts';
 import { pipelineAttentionText } from './features/pipeline/attention.ts';

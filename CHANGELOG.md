@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Coloring a drawing from a description now preserves polygon sides, alternating colors and color transitions. It keeps broad continuations of the ground, faint veils and small details such as pupils. Color choices account for the surface underneath and recognize more color names, including 杏色 and mustard.
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.

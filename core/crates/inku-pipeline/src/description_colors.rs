@@ -40,15 +40,27 @@ pub struct DescribedPlan {
     pub printed: PrintedPlan,
     /// The line of the source each layer's sentence is written on.
     pub lines: Vec<usize>,
-    /// Whether a layer's color word may be rewritten in place: its sentence
-    /// reads as a layer and draws no color cycle.
+    /// A single color word can be edited even when the plan cannot express
+    /// the sentence. Sequences do not have a single color slot to rewrite.
     rewritable: Vec<bool>,
     // Count before filtering out omitted instructions. A surviving member
     // still shares its source line and must never be printed on its own.
     pub(crate) shared: Vec<bool>,
+    /// Whether a layer's sentence, printed again as it stands, reads the same:
+    /// one that does not is only recolored in place.
+    printable: Vec<bool>,
 }
 
 impl DescribedPlan {
+    /// The layers whose colors only change by their color word.
+    pub(crate) fn word_only(&self) -> Vec<bool> {
+        self.shared
+            .iter()
+            .zip(&self.printable)
+            .map(|(shared, printable)| *shared || !printable)
+            .collect()
+    }
+
     /// The plan of the sentences the compile drew (`drawn`, the source
     /// instructions its Score draws), in their order. A sentence the compile
     /// left out keeps its words and takes no colors. `None` when the compile
@@ -70,6 +82,7 @@ impl DescribedPlan {
                 numeric: kept(printed.numeric, drawn),
             },
             shared: kept(self.shared, drawn),
+            printable: kept(self.printable, drawn),
             lines: kept(self.lines, drawn),
             rewritable: kept(self.rewritable, drawn),
         })
@@ -292,7 +305,77 @@ fn numeric_of(instruction: &SemanticInstruction) -> NumericWriting {
         .as_ref()
         .map(|angle| fraction(angle.degrees));
     numeric.fade = entity.fade.as_ref().map(|fade| fade.direction);
+    numeric.sides = entity
+        .shape_constraint
+        .as_ref()
+        .and_then(|shape| shape.value.sides)
+        .and_then(|sides| u8::try_from(sides).ok());
+    if let Some(sequence) = &instruction.sequence
+        && sequence.kind == inku_ddl::SemanticSequenceKind::Color
+    {
+        let colors: Option<Vec<Color>> = sequence
+            .items
+            .iter()
+            .map(|item| {
+                Color::ALL
+                    .iter()
+                    .copied()
+                    .find(|color| color.as_str() == item.identity.id)
+            })
+            .collect();
+        numeric.shift = colors.is_some()
+            && sequence.progression == inku_ddl::SemanticSequenceProgression::Shift;
+        numeric.cycle = colors;
+    }
     numeric
+}
+
+/// What a sentence says beside its layer and its numbers: printed again, a
+/// sentence that loses any of it reads as another drawing.
+fn beside(instruction: &SemanticInstruction, placed: bool) -> serde_json::Value {
+    let entity = &instruction.entity;
+    serde_json::json!([
+        entity
+            .shape_constraint
+            .as_ref()
+            .is_some_and(|shape| shape.value.regular),
+        entity
+            .numeric_segment
+            .as_ref()
+            .filter(|_| !placed)
+            .map_or(0, |segment| segment.via.len()),
+        instruction
+            .sequence
+            .as_ref()
+            .is_some_and(|sequence| sequence.kind != inku_ddl::SemanticSequenceKind::Color),
+        instruction.relation.is_some(),
+        instruction.fill_target.is_some(),
+        entity
+            .surface
+            .process
+            .as_ref()
+            .map(|term| &term.identity.id),
+        entity.additional_explicit_geometries.len(),
+        entity.additional_width_extents.len(),
+    ])
+}
+
+/// Two readings of the same words: numbers may differ by their rounding.
+fn alike(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+    use serde_json::Value::{Array, Number, Object};
+    match (a, b) {
+        (Number(a), Number(b)) => match (a.as_f64(), b.as_f64()) {
+            (Some(a), Some(b)) => (a - b).abs() < 1e-4,
+            _ => a == b,
+        },
+        (Array(a), Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| alike(a, b)),
+        (Object(a), Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(key, a)| b.get(key).is_some_and(|b| alike(a, b)))
+        }
+        _ => a == b,
+    }
 }
 
 /// A sentence read as a plan layer without its numbers: the laws' reading
@@ -342,11 +425,48 @@ pub fn plan_of_with_definitions(
         }
         lines.push(line_at(source, at));
         let layer = layer_of(instruction);
-        rewritable.push(layer.is_some() && instruction.sequence.is_none());
+        rewritable.push(instruction.sequence.is_none());
         layers.push(layer);
         numeric.push(Some(numeric_of(instruction)));
     }
     let any = layers.iter().flatten().next()?.clone();
+    let plugins = crate::prompts::work_plan_plugins(definitions.iter());
+    let rows: Vec<&str> = source.lines().collect();
+    let printable: Vec<bool> = (0..layers.len())
+        .map(|k| {
+            let Some(layer) = &layers[k] else {
+                return false;
+            };
+            let text = print_work_plan_with_numbers(
+                &WorkPlan {
+                    ground: None,
+                    background: None,
+                    plugins: Vec::new(),
+                    layers: vec![layer.clone()],
+                },
+                language,
+                &plugins,
+                &[None],
+                &[None],
+                &[numeric[k].clone()],
+            );
+            let placed = rows.get(lines[k]).is_some_and(|line| {
+                inku_ddl::numeric_range::placement_phrase::phrases(line, language)
+                    .next()
+                    .is_some()
+            });
+            let again = instructions_of_with_definitions(text.trim(), language, definitions);
+            let [again] = again.as_slice() else {
+                return false;
+            };
+            layer_of(again).as_ref() == Some(layer)
+                && alike(
+                    &serde_json::to_value(numeric_of(again)).unwrap_or_default(),
+                    &serde_json::to_value(&numeric[k]).unwrap_or_default(),
+                )
+                && beside(again, placed) == beside(&instructions[k], placed)
+        })
+        .collect();
     let layers: Vec<WorkPlanLayer> = layers
         .into_iter()
         .map(|layer| layer.unwrap_or_else(|| any.clone()))
@@ -371,6 +491,7 @@ pub fn plan_of_with_definitions(
             .collect(),
         lines,
         rewritable,
+        printable,
     })
 }
 
@@ -1280,6 +1401,26 @@ mod group_tests {
             .unwrap()
             .to_owned()
     }
+
+    #[test]
+    fn unreadable_plan_layer_keeps_its_own_words() {
+        // A bare shape has no action. An inline fill has two instructions:
+        // the target comes first and the colored marks come second.
+        for (line, layer, expected) in [
+            ("赤い線。", 0, "緑の線。"),
+            ("円を赤い点で埋める。", 1, "円を緑の点で埋める。"),
+        ] {
+            let plan = plan_of(&format!("{line}\n黒い円を置く。"), Ja).unwrap();
+            assert!(!plan.printable[layer]);
+            assert!(plan.word_only()[layer]);
+            assert_eq!(
+                &plan.printed.plan.layers[layer],
+                plan.printed.plan.layers.last().unwrap()
+            );
+            assert_eq!(rewrite(line, Ja, &[(layer, Color::Green)], &[]), expected);
+        }
+    }
+
     #[test]
     fn alternating_members_keep_their_sentence() {
         for (lang, prefix, body) in [

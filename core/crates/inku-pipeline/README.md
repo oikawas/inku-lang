@@ -190,7 +190,7 @@ law that works on a layer names it in its values (C9, D1, D2 and D5 `layer`,
 B19 `layers`, B20 the base `layer`), and an answer may choose a ground the
 description does not state; such an answer is checked and painted on the Score
 drawn again on that ground, and the background sentence is printed with it. The
-core recognizes 61 Japanese color terms and 51 whole English words. A term
+core recognizes 72 Japanese color terms and 56 whole English words. A term
 can protect multiple colors on layers and on the ground. A new ground that
 hides a protected layer is refused unless that layer rests on earlier marks.
 At least half of its marked cells must overlap earlier marks, counted before
@@ -204,7 +204,18 @@ its current colors and the check uses its colors after applying the answer.
 A supported layer may keep its present color by name. B19, colors fixed by
 B15 or C2 and marks on object words use the ground alone. C9's `neutral`
 keeps a supported or otherwise unseeable layer if the neutral would hide it.
-D1, D2, D5 and D7 can still recolor supported layers. The core keeps
+D1, D2, D5 and D7 can still recolor eligible supported layers. In D1, D5
+and D7 the tool also considers visibility against the support, avoids losing
+existing contrast there and tries keeping visible neutrals first. B17, B19
+and C8 retain the ground-only search. Outside B19, one distinguishable ink
+can keep an unnamed multicolor row from being recolored wholesale.
+
+The fixed table explains `part` only when present. These layers continue
+the ground, veil an area with a faint neutral fill or mark an object with
+small neutral points. Every law preserves them even on a new ground.
+Reprinting carries polygon side counts and unchanged cycles and shifts.
+Sentences that fail the print-and-read comparison allow only in-place
+color edits and stay out of choices requiring a rewrite. The core keeps
 plugged-in layers and stated colors, recolors a layer the
 laws stage colored (aerial perspective, a pattern) only in colors that keep its
 law, checks the laws of lightness by the drawn lightness and D2 once every law

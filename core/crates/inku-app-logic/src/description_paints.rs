@@ -219,7 +219,7 @@ fn en_denied(before: &str) -> bool {
 fn named_colors(text: &str) -> BTreeSet<&'static str> {
     static OTHER_RED: LazyLock<Regex> = LazyLock::new(|| {
         regex(
-            "^(?:人|ちゃ|ん坊|裸|面|恥|の他人|道|外線|紫|茶|銅|煉瓦|レンガ|土|錆|さび|ワイン|玉ねぎ|玉葱|カブ|かぶ)",
+            "^(?:人|ちゃ|ん坊|裸|面|恥|の他人|道|外線|紫|茶|褐|銅|煉瓦|レンガ|土|錆|さび|ワイン|玉ねぎ|玉葱|カブ|かぶ)",
         )
     });
     // An outright phrase has already been checked for denial as a whole.
@@ -443,6 +443,7 @@ mod tests {
                 "赤外線",
                 "赤紫",
                 "赤茶",
+                "赤褐色",
                 "赤銅",
                 "赤煉瓦",
                 "赤レンガ",

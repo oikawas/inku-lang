@@ -44,15 +44,15 @@ fn picture(
 
 #[test]
 fn small_square_keeps_the_original_svg() {
-    // Whole SVG hashes for a square covering one fifth of the paper.
+    // Render 127 winds the two banks of the filled square in opposite directions.
     // Oil paint's streak direction is unchanged, but it now mixes its own tones.
     for (w, t, expected) in [
-        ("gouache", "flat", 9533429771082257454),
-        ("brush_thick", "flat", 5177414426669189122),
-        ("brush_thin", "flat", 11328758769832034311),
-        ("oil_paint", "flat", 7439035914165599073),
-        ("pen", "brushmarks", 15419392904570678080),
-        ("pen", "sweep", 15036726561713321314),
+        ("gouache", "flat", 16868430646458049238),
+        ("brush_thick", "flat", 17045406225315202654),
+        ("brush_thin", "flat", 3963417602209410829),
+        ("oil_paint", "flat", 157924997126234063),
+        ("pen", "brushmarks", 4324068375039202340),
+        ("pen", "sweep", 10768049500962200780),
     ] {
         let svg = picture(w, t, [0.2_f64.sqrt(); 2], 0., 0., [1000.; 2]);
         let hash = svg.bytes().fold(14695981039346656037_u64, |h, b| {

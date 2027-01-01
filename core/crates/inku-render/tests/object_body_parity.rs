@@ -390,13 +390,13 @@ fn a_wash_in_an_object_follows_the_lower_hand() {
 fn unmixed_media_keep_their_svg() {
     for (weight, expected) in [
         ("oil_pastel", 357026036638202274),
-        ("gouache", 7253263802327449115),
-        ("pencil", 10076070389946384890),
-        ("pen", 404279841831912349),
-        ("chalk", 6347182829935025388),
+        ("gouache", 5771477178997694159),
+        ("pencil", 9412405619943829438),
+        ("pen", 5756817237413172135),
+        ("chalk", 574991306445798186),
         ("etching", 14352438655046040071),
-        ("brush_thick", 5470536273528448841),
-        ("brush_thin", 709165080531178658),
+        ("brush_thick", 17483331997181464789),
+        ("brush_thin", 4124826384013450290),
     ] {
         let picture = svg(
             &outside(&[], &[disk(weight, "red", 0.4), disk(weight, "blue", 0.5)]),

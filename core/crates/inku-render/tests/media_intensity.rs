@@ -524,9 +524,9 @@ fn repeated_thin_and_boundary_shapes_keep_their_svg() {
     let mut row = small_triangle(0.02, 0.02);
     row["arrangement"] = serde_json::json!({"count":3,"layout":"horizontal"});
     for (mark, expected) in [
-        (small_triangle(0.03, 0.03), 5380406649619045744),
-        (small_triangle(0.08, 0.02), 16062370675369081801),
-        (row, 11038643259258141962),
+        (small_triangle(0.03, 0.03), 1837594312304549047),
+        (small_triangle(0.08, 0.02), 17049633192190833123),
+        (row, 6307746732211318622),
     ] {
         assert_eq!(hash(&edge_picture(vec![mark])), expected);
     }
@@ -562,7 +562,7 @@ fn unmatched_washes_keep_their_svg() {
     let hashes = [
         16810088641180772309,
         17730053953911112979,
-        17418907933168539784,
+        13518446243818016856,
     ];
     for (marks, expected) in [
         vec![top.clone()],

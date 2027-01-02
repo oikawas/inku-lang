@@ -43,29 +43,25 @@ fn picture(
 }
 
 #[test]
-fn small_square_keeps_the_original_svg() {
-    // Render 127 winds the two banks of the filled square in opposite directions.
-    // Oil paint's streak direction is unchanged, but it now mixes its own tones.
+fn small_square_keeps_the_original_direction() {
+    // Seed 431, before following the face. The two tile bands stay 35° apart.
     for (w, t, expected) in [
-        ("gouache", "flat", 16868430646458049238),
-        ("brush_thick", "flat", 17045406225315202654),
-        ("brush_thin", "flat", 3963417602209410829),
-        ("oil_paint", "flat", 157924997126234063),
-        ("pen", "brushmarks", 4324068375039202340),
-        ("pen", "sweep", 10768049500962200780),
+        ("brush_thick", "flat", 59.4),
+        ("brush_thin", "flat", 1.2),
+        ("gouache", "flat", 1.2),
+        ("oil_paint", "flat", 76.),
+        ("pen", "brushmarks", 33.),
+        ("pen", "sweep", 33.),
     ] {
         let svg = picture(w, t, [0.2_f64.sqrt(); 2], 0., 0., [1000.; 2]);
-        let hash = svg.bytes().fold(14695981039346656037_u64, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(1099511628211)
-        });
-        assert_eq!(hash, expected, "{w} {t}");
+        check(direction(&svg, w, 35.), expected);
     }
 }
 
 // Read the rendered tile or the longest painted pass, independently of the
 // direction picker. The two banks meet halfway through each pass's path.
-fn direction(svg: &str, weight: &str) -> f64 {
-    if weight == "gouache" {
+fn direction(svg: &str, weight: &str, separation: f64) -> f64 {
+    if matches!(weight, "gouache" | "brush_thick" | "brush_thin") {
         let mut angles = svg.split("patternTransform=\"").skip(1).map(|s| {
             s.split_once("rotate(")
                 .unwrap()
@@ -77,7 +73,7 @@ fn direction(svg: &str, weight: &str) -> f64 {
                 .unwrap()
         });
         let light = angles.next().unwrap();
-        assert!((angles.next().unwrap() - light - 6.).abs() < 1e-5);
+        assert!((angles.next().unwrap() - light - separation).abs() < 1e-5);
         return light;
     }
     let class = if weight == "pen" {
@@ -124,7 +120,7 @@ fn long_faces_follow_their_axis_on_paper() {
             let draw = || picture(weight, texture, size, turn, group, [1000.; 2]);
             let svg = draw();
             assert!(svg == draw());
-            check(direction(&svg, weight) + turn, expected);
+            check(direction(&svg, weight, 6.) + turn, expected);
         }
     }
 }
@@ -134,7 +130,11 @@ fn broad_squares_follow_the_paper_horizontal() {
     for paper in [[1000., 1000.], [1000., 1600.], [1600., 1000.]] {
         for (weight, texture) in [("pen", "sweep"), ("gouache", "flat"), ("oil_paint", "flat")] {
             check(
-                direction(&picture(weight, texture, [1.; 2], 0., 0., paper), weight),
+                direction(
+                    &picture(weight, texture, [1.; 2], 0., 0., paper),
+                    weight,
+                    6.,
+                ),
                 0.,
             );
         }

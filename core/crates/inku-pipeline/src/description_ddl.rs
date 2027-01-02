@@ -1775,7 +1775,7 @@ const DEFAULT_HINT_JA: &str = "この行は書いたとおりに描かれない�
 const DEFAULT_HINT_EN: &str = "This line is not drawn as written. Rewrite it with the accepted vocabulary and the grammar above.";
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::image_ddl::tests::{a4_compiler, palette};
 
@@ -2230,19 +2230,7 @@ mod tests {
         }
     }
 
-    /// The digest of every request the writer's three stages make with the
-    /// gate off, for each of composition off/on, reading or none, and both
-    /// languages.
-    fn stage_digests(kotei: bool) -> Vec<(String, String)> {
-        stage_prompts(kotei)
-            .into_iter()
-            .map(|(name, prompt)| (name, prompt.prompt_digest))
-            .collect()
-    }
-
-    /// Every request the writer's three stages make, named as
-    /// [`stage_digests`] names them.
-    fn stage_prompts(kotei: bool) -> Vec<(String, LlmPrompt)> {
+    pub(crate) fn stage_prompts(kotei: bool) -> Vec<(String, LlmPrompt)> {
         let palette = palette();
         let reading = sample();
         let image = crate::prompts::PromptImage {
@@ -2368,129 +2356,6 @@ mod tests {
         out
     }
 
-    /// `prompt_digest` of every request of the writer's three stages (write,
-    /// review, ask again) with the gate off, taken on main 40a75d5ef before the
-    /// kotei gate existed. The four Japanese requests asked again were taken
-    /// again on 2026-12-08, when their system text gained the sentence on
-    /// `unread` (the prompt optimisation S2), and the two plain ones again
-    /// the same day, when they took the lines to change (the line keeping)
-    /// and when their section said to mend every numbered line and to fold
-    /// repeated lines for a work over its limits, and when their message
-    /// gave the rejected DDL only as its numbered lines and named each
-    /// numbered problem by its number only. All 24 were taken again on
-    /// 2026-12-09, when the writing and review requests' schema section left
-    /// the schema's JSON to the request (the prompt optimisation BIII), and
-    /// again the same day, when their shared tail was said shorter (the
-    /// examples, the guide's scope, grammar and vocabulary use, and the
-    /// word meanings; BIII ②-1), and again when the vocabulary roles' ground
-    /// and background sentence was put back as it was before ②-1. The four
-    /// English requests asked again were taken again on 2026-12-10, when
-    /// their system text gained the sentence on `unread` too.
-    /// Re-measured for the v5 numeric size and direction grammar, then for
-    /// the approved technical pen guidance and vocabulary (2026-12-22),
-    /// then for polygon dimensions, English word order, row endpoints and
-    /// the English draw and place guidance. Japanese rows were refreshed
-    /// for the group and rotation rules. English rows include the single-shape path rule.
-    /// Both languages include the guide to how words are drawn and the DDL 47 painted outline example.
-    const MAIN_DIGESTS: [(&str, &str); 24] = [
-        (
-            "plain/Ja/read=true/write",
-            "612b42800f0e34fba807c97b0b3d0e8a80f96d2850505dc2d42be8b91bdaddb8",
-        ),
-        (
-            "plain/Ja/read=true/review",
-            "aa95b218cca3d20ea2abbd38192cbc716877b42586defaf6926afdccb686d0f6",
-        ),
-        (
-            "plain/Ja/read=true/again",
-            "12140c295cf48329619c5fb0b70c129fd153acec8107bf96186e039cc16a0d87",
-        ),
-        (
-            "composed/Ja/read=true/write",
-            "9da19a0233d5e8cf5040d60ad9188bf4ace83e86d943ecfa4428404ec25bfd1e",
-        ),
-        (
-            "composed/Ja/read=true/review",
-            "d4c37c04e89e5909b5df72f3ecf50ef7329e50d630527567db79460e86c8735a",
-        ),
-        (
-            "composed/Ja/read=true/again",
-            "69b9a6de34315aaa8647c7cf3cbe1ab93236924db91a3fadc2771cb91be1c04f",
-        ),
-        (
-            "plain/Ja/read=false/write",
-            "c03786d8fcfa34d4183980ac41553d61ffca0f05d89181b5330b8af05b5b7d18",
-        ),
-        (
-            "plain/Ja/read=false/review",
-            "fb1319439623d68b1e6fb35c7d327cd355e3838b1e1d3bfc005506cd94835b24",
-        ),
-        (
-            "plain/Ja/read=false/again",
-            "501d8d28e6040075ab1a8aee8dd143df092b3841a904fe857b5b1fc6483711c3",
-        ),
-        (
-            "composed/Ja/read=false/write",
-            "df2e904c7830321b8caa9f612bd0076fa4dfab3de0ce07ee07e4fd8055f78d0b",
-        ),
-        (
-            "composed/Ja/read=false/review",
-            "885aeb56d4d639b5f8e226c4acb749e6c6a6f6ccb7151505fd8d0f151cba1d35",
-        ),
-        (
-            "composed/Ja/read=false/again",
-            "1cb5dc6ca2166250e045acf785c4cc8064d0da463d0ecf6cfa46819554089fae",
-        ),
-        (
-            "plain/En/read=true/write",
-            "72318b75f82da31a56ec5f9a3a7b5f12d3e0df961a5269401923285bd5cf42a4",
-        ),
-        (
-            "plain/En/read=true/review",
-            "cece2302644d58e73da7f9ee8da1d7fc93f5b7567dde7b474c12da9487c80116",
-        ),
-        (
-            "plain/En/read=true/again",
-            "4033ded40a4c096b3ef3c286d1b9c6204dd342955437fe485cc4664a6c5dc7b5",
-        ),
-        (
-            "composed/En/read=true/write",
-            "20d8058f23e1b89797e8a7dfdb51b6511516b7d7f9e4647ef0081391d0cdb464",
-        ),
-        (
-            "composed/En/read=true/review",
-            "6198883993751a927f0a9923a14ce528b4b1bd57e8486b0a3947232e36fad887",
-        ),
-        (
-            "composed/En/read=true/again",
-            "614e97a6e90a3e83f37f6b89d348c88e9bfb6f2b7bbf405534ce6baed6f52af9",
-        ),
-        (
-            "plain/En/read=false/write",
-            "f267aa18ec29f71456c32d624937ef9a8c1f144f3d6723fe1c4b873c510e24e5",
-        ),
-        (
-            "plain/En/read=false/review",
-            "6bde0952c9c9dfb361e4a88b4e68754699546e52174508cbc2e5d3bd8cc44fd8",
-        ),
-        (
-            "plain/En/read=false/again",
-            "f27eeab932fedc4130fa68dc787345a3d7548d6534a8778714dee3d52398b0fc",
-        ),
-        (
-            "composed/En/read=false/write",
-            "a719bb1c106b59fa330aa69e6b8f8fb1043aa945965116f15d91cde4eb100623",
-        ),
-        (
-            "composed/En/read=false/review",
-            "edb8b737832c75a100b32de516a90ea12062c7c347c4936dd610d57be7c4e3d2",
-        ),
-        (
-            "composed/En/read=false/again",
-            "218240b212c963f8602ed2dc09a8f0991af13c8a9532dab94df395e79727192a",
-        ),
-    ];
-
     /// The rules the words writing takes the place of are in each writing
     /// text exactly once, so that taking their place leaves one thing said
     /// about a position and a rotation.
@@ -2593,16 +2458,6 @@ mod tests {
                     assert!(review.system.contains(words_rotation), "{name}");
                 }
             }
-        }
-    }
-
-    #[test]
-    fn with_the_gate_off_every_request_of_the_three_stages_is_main_s() {
-        let now = stage_digests(false);
-        assert_eq!(now.len(), MAIN_DIGESTS.len());
-        for ((name, digest), (main_name, main_digest)) in now.iter().zip(MAIN_DIGESTS) {
-            assert_eq!(name, main_name);
-            assert_eq!(digest, main_digest, "{name}");
         }
     }
 

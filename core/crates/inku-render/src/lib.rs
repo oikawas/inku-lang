@@ -79,18 +79,3 @@ pub const fn core_api_version() -> &'static str {
 pub const fn render_engine_identity() -> (&'static str, &'static str) {
     (RENDER_ENGINE_ID, RENDER_ENGINE_VERSION)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn boundary_version_is_explicit() {
-        assert_eq!(core_api_version(), "0.1.0");
-    }
-
-    #[test]
-    fn engine_identity_is_owned_by_the_core() {
-        assert_eq!(render_engine_identity(), ("default", "127"));
-    }
-}

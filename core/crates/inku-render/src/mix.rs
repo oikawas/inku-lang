@@ -16,6 +16,11 @@ struct Shape {
 }
 
 impl Shape {
+    fn in_bounds(&self, p: Point) -> bool {
+        let [x0, y0, x1, y1] = self.bbox;
+        x0 <= p.x && p.x <= x1 && y0 <= p.y && p.y <= y1
+    }
+
     fn contains(&self, p: Point) -> bool {
         if self.nonzero {
             return self.filled
@@ -41,6 +46,8 @@ struct History {
     choices: Vec<Choices>,
     washes: Option<crate::wash::Faces>,
     pending_path: bool,
+    // SVG rotation still to apply to a knife plane's local points.
+    turn: Option<(Point, f64, f64)>,
 }
 
 struct Choices {
@@ -210,6 +217,21 @@ pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: M
     };
 
     record(instruction, context, points, closed);
+    if instruction.weight == Weight::PaintingKnife
+        && context.geometry_transform.is_identity()
+        && let Some(degrees) = instruction.rotation
+    {
+        let pivot = crate::geometry::point_to_pixels(
+            crate::planning::instruction_anchor_on_canvas(instruction, Some(canvas)),
+            canvas,
+        );
+        let a = degrees.to_radians();
+        HISTORY.with_borrow_mut(|h| {
+            if let Some(h) = h {
+                h.turn = Some((pivot, a.dsin(), a.dcos()));
+            }
+        });
+    }
 }
 
 pub(crate) fn record(
@@ -257,6 +279,7 @@ fn record_paths(
         let Some(h) = h else { return };
         h.current = None;
         h.choices.clear();
+        h.turn = None;
         if instruction.mode_ != InstructionMode::Additive {
             return;
         }
@@ -373,6 +396,24 @@ fn far(a: &str, b: &str) -> bool {
 }
 
 pub(crate) fn pick(color: &str, pick: f64, interior: bool) -> Option<String> {
+    pick_from(color, pick, interior, None)
+}
+
+/// Sample just one knife plane or patch, and only if there are pigments nearby.
+pub(crate) fn pick_area(
+    color: &str,
+    pick: f64,
+    mut area: impl Iterator<Item = Point>,
+) -> Option<String> {
+    pick_from(color, pick, true, Some(&mut area))
+}
+
+fn pick_from(
+    color: &str,
+    pick: f64,
+    interior: bool,
+    area: Option<&mut dyn Iterator<Item = Point>>,
+) -> Option<String> {
     HISTORY.with_borrow_mut(|h| {
         let h = h.as_mut()?;
         let current = h.current?;
@@ -398,7 +439,33 @@ pub(crate) fn pick(color: &str, pick: f64, interior: bool) -> Option<String> {
             });
             h.choices.last_mut()?
         };
-        let found = if interior && !choices.edge.is_empty() {
+        let local;
+        let found = if choices.edge.is_empty() {
+            &choices.edge
+        } else if let Some(area) = area {
+            let mut samples: Vec<_> = area
+                .map(|p| {
+                    h.turn.map_or(p, |(c, sin, cos)| {
+                        let (dx, dy) = (p.x - c.x, p.y - c.y);
+                        Point::new(c.x + dx * cos - dy * sin, c.y + dx * sin + dy * cos)
+                    })
+                })
+                .filter(|&p| mark.in_bounds(p))
+                .collect();
+            // Most planes miss the earlier paint. Only clip to the exact
+            // contour when a candidate's box contains at least one sample.
+            if below.iter().any(|s| {
+                s.filled
+                    && choices.edge.contains(&s.color)
+                    && samples.iter().any(|&p| s.in_bounds(p))
+            }) {
+                samples.retain(|&p| mark.contains(p));
+                local = covered(below, &samples, &choices.edge);
+            } else {
+                local = Vec::new();
+            }
+            &local
+        } else if interior {
             choices
                 .interior
                 .get_or_insert_with(|| overlaps(below, mark, &choices.edge))
@@ -441,6 +508,10 @@ fn overlaps(shapes: &[Shape], shape: &Shape, colors: &[String]) -> Vec<String> {
             }
         }
     }
+    covered(shapes, &samples, colors)
+}
+
+fn covered(shapes: &[Shape], samples: &[Point], colors: &[String]) -> Vec<String> {
     colors
         .iter()
         .filter(|color| {
@@ -448,20 +519,12 @@ fn overlaps(shapes: &[Shape], shape: &Shape, colors: &[String]) -> Vec<String> {
                 .iter()
                 .filter(|s| s.filled && &s.color == *color)
                 .collect();
-            let covered = samples
+            let needed = (15 * samples.len().max(1)).div_ceil(100);
+            samples
                 .iter()
-                .filter(|&&p| {
-                    below.iter().any(|s| {
-                        p.x >= s.bbox[0]
-                            && p.x <= s.bbox[2]
-                            && p.y >= s.bbox[1]
-                            && p.y <= s.bbox[3]
-                            && s.contains(p)
-                    })
-                })
-                .count();
-
-            covered * 100 >= 15 * samples.len().max(1)
+                .filter(|&&p| below.iter().any(|s| s.in_bounds(p) && s.contains(p)))
+                .nth(needed - 1)
+                .is_some()
         })
         .cloned()
         .collect()

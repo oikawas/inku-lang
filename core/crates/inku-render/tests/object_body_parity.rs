@@ -8,6 +8,10 @@ use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, Score, SvgPro
 use serde_json::{Value, json};
 
 fn svg(score: &Value, profile: SvgProfile) -> String {
+    seeded_svg(score, profile, 2718)
+}
+
+fn seeded_svg(score: &Value, profile: SvgProfile, seed: i128) -> String {
     let score: Score = serde_json::from_value(score.clone()).expect("a Score");
     render(RenderRequest {
         score,
@@ -17,7 +21,7 @@ fn svg(score: &Value, profile: SvgProfile) -> String {
             canvas: CanvasSize::new(1000.0, 1000.0),
             canvas_aspect_id: "square".to_owned(),
             svg_profile: profile,
-            render_seed: Some(2718),
+            render_seed: Some(seed),
             composition_seed: Some(2718),
             wild: false,
             error_policy: Default::default(),
@@ -233,6 +237,83 @@ fn a_body_spreads_a_closed_arc_pair_once() {
 fn big_circle() -> Value {
     json!({"primitive": "circle", "center": [0.5, 0.5], "radius": 0.3,
            "weight": "pen", "color": "blue"})
+}
+
+// The knife lays a gradient on each plane. Its first stop is the pigment
+// before thinning. Read the midpoint in paper coordinates, including a half turn.
+fn knife_planes(ground: &str, turned: bool, boxed: bool) -> Vec<(f64, String)> {
+    let below = json!({"primitive":"square","position":[0.1,0.0],"size":[0.8,0.32],
+        "weight":"pen","filled":true,"color":ground});
+    let mut band = json!({"primitive":"square","position":[0.46,0.06],"size":[0.08,0.88],
+        "weight":"painting_knife","filled":true,"color":"blue"});
+    if turned {
+        band["rotation"] = json!(180.);
+    }
+    let score = if boxed {
+        inside(&[below], &[band])
+    } else {
+        outside(&[below], &[band])
+    };
+    // Match the seed of copy zero of instruction one when drawing it outside.
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("2718:object-copy:{}", 1_i128 << 64));
+    let copy_seed = i128::from(u64::from_be_bytes(digest[..8].try_into().unwrap()));
+    let mut planes = Vec::new();
+    parse(&seeded_svg(
+        &score,
+        SvgProfile::Display,
+        if boxed { 2718 } else { copy_seed },
+    ))
+    .collect(&mut |node| {
+        if node.name == "linearGradient"
+            && node
+                .attribute("id")
+                .is_some_and(|id| id.starts_with("pk-thin"))
+        {
+            let y = |key| node.attribute(key).unwrap().parse::<f64>().unwrap();
+            let mid = (y("y1") + y("y2")) * 0.5;
+            let color = node.children[0].attribute("stop-color").unwrap().to_owned();
+            planes.push((if turned { 1000. - mid } else { mid }, color));
+        }
+    });
+    planes
+}
+
+fn check_knife_overlap(turned: bool) {
+    let red = knife_planes("red", turned, false);
+    let green = knife_planes("green", turned, false);
+    assert_eq!(red.len(), green.len());
+    let mut near = false;
+    let mut far = false;
+    for ((y, pigment), (other_y, other)) in red.into_iter().zip(green) {
+        assert_eq!(y, other_y);
+        if (60.0..320.0).contains(&y) && pigment != other {
+            near = true;
+        }
+        // At 80 px wide, each plane is at most 32 * 0.8 * 1.25 * 3.6 px long.
+        if (320. + 2. * 115.2..940.).contains(&y) {
+            far = true;
+            assert_eq!(pigment, other, "at y={y}");
+        }
+    }
+    assert!(near && far);
+}
+
+#[test]
+fn knife_planes_pick_up_only_nearby_paint() {
+    check_knife_overlap(false);
+}
+
+#[test]
+fn knife_planes_follow_the_overlap_after_a_half_turn() {
+    check_knife_overlap(true);
+}
+
+#[test]
+fn knife_planes_take_the_same_colors_inside_an_object() {
+    let outside = knife_planes("red", false, false);
+    assert!(!outside.is_empty());
+    assert_eq!(outside, knife_planes("red", false, true));
 }
 
 #[test]

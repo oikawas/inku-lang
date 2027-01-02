@@ -74,8 +74,8 @@ fn a_core_that_does_not_know_an_edition_refuses_the_score_instead_of_dropping_fi
     assert_eq!(ScoreEdition::parse("0.25.0"), Some(ScoreEdition::V0_25));
     assert_eq!(ScoreEdition::parse("0.26.0"), Some(ScoreEdition::V0_26));
     assert_eq!(ScoreEdition::parse("0.27.0"), Some(ScoreEdition::V0_27));
-    assert_eq!(ScoreEdition::parse("0.31.0"), None);
+    assert_eq!(ScoreEdition::parse("99.0.0"), None);
     let data =
-        json!({"version":"0.31.0","instructions":[{"primitive":"square","process":"scraped"}]});
+        json!({"version":"99.0.0","instructions":[{"primitive":"square","process":"scraped"}]});
     assert!(read(&data).is_err());
 }

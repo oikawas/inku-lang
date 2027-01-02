@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The README and the plugin examples page now show new pictures, each with the DDL that draws it.
+
 - On Mac and iPad, the "3D" switch at the lower right of the canvas is now the same Exhibit as on the Web. A saved work fills the window in three dimensions with its music (it makes sound). Exit or Esc returns, and the app keeps your viewing settings. Developer mode is not needed.
   - Gone with the 3D view: turning a work by hand, the glass view, saving PNG and GLB, three-dimensional viewing of unsaved works, and the 3D full screen. Saving an exhibition movie is not available yet.
   - **Exhibit** on an iPhone work (until now the picture with its music) is the same three-dimensional exhibition. It still turns sideways, keeps the screen on while the music sounds and plays in silent mode. "Stop sound / Play sound" became pause and resume.

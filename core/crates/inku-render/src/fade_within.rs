@@ -642,7 +642,12 @@ fn radial(times: f64) -> Element {
 fn push_curve(filter: &mut Element, table: &[f64]) {
     let last = table.len() - 1;
     let x = |i: usize| i as f64 / last as f64;
+    // The fade ends where the table does: without a knot there, a ramp would
+    // run past it and leave a trace of the color to the edge.
     let mut knots = vec![0, last];
+    knots.extend(table.iter().position(|value| *value <= 0.0));
+    knots.sort_unstable();
+    knots.dedup();
     while knots.len() < 8 {
         let mut worst = (0.005, None);
         for pair in knots.windows(2) {
@@ -689,5 +694,50 @@ fn push_curve(filter: &mut Element, table: &[f64]) {
                 .attr("k3", n(before))
                 .attr("result", format!("a{k}")),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::svg::Node;
+
+    #[test]
+    fn the_ramps_of_a_curve_leave_nothing_where_it_has_ended() {
+        // A long thin tail that the ramps alone would carry on to the edge.
+        let table = (0..=40)
+            .map(|k| match k {
+                0..=20 => 1.0 - 0.994 * f64::from(k) / 20.0,
+                21..=29 => 0.006 * f64::from(30 - k) / 10.0,
+                _ => 0.0,
+            })
+            .collect::<Vec<_>>();
+        let mut filter = Element::new("filter");
+        push_curve(&mut filter, &table);
+        let parts = filter.children().iter().filter_map(|node| match node {
+            Node::Element(element) => Some(element),
+            _ => None,
+        });
+        let number =
+            |element: &Element, name| -> f64 { element.attribute(name).unwrap().parse().unwrap() };
+        let ramps = parts
+            .clone()
+            .filter(|e| e.name() == "feComponentTransfer")
+            .map(|e| match &e.children()[0] {
+                Node::Element(f) => (number(f, "slope"), number(f, "intercept")),
+                _ => panic!("a function"),
+            });
+        let weights = parts
+            .filter(|e| e.name() == "feComposite")
+            .map(|e| number(e, "k2"));
+        let terms = ramps.zip(weights).collect::<Vec<_>>();
+        assert!(!terms.is_empty());
+        for x in [0.75, 1.0] {
+            let left: f64 = terms
+                .iter()
+                .map(|((slope, intercept), w)| w * (slope * x + intercept).clamp(0.0, 1.0))
+                .sum();
+            assert!(left.abs() < 1.0e-4, "{x}: {left}");
+        }
     }
 }

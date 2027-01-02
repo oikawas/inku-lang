@@ -276,6 +276,14 @@ impl TapeDelayLine {
         }
     }
 
+    /// Forget every echo.
+    pub fn clear(&mut self) {
+        for line in &mut self.lines {
+            line.fill(0.0);
+        }
+        self.lowpass = [0.0; 2];
+    }
+
     /// One sample in (mono), the two echoes out; `delay` in samples
     /// (fractional, at least 2, below the capacity).
     #[inline]
@@ -394,6 +402,17 @@ impl Fdn {
         self.gain
     }
 
+    /// Forget everything that rings.
+    pub fn clear(&mut self) {
+        self.buffer.fill(0.0);
+        self.lowpass = [0.0; 8];
+        self.hp_x = [0.0; 2];
+        self.hp_y = [0.0; 2];
+        for line in self.er_lines.iter_mut().chain(&mut self.ap_lines) {
+            line.fill(0.0);
+        }
+    }
+
     #[inline]
     pub fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
         // The high-pass belongs to the send, not the feedback: low frequencies
@@ -459,7 +478,7 @@ impl Fdn {
 /// The choir's hall: the time it takes to fall 60 dB, its feedback's low-pass
 /// coefficient × 1000, and the pause before it answers (samples), which keeps
 /// the words ahead of it.
-const HALL_TIME_S: f64 = 4.4;
+pub const HALL_TIME_S: f64 = 4.4;
 const HALL_LOWPASS_MILLI: u16 = 420;
 const HALL_PREDELAY: usize = 1920;
 /// How far the hall draws back while the choir sings (it blooms when a phrase
@@ -529,22 +548,51 @@ impl Choir {
         }
     }
 
+    /// Forget everything that rings, and stand where `tick` stands after
+    /// `frames` samples, the next one at `place` of the loop.
+    pub fn restart(&mut self, frames: u64, place: f64) {
+        self.hall.clear();
+        for line in self.lines.iter_mut().chain(&mut self.before) {
+            line.fill(0.0);
+        }
+        self.sung = 0.0;
+        self.ringing = 0.0;
+        // The delays are reckoned every CROWD_STEP samples from the first.
+        self.until = 0;
+        let into = (frames % CROWD_STEP as u64) as usize;
+        if into > 0 {
+            self.stray(place - self.step * into as f64 / CROWD_STEP as f64);
+            self.until -= into;
+            for tap in self.taps.iter_mut().flatten() {
+                for _ in 0..into {
+                    tap.delay += tap.step;
+                }
+            }
+        }
+    }
+
+    /// Reckon the delays of the next [`CROWD_STEP`] samples, from `place` on.
+    #[inline]
+    fn stray(&mut self, place: f64) {
+        self.until = CROWD_STEP;
+        let (next, tau) = (place + self.step, core::f64::consts::TAU);
+        for tap in self.taps.iter_mut().flatten() {
+            let at = |place: f64| {
+                let turn = place * tap.turns + tap.phase;
+                tap.base + CROWD_STRAY * libm::sin(tau * (turn - libm::floor(turn)))
+            };
+            let (from, to) = (at(place), at(next));
+            tap.delay = from as f32;
+            tap.step = ((to - from) / CROWD_STEP as f64) as f32;
+        }
+    }
+
     /// One sample of what the hall and the crowd are sent (left, right) at a
     /// place of the loop (0 to 1): both channels of what comes back.
     #[inline]
     pub fn tick(&mut self, hall: [f32; 2], crowd: [f32; 2], place: f64) -> [f32; 2] {
         if self.until == 0 {
-            self.until = CROWD_STEP;
-            let (next, tau) = (place + self.step, core::f64::consts::TAU);
-            for tap in self.taps.iter_mut().flatten() {
-                let at = |place: f64| {
-                    let turn = place * tap.turns + tap.phase;
-                    tap.base + CROWD_STRAY * libm::sin(tau * (turn - libm::floor(turn)))
-                };
-                let (from, to) = (at(place), at(next));
-                tap.delay = from as f32;
-                tap.step = ((to - from) / CROWD_STEP as f64) as f32;
-            }
+            self.stray(place);
         }
         self.until -= 1;
         let write = self.write % CHOIR_LINE;

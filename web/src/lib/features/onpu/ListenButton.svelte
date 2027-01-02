@@ -51,7 +51,9 @@
 	const paused = $derived(snapshot.status === 'paused');
 	const canSeek = $derived(developerMode && (playing || paused));
 
-	// The rim follows the audio clock while the sound plays.
+	// The rim follows the audio clock while the sound plays, in steps of a tenth of
+	// a pixel. Only the developer's figures need every frame.
+	const RIM_STEPS = 1000;
 	$effect(() => {
 		if (!playing && !paused && snapshot.status !== 'stopping') {
 			loopFraction = null;
@@ -59,7 +61,8 @@
 		}
 		let frame = 0;
 		const step = () => {
-			loopFraction = player.position();
+			const position = player.position();
+			loopFraction = position === null || developerMode ? position : Math.round(position * RIM_STEPS) / RIM_STEPS;
 			frame = requestAnimationFrame(step);
 		};
 		step();

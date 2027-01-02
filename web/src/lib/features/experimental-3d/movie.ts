@@ -7,6 +7,7 @@ import { exhibitionAudio } from './museumSpace';
 import type { MuseumStyle } from './museumStyle';
 import type { View } from './museumView';
 import { limitMovieDuration } from './movieTiming';
+import { releaseBoard } from './relief';
 import { skyPhase, type Sky } from './museumSky';
 import { exposure, logo, moviePlan, rate, titlePlate, type MovieOptions } from './movieLayout';
 import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Mp4OutputFormat,
@@ -77,10 +78,11 @@ export async function saveMovie(source:Source,options:MovieOptions,signal:AbortS
 	const ctx=composite.getContext('2d',{alpha:false})!;
 	const plate=options.words && (source.title.trim()||source.description.trim())?
 		titlePlate(width,height,source.title,source.description):null;
-	const scene=await prepareMuseum(surface,source.work,source.viewer,source.music,source.originalScore,signal,undefined,source.style,source.view);
-	const pcm=options.music?sound(source,options.loop,signal):null;
+	let scene:Awaited<ReturnType<typeof prepareMuseum>>|undefined, pcm:ReturnType<typeof sound>|undefined;
 	let file:FileSystemWritableFileStream|undefined, output:Output|undefined;
 	try {
+		scene=await prepareMuseum(surface,source.work,source.viewer,source.music,source.originalScore,signal,undefined,source.style,source.view);
+		if(options.music) pcm=sound(source,options.loop,signal);
 		signal.throwIfAborted();
 		file=await handle?.createWritable();
 		const target=file?new StreamTarget(new WritableStream({
@@ -126,7 +128,8 @@ export async function saveMovie(source:Source,options:MovieOptions,signal:AbortS
 				ctx.fillStyle='rgba(0,0,0,'+(1-light)+')';
 				ctx.fillRect(0,0,width,height);
 			}
-			if(ctx.isContextLost()) throw Error('surface');
+			// Safari's 2D contexts cannot be asked.
+			if(ctx.isContextLost?.()) throw Error('surface');
 			await video.add(at/rate,(end-at)/rate);
 			if(performance.now()-last>100){
 				progress(end/samples);
@@ -155,8 +158,8 @@ export async function saveMovie(source:Source,options:MovieOptions,signal:AbortS
 		}else throw Error('empty');
 	} finally {
 		await pcm?.return(undefined);
-		scene.dispose();
-		surface.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+		scene?.dispose();
+		releaseBoard(surface);
 		composite.width=composite.height=0;
 		await output?.cancel().catch(()=>{});
 		await file?.abort().catch(()=>{});

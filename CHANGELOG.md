@@ -10,6 +10,13 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - The API reference (`/docs` on the server) now matches how the server behaves today: mainly the status codes and when they are returned, the limits, and what the responses hold. The API and its behavior are unchanged.
 
+- The Web's **Exhibit** starts sooner and is less likely to get stuck. The pictures, their movement and the music do not change.
+  - The wait for the solid view is shorter, and the page freezes less while it is made. Intricate works gain the most.
+  - After you canceled a redraw while Listen was playing, Exhibit said that the music had stopped and kept Pause and other controls disabled, although it was still playing. This is fixed.
+  - The screen turned black when the sound was ready later than the picture, or was cut off while the picture was being made. The original picture now stays until the solid view is drawn.
+  - When the music is still not ready after 30 seconds, Exhibit closes instead of waiting forever.
+  - In Safari, saving an exhibition movie always failed at its first frame. That cause is gone.
+
 - The README and the plugin examples page now show new pictures, each with the DDL that draws it.
 
 - On Mac and iPad, the "3D" switch at the lower right of the canvas is now the same Exhibit as on the Web. A saved work fills the window in three dimensions with its music (it makes sound). Exit or Esc returns, and the app keeps your viewing settings. Developer mode is not needed.
@@ -24,6 +31,8 @@ This file records changes chronologically. If a historical note conflicts with t
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.
 
 - When the server declines to render a work, inku-cli now shows the reason in both render-score and replay.
+
+- In Exhibit, a change of **Viewing style** in the middle of the music takes effect sooner, and the wait no longer grows toward the end of the piece. Works with many shapes are also prepared a little faster.
 
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 

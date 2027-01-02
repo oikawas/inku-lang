@@ -1,5 +1,5 @@
-//! T-ALLOC-1: `render` allocates nothing (a real-time audio thread must not
-//! wait on the allocator). This test binary counts the allocations of the
+//! T-ALLOC-1: `render` and `seek` allocate nothing (a real-time audio thread
+//! must not wait on the allocator). This test binary counts the allocations of the
 //! thread that renders.
 
 mod common;
@@ -50,6 +50,7 @@ fn t_alloc_1_render_allocates_nothing() {
         for _ in 0..frames / 333 {
             synth.render(&mut out);
         }
+        synth.seek(synth.cycle_length() / 2);
         COUNTING.with(|counting| counting.set(false));
         assert_eq!(COUNT.with(Cell::get), 0, "{name}");
     }

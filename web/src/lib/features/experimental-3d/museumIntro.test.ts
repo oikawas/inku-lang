@@ -32,6 +32,14 @@ test('Exhibit reads the existing browser preference again at each entry',()=>{
 	}
 });
 
+test('every context made for the exhibition or a movie is let go, also when the part is taken away or fails',()=>{
+	const read=(name:string)=>readFileSync(new URL(name,import.meta.url),'utf8');
+	assert.match(read('./Museum.svelte'),/\{@attach canvas=>\{canvases\.set\(id,canvas\);return \(\)=>\{releaseBoard\(canvas\);/);
+	const movie=read('./movie.ts'), tried=movie.indexOf('\ttry {\n\t\tscene=await prepareMuseum(surface,');
+	assert.ok(tried>0 && movie.indexOf('releaseBoard(surface)',movie.indexOf('} finally {',tried))>0);
+	assert.match(movie,/ctx\.isContextLost\?\.\(\)/,'Safari has none');
+});
+
 test('the same description without its leading number goes to the exhibition and movie',()=>{
 	const src=readFileSync(new URL('./Museum.svelte',import.meta.url),'utf8');
 	assert.ok(src.includes('const description=$derived(historyListDescription(rawDescription))'));

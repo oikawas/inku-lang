@@ -15,6 +15,11 @@ export function surfaceCanvas(width:number,height=width){
 	return canvas.getContext('2d',{willReadFrequently:true})!;
 }
 
+/** Give back the memory of surfaces that are done with. */
+export function giveBack(...pens:CanvasRenderingContext2D[]){
+	for(const {canvas} of pens) canvas.width=canvas.height=0;
+}
+
 function forFaces(mesh:Solid,visit:(a:number,b:number,c:number)=>void){
 	const ix=mesh.indices, count=ix?ix.length:mesh.positions.length/3;
 	for(let t=0;t<count;t+=3) ix?visit(ix[t],ix[t+1],ix[t+2]):visit(t,t+1,t+2);
@@ -30,6 +35,24 @@ function traceFront(pen:CanvasRenderingContext2D,mesh:Solid,x:(i:number)=>number
 	});
 }
 
+/** What a solid covers, in cells: on the paper, past it, and along its outline.
+ * `pixels` show a part of the grid outside which nothing of it lies. `on` hears of
+ * each cell covered on the paper, row after row. */
+export function covered(pixels:Uint8ClampedArray,[left,top,width,height]:readonly number[],on:(cell:number)=>void){
+	const filled=(x:number,y:number)=>x>=0 && y>=0 && x<width && y<height && pixels[4*(y*width+x)+3]>127;
+	let within=0, outside=0, rim=0;
+	for(let y=0;y<height;y++) for(let x=0;x<width;x++){
+		if(!filled(x,y)) continue;
+		const X=left+x-N, Y=top+y-N;
+		if(X>=0 && X<N && Y>=0 && Y<N){
+			within++;
+			on(Y*N+X);
+		}else outside++;
+		rim+=Number(!filled(x+1,y))+Number(!filled(x-1,y))+Number(!filled(x,y+1))+Number(!filled(x,y-1));
+	}
+	return {within,outside,rim};
+}
+
 export function measurer([cw,ch]:readonly number[]){
 	const pen=surfaceCanvas(M), fine=surfaceCanvas(FINE);
 	/** How much of a line's paint lies outside the front of its tube. */
@@ -38,19 +61,21 @@ export function measurer([cw,ch]:readonly number[]){
 		const w=Math.max(2,Math.round(tile.width*k)), h=Math.max(2,Math.round(tile.height*k));
 		const q=surfaceCanvas(w,h);
 		const paint=()=>{
-			const d=q.getImageData(0,0,w,h).data;
+			const d=new Uint32Array(q.getImageData(0,0,w,h).data.buffer);
 			let sum=0;
-			for(let i=3;i<d.length;i+=4) sum+=d[i];
+			for(let i=0;i<d.length;i++) sum+=d[i]>>>24;
 			return sum;
 		};
 		q.imageSmoothingQuality='high';
 		q.drawImage(tile,0,0,w,h);
 		const all=paint(), p=mesh.positions;
-		if(!all) return 0;
+		if(!all) {giveBack(q);return 0;}
 		q.globalCompositeOperation='destination-in';
 		traceFront(q,mesh,i=>(p[3*i]/cw+.5-at.left)/at.width*w,i=>(.5-p[3*i+1]/ch-at.top)/at.height*h);
 		q.fill();
-		return 1-paint()/all;
+		const inside=paint();
+		giveBack(q);
+		return 1-inside/all;
 	}
 	return (sheet:Sheet):Look=>{
 		const {tile,mesh}=sheet, at=tileFrame(sheet);
@@ -97,22 +122,15 @@ export function measurer([cw,ch]:readonly number[]){
 			traceFront(pen,mesh,i=>N+(p[3*i]/cw+.5)*N,i=>N+(.5-p[3*i+1]/ch)*N);
 			pen.fill();
 			if(mesh.axis){pen.lineWidth=.9;pen.stroke();}
-			const solid=pen.getImageData(0,0,M,M).data, filled=(x:number,y:number)=>solid[4*(y*M+x)+3]>127;
-			let within=0, outside=0, under=0, rim=0;
-			for(let y=0;y<M;y++) for(let x=0;x<M;x++){
-				if(!filled(x,y)) continue;
-				const cell=(y-N)*N+x-N;
-				if(x>=N && x<2*N && y>=N && y<2*N){
-					within++;
-					if(!mesh.drawing) look.hold[cell]=1;
-					if(mesh.axis) mask[cell]=1;
-					under+=ink[4*cell+3]/255;
-				}else outside++;
-				for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-					const X=x+dx,Y=y+dy;
-					if(X<0 || Y<0 || X>=M || Y>=M || !filled(X,Y)) rim++;
-				}
-			}
+			// Its frame, with room for the points a stroke draws out of sharp corners.
+			const from=(v:number)=>Math.max(0,Math.floor(N+v*N)-6), to=(v:number)=>Math.min(M,Math.ceil(N+v*N)+6);
+			const frame=[from(left),from(top),to(right)-from(left),to(bottom)-from(top)] as const;
+			let under=0;
+			const {within,outside,rim}=frame[2]>0 && frame[3]>0?covered(pen.getImageData(...frame).data,frame,cell=>{
+				if(!mesh.drawing) look.hold[cell]=1;
+				if(mesh.axis) mask[cell]=1;
+				under+=ink[4*cell+3]/255;
+			}):{within:0,outside:0,rim:0};
 			look.front=within/N/N;
 			look.beyond=within+outside?outside/(within+outside):0;
 			look.filling=under/Math.max(1,within);

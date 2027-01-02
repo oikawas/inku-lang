@@ -32,6 +32,10 @@ export const SEAM_LEAD_FRAMES = 10 * SYNTH_RATE;
 /** The fade after a developer seek: short, it is a jump the developer asked for. */
 export const SEEK_FADE_SECONDS = 0.05;
 export const PAUSE_FADE_SECONDS = 0.05;
+/** As far as the Worker reads ahead (AHEAD_SECONDS in onpu-worker.js). */
+const AHEAD_SECONDS = 4;
+/** How long one mix passes into another. */
+const MIX_FADE_SECONDS = 0.18;
 
 export function formatOnpuPosition(position: number, cycleLength: number): string {
 	const seconds = cycleLength / SYNTH_RATE;
@@ -126,7 +130,9 @@ export type OnpuPlayerDeps = Readonly<{
 	clearTimer: (handle: unknown) => void;
 }>;
 
-type Scheduled = { source: BufferSourceLike; start: number; end: number; cyclePosition: number; length: number };
+type Chunk = Extract<OnpuWorkerReply, { type: 'chunk' }>;
+/** `dry`: the samples as the synthesizer made them, kept while nothing colours them. */
+type Scheduled = { source: BufferSourceLike; start: number; end: number; cyclePosition: number; length: number; dry?: Float32Array };
 export type ColourAudio = (pcm: Float32Array, position: number) => void;
 
 const IDLE: OnpuSnapshot = {
@@ -166,12 +172,13 @@ export class OnpuPlayer {
 	 * The old worker remains audible until the replacement has caught up.
 	 * Both gains are upstream of the pause/stop envelope. */
 	switchMix(text: string, signal: AbortSignal, colour?: ColourAudio): Promise<boolean> {
-		const context = this.context, output = this.output, prior = this.mix;
+		const context = this.context;
 		const length = this.state.cycleLength;
-		if (!context || !output || !prior || signal.aborted || !length ||
+		if (!context || !this.output || !this.mix || signal.aborted || !length ||
 			!['playing','paused'].includes(this.state.status)) return Promise.resolve(false);
 		this.cancelMix?.();
 		if (text === this.music && colour === this.colour) return Promise.resolve(true);
+		if (text === this.music && colour && !this.colour && this.recolour(context, colour)) return Promise.resolve(true);
 		// Keep the same musical position when the new performance has a different tempo.
 		const nextLength = text.startsWith('{') ? JSON.parse(text).cycle?.length_samples ?? length : length;
 		if (!Number.isSafeInteger(nextLength) || nextLength <= 0) return Promise.resolve(false);
@@ -222,37 +229,19 @@ export class OnpuPlayer {
 					worker.postMessage({type:'ack',gen,ahead:0});
 					return;
 				}
-				const end = start + .18;
+				const end = start + MIX_FADE_SECONDS;
 				// A stalled original run may have re-anchored while we were seeking.
 				const anchor = this.scheduled.find(entry => entry.length === length && entry.start <= start! && entry.end > start!);
 				if (!anchor || this.runBase + this.runFrames/context.sampleRate < end) return cancel();
 				const at = Math.round((anchor.cyclePosition + (start-anchor.start)*SYNTH_RATE) * nextLength / length) % nextLength;
 				if (Math.min(Math.abs(at-target),nextLength-Math.abs(at-target)) > 2) return cancel();
-				const next = context.createGain();
-				next.connect(output);
-				next.gain.setValueAtTime(0, now);
-				next.gain.setValueAtTime(0, start);
-				next.gain.linearRampToValueAtTime(1, end);
-				prior.gain.setValueAtTime(1, start);
-				prior.gain.linearRampToValueAtTime(0, end);
-				this.transitionEnd = end;
-				for (const entry of this.scheduled) {
-					if (entry.start >= end) {
-						entry.source.onended = null;
-						entry.source.stop();
-						entry.source.disconnect();
-					} else {
-						if (entry.end > end) entry.source.stop(end);
-						entry.end = Math.min(start, entry.end);
-					}
-				}
-				this.scheduled = this.scheduled.filter(entry => entry.start < end);
+				this.passTo(context, start, end);
 				cleanup();
 				const old = this.worker!;
 				old.onmessage = old.onerror = null;
 				old.terminate();
 				this.worker = worker;
-				this.mix = next;
+				this.unanswered = null;
 				this.music = text;
 				this.colour = colour;
 				if (length !== nextLength) {
@@ -260,9 +249,6 @@ export class OnpuPlayer {
 					if (this.pausedSeek !== null) this.pausedSeek = Math.round(this.pausedSeek * nextLength / length);
 					this.set({ ...this.state, cycleLength: nextLength });
 				}
-				this.runBase = start;
-				this.runFrames = 0;
-				this.resampler = new StreamResampler(SYNTH_RATE,context.sampleRate);
 				worker.onmessage = event => { if (this.worker === worker) this.onReply(event.data); };
 				worker.onerror = () => { if (this.worker === worker) this.fail(gen,'failed'); };
 				this.lay(chunk);
@@ -271,6 +257,52 @@ export class OnpuPlayer {
 			worker.postMessage({type:'start',gen,wasmUrl:this.deps.wasmUrl,onpu:text,
 				chunkFrames:CHUNK_FRAMES,cycleLength:nextLength});
 		});
+	}
+
+	/** The same performance in a room of its own: what is scheduled is laid again
+	 * through `colour`, and the Worker goes on as it was. False when too little is
+	 * scheduled to pass over in. */
+	private recolour(context: AudioContextLike, colour: ColourAudio): boolean {
+		const now = context.currentTime;
+		const start = Math.max(now + .08, this.scheduled[0]?.start ?? 0, this.transitionEnd), end = start + MIX_FADE_SECONDS;
+		const rest = this.scheduled.filter(entry => entry.end > start);
+		if (!rest.length || rest[0].start > start || rest.at(-1)!.end < end || rest.some(entry => !entry.dry)) return false;
+		const again = rest.map((entry, i): Chunk => {
+			const skip = i ? 0 : Math.round((start - entry.start) * SYNTH_RATE), pcm = entry.dry!.subarray(2 * skip);
+			return { type: 'chunk', gen: this.generation, cyclePosition: (entry.cyclePosition + skip) % entry.length, frames: pcm.length / 2, pcm };
+		});
+		this.passTo(context, start, end);
+		for (const entry of this.scheduled) entry.dry = undefined;
+		this.colour = colour;
+		for (const chunk of again) this.schedule(context, chunk);
+		return true;
+	}
+
+	/** From `start` to `end` what is scheduled gives way to a new mix, whose run begins at `start`. */
+	private passTo(context: AudioContextLike, start: number, end: number): void {
+		const prior = this.mix!, next = context.createGain();
+		next.connect(this.output!);
+		next.gain.setValueAtTime(0, context.currentTime);
+		next.gain.setValueAtTime(0, start);
+		next.gain.linearRampToValueAtTime(1, end);
+		prior.gain.setValueAtTime(1, start);
+		prior.gain.linearRampToValueAtTime(0, end);
+		this.transitionEnd = end;
+		for (const entry of this.scheduled) {
+			if (entry.start >= end) {
+				entry.source.onended = null;
+				entry.source.stop();
+				entry.source.disconnect();
+			} else {
+				if (entry.end > end) entry.source.stop(end);
+				entry.end = Math.min(start, entry.end);
+			}
+		}
+		this.scheduled = this.scheduled.filter(entry => entry.start < end);
+		this.mix = next;
+		this.runBase = start;
+		this.runFrames = 0;
+		this.resampler = new StreamResampler(SYNTH_RATE, context.sampleRate);
 	}
 
 	endExhibition() {
@@ -289,6 +321,8 @@ export class OnpuPlayer {
 	private pausedSeek: number | null = null;
 	private lastPosition = 0;
 	private contextRan = false;
+	/** The generation of a chunk the Worker still waits to hear about, held back in a pause. */
+	private unanswered: number | null = null;
 
 	constructor(deps: OnpuPlayerDeps) {
 		this.deps = deps;
@@ -399,7 +433,7 @@ export class OnpuPlayer {
 			const target = this.pausedSeek;
 			this.pausedSeek = null;
 			this.seek(target);
-		}
+		} else if (this.unanswered !== null) this.answer(context, this.unanswered);
 	}
 
 	/**
@@ -439,6 +473,7 @@ export class OnpuPlayer {
 		this.mix?.gain.cancelScheduledValues(0);
 		if (this.mix) this.mix.gain.value = 1;
 		this.silenceScheduled();
+		this.unanswered = null;
 		this.resampler = new StreamResampler(SYNTH_RATE, this.context.sampleRate);
 		this.runStarted = false;
 		this.fadeIn = SEEK_FADE_SECONDS;
@@ -559,17 +594,13 @@ export class OnpuPlayer {
 		}
 	}
 
-	private lay(chunk: Extract<OnpuWorkerReply, { type: 'chunk' }>): void {
+	private lay(chunk: Chunk): void {
 		const context = this.context;
 		const output = this.output;
-		const resampler = this.resampler;
-		if (!context || !output || !resampler) return;
+		if (!context || !output || !this.resampler) return;
 		if (this.state.status !== 'loading' && this.state.status !== 'playing' && this.state.status !== 'paused') return;
-		const rate = context.sampleRate;
 		const now = context.currentTime;
-		this.colour?.(chunk.pcm, chunk.cyclePosition);
-		const [left, right] = resampler.push(chunk.pcm);
-		if (!this.runStarted || this.runBase + this.runFrames / rate < now) {
+		if (!this.runStarted || this.runBase + this.runFrames / context.sampleRate < now) {
 			// The first chunk of a run, or the output ran dry (a stall): start a
 			// little ahead of the clock. A gap, never two chunks on top of each other.
 			const fresh = !this.runStarted;
@@ -582,6 +613,16 @@ export class OnpuPlayer {
 				output.gain.linearRampToValueAtTime(1, this.runBase + this.fadeIn);
 			}
 		}
+		this.schedule(context, chunk);
+		if (this.state.status === 'loading') this.set({ ...this.state, status: 'playing', notice: 'playing' });
+		this.answer(context, chunk.gen);
+	}
+
+	/** Lay a chunk at the end of the current run. */
+	private schedule(context: AudioContextLike, chunk: Chunk): void {
+		const rate = context.sampleRate;
+		this.colour?.(chunk.pcm, chunk.cyclePosition);
+		const [left, right] = this.resampler!.push(chunk.pcm);
 		if (left.length > 0) {
 			const start = this.runBase + this.runFrames / rate;
 			const buffer = context.createBuffer(2, left.length, rate);
@@ -591,13 +632,14 @@ export class OnpuPlayer {
 			source.buffer = buffer;
 			source.connect(this.mix!);
 			const entry: Scheduled = { source, start, end: start + left.length / rate,
-				cyclePosition: chunk.cyclePosition, length: this.state.cycleLength };
+				cyclePosition: chunk.cyclePosition, length: this.state.cycleLength, dry: this.colour ? undefined : chunk.pcm };
 			source.onended = () => {
 				if (entry.end <= entry.start) {
 					this.scheduled = this.scheduled.filter(other => other !== entry);
 					source.disconnect();
 					return;
 				}
+				entry.dry = undefined;
 				this.history.push(entry);
 				if (this.history.length > 4) this.history.shift();
 				this.lastPosition = (entry.cyclePosition + (entry.end - entry.start) * SYNTH_RATE)
@@ -609,8 +651,15 @@ export class OnpuPlayer {
 			this.scheduled.push(entry);
 			this.runFrames += left.length;
 		}
-		if (this.state.status === 'loading') this.set({ ...this.state, status: 'playing', notice: 'playing' });
-		this.worker?.postMessage({ type: 'ack', gen: chunk.gen, ahead: this.runBase + this.runFrames / rate - now });
+	}
+
+	/** Tell the Worker how far ahead the page is. In a pause the clock stands still,
+	 * and a Worker that heard it could never stop rendering. */
+	private answer(context: AudioContextLike, gen: number): void {
+		const ahead = this.runBase + this.runFrames / context.sampleRate - context.currentTime;
+		const held = this.state.status === 'paused' && ahead >= AHEAD_SECONDS;
+		this.unanswered = held ? gen : null;
+		if (!held) this.worker?.postMessage({ type: 'ack', gen, ahead });
 	}
 
 	private onContextState(context: AudioContextLike): void {
@@ -679,6 +728,7 @@ export class OnpuPlayer {
 		this.pauseTimer = null;
 		this.manualSuspend = false;
 		this.pausedSeek = null;
+		this.unanswered = null;
 		this.request?.abort();
 		this.request = null;
 		const worker = this.worker;

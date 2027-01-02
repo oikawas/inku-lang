@@ -12,6 +12,7 @@
 mod common;
 
 use common::{pcm_sha256, render, synth};
+use inku_onpu::{SAMPLE_RATE, Synth};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -38,4 +39,50 @@ fn t_det_3_the_pcm_matches_the_frozen_digests() {
         .map(|golden| (golden.name.clone(), golden.sha256.clone()))
         .collect();
     assert_eq!(actual, expected);
+}
+
+/// A seek gives the sound of a render from the first frame, not its bits:
+/// within −110 dB of it in the middle of a note longer than a seek renders,
+/// just after the seam and near the loop's end.
+#[test]
+fn a_seek_sounds_as_a_render_from_the_start() {
+    let second = u64::from(SAMPLE_RATE);
+    let mut score = common::onpu("w10");
+    let length = score.cycle.length_samples;
+    let strings = score
+        .layers
+        .iter_mut()
+        .find(|layer| layer.voice_id == "strings.ensemble")
+        .unwrap();
+    strings.events[40].dur = 20 * second;
+    let held = strings.events[40].at + 15 * second + 123;
+
+    let through = render(
+        &mut Synth::new(&score).unwrap(),
+        (length + 5 * second) as usize,
+        4800,
+    );
+    for (way, frame) in [
+        (None, held),
+        (Some(length / 2), length + 4801),
+        (None, length - 2 * second),
+    ] {
+        let mut synth = Synth::new(&score).unwrap();
+        // As the Web does: its first half second, then the seek.
+        render(&mut synth, 24_000, 24_000);
+        for target in way.into_iter().chain([frame % length]) {
+            synth.seek(target);
+            assert_eq!(synth.cycle_position(), target);
+        }
+        assert_eq!(synth.absolute_frames(), frame);
+        let frames = 4 * second as usize;
+        let heard = render(&mut synth, frames, 4800);
+        let expected = &through[2 * frame as usize..][..2 * frames];
+        let (mut off, mut sound) = (0.0, 0.0);
+        for (a, b) in heard.iter().zip(expected) {
+            off += f64::from(a - b) * f64::from(a - b);
+            sound += f64::from(*b) * f64::from(*b);
+        }
+        assert!(off < 1e-11 * sound, "at {frame}: {off:e} of {sound:e}");
+    }
 }

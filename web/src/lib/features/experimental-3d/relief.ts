@@ -222,6 +222,12 @@ export function open3d(canvas:HTMLCanvasElement) {
 	return gl;
 }
 
+/** Let go of a canvas. Browsers keep few contexts, and one left to the collector
+ * still counts. */
+export function releaseBoard(canvas:HTMLCanvasElement) {
+	canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+}
+
 /** Linking, asking for errors and reading paint all wait for whatever is still to
  * be painted. This lets the graphics finish first and leaves the page free. */
 export async function painted(gl:WebGL2RenderingContext, pause:Pause) {
@@ -231,7 +237,9 @@ export async function painted(gl:WebGL2RenderingContext, pause:Pause) {
 	gl.deleteSync(done);
 }
 
-export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImageElement|HTMLCanvasElement,
+type Picture=HTMLImageElement|HTMLCanvasElement|ImageBitmap;
+
+export async function relief(gl: WebGL2RenderingContext, original: ()=>Promise<Picture>,
 	background:string, [w,h]:number[], sheets:Sheet[], prepare:Motion, pause:Pause, space?:Space, body?:Body) {
 	const canvas=gl.canvas as HTMLCanvasElement;
 	let program=gl.createProgram()!;
@@ -273,7 +281,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		gl.bindVertexArray(null);
 		return vao;
 	}
-	function upload(image:HTMLImageElement|HTMLCanvasElement){
+	function upload(image:Picture){
 		const texture=gl.createTexture();
 		if(!texture) throw Error('texture allocation');
 		textures.push(texture);
@@ -340,7 +348,12 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		await pause();
 		if(space) scenery=hangPlate(gl,space.plate);
 		await pause();
-		const flat=upload(original());
+		const picture=await original();
+		await pause();
+		const flat=upload(picture);
+		// Not the original itself, which others show.
+		if('close' in picture) picture.close();
+		else if('getContext' in picture) picture.width=picture.height=0;
 		if(loc('behind')) plate=backplate(gl,flat);
 		gl.uniform1i(loc('behind'),1);
 		const refraction=loc('refractScene'), air=loc('air'), moment=loc('moment');

@@ -8,13 +8,13 @@ import type { PaintResult } from '../run/current-work';
 import { snapshot } from './input';
 import { open3d, painted, relief, type Motion, type Solid, type Space } from './relief';
 import { inherit, openRounds, voice } from './museumRounds';
-import { layTiles } from './museumTiles';
+import { dropUnused, layTiles } from './museumTiles';
 import { pacer, type Pause } from './museumPause';
 import { asDrawing } from './museumObject';
 import { measurer } from './museumMeasure';
 import { assignRoles, suitedView, type Look } from './museumRoles';
 import { groupMarks, layoutOf, standMarks, type Instruction } from './museumGroups';
-import { beyondPaper, layPlate, paperOnly, tint, wholeTile } from './museumPlate';
+import { beyondPaper, layPlate, paperOnly, placesOver, tint, wholeTile } from './museumPlate';
 import { carriedSvg, matchPaint, measureApart, whenFar, withoutTone, type Paper } from './museumPaint';
 import { showAs, type View } from './museumView';
 import { canvasAspectOptions } from '$lib/plugins/system/canvas-aspect';
@@ -63,9 +63,18 @@ async function geometry(input: string, viewer: string, signal: AbortSignal): Pro
 	return scene;
 }
 
-/** The exhibition also asks for the paint past the paper, in short sides of it. */
+/** The exhibition also asks for the paint past the paper, in short sides of it.
+ * The DDL names the glass layers of the 3D viewer, which it has no use for. */
 function request(work:PaintResult) {
-	return JSON.stringify({...JSON.parse(snapshot(work)),beyond_paper:beyondPaper(work,canvasAspectOptions())});
+	return JSON.stringify({...JSON.parse(snapshot(work)),ddl:undefined,beyond_paper:beyondPaper(work,canvasAspectOptions())});
+}
+
+/** The shapes of a work, made while the exhibition still waits for its music.
+ * Whoever needs them hears of a failure; nobody has to. */
+export function shapesOf(work:PaintResult, viewer:string, signal:AbortSignal):Promise<Scene> {
+	const shapes=(async()=>geometry(request(work),viewer,signal))();
+	shapes.catch(()=>{});
+	return shapes;
 }
 
 export function svgURL(svg: string) {
@@ -140,8 +149,8 @@ async function engine(signal:AbortSignal){
 
 // Resolve the same painted bounds once for orchestration and drawing.
 // The score, including its seed and sample positions, stays lossless in Rust.
-export async function chamber(work:PaintResult,viewer:string,text:string,signal:AbortSignal,painting:boolean) {
-	const [scene,{api,write}]=await Promise.all([geometry(request(work),viewer,signal),engine(signal)]);
+export async function chamber(shapes:Promise<Scene>,text:string,signal:AbortSignal,painting:boolean) {
+	const [scene,{api,write}]=await Promise.all([shapes,engine(signal)]);
 	if(!samePerformanceEngine(scene.engineVersion,JSON.parse(text).provenance.render_engine_version))
 		throw Error('different render version');
 	const marks=scoreMarks(scene,painting);
@@ -149,7 +158,7 @@ export async function chamber(work:PaintResult,viewer:string,text:string,signal:
 	const cap=2*1024*1024,out=api.onpu_alloc(cap);
 	try {
 		const size=api.museum_arrange(...music,...bounds,out,cap);
-		return {scene,text:size?new TextDecoder().decode(new Uint8Array(api.memory.buffer,out,size)):text};
+		return size?new TextDecoder().decode(new Uint8Array(api.memory.buffer,out,size)):text;
 	} finally {
 		api.onpu_dealloc(...music);
 		api.onpu_dealloc(...bounds);
@@ -256,12 +265,6 @@ export async function suits(canvas:HTMLCanvasElement,work:PaintResult,scene:Scen
 	return shown;
 }
 
-/** Give back the memory of tiles that were replaced or left out. */
-function dropUnused(old:Sheets,used:Sheets) {
-	const kept=new Set(used.map(s=>s.tile));
-	for(const {tile} of old) if(!kept.has(tile)) tile.width=tile.height=0;
-}
-
 async function paperOf(svg:string,color:string):Promise<Paper> {
 	const paper=paperOnly(svg);
 	return {image:paper?await image(paper):null,color};
@@ -312,14 +315,16 @@ async function spaceOf({sheets,parts,layout}:Judged,scene:Scene,paper:Paper,paus
 	const stands=standMarks(parts,groupMarks(parts,layout),Math.min(...scene.canvas));
 	await pause();
 	const plate=await layPlate(paper.image,scene.background,sheets,parts,scene.canvas,image,pause);
-	const placed=[];
+	const placed=[], over=placesOver(parts);
 	for(const [i,sheet] of sheets.entries()){
 		await pause();
 		if(parts[i].role==='place'){placed.push(sheet);continue;}
 		const whole=await pastPaper(sheet,scene.canvas,stands[i].card);
 		const mesh=sheet.mesh as Scene['meshes'][number]|null;
-		placed.push({...sheet,...whole,tile:tint(i,parts,sheets,whole),
-			mesh:mesh && !mesh.filled && mesh.outline?{...mesh,rim:mesh.outline}:mesh});
+		const thing={...sheet,...whole,tile:tint(over(i),sheets,whole),
+			mesh:mesh && !mesh.filled && mesh.outline?{...mesh,rim:mesh.outline}:mesh};
+		dropUnused([sheet,whole],[thing]);
+		placed.push(thing);
 	}
 	return {sheets:placed,space:{parts,stands,plate} satisfies Space};
 }
@@ -333,14 +338,26 @@ function quickly(image:HTMLImageElement) {
 	return canvas;
 }
 
+/** The picture painted aside, pixel for pixel as a direct texture but for a few
+ * bytes by one step. The direct one halts the page until all its filters are done.
+ * A bitmap ignores what WebGL is told about alpha, so it has to be asked for here. */
+async function aside(image:HTMLImageElement) {
+	try { return await createImageBitmap(image,{premultiplyAlpha:'premultiply'}); }
+	catch { return null; }
+}
+
 /** `running`: the exhibition goes on meanwhile and must not halt. */
-export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, originalScore:string, signal: AbortSignal, prepared?: Scene, style: MuseumStyle='quiet', view: View='auto', running=false) {
+export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, originalScore:string, signal: AbortSignal, prepared?: Scene|Promise<Scene>, style: MuseumStyle='quiet', view: View='auto', running=false) {
 	const version = JSON.parse(music).provenance.render_engine_version;
 	const score=JSON.stringify(work.score), pause=pacer(signal);
 	// Opening it later would wait for all the paint queued by then.
 	const gl=open3d(canvas);
+	let bitmap:ReturnType<typeof aside>|undefined;
 	const [scene, original, pose] = await Promise.all([
-		prepared ?? geometry(request(work), viewer, signal), image(work.svg),
+		prepared ?? shapesOf(work, viewer, signal), image(work.svg).then(picture=>{
+			if(view==='solid' && !running) bitmap=aside(picture);
+			return picture;
+		}),
 		choreography(music, score, signal, style, originalScore)
 	]);
 	if (!samePerformanceEngine(scene.engineVersion,version))
@@ -354,6 +371,7 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 		const known=judged;
 		judged=undefined;
 		let sheets:Sheets, space:Space|undefined;
+		if(shown==='solid' && !running) bitmap??=aside(original);
 		const broad:Broad={kind:null,pieces:[],short:Math.min(...scene.canvas)};
 		if(shown==='space'){
 			const paper=await paperOf(work.svg,scene.background);
@@ -384,9 +402,9 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 			if(broad.body) broad.kind=null;
 			broad.pieces=sheets.map(({source,mesh,w,h})=>({source,mesh,w,h}));
 		}
-		const flat=()=>space || running?quickly(original):original;
+		const flat=async()=>space || running?quickly(original):await bitmap ?? original;
 		return {broad,drawing:await relief(gl, flat, scene.background, scene.canvas, sheets, pose(broad), pause, space, broad.body)};
-	});
+	}).finally(()=>{void bitmap?.then(made=>made?.close());});
 	return {...drawing, scene, shown, async prepareMix(text:string, next:MuseumStyle) {
 		return drawing.prepareMotion((await choreography(text,score,signal,next,originalScore))(broad));
 	}};

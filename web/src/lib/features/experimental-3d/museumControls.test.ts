@@ -113,6 +113,36 @@ test('a scene made after a loss or a first failure is shown again',()=>{
 	assert.deepEqual(gone,['a','b','c']);
 });
 
+test('the original stays until the scene has painted, and comes back when the scene is lost',()=>{
+	const exhibit=new Exhibit(), made=()=>({shown:'solid',dispose(){}}), seen=()=>!!exhibit.scene && exhibit.painted;
+	exhibit.show(made());
+	assert.equal(seen(),false,'its canvas is black as long as no sound comes');
+	exhibit.painted=true;
+	assert.equal(seen(),true);
+	exhibit.lose();
+	assert.equal(seen(),false);
+	exhibit.show(made());
+	assert.equal(seen(),false);
+	exhibit.show(made(),true);
+	assert.equal(seen(),true,'another view is painted before it takes the place');
+	exhibit.clear();
+	assert.equal(exhibit.painted,false);
+});
+
+test('a style whose music never comes fails in time, and the next choice begins',async()=>{
+	let style='quiet';
+	const choice=new LastChoice<string>(()=>style,async(next,attempt)=>{
+		const {wait,done}=withinTime(5,new AbortController().signal,attempt);
+		try {
+			await wait(next==='beat'?new Promise(()=>{}):Promise.resolve());
+			style=next;
+		} finally {done();}
+	});
+	assert.equal(await choice.choose('beat'),'failed');
+	assert.equal(await choice.choose('festival'),'done');
+	assert.equal(style,'festival');
+});
+
 test('a change that takes too long, or that nobody waits for, ends',async()=>{
 	const never=new Promise<void>(()=>{}), exhibition=new AbortController();
 	const slow=withinTime(5,exhibition.signal);

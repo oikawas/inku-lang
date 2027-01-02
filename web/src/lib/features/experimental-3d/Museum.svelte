@@ -2,7 +2,8 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import type { PaintResult } from '../run/current-work';
 	import type { OnpuPlayer, OnpuSnapshot } from '../onpu/player';
-	import { prepareMuseum, suits, svgURL, chamber, type Scene } from './museum';
+	import { prepareMuseum, suits, svgURL, chamber, shapesOf, type Scene } from './museum';
+	import { open3d, releaseBoard } from './relief';
 	import { readBackdrop, setBackdrop, skyPhase, type Sky } from './museumSky';
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
@@ -51,14 +52,18 @@
 	let caption=$state(false);
 	let status=$state<OnpuSnapshot['status']>('idle');
 	let preparing=$state(false);
-	let owned=false, frame=0, abort:AbortController|undefined;
+	let owned=false, frame=0, limit=0, abort:AbortController|undefined;
 	type Scenes=Awaited<ReturnType<typeof prepareMuseum>>;
 	const exhibit=new Exhibit<Scenes>(), ready=$derived(!!exhibit.scene);
 	// The shapes stay when the scene goes, and what suits the work once known.
 	let shapes:Scene|undefined, suited:Scenes['shown']|undefined;
+	/** The canvas this opening begins with. */
+	let board:Promise<number>;
 	const words=$derived(!!title.trim() || !!description.trim());
 	$effect(()=>{
 		const current=player;
+		// It may play already, and tells only of changes.
+		status=current.snapshot.status;
 		return current.subscribe(s=>{status=s.status;});
 	});
 	const performing=$derived(status==='playing'||status==='paused');
@@ -99,6 +104,7 @@
 		options.open=false;
 		abort?.abort();
 		cancelAnimationFrame(frame);
+		clearTimeout(limit);
 		exhibit.clear();
 		shapes=suited=undefined;
 		for(const id of [...boards]) removeBoard(id);
@@ -125,9 +131,16 @@
 	}
 	function removeBoard(id:number){
 		if(id===front) guard?.abort();
-		// Browsers keep few contexts, and one left to the collector still counts.
-		canvases.get(id)?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
 		boards=boards.filter(other=>other!==id);
+	}
+	// A context waits for all the paint queued before it is made. So the canvas
+	// gets its own before the original, which can take seconds, is on screen.
+	async function firstBoard(){
+		const signal=abort!.signal, id=await addBoard();
+		if(signal.aborted) return id;
+		try {open3d(canvases.get(id)!);} catch { /* Preparing the scene meets the same. */ }
+		original=svgURL(result.svg);
+		return id;
 	}
 	function showBoard(id:number){
 		guard?.abort();
@@ -148,6 +161,7 @@
 		if(pos!==null) {
 			try {
 				drawNow(exhibit.scene,pos);
+				exhibit.painted=true;
 			} catch {
 				exhibit.lose();
 				return;
@@ -155,15 +169,19 @@
 		}
 		frame=requestAnimationFrame(draw);
 	}
-	async function prepare(text:string, prepared?:Scene){
+	/** Ends an exhibition still not ready after half a minute, also when an answer never comes. */
+	function limitWait(){
+		clearTimeout(limit);
+		limit=window.setTimeout(()=>{if(notice==='preparing') finish();},30000);
+	}
+	async function prepare(text:string, making:Promise<Scene>){
 		const signal=abort!.signal;
-		shapes=prepared;
-		const timer=setTimeout(()=>{if(!signal.aborted && preparing) finish();},30000);
+		limitWait();
 		try {
-			const id=await addBoard();
+			const id=await board;
 			if(signal.aborted) return;
 			showBoard(id);
-			const next=await prepareMuseum(canvases.get(id)!,result,viewerUrl,text,originalScore,signal,prepared,style,view);
+			const next=await prepareMuseum(canvases.get(id)!,result,viewerUrl,text,originalScore,signal,making,style,view);
 			if(signal.aborted) {next.dispose();return;}
 			exhibit.show(next);
 			shapes=next.scene;
@@ -173,22 +191,23 @@
 		} catch {
 			if(!signal.aborted) exhibit.lose();
 		} finally {
-			clearTimeout(timer);
 			if(!signal.aborted) preparing=false;
 		}
 	}
 	async function applyStyle(next:MuseumStyle, attempt:AbortSignal){
-		const signal=abort!.signal;
-		const text=exhibitionMix(originalScore,next);
-		const [apply,colour]=await Promise.all([exhibit.scene?.prepareMix(text,next),exhibitionAudio(text,next)]);
-		signal.throwIfAborted();
-		attempt.throwIfAborted();
-		if(player.snapshot.workId!==workId || !await player.switchMix(text,attempt,colour)) throw Error('mix unavailable');
-		signal.throwIfAborted();
-		apply?.();
-		style=next;
-		setStyle(next);
-		owned=true;
+		const exhibition=abort!.signal, {signal,wait,done}=withinTime(30000,exhibition,attempt);
+		try {
+			const text=exhibitionMix(originalScore,next);
+			const [apply,colour]=await wait(Promise.all([exhibit.scene?.prepareMix(text,next),exhibitionAudio(text,next)]));
+			signal.throwIfAborted();
+			if(player.snapshot.workId!==workId || !await player.switchMix(text,signal,colour)) throw Error('mix unavailable');
+			// What plays by now is the new one, also when another was chosen meanwhile.
+			exhibition.throwIfAborted();
+			apply?.();
+			style=next;
+			setStyle(next);
+			owned=true;
+		} finally {done();}
 	}
 	// Made ready out of sight while the present scene plays on, and put in its
 	// place with the picture of the same moment.
@@ -207,7 +226,7 @@
 					if(position===null) throw Error('performance ended');
 					drawNow(made,position);
 					const last=front;
-					exhibit.show(made);
+					exhibit.show(made,true);
 					shapes=made.scene;
 					if(next==='auto') suited=made.shown;
 					showBoard(id);
@@ -242,6 +261,10 @@
 		caption=intro && words;
 		stage='show';
 		preparing=true;
+		limitWait();
+		const signal=abort!.signal;
+		const making=shapesOf(result,viewerUrl,signal);
+		making.then(scene=>{if(!signal.aborted) shapes=scene;},()=>{});
 		const music=readMusic();
 		style=readStyle();
 		view=readView(workId);
@@ -253,7 +276,6 @@
 			if(player.snapshot.status==='paused') player.resume();
 			setOriginalScore(player.scoreText);
 			const text=exhibitionMix(originalScore,mode);
-			const signal=abort!.signal;
 			owned=true;
 			void exhibitionAudio(text,mode).then(colour=>{
 				if(signal.aborted || player.snapshot.workId!==workId) return false;
@@ -261,30 +283,27 @@
 			}).then(ok=>{
 				if(signal.aborted) return;
 				if(!ok) switchFailed=true;
-				void prepare(ok?text:originalScore);
+				void prepare(ok?text:originalScore,making);
 			});
 		} else {
 			owned=true;
-			const signal=abort!.signal;
-			let prepared:Scene|undefined;
 			let colour:Awaited<ReturnType<typeof exhibitionAudio>>;
 			player.play(workId,async text=>{
 				// The arranger keeps the unmodified copy for later style changes.
 				colour=await exhibitionAudio(text,mode);
 				if(signal.aborted) return;
-				void prepare(text,prepared);
+				void prepare(text,making);
 			},async text=>{
 				if(music==='off' || (music==='painting' && keepPerformance(text))){
 					setOriginalScore(text);
 					return exhibitionMix(text,mode);
 				}
 				try {
-					const song=await chamber(result,viewerUrl,text,signal,music==='painting');
+					const song=await chamber(making,text,signal,music==='painting');
 					signal.throwIfAborted();
-					prepared=song.scene;
-					standard=song.text===text;
-					setOriginalScore(song.text);
-					return exhibitionMix(song.text,mode);
+					standard=song===text;
+					setOriginalScore(song);
+					return exhibitionMix(song,mode);
 				} catch {
 					signal.throwIfAborted();
 					standard=true;
@@ -301,9 +320,9 @@
 		abort=new AbortController();
 		lookChoice=new LastChoice(()=>({style,view}),applyLook,(a,b)=>a.style===b.style && a.view===b.view);
 		compare=reading=preparing=false;
-		original=svgURL(result.svg);
 		dialog.showModal();
 		start();
+		board=firstBoard();
 	}
 	onMount(()=>{if(autoOpen) open();});
 </script>
@@ -327,11 +346,11 @@
 	<div class="room">
 		<div class="art">
 			{#if original}
-				<img src={original} alt={title} class:conceal={ready} />
+				<img src={original} alt={title} class:conceal={ready && exhibit.painted} />
 			{/if}
 			{#each boards as id (id)}
-				<canvas class:conceal={!ready || id!==front} ondblclick={()=>{if(options.doublePressEnds) finish();}}
-					{@attach canvas=>{canvases.set(id,canvas);return ()=>{canvases.delete(id);};}}></canvas>
+				<canvas class:conceal={!ready || !exhibit.painted || id!==front} ondblclick={()=>{if(options.doublePressEnds) finish();}}
+					{@attach canvas=>{canvases.set(id,canvas);return ()=>{releaseBoard(canvas);canvases.delete(id);};}}></canvas>
 			{/each}
 			{#snippet titles()}
 				<div class="titles">

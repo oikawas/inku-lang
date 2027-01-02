@@ -35,14 +35,20 @@
 //!   every Onpu to the same RMS) → 20 Hz DC blocker → a presence dip (−6.9
 //!   dB at 3.8 kHz) and a soft master low-pass (13 kHz) →
 //!   soft limiter → fades.
-//! - `render` allocates nothing; `new` allocates every buffer.
+//! - **Seeking.** `seek` goes forward without rendering all of the way: what
+//!   depends on the loop position alone is right at once, and the last
+//!   seconds before the target ([`SEEK_WARM_SAMPLES`]) are rendered, from the
+//!   first note that still sounds in them, so the notes and the tails are
+//!   there. The samples after it are not the bits of a render through, but
+//!   within −110 dB of them.
+//! - `render` and `seek` allocate nothing; `new` allocates every buffer.
 
 use std::f64::consts::TAU;
 
 use crate::dsp::{
-    BandBank, Choir, ColorFilter, DcBlocker, Fdn, MASTER_LOWPASS_HZ, MASTER_LOWPASS_Q, NoiseColor,
-    PRESENCE_DIP_CUT, PRESENCE_DIP_HZ, PRESENCE_DIP_Q, SAMPLE_RATE_HZ, Svf, SvfCoefficients,
-    TapeDelayLine, flush, reverb_time_s, sin_cycles, soft_limit,
+    BandBank, Choir, ColorFilter, DcBlocker, Fdn, HALL_TIME_S, MASTER_LOWPASS_HZ, MASTER_LOWPASS_Q,
+    NoiseColor, PRESENCE_DIP_CUT, PRESENCE_DIP_HZ, PRESENCE_DIP_Q, SAMPLE_RATE_HZ, Svf,
+    SvfCoefficients, TapeDelayLine, flush, reverb_time_s, sin_cycles, soft_limit,
 };
 use crate::loudness::{
     APART_GAIN, NoteSpan, PEAK_CEILING, SONG_SHARE, master_gain, note_energy, peak_bound,
@@ -50,7 +56,7 @@ use crate::loudness::{
 use crate::rng::SplitMix64;
 use crate::types::{
     Layer, MAX_EVENTS, MAX_LAYERS, MotionShape, MotionTarget, ONPU_ENGINE_VERSION, ONPU_SCHEMA,
-    Onpu, Procedural, SAMPLE_RATE, SONG_RULE,
+    Onpu, Procedural, SAMPLE_RATE, SONG_RULE, Space,
 };
 use crate::voice::EnvelopeCurve;
 pub use crate::voice::KARPLUS_LINE;
@@ -74,6 +80,11 @@ pub const MAX_VOICES: usize = 48;
 pub const VOICE_SLOTS: usize = 64;
 /// A stolen voice fades out over 10 ms.
 pub const STEAL_FADE_SAMPLES: u32 = 480;
+/// [`Synth::seek`] renders at least this much before its target (6 s; after
+/// 2 s the samples were still −59 dB off a render through), or for as long as
+/// what rang before takes to fall by [`SEEK_FALL_DB`].
+pub const SEEK_WARM_SAMPLES: u64 = 6 * SAMPLE_RATE as u64;
+const SEEK_FALL_DB: f64 = 110.0;
 /// Partials above this fraction of the sample rate are left out (no aliasing).
 const PARTIAL_CEILING_RATIO: f64 = 0.45;
 /// The chorus drift: partial (or oscillator) `i` swings this many times a
@@ -660,6 +671,8 @@ pub struct Synth {
     noise_low_side: Vec<(ColorFilter, Svf)>,
     fade: Fade,
     faded_out: bool,
+    /// How much a seek renders before its target ([`seek_warm`]).
+    warm: u64,
 }
 
 /// Is this Onpu a song: does a layer have [`SONG_RULE`]?
@@ -937,13 +950,7 @@ impl Synth {
                 .entry((layer.voice, event.frequency.to_bits(), layer.reverse))
                 .or_insert_with(|| voice.decay_steps(event.frequency, layer.reverse));
             let grain = event.grain.then(|| grain_envelope(voice, event.dur));
-            let release = if let Some(grain) = grain {
-                u64::from(grain.release)
-            } else if layer.reverse {
-                u64::from(REVERSE_RELEASE_SAMPLES)
-            } else {
-                u64::from(note_release(voice, event.linked))
-            };
+            let release = event_release(event, layer, voice);
             let tail = if tied_into[index] {
                 u64::from(STEAL_FADE_SAMPLES)
             } else {
@@ -1211,6 +1218,7 @@ impl Synth {
                 remaining: 0,
             },
             faded_out: false,
+            warm: seek_warm(space, choir_used),
         })
     }
 
@@ -1317,6 +1325,98 @@ impl Synth {
             self.block_read += count;
             written += count;
         }
+    }
+
+    /// Go forward to where the loop next comes to `target` (0..L), as if
+    /// `render` had been called up to there, without rendering all of the way
+    /// ([`SEEK_WARM_SAMPLES`]). A fade goes on from where it is; the statistics
+    /// leave out what was passed over.
+    pub fn seek(&mut self, target: u64) {
+        let here = self.absolute_frames();
+        let ahead = (target % self.length + self.length - self.cycle_position()) % self.length;
+        let goal = here + ahead;
+        if let Some(from) = self.warm_start(here, goal) {
+            self.restart(from);
+        }
+        loop {
+            let left = goal - self.absolute_frames();
+            let ready = self.block_frames - self.block_read;
+            if left <= ready as u64 {
+                self.block_read += left as usize;
+                return;
+            }
+            self.block_read = self.block_frames;
+            self.next_block();
+        }
+    }
+
+    /// The absolute frame to start from, in silence, for the samples from
+    /// `goal` on: `self.warm` before it, or the first start of the notes that
+    /// still sound there. None when that is not after `here`.
+    fn warm_start(&self, here: u64, goal: u64) -> Option<u64> {
+        let since = goal.saturating_sub(self.warm);
+        let mut from = since;
+        for event in self.events.iter().take_while(|event| event.at < goal) {
+            let layer = &self.layers[event.layer as usize];
+            if !in_window(layer, event.at, self.length) {
+                continue;
+            }
+            let release = event_release(event, layer, &self.voices_table[layer.voice]);
+            let life = event.dur + release + u64::from(STEAL_FADE_SAMPLES);
+            // Its last start before the goal, and the earlier turns' while
+            // they still sound.
+            let mut at = goal - 1 - (goal - 1 - event.at) % self.length;
+            if at + life <= since {
+                continue;
+            }
+            while at >= self.length && at - self.length + life > since {
+                at -= self.length;
+            }
+            // A tied note sounds on from the first note of its chain.
+            let mut first = event;
+            while at > here
+                && let Some(previous) = first.tied_from
+                && at >= self.events[previous as usize].dur
+            {
+                first = &self.events[previous as usize];
+                at -= first.dur;
+            }
+            from = from.min(at);
+        }
+        // On the grid of blocks, which starts anew with each turn.
+        from -= from % self.length % BLOCK as u64;
+        (from > here).then_some(from)
+    }
+
+    /// Silence everything and stand at absolute frame `frame`, the start of
+    /// a block. A note's start fills the lines of its own slot.
+    fn restart(&mut self, frame: u64) {
+        let position = frame % self.length;
+        self.voices.fill(Voice::default());
+        for filters in [
+            &mut self.noise_filters,
+            &mut self.noise_filters_side,
+            &mut self.noise_low,
+            &mut self.noise_low_side,
+        ] {
+            filters.fill(Default::default());
+        }
+        self.bubbles.fill(Bubbles::default());
+        self.fdn.clear();
+        if let Some(choir) = &mut self.choir {
+            choir.restart(frame, position as f64 / self.length as f64);
+        }
+        if let Some(delay) = &mut self.delay {
+            delay.line.clear();
+        }
+        self.dc = Default::default();
+        self.master_lowpass = Default::default();
+        self.presence_dip = Default::default();
+        self.cursor = self.events.partition_point(|event| event.at < position);
+        self.position = position;
+        self.absolute = frame;
+        self.block_frames = 0;
+        self.block_read = 0;
     }
 
     fn next_block(&mut self) {
@@ -3604,6 +3704,30 @@ fn note_release(voice: &PreparedVoice, linked: bool) -> u32 {
         Some(legato) if linked => legato,
         _ => voice.envelope.release,
     }
+}
+
+/// How much a seek renders before its target (samples): until the room, the
+/// choir's hall and the tape's echoes have fallen by [`SEEK_FALL_DB`], at
+/// least [`SEEK_WARM_SAMPLES`].
+fn seek_warm(space: &Space, choir: bool) -> u64 {
+    let hall = if choir { HALL_TIME_S } else { 0.0 };
+    let rooms = reverb_time_s(space.absorb_milli).max(hall) * SEEK_FALL_DB / 60.0;
+    let echoes = space.delay.as_ref().map_or(0.0, |tape| {
+        let fall = -20.0 * libm::log10(f64::from(tape.feedback_milli.max(1)) / 1000.0);
+        f64::from(tape.time_samples) / SAMPLE_RATE_HZ * (1.0 + SEEK_FALL_DB / fall)
+    });
+    SEEK_WARM_SAMPLES.max((rooms.max(echoes) * SAMPLE_RATE_HZ) as u64)
+}
+
+/// How long a note of the schedule sounds on after its end.
+fn event_release(event: &Scheduled, layer: &PreparedLayer, voice: &PreparedVoice) -> u64 {
+    u64::from(if event.grain {
+        grain_envelope(voice, event.dur).release
+    } else if layer.reverse {
+        REVERSE_RELEASE_SAMPLES
+    } else {
+        note_release(voice, event.linked)
+    })
 }
 
 /// A voice's sway at a loop position: the factors of its two channels.

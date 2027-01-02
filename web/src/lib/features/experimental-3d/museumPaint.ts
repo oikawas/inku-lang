@@ -2,7 +2,7 @@
 // today, so a work saved with an older one can come out paler or in other
 // colours. The first part only computes on pixels; the second touches canvases.
 import type { Pause } from './museumPause';
-import { surfaceCanvas } from './museumMeasure';
+import { giveBack, surfaceCanvas } from './museumMeasure';
 import { tileFrame } from './museumTiles';
 
 type Pixels=Uint8ClampedArray;
@@ -56,11 +56,24 @@ export function apart(a:Pixels,b:Pixels){
 	return 4*sum/a.length;
 }
 
+/** Left, top, right and bottom in pixels. */
+type Box=readonly [number,number,number,number];
+/** The pixels from `x` to `end` of the rows of one cell. */
+type Run={y:number;x:number;end:number};
+
 /** Where each mark is seen by itself, for marks added in the order they lie. */
 export function coverage(width:number,height:number){
 	const across=Math.ceil(width/NEAR)+2, over=new Int32Array(across*(Math.ceil(height/NEAR)+2)).fill(-1);
 	const filled=new Uint8Array(over.length);
 	const cellOf=(x:number,y:number)=>(Math.floor(y/NEAR)+1)*across+Math.floor(x/NEAR)+1;
+	/** Whether the mark fills the cell and lies on top in all those around it.
+	 * Its edges and thin lines, which a little shift changes, never do. */
+	const shows=(i:number,x:number,y:number)=>{
+		const cell=cellOf(x,y);
+		if(filled[cell]<NEAR*NEAR) return false;
+		for(const row of [-across,0,across]) for(const side of [-1,0,1]) if(over[cell+row+side]!==i) return false;
+		return true;
+	};
 	return {
 		add(i:number,x:number,y:number){
 			const cell=cellOf(x,y);
@@ -68,13 +81,15 @@ export function coverage(width:number,height:number){
 			over[cell]=i;
 			filled[cell]++;
 		},
-		/** Whether the mark fills the cell and lies on top in all those around it.
-		 * Its edges and thin lines, which a little shift changes, never do. */
-		shows(i:number,x:number,y:number){
-			const cell=cellOf(x,y);
-			if(filled[cell]<NEAR*NEAR) return false;
-			for(const row of [-across,0,across]) for(const side of [-1,0,1]) if(over[cell+row+side]!==i) return false;
-			return true;
+		/** Where the mark shows within a box: the cells side by side, row after row. */
+		seen(i:number,[left,top,right,bottom]:Box){
+			const runs:Run[]=[], first=(v:number)=>Math.floor(v/NEAR)*NEAR;
+			for(let y=first(top);y<bottom;y+=NEAR) for(let x=first(left);x<right;x+=NEAR) if(shows(i,x,y)){
+				const last=runs.at(-1);
+				if(last?.y===y && last.end===x) last.end+=NEAR;
+				else runs.push({y,x,end:x+NEAR});
+			}
+			return runs;
 		}
 	};
 }
@@ -84,21 +99,24 @@ export function coverage(width:number,height:number){
 export type Tally={count:number;cover:number;under:number[];now:number[];goal:number[]};
 export const tally=():Tally=>({count:0,cover:0,under:[0,0,0],now:[0,0,0],goal:[0,0,0]});
 
-export function count(sum:Tally,j:number,mark:Pixels,under:Pixels,now:Pixels,goal:Pixels){
+export function count(sum:Tally,j:number,mark:Pixels,under:Pixels,now:Pixels,goal:Pixels,g=j){
 	sum.count++;
 	sum.cover+=mark[j+3]/255;
 	for(let c=0;c<3;c++){
 		sum.under[c]+=under[j+c];
 		sum.now[c]+=now[j+c];
-		sum.goal[c]+=goal[j+c];
+		sum.goal[c]+=goal[g+c];
 	}
 }
+
+/** Whether enough of a mark is seen to judge it by. */
+const enough=(count:number,painted:number)=>count>SHARE*painted;
 
 /** The strength and colour that bring a mark to the saved picture on average, or
  * nothing when it is there but for a few steps. It never gets fainter. Null when
  * too little of its `painted` pixels is seen to tell. */
 export function shiftOf({count,cover,under,now,goal}:Tally,painted:number):Shift|undefined|null {
-	if(count<=SHARE*painted) return null;
+	if(!enough(count,painted)) return null;
 	const off=goal.map((v,c)=>v-now[c]);
 	if(Math.max(...off.map(Math.abs))<=SLIGHT*cover) return undefined;
 	const own=now.map((v,c)=>v-under[c]), dot=(a:number[])=>a.reduce((sum,v,c)=>sum+v*own[c],0);
@@ -178,6 +196,7 @@ export async function measureApart(original:Picture,paper:Paper,sheets:Sheet[],c
 	for(const pen of [goal,made]){
 		await settled(pen.canvas);
 		small.push(blocks(pen.getImageData(0,0,width,height).data,width,Math.max(1,Math.round(Math.max(width,height)/CELLS))));
+		giveBack(pen);
 		await pause();
 	}
 	return apart(small[0],small[1]);
@@ -191,11 +210,14 @@ const STRIP=1<<17;
 export async function matchPaint(original:Picture,paper:Paper,sheets:Sheet[],[cw,ch]:readonly number[],settled:Settled,pause:Pause){
 	const W=density(sheets,[cw,ch]), H=Math.max(2,Math.round(W*ch/cw));
 	const [goal,under,now,mark]=[0,1,2,3].map(()=>surfaceCanvas(W,H));
-	const quick=document.createElement('canvas');
-	quick.width=W; quick.height=H;
-	quick.getContext('2d')!.drawImage(original,0,0,W,H);
-	await settled(quick);
-	goal.drawImage(quick,0,0);
+	const quick=document.createElement('canvas').getContext('2d')!;
+	quick.canvas.width=W; quick.canvas.height=H;
+	quick.drawImage(original,0,0,W,H);
+	await settled(quick.canvas);
+	goal.drawImage(quick.canvas,0,0);
+	await pause();
+	const wanted=goal.getImageData(0,0,W,H).data;
+	giveBack(quick,goal);
 	await pause();
 	layPaper(under,paper);
 	await pause();
@@ -204,27 +226,32 @@ export async function matchPaint(original:Picture,paper:Paper,sheets:Sheet[],[cw
 		pen.drawImage(tile,at.left*W,at.top*H,at.width*W,at.height*H);
 	};
 	const marks=coverage(W,H);
-	/** The part of the paper a tile covers, a few rows at a time. */
-	async function rows(sheet:Sheet,visit:(x:number,y:number,width:number,height:number)=>void){
+	/** The part of the paper a tile covers. */
+	const boxOf=(sheet:Sheet):Box=>{
 		const at=tileFrame(sheet), within=(v:number,size:number)=>Math.min(size,Math.max(0,v));
-		const left=within(Math.floor(at.left*W),W), width=within(Math.ceil((at.left+at.width)*W),W)-left;
-		const top=within(Math.floor(at.top*H),H), end=within(Math.ceil((at.top+at.height)*H),H);
+		return [within(Math.floor(at.left*W),W),within(Math.floor(at.top*H),H),
+			within(Math.ceil((at.left+at.width)*W),W),within(Math.ceil((at.top+at.height)*H),H)];
+	};
+	/** A few rows of cells at a time. */
+	async function rows([left,top,right,bottom]:Box,visit:(x:number,y:number,width:number,height:number)=>void){
+		const width=right-left;
 		if(!width) return;
-		const step=Math.ceil(STRIP/width);
-		for(let y=top;y<end;y+=step){
-			visit(left,y,width,Math.min(step,end-y));
+		const step=NEAR*Math.ceil(STRIP/width/NEAR);
+		for(let y=top;y<bottom;y+=step){
+			visit(left,y,width,Math.min(step,bottom-y));
 			await pause();
 		}
 	}
-	const alone=async(sheet:Sheet)=>{
-		await rows(sheet,(...box)=>mark.clearRect(...box));
+	const alone=async(sheet:Sheet,box:Box)=>{
+		await rows(box,(...part)=>mark.clearRect(...part));
 		lay(mark,sheet);
 	};
 	const painted:number[]=[];
 	for(const [i,sheet] of sheets.entries()){
+		const box=boxOf(sheet);
 		painted[i]=0;
-		await alone(sheet);
-		await rows(sheet,(left,top,width,height)=>{
+		await alone(sheet,box);
+		await rows(box,(left,top,width,height)=>{
 			const {data}=mark.getImageData(left,top,width,height);
 			for(let y=0,j=3;y<height;y++) for(let x=0;x<width;x++,j+=4) if(data[j]>FAINT){
 				marks.add(i,left+x,top+y);
@@ -247,15 +274,27 @@ export async function matchPaint(original:Picture,paper:Paper,sheets:Sheet[],[cw
 	const tiles=sheets.map(s=>s.tile), shifts:(Shift|undefined)[]=[], unknown:number[]=[];
 	const learned=new Map<number,{shift?:Shift;seen:number}>();
 	for(const [i,sheet] of sheets.entries()){
-		const sum=tally();
-		await alone(sheet);
-		await rows(sheet,(...box)=>now.drawImage(under.canvas,...box,...box));
-		lay(now,sheet);
-		await rows(sheet,(left,top,width,height)=>{
-			const [a,b,c,d]=[mark,under,now,goal].map(pen=>pen.getImageData(left,top,width,height).data);
-			for(let y=0,j=0;y<height;y++) for(let x=0;x<width;x++,j+=4)
-				if(marks.shows(i,left+x,top+y)) count(sum,j,a,b,c,d);
-		});
+		const sum=tally(), seen=marks.seen(i,boxOf(sheet));
+		// Only what shows is read, and nothing of a mark that will not be judged.
+		if(enough(seen.reduce((all,{x,end})=>all+NEAR*(end-x),0),painted[i])){
+			const box:Box=[Math.min(...seen.map(run=>run.x)),seen[0].y,Math.max(...seen.map(run=>run.end)),seen.at(-1)!.y+NEAR];
+			await alone(sheet,box);
+			await rows(box,(...part)=>now.drawImage(under.canvas,...part,...part));
+			lay(now,sheet);
+			let next=0;
+			await rows(box,(left,top,width,height)=>{
+				const [a,b,c]=[mark,under,now].map(pen=>pen.getImageData(left,top,width,height).data);
+				for(let from=next;from<seen.length && seen[from].y<top+height;from=next){
+					const {y}=seen[from];
+					while(seen[next]?.y===y) next++;
+					// In the order of the pixels, on which the last bits of a sum depend.
+					for(let row=y;row<y+NEAR;row++) for(let r=from;r<next;r++){
+						const {x,end}=seen[r], j=4*((row-top)*width+x-left), g=4*(row*W+x);
+						for(let k=0;k<4*(end-x);k+=4) count(sum,j+k,a,b,c,wanted,g+k);
+					}
+				}
+			});
+		}
 		const found=shiftOf(sum,painted[i]), shift=shifts[i]=found ?? undefined;
 		if(found===null) unknown.push(i);
 		else if(sum.count>(learned.get(sheet.source)?.seen ?? 0)) learned.set(sheet.source,{shift,seen:sum.count});
@@ -263,6 +302,7 @@ export async function matchPaint(original:Picture,paper:Paper,sheets:Sheet[],[cw
 		lay(under,{...sheet,tile:tiles[i]});
 		await pause();
 	}
+	giveBack(under,now,mark);
 	// A mark hardly seen differs as much as another of the same instruction.
 	for(const i of unknown){
 		const shift=shifts[i]=learned.get(sheets[i].source)?.shift;

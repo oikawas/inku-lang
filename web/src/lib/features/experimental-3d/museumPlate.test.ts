@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assignRoles } from './museumRoles';
-import { bandsOf, beyondPaper, horizonOf, insetOf, markGroups, pastSide, posePlate, seenAt } from './museumPlate';
+import { bandsOf, beyondPaper, horizonOf, insetOf, markGroups, pastSide, placesOver, posePlate, seenAt } from './museumPlate';
 import { mark } from './museumTestMarks';
+import { dropUnused } from './museumTiles';
 
 type Marks=ReturnType<typeof mark>[];
 const partsOf=(...marks:Marks)=>assignRoles(marks,marks.map(m=>m.look),new Set([9]));
@@ -37,6 +38,21 @@ test('the gap a place leaves at the sides is cut off',()=>{
 test('only bands stand before a chosen scenery',()=>{
 	const presence={source:-1,mesh:null,look:mark([0,0,1,1]).look};
 	assert.deepEqual(bandsOf(partsOf(presence as Marks[number],mark([0,0,1,1],{source:1}),mark([0,.7,1,1],{source:2}),mark([.2,.2,.3,.3],{source:3}))),[2]);
+});
+
+test('a thing takes the tint of the places painted later where it lies, and only theirs',()=>{
+	const thing=(x:number,source:number)=>mark([x,.3,x+.1,.4],{source,primitive:'circle'}), band=(top:number,source:number)=>mark([0,top,1,top+.3],{source});
+	const parts=partsOf(thing(.1,1),band(.2,2),band(.35,3),thing(.5,4),band(.6,5)), over=placesOver(parts);
+	assert.deepEqual(parts.map(p=>p.role==='place'),[false,true,true,false,true]);
+	assert.deepEqual([0,3].map(order=>over(order).map(p=>p.order)),[[1,2],[]],'not those elsewhere, nor those under it');
+	assert.deepEqual(placesOver(partsOf(thing(.1,1),thing(.1,2)))(0),[]);
+});
+
+test('a tile that another took the place of is emptied, and one still shown or tinting is not',()=>{
+	const tile=()=>({tile:{width:9,height:9} as HTMLCanvasElement}), place=tile(), thing=tile(), whole=tile(), tinted=tile(), plain=tile();
+	dropUnused([thing,whole],[tinted]);
+	dropUnused([plain,{...plain}],[plain]);
+	assert.deepEqual([place,thing,whole,tinted,plain].map(({tile})=>tile.width*tile.height),[81,0,0,81,81]);
 });
 
 test('the painting turns its mirrored back, and the ground rises when seen from above',()=>{

@@ -3,7 +3,7 @@
 import type { RGB } from './museumColor';
 import { soundRings, type Link } from './museumLight';
 import type { Pause } from './museumPause';
-import { surfaceCanvas } from './museumMeasure';
+import { giveBack, surfaceCanvas } from './museumMeasure';
 import { GRID, type Part } from './museumRoles';
 import { threadLight } from './museumSky';
 import { tileFrame, tileOnPaper } from './museumTiles';
@@ -156,6 +156,7 @@ export async function layPlate(paper:HTMLImageElement|null,background:string,she
 
 	const full=canvas(), lay=()=>full.drawImage(ground.canvas,X(0),0,W,H);
 	inside(full,lay); mirrored(full,0,lay); mirrored(full,1,lay);
+	giveBack(ground);
 	const standing=new Set(bandsOf(parts)), bands=standing.size?canvas():null;
 	const probe=surfaceCanvas(GRID);
 	for(const [i,part] of parts.entries()){
@@ -221,9 +222,22 @@ export async function wholeTile(sheet:Sheet,[cw,ch]:readonly number[],decode:Dec
 	return {tile:canvas,x:(x0+x1)/2/kx,y:(y0+y1)/2/ky,w:(x1-x0)/kx,h:(y1-y0)/ky,part:[0,0,1,1]};
 }
 
+/** The places painted later over a thing, asked for with its order. */
+export function placesOver(parts:Part[]){
+	const cellsOf=({mask}:Part)=>{
+		const cells=new Uint32Array(Math.ceil(mask.length/32));
+		for(let i=0;i<mask.length;i++) if(mask[i]) cells[i>>5]|=1<<(i&31);
+		return cells;
+	};
+	const places=parts.filter(p=>p.role==='place').map(place=>({place,cells:cellsOf(place)}));
+	return (order:number)=>{
+		const own=places.length?cellsOf(parts[order]):null;
+		return places.filter(({place,cells})=>place.order>order && cells.some((v,i)=>v & own![i])).map(({place})=>place);
+	};
+}
+
 /** Haze, light and shade painted later over a thing tint the thing itself. */
-export function tint(order:number,parts:Part[],sheets:Sheet[],target:{tile:HTMLCanvasElement;x:number;y:number;w:number;h:number}){
-	const over=parts.filter(p=>p.order>order && p.role==='place' && p.mask.some((v,i)=>v && parts[order].mask[i]));
+export function tint(over:Part[],sheets:Sheet[],target:{tile:HTMLCanvasElement;x:number;y:number;w:number;h:number}){
 	if(!over.length) return target.tile;
 	const {width,height}=target.tile, canvas=document.createElement('canvas');
 	canvas.width=width; canvas.height=height;

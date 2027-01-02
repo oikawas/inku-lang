@@ -37,25 +37,25 @@ import XCTest
     // MARK: Why not
 
     func testTheReasonsInTheirOrder() async throws {
-        func of(_ id: String?, unsaved: Bool = false, trashed: Bool = false, drawing: Bool = false, deep: Bool = false) -> GrabBlock? {
-            GrabBlock.of(workID: id, unsaved: unsaved, trashed: trashed, drawing: drawing, threeDimensional: deep)
+        func of(_ id: String?, unsaved: Bool = false, trashed: Bool = false, drawing: Bool = false) -> GrabBlock? {
+            GrabBlock.of(workID: id, unsaved: unsaved, trashed: trashed, drawing: drawing)
         }
         XCTAssertNil(of("a"))
         XCTAssertEqual(of(nil), .unsaved); XCTAssertEqual(of(""), .unsaved); XCTAssertEqual(of("a", unsaved: true), .unsaved)
-        XCTAssertEqual(of("a", trashed: true, deep: true), .trashed); XCTAssertEqual(of("a", deep: true), .threeDimensional)
-        XCTAssertEqual(of(nil, trashed: true, drawing: true, deep: true), .drawing)
+        XCTAssertEqual(of("a", trashed: true), .trashed)
+        XCTAssertEqual(of(nil, trashed: true, drawing: true), .drawing)
         let display = DisplaySettings()
         for language in ["ja", "en"] {
             display.preferences.language = language
-            let words = [GrabBlock.drawing, .unsaved, .trashed, .threeDimensional].map { $0.text(display) }
-            XCTAssertEqual(Set(words).count, 4); XCTAssertFalse(words.contains(""))
+            let words = [GrabBlock.drawing, .unsaved, .trashed].map { $0.text(display) }
+            XCTAssertEqual(Set(words).count, 3); XCTAssertFalse(words.contains(""))
         }
         let (app, work) = try await app()
-        XCTAssertNil(app.grabBlock(for: work, locked: false, threeDimensional: false))
-        XCTAssertEqual(app.grabBlock(for: work, locked: true, threeDimensional: false), .drawing)
-        XCTAssertEqual(app.grabBlock(for: nil, locked: false, threeDimensional: false), .unsaved)
+        XCTAssertNil(app.grabBlock(for: work, locked: false))
+        XCTAssertEqual(app.grabBlock(for: work, locked: true), .drawing)
+        XCTAssertEqual(app.grabBlock(for: nil, locked: false), .unsaved)
         var trashed = work; trashed.trashed = true
-        XCTAssertEqual(app.grabBlock(for: trashed, locked: false, threeDimensional: false), .trashed)
+        XCTAssertEqual(app.grabBlock(for: trashed, locked: false), .trashed)
     }
 
     func testWhatWaitsWhileThingsAreMoved() {

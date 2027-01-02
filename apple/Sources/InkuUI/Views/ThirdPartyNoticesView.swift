@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// The reviewed snapshot that apple/scripts/build-macos-notices.py writes from the locked inputs, followed by the
-/// bundled 3D viewer's own notices file, read from the app's copy (`Ddl3DViewerNotices`; never in the snapshot).
+/// bundled exhibition's own notices files, read from the app's copy (`ExhibitNotices`; never in the snapshot).
 /// Identical license texts are stored once and referenced by key.
 struct ThirdPartyNotices: Decodable, Sendable {
     struct LicenseText: Decodable, Sendable {
@@ -28,14 +28,16 @@ struct ThirdPartyNotices: Decodable, Sendable {
         guard let url = Bundle.module.url(forResource: "third-party-notices", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let snapshot = try? JSONDecoder().decode(ThirdPartyNotices.self, from: data) else { return nil }
-        // An app built without the viewer's copy (a plain `swift build`) ships none of it, so it lists no 3D entry.
-        guard let registration = Ddl3DInstallation.registered,
-              let viewer = Ddl3DViewerNotices(registration: registration) else { return snapshot }
-        let key = "ddl3d/\(viewer.build)"
-        let component = Component(group: "ddl3d", name: Ddl3DViewerNotices.name, version: viewer.build, license: viewer.license,
-                                  source: Ddl3DViewerNotices.source, note: viewer.note,
-                                  texts: [LicenseText(label: "THIRD_PARTY_NOTICES.txt", text: key)])
-        return ThirdPartyNotices(components: snapshot.components + [component], texts: snapshot.texts.merging([key: viewer.text]) { $1 })
+        // An app built without the exhibition's copy (a plain `swift build`) ships none of it, so it lists no entry.
+        var components = snapshot.components, texts = snapshot.texts
+        for notices in ExhibitInstallation.registered.map(ExhibitNotices.all) ?? [] {
+            let key = "exhibit/\(notices.name)/\(notices.version)"
+            components.append(Component(group: "exhibit", name: notices.name, version: notices.version, license: notices.license,
+                                        source: ExhibitNotices.source, note: notices.note,
+                                        texts: [LicenseText(label: "THIRD_PARTY_NOTICES.txt", text: key)]))
+            texts[key] = notices.text
+        }
+        return ThirdPartyNotices(components: components, texts: texts)
     }
 
     func body(of component: Component) -> String {
@@ -53,7 +55,7 @@ struct ThirdPartyNoticesView: View {
     @State private var phoneDetailShown = false
     @Environment(\.inkuPhoneLayout) private var phone
 
-    private static let groups = ["inku", "swift", "rust", "native", "resources", "ddl3d"]
+    private static let groups = ["inku", "swift", "rust", "native", "resources", "exhibit"]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -174,8 +176,8 @@ struct ThirdPartyNoticesView: View {
         case "rust": display.localized("Rustクレート")
         case "native": display.localized("ネイティブライブラリ")
         case "resources": display.localized("同梱の辞書とフォント")
-        // The bundled 3D viewer's own notices file, read from the app's copy (Ddl3DViewerNotices).
-        case "ddl3d": display.webCopy("ddl3dTitle", "3D表示（実験）")
+        // The bundled exhibition's own notices files, read from the app's copy (ExhibitNotices).
+        case "exhibit": display.webCopy("museumRoom", "展示")
         default: "inku"
         }
     }

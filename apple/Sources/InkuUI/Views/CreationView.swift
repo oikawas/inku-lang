@@ -151,7 +151,7 @@ private struct CreationRefinementMenu: View {
     let onAction: (SavedWork, String) -> Void
     private var moving: Bool { model.grab.isOpen }
     private var grabBlocked: String? {
-        model.grabBlock(for: work, locked: writingLocked, threeDimensional: ui.showsThreeDimensions)?.text(display)
+        model.grabBlock(for: work, locked: writingLocked)?.text(display)
     }
     @State private var contentHeight: CGFloat = 400
     private var display: DisplaySettings { model.display }
@@ -279,6 +279,8 @@ struct CreationView: View {
     let onWorkAction: (SavedWork, String) -> Void
     let onLineageExport: (LineageExportRequest) -> Void
     var onPresentWork: () -> Void = {}
+    /// Opens the exhibition of the work on the canvas.
+    var onExhibit: (SavedWork) -> Void = { _ in }
     var onWorkspaceWorkChange: (SavedWork?) -> Void = { _ in }
     private var controlsDisabled: Bool { model.isBusy || automation.isOccupied || imageBatch.running }
     private var browsingDisabled: Bool { model.isBrowsingLocked }
@@ -322,7 +324,7 @@ struct CreationView: View {
     /// The work whose things can be moved here. A drawing started meanwhile, or a backup, does not end the moving: only
     /// another picture does.
     private var grabbedWork: GrabbedWork {
-        GrabbedWork(workID: hasSavedWorkspaceWork && !ui.showsThreeDimensions ? workspaceWork?.id : nil, keeping: model.grab.isKeeping)
+        GrabbedWork(workID: hasSavedWorkspaceWork ? workspaceWork?.id : nil, keeping: model.grab.isKeeping)
     }
     @State private var refinementMenuButtonHeight: CGFloat = 0
     @State private var savedProviders: [InkuHost.ProviderSettings] = []
@@ -333,8 +335,6 @@ struct CreationView: View {
     nonisolated static func shouldUnmountLineage(tab: String, awaySeconds: Double) -> Bool {
         tab != "lineage" && awaySeconds >= lineageKeepSeconds
     }
-    /// The 3D view's bridge; each appearance of the view mounts a new viewer through it.
-    @State private var ddl3d = Ddl3DController()
     @Environment(\.inkuWindowSize) private var windowSize
     @Environment(\.inkuTooltipsCovered) private var covered
     @Environment(InkuFileDialogs.self) private var fileDialogs: InkuFileDialogs?
@@ -382,7 +382,6 @@ struct CreationView: View {
             NewDdlAuthoringSheet(model: model, box: window.box, onPendingReview: {
                 batchWorkspace.showHistory()
                 automation.selectInputTab("description", app: model)
-                ui.exitCanvasFullScreen()
                 ui.leftPanelCollapsed = false
                 ui.libraryOpen = false; ui.settingsOpen = false; ui.workspaceTab = "artwork"
             })
@@ -493,13 +492,12 @@ struct CreationView: View {
     private var wideWorkspace: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                // The 3D full screen keeps only the canvas area (Web requests full screen for `.canvas-area`).
-                if !ui.leftPanelCollapsed && !ui.canvasFullScreen {
+                if !ui.leftPanelCollapsed {
                     leftPanel.frame(width: leftPanelWidth).disabled(inlinePanel != nil)
                         .environment(\.inkuEditorKeyboardEditing, { if writingOnScreen != $0 { writingOnScreen = $0 } })
                         .inkuOnScreenKeyboardHidden { writingOnScreen = false }
                 }
-                if !ui.canvasFullScreen { leftPanelToggle }
+                leftPanelToggle
                 rightPanel
             }
             if display.visible("history") {
@@ -522,7 +520,7 @@ struct CreationView: View {
         }
     }
 
-    private var foldsStrip: Bool { ui.canvasFullScreen || writingOnScreen }
+    private var foldsStrip: Bool { writingOnScreen }
 
     // MARK: - Left panel
 
@@ -1132,7 +1130,7 @@ struct CreationView: View {
 
     private var rightPanel: some View {
         VStack(spacing: 0) {
-            if inlinePanel == nil && !ui.canvasFullScreen { AnyView(tabsRow) }
+            if inlinePanel == nil { AnyView(tabsRow) }
             HStack(spacing: 0) {
                 AnyView(canvasArea)
                 if showsGrabList { GrabListView(session: model.grab, display: display, beside: true) }
@@ -1487,15 +1485,20 @@ struct CreationView: View {
                                disabled: controlsDisabled, compactCanvas: WorkspaceCanvasLayout.isCompact(width: canvasWidth), browsingDisabled: browsingDisabled,
                                canInsertSaijikiWord: corner == .right && canInsertIntoBox,
                                generationInfoOpen: ui.generationInfoOpen,
-                               threeDimensional: corner == .right && workspaceWork != nil && Ddl3DInstallation.available
-                                   ? $ui.canvasThreeDimensional : nil,
+                               onExhibit: corner == .right && offersExhibit ? { if let workspaceWork { onExhibit(workspaceWork) } } : nil,
                                placement: corner == .left && !usesBatchWork && !workspaceIsPreview ? model.placementBox : nil,
                                grabBlocked: corner == .left ? grabBlocked : nil, onGrab: toggleGrab,
                                onReplayWork: onReplayWork, onWorkAction: onWorkAction, onShowSaijiki: { ui.saijikiOpen.toggle() })
     }
 
+    /// Web CanvasPanel: a viewer is bundled, and the shown work is saved, not in the trash, and not being drawn.
+    private var offersExhibit: Bool {
+        ExhibitInstallation.available && ExhibitOffer.workID(of: workspaceWork, unsaved: workspaceIsPreview,
+            drawing: controlsDisabled || browsingDisabled, elsewhere: false) != nil
+    }
+
     private var grabBlocked: String? {
-        let block = model.grabBlock(for: workspaceWork, locked: controlsDisabled, threeDimensional: ui.showsThreeDimensions)
+        let block = model.grabBlock(for: workspaceWork, locked: controlsDisabled)
         return block?.text(display)
     }
 
@@ -1527,7 +1530,6 @@ struct CreationView: View {
                           },
                           compositionUnits: model.compositionBoxWorkID == workspaceWork?.id && model.compositionBoxSource == (workspaceWork?.ddl ?? "") ? model.compositionUnits : [],
                           activeCompositionThing: $model.activeCompositionThing, compositionQuotes: model.compositionQuotes,
-                          replacement: threeDimensionalReplacement,
                           grab: GrabCanvas(session: model.grab, workID: workspaceWork?.id), hidesCaption: model.grab.isOpen)),
             leftControls: AnyView(canvasControls(.left)), rightControls: AnyView(canvasControls(.right)),
             preview: AnyView(previewBadge), showPreview: workspaceIsPreview,
@@ -1539,25 +1541,6 @@ struct CreationView: View {
             blocked: false, enabled: (!display.visible("ddl_tools") || model.placementBox.owner != workspaceWork?.id)
                 && !usesBatchWork && !workspaceIsPreview
                 && workspaceWork?.ddl != nil && workspaceWork?.id == model.selectedWorkID))
-    }
-
-    /// CanvasPanel `threeDimensionalContent`: the viewer in the picture's place while 3D is chosen and a work is shown.
-    /// Its first front view matches the picture where it stands (Web `initialView`).
-    private var threeDimensionalReplacement: ArtworkReplacement? {
-        guard !covered, ui.workspaceTab != "lineage", ui.canvasThreeDimensional, let work = workspaceWork, let registration = Ddl3DInstallation.registered else { return nil }
-        let controller = ddl3d, ui = ui
-        return ArtworkReplacement(zoom: controller.displayZoom, available: controller.ready && controller.failure == nil,
-                                  setZoom: { controller.zoom(to: $0) }, fit: { controller.reset() }) { _, box, scale, offset in
-            AnyView(Ddl3DCanvas(controller: controller, registration: registration, work: work,
-                                initialView: Ddl3DInitialView(pixelWidth: box.width * scale, pixelHeight: box.height * scale,
-                                                              panX: offset.width, panY: offset.height, zoom: scale),
-                                onReturn: { ui.canvasThreeDimensional = false },
-                                onEscape: {
-                                    // In the full screen, Esc leaves it first, as a browser's full screen does.
-                                    guard ui.canvasFullScreen else { return false }
-                                    ui.exitCanvasFullScreen(); return true
-                                }))
-        }
     }
 
     /// Web `.unsaved-refinement-badge` at the top centre, with the native save and close actions.

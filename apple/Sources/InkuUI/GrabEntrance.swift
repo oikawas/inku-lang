@@ -21,13 +21,12 @@ extension GrabSession {
 
 /// Why the things of a work cannot be moved now (Web `grabBlockedBy`).
 enum GrabBlock: Equatable {
-    case drawing, unsaved, trashed, threeDimensional
+    case drawing, unsaved, trashed
 
-    static func of(workID: String?, unsaved: Bool = false, trashed: Bool, drawing: Bool, threeDimensional: Bool) -> GrabBlock? {
+    static func of(workID: String?, unsaved: Bool = false, trashed: Bool, drawing: Bool) -> GrabBlock? {
         if drawing { return .drawing }
         if workID?.isEmpty != false || unsaved { return .unsaved }
-        if trashed { return .trashed }
-        return threeDimensional ? .threeDimensional : nil
+        return trashed ? .trashed : nil
     }
 
     @MainActor func text(_ display: DisplaySettings) -> String {
@@ -35,8 +34,6 @@ enum GrabBlock: Equatable {
         case .drawing: display.webCopy("grabBlockedDrawing", "")
         case .unsaved: display.webCopy("grabBlockedUnsaved", "")
         case .trashed: display.webCopy("grabBlockedTrashed", "")
-        // The Web opens its 3D over the page; here it takes the picture's place.
-        case .threeDimensional: display.label("3D で表示している間は、物を動かせません。", "Things can’t be moved in the 3D view.")
         }
     }
 }
@@ -64,9 +61,9 @@ extension AppModel {
     var lostByRestoring: [WritingField] { usesDrawDefaults ? [] : unfinishedWriting().filter { $0 == .moved } }
 
     /// `locked`: a batch, a folder or the demo runs.
-    func grabBlock(for work: SavedWork?, locked: Bool, threeDimensional: Bool) -> GrabBlock? {
+    func grabBlock(for work: SavedWork?, locked: Bool) -> GrabBlock? {
         GrabBlock.of(workID: work?.id, unsaved: work != nil && work?.id == previewWork?.id, trashed: work?.trashed == true,
-                     drawing: isBusy || locked, threeDimensional: threeDimensional)
+                     drawing: isBusy || locked)
     }
 
     /// Out of moving things, back to the saved picture; what was moved and is not kept is asked about. Not while it is
@@ -82,11 +79,6 @@ extension AppModel {
         guard !grab.isKeeping, grab.workID == workID else { return }
         grab.end()
     }
-}
-
-extension WorkspaceUIState {
-    /// The work tab shows the 3D view, which its full screen is a part of, and not the picture.
-    var showsThreeDimensions: Bool { (canvasThreeDimensional && Ddl3DInstallation.available) || canvasFullScreen }
 }
 
 extension SavedWorkActionState {

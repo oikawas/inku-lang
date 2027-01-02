@@ -3,7 +3,7 @@
 // inku-onpu/tests/fixtures/onpu/pcm_sha256.json (the same file the native
 // test reads), and renders the worst case faster than real time, played by
 // the heaviest voice of each of the ten methods (worst_methods.json, as the
-// native T-RT-2).
+// native T-RT-2). A seek sounds as rendering through to the same place.
 //
 //   cargo build --locked -p inku-onpu-wasm --release --target wasm32-unknown-unknown
 //   node crates/inku-onpu-wasm/tests/node/run.mjs target/wasm32-unknown-unknown/release/inku_onpu_wasm.wasm
@@ -71,6 +71,31 @@ for (const golden of goldens) {
   const same = actual === golden.sha256;
   if (!same) failed += 1;
   console.log(`${same ? "ok  " : "DIFF"} ${golden.name} ${golden.frames} frames ${actual}`);
+}
+
+{
+  // As the Worker seeks: its first chunk, then a place two minutes on.
+  const target = 120 * 48000 + 77;
+  const [through, sought] = [synth("w10"), synth("w10")];
+  render(through, target, null);
+  render(sought, CHUNK, null);
+  abi.onpu_synth_seek(sought, target);
+  const [expected, heard] = [through, sought].map((handle) => {
+    const pointer = abi.onpu_synth_render(handle, 4 * 48000);
+    const samples = new Float32Array(abi.memory.buffer, pointer, 8 * 48000).slice();
+    abi.onpu_synth_free(handle);
+    return samples;
+  });
+  let off = 0;
+  let sound = 0;
+  for (let index = 0; index < expected.length; index += 1) {
+    off += (heard[index] - expected[index]) ** 2;
+    sound += expected[index] ** 2;
+  }
+  const decibels = 10 * Math.log10(off / sound);
+  const near = decibels < -110;
+  if (!near) failed += 1;
+  console.log(`${near ? "ok  " : "DIFF"} w10 from 120 s by a seek: ${decibels.toFixed(1)} dB off a render through`);
 }
 
 const seconds = 60;

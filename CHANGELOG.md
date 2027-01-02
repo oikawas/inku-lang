@@ -30,6 +30,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - When the server declines to render a work, inku-cli now shows the reason in both render-score and replay.
 
+- In Exhibit, a change of **Viewing style** in the middle of the music takes effect sooner, and the wait no longer grows toward the end of the piece. Works with many shapes are also prepared a little faster.
+
 - When you request `--png` without the `inku_render` wheel, `inku-cli` now reports the missing wheel before drawing or saving a work.
 
 - In the Library and history strip on Mac and iPad, you can now find a work by typing part of its title. Adding, changing or removing a title takes effect on the next search.

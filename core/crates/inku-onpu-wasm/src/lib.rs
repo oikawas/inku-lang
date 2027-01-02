@@ -350,6 +350,13 @@ pub extern "C" fn onpu_synth_render(handle: u32, frames: u32) -> *const f32 {
     .unwrap_or(std::ptr::null())
 }
 
+/// Go forward to where the loop next comes to `target` (0..L), rendering only
+/// the last seconds before it (`Synth::seek`).
+#[unsafe(no_mangle)]
+pub extern "C" fn onpu_synth_seek(handle: u32, target: u32) {
+    with_entry(handle, |entry| entry.synth.seek(u64::from(target)));
+}
+
 /// `kind` 0 fades in, 1 fades out (then silence) over `frames`.
 #[unsafe(no_mangle)]
 pub extern "C" fn onpu_synth_fade(handle: u32, kind: u32, frames: u32) {

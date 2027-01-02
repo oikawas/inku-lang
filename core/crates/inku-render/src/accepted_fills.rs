@@ -1229,6 +1229,9 @@ fn brush_mask(
                 ),
             )
     };
+    if let Some(spine) = band.and_then(|b| b.spine) {
+        return road_mask(instruction, context, spine, &id);
+    }
     let along = if let Some(b) = band {
         crate::brush_dir::face_angle(
             instruction,
@@ -1258,42 +1261,175 @@ fn brush_mask(
     };
     let bands = band_set(format!("{id}-bands"), angle, [1, 2]);
     let dark_bands = band_set(format!("{id}-dark-bands"), angle + dark_turn, [3, 4]);
+    let light =
+        vec![covering(context, Element::new("rect")).attr("fill", format!("url(#{id}-bands)"))];
+    let dark = vec![
+        covering(context, Element::new("rect")).attr("fill", format!("url(#{id}-dark-bands)")),
+    ];
+    let [mask, dark_mask] = brush_masks(instruction, context, &id, light, dark);
+    vec![bands, mask, dark_bands, dark_mask]
+}
+
+// Cover the canvas generously: marks may be rotated or displaced after masking.
+// A fitted frame's canvas is its paper (render engine 93).
+fn covering(context: MarkContext<'_>, element: Element) -> Element {
+    let [x0, y0, x1, y1] = context.canvas.paper();
+    element
+        .attr("x", format_number(x0 - (x1 - x0)))
+        .attr("y", format_number(y0 - (y1 - y0)))
+        .attr("width", format_number((x1 - x0) * 3.0))
+        .attr("height", format_number((y1 - y0) * 3.0))
+}
+
+/// The light and dark masks that let the given bands through.
+fn brush_masks(
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+    id: &str,
+    light: Vec<Element>,
+    dark: Vec<Element>,
+) -> [Element; 2] {
     // Normal keeps an 8% lift between bands; dense closes it further; faint thins the whole deposit.
     let (floor, deposit) = match instruction.surface_intensity {
         SurfaceIntensity::Normal => (0.92, 1.0),
         SurfaceIntensity::Dense => (0.96, 1.0),
         SurfaceIntensity::Faint => (0.92, 0.55),
     };
-    // Cover the canvas generously: marks may be rotated or displaced after masking.
-    // A fitted frame's canvas is its paper (render engine 93).
-    let [x0, y0, x1, y1] = context.canvas.paper();
-    let region = |element: Element| {
-        element
-            .attr("x", format_number(x0 - (x1 - x0)))
-            .attr("y", format_number(y0 - (y1 - y0)))
-            .attr("width", format_number((x1 - x0) * 3.0))
-            .attr("height", format_number((y1 - y0) * 3.0))
-    };
     let mut deposit_group = Element::new("g");
     if deposit < 1.0 {
         deposit_group.set_attr("opacity", format_number(deposit));
     }
     deposit_group.push(
-        region(Element::new("rect"))
+        covering(context, Element::new("rect"))
             .attr("fill", "white")
             .attr("opacity", format_number(floor)),
     );
-    deposit_group.push(region(Element::new("rect")).attr("fill", format!("url(#{id}-bands)")));
-    let mut mask = region(Element::new("mask"))
+    for part in light {
+        deposit_group.push(part);
+    }
+    let mut mask = covering(context, Element::new("mask"))
         .attr("id", format!("{id}-mask"))
         .attr("maskUnits", "userSpaceOnUse");
     mask.push(deposit_group);
     // The darker deposit has no floor: it shows only through its own bands.
-    let mut dark_mask = region(Element::new("mask"))
+    let mut dark_mask = covering(context, Element::new("mask"))
         .attr("id", format!("{id}-dark-mask"))
         .attr("maskUnits", "userSpaceOnUse");
-    dark_mask.push(region(Element::new("rect")).attr("fill", format!("url(#{id}-dark-bands)")));
-    vec![bands, mask, dark_bands, dark_mask]
+    for part in dark {
+        dark_mask.push(part);
+    }
+    [mask, dark_mask]
+}
+
+/// The masks of a curved band: streaks bent along its road.
+fn road_mask(
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+    spine: &crate::along_path::Spine,
+    id: &str,
+) -> Vec<Element> {
+    let Some((name, _, width, lengths)) = brush_recipe(crate::marks::drawn_as(instruction.weight))
+    else {
+        return Vec::new();
+    };
+    let [light, dark] =
+        [0, 1].map(|set| vec![road_streaks(context, spine, name, width, lengths, set)]);
+    brush_masks(instruction, context, id, light, dark).into()
+}
+
+/// The shared tile's rows of short bands, laid along the road instead.
+fn road_streaks(
+    context: MarkContext<'_>,
+    spine: &crate::along_path::Spine,
+    name: &str,
+    width: f64,
+    (short, long): (f64, f64),
+    set: usize,
+) -> Element {
+    let unit = context.canvas.unit() / 1000.0;
+    let pitch = width * 0.6 * unit;
+    let reach = spine.half + pitch;
+    let rows = (2.0 * reach / pitch).ceil() as usize;
+    let widths = [(width * 0.8).round(), width.round(), (width * 1.2).round()];
+    let mut classes: std::collections::BTreeMap<(usize, usize), String> =
+        std::collections::BTreeMap::new();
+    let key = format!(
+        "brush-strokes:{name}:road:{}:{}:{}:{set}",
+        context.render_seed.unwrap_or(0),
+        context.instruction_index,
+        context.mark_index
+    );
+    for row in 0..rows {
+        let row_unit = |slot: usize| brush_unit(&format!("{key}:{row}:{slot}"));
+        let y = -reach + (row as f64 + 0.5) * pitch + (row_unit(1) - 0.5) * pitch * 0.5;
+        // Round a closed road each row starts somewhere else and goes one lap.
+        let (mut x, end) = if spine.closed {
+            let start = row_unit(0) * spine.length();
+            (start, start + spine.length())
+        } else {
+            (-row_unit(0) * long * unit, spine.length())
+        };
+        let mut segment = 0;
+        while x < end {
+            let part = |slot: usize| brush_unit(&format!("{key}:{row}:{segment}:{slot}"));
+            let length = (short + (long - short) * part(0)) * unit;
+            let bow = (part(1) - 0.5) * width * 0.8 * unit;
+            let stroke = width * (0.75 + 0.5 * part(2));
+            let alpha = 0.25 + 0.45 * part(3);
+            let nearest = |values: &[f64], target: f64| {
+                (0..values.len())
+                    .min_by(|a, b| {
+                        (values[*a] - target)
+                            .abs()
+                            .total_cmp(&(values[*b] - target).abs())
+                    })
+                    .expect("non-empty")
+            };
+            let class = (nearest(&widths, stroke), nearest(&BRUSH_BAND_ALPHAS, alpha));
+            let to = if spine.closed {
+                (x + length).min(end)
+            } else {
+                x + length
+            };
+            for run in spine.beside(x, to, 0.7 * unit, |t| y + bow * 4.0 * t * (1.0 - t)) {
+                let whole = |value: f64| value.round() + 0.0;
+                let d = classes.entry(class).or_default();
+                for (k, p) in run.iter().enumerate() {
+                    d.push_str(&format!(
+                        "{}{} {}",
+                        if k == 0 {
+                            "M"
+                        } else if k == 1 {
+                            "L"
+                        } else {
+                            " "
+                        },
+                        whole(p.x),
+                        whole(p.y)
+                    ));
+                }
+            }
+            x += length + width * unit * (0.2 + 0.6 * part(4));
+            segment += 1;
+        }
+    }
+    let mut bands = Element::new("g")
+        .attr("fill", "none")
+        .attr("stroke", "white")
+        .attr("stroke-linecap", "round")
+        .attr("stroke-linejoin", "round");
+    for ((width_index, alpha_index), path) in classes {
+        bands.push(
+            Element::new("path")
+                .attr("d", path)
+                .attr("stroke-width", format_number(widths[width_index] * unit))
+                .attr(
+                    "stroke-opacity",
+                    format_number(BRUSH_BAND_ALPHAS[alpha_index]),
+                ),
+        );
+    }
+    bands
 }
 
 pub(crate) fn definitions(

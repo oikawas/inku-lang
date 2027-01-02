@@ -80,6 +80,8 @@ pub(crate) struct Band<'a> {
     pub instruction: &'a Instruction,
     pub outer: &'a [Point],
     pub rings: &'a [Vec<Point>],
+    /// The road of a curved wide line, which its streaks follow (I-869).
+    pub spine: Option<&'a crate::along_path::Spine>,
 }
 
 pub(crate) fn face_angle(

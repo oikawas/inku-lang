@@ -1,0 +1,128 @@
+//! I-869, I-867, turned faces and I-871: brushing and fades that keep to the shape.
+use inku_render::render::render;
+use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
+use inku_score::math::DetFloat;
+use serde_json::{Value, json};
+
+fn draw(mark: Value) -> String {
+    let score = serde_json::from_value(json!({"version":"0.28.0","instructions":[mark]})).unwrap();
+    render(RenderRequest {
+        score,
+        options: RenderOptions {
+            resolved_color_map: [("blue".to_owned(), "#0000cc".to_owned())].into(),
+            catalog_id: None,
+            canvas: CanvasSize::new(1000.0, 1000.0),
+            canvas_aspect_id: "square".into(),
+            svg_profile: SvgProfile::Display,
+            render_seed: Some(431),
+            composition_seed: Some(431),
+            wild: false,
+            error_policy: Default::default(),
+        },
+    })
+    .unwrap()
+    .svg
+}
+
+fn band(path: &[[f64; 2]], width: f64, weight: &str) -> String {
+    draw(
+        json!({"primitive":"line","from":path[0],"to":path[path.len()-1],"path":path,
+        "stroke_width":[width,width],"weight":weight,"color":"blue"}),
+    )
+}
+
+fn ring() -> Vec<[f64; 2]> {
+    let mut path: Vec<[f64; 2]> = (0..32)
+        .map(|k| {
+            let (sin, cos) = (f64::from(k) / 32.0 * std::f64::consts::TAU).dsin_cos();
+            [0.5 + 0.3 * cos, 0.5 + 0.3 * sin]
+        })
+        .collect();
+    path.push(path[0]);
+    path
+}
+
+/// The runs of the streaks of a curved band, in the light and the dark mask.
+fn streaks(svg: &str) -> Vec<Vec<[f64; 2]>> {
+    // Only the masks: the shared brush tile is drawn with strokes too.
+    svg.split("<mask ")
+        .skip(1)
+        .map(|mask| mask.split("</mask>").next().unwrap())
+        .flat_map(|mask| mask.split("<g fill=\"none\" stroke=\"white\"").skip(1))
+        .flat_map(|group| group.split("</g>").next().unwrap().split(" d=\"").skip(1))
+        .flat_map(|tag| tag.split('"').next().unwrap().split('M').skip(1))
+        .map(|run| {
+            let n: Vec<f64> = run
+                .split(['L', ' '])
+                .filter_map(|s| s.parse().ok())
+                .collect();
+            n.chunks(2).map(|p| [p[0], p[1]]).collect()
+        })
+        .collect()
+}
+
+#[test]
+fn streaks_of_a_curved_band_run_along_it() {
+    for weight in ["gouache", "brush_thick"] {
+        let svg = band(&ring(), 0.1, weight);
+        let mut seen = [0; 4];
+        let mut across = 0.0;
+        for run in streaks(&svg) {
+            // A streak bows a little, so its two ends give its direction.
+            if let [a, .., b] = run[..] {
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let (rx, ry) = ((a[0] + b[0]) / 2. - 500., (a[1] + b[1]) / 2. - 500.);
+                if dx.dhypot(dy) < 20. {
+                    continue;
+                }
+                // Across the road would be along the radius.
+                let radial = (dx * rx + dy * ry).abs() / (dx.dhypot(dy) * rx.dhypot(ry));
+                assert!(radial < 0.35, "{weight}: {radial}");
+                across += radial;
+                let quarter = usize::from(rx.abs() < ry.abs()) * 2
+                    + usize::from(if rx.abs() < ry.abs() { ry } else { rx } > 0.);
+                seen[quarter] += 1;
+            }
+        }
+        assert!(seen.iter().all(|n| *n > 3), "{weight}: {seen:?}");
+        let mean = across / f64::from(seen.iter().sum::<i32>());
+        assert!(mean < 0.2, "{weight}: {mean}");
+    }
+    // An oil pass goes round the ring; a straight one could not be both wide and tall.
+    let oil = band(&ring(), 0.1, "oil_paint");
+    assert!(
+        oil.split("<path ")
+            .map(|s| s.split('>').next().unwrap())
+            .filter(|tag| tag.contains("oil-paint-body-v1"))
+            .any(|tag| {
+                let d = tag.split_once("d=\"").unwrap().1.split('"').next().unwrap();
+                let n: Vec<f64> = d
+                    .split_whitespace()
+                    .filter_map(|s| s.parse().ok())
+                    .collect();
+                [0, 1].iter().all(|&axis| {
+                    let v = n.chunks(2).filter_map(|p| p.get(axis));
+                    v.clone().fold(f64::MIN, |a, &b| a.max(b)) - v.fold(f64::MAX, |a, &b| a.min(b))
+                        > 300.
+                })
+            })
+    );
+    // A straight band keeps the tiled streaks.
+    let straight = band(&[[0.15, 0.5], [0.5, 0.52], [0.85, 0.5]], 0.1, "gouache");
+    assert!(streaks(&straight).is_empty());
+    assert!(straight.contains("-dark-bands)\""));
+}
+
+#[test]
+fn rows_of_a_closed_road_do_not_start_at_one_place() {
+    // The road starts at three o'clock. Rows that all started there would end
+    // there too, and none would pass it.
+    let past = streaks(&band(&ring(), 0.1, "gouache"))
+        .iter()
+        .filter(|run| {
+            run.windows(2)
+                .any(|p| p[0][0] > 500. && (p[0][1] - 500.) * (p[1][1] - 500.) < 0.)
+        })
+        .count();
+    assert!(past >= 3, "{past}");
+}

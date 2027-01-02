@@ -332,7 +332,8 @@ fn oil_paint_fill(
             (low.min(projection), high.max(projection))
         });
     // Wider loaded passes keep the work bounded even for large filled shapes.
-    let span = high - low;
+    let road = band.and_then(|b| b.spine);
+    let span = road.map_or(high - low, |spine| 2.0 * spine.half);
     let width = (style.width * 2.0)
         .min(span / 3.0)
         .max(span / context.oil_fill_pass_limit.max(1) as f64)
@@ -350,42 +351,103 @@ fn oil_paint_fill(
     );
     let mut strokes = Vec::new();
     let (mut xx, mut xy, mut yy) = (0.0_f64, 0.0_f64, 0.0_f64);
-    for (order, (row, mut start, mut end)) in scanline_segments(
-        instruction.is_outline_face(),
-        contour,
-        angle,
-        spacing,
-        seed,
-        0.24,
-    )
-    .into_iter()
-    .enumerate()
-    {
-        let length = (end.x - start.x).dhypot(end.y - start.y);
-        if length <= width {
-            continue;
+    // The centerline of each pass, and whether it reaches the canvas.
+    let mut lines: Vec<(usize, Vec<Point>, bool)> = Vec::new();
+    match road {
+        // Passes along a curved band (I-869).
+        Some(spine) => {
+            let rows = (2.0 * spine.half / spacing).ceil().max(1.0) as usize;
+            let pitch = 2.0 * spine.half / rows as f64;
+            let mut order = 0;
+            for row in 0..rows {
+                let off = -spine.half
+                    + (row as f64 + 0.5) * pitch
+                    + (hash01(row as i64, seed, "oil-road-row") - 0.5) * pitch * 0.48;
+                let unit = context.canvas.unit();
+                // Round a closed road each pass starts somewhere else.
+                let (from, to) = if spine.closed {
+                    let start = hash01(row as i64, seed, "oil-road-start") * spine.length();
+                    (start, start + spine.length() + width)
+                } else {
+                    (0.0, spine.length())
+                };
+                for mut run in spine.beside(from, to, unit * 0.0002, |_| off) {
+                    if row % 2 == 1 {
+                        run.reverse();
+                    }
+                    let mut at = vec![0.0];
+                    for p in run.windows(2) {
+                        at.push(at[at.len() - 1] + (p[1].x - p[0].x).dhypot(p[1].y - p[0].y));
+                    }
+                    let length = at[at.len() - 1];
+                    if length <= width {
+                        continue;
+                    }
+                    let samples = ((length / (unit * 0.012)).ceil() as usize).clamp(2, 160);
+                    let mut j = 0;
+                    let centerline = (0..samples)
+                        .map(|index| {
+                            let s = length * index as f64 / (samples - 1) as f64;
+                            while j + 2 < at.len() && at[j + 1] < s {
+                                j += 1;
+                            }
+                            let t = ((s - at[j]) / (at[j + 1] - at[j]).max(1.0e-9)).clamp(0.0, 1.0);
+                            Point::new(
+                                run[j].x + (run[j + 1].x - run[j].x) * t,
+                                run[j].y + (run[j + 1].y - run[j].y) * t,
+                            )
+                        })
+                        .collect::<Vec<_>>();
+                    let visible = centerline
+                        .windows(2)
+                        .any(|p| reaches_canvas(instruction, context, p[0], p[1], width));
+                    lines.push((order, centerline, visible));
+                    order += 1;
+                }
+            }
         }
-        // Leave a small boundary margin for the deposited paint's loaded ends.
-        let inset = (width * 0.45 / length).min(0.45);
-        let delta = Point::new(end.x - start.x, end.y - start.y);
-        start = Point::new(start.x + delta.x * inset, start.y + delta.y * inset);
-        end = Point::new(end.x - delta.x * inset, end.y - delta.y * inset);
-        if row % 2 == 1 {
-            std::mem::swap(&mut start, &mut end);
+        None => {
+            for (order, (row, mut start, mut end)) in scanline_segments(
+                instruction.is_outline_face(),
+                contour,
+                angle,
+                spacing,
+                seed,
+                0.24,
+            )
+            .into_iter()
+            .enumerate()
+            {
+                let length = (end.x - start.x).dhypot(end.y - start.y);
+                if length <= width {
+                    continue;
+                }
+                // Leave a small boundary margin for the deposited paint's loaded ends.
+                let inset = (width * 0.45 / length).min(0.45);
+                let delta = Point::new(end.x - start.x, end.y - start.y);
+                start = Point::new(start.x + delta.x * inset, start.y + delta.y * inset);
+                end = Point::new(end.x - delta.x * inset, end.y - delta.y * inset);
+                if row % 2 == 1 {
+                    std::mem::swap(&mut start, &mut end);
+                }
+                // A pass off the canvas still shapes the width field below, so it is
+                // synthesized and only left out of the SVG.
+                let visible = reaches_canvas(instruction, context, start, end, width);
+                let samples = stroke_sample_count(length, context.canvas).clamp(2, 65);
+                let centerline = (0..samples)
+                    .map(|index| {
+                        let t = index as f64 / (samples - 1) as f64;
+                        Point::new(
+                            start.x + (end.x - start.x) * t,
+                            start.y + (end.y - start.y) * t,
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                lines.push((order, centerline, visible));
+            }
         }
-        // A pass off the canvas still shapes the width field below, so it is
-        // synthesized and only left out of the SVG.
-        let visible = reaches_canvas(instruction, context, start, end, width);
-        let samples = stroke_sample_count(length, context.canvas).clamp(2, 65);
-        let centerline = (0..samples)
-            .map(|index| {
-                let t = index as f64 / (samples - 1) as f64;
-                Point::new(
-                    start.x + (end.x - start.x) * t,
-                    start.y + (end.y - start.y) * t,
-                )
-            })
-            .collect::<Vec<_>>();
+    }
+    for (order, centerline, visible) in lines {
         let mut pass_style = style.clone();
         pass_style.color = oil_paint_load(&style.color, seed, order as i64);
         let pass_seed = fill_seed(seed, order);
@@ -425,6 +487,7 @@ fn oil_paint_fill(
     // A single bank-derived field widens passes and their spacing together.
     // Degenerate marks retain their native passes and solid underlay.
     let width_normal = if context.profile != SvgProfile::Compat
+        && road.is_none()
         && accepted
         && strokes.iter().any(|(_, _, _, visible)| *visible)
         && xx + yy > 0.0

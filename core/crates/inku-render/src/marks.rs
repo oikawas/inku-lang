@@ -1748,10 +1748,24 @@ fn path_mark(
         position: Point::new(l / canvas.width, t / canvas.height),
         size: Point::new((r - l) / canvas.unit(), (b - t) / canvas.unit()),
     };
+    // The drawn line, so that the streaks run on where a band passes the paper.
+    let spine = matches!(
+        i.weight,
+        Weight::Gouache | Weight::BrushThin | Weight::BrushThick | Weight::OilPaint
+    )
+    .then(|| {
+        crate::along_path::spine(
+            &line,
+            width[0].max(width[1]) * canvas.unit() * 0.5,
+            canvas.unit(),
+        )
+    })
+    .flatten();
     let band = Some(crate::brush_dir::Band {
         instruction: i,
         outer,
         rings: &rings,
+        spine: spine.as_ref(),
     });
     for def in accepted_fills::definitions_for_closed_contour(&face, geometry, context, true, band)
     {

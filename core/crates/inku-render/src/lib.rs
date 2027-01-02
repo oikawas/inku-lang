@@ -8,6 +8,7 @@
 mod accepted_fills;
 pub mod affine;
 mod affine_geometry;
+mod along_path;
 mod anchor_schedule;
 pub mod arc;
 pub mod arrangement;

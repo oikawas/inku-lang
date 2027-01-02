@@ -18,13 +18,11 @@
 'use strict';
 
 const AHEAD_SECONDS = 4;
-const SKIP_CHUNK = 48000;
 
 let abi = null;
 let handle = 0;
 let generation = 0;
 let chunkFrames = 24000;
-let cycleLength = 0;
 let timer = 0;
 
 function lastError() {
@@ -52,7 +50,6 @@ function fail(code, message) {
 async function start(message) {
 	generation = message.gen;
 	chunkFrames = message.chunkFrames;
-	cycleLength = message.cycleLength;
 	try {
 		abi = abi ?? (await instantiate(message.wasmUrl)).exports;
 	} catch (error) {
@@ -105,19 +102,16 @@ function ack(message) {
 	timer = setTimeout(produce, Math.round(wait * 1000));
 }
 
-// Developer mode only: render forward, without sending, to a loop position.
-// Rendering through keeps every voice and the reverb exactly as they would be.
+// Go forward, without sending, to a loop position: a new balance of the music
+// taking over from the one that sounds, or developer mode. The synthesizer
+// renders only the last seconds before it, enough for the notes and the
+// reverb that still sound there, so the wait does not grow with the position.
 function seek(message) {
 	if (timer !== 0) clearTimeout(timer);
 	timer = 0;
 	generation = message.gen;
-	if (handle === 0 || cycleLength <= 0) return;
-	let remaining = (message.target - abi.onpu_synth_position(handle) + cycleLength) % cycleLength;
-	while (remaining > 0) {
-		const count = Math.min(SKIP_CHUNK, remaining);
-		abi.onpu_synth_render(handle, count);
-		remaining -= count;
-	}
+	if (handle === 0) return;
+	abi.onpu_synth_seek(handle, message.target);
 	self.postMessage({ type: 'ready', gen: generation });
 	produce();
 }

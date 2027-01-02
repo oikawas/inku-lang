@@ -760,13 +760,14 @@ pub enum ScoreEdition {
     V0_28,
     V0_29,
     V0_30,
+    V0_31,
 }
 
 impl ScoreEdition {
     /// The newest Score edition this core can read and write.
-    pub const LATEST: Self = Self::V0_30;
+    pub const LATEST: Self = Self::V0_31;
 
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 31] = [
         Self::V0_1,
         Self::V0_2,
         Self::V0_3,
@@ -797,6 +798,7 @@ impl ScoreEdition {
         Self::V0_28,
         Self::V0_29,
         Self::V0_30,
+        Self::V0_31,
     ];
 
     /// The edition a version string names.
@@ -854,6 +856,7 @@ impl ScoreEdition {
             Self::V0_28 => "0.28.0",
             Self::V0_29 => "0.29.0",
             Self::V0_30 => "0.30.0",
+            Self::V0_31 => "0.31.0",
             Self::V0_25 => "0.25.0",
         }
     }
@@ -1432,6 +1435,18 @@ impl Instruction {
                 && !self.filled
                 && self.surface.is_none()
         })
+    }
+
+    /// Whether this mark carries a ring's stated width (`outline_width`) or
+    /// the mark that its lines keep their stated length (`fixed_length`),
+    /// which need Score 0.31.0.
+    #[must_use]
+    pub fn uses_stated_measures(&self) -> bool {
+        self.outline_width.is_some()
+            || self
+                .arrangement
+                .as_ref()
+                .is_some_and(|a| a.fixed_length.is_some())
     }
 
     pub fn uses_path_geometry(&self) -> bool {
@@ -2879,6 +2894,9 @@ impl Score {
                 {
                     return Err("fade_within requires a single non-point mark");
                 }
+            }
+            if mark.uses_stated_measures() && !self.edition_at_least(ScoreEdition::V0_31) {
+                return Err("outline_width and fixed_length require Score version 0.31.0");
             }
             if let Some(width) = mark.outline_width
                 && (!matches!(

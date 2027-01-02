@@ -487,6 +487,12 @@ pub fn materialize_selected_composition(
         version: if instructions
             .iter()
             .chain(object_templates.iter().flat_map(|t| &t.body.instructions))
+            .any(inku_score::Instruction::uses_stated_measures)
+        {
+            inku_score::ScoreEdition::V0_31
+        } else if instructions
+            .iter()
+            .chain(object_templates.iter().flat_map(|t| &t.body.instructions))
             .any(inku_score::Instruction::is_outline_face)
         {
             inku_score::ScoreEdition::V0_30

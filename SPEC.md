@@ -158,7 +158,7 @@ The core vocabulary consists of thirteen Saijiki categories plus relations. The 
 | relations | あいだ | mirrored |
 | colors | いろ | white, black, blue, red, green, gray, yellow, orange, purple |
 
-Saijiki v5 has 83 words (DDL 47, DDL engine 96, Render 131). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
+Saijiki v5 has 83 words (DDL 48, DDL engine 97, Render 132). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
 
 Only a crescent arc accepts a width alone (for example, “crescent arc width 0.36”). Its height equals the width divided by the reference aspect ratio.
 
@@ -4506,6 +4506,10 @@ For example, `Draw one width 0.1 to 0.3 blue watercolor line on "bend" (from hor
 Use 3–48 points for a single line or 3–16 for a standalone row of at least two marks. For a row between two endpoints or on a path, `rotated with the path` aligns the horizontal axis with the path. Lines specified by length cross it at right angles. Omit numeric rotation. The top faces outward on loops, generally up on open paths and left of travel on straight vertical paths. Path strokes and aligned rows pass smoothly through the points except at turns of 120 degrees or more. Ordinary rows still follow straight segments.
 
 Score 0.28.0 uses optional instruction fields `path` (points), `stroke_width` (start and end widths) and `arrangement.follow_path` for rows. Curves use centripetal Catmull–Rom interpolation. Overlaps are painted once and holes stay open. Older readers warn and draw path strokes using `from_` and `to`. On loops `to` is halfway around the path.
+
+**Ring widths and stated line lengths (DDL 48 / DDL engine 97 / Render 132 / Score 0.31.0)**
+
+A Score with an instruction (including one in an object template) that carries `outline_width` or `arrangement.fixed_length` is 0.31.0. The edition and the bytes of a Score with neither are unchanged, and a Score that names 0.30.0 or lower and carries either field is refused. When an instruction in an older spelling is rewritten and the two Scores are compared, a difference in `fixed_length` alone does not make them different. In sets, alternations and sequences repeated in order, the width of a line or ring belongs to the shape of its own phrase.
 
 A circle, ellipse or arc instruction carries `outline_width` (the width of its ring as one number above 0 and at most 1, in short sides) only when it was stated. It is separate from a line's `stroke_width`, and is not written when absent, so the bytes of scores without it do not change. An older reader ignores it and draws the thin ring, warning about the unknown field when the score is of a newer edition. The renderer takes the centerline after rotation, paper aspect and fluctuation words and paints it the way a wide line is painted. A width above twice the radius gives a disc with no hole; the ends of an arc are round. Rows, scatters, tiling, relations and fades (including fades within a face) apply as they do to other marks, and mixing with the paint below, size estimates and the 3D export count the width. The color stage does not fill a ring and counts its area as length times width.
 

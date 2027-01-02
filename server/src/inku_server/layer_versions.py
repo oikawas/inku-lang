@@ -471,7 +471,10 @@
 # 94 keeps a single mark and the background when a fade is inapplicable.
 # 95 keeps surface words on a closed path without a specified width.
 # 96 splits an ordered sequence at every group and refuses a count on one entry.
-DDL_ENGINE_VERSION = "96"
+# 97 keeps the length of lines whose sentence states it (Score 0.31.0), reads
+# the width of a ring, and keeps the widths of lines and rings in sets,
+# alternations and listed sequences.
+DDL_ENGINE_VERSION = "97"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -581,4 +584,6 @@ DDL_ENGINE_VERSION = "96"
 # 45: Width on lines, single strokes through paths, and path rotation.
 # 46 allows the five fade phrases on a single mark.
 # 47 allows flat or textured fills inside a closed path.
-DDL_VERSION = "47"
+# 48: A width written for an empty circle, an empty ellipse or an arc is the
+# width of its ring.
+DDL_VERSION = "48"

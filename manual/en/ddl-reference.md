@@ -265,6 +265,8 @@ Without a specified path, a free line has two ends like a line; performance deci
 
 ### 3.6 Line width and size
 
+Lines, empty circles, empty ellipses and arcs that are not crescents can also take a thickness in numbers, such as `width 0.05` (a fraction of the short side). This is separate from the thickness words of the Saijiki, and an ellipse still needs its width and height pair.
+
 Width is the Saijiki category `widths`: very thin, thin, thick and very thick.
 
 A shape's size is written as numbers (3.7), not as a Saijiki word. The size words `small`, `large`, `normal-sized` and the like belong to Saijiki v4 and earlier and are not read in direct input ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)). To choose a number relative to the normal geometry (the size used when dimensions are omitted), use the normal values in 3.7. Writing two or more numeric dimensions for one shape is diagnosed as `ConflictingSizeSpecifications` and uses the smaller candidate.

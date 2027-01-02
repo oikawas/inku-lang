@@ -4218,6 +4218,12 @@ fn lower_verified_stage15_shared<'a>(
         version: if instructions
             .iter()
             .chain(object_templates.iter().flat_map(|t| &t.body.instructions))
+            .any(inku_score::Instruction::uses_stated_measures)
+        {
+            inku_score::ScoreEdition::V0_31.as_str().to_owned()
+        } else if instructions
+            .iter()
+            .chain(object_templates.iter().flat_map(|t| &t.body.instructions))
             .any(inku_score::Instruction::is_outline_face)
         {
             inku_score::ScoreEdition::V0_30.as_str().to_owned()

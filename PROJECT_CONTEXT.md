@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- DDL 48 / DDL engine 97 / Render 132 / Score 0.31.0 — Empty circles, ellipses and arcs take a ring width in numbers, lines laid out with a stated length keep it, and widths are kept for lines and rings inside sets and ordered sequences.
 - DDL 47 / DDL engine 96 / Render 128 / Score 0.30.0 — A sequence repeated in order keeps two or more groups as they are written.
 - DDL 47 / DDL engine 95 / Render 126 / Score 0.30.0 — You can now draw a mitten, a half moon or a leaf by marking points along its outline and filling the inside.
 - DDL 46 / DDL engine 94 / Render 125 / Score 0.29.0 — A single face, line or arc can fade from one side to the other or outward from the center.

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Line-by-line GIFs of one work could make whites and pale colors in the picture look dull. They are now written much closer to the original colors.
+
 - Installing the iOS app on a device with `apple/scripts/build-ios.sh --device` no longer reads or copies the app's data on the device. Add `--backup` to take a copy before installing, as before.
 
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.

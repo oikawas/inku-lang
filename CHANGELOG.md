@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- A ring can now be given a width in numbers, as a line can: an empty circle, an empty ellipse or an arc with `width 0.05` is drawn with that even width, with the brush marks of its tool. A width beside a height stays the size of an ellipse, and filled, textured and crescent shapes read as before. Saved works draw as before.
+
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.

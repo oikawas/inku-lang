@@ -7,10 +7,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** Selected and unselected placement marks on the artwork preview. */
-val PlacementMarkSelected = Color(0xFFCE3C00)
-val PlacementMarkUnselected = Color(0xFF00669B)
-
 /**
  * Every colour the app paints with, named by what it is for.
  *
@@ -192,44 +188,8 @@ val ServerCanvasPaperColor = Color(0xFFF5F1E9)
 // --- Presentation mode ------------------------------------------------------
 // Picked by the artwork's own luminance, so both a dark and a light ground exist.
 
-/** The ground behind a light artwork. */
-val PresentationDarkBackground = Color(0xFF11100F)
-
-/** The ground behind a dark artwork. */
-val PresentationLightBackground = Color(0xFFF8F8F6)
-
-/** The scrim behind the caption strip. */
-val PresentationCaptionScrim = Color(0xB8000000)
-
-/** Caption text over the scrim. */
-val PresentationCaptionInk = Color(0xFFFFFDF8)
-
-/** The bar that holds the presentation controls. */
-val PresentationControlsSurface = Color(0xE01C1C1C)
-
-/** The hairline around the control bar, and the idle outline of a button. */
-val PresentationControlOutline = Color(0x2EFFFFFF)
-
-/** The secondary label inside the control bar. */
-val PresentationControlLabelMuted = Color(0xB8FFFDF8)
-
-/** A selected control button's fill. */
-val PresentationControlFillSelected = Color(0x29FFFFFF)
-
-/** An idle control button's fill. */
-val PresentationControlFillIdle = Color(0x10FFFFFF)
-
-/** The outline of the favourite (★) button when it is on. */
-val PresentationStarOutline = Color(0x9EFFD45C)
-
-/** A disabled control button's label. */
-val PresentationControlLabelDisabled = Color(0x59FFFDF8)
-
 /** The favourite (★) glyph when it is on. */
 val PresentationStarInk = Color(0xFFFFD45C)
-
-/** A control button's label. */
-val PresentationControlLabel = Color(0xFFFFFDF8)
 
 // --- Saijiki vocabulary groups ----------------------------------------------
 // One hue per group. The pill under a recognised word takes the colour of the
@@ -306,15 +266,6 @@ val LightChipSurface = Color(0xFFE7ECEB)
 /** The square that stands in for a lineage node's artwork before it loads (light). */
 val LightLineagePlaceholderSurface = Color(0xFFE4E2DC)
 
-/** The Server dark theme's route from the origin to a starred work. */
-val LineageStarPath = Color(0xFFF0A44F)
-
-/** The ground under exported render text, which reads as paper. */
-val RenderTextPaper = Color(0xFFF8F8F6)
-
-/** Ink on that paper. */
-val RenderTextInk = Color(0xFF22201D)
-
 /** A history badge that is not selected (dark). */
 val HistoryBadgeSurface = Color(0xCC24211E)
 
@@ -372,15 +323,6 @@ val SelectionRing = Color(0x5264DACA)
 val LightSelectionRing = Color(0x660E7C74)
 
 // --- Overlays and tints -----------------------------------------------------
-
-/** The scrim over the hero card's artwork, behind the overlay buttons. */
-val HeroOverlayScrim = Color(0xCC11100F)
-
-/** The hairline around those overlay buttons. */
-val HeroOverlayHairline = Color(0x55EDE7DE)
-
-/** The label on those overlay buttons. */
-val HeroOverlayInk = Color(0xFFEDE7DE)
 
 /** The wash behind an active row in a selection dialog (dark). */
 val ActiveRowTint = Color(0x3364DACA)

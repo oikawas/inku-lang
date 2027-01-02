@@ -66,27 +66,6 @@ fun nextAndroidBuildNumber(): Int {
 }
 
 val androidVersionName = rootProject.file("VERSION").readText().trim()
-// The experimental 3D viewer is Web's registered build, copied unchanged at
-// build time and never committed (experiments/ddl-3d/README.md). The copy holds
-// the registration, the native parent page and the build it names; with no
-// build named (an empty `viewerUrl`) only the registration goes in, and the app
-// shows no 3D switch.
-val ddl3dViewerAssets = layout.buildDirectory.dir("generated/ddl3dAssets")
-val ddl3dRegistration = rootProject.file("../web/src/lib/features/experimental-3d/installation.json")
-// Web `configuredViewer`: only a versioned path of this form names a build.
-fun registeredDdl3dBuild(): String? {
-    val registration = groovy.json.JsonSlurper().parse(ddl3dRegistration) as? Map<*, *> ?: return null
-    val url = registration["viewerUrl"] as? String ?: return null
-    return Regex("^/experimental/ddl-3d/([a-zA-Z0-9][a-zA-Z0-9._-]{0,63})/index\\.html$").find(url)?.groupValues?.get(1)
-}
-val syncDdl3dViewer = tasks.register<Sync>("syncDdl3dViewer") {
-    into(ddl3dViewerAssets.map { it.dir("ddl3d") })
-    from(ddl3dRegistration)
-    from(rootProject.file("../experiments/ddl-3d/host")) { into("host") }
-    registeredDdl3dBuild()?.let { build ->
-        from(rootProject.file("../web/static/experimental/ddl-3d/$build")) { into(build) }
-    }
-}
 // Noto Serif JP for the share card is the Apple package's file, copied at build
 // time and never committed a third time (the Server holds the other copy).
 val shareCardFontSource = rootProject.file("../apple/Packages/InkuExport/Sources/InkuExport/Resources")
@@ -166,11 +145,6 @@ tasks.withType<Test>().configureEach {
     dependsOn(syncShareCardFont)
     systemProperty("inku.shareCardFontDir", shareCardFontAssets.get().dir("sharecard-font").asFile.absolutePath)
     systemProperty("inku.shareCardFontSourceDir", shareCardFontSource.absolutePath)
-    // The 3D copy is compared with the Web registration it follows.
-    dependsOn(syncDdl3dViewer)
-    systemProperty("inku.ddl3dCopy", ddl3dViewerAssets.get().dir("ddl3d").asFile.absolutePath)
-    systemProperty("inku.ddl3dRegistration", ddl3dRegistration.absolutePath)
-    systemProperty("inku.ddl3dFixture", rootProject.file("../experiments/ddl-3d/fixtures/solids.json").absolutePath)
     val lineageGenerationsFixture = rootProject.file("../persistence/fixtures/lineage-generations.json")
     systemProperty("inku.lineageGenerationsFixture", lineageGenerationsFixture.absolutePath)
     val savedWorkFixtures = rootProject.file("../persistence/fixtures/saved-context")
@@ -186,7 +160,6 @@ tasks.withType<Test>().configureEach {
         "inku.refinementMetadataCases" to "refinement-metadata-cases.json",
         "inku.renderRefusalCodes" to "render-refusal-codes.json",
         "inku.renderNoticeKinds" to "render-notice-kinds.json",
-        "inku.pngCaptureDateCases" to "png-capture-date.json",
         "inku.cardSvgCases" to "card-svg-cases.json",
         "inku.cardHeadnoteWrapCases" to "card-headnote-wrap.json",
         "inku.phoneSeriesChoices" to "phone-series-choices.json",
@@ -301,7 +274,6 @@ android {
         jniLibs.srcDir(displayCheckJniDirectory)
     }
     sourceSets.getByName("main") {
-        assets.srcDir(ddl3dViewerAssets)
         assets.srcDir(shareCardFontAssets)
         assets.srcDir(saijikiPreviewAssets)
         assets.srcDir(compositionFigureAssets)
@@ -318,7 +290,7 @@ android {
     }
 }
 
-tasks.named("preBuild") { dependsOn(syncDdl3dViewer, syncShareCardFont, syncSaijikiPreviews, syncCompositionFigures, syncInkuIcons) }
+tasks.named("preBuild") { dependsOn(syncShareCardFont, syncSaijikiPreviews, syncCompositionFigures, syncInkuIcons) }
 
 val rustNdkDirectory = androidComponents.sdkComponents.ndkDirectory
 val rustLibrary = rustTargetDirectory.map {

@@ -202,7 +202,7 @@ The Settings aggregate in `features/settings/state.svelte.ts` constructs navigat
 - Description runs go through the laws stage (`choose_laws`) and the color stage (`choose_colors`) after the composition reading, as on the Server (since 2026-10-21). Autonomous refinement and juxtaposition were removed from all apps on 2026-11-13. Old work records remain readable.
 - Description identity `dh1`, render identity `rh3`, canonical JSON, and instruction-language normalization/detection call the shared core through `NativePipelineBridge` (JNI). Kotlin holds no copy of these rules; lineage canonical JSON uses the same entry point.
 - Saved-work touch, ground and color-arrangement options and replacements delegate to shared-core `inku.saved-variants.v1` through JNI `savedVariants`. Kotlin transports and saves JSON with large integers intact and holds no rule copy. A color child saves the core's `{color_arrangement_index, catalog_id}`.
-- Android does not permanently install user plugins; it resolves bundled definitions temporarily when loading a DDL file (the bundled `Nature.leaves` plugin is available). It also includes the 3D viewer, work backups, and launching the image tab from the standard camera.
+- Android loads bundled and previously installed plugins according to their enabled state. It supports work backups and drawing from the system camera.
 - Kotlin owns the UI, provider settings and transport, camera image preparation and the on-device local LLM, host options, Room/history, and JSON transport to the core. No migration rewrites stored hashes. The old Kotlin Stage 1 / 1.5 / 2 and Score coerce are retired, with no runtime fallback.
 
 ## Apple boundary (macOS / iPad / iPhone)

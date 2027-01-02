@@ -25,10 +25,7 @@ class CameraPhotoPickerInputTest {
         for (file in sources) {
             val text = file.readText()
             assertFalse(file.path, "CameraInputSourceDialog" in text || "photoPickerRequests" in text)
-            // The legacy image tab still has its own picker.
-            if (file.relativeTo(main).path != "java/app/inku/mobile/ui/studio/ImageDrawPanel.kt") {
-                assertFalse(file.path, "PickVisualMedia" in text || "ACTION_PICK_IMAGES" in text)
-            }
+            assertFalse(file.path, "PickVisualMedia" in text || "ACTION_PICK_IMAGES" in text)
         }
 
         assertFalse(manifest.contains("READ_MEDIA_IMAGES"))

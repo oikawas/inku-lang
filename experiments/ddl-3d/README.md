@@ -52,9 +52,9 @@ The host assigns the iframe URL after DOM attachment, then requests the viewer's
 
 The macOS app bundles the same registered build without committing a copy. Before each app build, `apple/scripts/build-macos.sh` runs `apple/scripts/sync-ddl3d-viewer.py`, which copies it unchanged, with the registration and the native parent page `host/`, into `apple/Sources/InkuUI/Resources/ddl3d/` (ignored by Git); after the build it compares the app's copy with the registered directory and `host/` file by file, as the macOS release check does. The app serves them under the app-only origin `inku-3d://viewer/`, builds the viewer input with `ddl3d_snapshot`, and its license list reads `THIRD_PARTY_NOTICES.txt` from that copy. A registration update needs no macOS commit; the next app build carries it. See the [Swift specification](../../apple/SWIFT_SPEC.md).
 
-The Android app does the same at build time: the Gradle task `syncDdl3dViewer` copies the registered build, the registration and the native parent page into generated assets (never committed), and a JVM test compares the copy with the registered directory file by file. It serves them under `https://appassets.androidplatform.net/` from a WebView that reaches nothing else. See the [Android notes](../../android/ANDROID_SPEC.md).
+Android no longer bundles the viewer.
 
-`host/` is the native apps' parent page (`host.html`, `host.js`, `host.css`): the viewer frame, the origin/window/mount/protocol checks and the relay. Only the way to the app differs: Apple's `webkit.messageHandlers.ddl3d` with `window.inku3d.deliver`, or the MessagePort Android hands the main frame (data `inku.ddl3d.native`). Native hosts build the viewer input with the shared core's `ddl3d_snapshot` (`inku-pipeline`), which projects a stored Score and render metadata onto Web's `snapshot()` fields.
+`host/` is the Apple app's parent page (`host.html`, `host.js`, `host.css`): the viewer frame, the origin/window/mount/protocol checks and the relay. The Apple app uses `webkit.messageHandlers.ddl3d` with `window.inku3d.deliver`. The Apple host builds the viewer input with the shared core's `ddl3d_snapshot` (`inku-pipeline`), which projects a stored Score and render metadata onto Web's `snapshot()` fields.
 
 ## Viewing and exports
 

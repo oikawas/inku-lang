@@ -57,12 +57,6 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun resolveInstructionLanguage(text: String, requested: String?, fallback: String): String?
     external override fun normalizeInstructionLanguage(value: String?, default: String): String?
 
-    /**
-     * The experimental 3D viewer's input for one saved work (Web `snapshot()`):
-     * `{"score": "<Score text>", "metadata": "<render metadata text>"}` in,
-     * `{"json": "<input>"}` or `{"error": "<reason>"}` out.
-     */
-    external fun ddl3dSnapshot(inputBytes: ByteArray): ByteArray
     external fun lineageGenerations(inputBytes: ByteArray): ByteArray
     external override fun savedWork(inputBytes: ByteArray): ByteArray
     external fun workpackReadLine(line: ByteArray, lineNumber: Long): ByteArray

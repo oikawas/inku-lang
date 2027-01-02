@@ -163,7 +163,6 @@ import org.json.JSONObject
 /** How long zoom and pan stay still before the presentation detail is drawn. */
 private const val DETAIL_SETTLE_MS = 120L
 
-internal const val DDL3D_VIEW_MODE_KEY = "ddl3d.viewMode"
 private val SvgViewBoxRegex = Regex("""\bviewBox\s*=\s*["']\s*[-+]?[0-9.]+\s+[-+]?[0-9.]+\s+([-+]?[0-9.]+)\s+([-+]?[0-9.]+)\s*["']""")
 private val SvgWidthRegex = Regex("""\bwidth\s*=\s*["']\s*([-+]?[0-9.]+)""")
 private val SvgHeightRegex = Regex("""\bheight\s*=\s*["']\s*([-+]?[0-9.]+)""")
@@ -869,15 +868,6 @@ internal fun VersionInfoPanel(viewModel: InkuViewModel, modifier: Modifier = Mod
             VersionInfoRow(S.appInfoOnpuEngine, NativeRenderBridge.onpuEngineVersion(), S.appInfoHintOnpuEngine)
             VersionInfoRow("canvas schema", CanvasAspects.REGISTRY_SCHEMA)
             VersionInfoRow("platform", "Android API ${android.os.Build.VERSION.SDK_INT}")
-        }
-        val context = LocalContext.current
-        val ddl3dRegistered = remember(context) { ddl3dRegistration(context) }
-        var noticesOpen by remember { mutableStateOf(false) }
-        ddl3dRegistered?.let { registered ->
-            SettingsCard(S.ddl3dTitle, S.ddl3dNotices, registered.build) {
-                SecondarySmallButton(S.ddl3dNotices, onClick = { noticesOpen = true })
-            }
-            if (noticesOpen) Ddl3DNoticesDialog(registered, onDismiss = { noticesOpen = false })
         }
         AboutInkuExtendedSections()
     }

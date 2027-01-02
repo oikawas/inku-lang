@@ -85,15 +85,4 @@ object TypeScale {
      */
     val labelTiny: TextUnit = 12.sp
 
-    /** 16sp. The multi-line DDL input, sized up from the scale step for editing. */
-    val editorBody: TextUnit = 16.sp
-
-    /** 17sp. Line height for dense monospace-ish text: the DDL preview and inputs. */
-    val denseLineHeight: TextUnit = 17.sp
-
-    /** 21sp. Line height paired with [editorBody]. */
-    val editorLineHeight: TextUnit = 21.sp
-
-    /** 22sp. Line height for the demo panel's prose. */
-    val proseLineHeight: TextUnit = 22.sp
 }

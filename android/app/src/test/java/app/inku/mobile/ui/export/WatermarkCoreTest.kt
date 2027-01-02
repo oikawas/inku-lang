@@ -2,7 +2,6 @@ package app.inku.mobile.ui.export
 
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
-import java.time.ZoneOffset
 import java.util.zip.CRC32
 import java.util.zip.Deflater
 import org.junit.Assert.assertEquals
@@ -75,8 +74,8 @@ class WatermarkCoreTest {
     }
 
     @Test
-    fun pngWatermarkCoexistsWithCaptureDateAndRespectsDisabled() {
-        val dated = PngCaptureDate.stamp(minimalPng(), 1_733_659_200_000L, ZoneOffset.UTC)
+    fun pngWatermarkRoundTripsAndRespectsDisabled() {
+        val originalPng = minimalPng()
         val custom = WatermarkSettings(
             enabled = true,
             includeRenderHash = true,
@@ -92,7 +91,7 @@ class WatermarkCoreTest {
             createdAtMs = 1_733_659_200_000L,
             exportKind = "png",
         )
-        val stamped = WatermarkCore.applyPng(dated, custom, ctx)
+        val stamped = WatermarkCore.applyPng(originalPng, custom, ctx)
         val read = WatermarkCore.readPng(stamped)
         assertTrue(read.getBoolean("found"))
         assertTrue(read.getBoolean("valid"))
@@ -102,7 +101,7 @@ class WatermarkCoreTest {
         assertEquals("png", payload.getString("export_kind"))
 
         val off = WatermarkSettings(enabled = false)
-        val unchanged = WatermarkCore.applyPng(dated, off, ctx)
-        assertTrue(dated.contentEquals(unchanged))
+        val unchanged = WatermarkCore.applyPng(originalPng, off, ctx)
+        assertTrue(originalPng.contentEquals(unchanged))
     }
 }

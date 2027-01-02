@@ -15,7 +15,7 @@ flowchart LR
     end
 
     subgraph DEVICE_ZONE["端末完結ホスト（サーバー非経由）"]
-        SYS_ANDROID["Android ホスト (Kotlin / Compose)\nJNI + 端末内 LiteRT-LM + 3D 表示"]
+        SYS_ANDROID["Android ホスト (Kotlin / Compose)\nJNI + 端末内 LiteRT-LM"]
         ANDROID_DB[("Android Room DB\n(正本・v18)")]
         SYS_MACOS["Apple ホスト (macOS / iPadOS / iOS)\nSwiftUI (InkuUI) + InkuHost / InkuExport\nUniFFI + 3D 表示"]
         MACOS_DB[("Apple GRDB SQLite\n(正本・v13)")]
@@ -74,7 +74,7 @@ Web 内部では `+page.svelte` がルートライフサイクル、画面構成
 | API → Rust コア | 信頼済み設定とスナップショットを所有バイトバッファで `inku-render-python` wheel へ渡し、次スナップショット・演奏結果・PNG（`resvg`）を受け取る。起動時にバインディング版とプロトコル版の一致を要求する | `pipeline_candidate.py:PipelineBinding`; `core/crates/inku-render-python`; `core/crates/inku-app-logic` |
 | API / 端末ホスト → プロバイダー | モデル参照を解決後、コアが要求した effect を転送 1 回で実行し、ホスト側で再試行しない。クラウド API・ChatGPT でサインイン・ローカル LLM（Ollama / MLX）の要求本文と応答読取りは共有コアの `provider_wire` が担う | `pipeline_provider.py:SingleAttemptProvider`; `ProviderTransport.swift`; `provider_wire.rs`; `pipeline_images.py` |
 | Android → Rust コア | 同じバイトプロトコルを JNI（`inku-render-android`）で渡す。新作演奏はコアの render 入力、保存済み Score 再演は復元した資源ポリシーの下で `renderSaved` を使う。端末内 LiteRT-LM（Gemma）はホストがテキスト記述・下絵処理と接続する | `SharedPipelineHost.kt`; `NativePipelineBridge.kt`; `AndroidWorkPipeline.kt`; `core/crates/inku-render-android` |
-| Android 表示・ラスタ化 | 正本 SVG と対象寸法を渡し premultiplied RGBA8 を受け取る。通常画面は Skia（`inku-display`）、サムネイル・PNG・見比べ画は `resvg`（`inku-svg-raster`）。実験的 3D ビューアも同梱 | `RustArtworkRasterizer.kt`; `AndroidDisplayRenderer.kt`; `core/crates/inku-svg-raster`; `core/crates/inku-display` |
+| Android 表示・ラスタ化 | 正本 SVG と対象寸法を渡し premultiplied RGBA8 を受け取る。通常画面は Skia（`inku-display`）、サムネイル・PNG・見比べ画は `resvg`（`inku-svg-raster`） | `RustArtworkRasterizer.kt`; `AndroidDisplayRenderer.kt`; `core/crates/inku-svg-raster`; `core/crates/inku-display` |
 | Apple → Rust コア | 同じバイトプロトコルを UniFFI（`inku-pipeline-uniffi` XCFramework）で渡す。4 つの Swift パッケージ（`InkuCore`・`InkuHost`・`InkuPersistence`・`InkuExport`）と共通 `InkuUI`（`InkuMac` / `InkuIOS`）がサーバー非経由で動作する | `apple/Package.swift`; `PipelineHost.swift`; `apple/Packages/InkuCore/`; `core/crates/inku-pipeline-uniffi` |
 | Apple 表示・ラスタ化 | 通常表示は Skia（`inku-display`）、PNG・サムネイルは `resvg`。macOS の拡大窓は Apple silicon で別プロセス `inku-display-gpu`（Skia Graphite）が描画し、障害時も本体を落とさない。実験的 3D ビューアも同梱 | `DisplayComposite.swift`; `Ddl3DWebHost.swift`; `core/crates/inku-display-gpu` |
 | API → DB / ファイル | DB は可視 DDL と authority の CAS、アクション ACK、実行スナップショット、履歴・系譜・設定・認証の正本。作品ファイル出力は DB と独立したベストエフォートキュー | `persistence/variation_authority.py`; `db.py`; `pipeline_product.py:save_result`; `rendering.py` |

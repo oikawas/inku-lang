@@ -45,10 +45,6 @@ class ThemeTokensPreserveTheDrawingTest {
         "CameraSavingOutlineWidth",
         "CameraSignalLine",
         "CameraPlotterStroke",
-        "LineageArrowWidth",
-        // The lineage map's close button keeps the Web's 34px circle (Build 1592);
-        // its × is the 16 btn-close icon now.
-        "LineageOverviewCloseSize",
         // A settings heading's icon is the Web's 22px heading icon (settings-v2),
         // drawn on a 22 grid so that a 1x screen maps it one to one.
         "InkuHeadingIcon",
@@ -76,9 +72,7 @@ class ThemeTokensPreserveTheDrawingTest {
 
         // Line heights are paired with a size and are free to sit between the
         // steps; the sizes themselves are what Material 3 floors at 12sp.
-        listOf(TypeScale.labelTiny, TypeScale.editorBody).forEach {
-            assertTrue("type size $it is below Material 3's 12sp floor", it.value >= 12f)
-        }
+        assertTrue(TypeScale.labelTiny.value >= 12f)
     }
 
     @Test

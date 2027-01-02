@@ -15,7 +15,7 @@ flowchart LR
     end
 
     subgraph DEVICE_ZONE["Standalone Device Hosts (No Server)"]
-        SYS_ANDROID["Android Host (Kotlin / Compose)\nJNI + on-device LiteRT-LM + 3D viewer"]
+        SYS_ANDROID["Android Host (Kotlin / Compose)\nJNI + on-device LiteRT-LM"]
         ANDROID_DB[("Android Room DB\n(canonical, v18)")]
         SYS_MACOS["Apple Host (macOS / iPadOS / iOS)\nSwiftUI (InkuUI) + InkuHost / InkuExport\nUniFFI + 3D viewer"]
         MACOS_DB[("Apple GRDB SQLite\n(canonical, v13)")]
@@ -74,7 +74,7 @@ Inside Web, `+page.svelte` owns route lifecycle, screen composition, and owner w
 | API → Rust core | Passes trusted config and snapshot via owned byte buffers into `inku-render-python` wheel and receives next snapshot, render outputs, and PNGs (`resvg`). Startup requires matching binding and protocol versions | `pipeline_candidate.py:PipelineBinding`; `core/crates/inku-render-python`; `core/crates/inku-app-logic` |
 | API / Device host → Providers | After resolving a model reference, executes each core-requested effect in one transport attempt without host retries. Shared `provider_wire` builds request bodies and reads replies for cloud APIs, Sign in with ChatGPT, and local LLMs (Ollama / MLX) | `pipeline_provider.py:SingleAttemptProvider`; `ProviderTransport.swift`; `provider_wire.rs`; `pipeline_images.py` |
 | Android → Rust core | Sends the same byte protocol over JNI (`inku-render-android`). New performances use core render input; saved Score replays use `renderSaved` under restored resource policies. On-device LiteRT-LM (Gemma) connects locally on host | `SharedPipelineHost.kt`; `NativePipelineBridge.kt`; `AndroidWorkPipeline.kt`; `core/crates/inku-render-android` |
-| Android display & raster | Passes canonical SVG and target dimensions to receive premultiplied RGBA8. Normal display uses Skia (`inku-display`); thumbnails, PNGs, and review pictures use `resvg` (`inku-svg-raster`). Bundles the experimental 3D viewer | `RustArtworkRasterizer.kt`; `AndroidDisplayRenderer.kt`; `core/crates/inku-svg-raster`; `core/crates/inku-display` |
+| Android display & raster | Passes canonical SVG and target dimensions to receive premultiplied RGBA8. Normal display uses Skia (`inku-display`); thumbnails, PNGs, and review pictures use `resvg` (`inku-svg-raster`) | `RustArtworkRasterizer.kt`; `AndroidDisplayRenderer.kt`; `core/crates/inku-svg-raster`; `core/crates/inku-display` |
 | Apple → Rust core | Sends the same byte protocol over UniFFI (`inku-pipeline-uniffi` XCFramework). Four Swift packages (`InkuCore`, `InkuHost`, `InkuPersistence`, `InkuExport`) plus shared `InkuUI` (`InkuMac` / `InkuIOS`) run standalone without a server | `apple/Package.swift`; `PipelineHost.swift`; `apple/Packages/InkuCore/`; `core/crates/inku-pipeline-uniffi` |
 | Apple display & raster | Normal display uses Skia (`inku-display`); PNGs and thumbnails use `resvg`. On Apple silicon macOS, zoomed windows render in a separate `inku-display-gpu` process (Skia Graphite) so GPU faults do not crash the app. Bundles the experimental 3D viewer | `DisplayComposite.swift`; `Ddl3DWebHost.swift`; `core/crates/inku-display-gpu` |
 | API → DB / Files | DB is the canonical store for visible DDL and authority CAS, action ACKs, execution snapshots, history, lineage, settings, and auth. Work-file output uses an independent best-effort queue | `persistence/variation_authority.py`; `db.py`; `pipeline_product.py:save_result`; `rendering.py` |

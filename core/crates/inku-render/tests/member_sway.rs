@@ -1191,6 +1191,16 @@ fn rows_of_the_same_shape_apart_sway_by_their_own_hands() {
     for (upper, lower) in found[0].iter().zip(&found[1]) {
         assert!((width(upper) - width(lower)).abs() > 1.0e-6);
     }
+    // The second row is the first one's sizes and tilts in another order.
+    let hands = |row: &[Instruction]| {
+        let mut hands: Vec<_> = row.iter().map(|m| (width(m), turn(m))).collect();
+        hands.sort_by(|a, b| a.0.total_cmp(&b.0));
+        hands
+    };
+    for (upper, lower) in hands(&found[0]).iter().zip(hands(&found[1])) {
+        assert!((upper.0 - lower.0).abs() < 1.0e-12);
+        assert!((upper.1 - lower.1).abs() < 1.0e-9);
+    }
 }
 
 #[test]

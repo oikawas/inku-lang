@@ -15,8 +15,10 @@
 //!   and decorations. Join unlike shapes touching across the row, such as a
 //!   roof and wall, unless this would join repeated tiers or mirrored copies.
 //! - Where the same shape stands again at one place, apart from the first, it
-//!   sways by its own size and tilt, so that two rows do not repeat each other,
-//!   even where the rows touch. Different shapes that touch sway by one, and so
+//!   sways apart, so that two rows do not repeat each other, even where the rows
+//!   touch. It takes the sizes and tilts of the first in another order, so no
+//!   row is larger or smaller than another. Different shapes that touch sway by
+//!   one, and so
 //!   do copies laid over each other's center and a group with a mirror.
 
 use std::collections::BTreeMap;
@@ -561,6 +563,7 @@ fn sway_things(
         .layers
         .iter()
         .any(|&(layer, _)| layers[layer].mirrored);
+    let mut orders = vec![(0..parts_at.len()).collect::<Vec<_>>()];
     for (place, parts) in parts_at.iter().enumerate() {
         let mut found = bodies(instructions, parts, layers, things.axis, canvas);
         // The order decides which thing keeps the place's first hand.
@@ -571,13 +574,13 @@ fn sway_things(
             families(instructions, found, canvas)
         };
         for (family, members) in families.iter().enumerate() {
-            let drawn = |label: &str| {
-                let label = match family {
-                    0 => label.to_owned(),
-                    _ => format!("{label}#{family}"),
-                };
-                (hash01(place as i64, seed, &label) - 0.5) * 2.0
-            };
+            while orders.len() <= family {
+                let next = reorder(&orders[orders.len() - 1], seed, orders.len());
+                orders.push(next);
+            }
+            // The first hand's size and tilt of another place.
+            let drawn =
+                |label: &str| (hash01(orders[family][place] as i64, seed, label) - 0.5) * 2.0;
             let scale = 1.0 + drawn("member-size") * hand.group_hand;
             let tilt = if tilts {
                 drawn("member-rot") * hand.group_rotation
@@ -589,6 +592,31 @@ fn sway_things(
             }
         }
     }
+}
+
+/// A shuffle of the places for one family, which leaves no place with the
+/// draw that `before` gave it: rows next to each other never agree there.
+fn reorder(before: &[usize], seed: Seed, family: usize) -> Vec<usize> {
+    let label = format!("member-order#{family}");
+    let mut order: Vec<usize> = (0..before.len()).collect();
+    order.sort_by(|&a, &b| {
+        hash01(a as i64, seed, &label).total_cmp(&hash01(b as i64, seed, &label))
+    });
+    let same: Vec<usize> = (0..order.len())
+        .filter(|&place| order[place] == before[place])
+        .collect();
+    match same[..] {
+        [] => {}
+        // Trading with any other place parts them both.
+        [place] if order.len() > 1 => order.swap(place, (place + 1) % before.len()),
+        // Passed round among themselves, none keeps its own.
+        _ => {
+            for pair in same.windows(2) {
+                order.swap(pair[0], pair[1]);
+            }
+        }
+    }
+    order
 }
 
 /// The things of one place, split into those that sway by one hand. A thing

@@ -831,12 +831,15 @@ fn an_inkless_wash_counts_as_ground() {
         .find(|paint| paint.abstract_color == Color::Green)
         .unwrap();
     green.concrete_rgb = [26, 36, 30];
-    let ctx=law_tests::described_context(&format!("画面比1:1。\n背景を黒で埋める。\n画面の横0.5、縦0.5の位置に、幅1.0、高さ1.0の緑の水彩の薄い塗りの四角を1個置く。\n画面の横0.5、縦0.5の位置に、直径0.1の黄の塗りの円を1個置く。\n{ROW}"),Ja,&palette,"緑").0;
+    // B14 needs a row it can fade. Black dots on this black ground are protected.
+    let row = ROW.replace('黒', "青");
+    let ctx=law_tests::described_context(&format!("画面比1:1。\n背景を黒で埋める。\n画面の横0.5、縦0.5の位置に、幅1.0、高さ1.0の緑の水彩の薄い塗りの四角を1個置く。\n画面の横0.5、縦0.5の位置に、直径0.1の黄の塗りの円を1個置く。\n{row}"),Ja,&palette,"緑").0;
     let wash = ctx.look(0, Color::Green).unwrap();
     assert!(wash.read && wash.lab.is_none(), "{wash:?}");
     assert!(unseen(&ctx, 1, "black"));
     let a = named_layers(json!([{"layer":1,"color":"black"}]));
-    assert_eq!(visibility(&ctx, &a).unwrap_err().code, "invisible_color");
+    let refusal = visibility(&ctx, &a).unwrap_err();
+    assert_eq!(refusal.code, "invisible_color", "{refusal:?}");
 }
 
 #[test]

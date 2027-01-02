@@ -10,8 +10,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - A width written in numbers for a line or ring inside a set, an alternation or a sequence repeated in order is now kept. This is DDL 48, DDL engine 97, Score 0.31.0 and render engine 132. The scores and pictures of works with neither a ring width nor a stated length are unchanged.
 
-- Render engine 131: brush marks on a wide winding band now bend along its road. A narrow watercolor line is a line of water with changes of tone instead of a grey tube full of speckle. The brush marks of a tilted large square or polygon tilt with it. An outward fade on squares, triangles, polygons and cloud shapes follows the outline and ends at the edge (oil pastel and the painting knife stay as they were). A winding band now follows its written points right up to the paper's edge, and goes on past it the way it was heading. Saved pictures keep their appearance until redrawn.
-
 - When you line up or scatter lines and state their length in numbers, such as "length 0.2", the lines now keep that length. Their thickness and tilt still vary. Rows that state no length, and saved works, are unchanged.
 
 - A ring can now be given a width in numbers, as a line can: an empty circle, an empty ellipse or an arc with `width 0.05` is drawn with that even width, with the brush marks of its tool. A width beside a height stays the size of an ellipse, and filled, textured and crescent shapes read as before. Saved works draw as before.
@@ -1250,6 +1248,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.753 (2027-01-02 / Build 1846)
+
+- Render engine 131: brush marks on a wide winding band now bend along its road. A narrow watercolor line is a line of water with changes of tone instead of a grey tube full of speckle. The brush marks of a tilted large square or polygon tilt with it. An outward fade on squares, triangles, polygons and cloud shapes follows the outline and ends at the edge (oil pastel and the painting knife stay as they were). A winding band now follows its written points right up to the paper's edge, and goes on past it the way it was heading. Saved pictures keep their appearance until redrawn.
 
 ## v2.15.752 (2027-01-02 / Build 1845)
 

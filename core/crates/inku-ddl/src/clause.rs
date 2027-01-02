@@ -437,7 +437,9 @@ fn preserve_uncounted_plural(document: &NormalizedDdlDocument, clause: &mut Clau
             if end_byte == d.span.end_byte)
         .then_some(i)
     });
-    if counted_group(clause, document.language(), words).is_some() {
+    if counted_group(clause, document.language(), words).is_some()
+        || has_ordered_group_count(clause)
+    {
         return;
     }
     let source = document.source();
@@ -470,6 +472,22 @@ fn preserve_uncounted_plural(document: &NormalizedDdlDocument, clause: &mut Clau
             clause.atoms.push(atom);
         }
     }
+}
+
+/// `repeating 3 groups of … in order`: the sequence reads the counted marker.
+fn has_ordered_group_count(clause: &ClauseSegment) -> bool {
+    let marker = |atom: &ClauseAtom, id: crate::MarkerId| matches!(atom, ClauseAtom::GrammarMarker { marker_id, .. } if *marker_id == id);
+    clause.atoms.windows(2).enumerate().any(|(number, pair)| {
+        matches!(pair[0], ClauseAtom::UnattachedExactNumber(_))
+            && marker(&pair[1], crate::MarkerId::EnGroupsOf)
+            && clause.atoms[..number]
+                .iter()
+                .any(|atom| marker(atom, crate::MarkerId::EnRepeating))
+            && clause.atoms[number..].iter().any(|atom| {
+                matches!(atom, ClauseAtom::RemainingRole(term)
+                    if term.role == RemainingRoleKind::Sequence)
+            })
+    })
 }
 
 /// Reads 点線, 破線 and 実線 written as the thing drawn (「点線を引く」) as the

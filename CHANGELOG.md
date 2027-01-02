@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- A sequence repeated in order with two or more groups is now split into the groups as written. In English, `a group of A and B, and a group of C and D` makes two groups, and shapes written before a group are no longer dropped. A count written on a single shape or group inside the sequence is no longer taken as the count of the whole sequence: like a sentence whose entries cannot be told apart, it is not drawn and the reason is shown. Alternation and the pictures of saved works are unchanged. (DDL 47 / DDL engine 96)
+- A sequence repeated in order with two or more groups is now split into the groups as written. In English, `a group of A and B, and a group of C and D` makes two groups, and shapes written before a group are no longer dropped. A count written on a single shape or group inside the sequence is no longer taken as the count of the whole sequence: like a sentence whose entries cannot be told apart, it is not drawn and the reason is shown. `repeating 3 groups of A and B in order` now draws three groups. Alternation and the pictures of saved works are unchanged. (DDL 47 / DDL engine 96)
 
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 

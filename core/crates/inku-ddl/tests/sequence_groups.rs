@@ -195,16 +195,27 @@ fn a_count_on_one_entry_is_not_the_count_of_the_sequence() {
         "Bを3個・Cの順に繰り返して",
         "C・Bを3個の順に繰り返して",
         "C・3個のBの順に繰り返して",
+        "3個のB・Cの順に繰り返して",
     ] {
         assert_unreadable(&japanese(&format!("{list}敷き詰める。")));
     }
-    for list in ["3 red circles and C", "C and 3 red circles"] {
+    for list in [
+        "3 red circles and C",
+        "C and 3 red circles",
+        "3 groups of A and B, and C",
+        "3 groups of A and B with C",
+    ] {
         assert_unreadable(&english(list).replace("tile 12,", "tile,"));
     }
     // A count for the whole sequence, or for its only group, still reads.
     assert_entries(&japanese("B・Cを12個順に繰り返して敷き詰める。"), "B|C", 12);
     assert_entries(
         &japanese("AとBの組を3個の順に繰り返して敷き詰める。"),
+        "AB",
+        3,
+    );
+    assert_entries(
+        &english("3 groups of A and B").replace("tile 12,", "tile,"),
         "AB",
         3,
     );

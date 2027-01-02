@@ -1853,7 +1853,20 @@ fn ordered_count_belongs_to_an_item(
                     ..
                 }
             );
-            counted && first < number && (number < last || list_closes_before_operator)
+            // `3個の赤い円`: the count leads the shape it is written on.
+            let leads_a_shape = matches!(
+                clause.atoms.get(number + 2),
+                Some(ClauseAtom::GrammarMarker {
+                    marker_id: MarkerId::JaNo,
+                    ..
+                })
+            );
+            counted
+                && if number < first {
+                    leads_a_shape
+                } else {
+                    number < last || list_closes_before_operator
+                }
         }
         ResolvedInstructionLanguage::En => {
             let measure = matches!(

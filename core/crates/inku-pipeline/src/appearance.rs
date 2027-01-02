@@ -228,7 +228,11 @@ impl Painter {
             );
             looks.insert(layer, look);
         }
-        let (neighbors, resting, at_edge) = touching(&drawn, self.canvas, scale);
+        let Touching {
+            neighbors,
+            resting,
+            at_edge,
+        } = touching(&drawn, self.canvas, scale);
         Ok(Drawing {
             looks,
             neighbors,
@@ -2636,18 +2640,18 @@ impl Cells {
     }
 }
 
-/// Which layers touch: their marks' cells, each grown by a cell, meet. And
-/// which rest on the layers before them, and which have a cell, not grown, in
-/// the first or the last row or column.
-fn touching(
-    drawn: &BTreeMap<usize, Vec<Mark>>,
-    canvas: CanvasSize,
-    scale: f64,
-) -> (
-    BTreeMap<usize, BTreeSet<usize>>,
-    BTreeMap<usize, usize>,
-    BTreeSet<usize>,
-) {
+/// Where the layers' cells lie, against each other and on the paper.
+struct Touching {
+    /// The layers whose marks' cells, each grown by a cell, meet.
+    neighbors: BTreeMap<usize, BTreeSet<usize>>,
+    /// As `Drawing::resting`.
+    resting: BTreeMap<usize, usize>,
+    /// The layers with a cell, not grown, in the first or the last row or
+    /// column.
+    at_edge: BTreeSet<usize>,
+}
+
+fn touching(drawn: &BTreeMap<usize, Vec<Mark>>, canvas: CanvasSize, scale: f64) -> Touching {
     let size = TOUCH_CELL / scale;
     #[allow(clippy::cast_possible_truncation)]
     let grid = Cells {
@@ -2707,7 +2711,11 @@ fn touching(
             }
         }
     }
-    (out, resting, at_edge)
+    Touching {
+        neighbors: out,
+        resting,
+        at_edge,
+    }
 }
 
 #[test]
@@ -2742,7 +2750,7 @@ fn half_the_cells_before_growth_is_enough_to_rest_on_earlier_marks() {
             (2, line(0.1, f64::from(cells) * TOUCH_CELL - 0.1)),
             (3, Vec::new()),
         ]);
-        let (_, resting, _) = touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0);
+        let resting = touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0).resting;
         assert_eq!(resting.get(&2).copied(), expected.then_some(1));
         assert!(!resting.contains_key(&3));
     }
@@ -2758,7 +2766,7 @@ fn half_the_cells_before_growth_is_enough_to_rest_on_earlier_marks() {
         (0, inside(0.1, TOUCH_CELL * 2.5)),
         (1, inside(TOUCH_CELL * 1.5, TOUCH_CELL * 2.5)),
     ]);
-    let (_, _, at_edge) = touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0);
+    let at_edge = touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0).at_edge;
     assert_eq!(at_edge, BTreeSet::from([0]));
     // The first layer spans four cells. Only its uncovered cells count.
     for (covered, expected) in [(1, 0), (2, 1), (3, 1)] {
@@ -2769,7 +2777,7 @@ fn half_the_cells_before_growth_is_enough_to_rest_on_earlier_marks() {
             (2, all),
         ]);
         assert_eq!(
-            touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0).1[&2],
+            touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0).resting[&2],
             expected
         );
     }

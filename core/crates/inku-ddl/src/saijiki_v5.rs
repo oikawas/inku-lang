@@ -1579,6 +1579,14 @@ fn equivalent(
         }
         x.rotation = Some(x.rotation.unwrap_or_default().rem_euclid(360.));
         y.rotation = Some(y.rotation.unwrap_or_default().rem_euclid(360.));
+        // Writing a size word as a number adds the stated-length mark. It only
+        // steadies the hand; where the marks go and how large they are stays.
+        for arrangement in [&mut x.arrangement, &mut y.arrangement]
+            .into_iter()
+            .flatten()
+        {
+            arrangement.fixed_length = None;
+        }
         if let (Some(u), Some(v)) = (&mut x.arrangement, &mut y.arrangement)
             && let (Some(r), Some(t)) = (&mut u.resolved, &mut v.resolved)
         {

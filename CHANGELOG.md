@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- A sequence repeated in order with two or more groups is now split into the groups as written. In English, `a group of A and B, and a group of C and D` makes two groups, and shapes written before a group are no longer dropped. A count written on a single shape or group inside the sequence is no longer taken as the count of the whole sequence: like a sentence whose entries cannot be told apart, it is not drawn and the reason is shown. `repeating 3 groups of A and B in order` now draws three groups. Alternation and the pictures of saved works are unchanged. (DDL 47 / DDL engine 96)
-
-- When a picture cannot be made at the final drawing step, the Web and inku-cli now say why if the drawing engine names a reason (for example, a mark is too large), and otherwise say that you can draw it again. While drawing with progress shown, this no longer appears as "unexpected error". The server log now records the run and the reason, without your text.
-
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.
@@ -1246,6 +1242,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.748 (2027-01-02 / Build 1841)
+
+- A sequence repeated in order with two or more groups is now split into the groups as written. In English, `a group of A and B, and a group of C and D` makes two groups, and shapes written before a group are no longer dropped. A count written on a single shape or group inside the sequence is no longer taken as the count of the whole sequence: like a sentence whose entries cannot be told apart, it is not drawn and the reason is shown. `repeating 3 groups of A and B in order` now draws three groups. Alternation and the pictures of saved works are unchanged. (DDL 47 / DDL engine 96)
+
+- When a picture cannot be made at the final drawing step, the Web and inku-cli now say why if the drawing engine names a reason (for example, a mark is too large), and otherwise say that you can draw it again. While drawing with progress shown, this no longer appears as "unexpected error". The server log now records the run and the reason, without your text.
 
 ## v2.15.747 (2027-01-02 / Build 1840)
 

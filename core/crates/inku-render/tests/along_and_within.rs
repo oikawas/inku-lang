@@ -174,3 +174,53 @@ fn turned_faces_are_brushed_along_a_seen_side() {
     near(brushing("square", 0.65, 45.), 0.);
     near(brushing("square", 1.4, 20.), 0.);
 }
+
+fn fade_mask(svg: &str) -> &str {
+    let mask = svg.split("<mask id=\"fade-").nth(1).unwrap();
+    mask.split("</mask>").next().unwrap()
+}
+
+/// The grey of a nested map at a point: the last contour that covers it wins.
+fn grey(mask: &str, [x, y]: [f64; 2]) -> u8 {
+    let mut value = 0;
+    for tag in mask.split("<path ").skip(1) {
+        let attribute = |name: &str| tag.split_once(name).unwrap().1.split('"').next().unwrap();
+        let n: Vec<f64> = attribute("d=\"")
+            .split([' ', 'M', 'L', 'Z', ','])
+            .filter_map(|s| s.parse().ok())
+            .collect();
+        let points: Vec<&[f64]> = n.chunks(2).collect();
+        let mut inside = false;
+        for (k, a) in points.iter().enumerate() {
+            let b = points[(k + 1) % points.len()];
+            if (a[1] > y) != (b[1] > y) && x < a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) {
+                inside = !inside;
+            }
+        }
+        if inside {
+            value = u8::from_str_radix(&attribute("fill=\"#")[..2], 16).unwrap();
+        }
+    }
+    value
+}
+
+#[test]
+fn a_fade_to_the_outside_reaches_nothing_along_every_side() {
+    let faded = |primitive| {
+        draw(
+            json!({"primitive":primitive,"position":[0.2,0.2],"center":[0.5,0.5],"radius":0.3,
+            "size":[0.6,0.6],"filled":true,"weight":"pen","color":"blue","fade_within":"outward"}),
+        )
+    };
+    let svg = faded("triangle");
+    let mask = fade_mask(&svg);
+    let centre = [500., 600.];
+    assert!(grey(mask, centre) > 250);
+    for side in [[650., 500.], [500., 800.], [350., 500.]] {
+        let near = [0, 1].map(|k| centre[k] + (side[k] - centre[k]) * 0.95);
+        assert!(grey(mask, near) < 16, "{side:?}: {}", grey(mask, near));
+    }
+    // A round face keeps its own gradient.
+    let round = faded("circle");
+    assert!(fade_mask(&round).contains("<radialGradient") && !fade_mask(&round).contains("<path"));
+}

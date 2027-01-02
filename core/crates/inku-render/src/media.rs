@@ -2166,7 +2166,7 @@ fn oil_pastel_fill(
             .attr("fill", color)
             .attr("filter", format!("url(#{base_tooth})")),
     );
-    if let Some(field) = fade {
+    if let Some(field) = fade.clone() {
         face.push(crate::fade_within::pastel_base(
             ground,
             field,
@@ -2235,7 +2235,7 @@ fn oil_pastel_fill(
         if dark {
             mark.set_attr("class", "pastel-dense-pigment-layer");
         }
-        if let Some(field) = fade {
+        if let Some(field) = &fade {
             let density = field.mark_density(
                 a,
                 Point::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0),

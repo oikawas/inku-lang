@@ -1,5 +1,7 @@
 //! Density inside a single mark. Measure in its unturned axes, then place
 //! the ramp in the same space as the ink it modulates.
+use std::rc::Rc;
+
 use crate::affine::AffineTransform;
 use crate::geometry::point_to_pixels;
 use crate::types::{Primitive, SvgProfile};
@@ -12,7 +14,7 @@ use crate::marks::MarkContext;
 use crate::svg::{Element, format_number as n};
 use crate::types::{Instruction, Point, Weight};
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) struct Field {
     dir: u8,
     x0: f64,
@@ -23,6 +25,13 @@ pub(crate) struct Field {
     to_ink: AffineTransform,
     margin: f64,
     streak: Option<f64>,
+    /// The contour an outward fade follows (I-871), in the unturned axes.
+    outline: Option<Rc<Outline>>,
+}
+/// A face that is not round, each part of it seen once from its centre.
+struct Outline {
+    points: Vec<Point>,
+    centre: Point,
 }
 const HOLD_LINE: f64 = 0.08;
 const HOLD_OUT: f64 = 0.15;
@@ -36,6 +45,9 @@ impl Field {
         (1.0 - u).dpowf(1.25)
     }
     pub(crate) fn t(&self, p: Point) -> f64 {
+        if let Some(outline) = &self.outline {
+            return outline.t(p).clamp(0.0, 1.0);
+        }
         let w = (self.x1 - self.x0).max(f64::EPSILON);
         let h = (self.y1 - self.y0).max(f64::EPSILON);
         match self.dir {
@@ -128,6 +140,7 @@ impl Field {
             to_ink: m,
             margin: crate::marks::mark_width(i, c.canvas),
             streak: None,
+            outline: None,
         };
         for &point in points {
             let p = if baked { f.local(point) } else { point };
@@ -154,6 +167,16 @@ impl Field {
             f.x1 = x + radius;
             f.y0 = y - radius;
             f.y1 = y + radius;
+        }
+        if f.outward()
+            && !is_run(i)
+            && !matches!(i.primitive, Primitive::Circle | Primitive::Ellipse)
+        {
+            let local = points
+                .iter()
+                .map(|&p| if baked { f.local(p) } else { p })
+                .collect();
+            f.outline = Outline::new(local).map(Rc::new);
         }
         if matches!(i.weight, Weight::Gouache | Weight::OilPaint) {
             let mut paper = i.clone();
@@ -324,10 +347,10 @@ pub(crate) fn apply(
     );
     let unit = c.canvas.unit();
     let mask = match i.weight {
-        Weight::Chalk | Weight::Pencil | Weight::Crayon => shifted_mask(f, &id, unit),
-        Weight::OilPastel if !textured(i) => shifted_mask(f, &id, unit),
-        Weight::Gouache | Weight::OilPaint => stretched_mask(f, &id, unit),
-        _ => gradient_mask(f, &id, 1.),
+        Weight::Chalk | Weight::Pencil | Weight::Crayon => shifted_mask(&f, &id, unit),
+        Weight::OilPastel if !textured(i) => shifted_mask(&f, &id, unit),
+        Weight::Gouache | Weight::OilPaint => stretched_mask(&f, &id, unit),
+        _ => gradient_mask(&f, &id, 1.),
     };
     wrap(mark, mask, f, &id)
 }
@@ -344,7 +367,7 @@ fn wrap(mark: Element, mask: Element, f: Field, id: &str) -> Element {
         for child in mask.children() {
             turned.push(child.clone());
         }
-        let mut outer = mask_element(f, id);
+        let mut outer = mask_element(&f, id);
         outer.push(turned);
         defs.push(outer);
     }
@@ -356,9 +379,9 @@ fn wrap(mark: Element, mask: Element, f: Field, id: &str) -> Element {
     group
 }
 pub(crate) fn pastel_base(base: Element, f: Field, id: &str) -> Element {
-    wrap(base, gradient_mask(f, id, 2.), f, id)
+    wrap(base, gradient_mask(&f, id, 2.), f, id)
 }
-fn mask_element(f: Field, id: &str) -> Element {
+fn mask_element(f: &Field, id: &str) -> Element {
     let (w, h) = (f.x1 - f.x0, f.y1 - f.y0);
     let p = f.placed(Point::new(f.x0 + w / 2., f.y0 + h / 2.));
     let m = f.to_ink;
@@ -377,7 +400,27 @@ fn mask_element(f: Field, id: &str) -> Element {
         .attr("height", n(dy * 2.))
 }
 /// A gradient mask over the box of the field; `power` above 1 fades faster.
-pub(crate) fn gradient_mask(f: Field, id: &str, power: f64) -> Element {
+fn gradient_mask(f: &Field, id: &str, power: f64) -> Element {
+    if let Some(outline) = &f.outline {
+        let (map, sigma) = outline_map(f, outline, |t| f.density_t(t).dpowf(power));
+        let filter_id = format!("{id}-soft");
+        let (w, h) = (f.x1 - f.x0, f.y1 - f.y0);
+        let mut filter = Element::new("filter")
+            .attr("id", &filter_id)
+            .attr("filterUnits", "userSpaceOnUse")
+            .attr("color-interpolation-filters", "sRGB")
+            .attr("x", n(f.x0 - w * 0.25))
+            .attr("y", n(f.y0 - h * 0.25))
+            .attr("width", n(w * 1.5))
+            .attr("height", n(h * 1.5));
+        filter.push(Element::new("feGaussianBlur").attr("stdDeviation", n(sigma)));
+        let mut defs = Element::new("defs");
+        defs.push(filter);
+        let mut mask = mask_element(f, id);
+        mask.push(defs);
+        mask.push(map.attr("filter", format!("url(#{filter_id})")));
+        return mask;
+    }
     let grad = format!("{id}-grad");
     let (w, h) = (f.x1 - f.x0, f.y1 - f.y0);
     let mut g = if f.dir == 4 {
@@ -421,11 +464,158 @@ pub(crate) fn gradient_mask(f: Field, id: &str, power: f64) -> Element {
     mask
 }
 
+impl Outline {
+    /// `None` for a contour that a ray from its centre crosses more than once
+    /// (a deep hollow): its fade stays as it was.
+    fn new(points: Vec<Point>) -> Option<Self> {
+        if points.len() < 3 {
+            return None;
+        }
+        let (mut area, mut x, mut y) = (0.0, 0.0, 0.0);
+        for (a, b) in points.iter().zip(points.iter().cycle().skip(1)) {
+            let cross = a.x * b.y - b.x * a.y;
+            area += cross;
+            x += (a.x + b.x) * cross;
+            y += (a.y + b.y) * cross;
+        }
+        if area.abs() < f64::EPSILON {
+            return None;
+        }
+        let centre = Point::new(x / (3.0 * area), y / (3.0 * area));
+        let outline = Self { points, centre };
+        (0..OUTLINE_ANGLES)
+            .all(|k| {
+                let (sin, cos) = (k as f64 * OUTLINE_TURN).dsin_cos();
+                outline
+                    .crossings(Point::new(centre.x + cos, centre.y + sin))
+                    .count()
+                    == 1
+            })
+            .then_some(outline)
+    }
+
+    /// Where the ray from the centre through `p` crosses the contour, as the
+    /// reciprocal of each distance in units of `p`'s.
+    fn crossings(&self, p: Point) -> impl Iterator<Item = f64> + '_ {
+        let c = self.centre;
+        let (dx, dy) = (p.x - c.x, p.y - c.y);
+        self.points
+            .iter()
+            .zip(self.points.iter().cycle().skip(1))
+            .filter_map(move |(a, b)| {
+                let (ex, ey) = (b.x - a.x, b.y - a.y);
+                let det = ex * dy - ey * dx;
+                if det.abs() < f64::EPSILON {
+                    return None;
+                }
+                // c + u (p - c) = a + v e
+                let u = (ex * (a.y - c.y) - ey * (a.x - c.x)) / det;
+                let v = (dx * (a.y - c.y) - dy * (a.x - c.x)) / det;
+                (u > 0.0 && (0.0..1.0).contains(&v)).then(|| 1.0 / u)
+            })
+    }
+
+    /// How far `p` is from the centre towards the contour, along that ray.
+    fn t(&self, p: Point) -> f64 {
+        self.crossings(p).fold(0.0, f64::max)
+    }
+}
+
+const OUTLINE_ANGLES: usize = 96;
+const OUTLINE_TURN: f64 = std::f64::consts::TAU / OUTLINE_ANGLES as f64;
+const OUTLINE_STEPS: u32 = 24;
+
+/// The value at each place of an outward fade as opaque greys, each painted
+/// over the one outside it: the contour shrunk towards its centre step by
+/// step. The inner shapes are rounder (each takes the contour's radius averaged
+/// over a wider angle the further in it lies, never passing the contour), so
+/// that its corners leave no creases inside. Also the blur that melts the
+/// steps into a ramp, which would otherwise show as faint rings on dark ground.
+fn outline_map(f: &Field, outline: &Outline, value: impl Fn(f64) -> f64) -> (Element, f64) {
+    let (w, h) = (f.x1 - f.x0, f.y1 - f.y0);
+    let c = outline.centre;
+    let radius = (0..OUTLINE_ANGLES)
+        .map(|k| {
+            let (sin, cos) = (k as f64 * OUTLINE_TURN).dsin_cos();
+            let t = outline.t(Point::new(c.x + cos, c.y + sin));
+            if t > 0.0 { 1.0 / t } else { 0.0 }
+        })
+        .collect::<Vec<_>>();
+    let mean = radius.iter().sum::<f64>() / radius.len() as f64;
+    let grey = |t: f64| {
+        let v = (value(t).clamp(0.0, 1.0) * 255.0).round() as u8;
+        format!("#{v:02x}{v:02x}{v:02x}")
+    };
+    let mut group = Element::new("g");
+    let mut last = grey(1.0);
+    group.push(
+        Element::new("rect")
+            .attr("x", n(f.x0 - w))
+            .attr("y", n(f.y0 - h))
+            .attr("width", n(w * 3.0))
+            .attr("height", n(h * 3.0))
+            .attr("fill", &last),
+    );
+    for step in (1..=OUTLINE_STEPS).rev() {
+        let s = f64::from(step) / f64::from(OUTLINE_STEPS);
+        let fill = grey(s - 0.5 / f64::from(OUTLINE_STEPS));
+        if fill == last {
+            continue;
+        }
+        let sigma = ((1.0 - s) * 1.2).max(0.02) / OUTLINE_TURN;
+        let reach = (sigma * 3.0).ceil() as isize;
+        let round = |v: f64| (v * 10.0).round() / 10.0;
+        let mut points = (0..OUTLINE_ANGLES)
+            .map(|k| {
+                let (mut sum, mut weight) = (0.0, 0.0);
+                for d in -reach..=reach {
+                    let at = (k as isize + d).rem_euclid(OUTLINE_ANGLES as isize) as usize;
+                    let x = d as f64 / sigma;
+                    let g = (1.0 - x * x / 9.0).max(0.0).dpowf(4.0);
+                    sum += radius[at] * g;
+                    weight += g;
+                }
+                let r = (sum / weight).min(radius[k]) * s;
+                let (sin, cos) = (k as f64 * OUTLINE_TURN).dsin_cos();
+                Point::new(round(c.x + cos * r), round(c.y + sin * r))
+            })
+            .collect::<Vec<_>>();
+        // Leave out the points a straight or gently curved run does not need.
+        points.push(points[0]);
+        let mut points = crate::band::simplify(&points, mean * 0.004);
+        points.pop();
+        group.push(
+            Element::new("path")
+                .attr("d", crate::mark_paths::polygon_path(&points))
+                .attr("fill", &fill),
+        );
+        last = fill;
+    }
+    (group, 0.6 * mean / f64::from(OUTLINE_STEPS))
+}
+
+/// The grey map blurred, its red read as the alpha the noise filters take.
+fn grey_as_alpha(filter: &mut Element, sigma: f64) {
+    filter.push(
+        Element::new("feGaussianBlur")
+            .attr("in", "SourceGraphic")
+            .attr("stdDeviation", n(sigma))
+            .attr("result", "soft"),
+    );
+    filter.push(
+        Element::new("feColorMatrix")
+            .attr("in", "soft")
+            .attr("type", "matrix")
+            .attr("values", "0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1 0 0 0 0")
+            .attr("result", "src"),
+    );
+}
+
 fn ramp(x: f64) -> f64 {
     let u = ((x - 0.12) / 0.72).clamp(0.0, 1.0);
     1.0 - u * u * (3.0 - 2.0 * u)
 }
-fn shifted_mask(f: Field, id: &str, unit: f64) -> Element {
+fn shifted_mask(f: &Field, id: &str, unit: f64) -> Element {
     let (w, h) = (f.x1 - f.x0, f.y1 - f.y0);
     let size = w.min(h).max(1.0);
     let grain = (size / 130.).max(unit * 0.004);
@@ -497,11 +687,24 @@ fn shifted_mask(f: Field, id: &str, unit: f64) -> Element {
             .attr("values", "0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1 0 0 0 0")
             .attr("result", "na"),
     );
+    // On a contour the ramp is a grey map, not a gradient.
+    let map = f.outline.as_ref().map(|outline| {
+        let (map, sigma) = outline_map(f, outline, |t| 0.25 + 0.5 * t);
+        grey_as_alpha(&mut filter, sigma);
+        map.attr("filter", format!("url(#{filter_id})"))
+    });
     let amount = 0.5 * 1.3;
     filter.push(
         Element::new("feComposite")
             .attr("in", "na")
-            .attr("in2", "SourceGraphic")
+            .attr(
+                "in2",
+                if map.is_some() {
+                    "src"
+                } else {
+                    "SourceGraphic"
+                },
+            )
             .attr("operator", "arithmetic")
             .attr("k1", "0")
             .attr("k2", n(amount))
@@ -518,14 +721,14 @@ fn shifted_mask(f: Field, id: &str, unit: f64) -> Element {
     defs.push(filter);
     let mut mask = mask_element(f, id);
     mask.push(defs);
-    mask.push(
+    mask.push(map.unwrap_or_else(|| {
         region(Element::new("rect"))
             .attr("fill", format!("url(#{grad})"))
-            .attr("filter", format!("url(#{filter_id})")),
-    );
+            .attr("filter", format!("url(#{filter_id})"))
+    }));
     mask
 }
-fn stretched_mask(f: Field, id: &str, unit: f64) -> Element {
+fn stretched_mask(f: &Field, id: &str, unit: f64) -> Element {
     let (w, h) = (f.x1 - f.x0, f.y1 - f.y0);
     let size = w.min(h).max(1.0);
     let long = w.max(h);
@@ -623,11 +826,24 @@ fn stretched_mask(f: Field, id: &str, unit: f64) -> Element {
             .attr("values", "0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1 0 0 0 0")
             .attr("result", "na"),
     );
+    // On a contour the ramp is a grey map, not a gradient.
+    let map = f.outline.as_ref().map(|outline| {
+        let (map, sigma) = outline_map(f, outline, |t| 0.25 + 0.5 * t);
+        grey_as_alpha(&mut filter, sigma);
+        map.attr("filter", format!("url(#{filter_id})"))
+    });
     let amount = 0.5 * 0.28;
     filter.push(
         Element::new("feComposite")
             .attr("in", "na")
-            .attr("in2", "SourceGraphic")
+            .attr(
+                "in2",
+                if map.is_some() {
+                    "src"
+                } else {
+                    "SourceGraphic"
+                },
+            )
             .attr("operator", "arithmetic")
             .attr("k1", "0")
             .attr("k2", n(amount))
@@ -653,7 +869,7 @@ fn stretched_mask(f: Field, id: &str, unit: f64) -> Element {
             .attr("fill", format!("url(#{grad})"))
             .attr("filter", format!("url(#{filter_id})")),
     );
-    mask.push(turned);
+    mask.push(map.unwrap_or(turned));
     mask
 }
 fn radial(times: f64) -> Element {

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Descriptions of how something is painted, such as "painted with a brush", are now less likely to add thin streak lines or clusters of ellipses. The AI is asked to show the brushwork through the face's brushmarks and tool, and to draw overlapping short strokes as very thick short lines. Saved works look the same.
+
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.

@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Render engine 131: brush marks on a wide winding band now bend along its road. A narrow watercolor line is a line of water with changes of tone instead of a grey tube full of speckle. The brush marks of a tilted large square or polygon tilt with it. An outward fade on squares, triangles, polygons and cloud shapes follows the outline and ends at the edge (oil pastel and the painting knife stay as they were). A winding band now follows its written points right up to the paper's edge, and goes on past it the way it was heading. Saved pictures keep their appearance until redrawn.
-
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.
@@ -1244,6 +1242,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.753 (2027-01-02 / Build 1846)
+
+- Render engine 131: brush marks on a wide winding band now bend along its road. A narrow watercolor line is a line of water with changes of tone instead of a grey tube full of speckle. The brush marks of a tilted large square or polygon tilt with it. An outward fade on squares, triangles, polygons and cloud shapes follows the outline and ends at the edge (oil pastel and the painting knife stay as they were). A winding band now follows its written points right up to the paper's edge, and goes on past it the way it was heading. Saved pictures keep their appearance until redrawn.
 
 ## v2.15.752 (2027-01-02 / Build 1845)
 

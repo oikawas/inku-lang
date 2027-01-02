@@ -13,7 +13,7 @@ This file records changes chronologically. If a historical note conflicts with t
   - After you canceled a redraw while Listen was playing, Exhibit said that the music had stopped and kept Pause and other controls disabled, although it was still playing. This is fixed.
   - The screen turned black when the sound was ready later than the picture, or was cut off while the picture was being made. The original picture now stays until the solid view is drawn.
   - When the music is still not ready after 30 seconds, Exhibit closes instead of waiting forever.
-  - Saving an exhibition movie in Safari no longer fails.
+  - In Safari, saving an exhibition movie always failed at its first frame. That cause is gone.
 
 - The README and the plugin examples page now show new pictures, each with the DDL that draws it.
 

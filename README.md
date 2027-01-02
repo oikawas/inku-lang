@@ -21,15 +21,14 @@ inku gives the person and the AI distinct roles.
 
 Materials and colors come from a limited vocabulary, the Saijiki. DDL itself has no words for judgment or feeling. DDL instructions are text you can read. You can change just the material or just the color and draw again, keeping the rest as it was.
 
-<!-- Key visual: the saved SVG of work c0e3251b-5f94-4cec-b752-bef70e99408d (parent 74dbedfe, Build 1385, render engine 96), rasterized by the core's svg_to_png to a 1000×1000 PNG (I-030: large pictures in the body are still PNGs) -->
+<!-- Key visual: work b91376ce-0f24-40e6-93bb-c5124e280ac4 (parent cddfa66e, Build 1849, render engine 134). The saved parent was drawn again as a child with `inku-cli replay cddfa66e --save-child`, then written as a 1000×1000 PNG with `inku-cli history png b91376ce --size 1000` (I-030: large pictures in the body are still PNGs) -->
 <p align="center">
-  <img src="docs/assets/readme/key-visual.png" width="560" alt="On a deep blue ground, four long clouds with thin outlines float in the upper half, each with an ocher streak running through it, and thin white wavy lines flow across between them. Below center stands a figure facing forward, with black hair, wide white sleeves spread to the sides, a red sash, and a purple skirt">
+  <img src="docs/assets/readme/key-visual.png" width="560" alt="A black swan asleep at the lower right of a flat yellow ground. Several long blue curves lie across its great black back, and above it the neck makes a black loop. Inside the loop is a drop of the same yellow as the ground; at the bottom of the drop the tip of the red triangular bill touches the feathers. A thin blue arc beside the bill marks the closed eye">
 </p>
 
 <p align="center"><sub>
-Input: 天つ風　雲の通ひ路　吹き閉ぢよ　をとめの姿　しばしとどめむ[古今和歌集・僧正遍昭・平安時代前期 9世紀]<br>
-(A 9th-century waka by Archbishop Henjō, compiled in the Kokin Wakashū in 905: "Winds of heaven, blow shut the paths through the clouds, and keep the maidens' forms here a little longer." Translation for this README.)<br>
-Model GPT-6.1 Sol · color catalog Ink &amp; Season · seed 8569402127366273
+Input: A black swan asleep against a flat expanse of yellow. The great back fills the bottom right with long curved strokes of blue and black. The neck makes one slow black loop above it. Caught in the loop is a drop of the same yellow, and at the bottom of the drop the red bill just touches the feathers.<br>
+Model GPT-6.3 Astra · color catalog Neon &amp; Plate · seed 983980928241806
 </sub></p>
 
 ---
@@ -39,58 +38,68 @@ Model GPT-6.1 Sol · color catalog Ink &amp; Season · seed 8569402127366273
 The input is an ordinary sentence.
 
 ```
-After the summer rain, a lone red umbrella lay open upon the glistening cobblestones.
+Twenty squares, black and white by turns, one inside another, each turned five degrees more than the last and shrunk until its corners just touch. Nobody drew a curve, but four arms spiral inward to a small red square.
 ```
 
 The LLM reads it and writes DDL.
 
 ```
 Aspect ratio 1:1.
-fill the background with black.
-
-"glistening cobblestones"
-Tile 100 watercolor flat ellipses width 0.094, height 0.09 in the range horizontal 0.015 to 0.985, vertical 0.015 to 0.985, shifting through white and gray in order.
-
-"Water leaves a sheen across the paving beneath and around the umbrella."
-scatter 58 white pencil thin lines length 0.026 in the range horizontal 0.04 to 0.96, vertical 0.04 to 0.96.
-scatter 25 white watercolor faint flat ellipses width 0.045, height 0.009 in the range horizontal 0.06 to 0.94, vertical 0.08 to 0.94.
-
-"a lone red umbrella lay open"
-draw one white thick line from horizontal 0.638034, vertical 0.638034 to horizontal 0.758034, vertical 0.718034.
-place one red gouache flat ellipse width 0.32, height 0.24 at horizontal 0.618034, vertical 0.618034.
-draw one white pencil thin line from horizontal 0.598034, vertical 0.578034 to horizontal 0.458034, vertical 0.618034.
-draw one white pencil thin line from horizontal 0.598034, vertical 0.578034 to horizontal 0.618034, vertical 0.498034.
-draw one white pencil thin line from horizontal 0.598034, vertical 0.578034 to horizontal 0.778034, vertical 0.618034.
-draw one white pencil thin line from horizontal 0.598034, vertical 0.578034 to horizontal 0.618034, vertical 0.738034.
-draw one white pencil thin line from horizontal 0.598034, vertical 0.578034 to horizontal 0.731034, vertical 0.702034.
-place one red gouache flat circle diameter 0.018 at horizontal 0.598034, vertical 0.578034.
+fill the background with white.
+place one black technical pen flat square width 0.96, height 0.96 rotated 0 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.88614, height 0.88614 rotated 5 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.817963, height 0.817963 rotated 10 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.755031, height 0.755031 rotated 15 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.696941, height 0.696941 rotated 20 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.64332, height 0.64332 rotated 25 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.593824, height 0.593824 rotated 30 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.548137, height 0.548137 rotated 35 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.505965, height 0.505965 rotated 40 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.467037, height 0.467037 rotated 45 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.431104, height 0.431104 rotated 50 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.397936, height 0.397936 rotated 55 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.36732, height 0.36732 rotated 60 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.339059, height 0.339059 rotated 65 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.312973, height 0.312973 rotated 70 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.288894, height 0.288894 rotated 75 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.266667, height 0.266667 rotated 80 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.24615, height 0.24615 rotated 85 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.227212, height 0.227212 rotated 90 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.209731, height 0.209731 rotated 95 degrees at horizontal 0.5, vertical 0.5.
+place one red technical pen flat square width 0.193595, height 0.193595 rotated 100 degrees at horizontal 0.5, vertical 0.5.
 ```
 
 The compiler turns the DDL into a JSON intermediate representation (the Score), and the renderer outputs the SVG.
 
-<!-- The saved SVG of work 86a9a876-1eed-4a71-8955-0c021ed54ae5 (parent 07964592, Build 1385, render engine 96), rasterized to a 1000×1000 PNG -->
+<!-- Work dec98d55-1dcc-4390-b85d-ebd53d4c0719 (Build 1849, render engine 134), drawn from the same sentence as work 701769b9 with `inku-cli paint -f sentence.txt --like 701769b9 --stage1-model anthropic:claude-opus-5-6 --parent 701769b9 --derivation-kind model_comparison --save-history`, then written as a 1000×1000 PNG with `inku-cli history png dec98d55 --size 1000` -->
 <p align="center">
-  <img src="docs/assets/readme/umbrella.en.png" width="420" alt="On a dark slate ground, a hundred gray watercolor discs with soft, uneven edges are tiled ten by ten like cobblestones, with faint white flecks and thin pale ellipses scattered over them. Right of center lies a large red ellipse, the open umbrella, with thin white ribs running out from a small red hub and a short white handle at its lower right">
+  <img src="docs/assets/readme/squares.en.png" width="420" alt="Black and white squares nested one inside another, each turned a little further, on an off-white margin. The thin slanting bands between their edges line up into four arms that spiral inward, and a tilted red square sits at the center">
 </p>
-<p align="center"><sub>Model GPT-6.1 Sol · color catalog Weathered Heritage · seed 3886759235775369</sub></p>
+<p align="center"><sub>Model Claude Opus 5.6 · color catalog Ink &amp; Porcelain · seed 3824429879782648</sub></p>
 
 DDL is written in English or Japanese sentences that you can edit directly to draw the work again.
 
-The DDL that LLMs write today tends to be full of numbers, such as "horizontal 0.381966, vertical 0.618034" in the example above. A limited vocabulary such as "draw on the right" or "draw on the left" makes it hard to specify a composition.
+The DDL that LLMs write today tends to be full of numbers, such as "width 0.88614, height 0.88614" in the example above. A limited vocabulary such as "draw on the right" or "draw on the left" makes it hard to specify a composition.
 
 inku draws on principles of painting such as the golden ratio to determine how to draw and place lines. The result is a set of numerical positions that are hard to adjust by hand today. [Looking ahead](#looking-ahead) describes how inku aims to address this.
 
-A quoted line such as `"glistening cobblestones"` labels a group of shapes without affecting the drawing. The compiler treats it as a block and ignores the label's contents.
+The DDL above has none, but a quoted line such as `"The great back fills the bottom right"`, from the DDL of the swan at the top of this page, labels a group of shapes without affecting the drawing. The compiler treats it as a block and ignores the label's contents. A quoted place name inside a sentence, as in `at "lower right" (horizontal 0.765, vertical 0.761)` from the same DDL, is a note: the numbers in parentheses decide where the shape is drawn.
 
 ### Change the model
 
 The same sentence, read by a different model, gives a different reading and a different picture. The choice of model is one more variable of expression. Even the same model reads differently each time, so here, too, there is sway.
 
-<!-- Work 86a9a876 (GPT-6.1 Sol) and its children 009ea32d, 66dc1105, 3de5c74d, dfeddfa2, drawn with "Change the model" in the work edit menu, exported with the web's "Transition animation" (GIF, 480×480, cut, 1.0 s each, endless loop, 0.17 MiB. I-030) -->
+The square sentence above fixes the count and the angles, and when five models drew it the pictures came out nearly the same (only one made the red center smaller and added thin pale arcs). So this comparison uses another sentence.
+
+```
+On a sheet of bright red paper, one white origami crane. Only its shadow is a black triangle.
+```
+
+<!-- Work 3477ced7 (GPT-6.3 Astra, `inku-cli paint -f sentence.txt --like c2afce79 --stage1-model chatgpt:gpt-6.3-astra --auto-title --save-history`) and its children d48be0cc, a060a5d6, 3652ad3a, 2bf70e28, one per model (`inku-cli paint -f sentence.txt --like c2afce79 --stage1-model MODEL --parent 3477ced7 --derivation-kind model_comparison --save-history`), exported with `inku-cli export-animation 3477ced7 d48be0cc a060a5d6 3652ad3a 2bf70e28 --pattern cut --hold 1.0 --height 480` (Build 1849, render engine 134, GIF, 480×480, 5 frames, cut, 1.0 s each, endless loop, 0.05 MiB. I-030) -->
 <p align="center">
-  <img src="docs/assets/readme/umbrella-models.en.gif" width="420" alt="Pictures of the same red umbrella sentence, drawn by five models, change every second. Gray watercolor discs tiled like cobblestones on a dark slate ground, under a red ellipse. Rows of gray ovals and thin blue vertical lines on a pale gray ground, with a large red circle left of center. A red circle with dark specks on a blue-gray ground ruled by a thin blue grid. A red circle at lower left on blue-gray, with pale ellipses at upper right and a chain of thin circles along the bottom. A red circle over a chain of black rings along the bottom, with a pale cloudy shape at upper right">
+  <img src="docs/assets/readme/crane-models.en.gif" width="420" alt="Pictures of the same origami crane sentence, drawn by five models, change every second. Each has a white crane and a black triangular shadow on red. A crane with gray-shaded wings over a wide triangle lying flat. A crane with broad wings and its head to the right, above a large triangle. A small crane in the middle over a dark triangle. A crane with two gray wing faces and a long, narrow shadow reaching to the lower right. A crane with gray wing and fold, its shadow set apart at the lower right">
 </p>
-<p align="center"><sub>Frames in order: GPT-6.1 Sol → GPT-6.1 Terra → Gemini 3.8 Flash → Claude Sonnet 5.5 → Claude Opus 5.5</sub></p>
+<p align="center"><sub>Frames in order: GPT-6.3 Astra → GPT-6.2 Sol → Gemini 4 Neon → Claude Sonnet 5.6 → Claude Opus 5.6</sub></p>
 
 ---
 
@@ -112,7 +121,7 @@ The output is SVG, so it stays sharp at any size. Edits and redraws form a deriv
 
 inku began as a generator of abstract pictures (getting it to interpret a sentence and draw a picture whose meaning comes through turned out to be harder than expected). It can now draw concrete motifs as well.
 
-- **Position and size in coordinates** — as in "at horizontal 0.6, vertical 0.4, width 0.1, height 0.3", position and size are given as fractions of the canvas. The red umbrella above is written this way
+- **Position and size in coordinates** — as in "at horizontal 0.6, vertical 0.4, width 0.1, height 0.3", position and size are given as fractions of the canvas. The spinning squares above are written this way
 - **Motif words you can add** — plugins add words to the vocabulary. Scene words, for a stream, the sea, rain, or young leaves, draw their defined picture as it is. Object words, such as one for stars, can be placed like shapes, with position, count, size, and tilt. A plugin word is called by its name in braces, as in `{stars}.` A plugin holds word definitions (macros) that expand into the form of ordinary DDL
 - **Composition** — the LLM can also choose a composition from general principles of painting, design, and music, decide the position and size of the motifs, and then write the DDL
 - **Starting from an image** — a model with Vision looks at a photo or a picture and writes DDL. It is an easy way to see what DDL can express. The result remains as editable DDL
@@ -131,7 +140,7 @@ Words of judgment or feeling, such as "beautifully" or "sadly", are not in the v
 - **Generative art and creative coding** — for generative works written in sentences instead of code. Seed-driven sway, a brush engine that draws 11 tools (pencil, watercolor, oil paint, etching, and more), 7 paper and canvas grounds, and 13 color catalogs to work with, and batches for many trial drawings at once
 - **Language implementation and compilers** — built as a natural-language DSL that can be written in English or Japanese. It implements a typed semantic representation that keeps source positions, and error recovery that does not guess at a clause it cannot read but drops only that clause, with a diagnostic. → [SPEC.md](SPEC.md)
 - **LLM applications and agent development** — a design that alternates nondeterministic LLM steps with deterministic programs. Structured output under a JSON Schema keeps the LLM's output inside the vocabulary. A CLI that can drive every API. → [Architecture](docs/architecture/README.md)
-- **Poets and readers of poetry** — give a poem as it is, and see its world as a picture. Combined with an LLM, one sentence can draw out many different images. The key visual and the "One line at a time" example on this page start from classical Japanese waka and tanka
+- **Poets and readers of poetry** — give a poem as it is, and see its world as a picture. Combined with an LLM, one sentence can draw out many different images.
 
 ---
 
@@ -171,12 +180,12 @@ The compiler, the Score, the renderer, and the state machine of the drawing pipe
 ## DDL
 
 ```
-"a lone red umbrella lay open"
-draw one white thick line from horizontal 0.638034, vertical 0.638034 to horizontal 0.758034, vertical 0.718034.
-place one red gouache flat ellipse width 0.32, height 0.24 at horizontal 0.618034, vertical 0.618034.
+place one black technical pen flat square width 0.96, height 0.96 rotated 0 degrees at horizontal 0.5, vertical 0.5.
+place one white technical pen flat square width 0.88614, height 0.88614 rotated 5 degrees at horizontal 0.5, vertical 0.5.
+place one black technical pen flat square width 0.817963, height 0.817963 rotated 10 degrees at horizontal 0.5, vertical 0.5.
 ```
 
-(The start of one group in the DDL the model wrote for the red umbrella above, as written.)
+(Three consecutive sentences from the DDL the model wrote for the squares above, as written.)
 
 Design principles:
 
@@ -193,114 +202,130 @@ Design principles:
 DDL is drawn from the top line down. The animation below starts from the finished picture, goes back to the bare ground, and shows the picture after each added line of DDL: the DDL on the left, the picture on the right, with the line just drawn in bold.
 
 ```
-清水へ　祇園をよぎる　桜月夜　こよひ逢ふ人　みなうつくしき[みだれ髪・与謝野晶子・明治34年 1901年]
+元日の朝、黒い漆の重箱を真上からのぞく。中は三つずつ三段に仕切られて、九つの部屋。まるく艶やかな黒豆、淡い黄の数の子、桃色と白を市松に並べた蒲鉾、金色の栗。まんなかの部屋には、梅の花のかたちに抜いた真っ赤な人参が、ひとつだけ大きく。それから、深い緑の昆布巻き、穴のあいた白い蓮根、渦を巻いた卵色の伊達巻、菊の花に切った白い蕪。どの部屋も、ふちまでぎっしり詰まっている。
 ```
 
-(A tanka by Yosano Akiko, from *Midaregami*, 1901: "To Kiyomizu, crossing Gion on a night of cherry blossoms under the moon — everyone I meet tonight is beautiful." Translation for this README.)
+(A sentence in Japanese: "On New Year's morning, looking straight down into a black lacquer box of New Year's dishes. It is divided three by three into nine rooms. Round, glossy black beans, pale yellow herring roe, pink and white fish cake set in a checkerboard, golden chestnuts. In the middle room, just one large, bright red carrot cut in the shape of a plum blossom. Then deep green kelp rolls, white lotus root with holes, egg-colored rolled omelet in a swirl, and white turnip cut like a chrysanthemum. Every room is packed to the edges." Translation for this README.)
 
-<!-- Work ddb757dd-e40c-4245-9931-4b294172a416 (parent 55f5278a, Build 1385, render engine 96), exported with the web's "Line animation" on 5173 (v2.15.310 / Build 1386; manual §15.3. "Show DDL" on, GIF, 912×480, 18 frames, "Line interval" 1.0 s for an 18 s loop, an exception to I-030's 3 to 5 s chosen by the author, repeat "Restart", 0.53 MiB). Under I-030 the first frame is the finished picture -->
+<!-- Work fe1b3385-8d50-43b7-ad33-b3c5f94e09f6 (parent 12bc2dbd, Build 1849, render engine 134). The saved parent was drawn again as a child with `inku-cli replay 12bc2dbd --save-child`, then exported with `inku-cli export-animation fe1b3385 --hold 0.5 --height 480` (line animation with the DDL shown, GIF, 912×480, 66 frames, 0.5 s each for a 33 s loop, restarting from the beginning, about 2 MB). Under I-030 the first frame is the finished picture -->
 <p align="center">
-  <img src="docs/assets/readme/tanka-lines.gif" width="720" alt="DDL on the left and a picture on a navy ground on the right. After the finished picture, it goes back to the bare ground, and every second one line of the DDL turns bold as its shapes are added to the picture: thin white lines drawn across and on a slant, clusters of small circles scattered, and four white circles placed, until the finished picture returns. The DDL column scrolls to keep the bold line near the middle">
+  <img src="docs/assets/readme/jubako-lines.gif" width="720" alt="DDL on the left and a box of New Year's dishes on the right. After the finished picture, it goes back to a black ground, and every half second a line of the DDL turns bold as the picture grows. A thin white frame and nine gray rooms appear, then the rooms fill with black beans, herring roe, fish cake, chestnuts, kelp rolls, lotus root, rolled omelet, and turnip, which becomes a chrysanthemum as narrow ellipses are laid on one by one. The red carrot in the center, the dividers, and the lacquer rim come last, and the finished picture returns. The DDL column scrolls to follow the bold line">
 </p>
-<p align="center"><sub>Model GPT-6.1 Sol · color catalog Lantern &amp; Dew · seed 754190306630586</sub></p>
+<p align="center"><sub>Model GPT-6.3 Astra · color catalog Ink &amp; Porcelain · seed 4025991377808137</sub></p>
 
-In the last picture, a thin white line crosses the navy ground from lower left to upper right, and another runs across it. Four white circles of different sizes sit along the lines, and clusters of small circles gather around the horizontal line. No line of the DDL corresponds to "everyone … is beautiful": DDL has no words of judgment.
+The last picture is the black box seen from directly above, three rooms by three. The top row holds black beans, herring roe, and checkered fish cake; the middle row chestnuts, the red plum-blossom carrot, and kelp rolls; the bottom row lotus root, rolled omelet, and the chrysanthemum-cut turnip. The label line 「まるく艶やかな黒豆」 ("round, glossy black beans") keeps the word for "glossy", but a label does not affect the drawing. The gloss on the beans is drawn by the 16 small white ellipses of the line named 「肩の光」 ("light on the shoulder").
 
-The poem is in Japanese, so the model wrote the DDL in Japanese.
+The sentence is in Japanese, so the model wrote the DDL in Japanese.
 
 <details>
-<summary>The DDL of this picture (18 lines, Japanese)</summary>
+<summary>The DDL of this picture (78 lines, Japanese)</summary>
 
 ```
 画面比1:1。
-背景を青で埋める。
-画面の横0.118、縦0.882から横0.882、縦0.118まで、白のガッシュの細い線を1本引く。
-画面の横0.06、縦0.37から横0.94、縦0.296666まで、白のガッシュの細かく揺れる線を1本引く。
-画面の横0.12、縦0.365から横0.25、縦0.26まで、白のガッシュの細かく揺れる細い線を1本引く。
-画面の横0.56、縦0.328333から横0.83、縦0.406666まで、白のガッシュの細かく揺れる細い線を1本引く。
-画面の横0.05〜0.23、縦0.26〜0.406666の範囲に、中心から外へ薄れさせて、半径0.009の白のガッシュの塗りの円を18個散らす。
-画面の横0.44〜0.95、縦0.26〜0.406666の範囲に、中心から外へ薄れさせて、半径0.009の白のガッシュの塗りの円を38個散らす。
-画面の横0.333333、縦0.333333の位置に、直径0.095の白のガッシュの細かく揺れる塗りの円を1個置く。
-画面の横0.686371、縦0.313629の位置に、幅0.0573、高さ0.061884の白のガッシュの細かく揺れる塗りの楕円を1個置く。
-画面の横0.703561、縦0.296439の位置に、直径0.022156の白のガッシュの細かく揺れる薄い塗りの円を1個置く。
-画面の横0.703561、縦0.298561の位置に、弦長0.008、矢高0.002の白のガッシュの細い弧を1本引く。
-画面の横0.464128、縦0.535872の位置に、幅0.092709、高さ0.100126の白のガッシュの細かく揺れる塗りの楕円を1個置く。
-画面の横0.491941、縦0.508059の位置に、直径0.035848の白のガッシュの細かく揺れる薄い塗りの円を1個置く。
-画面の横0.491941、縦0.511492の位置に、弦長0.012943、矢高0.003236の白のガッシュの細い弧を1本引く。
-画面の横0.2405、縦0.7595の位置に、幅0.15、高さ0.162の白のガッシュの細かく揺れる塗りの楕円を1個置く。
-画面の横0.2855、縦0.7145の位置に、直径0.058の白のガッシュの細かく揺れる薄い塗りの円を1個置く。
-画面の横0.2855、縦0.720056の位置に、弦長0.020942、矢高0.005236の白のガッシュの細い弧を1本引く。
+背景を黒で埋める。
+
+「黒い漆の重箱」
+「箱の外縁」（横0.5、縦0.5）に、幅0.99、高さ0.99の白の製図ペンの空の細い四角を1個置く。
+
+「三つずつ三段に仕切られて、九つの部屋」
+「九室の底」（横0.02〜0.98、縦0.02〜0.98）に、幅0.31、高さ0.31の灰のガッシュの塗りの四角を9個敷き詰める。
+
+「まるく艶やかな黒豆」
+「左上の粒」（横0.02〜0.34、縦0.02〜0.34）に、直径0.079の黒のガッシュの濃い塗りの小さく揺れる円を16個敷き詰める。
+「粒の肩」（横0.007〜0.327、縦0.004〜0.324）に、白・灰の順に段々に移して、幅0.025、高さ0.012の回転325度のガッシュの塗りの楕円を16個敷き詰める。
+「肩の光」（横0.011〜0.331、縦0.001〜0.321）に、幅0.014、高さ0.006の回転330.0度の白のペンの塗りの楕円を16個敷き詰める。
+
+「淡い黄の数の子」
+「上の中央」（横0.5、縦0.18）に、幅0.314、高さ0.314の白のガッシュの塗りの四角を1個置く。
+「淡い地」（横0.5、縦0.18）に、幅0.314、高さ0.314の黄の水彩の薄い塗りの四角を1個置く。
+「密な粒」（横0.5、縦0.18）に、幅0.314、高さ0.314の黄のガッシュの薄い細かい密な点描の四角を1個置く。
+「粒の照り」（横0.35〜0.65、縦0.03〜0.33）に、直径0.006の白のペンの点を58個散らす。
+
+「桃色と白を市松に並べた蒲鉾」
+「右上の地」（横0.82、縦0.18）に、幅0.32、高さ0.32の白のガッシュの塗りの四角を1個置く。
+「右上の市松」（横0.66〜0.98、縦0.02〜0.34）に、幅0.064、高さ0.064の赤の水彩の薄い塗りの四角と幅0.064、高さ0.064の白のガッシュの塗りの四角を交互に25個敷き詰める。
+
+「金色の栗」
+「左の中段」（横0.18、縦0.5）に、幅0.314、高さ0.314の橙のガッシュの塗りの四角を1個置く。
+「金の丸み」（横0.02〜0.34、縦0.34〜0.66）に、直径0.111の黄のガッシュの塗りの小さく揺れる円を9個敷き詰める。
+「金の肩」（横0.004〜0.324、縦0.321〜0.641）に、幅0.066、高さ0.044の回転325.0度の白の水彩の薄い刷きの楕円を9個敷き詰める。
+「金の下縁」（横0.02〜0.34、縦0.371〜0.691）に、幅0.061、高さ0.018の橙の鉛筆の細かい密な粒の楕円を9個敷き詰める。
+
+「深い緑の昆布巻き」
+「右の中段」（横0.82、縦0.5）に、幅0.316、高さ0.316の黒のガッシュの塗りの四角を1個置く。
+「緑の巻き口」（横0.66〜0.98、縦0.34〜0.66）に、直径0.08の緑のガッシュの塗りの小さく揺れる円を16個敷き詰める。
+「巻きの内側」（横0.66〜0.98、縦0.34〜0.66）に、直径0.062の黒の水彩の濃い塗りの円を16個敷き詰める。
+「巻きの層」（横0.664〜0.984、縦0.34〜0.66）に、直径0.044の緑のペンの空の太い円を16個敷き詰める。
+「緑の芯」（横0.66〜0.98、縦0.34〜0.66）に、直径0.019の黒のガッシュの塗りの円を16個敷き詰める。
+
+「穴のあいた白い蓮根」
+「左下の切り口」（横0.02〜0.34、縦0.66〜0.98）に、直径0.164の白のガッシュの塗りの小さく揺れる円を4個敷き詰める。
+「左奥の穴」（横0.1、縦0.69から横0.135、縦0.705から横0.15、縦0.74から横0.135、縦0.775から横0.1、縦0.79から横0.065、縦0.775から横0.05、縦0.74から横0.065、縦0.705から横0.1、縦0.69まで）に、直径0.027の灰のガッシュの塗りの円を8個並べる。
+「右奥の穴」（横0.26、縦0.69から横0.295、縦0.705から横0.31、縦0.74から横0.295、縦0.775から横0.26、縦0.79から横0.225、縦0.775から横0.21、縦0.74から横0.225、縦0.705から横0.26、縦0.69まで）に、直径0.027の灰のガッシュの塗りの円を8個並べる。
+「左手前の穴」（横0.1、縦0.85から横0.135、縦0.865から横0.15、縦0.9から横0.135、縦0.935から横0.1、縦0.95から横0.065、縦0.935から横0.05、縦0.9から横0.065、縦0.865から横0.1、縦0.85まで）に、直径0.027の灰のガッシュの塗りの円を8個並べる。
+「右手前の穴」（横0.26、縦0.85から横0.295、縦0.865から横0.31、縦0.9から横0.295、縦0.935から横0.26、縦0.95から横0.225、縦0.935から横0.21、縦0.9から横0.225、縦0.865から横0.26、縦0.85まで）に、直径0.027の灰のガッシュの塗りの円を8個並べる。
+「切り口の芯」（横0.02〜0.34、縦0.66〜0.98）に、直径0.015の灰のペンの塗りの円を4個敷き詰める。
+
+「渦を巻いた卵色の伊達巻」
+「下の中央」（横0.5、縦0.82）に、幅0.314、高さ0.314の橙のガッシュの塗りの四角を1個置く。
+「卵の外巻き」（横0.34〜0.66、縦0.66〜0.98）に、直径0.155の黄のガッシュの塗りの小さく揺れる円を4個敷き詰める。
+「焼き色の輪」（横0.34〜0.66、縦0.66〜0.98）に、直径0.12の橙のガッシュの塗りの円を4個敷き詰める。
+「卵の折り返し」（横0.353〜0.673、縦0.66〜0.98）に、直径0.103の黄のガッシュの塗りの円を4個敷き詰める。
+「内巻きの影」（横0.35〜0.67、縦0.651〜0.971）に、直径0.072の橙のガッシュの塗りの円を4個敷き詰める。
+「内巻きの折り返し」（横0.335〜0.655、縦0.653〜0.973）に、直径0.058の黄のガッシュの塗りの円を4個敷き詰める。
+「渦の芯」（横0.338〜0.658、縦0.661〜0.981）に、直径0.029の橙のガッシュの塗りの円を4個敷き詰める。
+
+「菊の花に切った白い蕪」
+「右下の丸み」（横0.82、縦0.82）に、直径0.315の白の水彩の塗りの円を1個置く。
+「菊の横」（横0.82、縦0.82）に、幅0.314、高さ0.033の白のガッシュの塗りの楕円を1個置く。
+「菊の右下」（横0.82、縦0.82）に、幅0.318、高さ0.034の回転15.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の右下」（横0.82、縦0.82）に、幅0.339、高さ0.035の回転30.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の対角」（横0.82、縦0.82）に、幅0.378、高さ0.036の回転45.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の下」（横0.82、縦0.82）に、幅0.339、高さ0.035の回転60.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の下」（横0.82、縦0.82）に、幅0.318、高さ0.034の回転75.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の縦」（横0.82、縦0.82）に、幅0.314、高さ0.033の回転90.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の左下」（横0.82、縦0.82）に、幅0.318、高さ0.034の回転105.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の左下」（横0.82、縦0.82）に、幅0.339、高さ0.035の回転120.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の対角」（横0.82、縦0.82）に、幅0.378、高さ0.036の回転135.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の左」（横0.82、縦0.82）に、幅0.339、高さ0.035の回転150.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の左」（横0.82、縦0.82）に、幅0.318、高さ0.034の回転165.0度の白のガッシュの塗りの楕円を1個置く。
+「菊の芯」（横0.82、縦0.82）に、直径0.087の灰の鉛筆の薄い細かい疎な点描の円を1個置く。
+
+「梅の花のかたちに抜いた真っ赤な人参が、ひとつだけ大きく」
+「中央の黒い底」（横0.5、縦0.5）に、幅0.316、高さ0.316の黒のガッシュの塗りの四角を1個置く。
+「梅の上弁」（横0.5、縦0.418）に、直径0.144の赤のガッシュの濃い塗りの小さく揺れる円を1個置く。
+「梅の左弁」（横0.418、縦0.478）に、直径0.144の赤のガッシュの濃い塗りの小さく揺れる円を1個置く。
+「梅の右弁」（横0.582、縦0.478）に、直径0.144の赤のガッシュの濃い塗りの小さく揺れる円を1個置く。
+「梅の左下弁」（横0.446、縦0.582）に、直径0.144の赤のガッシュの濃い塗りの小さく揺れる円を1個置く。
+「梅の右下弁」（横0.554、縦0.582）に、直径0.144の赤のガッシュの濃い塗りの小さく揺れる円を1個置く。
+「梅の切り芯」（横0.5、縦0.505）に、直径0.112の赤のガッシュの濃い塗りの円を1個置く。
+
+「三つずつ三段に仕切られて、九つの部屋」
+「左の仕切り」（横0.34、縦0.5）に、幅0.012、高さ0.96の黒のガッシュの塗りの四角を1個置く。
+「右の仕切り」（横0.66、縦0.5）に、幅0.012、高さ0.96の黒のガッシュの塗りの四角を1個置く。
+「上の仕切り」（横0.5、縦0.34）に、幅0.96、高さ0.012の黒のガッシュの塗りの四角を1個置く。
+「下の仕切り」（横0.5、縦0.66）に、幅0.96、高さ0.012の黒のガッシュの塗りの四角を1個置く。
+
+「黒い漆の重箱」
+「漆の左縁」（横0.014、縦0.5）に、幅0.015、高さ0.986の黒の製図ペンの塗りの四角を1個置く。
+「漆の右縁」（横0.986、縦0.5）に、幅0.015、高さ0.986の黒の製図ペンの塗りの四角を1個置く。
+「漆の上縁」（横0.5、縦0.014）に、幅0.986、高さ0.015の黒の製図ペンの塗りの四角を1個置く。
+「漆の下縁」（横0.5、縦0.986）に、幅0.986、高さ0.015の黒の製図ペンの塗りの四角を1個置く。
+「漆の内縁」（横0.5、縦0.5）に、幅0.957、高さ0.957の黒の製図ペンの空のごく太い四角を1個置く。
 ```
 
 </details>
 
 ### Change the tool
 
-Change one tool word in the DDL, and the same shapes are drawn another way. In the animation below, every drawing sentence of the DDL is set to the same single tool, one tool per frame. Apart from the tool, the DDL is the same, and the LLM is not called.
+Change one tool word in the DDL, and the same shapes are drawn another way. The animation below takes the DDL written for the sentence in [the example above](#example-sentence--ddl--svg), which names the technical pen in 21 places, and sets all of them to the same single tool, one tool per frame. Apart from the tool, it is the DDL of the example above, and the LLM is not called.
 
-```
-On the night of the blackout, candles flickered to life in the apartment windows, one by one, until an uneven grid of light emerged from the darkness.
-```
-
-<!-- Work 763e2b5a and its children e5abfbb4 (etching), 506cc532 (silverpoint), ff141585, 2bf6d565, a8715026, drawn with "Change the touches" (Same tool for every sentence) in the work edit menu, exported with the web's "Transition animation" (GIF, 480×480, cut, 0.8 s each, endless loop. I-030). The web exported the works oldest first (silverpoint before etching); frames 2 and 3 were then swapped to match the Japanese version, with every frame's pixels unchanged (0.25 MiB). The DDL names a tool in only 13 of its 33 drawing sentences; "Same tool for every sentence" writes the tool word into the other 20 too -->
+<!-- Work dec98d55 and its children 04384a08, 458663a1, 05141311, ade8cad6, 4b323702, drawn with `inku-cli refine perform dec98d55 --kind tool --all-tools TOOL --save-history` and exported with `inku-cli export-animation dec98d55 04384a08 458663a1 05141311 ade8cad6 4b323702 --pattern cut --hold 0.8 --height 480` (Build 1849, render engine 134, GIF, 480×480, 6 frames, cut, 0.8 s each, endless loop, 0.43 MiB. I-030) -->
 <p align="center">
-  <img src="docs/assets/readme/candle-touches.en.gif" width="420" alt="The same picture of an apartment block, with candles lit in nine windows, changes its tool every 0.8 seconds. The original. A picture scored in fine slanting parallel lines. A picture in grainy, fine horizontal streaks. A picture with a gray wash spreading wide over the ground. Coarse-pixel windows on a bright pale blue and pink ground. A picture crossed by broad gray, white, and orange strokes of a knife">
+  <img src="docs/assets/readme/squares-touches.en.gif" width="420" alt="The same nested, turning squares with a red square at the center change their tool every 0.8 seconds. The original, in flat black and white. Fine crossing lines that turn it into shades of gray. A sandy grain that also speckles the red. Wavy, bleeding grays with a pale red center. Coarse pixel edges with navy and plum stripes. Broad white, gray, black, and red strokes of a knife">
 </p>
-<p align="center"><sub>Frames in order: the original (pen, watercolor) → etching → silverpoint → watercolor → digital → painting knife</sub></p>
-<p align="center"><sub>Model GPT-6.1 Sol · color catalog Lantern &amp; Dew · seed 8069091770428325</sub></p>
-
-In the original picture, a large gray square stands for the apartment block on a black ground, and gray window rectangles are lined up on it, five across and four down. Nine of the windows glow with an orange or yellow oval of light, each with a small candle and a flame inside.
-
-<details>
-<summary>The original DDL (43 lines)</summary>
-
-```
-Aspect ratio 1:1.
-fill the background with black.
-
-"the dark building"
-place one gray faint flat square width 0.86, height 0.88 at horizontal 0.5, vertical 0.49.
-place one gray faint flat square width 0.86, height 0.88 at horizontal 0.5, vertical 0.49.
-
-"apartment windows"
-line up five gray pen flat squares width 0.09, height 0.12 rotated 0.0 degrees from horizontal 0.22, vertical 0.25 to horizontal 0.78, vertical 0.25.
-line up five gray pen flat squares width 0.09, height 0.12 rotated 0.0 degrees from horizontal 0.22, vertical 0.41 to horizontal 0.78, vertical 0.41.
-line up five gray pen flat squares width 0.09, height 0.12 rotated 0.0 degrees from horizontal 0.22, vertical 0.57 to horizontal 0.78, vertical 0.57.
-line up five gray pen flat squares width 0.09, height 0.12 rotated 0.0 degrees from horizontal 0.22, vertical 0.73 to horizontal 0.78, vertical 0.73.
-
-"Small, broken patches of light"
-place one orange faint watercolor ellipse width 0.066, height 0.086 at horizontal 0.22, vertical 0.25.
-place one yellow faint watercolor ellipse width 0.05, height 0.074 at horizontal 0.64, vertical 0.25.
-place one orange faint watercolor ellipse width 0.054, height 0.078 at horizontal 0.36, vertical 0.41.
-place one yellow faint watercolor ellipse width 0.072, height 0.094 at horizontal 0.5, vertical 0.41.
-place one orange faint watercolor ellipse width 0.045, height 0.064 at horizontal 0.78, vertical 0.41.
-place one orange faint watercolor ellipse width 0.052, height 0.074 at horizontal 0.22, vertical 0.57.
-place one yellow faint watercolor ellipse width 0.068, height 0.09 at horizontal 0.64, vertical 0.57.
-place one orange faint watercolor ellipse width 0.06, height 0.08 at horizontal 0.5, vertical 0.73.
-place one yellow faint watercolor ellipse width 0.046, height 0.07 at horizontal 0.78, vertical 0.73.
-
-"candles flickered to life"
-place one white flat square width 0.008, height 0.025 at horizontal 0.22, vertical 0.275.
-draw one yellow thick swaying line from horizontal 0.22, vertical 0.26 to horizontal 0.223, vertical 0.239.
-place one yellow flat square width 0.007, height 0.022 at horizontal 0.64, vertical 0.276.
-draw one orange thick swaying line from horizontal 0.64, vertical 0.263 to horizontal 0.636, vertical 0.245.
-place one white flat square width 0.008, height 0.024 at horizontal 0.36, vertical 0.435.
-draw one yellow thick swaying line from horizontal 0.36, vertical 0.421 to horizontal 0.363, vertical 0.402.
-place one white flat square width 0.009, height 0.028 at horizontal 0.5, vertical 0.435.
-draw one yellow thick swaying line from horizontal 0.5, vertical 0.419 to horizontal 0.495, vertical 0.395.
-place one yellow flat square width 0.006, height 0.02 at horizontal 0.78, vertical 0.437.
-draw one orange thick swaying line from horizontal 0.78, vertical 0.425 to horizontal 0.783, vertical 0.411.
-place one yellow flat square width 0.007, height 0.023 at horizontal 0.22, vertical 0.595.
-draw one yellow thick swaying line from horizontal 0.22, vertical 0.581 to horizontal 0.216, vertical 0.563.
-place one white flat square width 0.009, height 0.026 at horizontal 0.64, vertical 0.595.
-draw one yellow thick swaying line from horizontal 0.64, vertical 0.58 to horizontal 0.645, vertical 0.557.
-place one white flat square width 0.008, height 0.024 at horizontal 0.5, vertical 0.755.
-draw one yellow thick swaying line from horizontal 0.5, vertical 0.741 to horizontal 0.496, vertical 0.721.
-place one yellow flat square width 0.006, height 0.021 at horizontal 0.78, vertical 0.755.
-draw one orange thick swaying line from horizontal 0.78, vertical 0.743 to horizontal 0.783, vertical 0.728.
-```
-
-</details>
+<p align="center"><sub>Frames in order: the original (technical pen) → etching → silverpoint → watercolor → digital → painting knife</sub></p>
+<p align="center"><sub>Model Claude Opus 5.6 · color catalog Ink &amp; Porcelain · seed 3824429879782648</sub></p>
 
 ### Vocabulary
 

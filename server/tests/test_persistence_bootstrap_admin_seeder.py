@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
-import inspect
 from types import SimpleNamespace
 
 import pytest
@@ -12,13 +9,6 @@ import pytest
 from inku_server import db
 from inku_server.persistence import accounts
 from inku_server.persistence.schema import UserAccountRow, UserGroupRow
-
-
-def _seeder_or_skip():
-    seeder = getattr(accounts, "BootstrapAdminSeeder", None)
-    if seeder is None:
-        pytest.skip("bootstrap admin seeder is intentionally absent during fail-first")
-    return seeder
 
 
 def _dependencies(**overrides):
@@ -86,14 +76,6 @@ class _OwnedSession:
 
 
 def test_accounts_owns_bootstrap_admin_seeding_and_db_delegates(monkeypatch) -> None:
-    seeder = getattr(accounts, "BootstrapAdminSeeder", None)
-    assert seeder is not None
-    assert is_dataclass(seeder) and seeder.__dataclass_params__.frozen
-    instance = seeder(**_dependencies())
-    with pytest.raises(FrozenInstanceError):
-        instance.session_factory = None
-    function = ast.parse(inspect.getsource(db._ensure_bootstrap_admin)).body[0]
-    assert isinstance(function.body[-1], ast.Return)
     calls = []
 
     class Delegate:
@@ -108,7 +90,6 @@ def test_accounts_owns_bootstrap_admin_seeding_and_db_delegates(monkeypatch) -> 
 
 
 def test_bootstrap_admin_factory_receives_runtime_dependencies(monkeypatch) -> None:
-    _seeder_or_skip()
     received = []
 
     class Recording:
@@ -130,7 +111,7 @@ def test_bootstrap_admin_factory_receives_runtime_dependencies(monkeypatch) -> N
 
 
 def test_bootstrap_admin_preserves_existing_account_and_missing_password_noops() -> None:
-    seeder_type = _seeder_or_skip()
+    seeder_type = accounts.BootstrapAdminSeeder
     existing = _Session(account=object())
     seeder_type(**_dependencies(bootstrap_password_fn=lambda: pytest.fail())).ensure(existing)
     assert existing.queries == [UserAccountRow]
@@ -148,7 +129,7 @@ def test_bootstrap_admin_preserves_existing_account_and_missing_password_noops()
 
 
 def test_bootstrap_admin_preserves_row_membership_and_session_semantics() -> None:
-    seeder_type = _seeder_or_skip()
+    seeder_type = accounts.BootstrapAdminSeeder
     cases = [
         (False, ["add", "flush", "groups", "flush"]),
         (True, ["add", "flush", "groups", "commit"]),

@@ -35,13 +35,6 @@ def _history_row(item_id: str, user_id: str) -> HistoryRow:
     )
 
 
-def _writer_or_skip():
-    owner = getattr(history, "HistoryOwnedDataPurgeWriter", None)
-    if owner is None:
-        pytest.skip("production owner is intentionally absent during fail-first")
-    return owner
-
-
 def test_history_owned_data_purge_writer_owns_delete_all_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -60,7 +53,7 @@ def test_history_owned_data_purge_writer_owns_delete_all_and_db_delegates(
 
 
 def test_owned_data_purge_deletes_only_the_owners_history_domain_rows() -> None:
-    writer_type = _writer_or_skip()
+    writer_type = history.HistoryOwnedDataPurgeWriter
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autocommit=False, autoflush=False)
@@ -172,7 +165,7 @@ def test_owned_data_purge_deletes_only_the_owners_history_domain_rows() -> None:
 def test_owned_data_purge_preserves_order_commit_and_empty_behavior(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    writer_type = _writer_or_skip()
+    writer_type = history.HistoryOwnedDataPurgeWriter
 
     def run(ids: list[str]) -> list[object]:
         events: list[object] = []
@@ -249,7 +242,7 @@ def test_owned_data_purge_preserves_order_commit_and_empty_behavior(
 
 
 def test_owned_data_purge_propagates_each_dependency_failure_without_retry() -> None:
-    writer_type = _writer_or_skip()
+    writer_type = history.HistoryOwnedDataPurgeWriter
 
     class IntendedFailure(RuntimeError):
         pass

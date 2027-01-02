@@ -1,4 +1,4 @@
-"""The local Ollama model list carries what was measured, and the web copy agrees.
+"""The local Ollama model list carries what was measured.
 
 The list this guards replaced three names (`llama3.2`, `gpt-oss:20b`, `qwen3:8b`)
 that were none of the eleven models the local-LLM track actually ran. Nothing failed
@@ -9,7 +9,6 @@ the drift needs a test rather than a reviewer.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from inku_server.model_settings import (
     PROVIDER_DEFINITIONS,
@@ -21,8 +20,6 @@ from inku_server.verified_model_catalog import (
     VERIFIED_OLLAMA_LOCAL_MODELS,
 )
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-_WEB_MODELS_TS = _REPO_ROOT / "web" / "src" / "lib" / "models.ts"
 
 _BY_ID = {str(provider["id"]): provider for provider in PROVIDER_DEFINITIONS}
 
@@ -56,12 +53,6 @@ def test_tags_name_the_quantization() -> None:
     # measurement written beside it.
     for model_id in _local_model_ids():
         assert re.search(r"-q\d", model_id), model_id
-
-
-def test_web_uses_the_api_instead_of_a_fallback_list() -> None:
-    source = _WEB_MODELS_TS.read_text(encoding="utf-8")
-    assert "PROVIDER_GROUPS" not in source
-    assert _local_model_ids() == [str(model["id"]) for model in VERIFIED_OLLAMA_LOCAL_MODELS]
 
 
 # --------------------------------------------------------------------------

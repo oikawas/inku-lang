@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import ast
 from dataclasses import FrozenInstanceError, is_dataclass
-import importlib
-import importlib.util
 import inspect
 from types import SimpleNamespace
 
@@ -13,21 +11,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from inku_server import db
-
-okugaki = (
-    importlib.import_module("inku_server.persistence.okugaki")
-    if importlib.util.find_spec("inku_server.persistence.okugaki") is not None
-    else None
-)
-
-
-def _store_or_skip():
-    if okugaki is None:
-        pytest.skip("production Okugaki module is intentionally absent during fail-first")
-    store = getattr(okugaki, "OkugakiStore", None)
-    if store is None:
-        pytest.skip("production Okugaki owner is intentionally absent during fail-first")
-    return store
+from inku_server.persistence import okugaki
 
 
 def _row(**overrides: object) -> SimpleNamespace:
@@ -104,7 +88,6 @@ def test_persistence_okugaki_owns_store_and_db_delegates(monkeypatch: pytest.Mon
 
 
 def test_projection_keeps_json_fallbacks_and_exact_shape() -> None:
-    _store_or_skip()
     assert okugaki.okugaki_to_dict(_row(
         branch_snapshot_json="bad", warnings_json=None, fact_sheet_json="[]"
     )) == {
@@ -123,7 +106,7 @@ def test_projection_keeps_json_fallbacks_and_exact_shape() -> None:
 def test_add_preserves_precheck_target_rejection_and_integrity_recovery(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    store_type = _store_or_skip()
+    store_type = okugaki.OkugakiStore
     monkeypatch.setattr(okugaki.access, "_owned_by", lambda *_args: object())
     monkeypatch.setattr(okugaki.access, "_readable_node", lambda *_args: object())
 
@@ -193,7 +176,7 @@ def test_add_preserves_precheck_target_rejection_and_integrity_recovery(
 
 
 def test_list_and_lookup_keep_distinct_read_and_owner_boundaries(monkeypatch: pytest.MonkeyPatch) -> None:
-    store_type = _store_or_skip()
+    store_type = okugaki.OkugakiStore
     read_calls: list[tuple[object, ...]] = []
     owner_calls: list[tuple[object, ...]] = []
     monkeypatch.setattr(
@@ -241,7 +224,7 @@ def test_list_and_lookup_keep_distinct_read_and_owner_boundaries(monkeypatch: py
 def test_delete_preserves_writable_boundary_commit_and_false_short_circuit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    store_type = _store_or_skip()
+    store_type = okugaki.OkugakiStore
     write_calls: list[tuple[object, ...]] = []
     monkeypatch.setattr(
         okugaki.access,

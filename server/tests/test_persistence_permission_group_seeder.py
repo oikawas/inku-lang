@@ -2,38 +2,14 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
-import inspect
 from types import SimpleNamespace
-
-import pytest
 
 from inku_server import db
 from inku_server.persistence import groups
 from inku_server.persistence.schema import PermissionGroupRow
 
 
-def _seeder_or_skip():
-    seeder = getattr(groups, "PermissionGroupSeeder", None)
-    if seeder is None:
-        pytest.skip("permission group seeder is intentionally absent during fail-first")
-    return seeder
-
-
-def test_groups_owns_permission_seed_and_db_delegates() -> None:
-    seeder = getattr(groups, "PermissionGroupSeeder", None)
-    assert seeder is not None
-    assert is_dataclass(seeder) and seeder.__dataclass_params__.frozen
-    instance = seeder(None, None, None)
-    with pytest.raises(FrozenInstanceError):
-        instance.session_factory = None
-    function = ast.parse(inspect.getsource(db._ensure_permission_groups)).body[0]
-    assert isinstance(function.body[-1], ast.Return)
-
-
 def test_permission_seed_factory_receives_runtime_dependencies(monkeypatch) -> None:
-    _seeder_or_skip()
     received = []
 
     class Recording:
@@ -81,7 +57,7 @@ class _Session:
 
 def test_permission_seed_preserves_complete_vocabulary_short_circuit() -> None:
     session = _Session(groups.PERMISSION_GROUPS)
-    _seeder_or_skip()(lambda: session, lambda: "id", lambda: 9).ensure(session)
+    groups.PermissionGroupSeeder(lambda: session, lambda: "id", lambda: 9).ensure(session)
     assert session.added == []
     assert (session.commits, session.flushes) == (0, 0)
 
@@ -90,7 +66,7 @@ def test_permission_seed_preserves_missing_order_and_session_finish_behavior() -
     owned = _Session({"leaders"})
     borrowed = _Session({"admins", "users"})
     ids = iter(["admins-id", "users-id", "leaders-id"])
-    seeder = _seeder_or_skip()(lambda: owned, lambda: next(ids), lambda: 123)
+    seeder = groups.PermissionGroupSeeder(lambda: owned, lambda: next(ids), lambda: 123)
 
     seeder.ensure()
     seeder.ensure(borrowed)

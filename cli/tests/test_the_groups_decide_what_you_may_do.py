@@ -63,14 +63,14 @@ def live_server(tmp_path_factory):
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
             if proc.poll() is not None:
-                pytest.skip("the server process exited before it was ready")
+                pytest.fail("the server process exited before it was ready")
             try:
                 with urllib.request.urlopen(f"{base}/health", timeout=2):
                     break
             except (urllib.error.URLError, ConnectionError, TimeoutError):
                 time.sleep(0.5)
         else:
-            pytest.skip("the server did not come up in time")
+            pytest.fail("the server did not come up in time")
 
         config = tmp / "cli-config.json"
         yield base, config

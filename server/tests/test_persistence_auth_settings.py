@@ -12,13 +12,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "AuthSettingsStore", None)
-    if store is None:
-        pytest.skip("auth settings store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_auth_settings_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -67,7 +60,6 @@ def test_settings_owns_auth_settings_and_db_delegates(
 
 
 def test_auth_environment_defaults_preserve_current_parsing() -> None:
-    _store_or_skip()
     values = {
         "INKU_AUTH_GOOGLE_ENABLED": "yes",
         "INKU_AUTH_LOCAL_ENABLED": " true ",
@@ -99,7 +91,7 @@ class _AppSettings:
 
 
 def test_auth_store_preserves_stored_precedence_and_update() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.AuthSettingsStore
     dependency = _AppSettings({"google_enabled": 0, "unrelated": True})
     values = {
         "INKU_AUTH_GOOGLE_ENABLED": "true",
@@ -120,7 +112,7 @@ def test_auth_store_preserves_stored_precedence_and_update() -> None:
 
 
 def test_auth_store_preserves_missing_rows_and_exceptions() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.AuthSettingsStore
     def defaults(_key, default):
         return default
 

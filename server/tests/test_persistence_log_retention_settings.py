@@ -12,13 +12,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "LogRetentionSettingsStore", None)
-    if store is None:
-        pytest.skip("log-retention store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_log_retention_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -68,7 +61,6 @@ def test_settings_owns_log_retention_and_db_delegates(
 def test_log_retention_normalization_preserves_defaults_and_validation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _store_or_skip()
     monkeypatch.setattr(
         settings,
         "LOG_RETENTION_DEFAULT_SETTINGS",
@@ -114,7 +106,7 @@ class _AppSettings:
 
 
 def test_log_retention_store_preserves_read_and_write() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.LogRetentionSettingsStore
     dependency = _AppSettings(
         {"enabled": False, "retention_days": "14", "rotate": "monthly", "compress": False}
     )
@@ -136,7 +128,7 @@ def test_log_retention_store_preserves_read_and_write() -> None:
 
 
 def test_log_retention_store_preserves_validation_and_exceptions() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.LogRetentionSettingsStore
     dependency = _AppSettings(None)
     with pytest.raises(ValueError, match="between 1 and 3650"):
         store_type(dependency).update(True, 0, "daily", True)

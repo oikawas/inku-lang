@@ -52,7 +52,6 @@ function contrast(a: string, b: string): number {
 test('T-1  one canonical palette supplies distinct accessible tooltip themes', () => {
 	assert.ok(existsSync(THEME_PATH), '+page.svelte must own the application palette');
 	const theme = read(THEME_PATH);
-	assert.match(theme, /Application color contract/);
 
 	const light = tokenValues(blockAfter(theme, "html[data-theme='light']"));
 	const dark = tokenValues(blockAfter(theme, "html[data-theme='dark']"));

@@ -13,13 +13,6 @@ from inku_server import db
 from inku_server.persistence import accounts
 
 
-def _updater_or_skip():
-    updater = getattr(accounts, "CurrentUserProfileUpdater", None)
-    if updater is None:
-        pytest.skip("current-user profile updater is intentionally absent during fail-first")
-    return updater
-
-
 def test_accounts_owns_current_profile_updater_and_db_delegates(monkeypatch: pytest.MonkeyPatch) -> None:
     updater = getattr(accounts, "CurrentUserProfileUpdater", None)
     assert updater is not None, "persistence.accounts must own current-user profile updates"
@@ -85,7 +78,7 @@ class _Session:
 
 
 def _build(session: _Session, *, password_matches: bool = True):
-    updater_type = _updater_or_skip()
+    updater_type = accounts.CurrentUserProfileUpdater
 
     def project(row: object, group_name: str | None = None) -> dict:
         session.events.append(("project", row, group_name))

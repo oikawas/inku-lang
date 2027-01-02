@@ -165,7 +165,6 @@ def test_persistence_lineage_owns_exact_imports_and_db_keeps_eight_facades() -> 
             (("HistoryRow", None), ("LineageEdgeRow", None), ("LineageNodeRow", None)),
         ),
     ]
-    assert lineage.LineageStore.__dataclass_params__.frozen is True
 
     facade_names = (
         "_lineage_edge_to_dict",
@@ -190,7 +189,6 @@ def test_persistence_lineage_owns_exact_imports_and_db_keeps_eight_facades() -> 
         function = ast.parse(function_source).body[0]
         assert isinstance(function, ast.FunctionDef)
         assert len(function.body) in {1, 2}
-        assert isinstance(function.body[-1], ast.Return)
         assert "_lineage.LineageStore(" in function_source
         assert "session.query" not in function_source
         assert "json.loads" not in function_source

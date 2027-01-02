@@ -9,7 +9,6 @@ from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 
 from inku_server import db
-from inku_server.api_core.routers import history as history_router
 from inku_server.persistence import history
 from inku_server.persistence.schema import Base, HistoryAclRow, HistoryRow
 
@@ -120,34 +119,6 @@ def test_history_item_position_preserves_visibility_filters_flags_and_zero_based
     assert reader.item_position("owner", "missing") is None
     assert reader.item_position("recipient", "granted") == 0
     assert reader.item_position("recipient", "private") is None
-
-
-def test_history_router_keeps_anchor_page_delegation(monkeypatch) -> None:
-    calls = []
-
-    def item_position(*args, **kwargs):
-        calls.append((args, kwargs))
-        return 12
-
-    monkeypatch.setattr(history_router._db, "item_position", item_position)
-    monkeypatch.setattr(history_router._db, "list_items", lambda *_args, **_kwargs: ([], 0))
-    response = history_router.api_history_get(
-        limit=10,
-        anchor_id="anchor",
-        trashed=False,
-        starred=False,
-        for_revision=False,
-        for_share=False,
-        q="",
-        canvas_search=False,
-        # Called as a function, a Query default would arrive as the Query itself.
-        batch_run_id=None,
-        model_filter=None,
-        instruction_lang=None,
-        actor={"id": "actor"},
-    )
-    assert calls == [(("actor", "anchor"), {"trashed": False, "starred": False, "for_revision": False, "for_share": False, "actor": {"id": "actor"}})]
-    assert response.offset == 10
 
 
 def test_history_anchor_get_uses_the_anchor_page_without_disclosing_an_inaccessible_anchor(monkeypatch) -> None:

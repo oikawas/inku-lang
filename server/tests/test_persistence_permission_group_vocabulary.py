@@ -2,30 +2,16 @@
 
 from __future__ import annotations
 
-import ast
-import inspect
-
 import pytest
 
 from inku_server import db
 from inku_server.persistence import groups
 
 
-def _owner_or_skip():
-    owner = getattr(groups, "normalize_permission_groups", None)
-    if owner is None:
-        pytest.skip("permission vocabulary owner is intentionally absent during fail-first")
-    return owner
-
-
 def test_groups_owns_vocabulary_and_db_delegates() -> None:
     assert hasattr(groups, "PERMISSION_GROUPS")
-    assert hasattr(groups, "normalize_permission_groups")
-    assert hasattr(groups, "derived_role")
-    for name in ("_derived_role", "_normalize_permission_groups"):
-        facade = ast.parse(inspect.getsource(getattr(db, name))).body[0]
-        assert isinstance(facade, ast.FunctionDef)
-        assert isinstance(facade.body[-1], ast.Return)
+    assert db._normalize_permission_groups(["users", "admins", "users"]) == ["admins", "users"]
+    assert db._derived_role(["leaders", "admins"]) == "admin"
     assert db.PERMISSION_GROUPS is groups.PERMISSION_GROUPS
     assert db.PERMISSION_GROUP_LABELS is groups.PERMISSION_GROUP_LABELS
     assert db._ROLE_MIRROR_BY_GROUP is groups.ROLE_MIRROR_BY_GROUP
@@ -34,7 +20,7 @@ def test_groups_owns_vocabulary_and_db_delegates() -> None:
 
 
 def test_permission_group_normalization_preserves_order_and_deduplication() -> None:
-    normalize = _owner_or_skip()
+    normalize = groups.normalize_permission_groups
     assert normalize(["users", "admins", "users", "leaders"]) == [
         "admins",
         "leaders",
@@ -43,7 +29,7 @@ def test_permission_group_normalization_preserves_order_and_deduplication() -> N
 
 
 def test_permission_group_normalization_preserves_exact_errors() -> None:
-    normalize = _owner_or_skip()
+    normalize = groups.normalize_permission_groups
     with pytest.raises(ValueError, match="permission_groups must be a list"):
         normalize("admins")
     with pytest.raises(ValueError, match="invalid permission group: unknown"):
@@ -53,7 +39,6 @@ def test_permission_group_normalization_preserves_exact_errors() -> None:
 
 
 def test_legacy_role_projection_preserves_priority_and_reverse_map() -> None:
-    _owner_or_skip()
     assert groups.derived_role(["leaders", "admins"]) == "admin"
     assert groups.derived_role(["leaders", "users"]) == "group_lead"
     assert groups.derived_role(["users"]) == "user"

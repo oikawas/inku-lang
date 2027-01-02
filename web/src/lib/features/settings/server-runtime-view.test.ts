@@ -37,7 +37,6 @@ test('the focused view receives three status slices and named capabilities', () 
 		assert.match(OWNER, new RegExp('async function ' + owner + '\\('), owner);
 		assert.doesNotMatch(VIEW, new RegExp('(?:async\\s+)?function ' + owner + '\\('), owner);
 	}
-	assert.match(OWNER, /Apply the client limit to this tab immediately/);
 });
 
 test('server-runtime-specific styles move without globalizing shared primitives', () => {

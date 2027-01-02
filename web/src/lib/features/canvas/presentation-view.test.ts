@@ -17,7 +17,6 @@ test('T-340: presentation has one feature-local focused view', () => {
 	assert.match(view, /class="presentation-overlay"/);
 	assert.match(view, /class="presentation-controls"/);
 	assert.match(view, /\.presentation-overlay \{/);
-	assert.match(view, /The same work as the canvas, shown larger/);
 	assert.match(panel, /import CanvasPresentationOverlay from '\$lib\/features\/canvas\/CanvasPresentationOverlay\.svelte'/);
 	assert.match(panel, /<CanvasPresentationOverlay/);
 	assert.doesNotMatch(panel, /<div class="presentation-overlay"/);

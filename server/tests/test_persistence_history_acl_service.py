@@ -16,13 +16,6 @@ from inku_server.persistence import access
 from inku_server.persistence.schema import Base, HistoryRow, UserAccountRow
 
 
-def _service_or_skip():
-    service = getattr(access, "HistoryAclService", None)
-    if service is None:
-        pytest.skip("production ACL owner is intentionally absent during fail-first")
-    return service
-
-
 def test_persistence_access_owns_acl_service_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -71,7 +64,6 @@ def test_persistence_access_owns_acl_service_and_db_delegates(
 
 
 def test_acl_validation_preserves_messages_order_and_last_duplicate_wins() -> None:
-    _service_or_skip()
     assert access.validated_acl_entries([
         {"subject_type": "user", "subject_id": "a", "permission": "read"},
         {"subject_type": "org_group", "subject_id": "g", "permission": "read"},
@@ -125,7 +117,7 @@ def test_may_share_keeps_admin_and_owner_boundaries(monkeypatch: pytest.MonkeyPa
 def test_acl_service_preserves_list_order_replace_commit_and_exceptions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    service_type = _service_or_skip()
+    service_type = access.HistoryAclService
     monkeypatch.setattr(access, "may_share", lambda *_args: True)
     first = SimpleNamespace(
         id="acl-1", history_id="item", subject_type="user", subject_id="a", permission="read", at=1
@@ -221,7 +213,7 @@ def test_acl_service_preserves_list_order_replace_commit_and_exceptions(
 def test_acl_service_mutates_one_subject_and_cleans_up_without_widening(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    service_type = _service_or_skip()
+    service_type = access.HistoryAclService
     events: list[object] = []
 
     class Query:
@@ -314,7 +306,7 @@ def test_acl_subject_mutations_preserve_unrelated_rows_in_real_sqlite(tmp_path) 
         ))
         session.commit()
 
-    service = _service_or_skip()(
+    service = access.HistoryAclService(
         session_factory,
         lambda user_id: {"id": user_id, "permission_groups": ["users"], "group_id": None},
         lambda: 77,

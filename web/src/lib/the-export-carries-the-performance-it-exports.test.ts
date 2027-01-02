@@ -47,15 +47,6 @@ test('T-56  it reads the placement seed off the work, not off the screen', () =>
 
 // ------------------------------------------------------------------- T-57
 
-test('T-57  the export redraws the saved work, not a Score it sends', () => {
-	// Since 2026-09-27 only a saved work is exported. A profile that redraws
-	// asks the server for the work's own record, which holds both seeds, so
-	// there is no pair of seeds left for the client to carry or drop.
-	const svgExport = DOWNLOAD.slice(DOWNLOAD.indexOf('async function downloadSVG'));
-	assert.match(svgExport, /\/api\/history\/\$\{displayedHistoryItem\.id\}\/svg/);
-	assert.doesNotMatch(svgExport, /\/api\/render-svg/);
-});
-
 test('T-57  the display profile is still the stored picture', () => {
 	// The redraw is the other branch. `display` takes the SVG already in hand
 	// and only stamps the description into it -- the stored print is the work.

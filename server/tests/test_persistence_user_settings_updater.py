@@ -14,13 +14,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _updater_or_skip():
-    updater = getattr(settings, "UserSettingsUpdater", None)
-    if updater is None:
-        pytest.skip("user settings updater is intentionally absent during fail-first")
-    return updater
-
-
 def test_settings_owns_user_updater_and_db_delegates(monkeypatch: pytest.MonkeyPatch) -> None:
     updater = getattr(settings, "UserSettingsUpdater", None)
     assert updater is not None, "persistence.settings must own user UI/settings updates"
@@ -103,7 +96,7 @@ class _Session:
 
 
 def _build(session: _Session):
-    updater_type = _updater_or_skip()
+    updater_type = settings.UserSettingsUpdater
 
     def project(row: object, group_name: str | None = None) -> dict:
         session.events.append(("project", row, group_name))
@@ -113,7 +106,6 @@ def _build(session: _Session):
 
 
 def test_user_settings_preserves_normalizer_theme_and_missing_results() -> None:
-    _updater_or_skip()
     assert settings.normalize_history_strip_fields(None) == ["generation", "model"]
     assert settings.normalize_history_strip_fields([]) == []
     assert settings.normalize_history_strip_fields(["bytes", "generation", "bytes", "nope"]) == [
@@ -168,7 +160,6 @@ def test_user_settings_preserves_validation_before_write() -> None:
 def test_user_settings_preserves_json_merge_transaction_and_exceptions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _updater_or_skip()
     row = SimpleNamespace(
         id="u",
         group_id="g",

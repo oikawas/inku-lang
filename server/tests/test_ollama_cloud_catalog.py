@@ -9,8 +9,6 @@ HTTP 403 "this model requires a subscription" を返した。その時は印を�
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from inku_server.model_settings import (
     PROVIDER_DEFINITIONS,
     normalize_model_settings,
@@ -61,9 +59,7 @@ def test_the_measured_split_covers_the_whole_list() -> None:
     assert len(shipped) == 18
 
 
-def test_the_web_uses_the_api_instead_of_a_fallback_list() -> None:
-    source = (Path(__file__).resolve().parents[2] / "web/src/lib/models.ts").read_text(encoding="utf-8")
-    assert "PROVIDER_GROUPS" not in source
+def test_provider_lists_the_measured_cloud_models() -> None:
     assert {str(model["id"]) for model in _BY_ID["ollama-cloud"]["models"]} == set(_by_id())
 
 

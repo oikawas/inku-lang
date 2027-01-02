@@ -4010,7 +4010,7 @@ def command_render_score(args: argparse.Namespace) -> int:
     try:
         rendered, _ = client.request("POST", "/api/render-score", data=request_data)
     except CliError as exc:
-        raise CliError("the server must answer POST /api/render-score") from exc
+        raise CliError(f"the server must answer POST /api/render-score: {exc}") from exc
     if not isinstance(rendered, dict):
         raise CliError("/api/render-score did not return an object")
     required = (
@@ -4114,7 +4114,7 @@ def command_replay(args: argparse.Namespace) -> int:
             },
         )
     except CliError as exc:
-        raise CliError("the server must answer POST /api/render-score") from exc
+        raise CliError(f"the server must answer POST /api/render-score: {exc}") from exc
     if not isinstance(rendered, dict):
         raise CliError("/api/render-score did not return an object")
     required = ("score", "svg", "render_hash", "svg_sha256", "render_engine_version")

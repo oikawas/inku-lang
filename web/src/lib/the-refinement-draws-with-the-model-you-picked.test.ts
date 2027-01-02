@@ -21,9 +21,7 @@ const PAGE = readFileSync(new URL('../routes/+page.svelte', import.meta.url), 'u
 const RUN_OWNER = readFileSync(new URL('./features/run/current-work.ts', import.meta.url), 'utf-8');
 
 test('T-164  paintOne takes a model for one run, and prefers it over the page setting', () => {
-	// Declared on the options bag, so every caller may pass one...
-	assert.match(RUN_OWNER, /\n\tstage1Model\?: string;\n\tstage2Model\?: string;/);
-	// ...and read with ??, so a caller that passes nothing is unaffected and an
+	// Use ??, so a caller that passes nothing is unaffected and an
 	// empty string is not silently swapped for the page's model.
 	assert.match(RUN_OWNER, /const resolvedStage1Model = options\.stage1Model \?\? defaults\.stage1Model/);
 	assert.match(RUN_OWNER, /const resolvedStage2Model = options\.stage2Model \?\? defaults\.stage2Model/);

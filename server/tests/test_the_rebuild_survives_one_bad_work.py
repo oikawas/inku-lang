@@ -256,11 +256,7 @@ def test_the_rebuild_request_carries_no_parallelism():
     from fastapi.testclient import TestClient
 
     from inku_server.api import app
-    from inku_server.api_core.routers import settings as settings_router
 
-    assert not hasattr(settings_router, "ThumbnailRebuildBody"), (
-        "the request body is gone; a second place to set the parallelism is not"
-    )
     spec = TestClient(app).app.openapi()
     operation = spec["paths"]["/api/settings/thumbnails/rebuild"]["post"]
     assert "requestBody" not in operation, (

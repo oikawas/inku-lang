@@ -13,13 +13,6 @@ from inku_server import db
 from inku_server.persistence import accounts
 
 
-def _deleter_or_skip():
-    deleter = getattr(accounts, "UserAccountDeleter", None)
-    if deleter is None:
-        pytest.skip("account deleter is intentionally absent during fail-first")
-    return deleter
-
-
 def test_accounts_owns_deleter_and_db_delegates(monkeypatch: pytest.MonkeyPatch) -> None:
     deleter = getattr(accounts, "UserAccountDeleter", None)
     assert deleter is not None, "persistence.accounts must own account deletion"
@@ -60,7 +53,7 @@ def test_accounts_owns_deleter_and_db_delegates(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_deleter_preserves_actor_scope_and_missing_target() -> None:
-    deleter_type = _deleter_or_skip()
+    deleter_type = accounts.UserAccountDeleter
     row = SimpleNamespace(id="u")
 
     class Query:
@@ -126,7 +119,7 @@ def test_deleter_preserves_actor_scope_and_missing_target() -> None:
 
 
 def test_deleter_preserves_history_gate_and_complete_cleanup_order() -> None:
-    deleter_type = _deleter_or_skip()
+    deleter_type = accounts.UserAccountDeleter
     row = SimpleNamespace(id="u")
 
     def kind_of(target: object) -> str:
@@ -241,7 +234,7 @@ def test_deleter_preserves_history_gate_and_complete_cleanup_order() -> None:
 
 
 def test_deleter_exceptions_propagate() -> None:
-    deleter_type = _deleter_or_skip()
+    deleter_type = accounts.UserAccountDeleter
 
     class Session:
         def __enter__(self) -> Session:
@@ -272,7 +265,7 @@ def test_deleter_removes_only_the_accounts_pipeline_rows() -> None:
         UserAccountRow,
     )
 
-    deleter_type = _deleter_or_skip()
+    deleter_type = accounts.UserAccountDeleter
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autocommit=False, autoflush=False)

@@ -94,7 +94,14 @@ Composition, words, and model take longer because a model draws the work again. 
 
 ## Exhibit and share
 
-Tap **Exhibit** at the top of a work, to the left of the star, to fill the screen with the picture and play the work's music. Tap **Stop sound** to stop the music and **Close** to go back. It plays even when the iPhone is set to silent.
+Tap **Exhibit** at the top of a work, to the left of the star, to fill the screen with the work in three dimensions and play its music. It plays even when the iPhone is set to silent. It is the same exhibition as on the Web, Mac and iPad.
+
+- The controls at the bottom are, from the left, pause and resume, the original, the title and description (for a work that has them), viewing settings, and exit. On a narrow screen they show icons only.
+- Turn the iPhone sideways and the exhibition turns too. The screen stays on while the music sounds.
+- It pauses when you take out your headphones or move to another app; tap resume when you are back. If you move to another app while it is still being prepared, the exhibition closes.
+- With VoiceOver, the two-finger Z gesture closes it too.
+- A work that cannot be shown in three dimensions keeps its original picture while the music plays.
+- The viewing settings stay on this iPhone. Saving a movie is not available yet.
 
 Tap **Share** to open the iOS share sheet with the work's share card as an image. Choose a destination offered by the sheet, such as LINE. Choose what the card shows and its watermark in Settings under **Share cards and watermark**.
 
@@ -132,6 +139,6 @@ These are not available on iPhone. Use a Mac, an iPad, or the Web, and see [Crea
 
 - Editing instructions, **Change the placement**, and refining the ground or the sketch from life
 - Searching works, filters other than the star, and the lineage map
-- Provenance, comments, work titles, headnotes, and 3D
+- Provenance, comments, work titles, and headnotes
 - Exporting SVG, PNG, or animations
 - Drawing from an image file, batches, and demos

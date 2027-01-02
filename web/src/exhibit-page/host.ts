@@ -2,13 +2,15 @@
 //
 //   page ─▶ shell  {type:'ready'}                  open() may be called
 //                  {type:'settings', values}       the whole of them, to keep
+//                  {type:'playing', on}            the performance sounds or is
+//                                                  on its way, or no longer
 //                  {type:'closing'}                the exhibition is leaving
 //                  {type:'closed'}                 and its sound has ended
 //                  {type:'failed', reason}         see Failure
 //   page ─▶ shell  inkuExhibitOnpu {workId}        answered with the Onpu's
 //                                                  text, or null for none
 //   shell ─▶ page  inkuExhibit.open(input)         once; JSON text or object
-//                  inkuExhibit.pause()             put away
+//                  inkuExhibit.pause()             headphones taken out
 //                  inkuExhibit.close()             taken down from outside
 //                  inkuExhibit.sound()             where the performance is
 //
@@ -34,6 +36,7 @@ export type Failure = 'input' | 'page' | `sound:${string}`;
 export type ExhibitMessage =
 	| { type: 'ready' }
 	| { type: 'settings'; values: Record<string, string> }
+	| { type: 'playing'; on: boolean }
 	| { type: 'closing' }
 	| { type: 'closed' }
 	| { type: 'failed'; reason: Failure };

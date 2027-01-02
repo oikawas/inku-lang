@@ -79,47 +79,42 @@ import XCTest
         XCTAssertEqual(second?.starred, false)
     }
 
-    #if os(macOS)
-    func testTheExhibitPlaysWhileOpenAndStopsWhenClosed() async throws {
+    func testTheExhibitIsAnsweredWithTheMusicOfThePagesWork() async throws {
         let (model, work, folder) = try await library(score: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let audio = ExhibitAudio(), ui = WorkspaceUIState(onpuPlayer: audio)
-        let window = show(PhoneExhibitView(model: model, work: work, onClose: {}), model, ui)
-        try await until { audio.starts == 1 }
-        XCTAssertEqual(ui.onpuWorkID, work.id)
-        XCTAssertEqual(audio.cuts, 0)
-        window.contentView = NSView()
-        try await until { audio.cuts == 1 }
-        XCTAssertFalse(ui.onpuPlaying)
+        let session = exhibition(work, model, folder)
+        let answer = await session.answerOnpu(workID: work.id)
+        XCTAssertNotNil(try ExactJSON(data: Data(XCTUnwrap(answer).utf8))["schema"].string)
         XCTAssertNil(model.errorText)
     }
 
-    func testAWorkWithoutMusicKeepsThePictureAndRaisesNoAlert() async throws {
+    /// The page keeps its picture and says so itself; the app raises nothing.
+    func testAWorkWithoutMusicIsAnsweredWithNothingAndRaisesNoAlert() async throws {
         let (model, work, folder) = try await library(score: false)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let audio = ExhibitAudio(), ui = WorkspaceUIState(onpuPlayer: audio)
-        let window = show(PhoneExhibitView(model: model, work: work, onClose: {}), model, ui)
-        try await until { ui.onpuPlaying }
-        try await until { !ui.onpuPlaying }
-        XCTAssertEqual(audio.starts, 0)
+        let answer = await exhibition(work, model, folder).answerOnpu(workID: work.id)
+        XCTAssertNil(answer)
         XCTAssertNil(model.errorText)
-        window.contentView = NSView()
     }
 
-    func testTheExhibitIsSilentDuringARun() async throws {
+    /// The work page's work is offered until a run starts, which also closes an exhibition of it.
+    func testTheExhibitIsNotOfferedDuringARun() async throws {
         let (model, work, folder) = try await library(score: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let audio = ExhibitAudio(), ui = WorkspaceUIState(onpuPlayer: audio)
+        func offered() -> String? { ExhibitOffer.workID(of: work, unsaved: false, drawing: model.isBusy, elsewhere: false) }
+        XCTAssertEqual(offered(), work.id)
         let (gate, open) = AsyncStream.makeStream(of: Void.self)
         let running = Task { await model.performComparison(status: "fixture") { _ in for await _ in gate {} } }
-        try await until { model.isBusy }
-        let window = show(PhoneExhibitView(model: model, work: work, onClose: {}), model, ui)
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertFalse(ui.onpuPlaying)
-        XCTAssertEqual(audio.starts, 0)
+        for _ in 0..<500 where !model.isBusy { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(model.isBusy)
+        XCTAssertNil(offered())
         open.finish()
         _ = await running.value
-        window.contentView = NSView()
+    }
+
+    /// The session the window makes for a work, without its page.
+    private func exhibition(_ work: SavedWork, _ model: AppModel, _ folder: URL) -> ExhibitSession {
+        .of(work, model: model, registration: .init(root: folder, pageVersion: "", viewerBuild: "", onpuDirectory: ""))
     }
 
     private func library(score: Bool) async throws -> (AppModel, SavedWork, URL) {
@@ -138,25 +133,4 @@ import XCTest
         await model.initialize()
         return (model, work, folder)
     }
-
-    private func show(_ view: some View, _ model: AppModel, _ ui: WorkspaceUIState) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 393, height: 759), styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: view.environment(model.display).environment(ui))
-        window.contentView?.layoutSubtreeIfNeeded()
-        return window
-    }
-
-    private func until(_ done: () -> Bool) async throws {
-        for _ in 0..<500 where !done() { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertTrue(done())
-    }
-    #endif
-}
-
-@MainActor private final class ExhibitAudio: OnpuAudioPlaying {
-    var starts = 0, cuts = 0
-    func play(_ bytes: Data, notify: @escaping @MainActor @Sendable (OnpuAudioEvent) -> Void) { starts += 1; notify(.playing) }
-    func fadeOut() {}
-    func cut() { cuts += 1 }
 }

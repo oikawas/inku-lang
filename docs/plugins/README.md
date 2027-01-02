@@ -59,6 +59,54 @@ Every `*.ddl.json` is `inku.ddl-export.v2` (with `"saijiki": "inku.saijiki.v5"`)
 - All words: [water in Japanese](water.ja.ddl.json) / [English](water.en.ddl.json), [sky in Japanese](sky.ja.ddl.json) / [English](sky.en.ddl.json), [autumn grasses in Japanese](akikusa.ja.ddl.json) / [English](akikusa.en.ddl.json)
 - Single words: [stream](water-stream.en.ddl.json) and [ripples](water-ripples.en.ddl.json) (Japanese counterparts are also present)
 
-<img src="water.svg" width="420" alt="A pale indigo sea up to the horizon, with ripples spreading on the water, on a washi ground">
+## Sample pictures
 
-The words refer to the empty space, the gradation and the varied brushwork of Japanese painting. Pale faces are in silverpoint, which leaves no outline, and most near lines in a fine gouache brush that tapers, so the words do not push forward when laid over other things. The river leaves the paper between its banks as water, the sky follows the gradation of woodblock prints, and the silver grass follows the windswept masses of Rinpa autumn-grass paintings. They use the core's `emit`, `repeat`, `vary`, `transform`, and meaning words rather than new primitives or executable code. The zip supplies each preview PNG. The Web package check draws both Japanese and English examples as well as validating definitions.
+The words refer to the empty space, the gradation and the varied brushwork of Japanese painting. Pale faces are in silverpoint, which leaves no outline, and most near lines in a fine gouache brush that tapers, so the words do not push forward when laid over other things. The river leaves the paper between its banks as water, the sky follows the gradation of woodblock prints, and the silver grass follows the windswept masses of Rinpa autumn-grass paintings. They use the core's `emit`, `repeat`, `vary`, `transform`, and meaning words rather than new primitives or executable code. The zip supplies each Saijiki preview PNG. The Web package check draws both Japanese and English examples as well as validating definitions.
+
+The three pictures below were drawn straight from the DDL, without an LLM.
+
+### Water
+
+`{clouds}` is a word of the sky sample. Add both the water and the sky samples to draw this picture.
+
+```
+Aspect ratio 1:1.
+Fill the background with white.
+{sea}.
+Place one red gouache dense flat circle diameter 0.4 at horizontal 0.618034, vertical 0.3333.
+3 {clouds}.
+5 {ripples}.
+```
+
+<img src="water.png" width="420" alt="Under a white sky, a pale indigo sea spreads to the horizon. A large red circle right of center sits across the horizon, with three white and gray clouds passing in front of it. Short black wave lines and widening rings of ripples lie on the water">
+
+<sub>Color catalog Ink &amp; Season · seed 7</sub>
+
+### Sky
+
+```
+Aspect ratio 1:1.
+Fill the background with blue.
+Place one red gouache dense flat square width 0.44, height 0.05 at horizontal 0.5, vertical 0.42.
+Place one red gouache dense flat square width 0.36, height 0.035 at horizontal 0.5, vertical 0.52.
+Place one red gouache dense flat square width 0.04, height 0.4 at horizontal 0.37, vertical 0.62.
+Place one red gouache dense flat square width 0.04, height 0.4 at horizontal 0.63, vertical 0.62.
+60 {snow}.
+```
+
+<img src="sky.png" width="420" alt="A torii built of two level and two upright red bars stands in the middle of a deep blue ground. White snowflakes of different sizes are scattered all around and in front of it">
+
+<sub>Color catalog Ink &amp; Porcelain · seed 7</sub>
+
+### Autumn grasses
+
+```
+Aspect ratio 1:1.
+Fill the background with yellow.
+Place one white gouache dense flat circle diameter 0.56 at horizontal 0.62, vertical 0.4.
+14 {silver grass}.
+```
+
+<img src="akikusa.png" width="420" alt="A large white full moon right of center on a yellow ground. Silver grass lines the lower half of the picture, its gray plumes bowing to the right across the moon, with thin stems and leaves curving down">
+
+<sub>Color catalog Ink &amp; Porcelain · seed 7</sub>

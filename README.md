@@ -122,13 +122,26 @@ The output is SVG, so it stays sharp at any size. Edits and redraws form a deriv
 inku began as a generator of abstract pictures (getting it to interpret a sentence and draw a picture whose meaning comes through turned out to be harder than expected). It can now draw concrete motifs as well.
 
 - **Position and size in coordinates** — as in "at horizontal 0.6, vertical 0.4, width 0.1, height 0.3", position and size are given as fractions of the canvas. The turned squares above are written this way
-- **Motif words you can add** — plugins add words to the vocabulary. Scene words, for a stream, the sea, rain, or young leaves, draw their defined picture as it is. Object words, such as one for stars, can be placed like shapes, with position, count, size, and tilt. A plugin word is called by its name in braces, as in `{stars}.` A plugin holds word definitions (macros) that expand into the form of ordinary DDL
+- **Motif words you can add** — plugins add words to the vocabulary. Scene words, for a stream, the sea, rain, or silver grass, draw their defined picture as it is. Object words, such as one for reeds, can be placed like shapes, with position, count, size, and tilt. A plugin word is called by its name in braces, as in `Line up 9 width 0.072, height 0.36 {reeds} at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).` A plugin holds word definitions (macros) that expand into the form of ordinary DDL
 - **Composition** — the LLM can also choose a composition from general principles of painting, design, and music, decide the position and size of the motifs, and then write the DDL
 - **Starting from an image** — a model with Vision looks at a photo or a picture and writes DDL. It is an easy way to see what DDL can express. The result remains as editable DDL
 
-<table><tr><td><img src="docs/plugins/water.svg" width="420" alt="A plugin sample drawing a pale indigo sea up to the horizon, with ripples spreading on the water, on a washi ground"></td></tr></table>
+With the sample plugin "autumn grasses" added, these four lines draw the picture.
 
-This is the output of the plugin sample "water" (after the sea and the ripples of Japanese painting, drawn from `{sea}.` and `3 {ripples}.`). → [Plugin examples](docs/plugins/README.md)
+```
+Aspect ratio 1:1.
+Fill the background with yellow.
+Place one white gouache dense flat circle diameter 0.56 at horizontal 0.62, vertical 0.4.
+14 {silver grass}.
+```
+
+<!-- Plugin example: work 851ef2b3-d9cc-4d78-9bc4-8c36c0c2760b (v2.15.758 / Build 1851, render engine 134). A file holding these four lines was drawn with `inku-cli paint --input-mode ddl -f akikusa.ddl --catalog-mode fixed --color-catalog ink_porcelain --render-seed 7 --save-history` and written as a PNG with `inku-cli history png 851ef2b3 --size 840` -->
+<p align="center">
+  <img src="docs/plugins/akikusa.png" width="420" alt="A large white full moon right of center on a yellow ground. Silver grass lines the lower half of the picture, its gray plumes bowing to the right across the moon, with thin stems and leaves curving down">
+</p>
+<p align="center"><sub>Color catalog Ink &amp; Porcelain · seed 7 (drawn straight from the DDL, without an LLM)</sub></p>
+
+The picture uses the word `{silver grass}` of the sample "autumn grasses". The 14 is the number of front plumes, and the moon is a circle, a core word. → [Plugin examples](docs/plugins/README.md)
 
 Words of judgment or feeling, such as "beautifully" or "sadly", are not in the vocabulary. DDL can say only what can be checked by looking: shape, tool, position, motion, and relation. This is a design decision, to keep the LLM's nondeterminism out of DDL. What to express is up to the writer.
 

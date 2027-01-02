@@ -8,12 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- A width written in numbers for a line or ring inside a set, an alternation or a sequence repeated in order is now kept. This is DDL 48, DDL engine 97, Score 0.31.0 and render engine 132. The scores and pictures of works with neither a ring width nor a stated length are unchanged.
-
-- When you line up or scatter lines and state their length in numbers, such as "length 0.2", the lines now keep that length. Their thickness and tilt still vary. Rows that state no length, and saved works, are unchanged.
-
-- A ring can now be given a width in numbers, as a line can: an empty circle, an empty ellipse or an arc with `width 0.05` is drawn with that even width, with the brush marks of its tool. A width beside a height stays the size of an ellipse, and filled, textured and crescent shapes read as before. Saved works draw as before.
-
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.
@@ -1248,6 +1242,14 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.754 (2027-01-02 / Build 1847)
+
+- A width written in numbers for a line or ring inside a set, an alternation or a sequence repeated in order is now kept. This is DDL 48, DDL engine 97, Score 0.31.0 and render engine 132. The scores and pictures of works with neither a ring width nor a stated length are unchanged.
+
+- When you line up or scatter lines and state their length in numbers, such as "length 0.2", the lines now keep that length. Their thickness and tilt still vary. Rows that state no length, and saved works, are unchanged.
+
+- A ring can now be given a width in numbers, as a line can: an empty circle, an empty ellipse or an arc with `width 0.05` is drawn with that even width, with the brush marks of its tool. A width beside a height stays the size of an ellipse, and filled, textured and crescent shapes read as before. Saved works draw as before.
 
 ## v2.15.753 (2027-01-02 / Build 1846)
 

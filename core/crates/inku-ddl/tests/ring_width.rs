@@ -113,3 +113,74 @@ fn in_a_set_the_width_stays_with_its_own_ring() {
         assert_eq!(widths, [Some(0.05), None], "{source}");
     }
 }
+
+#[test]
+fn a_line_and_a_ring_keep_their_widths_in_a_set_and_in_a_sequence() {
+    // (sentence, (line width, ring width) for each mark)
+    type Widths = (Option<[f64; 2]>, Option<f64>);
+    const LINE: Widths = (Some([0.03, 0.03]), None);
+    const RING: Widths = (None, Some(0.04));
+    const DISC: Widths = (None, None);
+    let cases: [(&str, &[Widths]); 7] = [
+        (
+            "幅0.03の赤の線と直径0.1の青の円の組を3個並べる。",
+            &[LINE, DISC],
+        ),
+        (
+            "直径0.1の青の円と幅0.03の赤の線の組を8個散らす。",
+            &[DISC, LINE],
+        ),
+        (
+            "幅0.03の赤の線と直径0.1の青の円を交互に6個並べる。",
+            &[LINE, DISC],
+        ),
+        (
+            "長さ0.2の、幅0.03の黒の線と直径0.2の、幅0.04の赤の空の円の順に繰り返して、8個並べる。",
+            &[LINE, RING],
+        ),
+        (
+            "直径0.2の幅0.04の赤の空の円、直径0.1の青の塗りの円、長さ0.2の幅0.03の黒の線の順に繰り返して、9個並べる。",
+            &[RING, DISC, LINE],
+        ),
+        (
+            "幅0.03の赤の線・直径0.2の幅0.04の青の空の円・直径0.1の黒の円の順に繰り返して、9個並べる。",
+            &[LINE, RING, DISC],
+        ),
+        (
+            "幅0.02から0.05の赤の線と直径0.1の青の円の組を3個並べる。",
+            &[(Some([0.02, 0.05]), None), DISC],
+        ),
+    ];
+    for (source, expected) in cases {
+        let widths: Vec<Widths> = compile_all(source)
+            .iter()
+            .map(|mark| (mark.stroke_width, mark.outline_width))
+            .collect();
+        assert_eq!(widths, expected, "{source}");
+    }
+}
+
+#[test]
+fn english_sizes_before_their_heads_keep_the_widths_in_a_set() {
+    // The order the requests teach: the dimensions, then the head.
+    for (source, expected) in [
+        (
+            "In the range horizontal 0.1 to 0.9, vertical 0.1 to 0.9, place a diameter 0.02 black point and a diameter 0.1, width 0.04 empty white circle.",
+            [(None, None), (None, Some(0.04))],
+        ),
+        (
+            "In the range horizontal 0.1 to 0.9, vertical 0.1 to 0.9, place a diameter 0.02 black point and a length 0.2, width 0.03 black line.",
+            [(None, None), (Some([0.03, 0.03]), None)],
+        ),
+        (
+            "scatter 8 groups of a length 0.2, width 0.03 red line and a diameter 0.2, width 0.04 empty blue circle.",
+            [(Some([0.03, 0.03]), None), (None, Some(0.04))],
+        ),
+    ] {
+        let widths: Vec<_> = compile_all(source)
+            .iter()
+            .map(|mark| (mark.stroke_width, mark.outline_width))
+            .collect();
+        assert_eq!(widths, expected, "{source}");
+    }
+}

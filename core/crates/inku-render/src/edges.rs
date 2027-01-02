@@ -40,18 +40,29 @@ pub(crate) fn sides(points: &[Point]) -> (f64, f64) {
     ((r - l).min(b - t), (r - l).max(b - t))
 }
 
+// A round of more points turns less than 3 degrees at each: no corner shows.
+const CORNERED_SAMPLE_MAX: usize = 120;
+
 /// Keep the samples, changing only the segments between them when the
 /// sagitta of one segment exceeds half a pixel on a 1000-pixel page. The
 /// segment is measured at the fewest samples of a hand line, so that the more
 /// samples a large round has does not keep it straight. A drafting pen curves
 /// only where a transform has already made a polygon of its round.
 pub(crate) fn curved(i: &Instruction, c: MarkContext<'_>, points: &[Point]) -> bool {
-    let samples = points.len().min(STROKE_SAMPLE_MIN) as f64;
-    (uses_hand_stroke(i.weight) || !c.geometry_transform.is_identity())
-        && matches!(i.primitive, Primitive::Circle | Primitive::Ellipse)
-        && points.len() >= 3
-        && sides(points).1 * 0.5 * (1. - (std::f64::consts::PI / samples).dcos())
+    if !matches!(i.primitive, Primitive::Circle | Primitive::Ellipse) || points.len() < 3 {
+        return false;
+    }
+    let long = sides(points).1;
+    let bends = |samples: usize| {
+        long * 0.5 * (1. - (std::f64::consts::PI / samples as f64).dcos())
             > c.canvas.unit() * 0.0005
+    };
+    let hand = uses_hand_stroke(i.weight);
+    // The second rule only adds rounds: what bends by its own samples still does.
+    hand && bends(points.len())
+        || points.len() <= CORNERED_SAMPLE_MAX
+            && (hand || !c.geometry_transform.is_identity())
+            && bends(points.len().min(STROKE_SAMPLE_MIN))
 }
 
 pub(crate) fn path(points: &[Point], curve: bool) -> String {

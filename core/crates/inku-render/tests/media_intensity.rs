@@ -699,34 +699,49 @@ fn render_typed(req: RenderRequest) -> String {
 }
 
 #[test]
-fn a_large_circle_curves_its_face_and_banks() {
-    let mut req = request("gouache", true);
-    req.score.instructions[0] = serde_json::from_value(serde_json::json!({
-        "weight":"gouache","primitive":"circle","center":[0.5,0.5],
-        "radius":0.3,"color":"blue","filled":true,"surface":{"texture":"sweep"}
-    }))
-    .unwrap();
-    let svg = render(req).unwrap().svg;
-    let bank = svg
-        .split_once("contour-stroke-v1")
-        .unwrap()
-        .1
-        .split_once(" d=\"")
-        .unwrap()
-        .1
-        .split('"')
-        .next()
+fn a_large_circle_curves_its_face_and_banks_up_to_120_points() {
+    let draw = |radius: f64| {
+        let mut req = request("gouache", true);
+        req.score.instructions[0] = serde_json::from_value(serde_json::json!({
+            "weight":"gouache","primitive":"circle","center":[0.5,0.5],
+            "radius":radius,"color":"blue","filled":true,"surface":{"texture":"sweep"}
+        }))
         .unwrap();
+        render(req).unwrap().svg
+    };
+    let bank = |svg: &str| {
+        svg.split_once("contour-stroke-v1")
+            .unwrap()
+            .1
+            .split_once(" d=\"")
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    // The face starts at the circle's rightmost point.
+    let face = |svg: &str, start: &str| {
+        svg.split(" d=\"")
+            .find(|p| p.starts_with(start))
+            .expect("a face")
+            .split('"')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    // About 92 points: corners would show.
+    let svg = draw(0.3);
+    let edge = bank(&svg);
     assert!(
-        bank.contains(" C ") && bank.matches(" L ").count() <= 2,
-        "{bank}"
+        edge.contains(" C ") && edge.matches(" L ").count() <= 2,
+        "{edge}"
     );
-    let face = svg
-        .split(" d=\"")
-        .find(|p| p.starts_with("M 800 500 C "))
-        .expect("a curved face")
-        .split('"')
-        .next()
-        .unwrap();
-    assert!(!face.contains(" L "), "{face}");
+    assert!(!face(&svg, "M 800 500 C ").contains(" L "));
+    // More than 120 points: straight, as before this rule.
+    let svg = draw(0.45);
+    assert!(face(&svg, "M 950 500 L ").matches(" L ").count() > 120);
+    assert!(!face(&svg, "M 950 500 L ").contains(" C "));
+    assert!(!bank(&svg).contains(" C "));
 }

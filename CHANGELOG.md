@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Render engine 131: brush marks on a wide winding band now bend along its road. A narrow watercolor line is a line of water with changes of tone instead of a grey tube full of speckle. The brush marks of a tilted large square or polygon tilt with it. An outward fade on squares, triangles, polygons and cloud shapes follows the outline and ends at the edge (oil pastel and the painting knife stay as they were). A winding band now follows its written points right up to the paper's edge, and goes on past it the way it was heading. Saved pictures keep their appearance until redrawn.
 
+- When you line up or scatter lines and state their length in numbers, such as "length 0.2", the lines now keep that length. Their thickness and tilt still vary. Rows that state no length, and saved works, are unchanged.
+
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.

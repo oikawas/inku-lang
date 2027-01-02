@@ -6034,7 +6034,17 @@ fn resolve_object_plan(
             Some(direction) => planned_fade(direction, &recipe, n)?,
             None => (inku_score::Fade::None, false),
         };
+        // A row of lines whose sentence states their length keeps it.
+        let fixed_length = matches!(
+            resolved.action,
+            PlacementAction::LineUp | PlacementAction::Scatter
+        ) && matches!(resolved.primitive, Primitive::Line | Primitive::FreeLine)
+            && matches!(
+                input.explicit_geometry,
+                Some(SemanticExplicitGeometry::Length(_))
+            );
         Ok(ObjectPlacementPlan {
+            fixed_length,
             fade_within: resolved.fade_within,
             stroke_path,
             follow_path: input.follow_path,

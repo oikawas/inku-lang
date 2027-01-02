@@ -1527,3 +1527,48 @@ fn repeated_width_names_both_ends_and_extra_widths_are_reported() {
         assert!(!c.upstream_diagnostics().is_empty(), "{w}");
     }
 }
+
+#[test]
+fn only_a_row_or_a_scatter_of_lines_with_a_stated_length_keeps_it() {
+    // Whether the first statement's arrangement says its length is the author's.
+    let keeps = |text: &str| {
+        let result = compile(text);
+        let score = result.score().unwrap_or_else(|| {
+            panic!(
+                "{text}: {:?} {:?}",
+                result.upstream_diagnostics(),
+                result.downstream_diagnostics()
+            )
+        });
+        let mark = &score.instructions[0];
+        let arrangement = serde_json::to_value(mark.arrangement.as_ref().unwrap()).unwrap();
+        // Absent, not false or null: a Score without it is written as before.
+        match arrangement.get("fixed_length") {
+            None => false,
+            Some(value) => {
+                assert_eq!(value, true, "{text}");
+                true
+            }
+        }
+    };
+    for text in [
+        "長さ0.23の黒のペンの線を7本並べる。",
+        "長さ0.23の黒のペンの自由線を13本散らす。",
+        "長さ0.23の黒のガッシュの太い線を7本並べる。",
+        "（横0.2、縦0.1から横0.2、縦0.9まで）に、長さ0.23の回転0度の黒のペンの線を7本並べる。",
+        "Line up 7 black pen lines length 0.23.",
+        "Scatter 13 black pen free lines length 0.23.",
+    ] {
+        assert!(keeps(text), "{text}");
+    }
+    for text in [
+        "黒のペンの線を7本並べる。",
+        "大きい黒のペンの線を7本散らす。",
+        "長さ0.23の黒のペンの線を1本引く。",
+        "（横0.2、縦0.1から横0.8、縦0.9まで）に、黒のペンの線を7本並べる。",
+        "直径0.23の黒のペンの円を7個並べる。",
+        "Line up 7 black pen lines.",
+    ] {
+        assert!(!keeps(text), "{text}");
+    }
+}

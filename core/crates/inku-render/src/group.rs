@@ -48,6 +48,13 @@ fn scale_member(instruction: &Instruction, scale: f64) -> Instruction {
     scaled
 }
 
+/// Whether these marks are lines of a stated length, which the hand leaves as
+/// written.
+pub(crate) fn keeps_length(arrangement: &Arrangement, primitive: Primitive) -> bool {
+    arrangement.fixed_length == Some(true)
+        && matches!(primitive, Primitive::Line | Primitive::FreeLine)
+}
+
 fn member_sizes(
     items: Vec<Instruction>,
     arrangement: &Arrangement,
@@ -57,7 +64,10 @@ fn member_sizes(
     let Some(seed) = member_seed else {
         return items;
     };
-    if arrangement.layout == Layout::Grid || items.len() < 2 {
+    if arrangement.layout == Layout::Grid
+        || items.len() < 2
+        || keeps_length(arrangement, items[0].primitive)
+    {
         return items;
     }
     let hand = grammar(items[0].weight).group_hand;

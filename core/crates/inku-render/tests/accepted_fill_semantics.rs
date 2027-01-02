@@ -275,3 +275,55 @@ fn a_faint_fill_keeps_its_density_on_the_face_and_draws_its_edge_after_it() {
         );
     }
 }
+
+/// A line with its own width is painted as a flat face, whatever `filled` says.
+#[cfg(feature = "geometry-export")]
+#[test]
+fn a_brush_picture_of_wide_lines_alone_writes_its_tile_flat_and_in_3d() {
+    use inku_render::geometry_export::export_geometry;
+
+    let score: inku_score::Score = serde_json::from_value(serde_json::json!({
+        "version":"0.27.0",
+        "instructions":[{"primitive":"line","from":[0.1,0.5],"to":[0.9,0.5],
+            "stroke_width":[0.05,0.05],"weight":"gouache","color":"blue"}]
+    }))
+    .unwrap();
+    let request = RenderRequest {
+        score,
+        options: RenderOptions {
+            resolved_color_map: BTreeMap::from([("blue".to_owned(), "#2468ac".to_owned())]),
+            catalog_id: None,
+            canvas: CanvasSize::new(1000.0, 1000.0),
+            canvas_aspect_id: "square".to_owned(),
+            svg_profile: SvgProfile::Display,
+            render_seed: Some(431),
+            composition_seed: Some(431),
+            wild: false,
+            error_policy: Default::default(),
+        },
+    };
+    let tile = "id=\"brush-tile-brush_thin\"";
+    let flat = render(request.clone()).unwrap().svg;
+    assert!(flat.contains("href=\"#brush-tile-brush_thin\""));
+    assert_eq!(flat.matches(tile).count(), 1);
+    let budget: inku_score::ResourceBudget = serde_json::from_value(serde_json::json!({
+        "maximum": {"logical_objects": 16, "primitive_marks": 16, "object_templates": 16,
+            "maximum_per_template_primitive_marks": 16, "maximum_resolved_count": 16,
+            "template_nodes": 16, "anchor_instances": 16, "transform_instances": 16,
+            "placement_instances": 16, "fill_instances": 16}
+    }))
+    .unwrap();
+    let hard = inku_score::HardResourcePolicy {
+        identity: "wide-line-test".into(),
+        budget,
+    };
+    let scene = export_geometry(
+        &request,
+        &hard,
+        inku_score::OperationalResourceBudget(budget),
+        16,
+    )
+    .unwrap();
+    let mark = &scene.marks[0].appearance.as_ref().unwrap().svg;
+    assert_eq!(mark.matches(tile).count(), 1);
+}

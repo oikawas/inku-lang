@@ -1171,9 +1171,16 @@ fn make_brush_tile_definition(weight: Weight) -> Option<Element> {
     Some(tile)
 }
 
+/// A line with its own width is always painted as a flat face.
+fn is_wide_line(instruction: &Instruction) -> bool {
+    instruction.stroke_width.is_some()
+        && matches!(instruction.primitive, Primitive::Line | Primitive::FreeLine)
+}
+
 /// Whether a brush weight needs the shared tile in a non-compat document.
 pub(crate) fn uses_brush_tile(instruction: &Instruction, weight: Weight) -> bool {
-    crate::marks::drawn_as(instruction.weight) == weight && solid_fill(instruction)
+    crate::marks::drawn_as(instruction.weight) == weight
+        && (solid_fill(instruction) || is_wide_line(instruction))
 }
 
 pub(crate) const BRUSH_TILE_WEIGHTS: [Weight; 2] = [Weight::BrushThin, Weight::BrushThick];

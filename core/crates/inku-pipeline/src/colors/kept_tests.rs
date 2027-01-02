@@ -146,7 +146,7 @@ fn color_words_protect_their_layers_and_ground() {
         ("芥子色 mustard", &[Color::Yellow, Color::Orange][..]),
         ("卵色", &[Color::Yellow, Color::White][..]),
         ("若葉色 mint", &[Color::Green][..]),
-        ("浅葱色", &[Color::Blue, Color::Green][..]),
+        ("浅葱", &[Color::Blue, Color::Green][..]),
         ("鮭色 salmon", &[Color::Red, Color::Orange][..]),
         ("peach", &[Color::Orange, Color::Red][..]),
         (
@@ -197,6 +197,7 @@ fn color_words_protect_their_layers_and_ground() {
             }
         }
     }
+    assert_eq!(color_terms("水浅葱と浅葱色").len(), 2);
     assert!(color_terms("山吹の花 creamy crusty rustic snow sand rose ink jet steel").is_empty());
     assert_eq!(color_terms("山吹色の花").len(), 1);
     let terms = color_terms("Rust and RUSTY");
@@ -228,12 +229,17 @@ fn held_boundaries_and_part_note() {
         ("", rect("0.21", "0.5", "白の刷き"), Some(Held::Ground)),
         ("", rect("1", "0.5", "黒の薄い塗り"), Some(Held::Veil)),
         ("", rect("1", "0.499", "黒の薄い塗り"), None),
+        // In the ground's color, a sheer face too small for a veil is ground.
         (
             base.as_str(),
             rect("0.4", "0.5", "白の薄い塗り"),
             Some(Held::Veil),
         ),
-        (&base, rect("0.399", "0.5", "白の薄い塗り"), None),
+        (
+            &base,
+            rect("0.399", "0.5", "白の薄い塗り"),
+            Some(Held::Ground),
+        ),
         (&base, rect("0.045", "0.04", "黒の塗り"), Some(Held::Point)),
         (&base, rect("0.046", "0.04", "黒の塗り"), None),
         (&base, rect("0.04", "0.04", "赤の塗り"), None),
@@ -253,9 +259,9 @@ fn held_boundaries_and_part_note() {
         // A fade within a face needs half the canvas, whatever lies under.
         ("", faded("0.5"), Some(Held::Veil)),
         (&base, faded("0.499"), None),
-        // A line in the ground's color, of any size, on the ground only.
+        // A line in the ground's color, of any size, on anything.
         ("", short_white.into(), Some(Held::Ground)),
-        (&base, short_white.into(), None),
+        (&base, short_white.into(), Some(Held::Ground)),
     ] {
         let source = format!("画面比1:1。\n背景を白で埋める。\n{prefix}\n{mark}\n{ROW}");
         let ctx = written(&source);
@@ -278,6 +284,47 @@ fn held_boundaries_and_part_note() {
                 "{mark}"
             );
         }
+    }
+}
+
+#[test]
+fn ground_colored_strokes_edges_and_sheer_or_narrow_faces_are_held() {
+    let base = "画面の横0.5、縦0.5の位置に、幅0.6、高さ0.6の青の塗りの四角を1個置く。";
+    let at = |x: &str, width: &str, height: &str, ink: &str| {
+        format!("画面の横{x}、縦0.5の位置に、幅{width}、高さ{height}の{ink}の四角を1個置く。")
+    };
+    for (prefix, mark, held) in [
+        (
+            base,
+            "画面の横0.3、縦0.5から横0.7、縦0.5まで、白の線を1本引く。".to_owned(),
+            true,
+        ),
+        (base, at("0.5", "0.2", "0.2", "白の空の"), true),
+        // On bare ground, a face of any size that reaches the edge.
+        ("", at("0.96", "0.1", "0.1", "白の塗り"), true),
+        ("", at("0.7", "0.1", "0.1", "白の塗り"), false),
+        // On another color, sheer or no wider than 0.03 of the canvas.
+        (base, at("0.5", "0.1", "0.1", "白の薄い塗り"), true),
+        (base, at("0.5", "0.1", "0.1", "白の水彩の塗り"), true),
+        (base, at("0.5", "0.4", "0.03", "白の塗り"), true),
+        (base, at("0.5", "0.4", "0.031", "白の塗り"), false),
+        // A square of a grid or the heart of a flower may still change.
+        (base, at("0.5", "0.1", "0.1", "白の塗り"), false),
+        (base, at("0.5", "0.2", "0.2", "白の塗り"), false),
+        // Neither bare ground away from the edge nor another color.
+        ("", at("0.5", "0.1", "0.1", "白の薄い塗り"), false),
+        (base, at("0.5", "0.4", "0.03", "黒の塗り"), false),
+    ] {
+        let ctx = written(&format!(
+            "画面比1:1。\n背景を白で埋める。\n{prefix}\n{mark}\n{ROW}"
+        ));
+        let layer = usize::from(!prefix.is_empty());
+        assert_eq!(ctx.score.instructions.len(), layer + 2, "{mark}");
+        assert_eq!(
+            ctx.held.get(&layer).copied(),
+            held.then_some(Held::Ground),
+            "{mark}"
+        );
     }
 }
 
@@ -723,7 +770,7 @@ fn an_inkless_wash_counts_as_ground() {
 fn handling_changes_recheck_even_the_present_color() {
     for ink in ["黒", "黄"] {
         let ctx = written(&format!(
-            "画面比1:1。\n背景を黒で埋める。\n画面の横0.5、縦0.5の位置に、直径0.8の橙の塗りの円を1個置く。\n画面の横0.4、縦0.5の位置に、直径0.1の{ink}の水彩の塗りの円を1個置く。\n画面の横0.6、縦0.5の位置に、直径0.1の黄の塗りの円を1個置く。\n{ROW}"
+            "画面比1:1。\n背景を青で埋める。\n画面の横0.5、縦0.5の位置に、直径0.8の橙の塗りの円を1個置く。\n画面の横0.4、縦0.5の位置に、直径0.1の{ink}の水彩の塗りの円を1個置く。\n画面の横0.6、縦0.5の位置に、直径0.1の黄の塗りの円を1個置く。\n{ROW}"
         ));
         for handling in ["dense", "faint"] {
             let a = json!({"main_law":"B14","laws":{"B14":{"layers":[3]},"D4":{"color":"black","layers":[{"layer":1,"handling":handling},{"layer":2,"handling":"temperate"}]}},"reason":""});

@@ -89,6 +89,8 @@ pub struct Drawing {
     /// The layers at least half of whose marked cells overlap earlier marks,
     /// each with the earlier layer seen under the most of those cells.
     pub resting: BTreeMap<usize, usize>,
+    /// The layers whose marks reach the edge of the paper.
+    pub at_edge: BTreeSet<usize>,
 }
 
 /// What a run draws with: its nine paints, its canvas and its seeds.
@@ -226,11 +228,12 @@ impl Painter {
             );
             looks.insert(layer, look);
         }
-        let (neighbors, resting) = touching(&drawn, self.canvas, scale);
+        let (neighbors, resting, at_edge) = touching(&drawn, self.canvas, scale);
         Ok(Drawing {
             looks,
             neighbors,
             resting,
+            at_edge,
         })
     }
 
@@ -2634,12 +2637,17 @@ impl Cells {
 }
 
 /// Which layers touch: their marks' cells, each grown by a cell, meet. And
-/// which rest on the layers before them.
+/// which rest on the layers before them, and which have a cell, not grown, in
+/// the first or the last row or column.
 fn touching(
     drawn: &BTreeMap<usize, Vec<Mark>>,
     canvas: CanvasSize,
     scale: f64,
-) -> (BTreeMap<usize, BTreeSet<usize>>, BTreeMap<usize, usize>) {
+) -> (
+    BTreeMap<usize, BTreeSet<usize>>,
+    BTreeMap<usize, usize>,
+    BTreeSet<usize>,
+) {
     let size = TOUCH_CELL / scale;
     #[allow(clippy::cast_possible_truncation)]
     let grid = Cells {
@@ -2651,6 +2659,7 @@ fn touching(
     let mut grown: BTreeMap<usize, Vec<bool>> = BTreeMap::new();
     let mut under: Vec<Option<usize>> = vec![None; all];
     let mut resting = BTreeMap::new();
+    let mut at_edge = BTreeSet::new();
     for (layer, marks) in drawn {
         let mut cells = vec![false; all];
         for element in marks.iter().flatten() {
@@ -2676,6 +2685,13 @@ fn touching(
         {
             resting.insert(*layer, most);
         }
+        if (0..grid.columns)
+            .any(|column| cells[grid.at(column, 0)] || cells[grid.at(column, grid.rows - 1)])
+            || (0..grid.rows)
+                .any(|row| cells[grid.at(0, row)] || cells[grid.at(grid.columns - 1, row)])
+        {
+            at_edge.insert(*layer);
+        }
         grown.insert(*layer, grid.grown(&cells));
     }
     let mut out: BTreeMap<usize, BTreeSet<usize>> = grown
@@ -2691,7 +2707,7 @@ fn touching(
             }
         }
     }
-    (out, resting)
+    (out, resting, at_edge)
 }
 
 #[test]
@@ -2726,10 +2742,24 @@ fn half_the_cells_before_growth_is_enough_to_rest_on_earlier_marks() {
             (2, line(0.1, f64::from(cells) * TOUCH_CELL - 0.1)),
             (3, Vec::new()),
         ]);
-        let (_, resting) = touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0);
+        let (_, resting, _) = touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0);
         assert_eq!(resting.get(&2).copied(), expected.then_some(1));
         assert!(!resting.contains_key(&3));
     }
+    // A line reaches the edge when it starts in the first column.
+    let inside = |first: f64, last: f64| {
+        let mut marks = line(first, last);
+        for point in &mut marks[0][0].runs[0] {
+            point[1] = TOUCH_CELL * 1.5;
+        }
+        marks
+    };
+    let drawn = BTreeMap::from([
+        (0, inside(0.1, TOUCH_CELL * 2.5)),
+        (1, inside(TOUCH_CELL * 1.5, TOUCH_CELL * 2.5)),
+    ]);
+    let (_, _, at_edge) = touching(&drawn, CanvasSize::new(24.0, 12.0), 1.0);
+    assert_eq!(at_edge, BTreeSet::from([0]));
     // The first layer spans four cells. Only its uncovered cells count.
     for (covered, expected) in [(1, 0), (2, 1), (3, 1)] {
         let all = line(0.1, 4.0 * TOUCH_CELL - 0.1);

@@ -132,6 +132,12 @@ const HELD_PAGE: f64 = 0.50;
 const HELD_COVER: f64 = 0.80;
 const HELD_POINT: f64 = 0.045;
 const HELD_POINTS: u32 = 4;
+/// The short side, as a share of the canvas, up to which a face in the
+/// ground's color on another color is a narrow one.
+const HELD_NARROW: f64 = 0.03;
+/// The share of the canvas from which a layer and its neighbor are broad
+/// enough that C7's outer color must not make them one color.
+const KASANE_BROAD: f64 = 0.10;
 /// Two lines run the same path when, taken at this many points, they are
 /// nowhere farther apart than this share of the short side, and their lengths
 /// are within this ratio of each other.
@@ -610,7 +616,7 @@ const JA_WORDS: [(&str, &[Color]); 72] = [
     ("芥子色", &[Color::Yellow, Color::Orange]),
     ("卵色", &[Color::Yellow, Color::White]),
     ("若葉色", &[Color::Green]),
-    ("浅葱色", &[Color::Blue, Color::Green]),
+    ("浅葱", &[Color::Blue, Color::Green]),
     ("鮭色", &[Color::Red, Color::Orange]),
     ("白", &[Color::White]),
     ("黒", &[Color::Black]),
@@ -2005,10 +2011,11 @@ enum Held {
 }
 
 /// The layers kept for what they do in the picture, whose colors no law
-/// changes, all of one color: a broad area or a line in the ground's color
-/// laid on the ground, a see-through veil over another color, the lower of two
-/// lines of two colors on one path, and a few small neutral points (an eye, a
-/// glint) on another layer.
+/// changes, all of one color: in the ground's color, a line or an outline, a
+/// broad area laid on the ground or one that reaches the edge of the paper
+/// there, and a sheer or narrow face on another color; a see-through veil over
+/// another color, the lower of two lines of two colors on one path, and a few
+/// small neutral points (an eye, a glint) on another layer.
 fn held_layers(
     score: &Score,
     colorable: &[usize],
@@ -2032,6 +2039,11 @@ fn held_layers(
                     || mark.ring_width().is_some()
             })
         })
+    };
+    let sheer = |positions: &[usize]| {
+        let marks = || positions.iter().map(|&p| &score.instructions[p]);
+        marks().all(|mark| mark.surface_intensity == SurfaceIntensity::Faint)
+            || marks().all(|mark| mark.weight == Weight::Watercolor)
     };
     let mut held = BTreeMap::new();
     for &layer in colorable {
@@ -2064,8 +2076,7 @@ fn held_layers(
             .is_some_and(|below| area >= HELD_COVER * marks_area(score, below, units));
         // The color under shows through a thin mark and through watercolor;
         // a fade inside one broad face lets it through too.
-        let sheer = marks().all(|mark| mark.surface_intensity == SurfaceIntensity::Faint)
-            || marks().all(|mark| mark.weight == Weight::Watercolor);
+        let sheer = sheer(positions);
         if sheer && (page || covers) || page && marks().all(|mark| mark.fade_within.is_some()) {
             held.insert(layer, Held::Veil);
             continue;
@@ -2082,6 +2093,33 @@ fn held_layers(
         let count: u32 = marks().map(count_of).sum();
         if count <= HELD_POINTS && largest <= HELD_POINT {
             held.insert(layer, Held::Point);
+        }
+    }
+    // Whatever else is in the ground's color and goes on with the ground: a
+    // line or an outline on anything, a face on bare ground that reaches the
+    // edge of the paper, and a sheer or narrow face on another color.
+    for &layer in colorable {
+        if objects.contains(&layer) || fixed.contains_key(&layer) {
+            continue;
+        }
+        let (Some(color), Some(positions)) = (one_color(layer), layers.get(&layer)) else {
+            continue;
+        };
+        if color != score.background {
+            continue;
+        }
+        let marks = || positions.iter().map(|&p| &score.instructions[p]);
+        let stroke = lines(layer) || marks().all(|mark| !mark.filled && mark.surface.is_none());
+        let narrow = marks().all(|mark| {
+            let (x, y) = laws::extent(mark, units);
+            2.0 * laws::py_min(x, y) <= HELD_NARROW
+        });
+        let face = match now.resting.get(&layer) {
+            Some(under) => one_color(*under) != Some(color) && (sheer(positions) || narrow),
+            None => now.at_edge.contains(&layer),
+        };
+        if stroke || face {
+            held.entry(layer).or_insert(Held::Ground);
         }
     }
     // Of two lines of two colors on one path, the one drawn first only shows
@@ -2627,8 +2665,8 @@ const BOARD_NOTE: [&str; 2] = [
 ];
 
 const PART_NOTE: [&str; 2] = [
-    "reason が part の層は、地の続きの広い面か線、下の色が透ける幕、別の色の線の下に引いた線、物の上の小さな点のどれか。",
-    "A layer whose reason is part is a broad area or a line continuing the ground, a see-through veil over another color, a line under a line of another color, or a small point on an object.",
+    "reason が part の層は、地の色の線・輪郭・薄い面・細い面、地の続きの面（広いか紙の端に届く）、下の色が透ける幕、別の色の線の下に引いた線、物の上の小さな点のどれか。",
+    "A layer whose reason is part is a line, outline, sheer face or narrow face in the ground's color, a broad or edge-reaching area continuing the ground, a see-through veil over another color, a line under a line of another color, or a small point on an object.",
 ];
 
 const FIXED_LAYER_COLUMNS: &str = "layer | shape | color | area | contrast | chroma | reason";
@@ -4401,10 +4439,7 @@ fn kept_because(context: &ColorsContext, layer: usize) -> Option<(String, String
     }
     if let Some(held) = context.held.get(&layer) {
         let (ja, en) = match held {
-            Held::Ground => (
-                "地の続きの面や線",
-                "an area or a line that goes on with the ground",
-            ),
+            Held::Ground => ("地の色の線や面", "a line or an area in the ground's color"),
             Held::Veil => (
                 "下の色が透ける幕",
                 "a see-through veil over the color under it",
@@ -4779,6 +4814,8 @@ struct Painting<'a> {
     out: Painted,
     tool_assigned: BTreeSet<usize>,
     chosen_by_answer: BTreeSet<usize>,
+    /// C7's targets that keep their own color on top (`outer_merges`).
+    own_outer: BTreeSet<usize>,
     /// The layers whose handling, size or surface changed, drawn again, and
     /// the first color of each layer it was drawn with.
     redrawn: Option<Drawing>,
@@ -4869,6 +4906,7 @@ impl<'a> Painting<'a> {
             },
             tool_assigned: BTreeSet::new(),
             chosen_by_answer: BTreeSet::new(),
+            own_outer: BTreeSet::new(),
             redrawn: None,
             redrawn_first: BTreeMap::new(),
             strengths: BTreeMap::new(),
@@ -5444,6 +5482,47 @@ impl<'a> Painting<'a> {
         Ok(())
     }
 
+    /// Whether C7's outer color would make a broad layer one color with a
+    /// broad neighbor that was of another color.
+    fn outer_merges(&self, layer: usize, omote: Color) -> bool {
+        let score = &self.context.score;
+        let positions = laws::layers(score);
+        let broad = |own: &[usize]| marks_area(score, own, self.context.units) >= KASANE_BROAD;
+        let outer = BTreeSet::from([omote.as_str()]);
+        let Some(own) = positions.get(&layer).filter(|own| broad(own)) else {
+            return false;
+        };
+        let before = layer_colors(score, own);
+        before != outer
+            && self
+                .context
+                .now
+                .neighbors
+                .get(&layer)
+                .into_iter()
+                .flatten()
+                .any(|other| {
+                    positions
+                        .get(other)
+                        .is_some_and(|near| broad(near) && layer_colors(score, near) != before)
+                        && layer_colors(&self.out.score, &self.positions(*other)) == outer
+                })
+    }
+
+    /// Whether a layer C7 left in its own color still has it on top. The
+    /// drawer chose that color, so it is not refused for not being seen.
+    fn keeps_own_outer(&self, layer: usize) -> bool {
+        self.own_outer.contains(&layer)
+            && self.positions(layer).last().is_some_and(|&top| {
+                laws::layers(&self.context.score)
+                    .get(&layer)
+                    .is_some_and(|own| {
+                        layer_colors(&self.context.score, own)
+                            == layer_colors(&self.out.score, &[top])
+                    })
+            })
+    }
+
     fn c7(&mut self) -> Result<(), Refusal> {
         let value = self.law("C7").cloned().unwrap_or_default();
         let offset = if value["offset"] == "medium" {
@@ -5546,8 +5625,26 @@ impl<'a> Painting<'a> {
                 ));
             }
         }
+        // Read before any target is painted.
+        let merging: BTreeSet<usize> = targets
+            .iter()
+            .copied()
+            .filter(|layer| self.outer_merges(*layer, omote))
+            .collect();
         for layer in targets {
             let position = self.only(layer, "C7")?;
+            if merging.contains(&layer) {
+                // Its own color again, whatever the answer gave it.
+                let own = laws::layers(&self.context.score)[&layer][0];
+                let own = self.context.score.instructions[own].clone();
+                let top = &mut self.out.score.instructions[position];
+                top.color = own.color;
+                if let (Some(now), Some(was)) = (top.arrangement.as_mut(), own.arrangement) {
+                    now.color_cycle = was.color_cycle;
+                }
+                self.own_outer.insert(layer);
+                self.note("c7_own_outer", Some(layer), None);
+            }
             let top = &mut self.out.score.instructions[position];
             let offset = if offset == KASANE_MEDIUM
                 && kasane_shows(top, self.context.units, offset) >= KASANE_LIMIT
@@ -5556,7 +5653,9 @@ impl<'a> Painting<'a> {
             } else {
                 offset
             };
-            paint_instruction(top, omote);
+            if !merging.contains(&layer) {
+                paint_instruction(top, omote);
+            }
             let top = top.clone();
             let clones: Vec<Instruction> = under
                 .iter()
@@ -6422,7 +6521,7 @@ impl<'a> Painting<'a> {
         let named = named(self.answer);
         let layers: Vec<usize> = self.context.layers().collect();
         for layer in layers {
-            if self.protected(layer) {
+            if self.protected(layer) || self.keeps_own_outer(layer) {
                 continue;
             }
             let mut colors = self.colors_of(layer);
@@ -6663,7 +6762,7 @@ impl<'a> Painting<'a> {
                 positions.get(layer).map_or(&[][..], Vec::as_slice),
             );
             let after = layer_colors(&self.out.score, &self.positions(*layer));
-            if before == after || self.protected(*layer) {
+            if before == after || self.protected(*layer) || self.keeps_own_outer(*layer) {
                 continue;
             }
             for color in self.colors_of(*layer) {
@@ -7667,5 +7766,90 @@ mod kasane_tests {
         }
         let (_, retry, _) = painted(&answer(json!([1]), "black", "none"), &ctx).unwrap();
         assert_eq!(retry.kasane[&1], [Color::Black]);
+    }
+
+    #[test]
+    fn an_outer_like_a_broad_neighbor_keeps_the_layers_own_color() {
+        // Yellow is all but the white of the ground: not seen, but the drawer's.
+        let mut palette = crate::laws::board_test_palette(false);
+        for paint in palette.observations.as_mut().unwrap() {
+            if paint.abstract_color == Color::Yellow {
+                paint.concrete_rgb = [250, 250, 246];
+            }
+        }
+        // (left ink, left width, right ink, right width, the right one's
+        // center, colors given by the answer, whether it keeps its own)
+        for (left, wide, right, width, x, colors, kept) in [
+            ("青", 0.4, "黄", 0.4, 0.7, json!([]), true),
+            ("青", 0.4, "赤", 0.4, 0.7, json!([]), true),
+            // The neighbor is narrower than a tenth of the canvas.
+            ("青", 0.15, "赤", 0.4, 0.575, json!([]), false),
+            // So is the layer itself.
+            ("青", 0.4, "赤", 0.15, 0.575, json!([]), false),
+            // The two were one color before.
+            (
+                "赤",
+                0.4,
+                "赤",
+                0.4,
+                0.7,
+                json!([{"layer":0,"color":"blue"}]),
+                false,
+            ),
+            // They do not touch.
+            ("青", 0.3, "赤", 0.3, 0.8, json!([]), false),
+            // The neighbor takes the outer color in the same answer.
+            (
+                "緑",
+                0.4,
+                "赤",
+                0.4,
+                0.7,
+                json!([{"layer":0,"color":"blue"}]),
+                true,
+            ),
+            // The layer gets its own color back when the answer recolored it.
+            (
+                "青",
+                0.4,
+                "赤",
+                0.4,
+                0.7,
+                json!([{"layer":1,"color":"green"}]),
+                true,
+            ),
+            // The layer is in the outer color already.
+            ("青", 0.4, "青", 0.4, 0.7, json!([]), false),
+        ] {
+            let text = format!(
+                "画面比1:1。\n背景を白で埋める。\n画面の横0.3、縦0.5の位置に、幅{wide}、高さ0.6の{left}の塗りの四角を1個置く。\n画面の横{x}、縦0.5の位置に、幅{width}、高さ0.6の{right}の塗りの四角を1個置く。"
+            );
+            let ctx = law_tests::described_context(&text, Ja, &palette, "").0;
+            assert!(ctx.seen(1, Color::Yellow) < VISIBLE);
+            let mut answer = json!({"main_law":"C7","laws":{"C7":{"targets":[1],"omote":"blue","ura":"black","naka":"none","kasane_name":"test","offset":"small"}},"reason":""});
+            if colors != json!([]) {
+                // C7 reads `colors` only beside a law that takes them.
+                answer["laws"]["B19"] = json!({"layers":[0]});
+                answer["colors"] = json!({ "layers": colors });
+            }
+            let (_, out, _) = painted(&answer, &ctx)
+                .unwrap_or_else(|err| panic!("{left} {wide} {right} {width} {err:?}"));
+            let marks = laws::layers(&out.score);
+            let own = ctx.score.instructions[1].color;
+            let expected = if kept { own } else { Color::Blue };
+            let top = *marks[&1].last().unwrap();
+            assert_eq!(
+                (out.score.instructions[top].color, out.kasane[&1].as_slice()),
+                (expected, &[Color::Black][..]),
+                "{left} {wide} {right} {width}"
+            );
+            assert_eq!(
+                out.notes
+                    .iter()
+                    .any(|n| n.code == "c7_own_outer" && n.layer == Some(1)),
+                kept,
+                "{left} {wide} {right} {width}"
+            );
+        }
     }
 }

@@ -8,6 +8,13 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The Web's **Exhibit** starts sooner and is less likely to get stuck. The pictures, their movement and the music do not change.
+  - The wait for the solid view is shorter, and the page freezes less while it is made. Intricate works gain the most.
+  - After you canceled a redraw while Listen was playing, Exhibit said that the music had stopped and kept Pause and other controls disabled, although it was still playing. This is fixed.
+  - The screen turned black when the sound was ready later than the picture, or was cut off while the picture was being made. The original picture now stays until the solid view is drawn.
+  - When the music is still not ready after 30 seconds, Exhibit closes instead of waiting forever.
+  - Saving an exhibition movie in Safari no longer fails.
+
 - On Mac and iPad, the "3D" switch at the lower right of the canvas is now the same Exhibit as on the Web. A saved work fills the window in three dimensions with its music (it makes sound). Exit or Esc returns, and the app keeps your viewing settings. Developer mode is not needed.
   - Gone with the 3D view: turning a work by hand, the glass view, saving PNG and GLB, three-dimensional viewing of unsaved works, and the 3D full screen. Saving an exhibition movie is not available yet.
   - The iPhone exhibit (the picture with its music) is unchanged.

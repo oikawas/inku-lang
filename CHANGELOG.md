@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Render engine 129: pictures made only of wide lines now show brush marks. Large circles, and drafting-pen circles placed in a group, lose their corners. Stacked rows of the same shape take their sizes and tilts in a different order on each row. No colour remains where a fade has run out. Saved pictures keep their appearance until redrawn.
-
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.
@@ -1244,6 +1242,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.750 (2027-01-02 / Build 1843)
+
+- Render engine 129: pictures made only of wide lines now show brush marks. Large circles, and drafting-pen circles placed in a group, lose their corners. Stacked rows of the same shape take their sizes and tilts in a different order on each row. No colour remains where a fade has run out. Saved pictures keep their appearance until redrawn.
 
 ## v2.15.749 (2027-01-02 / Build 1842)
 

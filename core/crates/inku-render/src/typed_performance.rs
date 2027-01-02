@@ -523,6 +523,25 @@ impl<'a> Builder<'a> {
             let Some(seed) = before.seed_override else {
                 continue;
             };
+            // Lines laid on one another, both ends within 0.002, skip together.
+            // A line set beside its neighbor skips by its own statement's seed.
+            let (under, over) = (
+                &self.output.instructions[index - 1],
+                &self.output.instructions[index],
+            );
+            if over.primitive == crate::types::Primitive::Line {
+                let on = |a: Option<crate::types::Point>, b: Option<crate::types::Point>| {
+                    a.zip(b).is_some_and(|(a, b)| {
+                        (a.x - b.x).abs() <= 0.002 && (a.y - b.y).abs() <= 0.002
+                    })
+                };
+                let places = if on(under.from_, over.from_) && on(under.to, over.to) {
+                    before.effects.skip_seed
+                } else {
+                    after.seed_override
+                };
+                self.dense[index].effects.skip_seed = places;
+            }
             self.dense[index].seed_override = Some(seed);
             self.dense[index - 1].effects.shared_hand = true;
             self.dense[index].effects.shared_hand = true;

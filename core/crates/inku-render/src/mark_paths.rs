@@ -19,8 +19,8 @@ use crate::materials::{OilPaintStyle, oil_paint_stroke, with_texture_filter};
 use crate::planning::instruction_anchor_on_canvas;
 use crate::stroke::{
     BandHand, ContourStrokeRequest, ContourStrokeResult, StrokeRequest, StrokeSample,
-    StrokeTerminal, outline_for_centerline, stroke_event_count, synthesize_contour_by,
-    synthesize_line, synthesize_line_by,
+    StrokeTerminal, line_outline, stroke_event_count, synthesize_contour_by, synthesize_line,
+    synthesize_line_by,
 };
 use crate::support::{Support, support_with_mark_word};
 use crate::svg::{Element, closed_polyline_path, format_number, points_list, write_number};
@@ -737,7 +737,7 @@ pub(crate) fn hand_line(
         if broken {
             intended.clone_from(&centerline);
         }
-        let varied = synthesize_line(
+        let varied = synthesize_line_by(
             StrokeRequest {
                 start,
                 end,
@@ -751,6 +751,8 @@ pub(crate) fn hand_line(
             },
             hand,
             Some(context.canvas.unit()),
+            true,
+            context.effects.skip_seed,
         );
         if !has_connected_centerline && instruction.weight != Weight::Computer {
             add_line_hand(&mut centerline, &varied.samples, start, end);
@@ -788,7 +790,14 @@ pub(crate) fn hand_line(
                 .map(|sample| sample.width)
                 .collect::<Vec<_>>();
             (
-                outline_for_centerline(&centerline, &widths, &varied.cuts),
+                line_outline(
+                    &centerline,
+                    &widths,
+                    &varied.cuts,
+                    instruction.weight,
+                    style.width,
+                    context.canvas.unit(),
+                ),
                 event_count,
                 None,
                 cells,
@@ -822,6 +831,7 @@ pub(crate) fn hand_line(
             hand,
             Some(context.canvas.unit()),
             bows,
+            context.effects.skip_seed,
         );
         #[cfg(feature = "geometry-export")]
         drawn_line::record(stroke.samples.iter().map(|sample| sample.point));

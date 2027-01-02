@@ -114,6 +114,7 @@ fn support_envelope(
     bias: f64,
     rate: f64,
     span_ratio: f64,
+    places: Option<Seed>,
 ) -> Vec<f64> {
     if bias <= 0.0 || rate <= 0.0 || span_ratio <= 0.0 || count < 8 {
         return vec![0.0; count];
@@ -133,9 +134,16 @@ fn support_envelope(
             }
         }
     }
+    // With a seed of places, every centre moves by the same number of samples
+    // round the interior: as many of them, at the same sizes, elsewhere.
+    let interior = count - 4;
+    let shift = places.map_or(0, |places| {
+        (unit(places, &format!("{label}-slide"), 0) * interior as f64) as usize % interior
+    });
     let mut envelope = vec![0.0_f64; count];
     for centre in centres {
         let size = 0.6 + 0.4 * unit(seed, &size_label, centre as i64);
+        let centre = 2 + (centre - 2 + shift) % interior;
         for offset in -(span as isize)..=span as isize {
             let index = centre as isize + offset;
             if (0..count as isize).contains(&index) {
@@ -156,6 +164,17 @@ pub fn support_response(
     seed: Seed,
     support: Support,
 ) -> (Vec<f64>, Vec<bool>) {
+    support_response_at(widths, weight, seed, support, None)
+}
+
+/// [`support_response`], its skips placed by `places` where that is set.
+pub(crate) fn support_response_at(
+    widths: &[f64],
+    weight: Weight,
+    seed: Seed,
+    support: Support,
+    places: Option<Seed>,
+) -> (Vec<f64>, Vec<bool>) {
     let (mut absorb, mut tooth) = tool_support_bias(weight);
     absorb *= support.absorb;
     tooth *= support.tooth;
@@ -166,6 +185,7 @@ pub fn support_response(
         absorb,
         RESISTANCE.bleed_rate,
         RESISTANCE.bleed_span,
+        None,
     );
     let pinch = support_envelope(
         widths.len(),
@@ -174,6 +194,7 @@ pub fn support_response(
         tooth,
         RESISTANCE.skip_rate,
         RESISTANCE.skip_span,
+        places,
     );
     let strength = RESISTANCE.skip_depth * tooth;
     let adjusted = widths

@@ -64,6 +64,9 @@ pub struct MarkEffects {
     /// spot as its neighbor and performs with the same hand. A cloud outline
     /// then takes no account of its own place in the Score.
     pub shared_hand: bool,
+    /// A straight line that shares a hand but lies beside its neighbor places
+    /// its skips by this seed, so the group does not break in one spot.
+    pub skip_seed: Option<crate::types::Seed>,
 }
 
 /// An atmosphere an author's color hint may name.

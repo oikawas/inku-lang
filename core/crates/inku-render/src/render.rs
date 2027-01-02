@@ -1120,7 +1120,7 @@ pub(crate) const TEXTURE_FILTER_WEIGHTS: [crate::types::Weight; 6] = [
 ];
 
 /// The Compat cutting limits of an entry that receives no host authority.
-fn default_clip_policy() -> CompatFillClipPolicy {
+pub(crate) fn default_clip_policy() -> CompatFillClipPolicy {
     CompatFillClipPolicy {
         tolerance_pixels: 0.1,
         limits: ClipLimits {

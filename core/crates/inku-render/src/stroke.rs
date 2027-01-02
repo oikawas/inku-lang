@@ -6,7 +6,7 @@ use inku_score::math::DetFloat;
 
 use crate::determinism::{SaltedStream, seed_salt_index_digest};
 use crate::geometry::{IRREGULARITY_REFERENCE_SAMPLES, centerline_normals};
-use crate::support::{Support, support_response};
+use crate::support::{Support, support_response_at};
 use crate::types::{Point, Seed, Weight};
 
 const HAND_GROUP_SIZE: f64 = 0.35;
@@ -536,6 +536,105 @@ fn banks_for_centerline(
     (left, right)
 }
 
+/// The share of a skip's length that a stroke leaves bare, or `None` for all of
+/// it. A pencil, chalk or crayon stroke up to 2 wide on a short side of 1000
+/// leaves a third, one from 8 wide the whole, and the share eases between. A
+/// stroke with no paper scale (a surface's own) keeps the whole.
+fn skip_share(weight: Weight, width: f64, short_side: Option<f64>) -> Option<f64> {
+    if !matches!(weight, Weight::Pencil | Weight::Chalk | Weight::Crayon) {
+        return None;
+    }
+    let t = ((width * 1000.0 / short_side? - 2.0) / 6.0).clamp(0.0, 1.0);
+    (t < 1.0).then(|| (1.0 + 2.0 * t * t * (3.0 - 2.0 * t)) / 3.0)
+}
+
+/// The ink of an open stroke whose skips are shortened: each keeps its middle
+/// `share` bare, and the banks run on from both sides, at the pinched widths,
+/// to where that part begins.
+fn short_skips(
+    left: &[Point],
+    right: &[Point],
+    cuts: &[bool],
+    share: f64,
+) -> Vec<(Vec<Point>, Vec<Point>)> {
+    let last = left.len() - 1;
+    let mut inks = Vec::new();
+    let mut from = 0.0;
+    let mut index = 0;
+    while index <= last {
+        if !cuts[index] {
+            index += 1;
+            continue;
+        }
+        let low = index.saturating_sub(1) as f64;
+        while index <= last && cuts[index] {
+            index += 1;
+        }
+        let high = index.min(last) as f64;
+        let (middle, half) = ((low + high) / 2.0, (high - low) * share / 2.0);
+        inks.push((from, middle - half));
+        from = middle + half;
+    }
+    inks.push((from, last as f64));
+    let at = |bank: &[Point], x: f64| {
+        let i = (x as usize).min(last.saturating_sub(1));
+        let t = x - i as f64;
+        Point::new(
+            bank[i].x + (bank[i + 1].x - bank[i].x) * t,
+            bank[i].y + (bank[i + 1].y - bank[i].y) * t,
+        )
+    };
+    inks.into_iter()
+        .filter(|(start, end)| end - start > 1.0e-6)
+        .map(|(start, end)| {
+            let side = |bank: &[Point]| {
+                let mut run = vec![at(bank, start)];
+                run.extend(
+                    (0..=last)
+                        .filter(|i| (*i as f64) > start + 1.0e-6 && (*i as f64) < end - 1.0e-6)
+                        .map(|i| bank[i]),
+                );
+                run.push(at(bank, end));
+                run
+            };
+            (side(left), side(right))
+        })
+        .collect()
+}
+
+/// The polygon of an open stroke between its banks, one ring for each run of
+/// ink with a non-finite point between them.
+fn outline_from_banks(
+    left: &[Point],
+    right: &[Point],
+    cuts: &[bool],
+    share: Option<f64>,
+) -> Vec<Point> {
+    if !cuts.iter().any(|cut| *cut) {
+        return left.iter().chain(right.iter().rev()).copied().collect();
+    }
+    let cuts = &cuts[..cuts.len().min(left.len())];
+    let runs = match share {
+        Some(share) if cuts.len() == left.len() => short_skips(left, right, cuts, share),
+        _ => ink_runs(cuts, 2)
+            .into_iter()
+            .map(|run| {
+                let side = |bank: &[Point]| run.iter().map(|index| bank[*index]).collect();
+                (side(left), side(right))
+            })
+            .collect(),
+    };
+    let mut outline = Vec::new();
+    for (left, right) in runs {
+        if !outline.is_empty() {
+            outline.push(Point::new(f64::NAN, f64::NAN));
+        }
+        outline.extend(left);
+        outline.extend(right.into_iter().rev());
+    }
+    outline
+}
+
 /// Build the variable-width polygon around a caller-supplied centerline.
 #[must_use]
 pub fn outline_for_centerline(points: &[Point], widths: &[f64], cuts: &[bool]) -> Vec<Point> {
@@ -543,18 +642,25 @@ pub fn outline_for_centerline(points: &[Point], widths: &[f64], cuts: &[bool]) -
         return points.to_vec();
     }
     let (left, right) = banks_for_centerline(points, widths, false);
-    if !cuts.iter().any(|cut| *cut) {
-        return left.into_iter().chain(right.into_iter().rev()).collect();
+    outline_from_banks(&left, &right, cuts, None)
+}
+
+/// [`outline_for_centerline`] for a line of `weight` drawn `width` wide, whose
+/// skips that width may shorten.
+pub(crate) fn line_outline(
+    points: &[Point],
+    widths: &[f64],
+    cuts: &[bool],
+    weight: Weight,
+    width: f64,
+    short_side: f64,
+) -> Vec<Point> {
+    if points.len() < 2 {
+        return points.to_vec();
     }
-    let mut outline = Vec::new();
-    for run in ink_runs(&cuts[..cuts.len().min(left.len())], 2) {
-        if !outline.is_empty() {
-            outline.push(Point::new(f64::NAN, f64::NAN));
-        }
-        outline.extend(run.iter().map(|index| left[*index]));
-        outline.extend(run.iter().rev().map(|index| right[*index]));
-    }
-    outline
+    let (left, right) = banks_for_centerline(points, widths, false);
+    let share = skip_share(weight, width, Some(short_side));
+    outline_from_banks(&left, &right, cuts, share)
 }
 
 fn correct_closed_seam(samples: &mut [StrokeSample], intended: &[Point], parameters: &[f64]) {
@@ -633,15 +739,17 @@ pub(crate) fn synthesize_line(
     hand: BandHand,
     short_side: Option<f64>,
 ) -> StrokeResult {
-    synthesize_line_by(request, hand, short_side, true)
+    synthesize_line_by(request, hand, short_side, true, None)
 }
 
-/// [`synthesize_line`], without the gesture's bow unless `bows` (I-865).
+/// [`synthesize_line`], without the gesture's bow unless `bows` (I-865), its
+/// skips placed by `places` where that is set.
 pub(crate) fn synthesize_line_by(
     request: StrokeRequest,
     hand: BandHand,
     short_side: Option<f64>,
     bows: bool,
+    places: Option<Seed>,
 ) -> StrokeResult {
     let StrokeRequest {
         start,
@@ -782,45 +890,27 @@ pub(crate) fn synthesize_line_by(
     samples[sample_count - 1].residual = 0.0;
 
     let widths: Vec<f64> = samples.iter().map(|sample| sample.width).collect();
-    let (widths, cuts) = support_response(&widths, weight, seed, support);
+    let (widths, cuts) = support_response_at(&widths, weight, seed, support, places);
     for (sample, width) in samples.iter_mut().zip(&widths) {
         sample.width = *width;
     }
-    let mut outline = Vec::new();
-    if cuts.iter().any(|cut| *cut) {
-        for run in ink_runs(&cuts, 2) {
-            if !outline.is_empty() {
-                outline.push(Point::new(f64::NAN, f64::NAN));
-            }
-            outline.extend(run.iter().map(|index| {
-                let sample = samples[*index];
+    let bank = |side: f64| {
+        samples
+            .iter()
+            .map(|sample| {
                 Point::new(
-                    sample.point.x + normal.x * sample.width / 2.0,
-                    sample.point.y + normal.y * sample.width / 2.0,
+                    sample.point.x + side * normal.x * sample.width / 2.0,
+                    sample.point.y + side * normal.y * sample.width / 2.0,
                 )
-            }));
-            outline.extend(run.iter().rev().map(|index| {
-                let sample = samples[*index];
-                Point::new(
-                    sample.point.x - normal.x * sample.width / 2.0,
-                    sample.point.y - normal.y * sample.width / 2.0,
-                )
-            }));
-        }
-    } else {
-        outline.extend(samples.iter().map(|sample| {
-            Point::new(
-                sample.point.x + normal.x * sample.width / 2.0,
-                sample.point.y + normal.y * sample.width / 2.0,
-            )
-        }));
-        outline.extend(samples.iter().rev().map(|sample| {
-            Point::new(
-                sample.point.x - normal.x * sample.width / 2.0,
-                sample.point.y - normal.y * sample.width / 2.0,
-            )
-        }));
-    }
+            })
+            .collect::<Vec<_>>()
+    };
+    let outline = outline_from_banks(
+        &bank(1.0),
+        &bank(-1.0),
+        &cuts,
+        skip_share(weight, base_width, short_side),
+    );
     let burr_side = if unit(seed, "burr-side", 0) < 0.5 {
         -1
     } else {
@@ -1076,17 +1166,33 @@ pub(crate) fn synthesize_contour_by(
     }
 
     let widths: Vec<f64> = samples.iter().map(|sample| sample.width).collect();
-    let (widths, cuts) = support_response(&widths, weight, seed, support);
+    let (widths, cuts) = support_response_at(&widths, weight, seed, support, None);
     for (sample, width) in samples.iter_mut().zip(&widths) {
         sample.width = *width;
     }
     let performed: Vec<Point> = samples.iter().map(|sample| sample.point).collect();
     let (mut left, mut right) = banks_for_centerline(&performed, &widths, closed);
     if !closed && cuts.iter().any(|cut| *cut) {
-        for ((left, right), cut) in left.iter_mut().zip(&mut right).zip(cuts) {
-            if cut {
-                *left = Point::new(f64::NAN, f64::NAN);
-                *right = Point::new(f64::NAN, f64::NAN);
+        let gap = Point::new(f64::NAN, f64::NAN);
+        if let Some(share) = skip_share(weight, base_width, short_side) {
+            // The banks no longer answer the samples one for one.
+            let runs = short_skips(&left, &right, &cuts, share);
+            left.clear();
+            right.clear();
+            for (run_left, run_right) in runs {
+                if !left.is_empty() {
+                    left.push(gap);
+                    right.push(gap);
+                }
+                left.extend(run_left);
+                right.extend(run_right);
+            }
+        } else {
+            for ((left, right), cut) in left.iter_mut().zip(&mut right).zip(cuts) {
+                if cut {
+                    *left = gap;
+                    *right = gap;
+                }
             }
         }
     }
@@ -1349,5 +1455,210 @@ mod tests {
         assert_eq!(smooth.octaves(129), 5);
         assert_eq!(smooth.octaves(257), ENERGY_OCTAVES);
         assert_eq!(BandHand::ROUND.octaves(17), ENERGY_OCTAVES);
+    }
+}
+
+/// Where a dry tool's line breaks (I-881).
+#[cfg(test)]
+mod dry_skip_tests {
+    use std::collections::BTreeSet;
+
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
+
+    /// A pencil line of its own statement, laid at `y` as the compiler writes it.
+    fn line(owner: usize, y: f64) -> Value {
+        let region = json!([0.5, y, 0.5, y]);
+        json!({
+            "primitive": "line", "from": [0.1, y], "to": [0.9, y], "weight": "pencil",
+            "color": "black",
+            "arrangement": {"count": 1, "layout": "horizontal", "jitter": 0.0, "resolved": {
+                "owner": {"kind": "source_instruction", "instruction_index": owner},
+                "count_origin": {"kind": "explicit"},
+                "anchor": {"kind": "named", "region": region},
+                "recipe": {"kind": "place"}, "domain": [1.0, 1.0],
+                "first_instance_ordinal": 0,
+                "ordinal_scheme": "source_member_then_instance_v1"
+            }}
+        })
+    }
+
+    /// Each line's rings, as (x, height over the line it was given).
+    fn rings(heights: &[f64], seed: i128) -> Vec<Vec<Vec<(f64, f64)>>> {
+        let instructions: Vec<Value> = heights
+            .iter()
+            .enumerate()
+            .map(|(owner, y)| line(owner, *y))
+            .collect();
+        // A resource policy no test reaches: a saved work's performance.
+        let maximum: Value = [
+            "logical_objects",
+            "primitive_marks",
+            "object_templates",
+            "maximum_per_template_primitive_marks",
+            "maximum_resolved_count",
+            "template_nodes",
+            "anchor_instances",
+            "transform_instances",
+            "placement_instances",
+            "fill_instances",
+        ]
+        .into_iter()
+        .map(|name| (name.to_owned(), json!(4096)))
+        .collect::<serde_json::Map<_, _>>()
+        .into();
+        let policy = json!({
+            "accounting_id": "inku.resource-accounting.v1",
+            "hard_policy": {"identity": "test", "budget": {"maximum": maximum}},
+            "operational_budget": {"maximum": maximum}
+        });
+        let score: crate::types::Score = serde_json::from_value(json!({
+            "version": "0.27.0", "instructions": instructions, "resource_policy": policy
+        }))
+        .expect("a Score");
+        let authority = score.resource_policy.clone().expect("a resource policy");
+        let request = RenderRequest {
+            score,
+            options: RenderOptions {
+                resolved_color_map: [("black".to_owned(), "#000000".to_owned())].into(),
+                catalog_id: None,
+                canvas: CanvasSize::new(1000.0, 1000.0),
+                canvas_aspect_id: "square".into(),
+                svg_profile: SvgProfile::Compat,
+                render_seed: Some(seed),
+                composition_seed: None,
+                wild: false,
+                error_policy: Default::default(),
+            },
+        };
+        let svg = crate::render::render_with_resources(
+            request,
+            &authority.hard_policy,
+            authority.operational_budget,
+            crate::render::default_clip_policy(),
+        )
+        .expect("the lines draw")
+        .svg;
+        let lines: Vec<_> = svg
+            .split("stroke-engine-v1")
+            .skip(1)
+            .zip(heights)
+            .map(|(group, y)| {
+                let from = group.find(" d=\"").expect("a path") + 4;
+                let path = &group[from..from + group[from..].find('"').expect("closed")];
+                path.split('Z')
+                    .filter_map(|ring| {
+                        let numbers: Vec<f64> = ring
+                            .split_whitespace()
+                            .filter_map(|word| word.parse().ok())
+                            .collect();
+                        (!numbers.is_empty()).then(|| {
+                            numbers
+                                .chunks(2)
+                                .map(|p| (p[0], p[1] - y * 1000.0))
+                                .collect::<Vec<_>>()
+                        })
+                    })
+                    .collect()
+            })
+            .collect();
+        assert_eq!(lines.len(), heights.len());
+        lines
+    }
+
+    /// Where each ring of a line starts.
+    fn starts(line: &[Vec<(f64, f64)>]) -> Vec<i64> {
+        line.iter().map(|ring| ring[0].0.round() as i64).collect()
+    }
+
+    #[test]
+    fn lines_side_by_side_break_apart_and_lines_on_one_another_together() {
+        // The first and third lines stand beside the ones before them; the
+        // third lies on the second.
+        let heights = [0.5, 0.509, 0.5095, 0.518];
+        let seed = (1..100)
+            .find(|seed| rings(&heights[..1], *seed)[0].len() == 2)
+            .expect("a seed whose line breaks once");
+        let lines = rings(&heights, seed);
+        assert!(lines.iter().all(|line| line.len() == 2), "as many skips");
+        assert_ne!(starts(&lines[0]), starts(&lines[1]));
+        assert_eq!(starts(&lines[1]), starts(&lines[2]));
+        assert_ne!(starts(&lines[1]), starts(&lines[3]));
+        // One hand: the ink of two lines stands equally high at the same places.
+        let centres = |line: &[Vec<(f64, f64)>]| {
+            line.iter()
+                .flat_map(|ring| {
+                    let half = ring.len() / 2;
+                    (0..half).map(|i| {
+                        let (a, b) = (ring[i], ring[ring.len() - 1 - i]);
+                        (((a.0 + b.0) * 5.0).round() as i64, (a.1 + b.1) / 2.0)
+                    })
+                })
+                .collect::<std::collections::BTreeMap<_, _>>()
+        };
+        let (first, second) = (centres(&lines[0]), centres(&lines[1]));
+        let shared: Vec<_> = first
+            .iter()
+            .filter_map(|(x, y)| second.get(x).map(|other| (y - other).abs()))
+            .collect();
+        assert!(shared.len() > 20);
+        assert!(shared.iter().all(|difference| *difference < 0.01));
+    }
+
+    #[test]
+    fn a_skip_is_a_third_to_the_whole_by_the_width_of_the_line() {
+        let share = |width| skip_share(Weight::Chalk, width, Some(1000.0));
+        assert!((share(2.0).expect("fine") - 1.0 / 3.0).abs() < 1e-12);
+        let middle = share(5.0).expect("between");
+        assert!((middle - 2.0 / 3.0).abs() < 1e-12);
+        assert_eq!(share(8.0), None);
+        assert_eq!(skip_share(Weight::Chalk, 4.0, Some(2000.0)), share(2.0));
+        // Samples 10 apart with the fourth cut: 20 from ink to ink.
+        let bank = |y| (0..8).map(|i| Point::new(f64::from(i) * 10.0, y)).collect();
+        let (left, right): (Vec<_>, Vec<_>) = (bank(1.0), bank(-1.0));
+        let cuts = [false, false, false, true, false, false, false, false];
+        for (share, bare) in [(1.0 / 3.0, 20.0 / 3.0), (2.0 / 3.0, 40.0 / 3.0)] {
+            let runs = short_skips(&left, &right, &cuts, share);
+            let end = runs[0].0.last().expect("ink").x;
+            assert!((runs[1].0[0].x - end - bare).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn other_tools_closed_contours_and_surface_strokes_keep_the_whole_skip() {
+        assert_eq!(skip_share(Weight::Gouache, 2.0, Some(1000.0)), None);
+        // A surface's own stroke has no paper scale.
+        assert_eq!(skip_share(Weight::Chalk, 2.0, None), None);
+        let ring: Vec<Point> = (0..=64)
+            .map(|i| {
+                let angle = f64::from(i) * std::f64::consts::TAU / 64.0;
+                Point::new(500.0 + 300.0 * angle.dcos(), 500.0 + 300.0 * angle.dsin())
+            })
+            .collect();
+        for seed in 0..20 {
+            let stroke = synthesize_contour_by(
+                ContourStrokeRequest {
+                    centerline: &ring,
+                    base_width: 2.0,
+                    weight: Weight::Chalk,
+                    seed,
+                    closed: true,
+                    anchors: &BTreeSet::new(),
+                    grid_step: 0.0,
+                    wild: false,
+                    support: Support {
+                        absorb: 1.0,
+                        tooth: 1.0,
+                    },
+                    terminal: StrokeTerminal::Taper,
+                },
+                BandHand::ROUND,
+                Some(1000.0),
+            );
+            assert_eq!(stroke.left.len(), ring.len());
+            assert!(stroke.left.iter().all(|point| point.x.is_finite()));
+        }
     }
 }

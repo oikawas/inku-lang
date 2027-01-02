@@ -430,6 +430,7 @@ pub fn expand_arrangement(request: ArrangementRequest<'_>) -> Vec<ArrangedCopy> 
                 }),
                 take: 0,
                 shared_hand: false,
+                skip_seed: None,
             },
         })
         .collect()

@@ -43,6 +43,34 @@ test('the installed WASM draws an object word as the flat picture does', async (
 	}
 });
 
+test('the shapes are the same without the DDL, which the exhibition leaves out', async () => {
+	const web = new URL('../../../../', import.meta.url);
+	const registration = JSON.parse(readFileSync(new URL('installation.json', import.meta.url), 'utf8'));
+	const viewer = new URL('static' + registration.viewerUrl, web), wasm = new URL('wasm/', viewer);
+	const adapter = await import(new URL('score_adapter.js', wasm).href);
+	adapter.initSync({ module: readFileSync(new URL('score_adapter_bg.wasm', wasm)) });
+	// The installed worker itself, with the test in the place of its page.
+	type Packet = Record<string, unknown> & { meshes: unknown[]; inputDigest: string };
+	let answer = (_: { ok: boolean; error?: string; packet: Packet }) => {};
+	const page = { location: { origin: 'null' }, postMessage: (data: Parameters<typeof answer>[0]) => answer(data), onmessage: (_: unknown) => {} };
+	Object.defineProperty(globalThis, 'self', { configurable: true, value: page });
+	try {
+		await import(new URL(registration.prepareWorker, viewer).href);
+		const { request, ddl } = JSON.parse(readFileSync(new URL('../core/crates/inku-onpu-compose/tests/fixtures/works/w02_one_red_circle.json', web), 'utf8'));
+		const work = { score: request.score, render_seed: '42', render_canvas_aspect_ratio: 1, render_color_map: request.options.resolved_color_map };
+		const made = (ddl?: string) => new Promise<Packet>((resolve, reject) => {
+			answer = ({ ok, error, packet }) => ok ? resolve(packet) : reject(Error(error));
+			page.onmessage({ data: { inputJson: JSON.stringify({ ...work, ddl }), wasmUrl: new URL('score_adapter.js', wasm).href } });
+		});
+		const [whole, bare] = [await made(ddl), await made()];
+		assert.deepEqual([whole.chunkSource, bare.chunkSource], ['ddl', 'no_ddl']);
+		assert.ok(whole.meshes.length);
+		for (const key of new Set([...Object.keys(whole), ...Object.keys(bare)])) if (!['chunks', 'chunkSource', 'inputDigest'].includes(key)) assert.deepEqual(bare[key], whole[key], key);
+	} finally {
+		Reflect.deleteProperty(globalThis, 'self');
+	}
+});
+
 test('the registered Onpu WASM keeps both exhibition arrangements playable', async () => {
 	const { ONPU_WEB_BUILD }=await import('../onpu/build.generated');
 	const { scoreMarks }=await import('./painting');

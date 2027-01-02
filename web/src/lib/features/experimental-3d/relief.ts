@@ -351,7 +351,9 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>Promise<P
 		const picture=await original();
 		await pause();
 		const flat=upload(picture);
+		// Not the original itself, which others show.
 		if('close' in picture) picture.close();
+		else if('getContext' in picture) picture.width=picture.height=0;
 		if(loc('behind')) plate=backplate(gl,flat);
 		gl.uniform1i(loc('behind'),1);
 		const refraction=loc('refractScene'), air=loc('air'), moment=loc('moment');

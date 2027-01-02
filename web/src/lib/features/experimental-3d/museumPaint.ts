@@ -2,7 +2,7 @@
 // today, so a work saved with an older one can come out paler or in other
 // colours. The first part only computes on pixels; the second touches canvases.
 import type { Pause } from './museumPause';
-import { surfaceCanvas } from './museumMeasure';
+import { giveBack, surfaceCanvas } from './museumMeasure';
 import { tileFrame } from './museumTiles';
 
 type Pixels=Uint8ClampedArray;
@@ -196,6 +196,7 @@ export async function measureApart(original:Picture,paper:Paper,sheets:Sheet[],c
 	for(const pen of [goal,made]){
 		await settled(pen.canvas);
 		small.push(blocks(pen.getImageData(0,0,width,height).data,width,Math.max(1,Math.round(Math.max(width,height)/CELLS))));
+		giveBack(pen);
 		await pause();
 	}
 	return apart(small[0],small[1]);
@@ -209,13 +210,14 @@ const STRIP=1<<17;
 export async function matchPaint(original:Picture,paper:Paper,sheets:Sheet[],[cw,ch]:readonly number[],settled:Settled,pause:Pause){
 	const W=density(sheets,[cw,ch]), H=Math.max(2,Math.round(W*ch/cw));
 	const [goal,under,now,mark]=[0,1,2,3].map(()=>surfaceCanvas(W,H));
-	const quick=document.createElement('canvas');
-	quick.width=W; quick.height=H;
-	quick.getContext('2d')!.drawImage(original,0,0,W,H);
-	await settled(quick);
-	goal.drawImage(quick,0,0);
+	const quick=document.createElement('canvas').getContext('2d')!;
+	quick.canvas.width=W; quick.canvas.height=H;
+	quick.drawImage(original,0,0,W,H);
+	await settled(quick.canvas);
+	goal.drawImage(quick.canvas,0,0);
 	await pause();
 	const wanted=goal.getImageData(0,0,W,H).data;
+	giveBack(quick,goal);
 	await pause();
 	layPaper(under,paper);
 	await pause();
@@ -300,6 +302,7 @@ export async function matchPaint(original:Picture,paper:Paper,sheets:Sheet[],[cw
 		lay(under,{...sheet,tile:tiles[i]});
 		await pause();
 	}
+	giveBack(under,now,mark);
 	// A mark hardly seen differs as much as another of the same instruction.
 	for(const i of unknown){
 		const shift=shifts[i]=learned.get(sheets[i].source)?.shift;

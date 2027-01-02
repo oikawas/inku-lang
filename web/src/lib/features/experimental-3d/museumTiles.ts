@@ -37,6 +37,12 @@ export function layTiles(bounds:number[][], [w,h]:number[]):(Tile|null)[] {
 	});
 }
 
+/** Give back the memory of tiles that were replaced or left out. */
+export function dropUnused(old:{tile:HTMLCanvasElement}[],used:{tile:HTMLCanvasElement}[]) {
+	const kept=new Set(used.map(s=>s.tile));
+	for(const {tile} of old) if(!kept.has(tile)) tile.width=tile.height=0;
+}
+
 /** The part of the paper a tile shows, in widths and heights of the paper. */
 export function tileFrame({x,y,w,h,part}:{x:number;y:number;w:number;h:number;part:number[]}){
 	return {left:x-w/2+part[0]*w, top:y-h/2+part[1]*h, width:w/part[2], height:h/part[3]};

@@ -8,13 +8,13 @@ import type { PaintResult } from '../run/current-work';
 import { snapshot } from './input';
 import { open3d, painted, relief, type Motion, type Solid, type Space } from './relief';
 import { inherit, openRounds, voice } from './museumRounds';
-import { layTiles } from './museumTiles';
+import { dropUnused, layTiles } from './museumTiles';
 import { pacer, type Pause } from './museumPause';
 import { asDrawing } from './museumObject';
 import { measurer } from './museumMeasure';
 import { assignRoles, suitedView, type Look } from './museumRoles';
 import { groupMarks, layoutOf, standMarks, type Instruction } from './museumGroups';
-import { beyondPaper, layPlate, paperOnly, tint, wholeTile } from './museumPlate';
+import { beyondPaper, layPlate, paperOnly, placesOver, tint, wholeTile } from './museumPlate';
 import { carriedSvg, matchPaint, measureApart, whenFar, withoutTone, type Paper } from './museumPaint';
 import { showAs, type View } from './museumView';
 import { canvasAspectOptions } from '$lib/plugins/system/canvas-aspect';
@@ -63,9 +63,10 @@ async function geometry(input: string, viewer: string, signal: AbortSignal): Pro
 	return scene;
 }
 
-/** The exhibition also asks for the paint past the paper, in short sides of it. */
+/** The exhibition also asks for the paint past the paper, in short sides of it.
+ * The DDL names the glass layers of the 3D viewer, which it has no use for. */
 function request(work:PaintResult) {
-	return JSON.stringify({...JSON.parse(snapshot(work)),beyond_paper:beyondPaper(work,canvasAspectOptions())});
+	return JSON.stringify({...JSON.parse(snapshot(work)),ddl:undefined,beyond_paper:beyondPaper(work,canvasAspectOptions())});
 }
 
 /** The shapes of a work, made while the exhibition still waits for its music.
@@ -264,12 +265,6 @@ export async function suits(canvas:HTMLCanvasElement,work:PaintResult,scene:Scen
 	return shown;
 }
 
-/** Give back the memory of tiles that were replaced or left out. */
-function dropUnused(old:Sheets,used:Sheets) {
-	const kept=new Set(used.map(s=>s.tile));
-	for(const {tile} of old) if(!kept.has(tile)) tile.width=tile.height=0;
-}
-
 async function paperOf(svg:string,color:string):Promise<Paper> {
 	const paper=paperOnly(svg);
 	return {image:paper?await image(paper):null,color};
@@ -320,14 +315,16 @@ async function spaceOf({sheets,parts,layout}:Judged,scene:Scene,paper:Paper,paus
 	const stands=standMarks(parts,groupMarks(parts,layout),Math.min(...scene.canvas));
 	await pause();
 	const plate=await layPlate(paper.image,scene.background,sheets,parts,scene.canvas,image,pause);
-	const placed=[];
+	const placed=[], over=placesOver(parts);
 	for(const [i,sheet] of sheets.entries()){
 		await pause();
 		if(parts[i].role==='place'){placed.push(sheet);continue;}
 		const whole=await pastPaper(sheet,scene.canvas,stands[i].card);
 		const mesh=sheet.mesh as Scene['meshes'][number]|null;
-		placed.push({...sheet,...whole,tile:tint(i,parts,sheets,whole),
-			mesh:mesh && !mesh.filled && mesh.outline?{...mesh,rim:mesh.outline}:mesh});
+		const thing={...sheet,...whole,tile:tint(over(i),sheets,whole),
+			mesh:mesh && !mesh.filled && mesh.outline?{...mesh,rim:mesh.outline}:mesh};
+		dropUnused([sheet,whole],[thing]);
+		placed.push(thing);
 	}
 	return {sheets:placed,space:{parts,stands,plate} satisfies Space};
 }

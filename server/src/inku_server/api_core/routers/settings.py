@@ -985,7 +985,7 @@ class RenderLimitsBody(BaseModel):
 
     max_expanded_primitives: int | None = Field(
         default=None,
-        description="Largest number of marks one work may draw in total",
+        description="Largest number of marks one work may draw in total. A sentence that would pass it is drawn up to the number that still fits when it is a plain repeated figure, and left out otherwise",
     )
     max_expanded_per_instruction: int | None = Field(
         default=None,
@@ -997,27 +997,27 @@ class RenderLimitsBody(BaseModel):
     )
     literal_count_threshold: int | None = Field(
         default=None,
-        description="Largest stated count that is drawn mark by mark; above it the group is shown as a band",
+        description="Kept for older works and settings; new drawings do not use it",
     )
     represented_count_min: int | None = Field(
         default=None,
-        description="Lower bound on the number of marks drawn for a count shown as a band; cannot exceed represented_count_max",
+        description="Kept for older works and settings; new drawings do not use it. Cannot exceed represented_count_max",
     )
     represented_count_max: int | None = Field(
         default=None,
-        description="Upper bound on the number of marks drawn for a count shown as a band; capped at literal_count_threshold",
+        description="Kept for older works and settings; new drawings do not use it. Capped at literal_count_threshold",
     )
     ddl_count_max: int | None = Field(
         default=None,
-        description="Ceiling applied to a count written in the description's text",
+        description="Kept for older works and settings; new drawings do not use it",
     )
     ddl_count_max_grid: int | None = Field(
         default=None,
-        description="Ceiling applied to a count the description asks for as a literal grid",
+        description="Kept for older works and settings; new drawings do not use it",
     )
     schema_count_max: int | None = Field(
         default=None,
-        description="Ceiling on the count the model may declare in its own output",
+        description="Largest count one arrangement may draw; the number in the DDL text is not changed",
     )
     max_generated_svg_mib: StrictInt | None = Field(
         default=None,

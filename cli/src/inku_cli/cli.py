@@ -5845,12 +5845,12 @@ def _add_watermark_args(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_common_server_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--base-url", default=None, help=f"inku API base URL (default: {DEFAULT_BASE_URL})")
+    parser.add_argument("--base-url", default=None, help=f"inku API base URL (default: the saved URL, or {DEFAULT_BASE_URL})")
     parser.add_argument(
         "--timeout-seconds",
         type=int,
         default=None,
-        help=f"HTTP timeout in seconds (default: {DEFAULT_REQUEST_TIMEOUT_SECONDS})",
+        help=f"HTTP timeout in seconds (default: the saved value, or {DEFAULT_REQUEST_TIMEOUT_SECONDS})",
     )
 
 def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> None:
@@ -5871,7 +5871,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
             help="with --image: the source note of the image (where it came from), kept with the work apart from the description and never sent to the models",
         )
         parser.add_argument("--provenance-file", metavar="PATH", help="with --image: read the source note from a UTF-8 file, or '-'")
-        parser.add_argument("--vision-model", help="with --image: the Vision model that writes the DDL (default: the CLI Vision setting)")
+        parser.add_argument("--vision-model", help="with --image: the Vision model that writes the DDL (default: the CLI Vision setting; without one, the Server uses your Vision model from the Web settings)")
     parser.add_argument("--out-dir", "-o", help="directory for JSON/SVG/PNG outputs")
     parser.add_argument("--prefix", help="output filename prefix")
     parser.add_argument("--png", action="store_true", help="also render PNG output when --out-dir is set")
@@ -6006,7 +6006,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
         parser.add_argument(
             "--continue-on-error",
             action="store_true",
-            help="keep going when a line fails and list the failures in the summary; without it, the batch stops at the first failure",
+            help="keep going when a line fails and list the failures in the summary; without it, the batch stops at the first failure. The exit code is 1 when any line failed",
         )
         parser.add_argument("--summary-json", help="write batch summary JSON to this path (default: OUT_DIR/analysis-summary.json when --out-dir is given)")
         parser.add_argument("--composition-count", type=int, default=1, help="draw N works per description with placement seeds 0 to N-1; overrides --composition-seed when N > 1")
@@ -6046,10 +6046,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     models = subparsers.add_parser("models", help="show or set CLI default LLM and Vision models (the saved model is used by paint and batch, and its Vision model by paint --image and colophon; other commands take a flag or the Server's default)")
     _add_common_server_args(models)
-    models.add_argument("--stage1-model", help="save the default model, used for Stage 1 and Stage 2 by paint and batch (inspect names its models with --models; other commands take a flag or the Server's default)")
-    models.add_argument("--vision-model", help="save the default Vision model, used by paint --image and colophon when --vision-model is not written (without one, the Server uses your Vision model from the Web settings)")
+    models.add_argument("--stage1-model", help="save the default model, used for Stage 1 and Stage 2 by paint and batch (inspect names its models with --models; other commands take a flag or the Server's default). Checked with the Server first: an unreadable reference or an unknown provider is not saved, and a model missing from the list is saved with a warning")
+    models.add_argument("--vision-model", help="save the default Vision model, used by paint --image and colophon when --vision-model is not written (without one, the Server uses your Vision model from the Web settings). Checked with the Server as --stage1-model is")
     models.add_argument("--color-catalog", help="save the default server color catalog (used by paint, batch, render-score without --from-work, analyze --replay, and inspect with paint flags)")
-    models.add_argument("--list", action="store_true", help="also print the models this Server offers you (provider:model, and whether it can be used now), from GET /api/models; a --stage1-model or --vision-model you save is checked against the same list first")
+    models.add_argument("--list", action="store_true", help="also print the models this Server offers you (provider:model, and whether it can be used now), from GET /api/models")
     models.add_argument("--purpose", choices=sorted(_MODEL_PURPOSE_CATALOGS), help="with --list: show one of the two selections, which share the same published models")
     models.set_defaults(func=command_models)
 
@@ -6070,7 +6070,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--order",
         choices=["name", "similarity"],
         default="name",
-        help="name sorts by file name; similarity puts next the picture whose composition is nearest to the last one (default: name)",
+        help="name sorts by file name; similarity starts with the first by name and puts next the picture whose composition is nearest to the last one, read from the Score JSON in INPUT_DIR (default: name)",
     )
     contact_sheet.set_defaults(func=command_contact_sheet)
 
@@ -6109,14 +6109,14 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_server_args(analyze)
     analyze.add_argument("input_dir", nargs="?", help="directory containing PNG and JSON outputs")
     analyze.add_argument("--diversity", action="store_true", help="compute diversity metrics and write diversity-summary.json")
-    analyze.add_argument("--census", action="store_true", help="report frequent mechanical motif signatures with thumbnail examples")
+    analyze.add_argument("--census", action="store_true", help="report frequent mechanical motif signatures with thumbnail examples; with --diversity too, only the census runs")
     analyze.add_argument("--history", action="store_true", help="run --census over the current user history instead of a directory")
     analyze.add_argument(
         "--output",
         "-o",
         help="summary JSON path (default: INPUT_DIR/diversity-summary.json with --diversity, INPUT_DIR/motif-census.json with --census; with --census --history it is written only when given)",
     )
-    analyze.add_argument("--replay", type=int, default=0, help="render each sampled score 2N times (N must be at least 2; smaller values skip replay; needs a signed-in session): N varying composition_seed (composition_distance) and N varying render_seed (performance_distance), each pinning the other seed")
+    analyze.add_argument("--replay", type=int, default=0, help="render each sampled score 2N times (N must be at least 2; smaller values skip replay; needs a signed-in session): N varying composition_seed (composition_distance) and N varying render_seed (performance_distance), each pinning the other seed at 1. Needs Pillow and the inku_render core wheel")
     analyze.add_argument("--replay-limit", type=int, default=5, help="maximum score artifacts to replay")
     analyze.add_argument("--canvas-aspect", choices=CANVAS_ASPECTS, default="square", help="canvas shape for the --replay renders (default: square)")
     analyze.add_argument("--catalog-id", help="color catalog id (legacy alias)")
@@ -6141,7 +6141,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_common_server_args(ddl_export)
     ddl_export.add_argument("work_id", help="the saved work (history id)")
-    ddl_export.add_argument("--output", "-o", help="write the export to this file instead of standard output")
+    ddl_export.add_argument("--output", "-o", help="write the export to this file instead of standard output, and print its path and the number of definitions")
     ddl_export.set_defaults(func=command_ddl_export)
 
     render_score = subparsers.add_parser("render-score", help="render a Score JSON object without Stage 1 or Stage 2")
@@ -6162,7 +6162,7 @@ def build_parser() -> argparse.ArgumentParser:
     render_score.add_argument("--png", action="store_true", help="also render PNG output when --out-dir is set")
     render_score.add_argument("--svg-profile", choices=SVG_PROFILES, default="display", help="SVG output profile for saved files; editable targets SVG-native editors, compat is a filter-free flat vector fallback, live keeps editable's groups with the display appearance for performing the work in time")
     render_score.add_argument("--canvas-aspect", help="canvas shape id, such as square, a4 or wide (default: the Score's own paper; with --from-work, the paper the work was drawn on)")
-    render_score.add_argument("--wild", action="store_true", help="unleash the stroke performance (removes the amplitude ceiling). Not sent unless written (the Server's default is off); with --from-work this choice wins over the wild setting the work was drawn with")
+    render_score.add_argument("--wild", action="store_true", help="unleash the stroke performance (removes the amplitude ceiling). Not sent unless written (the Server's default is off); without it, a work drawn wild is drawn with the ceiling, with --from-work too")
     render_score.add_argument("--render-seed", type=int, help="renderer performance seed for reproducible replay")
     render_score.add_argument("--composition-seed", type=int, help="seed for where the marks are placed; without it the placement follows --render-seed")
     render_score.add_argument("--catalog-id", help="color catalog id (legacy alias)")
@@ -6170,7 +6170,7 @@ def build_parser() -> argparse.ArgumentParser:
     render_score.add_argument(
         "--from-work",
         metavar="WORK_ID",
-        help="draw in the colors that work was drawn in, not in today's definition of its catalog; a renamed or retired catalog still draws",
+        help="draw in the colors that work was drawn in, not in today's definition of its catalog; a renamed or retired catalog still draws. Not with --color-catalog or --catalog-id",
     )
     render_score.add_argument(
         "--limits",
@@ -6180,7 +6180,7 @@ def build_parser() -> argparse.ArgumentParser:
             "draw under these limits instead of the server's settings, e.g. "
             "--limits represented_count_max=60 max_expanded_primitives=200. Each "
             "value is capped at today's setting, so this can only draw less; "
-            "with --from-work it overrides the work's own recorded limits"
+            "with --from-work it drops all of the work's own recorded limits, and the ones you leave out take their defaults"
         ),
     )
     render_score.add_argument("--full-json", action="store_true", help="print SVG and Score as well")
@@ -6208,7 +6208,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="test a checkout's core by rendering Score locally, without a server",
         description=(
             "Testing tool: build the chosen checkout's core offline and render SVG "
-            "without contacting a server. The pinned Rust toolchain and dependencies "
+            "without contacting a server. Build output goes under that checkout's core/target. The pinned Rust toolchain and dependencies "
             "must already be installed. Print output paths, hashes, timings and "
             "core provenance as JSON."
         ),
@@ -6298,7 +6298,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--permission",
         choices=("read", "write"),
         default="read",
-        help="read lets them open it; write also lets them star, trash and delete it",
+        help="read lets them open it; write also lets them star, note, title, mark for refinement, trash and delete it",
     )
 
     history_unshare = history_sub.add_parser(
@@ -6352,7 +6352,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     history_mark.add_argument("item_id", help="the work's UUID, or its first characters; an ambiguous prefix is refused")
     history_mark.add_argument("--star", action=argparse.BooleanOptionalAction, default=None, help="star the work (--no-star removes the star). Omitted, the star is left as it is, also when --note is given")
-    history_mark.add_argument("--note", help="the work's note, up to 240 characters; an empty string clears it. For works an AI drew from start to finish, such as the `test data` note")
+    history_mark.add_argument("--note", help="the work's note, up to 240 characters (the rest is cut off); an empty string clears it. For works an AI drew from start to finish, such as the `test data` note")
     history_mark.add_argument("--for-revision", action=argparse.BooleanOptionalAction, default=None, help="mark the work for revision (--no-for-revision clears it)")
     history_mark.add_argument("--title", help="the work's title, one line of up to 100 characters; an empty string removes it")
     history_mark.add_argument("--for-share", action=argparse.BooleanOptionalAction, default=None, help="open the work to a user group (--no-for-share closes it)")
@@ -6396,16 +6396,16 @@ def build_parser() -> argparse.ArgumentParser:
     unread_words = subparsers.add_parser("unread-words", help="report words the interpreter could not confidently read")
     _add_common_server_args(unread_words)
     unread_words.add_argument("--all", dest="all_users", action="store_true", help="admin-only aggregate across users")
-    unread_words.add_argument("--all-pages", action="store_true", help="fetch all pages of the current user's unread words; requires server pagination support")
+    unread_words.add_argument("--all-pages", action="store_true", help="fetch all pages of the current user's unread words; requires server pagination support; not with --all")
     unread_words.add_argument("--limit", type=int, default=100, help="entries to list, from 1 to 500 (default: 100); with --all, up to 2000")
     unread_words.set_defaults(func=command_unread_words)
 
     history_export = subparsers.add_parser("history-export", help="export history items by hash for benchmark review")
     _add_common_server_args(history_export)
     history_export.add_argument("hashes", nargs="*", help="individual history hash suffixes (4 or more characters recommended; a shorter one is refused when it is ambiguous)")
-    history_export.add_argument("--from", dest="from_hash", help="start hash suffix for an inclusive history-order range")
-    history_export.add_argument("--to", dest="to_hash", help="end hash suffix for an inclusive history-order range")
-    history_export.add_argument("--out-dir", "-o", required=True, help="output directory for contact sheet and JSON files")
+    history_export.add_argument("--from", dest="from_hash", help="start hash suffix for an inclusive history-order range; written together with --to")
+    history_export.add_argument("--to", dest="to_hash", help="end hash suffix for an inclusive history-order range; written together with --from")
+    history_export.add_argument("--out-dir", "-o", required=True, help="output directory: contact-sheet.png, summary.json and, in items/, each work's JSON, SVG and PNG. The .json, .svg and .png files already in items/ are deleted first")
     history_export.add_argument("--columns", type=int, default=5, help="thumbnails per row, at least 1 (default: 5)")
     history_export.add_argument("--thumb-size", type=int, default=220, help="width and height of each thumbnail box in pixels, at least 64 (default: 220)")
     history_export.add_argument("--query", "-q", help="filter history before resolving hashes")
@@ -6471,7 +6471,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     watermark_inspect = subparsers.add_parser(
         "watermark-inspect",
-        help="read and verify the inku electronic watermark embedded in an SVG or PNG file",
+        help="read and verify the inku electronic watermark embedded in an SVG or PNG file (up to 64 MiB; needs the inku_render core wheel)",
     )
     watermark_inspect.add_argument("path", help="path to an SVG or PNG file")
     watermark_inspect.set_defaults(func=command_watermark_inspect)
@@ -6525,7 +6525,7 @@ def build_parser() -> argparse.ArgumentParser:
     plugin_preview.add_argument("--png", action="store_true", help="also write each drawing as PNG")
     plugin_preview.add_argument("--canvas-aspect", help="canvas aspect id for the drawings")
     plugin_preview.add_argument("--color-catalog", help="color catalog id for the drawings")
-    plugin_preview.add_argument("--strict", action="store_true", help="exit 1 when any drawing reports diagnostics")
+    plugin_preview.add_argument("--strict", action="store_true", help="also exit 1 when any drawing reports diagnostics (a drawing that cannot be made always does)")
     plugin_cmd.set_defaults(func=command_plugin)
 
     reference_cmd = subparsers.add_parser(
@@ -6544,7 +6544,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     onpu = subparsers.add_parser("onpu", help="export a saved work's Onpu JSON")
     _add_common_server_args(onpu)
-    onpu.add_argument("--work", required=True, help="saved work ID")
+    onpu.add_argument("--work", required=True, help="saved work ID, in full")
     onpu.add_argument("--out", required=True, help="destination JSON file")
     onpu.set_defaults(func=command_onpu)
 
@@ -6568,7 +6568,7 @@ def build_parser() -> argparse.ArgumentParser:
     lineage_show = lineage_sub.add_parser("show", help="show lineage nodes and the first eight characters of visible work IDs")
     lineage_show.add_argument("item_id", help="work ID (or its first characters) or lineage node ID")
     lineage_show.add_argument("--depth", type=int, default=2, help="descendant search depth")
-    lineage_show.add_argument("--limit", type=int, default=200, help="max lineage edges to load, counted outward from the work's node (default 200)")
+    lineage_show.add_argument("--limit", type=int, default=200, help="largest number of lineage nodes to read, 1 to 200, counted outward from the work's node and including it (default 200)")
     lineage_show.add_argument("--json", action="store_true", help="output raw JSON")
     
     lineage_show.set_defaults(func=command_lineage)
@@ -6633,12 +6633,12 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--mode", choices=("uniform", "per_sentence"), help="with --kind tool: uniform (one tool for every sentence, default) or per_sentence")
         command.add_argument("--all-tools", metavar="WORD", help="with --kind tool: use one tool for every sentence by key, Japanese or English name. Incompatible with --tool, --index, --mode per_sentence and --list")
         command.add_argument("--tool", action="append", metavar="IDX=WORD", help="with --kind tool: the tool word for the sentence at instruction index IDX, repeatable; without --tool or --all-tools the plan's change is used")
-        command.add_argument("--canvas-aspect", metavar="ID", help="with --kind fit: the paper to fit the work into")
+        command.add_argument("--canvas-aspect", metavar="ID", help="with --kind fit, which needs it: the paper to fit the work into")
         command.add_argument("--wild", action="store_true", help="with --kind arrangement, ground or tool: remove the amplitude ceiling of the stroke performance. Not sent unless written (the Server's default is off, also for a work drawn wild); the saved child is drawn again with the same choice")
         command.add_argument("--save-history", action="store_true", default=True, help="automatically save the result to history")
         command.add_argument("--no-save", dest="save_history", action="store_false", help="do not save the result to history")
         command.add_argument("-o", "--out-dir", help="save outputs (svg/json) to this directory")
-        command.add_argument("--png", action="store_true", help="perform PNG rendering in output directory")
+        command.add_argument("--png", action="store_true", help="also write a PNG to --out-dir; without --out-dir it does nothing")
         command.set_defaults(func=command_refine)
 
     refine_perform = refine_sub.add_parser("perform", help="perform a refinement from an existing work")
@@ -6699,7 +6699,7 @@ def build_parser() -> argparse.ArgumentParser:
     user_update.add_argument("user_id", help="target user ID")
     user_update.add_argument("--username", help="update username")
     user_update.add_argument("--email", help="update email")
-    user_update.add_argument("--password", help="update password")
+    user_update.add_argument("--password", help="update password. Works only when an administrator changes another account; any other change needs the current password, which this command cannot send")
     user_update.add_argument(
         "--permission-group",
         action="append",
@@ -6710,7 +6710,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     user_delete = user_sub.add_parser("delete", help="delete a user account")
     user_delete.add_argument("user_id", help="target user ID")
-    user_delete.add_argument("--cascade", action="store_true", help="cascade delete user's generation history")
+    user_delete.add_argument("--cascade", action="store_true", help="also delete the account's generation history; without it, an account that has history is refused with 409")
 
     user_list.set_defaults(func=command_user)
     user_create.set_defaults(func=command_user)
@@ -6750,7 +6750,7 @@ def build_parser() -> argparse.ArgumentParser:
     group_update.add_argument("group_id", help="target group ID")
     group_update.add_argument("name", help="new name")
 
-    group_delete = group_sub.add_parser("delete", help="delete a user group")
+    group_delete = group_sub.add_parser("delete", help="delete a user group (refused while accounts belong to it)")
     group_delete.add_argument("group_id", help="target group ID")
 
     group_list.set_defaults(func=command_group)
@@ -6784,7 +6784,7 @@ def build_parser() -> argparse.ArgumentParser:
     limits_group.add_argument(
         "--limit-max-expanded-primitives",
         type=int,
-        help="maximum primitive marks per work; past it the largest groups are drawn represented",
+        help="maximum primitive marks per work; a sentence that would pass it is drawn up to the number that still fits when it is a plain repeated figure, and left out otherwise",
     )
     limits_group.add_argument(
         "--limit-max-expanded-per-instruction",
@@ -6824,7 +6824,7 @@ def build_parser() -> argparse.ArgumentParser:
     limits_group.add_argument(
         "--limit-schema-count-max",
         type=int,
-        help="compiler resource ceiling on maximum resolved count per arrangement (default 2000; does not clamp numbers the author wrote)",
+        help="largest count one arrangement may draw (default 2000); the number in the DDL text is not changed",
     )
     limits_group.add_argument(
         "--limit-max-generated-svg-mib",

@@ -2,11 +2,11 @@
 
 inku-cli controls the same public HTTP API as the Web UI. It uses the stored session, while the server enforces the permissions that follow from the `users`, `leaders`, and `admins` groups.
 
-It covers inku v2.15.639 (Web Build 1731).
+It covers inku v2.15.758 (Web Build 1851).
 
 ## Writing positions in words
 
-`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. `--placement words` needs `--route read_and_draw`: the server refuses it on the `stages` route (the default), so the CLI refuses it before sending. With DDL input (`--input-mode ddl`) `--placement` has no effect and the CLI warns and sends. With `--route read_and_draw` and `--defaults none` (the default), omitting `--placement` selects `words` independently of your settings (with `--defaults web`, your Web setting is used). Use `--placement numbers` for coordinates alone (it is accepted on `stages` too). Drawing after editing the quoted words asks for that position or orientation again.
+`inku-cli paint "TEXT" --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. `--placement words` needs `--route read_and_draw`: the server refuses it on the `stages` route (the default), so the CLI refuses it before sending. With DDL input (`--input-mode ddl`) `--placement` has no effect and the CLI warns and sends. With `--route read_and_draw` and `--defaults none` (the default), omitting `--placement` selects `words` independently of your settings (with `--defaults web`, your Web setting is used). Use `--placement numbers` for coordinates alone (it is accepted on `stages` too). Drawing after editing the quoted words asks for that position or orientation again.
 
 `inku-cli reposition WORK_ID --index 0 --index 2` hides the coordinates of the first and third phrases and saves the new placement as a child. Indices start at zero. Omit `--index` to select all eligible phrases. Use `--model` to choose the placer. A failed request or a wholly rejected answer creates no child.
 
@@ -33,7 +33,7 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | reposition | Re-read positions/orientations of selected phrases in a saved work and save as a child |
 | refine | Refine an existing work's composition, color, color arrangement, ground, tools or paper fit |
 | execution | Continue a run that stopped for a patch approval or the author's DDL (the 409 of `paint` / `batch`): show, approve, decline, edit, perform, cancel |
-| lineage | Inspect lineage node trees |
+| lineage | Show a work's lineage tree (parents, children and siblings) |
 | colophon | Recite one origin-to-target lineage branch as an append-only reading |
 | inspect | Inspect and compare multiple inference models, one after another |
 | review | Submit unread-word feedback (`review unread`) |
@@ -55,13 +55,13 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | api | Call any public API with an explicit HTTP method |
 | ddl-export / export-card | Export a saved work's DDL, or write a shareable card (PNG) |
 | export-animation | Export a line-by-line animation or a sequence of works |
-| watermark-inspect | Read and verify a digital watermark in an SVG or PNG file (up to 64 MiB) using the local core |
+| watermark-inspect | Read and verify a digital watermark in an SVG or PNG file (up to 64 MiB) using the local core; needs the core wheel (`inku_render`) |
 | onpu | Export a saved work's Onpu JSON from the Server |
 | version | Show CLI and server version and build information |
 
-Commands that call the server accept `--base-url` (default http://127.0.0.1:8100) and `--timeout-seconds` (HTTP timeout in seconds, default 600).
+Commands that call the server accept `--base-url` (default: the saved URL, or http://127.0.0.1:8100) and `--timeout-seconds` (HTTP timeout in seconds; default: the saved value, or 600).
 
-Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names another path; `XDG_CONFIG_HOME` moves the directory) and hold the base URL, the login token, the default models and color catalog, the timeout, and the CA file (`ca_file`) for TLS verification. When the file does not exist, `INKU_BASE_URL`, `INKU_CLI_TIMEOUT_SECONDS` and `INKU_COLOR_CATALOG` are read (`INKU_BASE_URL` and `INKU_CA_FILE` also apply when their respective settings are unset). To keep separate Servers apart, point `INKU_CLI_CONFIG` at a different file for each (the token in the file is sent whatever `--base-url` names). Note that `logout` deletes the config file itself when clearing the session, removing saved connection URLs and CLI defaults as well. It also stops, on the Server, drawings such as `paint` that are running with the token in the same file. Exit codes are `0` on success, `2` on argument or API/runtime errors, and `1` on partial item failures in `batch`, `rasterize`, `measure-raster` and `plugin preview`.
+Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names another path; `XDG_CONFIG_HOME` moves the directory) and hold the base URL, the login token, the default models and color catalog, the timeout, and the CA file (`ca_file`) for TLS verification. When the file does not exist, `INKU_BASE_URL`, `INKU_CLI_TIMEOUT_SECONDS` and `INKU_COLOR_CATALOG` are read (`INKU_BASE_URL` and `INKU_CA_FILE` also apply when their respective settings are unset). To keep separate Servers apart, point `INKU_CLI_CONFIG` at a different file for each (the token in the file is sent whatever `--base-url` names). `login` also saves the base URL, the timeout and the color catalog in force at that moment, and the CA file when one is set, so changing those environment variables afterwards has no effect until the config file is removed (`INKU_CA_FILE` still applies when no CA file was saved). Note that `logout` deletes the config file itself when clearing the session, removing saved connection URLs and CLI defaults as well. It also stops, on the Server, drawings such as `paint` that are running with the token in the same file. Exit codes are `0` on success, `2` on argument or API/runtime errors, and `1` on partial item failures in `batch`, `rasterize`, `measure-raster` and `plugin preview`.
 
 `inku-cli activity` returns JSON. Batches include planned and completed counts, state and the last heartbeat. An expired lease does not prove the client stopped. Drawings are limited to the responding Server process; unregistered older batches and drawings in other processes are outside that observation.
 
@@ -78,7 +78,7 @@ Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names anoth
 
 ## Flags for paint and batch
 
-paint and batch take the same flags, except that only paint draws from an image and takes `--full-json`. batch alone takes `--continue-on-error`, `--summary-json PATH` (default `OUT_DIR/analysis-summary.json` only when `--out-dir` is given; otherwise no file is written, and the JSON still goes to standard output) and `--composition-count N`. **A flag you omit falls back to the server default, and the server default is not always the Web UI default.** To draw the way the Web UI does, use `--defaults web` (below).
+paint and batch share most flags. Only paint draws from an image, draws a child (`--parent`, `--derivation-kind`), names a composition (`--composition-form`, `--main-law`, `--thesis`) and takes `--full-json`; batch has no text argument and needs `--file`. batch alone takes `--continue-on-error`, `--summary-json PATH` (default `OUT_DIR/analysis-summary.json` only when `--out-dir` is given; otherwise no file is written, and the JSON still goes to standard output) and `--composition-count N`. **A flag you omit falls back to the server default, and the server default is not always the Web UI default.** To draw the way the Web UI does, use `--defaults web` (below).
 
 ### Using the Web defaults and a work's recorded choices
 
@@ -90,7 +90,7 @@ paint and batch take the same flags, except that only paint draws from an image 
 ### Input and output
 
 JSON artifacts record the version of the DDL layer that drew the work in `ddl_version` and `ddl_engine_version`.
-For limits they record the values used in `render_limits` and their origin in `render_limits_source` (`work` for the work's own row, `settings` for today's settings, `request` for this request, and `work_unrecorded` for a row that recorded no limits). Compatibility rendering, such as old-Score rendering, records notes of limits that took effect in `render_limit_notes`.
+For limits they record the values used in `render_limits` and their origin in `render_limits_source` (`work` for the work's own row, `settings` for today's settings, `request` for this request, and `work_unrecorded` for a row that recorded no limits). `render_limit_notes` is kept for compatibility; the Server writes nothing in it.
 
 | Flag | Contents |
 |---|---|
@@ -119,7 +119,7 @@ For limits they record the values used in `render_limits` and their origin in `r
 
 **When there is no Vision model:** the CLI does not refuse; it sends the run without a model. The Server uses your Vision model, and only if you have none does it refuse with `image_model_not_vision` (shown as the Server says it). The standard error line and the JSON `vision_model` read `server default` / `null`.
 
-With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--placement`, `--kotei`, `--wild`, `--stage1-model`, `--parent`, `--derivation-kind`, `--auto-title`, `--no-count-generation`, `--display-label`, `--composition-form`, `--main-law` and `--thesis` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png`, `--save-history` and `--note` work as for a description. `--defaults web` fills the `image` tab's color catalog, paper and Vision model, and `--like` fills the same from a work's record.
+With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--placement`, `--kotei`, `--wild`, `--stage1-model`, `--parent`, `--derivation-kind`, `--auto-title`, `--no-count-generation`, `--display-label`, `--composition-form`, `--main-law` and `--thesis` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png`, `--save-history` and `--note` work as for a description (`--note` needs `--save-history`). `--defaults web` fills the `image` tab's color catalog, paper and Vision model, and `--like` fills the same from a work's record.
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, Kyoto, October 2026" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
@@ -161,17 +161,17 @@ All three need `--route read_and_draw` and `--composition on` (`--defaults web` 
 | `--placement {numbers,words}` | With `--route read_and_draw`: write positions as words with coordinates (`words`; the default when omitted) or as numbers alone (`numbers`). `words` is refused by the Server on `--route stages`, so the CLI refuses it before sending. With DDL input it has no effect (the CLI warns and sends) |
 | `--kotei {off,on}` | With `--route read_and_draw` only: `on` gives the writer three words for how a thing is made (削り跡 scraped, 塗り残し reserved, 重ね描き restated) and says when to use them; `off` (the Server default; the Web UI default for a new user is also `off`) does not. Writing `on` without `--route read_and_draw` is ignored by the Server, so the CLI warns and sends |
 
-Variation is retired. The old amplitude and seed flags are rejected. Saved variation metadata stays in the database and is never sent in a new drawing request.
+Variation is retired. Its old amplitude and seed flags are rejected (`--render-seed` and `--composition-seed` are unrelated and still work). Saved variation metadata stays in the database and is never sent in a new drawing request.
 
 ### Performance and color
 
 | Flag | Contents |
 |---|---|
-| `--wild` | Remove the stroke-amplitude ceiling; also effective with DDL input to `paint` / `batch`. `render-score` has it too and sends it only when written (the Server's default is off); with `--from-work`, this choice wins even if the work was drawn wild |
+| `--wild` | Remove the stroke-amplitude ceiling; also effective with DDL input to `paint` / `batch`. `render-score` has it too and sends it only when written (the Server's default is off); with `--from-work` too: without it, a work drawn wild is drawn with the ceiling |
 | `--color-catalog ID` | Server color catalog id |
 | `--catalog-id ID` | Legacy alias for `--color-catalog` |
 | `--catalog-mode {fixed,auto,random}` | `fixed` uses `--color-catalog`, `auto` lets the server read the description and pick, `random` draws one other than `--color-catalog` (meant for refinement, not for an ordinary paint) |
-| `--from-work WORK_ID` | `render-score` only. **Draws in the colors and under the limits that work was drawn in** — the values recorded on the work's own row, not today's definition of its catalog and not today's settings. **A work whose catalog was renamed or retired still draws.** Cannot be combined with `--color-catalog` / `--catalog-id` |
+| `--from-work WORK_ID` | `render-score` only. **Draws in the colors and under the limits that work was drawn in** — the values recorded on the work's own row, not today's definition of its catalog and not today's settings. **A work whose catalog was renamed or retired still draws.** Writing `--limits` drops all of the work's own limits: the ones you leave out take their defaults, capped at today's settings. Cannot be combined with `--color-catalog` / `--catalog-id` |
 | `--canvas-aspect ID` | Canvas aspect ratio. On `paint` and `batch` the flag does not fix a list: write an id that `GET /api/pipeline/canvas-formats` returns (today `square`, `golden`, `a4`, `b4`, `pillar`, `oban`, `wide`, `byobu`, `vertical`, `sd_monitor`, `hd_monitor`); the Server refuses an unknown id with `unknown_canvas_format`. Omitted on `render-score`, the Score's own paper is kept (for `--from-work`, the paper the work was drawn on). |
 
 In the output of `paint` and `batch` (the JSON on standard output), `requested_color_catalog` is the color catalog that was sent. `resolved_color_catalog`, `color_catalog_name`, `color_map`, and the `resolved_color_catalog` and `resolved_palette` of `color_trace` belong to the color catalog the server says it drew in (`render_color_catalog_id`). `--catalog-mode auto` picks from the description and draws in `default` when it cannot pick, so this may differ from `--color-catalog` (`random` draws another catalog too). With an older server that does not say which catalog it drew in, these fields name the catalog that was sent, and `render_color_catalog_id` is `null`. The totals of a batch keep the catalog that was sent (each work's fields name the catalog it was drawn in). On standard error, `Requested color catalog:` is printed before sending, and, for `paint`, `Drawn in color catalog:` after drawing when the work was drawn in another catalog. Giving `--catalog-mode auto` with `--color-catalog` prints on standard error that `--color-catalog` is not used (the request is still sent).
@@ -190,7 +190,7 @@ In the output of `paint` and `batch` (the JSON on standard output), `requested_c
 |---|---|
 | `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6.2-sol`), used for both stages. The summary's `stage1_provider` is split out of `provider:model`. A `stage1_provider` or `vision_provider` left in an old config file is read past and not written back |
 | `--instruction-lang {auto,ja,en}` | The language of the instructions (DDL) written from the description; `auto` follows the description's language |
-| `--ui-lang LANG` | The value recorded as the UI language |
+| `--ui-lang LANG` | The UI language recorded with the work. With `--instruction-lang auto`, it is also the language used when the description does not show one (`ja` without it) |
 
 batch additionally takes `--continue-on-error`, `--summary-json PATH`, and `--composition-count N`.
 
@@ -204,12 +204,13 @@ uv run inku-cli paint --input-mode ddl --file work.ddl --stage1-model chatgpt:gp
 
 | Flag | Contents |
 |---|---|
+| `--continue-on-error` | Keep going when a line fails, and list the failures in the summary. Without it the batch stops at the first failure. The exit code is 1 when any line failed |
 | `--composition-count N` | Draw each description N times with different placements. With N of 2 or more, the placement seeds are 0 to N-1, `--composition-seed` is not used, and `-vSEED` is added to the output file names. With N of 1 (the default), `--composition-seed` applies as usual |
 | `--summary-json PATH` | Write the batch summary (counts, each work's result, and failures) to this path as JSON; the same JSON is also printed to stdout. Without it, and with `--out-dir`, the file is OUT_DIR/analysis-summary.json |
 
 ## Rendering without a server (render-local)
 
-Render SVG and optional PNG with a chosen product checkout's core, or a git-archive containing the required source, without connecting to a server. Install the pinned Rust toolchain from `core/rust-toolchain.toml` and Cargo dependencies beforehand. Every invocation checks source freshness through an offline incremental build; missing dependencies stop the command rather than being fetched automatically.
+Render SVG and optional PNG with a chosen product checkout's core, or a git-archive containing the required source, without connecting to a server. Install the pinned Rust toolchain from `core/rust-toolchain.toml` and Cargo dependencies beforehand. Every invocation checks source freshness through an offline incremental build; missing dependencies stop the command rather than being fetched automatically. Build output goes under the chosen checkout's `core/target`; its sources are not changed.
 
 ```sh
 # (a) Inherit saved conditions from one history-export item JSON
@@ -222,7 +223,10 @@ uv run inku-cli render-local --core-root /path/to/inku-lang \
 
 | Flag | Contents |
 |---|---|
-| `--composition-seed SEED` | Placement seed; defaults to the render (performance) seed |
+| `--render-seed SEED` | Performance seed. With `--from-work-file`, the work's own when omitted |
+| `--canvas-aspect ID` | Canvas shape id. When omitted: with `--from-work-file`, the work's; otherwise `square` |
+| `--color-map FILE` / `--catalog-id ID` | A JSON object of color names and hex values (default: the work's map, or the core's default colors) / a catalog id only recorded in the render options; no catalog is fetched |
+| `--composition-seed SEED` | Placement seed. When omitted: with `--from-work-file`, the work's own; otherwise it follows `--render-seed` |
 | `--canvas-height PX` | Canvas height in pixels; the width follows from the chosen aspect. When omitted: with `--from-work-file` and no `--canvas-aspect`, the saved SVG's size; otherwise the selected checkout's base height (1000 in the current source). Giving `--canvas-aspect` also stops the saved SVG's size from being inherited |
 | `--svg-profile {display,editable,compat,live}` | Output profile; inherits the work's profile, otherwise `display` |
 | `--wild` / `--no-wild` | Remove / keep the stroke-amplitude ceiling. When omitted: with `--from-work-file`, the work's record; with `--file`, off |
@@ -246,33 +250,33 @@ The JSON on standard output records the engine versions at saving and now (`reco
 
 | Flag | Contents |
 |---|---|
-| `analyze --diversity` | Compute diversity metrics and write INPUT_DIR/diversity-summary.json; `-o` changes the destination |
+| `analyze --diversity` | Compute diversity metrics and write INPUT_DIR/diversity-summary.json; `-o` changes the destination. With `--census` too, only the census runs |
 | `analyze --census` | Report frequent mechanical motif signatures with thumbnail examples; written to INPUT_DIR/motif-census.json (`-o` changes it) |
 | `analyze --census --history` | Use the logged-in user's history instead of INPUT_DIR; cannot be combined with INPUT_DIR. `--history` is used together with `--census`. The JSON is written only when `-o` is given |
-| `analyze --replay N` | Used with `--diversity`. When N is 2 or more, each sampled score is drawn 2N times: N composition seeds with the render seed fixed, and N render seeds with the composition seed fixed. Calls the server's API. N of 1 or less draws nothing |
+| `analyze --replay N` | Used with `--diversity`. When N is 2 or more, each sampled score is drawn 2N times: composition seeds 1 to N with the render seed fixed at 1, and render seeds 1 to N with the composition seed fixed at 1. Calls the server's API, and needs Pillow and the core wheel (`inku_render`). N of 1 or less draws nothing |
 | `analyze --replay-limit M` | The maximum number of scores to replay (default 5, minimum 1), taken from the head of the loaded works |
 | `analyze --canvas-aspect ID` | The canvas shape of the `--replay` renders (default `square`) |
 | `contact-sheet -o PATH` | The output PNG (default `INPUT_DIR/contact-sheet.png`) |
 | `contact-sheet --columns N` | Thumbnails per row, at least 1 (default 5) |
 | `contact-sheet --thumb-size PX` | Width and height of each thumbnail box, at least 64 (default 220) |
-| `contact-sheet --order {name,similarity}` | The order. `name` (default) sorts by file name. `similarity` places each image next to the one with the closest composition, reading the Score JSON in the folder |
+| `contact-sheet --order {name,similarity}` | The order. `name` (default) sorts by file name. `similarity` starts with the first by name and then takes, each time, the remaining image whose composition is closest to the one before it, reading the Score JSON in the folder |
 
 ## History and feedback
 
 | Command | Main flags |
 |---|---|
-| `history` | `--limit` (default 20, 1 to 100) / `--offset` (default 0) / `--query` / `--starred` / `--for-revision` / `--for-share` / `--no-svg` (leaves each work's drawing out of the listing; `svg` comes back empty) / `--batch-run-id ID` (only your works of that batch; the `batch_run_id` of the `batch` summary JSON) / `--trashed` (list the works in the trash) / `--model MODEL` (only works whose instruction or drawing step used that model, written as the work recorded it, `provider:model`; repeat it to list works that used any of them) |
-| `history-export` | `hashes` (positional; the last characters of render hashes, narrowed first by `--query`) / `--from` / `--to` (a range of hash suffixes) / `--query` (`-q`) / `--out-dir` (receives a contact sheet PNG and JSON; the PNG needs the core wheel, `inku_render`) / `--columns` / `--thumb-size` / `--starred` / `--for-revision` / `--for-share` |
-| `unread-words` | `--all` (administrator-only aggregate) / `--limit` (default 100, 1 to 500; up to 2000 with `--all`) / `--all-pages` (fetch all pages for the current user; requires a compatible server) |
+| `history` | `--limit` (default 20, 1 to 100) / `--offset` (default 0) / `--query` (`-q`) / `--starred` / `--for-revision` / `--for-share` / `--no-svg` (leaves each work's drawing out of the listing; `svg` comes back empty) / `--batch-run-id ID` (only your works of that batch; the `batch_run_id` of the `batch` summary JSON) / `--trashed` (list the works in the trash) / `--model MODEL` (only works whose instruction or drawing step used that model, written as the work recorded it, `provider:model`; repeat it to list works that used any of them) |
+| `history-export` | `hashes` (positional; the last characters of render hashes, narrowed first by `--query`) / `--from` / `--to` (a range of hash suffixes; written together) / `--query` (`-q`) / `--out-dir` (receives `contact-sheet.png`, `summary.json` and, in `items/`, each work's JSON, SVG and PNG; **the JSON, SVG and PNG files already in `items/` are deleted first**) / `--columns` / `--thumb-size` / `--starred` / `--for-revision` / `--for-share`. Write hashes or `--from` / `--to`. Without the core wheel (`inku_render`) the command stops before writing |
+| `unread-words` | `--all` (administrator-only aggregate) / `--limit` (default 100, 1 to 500; up to 2000 with `--all`) / `--all-pages` (fetch all pages for the current user; requires a compatible server; not with `--all`) |
 | `history share` | `--to-user` / `--to-group` (one or the other) / `--permission {read,write}` |
 | `history unshare` | `--to-user` / `--to-group` (one or the other) |
 | `history acl` | (the work ID only) shows who else may see or change that work |
 | `history peers` | (no flags) lists the members of your own organisation group with their IDs |
 | `history state` | `--bytes` (adds the byte count the response actually arrived in). Returns only the number of works and the newest work's timestamp and ID. **It reads no picture bytes at all**, so you can ask whether anything changed before re-fetching the listing |
 | `history show WORK_ID` | `--part {all,description,ddl,score,draw-options,caption}`. Prints the work's description (the author's own words), DDL, JSON Score and recorded drawing choices. The default `all` prints `id`, `at`, `description`, `ddl`, `score` and `draw_options` as one JSON object; `description` and `ddl` print that text alone, `score` prints the JSON Score alone, and `draw-options` prints only the choices recorded on the work (route, placement, sketch, composition, kotei, wild, catalog, canvas_aspect, models; null for one it did not record) |
-| `history mark WORK_ID` | `--star` / `--no-star`, `--note TEXT` (up to 240 characters; an empty string clears it), `--for-revision` / `--no-for-revision`, `--title TEXT` (an empty string removes it), `--for-share` / `--no-for-share` (`--share-group-id ID`). **When only `--note` is written, the present star is read again and sent with it**, because the Server's `/star` takes `starred` with a default of false and a note alone would take the star off. With nothing to set it refuses |
+| `history mark WORK_ID` | `--star` / `--no-star`, `--note TEXT` (up to 240 characters, the rest is cut off; an empty string clears it), `--for-revision` / `--no-for-revision`, `--title TEXT` (an empty string removes it), `--for-share` / `--no-for-share` (`--share-group-id ID`). **When only `--note` is written, the present star is read again and sent with it**, because the Server's `/star` takes `starred` with a default of false and a note alone would take the star off. With nothing to set it refuses |
 | `history trash WORK_ID...` / `history restore WORK_ID...` | Move works to the trash or back. Give the **full UUIDs**: a trashed work is not in the listing, so a prefix cannot be resolved. IDs the Server does not find for you are skipped and not counted. Deleting for good stays with `api` |
-| `history png WORK_ID` | `--out` / `-o` (required; a path ending in `/`, or an existing directory, gets `<UUID>.png` inside it) / `--size` (pixels on the longer side, at least 64, default 1024). Rasterizes the saved display SVG into a PNG of the drawing alone, for showing a work to an AI |
+| `history png WORK_ID` | `--out` / `-o` (required; a path ending in `/`, or an existing directory, gets `<UUID>.png` inside it) / `--size` (pixels on the longer side, at least 64, default 1024). Rasterizes the saved display SVG into a PNG of the drawing alone, for showing a work to an AI. Needs the core wheel (`inku_render`) |
 
 `WORK_ID` is the work's UUID, or its first characters. The `#` copy buttons on the web canvas and in the library copy it, and the history preview shows its first eight characters. Its first few characters are enough; when they fit more than one work, the command stops and lists the candidates. Unlike the hash, no two works share a UUID and it never changes after the work is saved.
 
@@ -287,7 +291,7 @@ The JSON on standard output records the engine versions at saving and now (`reco
 
 **Only the owner of a work and `admins` may share it. Being able to read a work is not
 permission to hand it on.** A recipient is named by ID, and `history peers` is where to find one.
-`--permission` defaults to `read`; `write` also lets the recipient star, trash and delete that work.
+`--permission` defaults to `read`; `write` also lets the recipient star, note, title, mark for refinement, trash and delete that work.
 A work shared with you appears in your own history list, carrying a mark that says it is
 somebody else's.
 
@@ -295,11 +299,11 @@ somebody else's.
 
 | Flag | Contents |
 |---|---|
-| `ddl-export WORK_ID --output` / `-o` | Output file; without `-o` the JSON goes to standard output. The `inku.ddl-export.v2` JSON contains the work's DDL and definitions and notes selected by saved locks |
+| `ddl-export WORK_ID --output` / `-o` | Output file; without `-o` the JSON goes to standard output, and with it only the path (`path`) and the number of definitions (`plugins`) are printed. The `inku.ddl-export.v2` JSON contains the work's DDL and definitions and notes selected by saved locks |
 | `export-card HASH_OR_UUID --out` / `-o` | The destination PNG path. A path ending in `/`, or an existing directory, receives the file as `inku-card-<the work's short hash>.png`. Any other path is written as the PNG file itself. Required. The sheet is 1080 wide and as tall as the drawing's shape and the headnote need |
 | `export-card --no-seal` | Leave off the small `inku` mark printed on the sheet. By default it is printed |
 | `export-card --include-title` / `--include-date` / `--include-model` | Add the work's title (above the headnote), its date, or the model name (in the footer). Each is left out by default |
-| Watermark flags of `export-card` and `history png` | `--no-watermark` (omit the digital watermark metadata), `--watermark-visible` (also draw a subtle signature in a corner of the picture), `--watermark-author NAME` (an author name for the watermark), `--watermark-include-work-id`, `--watermark-include-created-at`, `--watermark-include-export-kind` (put the work ID, the saved time, or the export kind in the watermark; each is left out by default) |
+| Watermark flags of `export-card` and `history png` | `--no-watermark` (omit the digital watermark metadata), `--watermark-visible` (also draw a subtle signature in a corner of the picture), `--watermark-author NAME` (an author name for the watermark), `--watermark-include-work-id`, `--watermark-include-created-at`, `--watermark-include-export-kind` (put the work ID, the saved time, or the export kind in the watermark; each is left out by default). The drawing's hash is in the watermark by default |
 | `workpack export WORK_ID [WORK_ID ...] -o PATH` | Export works selected by ID or unique ID prefix to a file or directory |
 | `workpack plan FILE` | Preview import counts and titles without saving works |
 | `workpack import FILE` | Import works from a pack without an interactive confirmation |
@@ -344,7 +348,7 @@ When the Server's render slots are full (503 `render capacity is full`), `export
 | Command | Contents |
 |---|---|
 | `plugin list` | Report loaded and rejected v2 packages, namespaces, versions, and rejection reasons as JSON |
-| `plugin validate FILE` | Send a local v2 JSON or zip to the administration API for all three checks |
+| `plugin validate FILE` | Send a local v2 JSON or zip to the administration API for all three checks. A JSON file may be up to 1,000,000 characters and a zip up to 16 MiB |
 | `plugin preview FILE` | Draw a local plugin file without installing it, writing SVGs and an `index.html` to view them side by side (below) |
 | `reference [--md \| --json] [-o FILE]` | A machine-generated dump of the implementation vocabulary and constant tables. Markdown by default |
 
@@ -354,7 +358,7 @@ When the Server's render slots are full (503 `render capacity is full`), `export
 
 | Flag | Contents |
 |---|---|
-| `--ddl TEXT` / `--ddl-file FILE` | DDL to draw. Without it each word's example (in `--lang`) is drawn; a word without one draws `{primary name}.`, an object `Place {primary name}.`; an export file draws its own DDL |
+| `--ddl TEXT` / `--ddl-file FILE` | DDL to draw. Without it each word's example (in `--lang`) is drawn; a word without one is drawn by its primary name alone (`{name}.` in en, `｛名｝。` in ja), an object is placed (`Place {name}.` in en, `｛名｝を置く。` in ja), and a word with no name in `--lang` stops the command; an export file draws its own DDL |
 | `--before TEXT` | DDL put before each drawing's DDL, such as a ground (`Washi.`) |
 | `--lang {ja,en}` | Language of the examples and notes; `ja` by default |
 | `--seed SEED` | Composition seed; repeat for more. 1 2 3 4 by default |
@@ -387,7 +391,7 @@ The colophon is neither an evaluation nor a selection command. It must not be co
 | `single-user show` | Show which account a single-user server opens as, and who else could |
 | `single-user set USER_ID` | Move it to another account, which must hold `admins` |
 
-`user` requires a session in `admins` or `leaders`. `group list` is open to both; `group create`, `group update` and `group delete` need `admins`. `group delete` is refused with 409 while accounts still belong to the group, and it also removes the group's sharing grants. `config` requires one in `admins`. `single-user` needs an `admins` session; `single-user set` is refused with 400 when single-user mode is off, or when the account does not exist or does not hold `admins`. `user create` takes the permission groups as `--permission-group {users,leaders,admins}`, which may be repeated. Existing limits, log retention policy, and DB backup settings are `config` subjects. Painting concurrency has no dedicated flags; set it with `api PUT /api/settings/render-concurrency` and read the `render_concurrency` field of `api GET /api/settings/status` (see [Server Configuration §2.3](server-configuration.md#23-artifacts-and-concurrency)).
+`user` requires a session in `admins` or `leaders`. A member of `leaders` who is not in `admins` sees, creates, changes and deletes only accounts of their own user group, and can give them only the `users` permission group. `group list` is open to both; `group create`, `group update` and `group delete` need `admins`. `group delete` is refused with 409 while accounts still belong to the group, and it also removes the group's sharing grants. `config` requires one in `admins`. `single-user` needs an `admins` session; `single-user set` is refused with 400 when single-user mode is off, or when the account does not exist or does not hold `admins`. `user create` takes the permission groups as `--permission-group {users,leaders,admins}`, which may be repeated. Existing limits, log retention policy, and DB backup settings are `config` subjects. Painting concurrency has no dedicated flags; set it with `api PUT /api/settings/render-concurrency` and read the `render_concurrency` field of `api GET /api/settings/status` (see [Server Configuration §2.3](server-configuration.md#23-artifacts-and-concurrency)).
 
 ### user flags
 
@@ -398,8 +402,8 @@ The colophon is neither an evaluation nor a selection command. It must not be co
 | `user update --email` | Change the email address |
 | `user update --password` | Change the password. This works only when an `admins` member resets another account; every other change needs the current password, which this command cannot send, so use `api PATCH /api/users/ID --data '{"password":…,"current_password":…}'` |
 | `user update --permission-group {users,leaders,admins}` | Replace the permission groups; repeat to grant several |
-| `user update --group-id ID` | Change the user group the account belongs to |
-| `user delete --cascade` | Also delete the account's generation history and lineage nodes. Without it, an account that has history is not deleted, and the server answers 409 |
+| `user update --group-id ID` | Change the user group the account belongs to. To take the account out of its group, send `{"group_id": null}` with `api PATCH /api/users/ID` |
+| `user delete --cascade` | Also delete the account's generation history. Without it, an account that has history is not deleted, and the server answers 409. The account's lineage nodes are deleted either way. It is also refused with 409 when another account's lineage or colophon depends on this account's works, or when no administrator would be left |
 
 ### config update flags
 
@@ -408,12 +412,12 @@ Of the nine render limits, the four current ones (`max_expanded_primitives`, `ma
 | Flag | Contents |
 |---|---|
 | `--local-auth true\|false` | Local sign-in cannot be turned off, so only `true` is accepted. `false` is refused with 409. Omitted, it is left unchanged |
-| `--backup-interval N` | The interval between automatic DB backups, in days. Omitted, it is left unchanged. [Server Configuration §8](server-configuration.md#8-backup-and-recovery) |
-| `--backup-generations N` | The number of automatic DB backup generations to keep. Each time a new automatic backup is made, older ones beyond this count are deleted |
-| `--log-retention-days N` | The number of days logs are kept. [Server Configuration §9](server-configuration.md#9-logs) |
+| `--backup-interval N` | The interval between automatic DB backups, in days (1 to 365). Omitted, it is left unchanged. [Server Configuration §8](server-configuration.md#8-backup-and-recovery) |
+| `--backup-generations N` | The number of automatic DB backup generations to keep (1 to 100). Each time a new automatic backup is made, older ones beyond this count are deleted |
+| `--log-retention-days N` | The number of days logs are kept (1 to 3650). [Server Configuration §9](server-configuration.md#9-logs) |
 | `--log-retention-enabled true\|false` | Enable or disable log retention |
 | `--log-compress true\|false` | Compress log files |
-| `--limit-max-expanded-primitives N` | The maximum number of primitive marks per work. When a work would exceed it, the server draws its largest groups in represented (reduced-mark) form. It is a compiler resource ceiling, and the DDL text is not changed |
+| `--limit-max-expanded-primitives N` | The maximum number of primitive marks per work. When a sentence would pass it, a plain repeated figure is drawn up to the number that still fits, and anything else is left out; the work's diagnostics name the sentence. The DDL text is not changed |
 | `--limit-max-expanded-per-instruction N` | The maximum number of primitive marks per template. It applies inside the per-work ceiling |
 | `--limit-max-instructions N` | The maximum number of object templates per work. A compiler resource ceiling |
 | `--limit-literal-count-threshold N` | A legacy value. The current pipeline does not replace counts with bands |
@@ -422,7 +426,7 @@ Of the nine render limits, the four current ones (`max_expanded_primitives`, `ma
 | `--limit-ddl-count-max N` | A legacy value. The current pipeline does not rewrite counts with it |
 | `--limit-ddl-count-max-grid N` | A legacy value, kept for saved works |
 | `--limit-max-generated-svg-mib N` | The safety ceiling, in MiB, for saving newly generated SVG. 1 to 32; outside that the CLI refuses before sending (the Server's default is 12). It is not a mark budget and is not recorded on works, so `paint --limits` does not take it |
-| `--limit-schema-count-max N` | The maximum resolved count in the compiler resource policy. It does not clamp numbers the author wrote |
+| `--limit-schema-count-max N` | The largest count one arrangement may draw. A higher count is handled as above; the number in the DDL text is not changed |
 | `--limits-reset` | Put every render limit back to its default. Other `--limit-*` flags are ignored |
 
 ## Calling any public API
@@ -448,7 +452,7 @@ When retrying a write API, passing the same Idempotency-Key prevents a work and 
 
 ### Continuing after a render capacity 503
 
-If a 503 reports that the render wait expired and includes an `execution_id`, run `inku-cli execution perform EXECUTION_ID` with that ID. Do not resubmit the original request. That starts a new run and calls the AI again. The CLI does not resubmit such a request automatically. `execution perform` prints JSON. If the original request omitted `--save-history`, read the drawing from `result.svg` in that JSON.
+If `paint` ends with a 503 `render capacity is full` whose message names an `execution_id`, run `inku-cli execution perform EXECUTION_ID` with that ID. Do not resubmit the original request. That starts a new run and calls the AI again. The CLI does not resubmit such a request automatically. `execution perform` prints JSON. If the original request omitted `--save-history`, read the drawing from `result.svg` in that JSON. A failed `batch` line names no `execution_id`; draw that line again.
 
 ### Continuing after a 409 approval / author-edit response
 
@@ -492,7 +496,7 @@ Show a work's derivation tree.
   ```sh
   uv run inku-cli lineage show WORK_ID --depth 3
   ```
-  Prints the parent and child relations around the given work id as a text tree. `--json` prints the raw JSON instead. Name the work by its UUID, in full or by a unique prefix, or by a full lineage node ID.
+  Prints the parent and child relations around the given work id as a text tree. `--json` prints the raw JSON instead. `--depth` is how many generations of descendants to follow (default 2), and `--limit` the largest number of nodes to read, 1 to 200 (default 200). Name the work by its UUID, in full or by a unique prefix, or by a full lineage node ID.
 
 ### 2. Refinement and derived works
 
@@ -502,7 +506,7 @@ Attach an existing work as the parent node and produce a local option, saved int
   ```sh
   uv run inku-cli refine perform WORK_ID --kind layout -o ./refinements --png
   ```
-  `--kind` takes `layout` (composition), `color` (color catalog), `arrangement` (color arrangement), `ground`, `tool` or `fit` (fit onto another paper); the option is painted and stored on the server. With `-o` it is also written locally. As in the web refinements, both draw from the work's saved instructions (DDL) and do not read the description again: `layout` chooses the instructions' ranges again under a new composition seed, and `color` draws the saved Score in another color catalog. A work whose DDL was edited is refined the same way. The work's `Sketch from life` prose is carried over as it is, without running the layer again. `--no-save` leaves the option unsaved. The four new kinds are drawn by the Server from the saved work (plan, then render); the save is `POST /api/history` carrying the `derivation_metadata` (laws record included) the Server returned, as it came: the CLI writes none of its keys. `derivation_kind` is, in order, `color_arrangement_change`, `ground_change`, `tool_change` and `canvas_fit`. `wild` is sent only when `--wild` is written; the Server's default is off, also for a work drawn wild. The save is the same: the child of `arrangement`, `ground` and `tool` is drawn again by the Server when it is saved, so the `render_wild` of the saved body is true only when `--wild` is written (a parent drawn wild does not make the child wild). `fit` takes the parent's value at the Server.
+  `--kind` takes `layout` (composition), `color` (color catalog), `arrangement` (color arrangement), `ground`, `tool` or `fit` (fit onto another paper); the option is painted and stored on the server. With `-o` it is also written locally, with a PNG when `--png` is written (`--png` does nothing without `-o`). As in the web refinements, both draw from the work's saved instructions (DDL) and do not read the description again: `layout` chooses the instructions' ranges again under a new composition seed, and `color` draws the saved Score in another color catalog, which the CLI picks at random. A work whose DDL was edited is refined the same way. The work's `Sketch from life` prose is carried over as it is, without running the layer again. `--no-save` leaves the option unsaved. The other four kinds are drawn by the Server from the saved work (plan, then render); the save is `POST /api/history` carrying the `derivation_metadata` (laws record included) the Server returned, as it came: the CLI writes none of its keys. `derivation_kind` is, in order, `color_arrangement_change`, `ground_change`, `tool_change` and `canvas_fit`. `wild` is sent only when `--wild` is written; the Server's default is off, also for a work drawn wild. The save is the same: the child of `arrangement`, `ground` and `tool` is drawn again by the Server when it is saved, so the `render_wild` of the saved body is true only when `--wild` is written (a parent drawn wild does not make the child wild). `fit` takes the parent's value at the Server.
 
   | `--kind` | Flags |
   |---|---|
@@ -524,7 +528,7 @@ Runs several models on the same description one after another and compares how e
 
 Future real-provider tests and comparisons use Sign in with ChatGPT / GPT-6.2-Sol as Primary and Gemini API (Cloud) / Gemma 4 31B IT as Secondary. Exclude NVIDIA NIM from targets, controls, fallbacks, and Vision evaluation. Follow the [AI testing procedure](cli-reference-for-ai.md) and stop on connection failure.
 
-`inspect` takes these flags of `paint`: `--route`, `--composition`, `--placement`, `--sketch`, `--catalog-mode`, `--color-catalog`, `--canvas-aspect`, `--instruction-lang`, `--ui-lang`, `--defaults`, `--render-seed` and `--composition-seed` (with none of them the request is what it always was). Only the model changes, through `--models`; nothing is saved or counted. Use `--defaults web` to compare under the Web's own conditions. The saved default model (`models --stage1-model`) does not apply to `inspect`; `--models` is required.
+`inspect` takes these flags of `paint`: `--route`, `--composition`, `--placement`, `--sketch`, `--catalog-mode`, `--color-catalog`, `--catalog-id`, `--canvas-aspect`, `--instruction-lang`, `--ui-lang`, `--defaults`, `--render-seed` and `--composition-seed` (with none of them only the description and the model are sent). Only the model changes, through `--models`; nothing is saved or counted. Use `--defaults web` to compare under the Web's own conditions. The saved default model (`models --stage1-model`) does not apply to `inspect`; `--models` is required. `-o` is required: it receives `inspect-<model>.json` and `.svg` for each model and `inspection-summary.json`. A model that fails is recorded there with `"success": false`, and the exit code stays 0.
 
 ```sh
 uv run inku-cli inspect "draw a blue line" --models "chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it" -o ./inspection --png

@@ -910,7 +910,7 @@ def _reader_left(request: Request) -> Callable[[], bool]:
 
 @router.post("/api/compose", response_model=ComposeResponse | LayoutUnchanged, response_model_exclude_none=True, summary="Compose a score from instructions")
 def api_compose(req: ComposeRequest, request: Request, actor: dict = Depends(_current_user)) -> dict:
-    """Draw from DDL: compile it into a score and render it through the same pipeline as a new work. Nothing is saved after success. An execution waiting for author action remains available. Requires a signed-in user. Returns 404 (history_not_found) when work_id is not found for the caller, 409 (pipeline_author_action_required or pipeline_patch_approval_required) when the run stops for the author's decision or a model call failed, 422 when the DDL or a choice is invalid, and 503 with the failure's code when the server could not finish the run."""
+    """Draw from DDL: compile it into a score and render it through the same pipeline as a new work. Nothing is saved after success. An execution waiting for author action remains available. When the model call that completes unclear parts fails, the DDL is drawn as written. Requires a signed-in user. Returns 404 (history_not_found) when work_id is not found for the caller, 409 (pipeline_author_action_required or pipeline_patch_approval_required) when the run stops for the author's decision or nothing could be drawn, 422 when the DDL or a choice is invalid, and 503 with the failure's code when the server could not finish the run."""
     return _pipeline_compat.compose(actor["id"], req.model_dump(mode="json"), _reader_left(request))
 
 

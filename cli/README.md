@@ -19,7 +19,10 @@ per server by setting `INKU_CLI_CONFIG`.
 The config file takes precedence. Without a CA setting, Python uses its
 normal certificate verification, including `SSL_CERT_FILE` if set. Note that
 `inku-cli logout` deletes the entire config file (both the stored session token
-and saved CLI settings).
+and saved CLI settings). `inku-cli login` also saves the URL, the timeout and the
+color catalog in force at that moment, and the CA file when one is set, so
+changing those environment variables afterwards has no effect until the config
+file is removed (`INKU_CA_FILE` still applies when no CA file was saved).
 
 ## Observe current drawing activity
 
@@ -33,9 +36,6 @@ Registered batches also report their planned and completed counts, state, and
 the time of their last heartbeat. An expired lease is not proof that the client
 stopped. Observed drawings cover only the process answering the request;
 unregistered older clients and work in other processes are not accounted for.
-Servers before 2026-11-13 also return `autonomous_runs` and
-`executions[].autonomous_run_id` for the AI refinement, which was removed; the
-CLI prints them as it prints every field.
 
 ## Signing in, and when it is not needed
 
@@ -177,6 +177,8 @@ The output directory contains:
 - `items/*.json`: one full history JSON per selected drawing.
 - `items/*.svg` and `items/*.png`: per-drawing source SVG and rendered PNG.
 
+The JSON, SVG and PNG files already in `items/` are deleted before the new ones are written. The command needs the core wheel (`inku_render`) and stops before writing anything without it.
+
 Hash suffixes are matched against `render_hash_short` or the trailing characters of `render_hash`. If a suffix is ambiguous, use more characters.
 
 ## Test a Score with a local core
@@ -191,7 +193,7 @@ inku-cli render-local --file score.json --color-map colors.json --catalog-id sea
 ```
 
 `--core-root` defaults to the checkout containing this CLI. A directory extracted
-with `git archive` works too; the selected checkout's sources are never edited.
+with `git archive` works too; the selected checkout's sources are never edited, and build output goes under its `core/target`.
 The exported-work input inherits the recorded render conditions and compares the
 saved SVG automatically. Score input uses core default colors when `--color-map`
 is absent. `--compare-svg` adds a file comparison. Resource-aware Scores keep
@@ -254,20 +256,20 @@ The table lists each limit flag and what it changes:
 
 | flag | what changes |
 |---|---|
-| `--limit-max-expanded-primitives` | marks per work; past it the largest groups are drawn represented |
+| `--limit-max-expanded-primitives` | marks per work; a sentence that would pass it is drawn up to the number that still fits when it is a plain repeated figure, and left out otherwise |
 | `--limit-max-expanded-per-instruction` | marks one instruction may expand to |
 | `--limit-max-instructions` | maximum object templates per work; a compiler resource ceiling |
 | `--limit-literal-count-threshold` | legacy; kept for saved works, does not replace counts with bands in the current pipeline |
 | `--limit-represented-count-min` / `-max` | legacy; the two ends of the represented band, kept for saved works; `-max` is normalized against the literal threshold |
 | `--limit-ddl-count-max` | legacy; not a count-rewriting rule in the current pipeline |
 | `--limit-ddl-count-max-grid` | legacy; kept for saved works, does not rewrite counts |
-| `--limit-schema-count-max` | compiler resource ceiling on maximum resolved count per arrangement (default 2000; does not clamp numbers the author wrote) |
+| `--limit-schema-count-max` | largest count one arrangement may draw (default 2000); the number in the DDL text is not changed |
 | `--limit-max-generated-svg-mib` | largest SVG a fresh render may produce, in MiB (1 to 32, default 12); safety ceiling for saving new works, not recorded on works and not accepted by `paint --limits` |
 
 In the normal pipeline only the four current ceilings (`--limit-max-expanded-primitives`,
 `--limit-max-expanded-per-instruction`, `--limit-max-instructions` and
 `--limit-schema-count-max`) are applied, to the compiler's resource policy; the other five
-are not injected into the prompts and do not rewrite counts (see
+do not rewrite counts (see
 [Server Configuration §5.1](../manual/en/server-configuration.md#51-limits)).
 The values are recorded on every work in `history.render_limits`,
 so a drawing made under one configuration can still be told apart from the same
@@ -276,7 +278,7 @@ no value at all, which is not the same as carrying the defaults.
 
 ## Resume a drawing with execution perform
 
-If a 503 reports that the render wait expired and includes an `execution_id`, run `inku-cli execution perform EXECUTION_ID` with that ID. Do not resubmit the original request. That starts a new run and calls the AI again. The CLI never resubmits it automatically. `execution perform` prints JSON. If the original request omitted `--save-history`, read the drawing from `result.svg` in that JSON.
+If `paint` ends with a 503 `render capacity is full` whose message names an `execution_id`, run `inku-cli execution perform EXECUTION_ID` with that ID. Do not resubmit the original request. That starts a new run and calls the AI again. The CLI never resubmits it automatically. `execution perform` prints JSON. If the original request omitted `--save-history`, read the drawing from `result.svg` in that JSON. A failed `batch` line names no `execution_id`; draw that line again.
 
 ## Command Line Help Reference
 
@@ -330,7 +332,8 @@ positional arguments:
     export-animation    animate one work line by line or several works in
                         order
     watermark-inspect   read and verify the inku electronic watermark embedded
-                        in an SVG or PNG file
+                        in an SVG or PNG file (up to 64 MiB; needs the
+                        inku_render core wheel)
     api                 call any public inku HTTP API endpoint with the stored
                         session
     plugin              inspect and validate DDL plugin packages
@@ -367,9 +370,11 @@ usage: inku-cli login [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --username USERNAME, -u USERNAME
                         account name to log in as
   --password PASSWORD, -p PASSWORD
@@ -386,9 +391,11 @@ usage: inku-cli logout [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -400,9 +407,11 @@ usage: inku-cli me [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -414,9 +423,11 @@ usage: inku-cli activity [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --all                 show all users and render-slot count (administrator
                         only)
 
@@ -434,27 +445,31 @@ usage: inku-cli models [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --stage1-model STAGE1_MODEL
                         save the default model, used for Stage 1 and Stage 2
                         by paint and batch (inspect names its models with
                         --models; other commands take a flag or the Server's
-                        default)
+                        default). Checked with the Server first: an unreadable
+                        reference or an unknown provider is not saved, and a
+                        model missing from the list is saved with a warning
   --vision-model VISION_MODEL
                         save the default Vision model, used by paint --image
                         and colophon when --vision-model is not written
                         (without one, the Server uses your Vision model from
-                        the Web settings)
+                        the Web settings). Checked with the Server as
+                        --stage1-model is
   --color-catalog COLOR_CATALOG
                         save the default server color catalog (used by paint,
                         batch, render-score without --from-work, analyze
                         --replay, and inspect with paint flags)
   --list                also print the models this Server offers you
                         (provider:model, and whether it can be used now), from
-                        GET /api/models; a --stage1-model or --vision-model
-                        you save is checked against the same list first
+                        GET /api/models
   --purpose {drawing,vision}
                         with --list: show one of the two selections, which
                         share the same published models
@@ -500,9 +515,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --file FILE, -f FILE  read the description from a UTF-8 file, or '-'
   --image PATH          draw from this image instead of a description, as the
                         web image tab does: the DDL language follows
@@ -518,7 +535,8 @@ options:
                         or '-'
   --vision-model VISION_MODEL
                         with --image: the Vision model that writes the DDL
-                        (default: the CLI Vision setting)
+                        (default: the CLI Vision setting; without one, the
+                        Server uses your Vision model from the Web settings)
   --out-dir OUT_DIR, -o OUT_DIR
                         directory for JSON/SVG/PNG outputs
   --prefix PREFIX       output filename prefix
@@ -702,9 +720,11 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --file FILE, -f FILE  UTF-8 text file; one description per non-empty line,
                         or '-'
   --out-dir OUT_DIR, -o OUT_DIR
@@ -837,7 +857,7 @@ options:
   --no-progress         disable elapsed-time progress animation
   --continue-on-error   keep going when a line fails and list the failures in
                         the summary; without it, the batch stops at the first
-                        failure
+                        failure. The exit code is 1 when any line failed
   --summary-json SUMMARY_JSON
                         write batch summary JSON to this path (default:
                         OUT_DIR/analysis-summary.json when --out-dir is given)
@@ -867,9 +887,10 @@ options:
                         width and height of each thumbnail box in pixels, at
                         least 64 (default: 220)
   --order {name,similarity}
-                        name sorts by file name; similarity puts next the
-                        picture whose composition is nearest to the last one
-                        (default: name)
+                        name sorts by file name; similarity starts with the
+                        first by name and puts next the picture whose
+                        composition is nearest to the last one, read from the
+                        Score JSON in INPUT_DIR (default: name)
 
 ```
 
@@ -926,13 +947,16 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --diversity           compute diversity metrics and write diversity-
                         summary.json
   --census              report frequent mechanical motif signatures with
-                        thumbnail examples
+                        thumbnail examples; with --diversity too, only the
+                        census runs
   --history             run --census over the current user history instead of
                         a directory
   --output OUTPUT, -o OUTPUT
@@ -944,7 +968,8 @@ options:
                         2; smaller values skip replay; needs a signed-in
                         session): N varying composition_seed
                         (composition_distance) and N varying render_seed
-                        (performance_distance), each pinning the other seed
+                        (performance_distance), each pinning the other seed at
+                        1. Needs Pillow and the inku_render core wheel
   --replay-limit REPLAY_LIMIT
                         maximum score artifacts to replay
   --canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}
@@ -986,9 +1011,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --index INDEX         zero-based phrase index, repeatable (default: all)
   --model MODEL         drawing model to use for placement
 
@@ -1007,12 +1034,15 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --output OUTPUT, -o OUTPUT
                         write the export to this file instead of standard
-                        output
+                        output, and print its path and the number of
+                        definitions
 
 ```
 
@@ -1039,9 +1069,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --file FILE, -f FILE  read Score JSON from a file, or '-'
   --ddl-text DDL_TEXT   attach DDL provenance to the request; the saved Score
                         is rendered as-is, without DDL-driven repair
@@ -1062,8 +1094,8 @@ options:
                         work was drawn on)
   --wild                unleash the stroke performance (removes the amplitude
                         ceiling). Not sent unless written (the Server's
-                        default is off); with --from-work this choice wins
-                        over the wild setting the work was drawn with
+                        default is off); without it, a work drawn wild is
+                        drawn with the ceiling, with --from-work too
   --render-seed RENDER_SEED
                         renderer performance seed for reproducible replay
   --composition-seed COMPOSITION_SEED
@@ -1075,14 +1107,15 @@ options:
                         server color catalog id
   --from-work WORK_ID   draw in the colors that work was drawn in, not in
                         today's definition of its catalog; a renamed or
-                        retired catalog still draws
+                        retired catalog still draws. Not with --color-catalog
+                        or --catalog-id
   --limits KEY=VALUE [KEY=VALUE ...]
                         draw under these limits instead of the server's
                         settings, e.g. --limits represented_count_max=60
                         max_expanded_primitives=200. Each value is capped at
                         today's setting, so this can only draw less; with
-                        --from-work it overrides the work's own recorded
-                        limits
+                        --from-work it drops all of the work's own recorded
+                        limits, and the ones you leave out take their defaults
   --full-json           print SVG and Score as well
 
 ```
@@ -1100,9 +1133,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --out-dir OUT_DIR, -o OUT_DIR
                         directory for <prefix>-saved.svg and the
                         <prefix>-replay JSON/SVG/PNG
@@ -1131,8 +1166,9 @@ usage: inku-cli render-local [-h] (--from-work-file PATH | --file PATH)
                              [--png PNG_PATH] [--compare-svg PATH]
 
 Testing tool: build the chosen checkout's core offline and render SVG without
-contacting a server. The pinned Rust toolchain and dependencies must already
-be installed. Print output paths, hashes, timings and core provenance as JSON.
+contacting a server. Build output goes under that checkout's core/target. The
+pinned Rust toolchain and dependencies must already be installed. Print output
+paths, hashes, timings and core provenance as JSON.
 
 options:
   -h, --help            show this help message and exit
@@ -1192,9 +1228,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --model MODEL         model that writes the demo prompt (default: the
                         server's Stage 1 model)
   --instruction-lang {auto,ja,en}
@@ -1238,9 +1276,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --offset OFFSET       works to skip before the first one listed (default: 0)
   --limit LIMIT         works to list, from 1 to 100 (default: 20)
   --query QUERY, -q QUERY
@@ -1277,7 +1317,7 @@ options:
   --to-group TO_GROUP   organisation group ID to share it with
   --permission {read,write}
                         read lets them open it; write also lets them star,
-                        trash and delete it
+                        note, title, mark for refinement, trash and delete it
 
 ```
 
@@ -1374,9 +1414,9 @@ options:
   -h, --help            show this help message and exit
   --star, --no-star     star the work (--no-star removes the star). Omitted,
                         the star is left as it is, also when --note is given
-  --note NOTE           the work's note, up to 240 characters; an empty string
-                        clears it. For works an AI drew from start to finish,
-                        such as the `test data` note
+  --note NOTE           the work's note, up to 240 characters (the rest is cut
+                        off); an empty string clears it. For works an AI drew
+                        from start to finish, such as the `test data` note
   --for-revision, --no-for-revision
                         mark the work for revision (--no-for-revision clears
                         it)
@@ -1466,12 +1506,14 @@ usage: inku-cli unread-words [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --all                 admin-only aggregate across users
   --all-pages           fetch all pages of the current user's unread words;
-                        requires server pagination support
+                        requires server pagination support; not with --all
   --limit LIMIT         entries to list, from 1 to 500 (default: 100); with
                         --all, up to 2000
 
@@ -1495,13 +1537,20 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
-  --from FROM_HASH      start hash suffix for an inclusive history-order range
-  --to TO_HASH          end hash suffix for an inclusive history-order range
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
+  --from FROM_HASH      start hash suffix for an inclusive history-order
+                        range; written together with --to
+  --to TO_HASH          end hash suffix for an inclusive history-order range;
+                        written together with --from
   --out-dir OUT_DIR, -o OUT_DIR
-                        output directory for contact sheet and JSON files
+                        output directory: contact-sheet.png, summary.json and,
+                        in items/, each work's JSON, SVG and PNG. The .json,
+                        .svg and .png files already in items/ are deleted
+                        first
   --columns COLUMNS     thumbnails per row, at least 1 (default: 5)
   --thumb-size THUMB_SIZE
                         width and height of each thumbnail box in pixels, at
@@ -1538,9 +1587,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --out OUT, -o OUT     destination PNG path, or a directory to name the file
                         inside
   --no-seal             leave the small `inku` mark off the sheet; it is
@@ -1585,9 +1636,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   -o PATH, --out PATH   output file
   --format {gif,apng}   default from .gif, .png or .apng
   --height PX           frame height in pixels (64 to 12000)
@@ -1631,9 +1684,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --data DATA           JSON request body
   --file FILE, -f FILE  read JSON request body from a UTF-8 file, or '-'
   --query KEY=VALUE     query-string parameter as KEY=VALUE; repeat for more
@@ -1660,9 +1715,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -1724,7 +1781,8 @@ options:
                         canvas aspect id for the drawings
   --color-catalog COLOR_CATALOG
                         color catalog id for the drawings
-  --strict              exit 1 when any drawing reports diagnostics
+  --strict              also exit 1 when any drawing reports diagnostics (a
+                        drawing that cannot be made always does)
 
 ```
 
@@ -1737,9 +1795,11 @@ usage: inku-cli reference [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --md                  Markdown output (default)
   --json                JSON output
   --output OUTPUT, -o OUTPUT
@@ -1755,9 +1815,11 @@ usage: inku-cli version [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -1769,10 +1831,12 @@ usage: inku-cli onpu [-h] [--base-url BASE_URL]
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
-  --work WORK           saved work ID
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
+  --work WORK           saved work ID, in full
   --out OUT             destination JSON file
 
 ```
@@ -1792,9 +1856,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -1852,9 +1918,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -1870,8 +1938,8 @@ positional arguments:
 options:
   -h, --help     show this help message and exit
   --depth DEPTH  descendant search depth
-  --limit LIMIT  max lineage edges to load, counted outward from the work's
-                 node (default 200)
+  --limit LIMIT  largest number of lineage nodes to read, 1 to 200, counted
+                 outward from the work's node and including it (default 200)
   --json         output raw JSON
 
 ```
@@ -1891,9 +1959,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --vision-model VISION_MODEL
                         Vision reader model (defaults to CLI/server Vision
                         setting)
@@ -1927,9 +1997,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -2049,9 +2121,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -2102,7 +2176,8 @@ options:
   --tool IDX=WORD       with --kind tool: the tool word for the sentence at
                         instruction index IDX, repeatable; without --tool or
                         --all-tools the plan's change is used
-  --canvas-aspect ID    with --kind fit: the paper to fit the work into
+  --canvas-aspect ID    with --kind fit, which needs it: the paper to fit the
+                        work into
   --wild                with --kind arrangement, ground or tool: remove the
                         amplitude ceiling of the stroke performance. Not sent
                         unless written (the Server's default is off, also for
@@ -2112,7 +2187,8 @@ options:
   --no-save             do not save the result to history
   -o OUT_DIR, --out-dir OUT_DIR
                         save outputs (svg/json) to this directory
-  --png                 perform PNG rendering in output directory
+  --png                 also write a PNG to --out-dir; without --out-dir it
+                        does nothing
 
 ```
 
@@ -2163,9 +2239,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
   --models MODELS       comma-separated list of models to inspect
   -o OUT_DIR, --out-dir OUT_DIR
                         directory to save comparison files
@@ -2248,9 +2326,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -2284,9 +2364,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -2337,7 +2419,9 @@ options:
   -h, --help            show this help message and exit
   --username USERNAME   update username
   --email EMAIL         update email
-  --password PASSWORD   update password
+  --password PASSWORD   update password. Works only when an administrator
+                        changes another account; any other change needs the
+                        current password, which this command cannot send
   --permission-group {users,leaders,admins}
                         replace what the member may do; repeat to grant
                         several
@@ -2355,7 +2439,8 @@ positional arguments:
 
 options:
   -h, --help  show this help message and exit
-  --cascade   cascade delete user's generation history
+  --cascade   also delete the account's generation history; without it, an
+              account that has history is refused with 409
 
 ```
 
@@ -2375,9 +2460,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -2416,13 +2503,16 @@ positional arguments:
     list                list user groups
     create              create a user group
     update              update a user group
-    delete              delete a user group
+    delete              delete a user group (refused while accounts belong to
+                        it)
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -2490,9 +2580,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --base-url BASE_URL   inku API base URL (default: the saved URL, or
+                        http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
-                        HTTP timeout in seconds (default: 600)
+                        HTTP timeout in seconds (default: the saved value, or
+                        600)
 
 ```
 
@@ -2550,8 +2642,10 @@ render limits:
   five are kept for saved works and do not rewrite counts.
 
   --limit-max-expanded-primitives LIMIT_MAX_EXPANDED_PRIMITIVES
-                        maximum primitive marks per work; past it the largest
-                        groups are drawn represented
+                        maximum primitive marks per work; a sentence that
+                        would pass it is drawn up to the number that still
+                        fits when it is a plain repeated figure, and left out
+                        otherwise
   --limit-max-expanded-per-instruction LIMIT_MAX_EXPANDED_PER_INSTRUCTION
                         maximum primitive marks per template, bounded by the
                         per-work ceiling
@@ -2574,9 +2668,8 @@ render limits:
                         legacy grid-count bound, retained for saved-work
                         compatibility
   --limit-schema-count-max LIMIT_SCHEMA_COUNT_MAX
-                        compiler resource ceiling on maximum resolved count
-                        per arrangement (default 2000; does not clamp numbers
-                        the author wrote)
+                        largest count one arrangement may draw (default 2000);
+                        the number in the DDL text is not changed
   --limit-max-generated-svg-mib LIMIT_MAX_GENERATED_SVG_MIB
                         largest SVG a fresh render may produce, in MiB, from 1
                         to 32 (default 12). A safety ceiling for saving new

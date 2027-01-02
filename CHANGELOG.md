@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The inku-cli reference (the manual, the manual for AI agents, `cli/README` and each command's `--help`) now matches how the CLI behaves today: what happens past the limits on how much is drawn, which files are deleted first, which commands need the core wheel, and what leaders may do. The descriptions of the limits and of `/api/compose` in the server's `/docs` are corrected too. The CLI and the server behave as before.
+
 - The API reference (`/docs` on the server) now matches how the server behaves today: mainly the status codes and when they are returned, the limits, and what the responses hold. The API and its behavior are unchanged.
 
 - The README and the plugin examples page now show new pictures, each with the DDL that draws it.

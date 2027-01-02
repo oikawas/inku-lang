@@ -8,6 +8,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On Mac and iPad, the "3D" switch at the lower right of the canvas is now the same Exhibit as on the Web. A saved work fills the window in three dimensions with its music (it makes sound). Exit or Esc returns, and the app keeps your viewing settings. Developer mode is not needed.
+  - Gone with the 3D view: turning a work by hand, the glass view, saving PNG and GLB, three-dimensional viewing of unsaved works, and the 3D full screen. Saving an exhibition movie is not available yet.
+  - The iPhone exhibit (the picture with its music) is unchanged.
+
 - Installing the iOS app on a device with `apple/scripts/build-ios.sh --device` no longer reads or copies the app's data on the device. Add `--backup` to take a copy before installing, as before.
 
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.

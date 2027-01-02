@@ -5,7 +5,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, type Plugin } from 'vite';
 // @ts-expect-error Node built-in types are unavailable in the browser package.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 // @ts-expect-error Node built-in types are unavailable in the browser package.
 import { fileURLToPath } from 'node:url';
 import { ONPU_WEB_BUILD } from './src/lib/features/onpu/build.generated.ts';
@@ -67,11 +67,41 @@ function exhibitSources(): Plugin {
 	};
 }
 
+/** The licences of the packages the page's scripts carry, in the viewer's form
+ * (`===== <name> <version> (<licence>) / <file> =====`), for a shell's notices. */
+function exhibitNotices(): Plugin {
+	const read = (file: string): string => readFileSync(file, 'utf-8');
+	return {
+		name: 'inku-exhibit-notices',
+		generateBundle(_, bundle) {
+			const packages = new Set<string>();
+			for (const output of Object.values(bundle)) {
+				if (output.type !== 'chunk') continue;
+				for (const id of output.moduleIds) {
+					const found = /^(?!\0)(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(id);
+					if (found) packages.add(found[1]);
+				}
+			}
+			const sections = [...packages].sort().map(folder => {
+				const { name, version, license } = JSON.parse(read(folder + '/package.json'));
+				const file = (readdirSync(folder) as string[]).find(entry => /^licen[cs]e(\.(md|txt))?$/i.test(entry));
+				if (!license || !file || !existsSync(folder + '/' + file)) throw Error(`no licence for ${name}`);
+				return `===== ${name} ${version} (${license}) / ${file} =====\n\n${read(folder + '/' + file).trim()}\n`;
+			});
+			this.emitFile({
+				type: 'asset',
+				fileName: 'THIRD_PARTY_NOTICES.txt',
+				source: "Third-party software in the exhibition page\n\n" + sections.join('\n\n')
+			});
+		}
+	};
+}
+
 export default defineConfig({
 	root: path('./src/exhibit-page'),
 	base: './',
 	publicDir: false,
-	plugins: [exhibitParts(), exhibitSources(), svelte({ configFile: path('./svelte.config.js') })],
+	plugins: [exhibitParts(), exhibitSources(), exhibitNotices(), svelte({ configFile: path('./svelte.config.js') })],
 	resolve: {
 		alias: { $lib: path('./src/lib'), '$app/paths': path('./src/exhibit-page/paths.ts') }
 	},

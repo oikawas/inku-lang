@@ -28,7 +28,7 @@ for argument in "$@"; do
     esac
 done
 [[ "$(uname -s)" == Darwin ]] || { printf 'The macOS application build requires macOS and Xcode.\n' >&2; exit 2; }
-for tool in python3 node uv xcodegen xcodebuild xcrun; do
+for tool in python3 node npm uv xcodegen xcodebuild xcrun; do
     command -v "$tool" >/dev/null || { printf 'Missing build prerequisite: %s\n' "$tool" >&2; exit 2; }
 done
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Python 3.11 or newer is required")'
@@ -47,8 +47,9 @@ mkdir -p "$BUILD"
 xcrun swift -module-cache-path "$BUILD/IconModuleCache" "$APPLE/scripts/prepare-macos-icon.swift"
 uv sync --project "$ROOT/server" --frozen
 python3 "$APPLE/scripts/prepare-meter-resources.py"
-# The Web's registered 3D viewer is not committed here: copy it unchanged, then compare every file with the Web's.
-python3 "$APPLE/scripts/sync-ddl3d-viewer.py"
+# The Web's exhibition is not committed here: build its page (npm ci first, when web/node_modules does not match the
+# lock) and copy it with the viewer and the synthesizer it is served with. Stops when their versions differ from core's.
+python3 "$APPLE/scripts/sync-exhibit.py"
 "$APPLE/scripts/build-core.sh" macos
 xcodegen generate --use-cache --spec "$APPLE/project.yml" --project "$APPLE" --project-root "$APPLE"
 
@@ -81,7 +82,7 @@ for pair in "CFBundleShortVersionString=$MARKETING_VERSION" "CFBundleVersion=$BU
     [[ "$actual" == "${pair#*=}" ]] || { printf 'Built %s is %s, expected %s\n' "${pair%%=*}" "$actual" "${pair#*=}" >&2; exit 1; }
 done
 # The app carries the copy, file for file (the package declares it only when the copy exists).
-python3 "$APPLE/scripts/sync-ddl3d-viewer.py" --check --app "$APP"
+python3 "$APPLE/scripts/sync-exhibit.py" --check --app "$APP"
 printf 'Built unsigned Universal application %s (%s): %s\n' "$MARKETING_VERSION" "$BUILD_NUMBER" "$APP"
 if [[ "$INSTALL_APP" == true ]]; then
     python3 "$APPLE/scripts/stop-existing-macos.py" --report "$BUILD/stop-existing.json"

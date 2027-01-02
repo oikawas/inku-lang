@@ -9,10 +9,10 @@ builds it) on both Apple targets (registry, git, path and vendored), including
 proc-macro crates; build-script-only dependencies are not shipped. The native
 libraries are Skia and the third-party code compiled into its prebuilt binaries.
 
-The bundled 3D viewer's own notices file is not in the snapshot: the app reads it
-from its build-time copy of the viewer, so a new Web registration changes no
-committed file. --text adds it, read from the Web's registered build, to the
-Release attachment.
+The notices files of the bundled exhibition (its page, the 3D viewer and the Onpu
+synthesizer) are not in the snapshot: the app reads them from its build-time copy,
+so a new drawing version changes no committed file. --text adds them, read from
+their sources, to the Release attachment.
 """
 
 from __future__ import annotations
@@ -39,11 +39,13 @@ TARGETS = ("aarch64-apple-darwin", "x86_64-apple-darwin")
 METER_MANIFEST = APPLE / "scripts/description-meter-resources.json"
 METER_RESOURCES = APPLE / "Packages/InkuHost/Sources/InkuHost/Resources/description-meter"
 FONT_RESOURCES = APPLE / "Packages/InkuExport/Sources/InkuExport/Resources"
-# The Web's registered 3D viewer, which the app build copies unchanged (apple/scripts/sync-ddl3d-viewer.py).
-DDL3D_REGISTRATION = ROOT / "web/src/lib/features/experimental-3d/installation.json"
-DDL3D_BUILDS = ROOT / "web/static/experimental/ddl-3d"
-DDL3D_VIEWER_URL = re.compile(r"^/experimental/ddl-3d/([a-zA-Z0-9][a-zA-Z0-9._-]{0,63})/index\.html$")
-DDL3D_HEADER = re.compile(r"^===== (.+?) \((.+)\) / .+ =====$", re.MULTILINE)
+# The exhibition the app build copies (apple/scripts/sync-exhibit.py): its page, the Web's registered 3D viewer and
+# the Onpu synthesizer, each with its own notices file.
+EXHIBIT_VIEWER_REGISTRATION = ROOT / "web/src/lib/features/experimental-3d/installation.json"
+EXHIBIT_VIEWER_BUILDS = ROOT / "web/static/experimental/ddl-3d"
+EXHIBIT_PAGE = ROOT / "web/build-exhibit"
+EXHIBIT_VIEWER_URL = re.compile(r"^/experimental/ddl-3d/([a-zA-Z0-9][a-zA-Z0-9._-]{0,63})/index\.html$")
+EXHIBIT_HEADER = re.compile(r"^===== (.+?) \((.+)\) / .+ =====$", re.MULTILINE)
 SWIFT_CHECKOUTS = (APPLE / "build/macOS/SourcePackages/checkouts", APPLE / ".build/checkouts")
 LICENSE_NAME = re.compile(r"^(licen[cs]e|copying|notice|copyright)", re.IGNORECASE)
 # Crate archives without a license file, supplemented from the upstream repository's
@@ -291,31 +293,43 @@ def bundled_resources(notices: Notices) -> None:
                 f"NotoSerifJP-Variable.ttf, unmodified. Font copyright: {font_name(font, 0)}")
 
 
-def ddl3d_viewer(notices: Notices) -> None:
-    """The 3D viewer carries its own notices file, written by its build; it is shown whole.
+def exhibition(notices: Notices) -> None:
+    """The page of the exhibition, the 3D viewer and the synthesizer each carry a notices file written by their build;
+    each is shown whole.
 
-    Only the Release attachment adds it here. The app derives the same entry from its copy
-    (Ddl3DViewerNotices in apple/Sources/InkuUI/Ddl3D.swift), which the release script compares
-    with this registration file by file before writing the attachment.
+    Only the Release attachment adds them here. The app derives the same entries from its copy (ExhibitNotices in
+    apple/Sources/InkuUI/Exhibit.swift), which the release script compares with these sources file by file before
+    writing the attachment.
     """
-    viewer_url = json.loads(DDL3D_REGISTRATION.read_text(encoding="utf-8")).get("viewerUrl")
+    viewer_url = json.loads(EXHIBIT_VIEWER_REGISTRATION.read_text(encoding="utf-8")).get("viewerUrl")
     if viewer_url == "":
         return
-    match = DDL3D_VIEWER_URL.match(viewer_url) if isinstance(viewer_url, str) else None
+    match = EXHIBIT_VIEWER_URL.match(viewer_url) if isinstance(viewer_url, str) else None
     if not match:
         raise NoticeError(f"the Web's 3D viewer registration names no versioned build: {viewer_url!r}")
     build = match[1]
-    body = read_text(DDL3D_BUILDS / build / "THIRD_PARTY_NOTICES.txt")
-    headers = DDL3D_HEADER.findall(body)
-    if not headers:
-        raise NoticeError(f"the 3D viewer {build} notices name no component")
-    identifiers = sorted({"MIT"} | {token for _, expression in headers
-                                    for token in re.findall(r"[A-Za-z0-9.\-]+", expression) if token not in {"AND", "OR", "WITH"}})
-    notices.add("ddl3d", "inku DDL 3D viewer (experiment)", build, ", ".join(identifiers), "https://github.com/oikawas/inku-lang",
-                [notices.text("THIRD_PARTY_NOTICES.txt", body)],
-                f"Built from experiments/ddl-3d in this repository and bundled unchanged from "
-                f"web/static/experimental/ddl-3d/{build}/ (its own notices file, covering the viewer and the "
-                f"{len({name for name, _ in headers})} components its build collected).")
+    page = json.loads(read_text(EXHIBIT_PAGE / "exhibit.json"))
+    onpu = page["onpu"]["directory"]
+    for name, version, folder, note in (
+            ("inku exhibition page", page["sourceHash"][:8], EXHIBIT_PAGE,
+             "The Web's exhibition (web/src/exhibit-page), built with the app (its own notices file, covering the "
+             "{} packages in its scripts)."),
+            ("inku DDL 3D viewer (experiment)", build, EXHIBIT_VIEWER_BUILDS / build,
+             "Built from experiments/ddl-3d in this repository and bundled unchanged from "
+             f"web/static/experimental/ddl-3d/{build}/ (its own notices file, covering the viewer and the "
+             "{} components its build collected)."),
+            ("inku Onpu synthesizer", onpu.rsplit("/", 1)[-1], ROOT / "web/static" / onpu,
+             f"Bundled unchanged from web/static/{onpu}/ (its own notices file, covering the "
+             "{} crates linked into it).")):
+        body = read_text(folder / "THIRD_PARTY_NOTICES.txt")
+        headers = EXHIBIT_HEADER.findall(body)
+        if not headers:
+            raise NoticeError(f"the notices of {name} name no component")
+        identifiers = sorted({"MIT"} | {token for _, expression in headers
+                                        for token in re.findall(r"[A-Za-z0-9.\-]+", expression)
+                                        if token not in {"AND", "OR", "WITH"}})
+        notices.add("exhibit", name, version, ", ".join(identifiers), "https://github.com/oikawas/inku-lang",
+                    [notices.text("THIRD_PARTY_NOTICES.txt", body)], note.format(len({found for found, _ in headers})))
 
 
 def build() -> dict:
@@ -336,11 +350,11 @@ def build() -> dict:
 
 
 def write_text(path: Path) -> int:
-    """Render the committed snapshot and the 3D viewer's notices, exactly as the app shows them, as one
+    """Render the committed snapshot and the exhibition's notices, exactly as the app shows them, as one
     plain-text Release attachment."""
     notices = json.loads(OUTPUT.read_text(encoding="utf-8"))
     viewer = Notices()
-    ddl3d_viewer(viewer)
+    exhibition(viewer)
     components, texts = notices["components"] + viewer.components, {**notices["texts"], **viewer.texts}
     lines = ["Third-party notices for the inku macOS application", ""]
     for component in components:
@@ -360,7 +374,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="Fail when the committed snapshot differs")
     parser.add_argument("--text", type=Path,
-                        help="Write the committed snapshot and the 3D viewer's notices as plain text to this path")
+                        help="Write the committed snapshot and the exhibition's notices as plain text to this path")
     arguments = parser.parse_args()
     try:
         if arguments.text:

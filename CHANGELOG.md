@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The color stage now keeps the colors of lines, outlines, areas reaching the edge of the paper, faint areas and narrow areas drawn in the ground color. This stops places meant as part of the ground, or as light, from turning into gray steps or black centers. In kasane coloring, when two broad neighboring areas would end up the same color, the top color stays as it was and only the color underneath is laid. More words are now read as color names, including 浅葱, 山吹, 菫, 砂色, 薄荷色, ブルー, rose, slate and moss, so a color stated in the description is less likely to be replaced. As a result, more works keep all their colors at this stage. Saved works look the same as before.
-
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.
@@ -1244,6 +1242,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.756 (2027-01-02 / Build 1849)
+
+- The color stage now keeps the colors of lines, outlines, areas reaching the edge of the paper, faint areas and narrow areas drawn in the ground color. This stops places meant as part of the ground, or as light, from turning into gray steps or black centers. In kasane coloring, when two broad neighboring areas would end up the same color, the top color stays as it was and only the color underneath is laid. More words are now read as color names, including 浅葱, 山吹, 菫, 砂色, 薄荷色, ブルー, rose, slate and moss, so a color stated in the description is less likely to be replaced. As a result, more works keep all their colors at this stage. Saved works look the same as before.
 
 ## v2.15.755 (2027-01-02 / Build 1848)
 

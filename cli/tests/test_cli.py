@@ -594,6 +594,11 @@ def test_compose_response_as_paint_result_uses_effective_ddl():
 
 def test_compose_response_as_paint_result_carries_coerce_diagnostics():
     diagnostics = {
+        "pipeline_diagnostics": {
+            "upstream_diagnostics": [{"reason": "unresolved_clause"}],
+            "downstream_diagnostics": [],
+        },
+        "compiler_outcome": "partial",
         "coerce_branch_counts": {"with_ddl_coverage": 2},
         "coerce_relation_input_count": 3,
         "coerce_relation_output_count": 2,

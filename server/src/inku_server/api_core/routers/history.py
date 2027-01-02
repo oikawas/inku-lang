@@ -72,8 +72,8 @@ def api_history_export_workpack(body: WorkPackExportBody, actor: dict = Depends(
     """Build a work pack from the works named in the body and return it as an attachment.
 
     The pack holds the works, the lineage nodes and edges they belong to, the
-    notes on the works, the colophons on the lineage nodes and the refinements.
-    Returns 404 when any id is not found for the caller or the work is in the trash, and 400 when
+    notes on the works, the colophons on the lineage nodes that the caller may read, and the
+    refinements. Returns 404 when any id is not found for the caller or the work is in the trash, and 400 when
     the pack would exceed 256 MiB.
     """
     try:
@@ -116,8 +116,10 @@ def api_history_import_workpack_plan(
 ) -> dict:
     """Read a work pack and report what importing it would add, without saving anything.
 
-    The file is sent as multipart form data under the field name file. Returns
-    422 when the file is larger than 256 MiB, is not a valid work pack, or its ids conflict with works of another account.
+    The file is sent as multipart form data under the field name file. Works whose
+    id belongs to another account are counted as added, since the import gives them
+    new ids. Returns 422 when the file is larger than 256 MiB, is not a valid work
+    pack, or the ids it would be given conflict with existing works.
     """
     try:
         return plan_workpack(_db.SessionLocal, actor["id"], _read_uploaded_workpack(file))
@@ -130,12 +132,15 @@ def api_history_import_workpack(
     file: Annotated[UploadFile, File(description="The work pack to import.")],
     actor: dict = Depends(_current_user),
 ) -> dict:
-    """Import the works of a work pack into the caller's history and return their ids.
+    """Import the works of a work pack that the caller does not have yet, and return their ids.
 
-    The import is applied in one step: all of the pack is saved or none of it is.
-    Thumbnails for the imported works are queued after the import. The file is
-    sent as multipart form data under the field name file. Returns 422 when the
-    file is larger than 256 MiB, is not a valid work pack, or its ids conflict with works of another account.
+    Works the caller already has, in the trash too, are skipped, and works whose
+    id belongs to another account get new ids. The import is applied in one step:
+    all of the pack is saved or none of it is. Thumbnails for the imported works
+    are queued after the import. The file is sent as multipart form data under the
+    field name file. Returns 422 when the file is larger than 256 MiB, is not a
+    valid work pack, the ids it would be given conflict with existing works, or a
+    colophon's id is already used on another lineage node.
     """
     try:
         ids, thumbnails = import_workpack(_db.SessionLocal, actor["id"], _read_uploaded_workpack(file))
@@ -212,7 +217,7 @@ class CardExportBody(BaseModel):
     )
     include_date: bool = Field(
         default=False,
-        description="When true, include the work's date in the card footer metadata.",
+        description="When true, include the day the work was saved (UTC, as YYYY.MM.DD) in the card footer metadata.",
     )
     include_model: bool = Field(
         default=False,
@@ -272,7 +277,8 @@ class HistoryMarks(BaseModel):
 class HistoryStarBody(BaseModel):
     starred: bool = Field(default=False, description="True to star the work, false to remove the star.")
     note: str | None = Field(
-        default=None, description="Note for the work, up to 240 characters. Leave it out to keep the current note; send an empty string to clear it."
+        default=None,
+        description="Note for the work. Outer spaces are trimmed and anything past 240 characters is cut off. Leave it out to keep the current note; send an empty string to clear it.",
     )
 
 
@@ -285,7 +291,7 @@ class HistoryForRevisionBody(BaseModel):
 
 class HistoryTitleBody(BaseModel):
     title: str | None = Field(
-        description="The work's title: one line of 1 to 100 characters once the outer spaces are trimmed. An empty string or null removes it."
+        description="The work's title: one line of 1 to 100 characters once the outer spaces are trimmed. An empty or blank string, or null, removes it."
     )
 
 
@@ -532,7 +538,7 @@ def api_history_export_animation(
     One work makes a DDL line animation; several make a sequence joined by the
     chosen transition. The file is returned as an attachment. Single-work
     responses include X-Inku-Matches-Saved-Svg and X-Inku-Compile-Outcome.
-    Returns 404 when any id is not found for the caller, 409 when a work has no
+    Returns 404 when any id is not found for the caller or is in the trash, 409 when a work has no
     saved SVG, 400 when the animation cannot be built from the settings sent, and
     503 when render capacity is full.
     """
@@ -658,7 +664,7 @@ def api_history_export_card(
     band under it for the work's description (the headnote), optional metadata
     (title, date, model), and the inku seal. The PNG is returned as an
     attachment. Returns 404 when
-    the work is not found for the caller, 409 when it has no saved SVG, 400 when
+    the work is not found for the caller or is in the trash, 409 when it has no saved SVG, 400 when
     the card cannot be built from the settings sent, and 503 when render capacity
     is full.
     """
@@ -735,8 +741,9 @@ def api_history_export_svg(
 
     Requires a signed-in user. Supply either `id` or `svg`, not both. Returns
     400 when neither or both are given or watermark application fails, 404 when
-    the work is not found, 409 when the work has no SVG, 422 when re-rendering
-    for a non-display profile fails, and 500 on unexpected render failure.
+    the work is not found for the caller or is in the trash, 409 when the work has
+    no SVG, 422 when profile is not one of the SVG profiles or re-rendering for a
+    non-display profile fails, and 500 on unexpected render failure.
     """
     if body.id and body.svg:
         raise HTTPException(status_code=400, detail="provide either id or svg, not both")
@@ -827,8 +834,9 @@ def api_history_watermark_chunks(
     """Build raw PNG watermark chunks (`iTXt` + optional `tEXt Software`) via core.
 
     Requires a signed-in user. Returns `{"applied", "chunks_base64", "payload"}`.
-    Returns 404 when `id` is given and not found, and 400 when watermark
-    settings or inputs are invalid.
+    Returns 404 when `id` is given and not found for the caller or is in the
+    trash, and 400 when the chunks cannot be built. Watermark settings that are
+    unknown or of the wrong type are ignored and the defaults apply.
     """
     item: dict | None = None
     if body.id:
@@ -1090,7 +1098,8 @@ def api_history_chunk_place(
     draws the instructions as a DDL fork of the work and saves the drawn option. Returns 404 when the work is not
     found for the caller, and 422 with the reason when the chunk cannot move there (no_chunk, scene_word,
     no_numeric_place, too_large, leaves_canvas, unchanged, undrawable — a moved sentence the compiler would not
-    draw — fitted, binding_unavailable).
+    draw — fitted, paper). When the work's saved conditions cannot be read, the
+    detail is a message that ends with binding_unavailable.
     """
     from ...composition_record import CompositionBoxesRefused, chunk_place
 
@@ -1137,7 +1146,7 @@ class GrabLayersRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     layers: list[Annotated[int, Field(ge=0, le=100_000)]] = Field(
         min_length=1, max_length=10_000,
-        description="The held thing's instruction numbers (units[].alone.instructions or units[].together.instructions).",
+        description="The held thing's instruction numbers (units[].alone.instructions or units[].together.instructions). A number the saved Score does not have is refused with 422 (grab_refused, invalid_layers).",
     )
 
 
@@ -1186,7 +1195,7 @@ class GrabUnit(BaseModel):
     thing: int | None = Field(description="The number of the composition record's thing it is, or null.")
     text: str = Field(description="Its first sentence.")
     alone: GrabPiece | None = Field(description="The thing by itself, or null when it cannot be held.")
-    together: GrabPiece | None = Field(description="The thing with those that touch it; the same as alone when none does.")
+    together: GrabPiece | None = Field(description="The thing with those that touch it; the same as alone when none does, and null when alone is null.")
     reason: str | None = Field(description="Why it cannot be held (background, not_drawn, scene_word, ...), or null.")
 
 
@@ -1306,6 +1315,7 @@ def api_history_grab(
     Score is older than 0.10 (old_score), it was fitted onto another paper (fitted), or its saved conditions
     cannot be read; a move when the core refuses it (unchanged, no_numeric_place, undrawable, invalid_request for
     lines the instructions do not have, ...), with the move's zero-based number in `move`.
+    A list of moves in which any but the last names a place is refused with 422 too.
     """
     from ...pipeline_candidate import CandidateHostError
     from ...pipeline_runtime import get_service
@@ -1520,7 +1530,7 @@ def api_history_svg(
 
     The display profile returns the SVG saved with the work. Other profiles are
     drawn again from the work's saved score. Returns 404 when the work is not
-    found for the caller, 422 for an invalid redraw, and 500 for an unexpected failure.
+    found for the caller, 422 for an unknown profile or an invalid redraw, and 500 for an unexpected failure.
     The display profile answers 304 when If-None-Match carries the work's current ETag.
     """
     svg_profile = _validated_svg_profile(profile)
@@ -1619,6 +1629,7 @@ def api_history_onpu(item_id: Annotated[str, Path(description="Id of the work.")
     the caller (the rule of the work's SVG), 422 `onpu_unavailable` with the reason when no Onpu can be
     made of it (an unreadable Score, a DDL longer than 100,000 characters or a Score larger than 16 MiB),
     and 429 `onpu_busy` with Retry-After while the caller's previous Onpu, or four in all, are being made.
+    Returns 503 binding_onpu_unavailable when this server cannot make Onpu.
     Every answer is `Cache-Control: no-store`.
     """
     from ..onpu import make_onpu
@@ -1701,9 +1712,11 @@ def api_history_post(
 
     The body may carry a score that is checked, coerced and drawn on the server,
     a replay of a saved work, or a child of a lineage node. Returns 404 when a
-    named lineage node or parent is not found, 409 when the parent's description
-    is locked or a replay preview has changed, and 422 when the score or the
-    replay request is invalid. An unexpected rendering failure returns 500.
+    named lineage node or parent is not found; 409 when a child that reads the
+    description again names a parent whose description is locked, when a replay
+    preview has changed, or when a replay's saved source authority is unavailable;
+    and 422 when the score, the replay request or what derivation_kind needs is
+    invalid. An unexpected rendering failure returns 500.
     """
     if body.lineage_parent_node_id and body.derivation_kind not in WRITABLE_DERIVATION_KINDS:
         raise HTTPException(status_code=422, detail="invalid lineage derivation kind")
@@ -2008,7 +2021,7 @@ def api_history_delete(
     ),
     actor: dict = Depends(_current_user),
 ) -> dict[str, int | bool]:
-    """Permanently delete every work in the caller's trash.
+    """Permanently delete every work the caller owns that is in the trash.
 
     Returns the number of works deleted. Returns 409 when the X-Inku-Confirm
     header does not carry the confirmation value.
@@ -2075,7 +2088,7 @@ def api_history_for_revision(
 ) -> HistoryMarks:
     """Mark or unmark one work for revision.
 
-    Returns the work's marks. Returns 404 when the work is not found for the caller.
+    Returns the work's marks. Returns 404 when the work is not found or the caller may not write it.
     """
     item = _db.set_item_for_revision(actor["id"], item_id, body.for_revision)
     if not item:
@@ -2139,8 +2152,7 @@ def api_history_for_share(
 def api_history_acl_get(item_id: Annotated[str, Path(description="Id of the work.")], actor: dict = Depends(_current_user)) -> list[HistoryAclEntryOut]:
     """List the guest entries on one work.
 
-    Returns 404 when the work is not found for the caller, which includes a
-    work the caller may not see.
+    Returns 404 when the work is not found, or when the caller is neither its owner nor an administrator.
     """
     entries = _db.list_history_acl(actor["id"], item_id)
     if entries is None:
@@ -2157,8 +2169,8 @@ def api_history_acl_put(
     """Replace the whole guest list of one work with the entries sent.
 
     A subject left out of the list loses its access. Returns the new list.
-    Returns 404 when the work is not found for the caller and 400 when an entry
-    is invalid.
+    Returns 404 when the work is not found, or when the caller is neither its owner nor an administrator.
+    When one subject is named twice, the last entry wins.
     """
     try:
         entries = _db.replace_history_acl(actor["id"], item_id, [e.model_dump() for e in body.entries])
@@ -2178,7 +2190,8 @@ def api_history_rebuild_output_files(body: HistoryIdsBody, actor: dict = Depends
     """Queue writing the output files again for the works named in the body.
 
     Accepts at most 50 ids per request. Returns {"ok": true, "count": n}, where n
-    is the number of works queued, not a completion count. Returns 409 when output
+    is the number of works queued, not a completion count. Ids that are not found for
+    the caller or are in the trash are skipped. Returns 409 when output
     file saving is switched off, 422 for more than 50 ids, and 503 when the
     output save queue cannot accept the request.
     """
@@ -2196,7 +2209,11 @@ def api_history_rebuild_output_files(body: HistoryIdsBody, actor: dict = Depends
 
 @router.post("/api/history/permanent-delete", summary="Permanently delete trashed works")
 def api_history_permanent_delete(body: HistoryIdsBody, actor: dict = Depends(_current_user)) -> dict[str, int | bool]:
-    """Permanently delete the works named in the body, which must already be in the trash.
+    """Permanently delete the works named in the body that are in the trash.
+
+    Works outside the trash, or that the caller may not change, are skipped without
+    an error. Works made from a deleted work stay, and their lineage keeps an empty
+    node in its place.
 
     Returns {"ok": true, "count": n}, where n is the number of works deleted.
     """

@@ -110,11 +110,11 @@ def api_auth_config_update(body: AuthSettingsBody) -> dict:
 
 @router.post("/api/auth/login", response_model=LoginResponse, summary="Sign in with username and password")
 def api_auth_login(body: LoginBody, response: Response, request: Request) -> LoginResponse:
-    """Check a username and password, start a session and set its session cookie.
+    """Check a username and password, start a session and set its session cookie. Public: no sign-in is needed.
 
     Returns the signed-in account. Returns 403 when local sign-in is disabled, 429 with a
     `Retry-After` header after too many attempts from one client for one username, and 401 when
-    the username or password is wrong. This route needs no session.
+    the username or password is wrong.
     """
     auth_config = _db.get_auth_settings()
     if not auth_config.get("local_enabled", True):
@@ -146,7 +146,7 @@ def api_auth_logout(response: Response, token: str = Depends(_session_token)) ->
     user's pending ChatGPT connection attempts are stopped and their ChatGPT work is cancelled
     whichever session started it. In single-user mode without a Bearer token there is no session
     to end, so only the ChatGPT work stops. An unknown or expired token is accepted. Returns 401
-    when no session token is sent, and `{"ok": true}` otherwise.
+    when no session token is sent outside single-user mode, and `{"ok": true}` otherwise.
     """
     actor = _db.get_session_user(token)
     if actor is None and token == _SINGLE_USER_TOKEN:

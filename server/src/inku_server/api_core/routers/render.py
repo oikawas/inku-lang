@@ -66,7 +66,7 @@ class DdlExportMigrationRequest(BaseModel):
 
 
 class DdlImportRequest(BaseModel):
-    text: str = Field(max_length=4 * 1024 * 1024, description="Raw DDL text or exported DDL JSON (inku.ddl-export.v2) to validate and import, up to 4 MiB.")
+    text: str = Field(max_length=4 * 1024 * 1024, description="Raw DDL text or exported DDL JSON (inku.ddl-export.v2) to validate and import, at most 4,194,304 characters.")
     language: Literal["ja", "en"] | None = Field(default=None, description="Preferred DDL language (ja or en). Omitted lets the importer infer from the input.")
 
 
@@ -82,7 +82,7 @@ def import_ddl_file(request: DdlImportRequest) -> dict:
 
 @router.post("/api/ddl-export/migrate-v2", summary="Migrate a Saijiki v2 DDL export")
 def migrate_ddl_export(request: DdlExportMigrationRequest) -> dict:
-    """Migrate a DDL export and return the migrated export. Each plugin needs a definition object; its note, when given, must be a string. Requires a signed-in user. Raises 422 when a plugin is invalid, when the plugins are larger than 2,000,000 bytes of JSON, or when the export cannot be migrated."""
+    """Migrate a DDL export and return its new ddl and plugins, the edits that were made (edits) and the words replaced by a near one (approximated_words). Each plugin needs a definition object; its note, when given, must be a string. Requires a signed-in user. Raises 422 when a plugin is invalid, when the plugins are larger than 2,000,000 bytes of JSON, or when the export cannot be migrated."""
     from ...ddl_export import import_ddl
 
     if any(not isinstance(item.get("definition"), dict) or not isinstance(item.get("note", ""), str)
@@ -102,7 +102,7 @@ def migrate_ddl_export(request: DdlExportMigrationRequest) -> dict:
 
 @router.get("/api/composition/ranges", response_model=CompositionRanges, summary="Get composition ranges")
 def composition_ranges() -> CompositionRanges:
-    """Return the numeric ranges a recomposition may choose from for a DDL's layout values. Reads the core's display table without drawing. Requires a signed-in user and raises no HTTP errors of its own."""
+    """Return the numeric ranges a recomposition may choose from, with their display words. Reads the core's display table without drawing; the list is empty when the table is not available. Requires a signed-in user and raises no HTTP errors of its own."""
     return _pipeline_compat.composition_ranges()
 
 
@@ -142,7 +142,7 @@ class ComposeRequest(BaseModel):
     ddl: str = Field(..., min_length=1, max_length=100_000, description="正規化DDL テキスト")
     batch_run_id: str | None = Field(default=None, max_length=200, description="Identifier of the client batch while drawing this item.")
     batch_line_number: int | None = Field(default=None, ge=1, description="Line number in the client batch.")
-    batch_lease: str | None = Field(default=None, max_length=200, description="Lease for the client batch.")
+    batch_lease: str | None = Field(default=None, max_length=200, description="Lease for the client batch. Needs batch_run_id; without it the request is refused with 422 (batch_id_required).")
     model: str | None = Field(
         default=None,
         description="The drawing model, used for every send of this drawing, also when work_id is given. "
@@ -164,7 +164,7 @@ class ComposeRequest(BaseModel):
     composition_seed: int | None = Field(default=None, description="Composition seed for shared-pipeline layout; omitted means the placement follows the performance seed")
     recompose_mode: Literal["principled", "chance"] | None = Field(
         default=None,
-        description="Choose the saved DDL's numeric ranges again; omission keeps the existing rebuild",
+        description="Choose the saved DDL's numeric ranges again; omission keeps the existing rebuild. When the work's placement record is missing or holds nothing that may move, nothing is drawn and the answer holds only recomposition. Otherwise the work is drawn, and recomposition says what moved or why nothing did.",
     )
     fires_on: str | None = Field(
         default=None,
@@ -190,8 +190,8 @@ class ComposeRequest(BaseModel):
 
 
 class LayoutUnchanged(BaseModel):
-    """No candidate was drawn for a phrase-based work."""
-    recomposition: RecompositionResult
+    """The answer to a recompose_mode request that found nothing to choose again. Nothing was drawn."""
+    recomposition: RecompositionResult = Field(description="The result of the layout re-choice: outcome is unchanged, moves is empty, and reason is missing_placement_record or no_eligible_placement.")
 
 
 class ComposeResponse(BaseModel):
@@ -221,7 +221,7 @@ class ComposeResponse(BaseModel):
     # What the hard ceiling did, when it fired. The first half applied it with
     # nowhere to say so; a work silently reduced from 900 marks to 400 looked
     # like a work that asked for 400.
-    render_limit_notes: list[str] | None = Field(default=None, description="Notes on what the hard ceiling changed, when it fired. None when it did not fire.")
+    render_limit_notes: list[str] | None = Field(default=None, description="Kept for compatibility. This server writes no notes here, so it is left out of the response.")
     render_hash: str | None = Field(default=None, description="Hash that identifies this render from its inputs and output.")
     render_hash_short: str | None = Field(default=None, description="Short form of render_hash for display.")
     render_color_catalog_id: str | None = Field(default=None, description="Identifier of the color catalog used for the drawing.")
@@ -309,7 +309,7 @@ class PaintRequest(BaseModel):
     auto_title: bool = Field(default=False, description="True to give a new work a title written from its description before it is drawn (the author's setting auto_title). Ignored for a drawing with a lineage parent, which takes its parent's title.")
     batch_line_number: int | None = Field(default=None, description="Line number of this drawing in a batch run, recorded with the history row. None when not part of a batch.")
     batch_run_id: str | None = Field(default=None, description="Identifier of the batch run this drawing belongs to. None when not part of a batch.")
-    batch_lease: str | None = Field(default=None, max_length=200, description="Lease for the client batch.")
+    batch_lease: str | None = Field(default=None, max_length=200, description="Lease for the client batch. Needs batch_run_id; without it the request is refused with 422 (batch_id_required).")
     lineage_parent_node_id: str | None = Field(default=None, description="Lineage node id of the work this drawing is derived from. Omitted (None) starts a new lineage. Recorded only when save_history is true.")
     derivation_kind: str | None = Field(default=None, description="How this drawing derives from its parent, recorded on the lineage edge when save_history is true (for example ddl_edit or description_edit). With a lineage parent and no kind given, the server records ddl_edit or description_edit; without a parent, no kind is recorded.")
     derivation_metadata: dict[str, object] = Field(default_factory=dict, description="Extra values stored with the lineage edge for this derivation when save_history is true. Defaults to an empty object.")
@@ -392,7 +392,7 @@ class PaintResponse(BaseModel):
     # What the hard ceiling did, when it fired. The first half applied it with
     # nowhere to say so; a work silently reduced from 900 marks to 400 looked
     # like a work that asked for 400.
-    render_limit_notes: list[str] | None = Field(default=None, description="Notes on what the hard ceiling changed, when it fired. None when it did not fire.")
+    render_limit_notes: list[str] | None = Field(default=None, description="Kept for compatibility. This server writes no notes here, so it is left out of the response.")
     render_hash: str | None = Field(default=None, description="Hash that identifies this render from its inputs and output.")
     render_hash_short: str | None = Field(default=None, description="Short form of render_hash for display.")
     history_id: str | None = Field(default=None, description="Identifier of the history row saved for this drawing. None when the drawing was not saved to history.")
@@ -444,11 +444,11 @@ class RenderSvgRequest(BaseModel):
     # definition that has since changed, been renamed, or been retired does not
     # silently repaint it. Absent means "a new drawing": catalog_id decides.
     work_id: str | None = Field(default=None, description="Id of the work being redrawn; its recorded colors decide this render")
-    limits: dict[str, int] | None = Field(default=None, description=_LIMITS_FIELD_DESCRIPTION)
+    limits: dict[str, int] | None = Field(default=None, description=_LIMITS_FIELD_DESCRIPTION + " A Score before version 0.10.0 is drawn without limits; only the source of the ones chosen here is returned, in a header.")
     catalog_id: str | None = Field(default=None, description="Identifier of the server-side color catalog to draw with. None uses the default catalog for a new drawing.")
     canvas_aspect: str | None = Field(default=None, description="Canvas aspect plugin selection, by its identifier. None keeps the paper the work was drawn on when work_id is given; otherwise the score's own canvas.")
     svg_profile: str = Field(default="display", description="SVG output profile: display / editable / compat / live")
-    render_seed: int | None = Field(default=None, description="Renderer performance seed for reproducible replay")
+    render_seed: int | None = Field(default=None, description="Performance seed for reproducible replay. None draws with a new seed.")
     composition_seed: int | None = Field(default=None, description="Placement seed for arrangements; omitted means the placement follows the performance seed")
     wild: bool = Field(default=False, description="Unleash the stroke performance (removes the amplitude ceiling); recorded and replayed like the seed")
 
@@ -459,8 +459,8 @@ class RenderScoreRequest(BaseModel):
     ddl: str | None = Field(default=None, description="The instructions (normalized DDL) the score came from, recorded with the render. None when not available.")
     # Same key, same rule as RenderSvgRequest.
     work_id: str | None = Field(default=None, description="Id of the work being redrawn; its recorded colors decide this render")
-    replay_saved_work: bool = Field(default=False, description="Replay the referenced saved work's Score and recorded conditions instead of client conditions")
-    limits: dict[str, int] | None = Field(default=None, description=_LIMITS_FIELD_DESCRIPTION)
+    replay_saved_work: bool = Field(default=False, description="Replay the referenced saved work's Score and recorded conditions instead of client conditions. Needs work_id; without it the request is refused with 422.")
+    limits: dict[str, int] | None = Field(default=None, description=_LIMITS_FIELD_DESCRIPTION + " A Score before version 0.10.0 is drawn without limits; the ones chosen here are only reported.")
     catalog_id: str | None = Field(default=None, description="Identifier of the server-side color catalog to draw with. None uses the default catalog for a new drawing.")
     canvas_aspect: str | None = Field(default=None, description="Canvas aspect plugin selection, by its identifier. None keeps the score's own canvas.")
     svg_profile: str = Field(default="display", description="SVG output profile: display / editable / compat / live")
@@ -514,7 +514,7 @@ class RenderScoreResponse(BaseModel):
     # What the hard ceiling did, when it fired. The first half applied it with
     # nowhere to say so; a work silently reduced from 900 marks to 400 looked
     # like a work that asked for 400.
-    render_limit_notes: list[str] | None = Field(default=None, description="Notes on what the hard ceiling changed, when it fired. None when it did not fire.")
+    render_limit_notes: list[str] | None = Field(default=None, description="Kept for compatibility. This server writes no notes here, so it is left out of the response.")
     render_hash_short: str = Field(description="Short form of render_hash for display.")
     derivation_metadata: dict[str, object] | None = Field(default=None, description="Extra values for the derivation this render belongs to, such as recorded laws layers. None when there are none.")
 
@@ -551,7 +551,7 @@ def _color_request(work: dict, color_map: dict[str, str]) -> dict:
 
 @router.post("/api/color-arrangements/plan", summary="Plan color arrangements")
 def api_color_arrangement_plan(req: ColorArrangementPlanRequest, actor: dict = Depends(_current_user)) -> dict:
-    """List one page of the color arrangements available for a saved work, as entries with next_cursor and total. Requires a signed-in user. Raises 422 when the saved color catalog is unknown or the plan is refused."""
+    """List one page of the color arrangements available for a saved work, as entries with next_cursor and total. Requires a signed-in user. Raises 404 when the work is not found and 422 when the saved color catalog is unknown or the plan is refused."""
     work = _work_for_color_snapshot(actor, req.work_id)
     color_map, _ = _saved_color_map(work)
     try:
@@ -596,7 +596,7 @@ def _render_color_arrangement_for_work(
 
 @router.post("/api/render-color-arrangement", response_model=RenderScoreResponse, response_model_exclude_none=True, summary="Render a color arrangement")
 def api_render_color_arrangement(req: ColorArrangementRenderRequest, actor: dict = Depends(_current_user)) -> RenderScoreResponse:
-    """Draw a saved work in the color arrangement at the given index and return its score, SVG and render metadata. Requires a signed-in user. Raises 422 when the saved work has no performance seed or the arrangement is refused."""
+    """Draw a saved work in the color arrangement at the given index and return its score, SVG and render metadata. Requires a signed-in user. Raises 404 when the work is not found and 422 when the saved color catalog is unknown, the saved work has no performance seed or the arrangement is refused."""
     return _render_color_arrangement_for_work(actor, _work_for_color_snapshot(actor, req.work_id), req.index, wild=req.wild)
 
 
@@ -617,7 +617,7 @@ class GroundVariantResponse(RenderScoreResponse):
 
 @router.post("/api/ground-variants/plan", summary="Plan ground variants")
 def api_ground_variant_plan(req: GroundVariantPlanRequest, actor: dict = Depends(_current_user)) -> dict:
-    """List the grounds a saved work is not drawn on, in Saijiki order, with its current ground. Requires a signed-in user."""
+    """List the grounds a saved work is not drawn on, in Saijiki order, with its current ground. Requires a signed-in user. Raises 404 when the work is not found."""
     work = _work_for_color_snapshot(actor, req.work_id)
     score = work.get("score") if isinstance(work.get("score"), dict) else {}
     plan = _variants("ground_plan", score=score)
@@ -652,7 +652,7 @@ def _render_ground_variant_for_work(
 
 @router.post("/api/render-ground-variant", response_model=GroundVariantResponse, response_model_exclude_none=True, summary="Render a ground variant")
 def api_render_ground_variant(req: GroundVariantRenderRequest, actor: dict = Depends(_current_user)) -> GroundVariantResponse:
-    """Draw a saved work on the ground named by material, keeping its performance seed. Returns the score, SVG, the instructions with the new ground sentence (ddl) and render metadata. Requires a signed-in user. Raises 422 when the ground change is refused or the saved work has no performance seed."""
+    """Draw a saved work on the ground named by material, keeping its performance seed. Returns the score, SVG, the instructions with the new ground sentence (ddl) and render metadata. Requires a signed-in user. Raises 404 when the work is not found and 422 when the ground change is refused or the saved work has no performance seed."""
     return _render_ground_variant_for_work(actor, _work_for_color_snapshot(actor, req.work_id), req.material, wild=req.wild)
 
 
@@ -691,7 +691,7 @@ def _render_canvas_fit_for_work(
 
 @router.post("/api/render-canvas-fit", response_model=RenderScoreResponse, response_model_exclude_none=True, summary="Render a saved work on another canvas")
 def api_render_canvas_fit(req: CanvasFitRenderRequest, actor: dict = Depends(_current_user)) -> RenderScoreResponse:
-    """Draw a saved work fitted into a centred frame of its ratio on another paper. Everything in the saved score is kept except its canvas, which takes the new paper; the instructions are kept from the saved work. Requires a signed-in user. Raises 422 when the paper is not supported, the fit is refused, or the saved work has no performance seed."""
+    """Draw a saved work fitted into a centred frame of its ratio on another paper. Everything in the saved score is kept except its canvas, which takes the new paper; the instructions are kept from the saved work. A work drawn wild stays wild. Requires a signed-in user. Raises 404 when the work is not found and 422 when the paper is not supported, the fit is refused, or the saved work has no performance seed."""
     return _render_canvas_fit_for_work(actor, _work_for_color_snapshot(actor, req.work_id), req.canvas_aspect)
 
 
@@ -725,7 +725,7 @@ def _touch_request(actor: dict, work: dict) -> dict:
 
 @router.post("/api/tool-variants/plan", summary="Plan tool variants")
 def api_tool_variant_plan(req: ToolVariantPlanRequest, actor: dict = Depends(_current_user)) -> dict:
-    """Four touch changes of a saved work: one tool for every sentence, or a tool drawn for each."""
+    """List up to four tool changes of a saved work: one tool for every sentence (uniform), or a tool drawn for each (per_sentence). Each call draws new ones. Requires a signed-in user. Raises 404 when the work is not found and 422 when its tools cannot be changed."""
     work = _work_for_color_snapshot(actor, req.work_id)
     try:
         # A new seed each time, so another press offers other options.
@@ -767,13 +767,13 @@ def _render_tool_variant_for_work(
 
 @router.post("/api/render-tool-variant", response_model=ToolVariantResponse, response_model_exclude_none=True, summary="Render a tool variant")
 def api_render_tool_variant(req: ToolVariantRenderRequest, actor: dict = Depends(_current_user)) -> ToolVariantResponse:
-    """Draw a saved work with the tool word chosen for each sentence, keyed by instruction index. Returns the score, SVG, the changed instructions (ddl) and render metadata. Requires a signed-in user. Raises 422 when the change is refused or the saved work has no performance seed."""
+    """Draw a saved work with the tool word chosen for each sentence, keyed by instruction index. Returns the score, SVG, the changed instructions (ddl) and render metadata. Requires a signed-in user. Raises 404 when the work is not found and 422 when the change is refused or the saved work has no performance seed."""
     return _render_tool_variant_for_work(actor, _work_for_color_snapshot(actor, req.work_id), req.mode, req.tools, wild=req.wild)
 
 
 @router.post("/api/render-score", response_model=RenderScoreResponse, response_model_exclude_none=True, summary="Render a score", responses={500: {"description": "Unexpected server failure"}})
 def api_render_score(req: RenderScoreRequest, actor: dict = Depends(_current_user)) -> RenderScoreResponse:
-    """Draw a score with SVG and metadata; a saved-work replay uses the saved conditions. Invalid input returns 422, and unexpected failures return 500."""
+    """Draw a score with SVG and metadata; a saved-work replay uses the saved conditions. Returns 404 when the work is not found. Invalid input returns 422, and unexpected failures return 500."""
     # Authorization stays outside the render handler: an unknown work is 404.
     if req.replay_saved_work and not req.work_id:
         raise HTTPException(status_code=422, detail="saved-work replay requires a work id")
@@ -858,7 +858,7 @@ def _render_authorized_score(req: RenderScoreRequest, actor: dict, work: dict | 
 
 @router.post("/api/render-svg", summary="Render a score as SVG", responses={500: {"description": "Unexpected server failure"}})
 def api_render_svg(req: RenderSvgRequest, actor: dict = Depends(_current_user)) -> Response:
-    """Draw a score and return only the SVG as the response body. The color source, catalog id and limits source are returned in response headers. Invalid input returns 422; unexpected failures return 500."""
+    """Draw a score and return only the SVG as the response body. The color source, catalog id and limits source are returned in response headers. Returns 404 when the work is not found. Invalid input returns 422; unexpected failures return 500."""
     if req.score.get("version") in _COMPACT_SCORE_VERSIONS:
         from ...pipeline_runtime import get_service
         work = _work_for_color_snapshot(actor, req.work_id) if req.work_id else None
@@ -910,13 +910,13 @@ def _reader_left(request: Request) -> Callable[[], bool]:
 
 @router.post("/api/compose", response_model=ComposeResponse | LayoutUnchanged, response_model_exclude_none=True, summary="Compose a score from instructions")
 def api_compose(req: ComposeRequest, request: Request, actor: dict = Depends(_current_user)) -> dict:
-    """Draw from DDL: compile it into a score and render it through the same pipeline as a new work. Nothing is saved after success. An execution waiting for author action remains available. Requires a signed-in user."""
+    """Draw from DDL: compile it into a score and render it through the same pipeline as a new work. Nothing is saved after success. An execution waiting for author action remains available. Requires a signed-in user. Returns 404 (history_not_found) when work_id is not found for the caller, 409 (pipeline_author_action_required or pipeline_patch_approval_required) when the run stops for the author's decision or a model call failed, 422 when the DDL or a choice is invalid, and 503 with the failure's code when the server could not finish the run."""
     return _pipeline_compat.compose(actor["id"], req.model_dump(mode="json"), _reader_left(request))
 
 
 @router.post("/api/interpret", summary="Interpret a description")
 def api_interpret(req: InterpretRequest, request: Request, actor: dict = Depends(_current_user)) -> dict:
-    """Interpret a description into DDL with Stage 1 and return the DDL without drawing it. Nothing is saved after success. An execution waiting for author action remains available. Requires a signed-in user."""
+    """Interpret a description into DDL with Stage 1 and return the DDL without drawing it. Nothing is saved after success. An execution waiting for author action remains available. Requires a signed-in user. Returns 409 (pipeline_author_action_required or pipeline_patch_approval_required) when the run stops for the author's decision or a model call failed, and 503 with the failure's code when the server could not finish the run."""
     return _pipeline_compat.interpret(actor["id"], req.model_dump(mode="json"), _reader_left(request))
 
 
@@ -935,7 +935,7 @@ def api_paint(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=200, description="Client-chosen key that identifies this drawing. Stored only when save_history is true: a repeated key then returns the drawing already saved with it, and reusing it for a different drawing is refused with 409. Without save_history nothing is stored after success, and a repeated key starts a new drawing. An execution waiting for author action remains available."),
     actor: dict = Depends(_current_user),
 ) -> dict:
-    """Draw a work from a description: interpret it into instructions, compose a score, and render it. Returns the description, instructions, score, SVG and generation metadata. An execution waiting for author action remains available. Requires a signed-in user. Raises 409 when the parent work's description is locked."""
+    """Draw a work from a description: interpret it into instructions, compose a score, and render it. Returns the description, instructions, score, SVG and generation metadata. An execution waiting for author action remains available. Requires a signed-in user. Raises 409 when the parent work's description is locked or when the run stops for the author's decision or a model call failed (pipeline_author_action_required or pipeline_patch_approval_required), and 503 with the failure's code when the server could not finish the run."""
     _refuse_a_description_redraw_of_a_locked_parent(req)
     return _pipeline_compat.paint(
         actor["id"], req.model_dump(mode="json"), idempotency_key, _reader_left(request)

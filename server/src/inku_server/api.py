@@ -121,15 +121,15 @@ async def _lifespan(_app: FastAPI):
 # The groups the API reference (/docs) shows, in this order. Each router below
 # is included under one of them.
 API_TAGS = [
-    {"name": "Server", "description": "Health, version, client configuration, color catalogs, models, notices, the Saijiki and the implementation reference. Some calls need no sign-in."},
+    {"name": "Server", "description": "Health, version, client configuration, color catalogs, models, notices, the Saijiki, the demo instruction and the implementation reference. Some calls need no sign-in."},
     {"name": "Sign-in", "description": "Sign in and out, and how this server authenticates."},
-    {"name": "My account", "description": "The signed-in user's profile, settings, templates and plugin storage."},
-    {"name": "Sign in with ChatGPT", "description": "Sign the signed-in user in and out with ChatGPT, and choose its models."},
-    {"name": "Plugins", "description": "Declarative DDL plugins."},
+    {"name": "My account", "description": "The signed-in user's profile, settings, templates, example descriptions and plugin storage."},
+    {"name": "Sign in with ChatGPT", "description": "Sign the signed-in user in and out with ChatGPT, and choose its models. Every call but reading the connection state returns 403 with an error code when the feature is not available or the caller may not use it."},
+    {"name": "Plugins", "description": "Plugin packages of DDL words: check, install, switch, export and delete them, and replace their pictures."},
     {"name": "Administration", "description": "Server settings. Administrators only."},
     {"name": "Users and groups", "description": "User accounts and user groups."},
     {"name": "History", "description": "Saved works: listing, saving, stars and comments, sharing, trash and exports."},
-    {"name": "Lineage", "description": "How works descend from one another, and the colophon of a branch."},
+    {"name": "Lineage", "description": "How works descend from one another, works grouped by lineage or by description, and the colophon of a branch."},
     {"name": "Drawing", "description": "Draw from a description or DDL, render a Score, and plan color arrangement, ground and tool variants of a saved work."},
     {"name": "Pipeline", "description": "Variations drawn step by step from a description, DDL or an image, with their executions and forks."},
     {"name": "Unread words", "description": "Words in descriptions that the drawing did not read."},
@@ -139,7 +139,7 @@ API_TAGS = [
 app = FastAPI(
     title="inku-server",
     version=_APP_VERSION,
-    description="The inku API: draw works from descriptions, DDL or images, and keep them with their lineage.",
+    description="The inku API: draw works from descriptions, DDL or images, and keep them with their lineage. Unless a route says otherwise, it returns 401 without a valid session; a server in single-user mode answers as its one account instead.",
     openapi_tags=API_TAGS,
     lifespan=_lifespan,
 )

@@ -569,10 +569,21 @@ class DiagonalLineRecipe(BaseModel):
     step: Coord = Field(description="Offset [x, y] from one copy to the next along the diagonal, in canvas-short-edge units.")
 
 
+def _output_description(description: str) -> GetPydanticSchema:
+    """Document the response without changing the shared Score validation schema or its digest."""
+    def describe(schema, handler):
+        result = handler(schema)
+        if handler.mode == "serialization":
+            result["description"] = description
+        return result
+
+    return GetPydanticSchema(get_pydantic_json_schema=describe)
+
+
 class PolylineRecipe(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["polyline"]
-    points: list[Coord] = Field(min_length=3, max_length=16)
+    kind: Annotated[Literal["polyline"], _output_description('Always "polyline".')]
+    points: Annotated[list[Coord], _output_description("Vertices [x, y] of the bent line the copies are laid along, 3 to 16 of them. Each coordinate is from 0 to 1, and no two neighboring vertices are equal.")] = Field(min_length=3, max_length=16)
 
     @field_validator("points")
     @classmethod
@@ -660,28 +671,17 @@ class ResolvedArrangement(BaseModel):
     ordinal_scheme: InstanceOrdinalScheme = Field(description="Scheme for numbering the instances. Currently always source_member_then_instance_v1.")
 
 
-def _output_description(description: str) -> GetPydanticSchema:
-    """Document the response without changing the shared Score validation schema or its digest."""
-    def describe(schema, handler):
-        result = handler(schema)
-        if handler.mode == "serialization":
-            result["description"] = description
-        return result
-
-    return GetPydanticSchema(get_pydantic_json_schema=describe)
-
-
 class Arrangement(BaseModel):
     follow_path: Annotated[
         Optional[bool],
-        _output_description("Rotate each instance to follow the direction of the arrangement path."),
+        _output_description("Rotate each instance to follow the direction of the arrangement path. Needs Score version 0.28.0 or later, a count of 2 or more, and no rotation or path on the same instruction."),
     ] = Field(
         default=None,
         exclude_if=lambda value: value is None,
     )
     fixed_length: Annotated[
         Optional[bool],
-        _output_description("Keep the stated length of each line; the hand does not sway it."),
+        _output_description("Keep the stated length of each line; the hand does not sway it. Needs Score version 0.31.0 or later."),
     ] = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -848,7 +848,7 @@ class Arrangement(BaseModel):
 class Instruction(BaseModel):
     path: Annotated[
         Optional[list[Coord]],
-        _output_description("Ordered points of a line or free line, including both endpoints."),
+        _output_description("Ordered points of a line or free line, including both endpoints. Needs Score version 0.28.0 or later."),
     ] = Field(
         default=None,
         min_length=3,
@@ -857,7 +857,7 @@ class Instruction(BaseModel):
     )
     stroke_width: Annotated[
         Optional[Coord],
-        _output_description("Widths at the start and end of a line or free line, as fractions of the shorter canvas side."),
+        _output_description("Widths at the start and end of a line or free line, as fractions of the shorter canvas side. Needs Score version 0.28.0 or later."),
     ] = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -865,7 +865,7 @@ class Instruction(BaseModel):
 
     outline_width: Annotated[
         Optional[float],
-        _output_description("Width of the ring a circle, ellipse or arc is painted as, as a fraction of the shorter canvas side."),
+        _output_description("Width of the ring a circle, ellipse or arc is painted as, as a fraction of the shorter canvas side. Needs Score version 0.31.0 or later; not allowed on a crescent arc."),
     ] = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -1019,7 +1019,7 @@ class Instruction(BaseModel):
         Optional[Literal[
             "left_to_right", "right_to_left", "top_to_bottom", "bottom_to_top", "outward"
         ]],
-        _output_description("Direction in which a single mark fades to transparent, relative to the mark before rotation."),
+        _output_description("Direction in which a single mark fades to transparent, relative to the mark before rotation. Needs Score version 0.29.0 or later; not allowed on a point, or on an arrangement with more than one mark, a group size other than 1, or a fade other than none."),
     ] = Field(default=None, exclude_if=lambda value: value is None)
     # The aspect tool (2026-12-06). It sits before `surface_intensity`, not at
     # the tail: the tail is `thinness`, `surface` (the test of this pins it, and

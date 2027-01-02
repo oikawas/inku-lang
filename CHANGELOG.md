@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The API reference (`/docs` on the server) now matches how the server behaves today: mainly the status codes and when they are returned, the limits, and what the responses hold. The API and its behavior are unchanged.
+
 - The README and the plugin examples page now show new pictures, each with the DDL that draws it.
 
 - On Mac and iPad, the "3D" switch at the lower right of the canvas is now the same Exhibit as on the Web. A saved work fills the window in three dimensions with its music (it makes sound). Exit or Esc returns, and the app keeps your viewing settings. Developer mode is not needed.

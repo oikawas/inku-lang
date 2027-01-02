@@ -62,6 +62,7 @@ class PluginPreviewBody(BaseModel):
 @router.get("/api/plugins", summary="List plugin packages")
 def api_plugins() -> dict[str, object]:
     """List every installed plugin package with its status, entries and reasons.
+    status is enabled, disabled or rejected; reasons says why a package was rejected.
 
     Each item's id is the value to pass as plugin_id to the other plugin routes.
     kind is "package" for a bundled or installed package.
@@ -135,7 +136,8 @@ def api_plugin_package_validate(
     file as a whole; each word in words lists its own problems and the picture
     the Saijiki would show as a PNG data URL: the one the word names in its zip
     (preview_source "file"), or else the one its example drew ("drawn"). exists
-    is true when a package with the same id is installed. Each problem has a
+    is true when a package with the same id is installed, and is left out when the
+    file is refused before its words are checked. Each problem has a
     path in the file, a code and an optional detail. Requires an administrator;
     responds 403 otherwise.
     """
@@ -179,7 +181,7 @@ def api_plugin_package_export(
     The zip holds package.json, with each word's preview naming the picture
     the Saijiki shows now (an administrator's replacement where there is one),
     beside those pictures. Requires an administrator; responds 403 otherwise,
-    and 404 when no package installed from the Web has this identifier.
+    and 404 when no valid package installed from the Web has this identifier.
     """
     try:
         name, data = PLUGIN_PACKAGE_MANAGER.export(plugin_id)
@@ -263,7 +265,8 @@ def api_plugin_preview_replace(
     """Show an administrator's own PNG for one word in the Saijiki instead of the picture drawn from its example.
 
     The picture is fitted to the Saijiki frame at both scales; replacing the
-    package later keeps it. Requires an administrator; responds 403 otherwise.
+    package later keeps it while the new package still has the word. Requires an
+    administrator; responds 403 otherwise.
     Responds 404 when no installed package has this word, and 422 when the
     data is not a PNG or is too large.
     """

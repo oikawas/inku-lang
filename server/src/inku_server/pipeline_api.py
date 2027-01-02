@@ -220,7 +220,7 @@ class SaveCompositionFormBody(BaseModel):
 
 class DiscardBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    revision: str | None = Field(default=None, description="Last known revision; a changed document is kept. 最後に読んだ版。変更されていれば残します。")
+    revision: str | None = Field(default=None, description="Last known revision. When given and the saved revision has changed since, the candidate is kept.")
 
 
 class NewVariationBody(BaseModel):
@@ -241,7 +241,7 @@ class NewVariationBody(BaseModel):
     )
     canvas_aspect: str | None = Field(
         default=None,
-        description="Canvas aspect to draw on, as an alternative to canvas_format_id. The value image picks the registered format nearest the prepared image's aspect ratio.",
+        description="Canvas format to draw on, as an alternative to canvas_format_id, by the same registered IDs. The value image, for an image variation only, picks the registered format nearest the prepared image's aspect ratio. A value that is neither is refused with 422.",
     )
     options: dict = Field(
         default={},
@@ -285,7 +285,7 @@ class LinkedHistoryForkBody(BaseModel):
 
 class RepositionBody(BaseModel):
     interactive: bool = Field(default=False, description="Return the execution for progress, perform and cancel commands.")
-    source: str | None = Field(default=None, max_length=100_000, description="Edited instructions to place on the child.")
+    source: str | None = Field(default=None, max_length=100_000, description="Edited instructions to place on the child. Omitted or null, the saved work's own instructions are used.")
     placement_draft: str | None = Field(default=None, max_length=4_000_000, description="The caller's temporary placement record.")
     model_config = ConfigDict(extra="forbid", strict=True)
     indices: list[int] = Field(default_factory=list, max_length=10000, description="Zero-based phrase indices, empty for all.")
@@ -308,7 +308,7 @@ class PlacementStatesBody(BaseModel):
 
 
 class PlacementRewriteBody(PlacementStatesBody):
-    operation: Literal["move", "bind", "refit"]
+    operation: Literal["move", "bind", "refit"] = Field(description="What to do with the phrase: move changes its numbers, bind records its current words and numbers as the author's own, and refit puts it back where the composition law places it. move and bind need index; refit without index covers every phrase.")
     opened_source: str | None = Field(default=None, max_length=100_000, description="Instructions when numeric range editing began.")
     drag: list[float] | None = Field(default=None, min_length=6, max_length=6, description="Pointer start x,y, end x,y and paper width,height in CSS pixels.")
     index: int | None = Field(default=None, ge=0, description="Zero-based phrase index in source order.")
@@ -1739,7 +1739,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/batches", summary="Start or resume a client batch lease")
     def start_batch(body: BatchStartBody, actor: dict = Depends(actor_dependency)):
-        """Start a batch, or resume it with a new lease, and return the lease and its length in milliseconds. A batch is kept per run_id. Requires a signed-in user; returns 409 with batch_already_completed when the batch is completed, batch_still_active when it is running or has executions in progress, and batch_plan_changed when total, kind, prompt or conditions differ from the saved batch."""
+        """Start a batch, or resume it with a new lease, and return the lease and its length in milliseconds. A batch is kept per run_id. Requires a signed-in user; returns 409 with batch_already_completed when the batch is completed, batch_still_active when it is running or has executions in progress, and batch_plan_changed when total, kind, prompt or conditions differ from the saved batch. Starting a new batch also returns 422 when its text is over a limit: batch_text_too_long for a box prompt over 20,000 characters or a file over 2,000,000, batch_line_too_long for a file line over 20,000, and batch_too_many_works for a file of more than 10,000 works, each with the limit and the actual count (batch_line_too_long with the line too); batch_work_count_mismatch when total differs from the number of works in the file."""
         from .persistence.batch_runs import BatchRuns
         service = current_service()
         with service._lock:
@@ -1762,7 +1762,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         404: {"description": "The caller has no such batch."},
         410: {"description": "The original prompt was removed."},
     })
-    def batch_detail(run_id: str = Path(max_length=200), actor: dict = Depends(actor_dependency)):
+    def batch_detail(run_id: str = Path(max_length=200, description="ID of the batch, as sent to POST /api/pipeline/batches."), actor: dict = Depends(actor_dependency)):
         """Read the recorded prompt and conditions. Returns 404 for a missing or other user's run and 410 if its prompt was removed."""
         from .persistence.batch_runs import BatchRuns
         return BatchRuns(current_service().store.engine).detail(actor["id"], run_id)
@@ -1792,7 +1792,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/history/{history_id}/reposition", summary="Place selected phrases again")
     def reposition(history_id: str = Path(description="ID of the saved work."), body: RepositionBody = ..., actor: dict = Depends(actor_dependency)):
-        """Save a child of the signed-in user's work with selected positions read again. Requires a signed-in user; returns 404 for an unknown work, 409 when placement cannot finish, and 422 (invalid_placement_index) for an out-of-range index."""
+        """Save a child of the signed-in user's work with selected positions read again. Requires a signed-in user; returns 404 for an unknown work, 409 (pipeline_author_action_required or pipeline_patch_approval_required) when the run stops for the author's decision or a model call failed, 503 with the failure's code when the server could not finish the run, and 422 (invalid_placement_index) for an out-of-range index. With interactive true, the running execution is returned at once instead."""
         from .pipeline_compat import _discard, _identity, _settled
 
         if any(not 0 <= i <= 100_000 for i in body.indices):
@@ -1824,12 +1824,12 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/placement-states", summary="Read placement states")
     def placement_states(body: PlacementStatesBody, actor: dict = Depends(actor_dependency)):
-        """Match placement phrases against the signed-in user's record without starting a run."""
+        """Match placement phrases against the signed-in user's record without starting a run. Returns 404 (history_not_found or variation_not_found) when the given work or execution is not found, 409 (invalid_placement_draft) when placement_draft was not returned by this server for the caller, and 503 (binding_placement_unavailable) when the reader is not available."""
         return current_service().placement(actor["id"], body)
 
     @router.post("/placement-rewrite", summary="Move or bind a placement phrase")
     def placement_rewrite(body: PlacementRewriteBody, actor: dict = Depends(actor_dependency)):
-        """Return edited instructions or a new record for the signed-in user without saving."""
+        """Return edited instructions or a new record for the signed-in user without saving. Returns 404 (history_not_found or variation_not_found) when the given work or execution is not found, 409 (invalid_placement_draft) when placement_draft was not returned by this server for the caller, and 503 (binding_placement_unavailable) when the reader is not available. Returns 422 (invalid_placement_index) when index is missing for move or bind, and 422 (invalid_request) when opened_source is sent with another operation than move."""
         return current_service().placement(actor["id"], body)
 
     @router.post("/plugin-calls", summary="Read plugin calls in DDL")
@@ -1861,7 +1861,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/variations", summary="Start a variation")
     def start(body: NewVariationBody, actor: dict = Depends(actor_dependency)):
-        """Start a new variation from a description, DDL source or prepared image and return its state. The run continues in the background; read its progress with GET /api/pipeline/variations/{variation_id}. To start a batch line, give options.batch_lease and options.batch_run_id: a lease that is not the batch's current one returns 409 (batch_lease_lost), and a missing batch_run_id returns 422 (batch_id_required). Requires a signed-in user; returns 400 for a description made only of labels, 422 for invalid options, canvas or image choices, and 429 when all authoring workers are busy."""
+        """Start a new variation from a description, DDL source or prepared image and return its state. The run continues in the background; read its progress with GET /api/pipeline/variations/{variation_id}. To start a batch line, give options.batch_lease and options.batch_run_id: a lease that is not the batch's current one returns 409 (batch_lease_lost), and a missing batch_run_id returns 422 (batch_id_required). Requires a signed-in user; returns 400 for a description made only of labels, 422 for invalid options, canvas or image choices, 403 when a model is not offered (model_not_offered) or cannot read images (image_model_not_vision), 403 or 503 when Sign in with ChatGPT refuses or cannot be reached, and 429 when all authoring workers are busy."""
         service = current_service()
         options = dict(body.options)
         lease = options.pop("batch_lease", None)
@@ -1892,7 +1892,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.get("/variations/{variation_id}", summary="Read a variation")
     def get(variation_id: str = Path(description="ID of the variation."), actor: dict = Depends(actor_dependency)):
-        """Return the state of a variation's latest execution: its stage, authority revision, result and performance. Requires a signed-in user; returns 404 (variation_not_found) when no execution exists, 422 when the drawing was refused, and 503 (pipeline_effect_failed) when the last operation could not finish."""
+        """Return the state of a variation's latest execution: its phase, authority revision, document, the next step it waits for, whether it is busy, and its result. Requires a signed-in user; returns 404 (variation_not_found) when no execution exists, 422 when the drawing was refused, and 503 (pipeline_effect_failed) when the last operation could not finish."""
         return current_service().get(actor["id"], variation_id)
 
     @router.get("/variations/{variation_id}/system-prompts", summary="Read a variation's system prompts")
@@ -1902,12 +1902,12 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/variations/{variation_id}/fork-description", summary="Fork a variation's description")
     def fork(body: ForkDescriptionBody, variation_id: str = Path(description="ID of the variation to fork from."), actor: dict = Depends(actor_dependency)):
-        """Start a new description variation from a variation, with the description given in the body, and return its state. Requires a signed-in user; returns 409 (authority_conflict) when expected_revision is stale and 409 (description_locked) when the words change, or options.derivation_kind is composition_form_change or model_comparison, on a variation whose DDL holds the work."""
+        """Start a new description variation from a variation, with the description given in the body, and return its state. Requires a signed-in user; returns 404 (variation_not_found) when the variation is not found, 409 (authority_conflict) when expected_revision is stale and 409 (description_locked) when the words change, or options.derivation_kind is composition_form_change or model_comparison, on a variation whose DDL holds the work."""
         return current_service().fork_description(actor["id"], variation_id, body)
 
     @router.post("/executions/{execution_id}/save", summary="Save a rendered candidate")
     def save_composition_form(body: SaveCompositionFormBody, execution_id: str = Path(description="ID of the rendered execution."), actor: dict = Depends(actor_dependency)):
-        """Save an owned, completed candidate (another composition form, another model, or one thing moved to a place) as a child without rendering it again. The kind must be the one the execution was started with and the parent its parent; returns 409 when it was saved already, is not ready, or (for another composition form or another model) its parent is held by its DDL, 422 for another kind or parent, and 404 (variation_not_found or history_not_found) when the execution or the parent work is not found."""
+        """Save an owned, completed candidate (another composition form, another model, or one thing moved to a place) as a child without rendering it again. The kind must be the one the execution was started with and the parent its parent; returns 409 when it was saved already, is not ready, or (for another composition form or another model) its parent is held by its DDL, 422 for another kind or parent, or for a candidate that lacks what its kind needs (the composition settings of composition_form_change, the place of layout_change), and 404 (variation_not_found or history_not_found) when the execution or the parent work is not found."""
         return current_service().save_composition_form(actor["id"], execution_id, body)
 
     @router.post("/executions/{execution_id}/discard", summary="Discard an unlinked candidate")
@@ -1922,7 +1922,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/executions/{execution_id}/commands", summary="Send a command to an execution")
     def command(body: dict, execution_id: str = Path(description="ID of the execution."), actor: dict = Depends(actor_dependency)):
-        """Send an author action to an execution and return its state. The accepted tags are perform (draw the saved score), commit_user_ddl, generate_from_description, complete_holes, approve_patch, decline_patch and cancel. Requires a signed-in user; returns 409 (authority_conflict, description_locked or stale_result) when the execution changed, 422 (unsupported_author_action or performance_unavailable) for an action it cannot take, and 403 or 503 for provider refusals. A perform of a batch line returns 409 (batch_lease_lost) when the batch's lease is no longer current."""
+        """Send an author action to an execution and return its state. The body is an object whose tag names the action, such as {"tag": "perform"}. The accepted tags are perform (draw the saved score), commit_user_ddl, generate_from_description, complete_holes, approve_patch, decline_patch and cancel. Requires a signed-in user; returns 409 (authority_conflict, description_locked or stale_result) when the execution changed, 422 (unsupported_author_action or performance_unavailable) for an action it cannot take, and 403 or 503 for provider refusals. A perform of a batch line returns 409 (batch_lease_lost) when the batch's lease is no longer current."""
         try:
             return current_service().command(actor["id"], execution_id, body)
         except CandidateHostError as error:
@@ -1935,7 +1935,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/executions/{execution_id}/author-ddl", summary="Commit an edited DDL")
     def author_ddl(body: AuthorDdlBody, execution_id: str = Path(description="ID of the execution being edited."), actor: dict = Depends(actor_dependency)):
-        """Save an edited DDL source for an execution and return its state. When the run's settings are unchanged, the source is committed to the same variation; otherwise a new direct-DDL variation is started and returned. Requires a signed-in user; returns 409 (authority_conflict) when the revision is stale and 409 (stale_result) while the execution is still busy."""
+        """Save an edited DDL source for an execution and return its state. When the run's settings are unchanged, the source is committed to the same variation; otherwise a new direct-DDL variation is started and returned. Requires a signed-in user; returns 409 (authority_conflict) when the revision is stale and 409 (stale_result) while the execution is still busy. Returns 422 when options has an unknown or invalid key, and 403 or 503 for the same model refusals as starting a variation."""
         try:
             return current_service().author_ddl(actor["id"], execution_id, body)
         except CandidateHostError as error:
@@ -1970,7 +1970,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/legacy/{history_id}/fork", summary="Fork an older work")
     def fork_legacy(body: NewVariationBody, history_id: str = Path(description="ID of the older work to fork from, one that is not linked to a variation."), actor: dict = Depends(actor_dependency)):
-        """Start a new variation from an older work that is not linked to a variation, as a description or DDL fork, and return its state. Requires a signed-in user; returns 404 (history_not_found) when the work does not exist and 409 (description_locked) when a description fork changes the words, or draws them again as a composition form or model comparison (options.derivation_kind), of a work whose DDL holds it."""
+        """Start a new variation from an older work that is not linked to a variation, as a description or DDL fork, and return its state. Requires a signed-in user; returns 404 (history_not_found) when the work does not exist, 409 (managed_history) for a work that opens through its variation instead, 422 when kind is image, and 409 (description_locked) when a description fork changes the words, or draws them again as a composition form or model comparison (options.derivation_kind), of a work whose DDL holds it."""
         return current_service().fork_legacy(actor["id"], history_id, body.kind, body.text, canvas_format_id=body.canvas_format_id, canvas_aspect=body.canvas_aspect, options=body.options)
 
     return router

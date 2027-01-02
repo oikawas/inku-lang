@@ -74,7 +74,7 @@ class UserSettingsBody(BaseModel):
     settings_tab: str | None = Field(
         default=None,
         description=(
-            "Settings tab to open by default: chatgpt, models, db, plugins, users, export, demo, misc, "
+            "Settings tab to open by default: chatgpt, models, db, plugins, users, export, demo, examples, misc, "
             "server_misc, logs or limits. Null or omitted leaves it unchanged; other values are rejected with 400."
         ),
     )
@@ -298,8 +298,9 @@ def api_auth_me_profile(
     """Change the signed-in user's email address and, with the current password, the password.
 
     A password change signs out the account's other sessions and keeps the session that made the
-    request. Returns the updated account. An invalid value or a wrong current password is rejected
-    with 400, a duplicate email returns 409, and an unexpected failure returns 500.
+    request. Returns the updated account. A wrong current password or a whitespace-only email is rejected
+    with 400, a password under 8 characters with 422, a duplicate email returns 409, and an
+    unexpected failure returns 500.
     """
     try:
         user = _db.update_current_user_profile(
@@ -373,7 +374,8 @@ def api_auth_me_update_export_templates(
 ) -> ExportTemplatesBody:
     """Replace the signed-in user's export templates with the list sent, after normalization.
 
-    Returns the stored list. An invalid template is rejected with 400.
+    Returns the stored list. A template with a field outside the stated ranges or lengths is rejected
+    with 422, and another invalid template with 400.
     """
     try:
         templates = _db.update_user_export_templates(
@@ -475,7 +477,7 @@ def api_auth_me_update_demo_settings(
 ) -> DemoSettingsBody:
     """Save the demo run settings for the signed-in user and return them after normalization.
 
-    Invalid values are rejected with 400.
+    A value outside the stated ranges or lengths is rejected with 422, and another invalid value with 400.
     """
     try:
         settings = _db.update_user_demo_settings(actor["id"], body.model_dump())

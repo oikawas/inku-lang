@@ -41,7 +41,11 @@ def api_my_unread_words(
     offset: int = Query(default=0, ge=0, description="Number of entries to skip from the start of the list, which is sorted by frequency with the most frequent word first. Defaults to 0."),
     actor: dict = Depends(_current_user),
 ) -> list[dict]:
-    """List the unread words recorded for the signed-in user."""
+    """List the unread words recorded for the signed-in user.
+
+    Each entry has word, frequency, first_at and last_at (milliseconds since the Unix epoch), context,
+    and contexts with up to three of them.
+    """
     return _db.list_unread_words(actor["id"], limit=limit, offset=offset)
 
 
@@ -51,6 +55,9 @@ def api_admin_unread_words(
     actor: dict = Depends(_current_user),
 ) -> list[dict]:
     """List the unread words recorded across all users. Only administrators may call it.
+
+    Each entry has word, frequency, first_at and last_at (milliseconds since the Unix epoch), context,
+    and contexts with up to three of them, and user_count, the number of users it was recorded for.
 
     Returns 403 when the caller is not in the admins permission group.
     """

@@ -316,14 +316,17 @@ def _with_json_seeds(lineage: dict) -> dict:
 def api_history_lineage(
     item_id: Annotated[str, Path(description="Id of the work.")],
     descendant_depth: int = Query(default=2, ge=0, le=200, description="Number of generations of descendants to include, from 0 to 200."),
-    node_limit: int = Query(default=200, ge=1, le=200, description="Largest number of lineage edges to return, from 1 to 200, counted outward from the work's node."),
+    node_limit: int = Query(default=200, ge=1, le=200, description="Largest number of lineage nodes to return, from 1 to 200, counted outward from the work's node and including it."),
     actor: dict = Depends(_current_user),
 ) -> dict:
     """Return the lineage graph of one work, starting from its lineage node.
 
     The result lists the nodes and their edges, and marks each work that has a
-    description lock. Returns 404 when the work is not found, has no lineage
-    node, or its lineage cannot be read.
+    description lock. truncated is true when works past node_limit or
+    descendant_depth were left out. A node whose work was deleted or may not be read
+    by the caller stays in the list, with redacted set to deleted or not_permitted.
+    Returns 404 when the work is not found, has no lineage node, or its lineage cannot
+    be read.
     """
     item = _db.readable_history_fields(actor["id"], item_id, ("lineage_node_id",))
     if not item or not item.get("lineage_node_id"):
@@ -343,7 +346,7 @@ def api_history_lineage(
 def api_lineage(
     node_id: Annotated[str, Path(description="Id of the lineage node.")],
     descendant_depth: int = Query(default=2, ge=0, le=200, description="Number of generations of descendants to include, from 0 to 200."),
-    node_limit: int = Query(default=200, ge=1, le=200, description="Largest number of lineage edges to return, from 1 to 200, counted outward from the work's node."),
+    node_limit: int = Query(default=200, ge=1, le=200, description="Largest number of lineage nodes to return, from 1 to 200, counted outward from the work's node and including it."),
     include_svg: bool = Query(
         default=True,
         description="Send each work's whole SVG. Clients that draw from thumbnails send false.",
@@ -353,7 +356,10 @@ def api_lineage(
     """Return the lineage graph starting from one lineage node.
 
     The result lists the nodes and their edges, and marks each work that has a
-    description lock. Returns 404 when the lineage is not found for the caller.
+    description lock. truncated is true when works past node_limit or
+    descendant_depth were left out. A node whose work was deleted or may not be read
+    by the caller stays in the list, with redacted set to deleted or not_permitted.
+    Returns 404 when the lineage is not found for the caller.
     """
     # Emptied, not removed, as the listing does: svg_bytes says how large it is.
     lineage = _db.get_lineage(
@@ -399,12 +405,13 @@ def api_okugaki_generate(
 ) -> OkugakiItem:
     """Read the branch that ends at one lineage node with a vision model and write a colophon entry for it.
 
-    Each generation is read on its own, so an earlier reading never contains
-    information from a later one. When save is true the entry is stored and
-    returned. Returns 404 when the lineage is not found, 422 when the input is
-    rejected or configuration is invalid, 504 when the model times out, 403 or
-    503 for ChatGPT refusals, 503 for rate admission or accounting failures,
-    502 for provider failures, and 500 for unexpected failures.
+    The generations are read in order, each with only the readings before it, so an
+    earlier reading never contains information from a later one. When save is true the
+    entry is stored and returned. Returns 404 when the lineage is not found, 422 when
+    the branch cannot be read into a request or configuration is invalid, 504 when the
+    model times out, 403 or 503 for ChatGPT refusals, 503 for rate admission or
+    accounting failures, 502 when the provider refuses the request or fails, and 500 for
+    unexpected failures.
     """
     if body.save and idempotency_key:
         existing = _db.get_okugaki_by_idempotency(actor["id"], idempotency_key)

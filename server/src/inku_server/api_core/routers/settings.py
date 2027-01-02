@@ -532,7 +532,7 @@ class RenderLimitsStatus(BaseModel):
     # Bytes of SVG one mark costs, by drawing tool. The panel turns the count on
     # the stepper into the weight a reader will actually open.
     bytes_per_mark: dict[str, int] = Field(
-        description="Approximate SVG bytes one mark costs by drawing tool: chalk and painting_knife, the lightest and the heaviest of the eleven touches",
+        description="Approximate SVG bytes one mark costs, by drawing tool: technical_pen (the lightest), chalk and painting_knife (the heaviest)",
     )
     note: str = Field(description="Explanation of how the limits are recorded and rounded")
 
@@ -547,7 +547,7 @@ class ImageUploadNoticeStatus(BaseModel):
 
 
 class DbWriteLockStatus(BaseModel):
-    locked: bool = Field(description="DB への書き込みを伴う要求をすべて断る（管理者の切り替えだけは通す）")
+    locked: bool = Field(description="true の間、POST・PUT・PATCH・DELETE の要求を、書き込むかどうかにかかわらず 503 で断る（この切り替え、サインインとサインアウト、SVG の書き出し、透かしの作成と読み取りは通す）")
 
 
 class SettingsStatusResponse(BaseModel):
@@ -933,6 +933,9 @@ def api_settings_thumbnail_rebuild_status() -> "ThumbnailStatus":
 def api_settings_thumbnail_rebuild() -> "ThumbnailStatus":
     """Bake what is missing or stale, in the background, while serving.
 
+    Thumbnails of works that no longer exist are deleted first. While a rebuild is running, another is
+    not started and the current status is returned.
+
     Works that already have a thumbnail keep serving the one they have until
     their new one is written, so running this does not blank the listing. Only
     an administrator may call it.
@@ -1142,6 +1145,9 @@ def api_settings_update_log_retention(
 @router.post("/api/settings/db-backup/run", response_model=DbBackupResult, summary="Make a manual database backup")
 def api_settings_run_db_backup() -> DbBackupResult:
     """Copy the SQLite database to a new manual backup and return the details of the copy.
+
+    When the cleanup of unlinked drafts is on, it also runs after this copy and deletes the drafts
+    older than its grace period that no work is made from.
 
     Returns 400 when a copy cannot be made for this database, and 409 when the copy cannot be
     written or verified, for example because a copy with the same name already exists.

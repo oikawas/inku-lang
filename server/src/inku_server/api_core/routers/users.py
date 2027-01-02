@@ -135,7 +135,8 @@ def api_user_groups_delete(
     """Delete a user group. Only administrators may delete groups.
 
     Returns `{"ok": true}` on success. Returns 403 for other user managers, 404 when the group does
-    not exist, and 409 when the server refuses the deletion.
+    not exist, and 409 while the group still has members. Access that works gave the group is removed
+    with it.
     """
     if not _db.has_permission_group(actor, "admins"):
         raise HTTPException(status_code=403, detail="only administrators can delete groups")
@@ -163,8 +164,8 @@ def api_users_create(body: UserAccountCreateBody, actor: dict = Depends(_user_ma
     """Create a user account.
 
     A leader who is not an administrator may only create members with the `users` permission group
-    in their own user group; other requests return 403. Returns 400 when a value is invalid and 409
-    for a duplicate account and 500 on an unexpected failure.
+    in their own user group; other requests return 403. Returns 400 when a value is invalid (422 when one
+    breaks the length rules), 409 for a duplicate account, and 500 on an unexpected failure.
     """
     if not _db.has_permission_group(actor, "admins"):
         if set(body.permission_groups) != {"users"} or body.group_id != actor.get("group_id"):
@@ -199,9 +200,10 @@ def api_users_update(
     A leader who is not an administrator cannot give an account any permission group other than
     `users`, nor move it to another user group or out of its group with `group_id: null`; those
     requests return 403. Password changes require the account's current password, except when an
-    administrator changes another account. Returns 409 when the
-    change would leave the server without an administrator or duplicates an existing account, 400
-    when a value is invalid, 404 when the account does not exist or a leader may not change it, and
+    administrator changes another account. A password change signs the account out of all its
+    sessions. Returns 409 when the change would leave the server without an administrator or
+    duplicates an existing account, 400 when a value is invalid or the current password is missing or
+    wrong (422 when one breaks the length rules), 404 when the account does not exist or a leader may not change it, and
     500 on an unexpected failure.
     """
     if not _db.has_permission_group(actor, "admins"):
@@ -235,17 +237,19 @@ def api_users_delete(
     cascade: bool = Query(
         default=False,
         description=(
-            "When true, the account's history and lineage nodes are deleted with it. "
-            "When false, deletion is refused with 409 while the account still has history."
+            "When true, the account's history is deleted with it. "
+            "When false, deletion is refused with 409 while the account still has history. Its lineage nodes are deleted with the account either way."
         ),
     ),
     actor: dict = Depends(_user_manager),
 ) -> dict[str, bool]:
-    """Delete a user account. Returns `{"ok": true}` on success.
+    """Delete a user account. Returns `{"ok": true}` on success. The account's sessions, sign-in links,
+    unread words, colophons, batches and the access other works gave it are removed too.
 
     A leader who is not an administrator may only delete accounts in their own user group. Returns
-    409 when the account has history and `cascade` is false, and 404 when the account does not exist
-    or the caller may not delete it.
+    409 when the account has history and `cascade` is false, when another account's lineage or
+    colophon depends on its works, or when no administrator would be left, and 404 when the account
+    does not exist or the caller may not delete it.
     """
     try:
         found = _db.delete_user(user_id, cascade=cascade, actor=actor)

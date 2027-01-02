@@ -80,7 +80,7 @@ class AppInfoResponse(BaseModel):
     ddl_version: str = Field(description="Version of the DDL format that this server reads and writes.")
     ddl_engine_version: str = Field(description="Version of the DDL engine that interprets DDL.")
     onpu_engine_version: str = Field(
-        description="Version of the sound engine that makes and plays a work's Onpu. 0 while the engine is in development.",
+        description="Version of the sound engine that makes and plays a work's Onpu.",
     )
     score_version: str = Field(description="Newest Score version the shared core can read and write.")
 
@@ -236,8 +236,8 @@ def _chatgpt_offered_models(actor: dict, settings: dict):
 def api_models(actor: dict = Depends(_current_user)) -> ModelSettingsResponse:
     """Return the model catalogs offered to the signed-in caller and the caller's model settings.
 
-    The drawing (llm) and vision catalogs are returned. When the caller is signed in with
-    ChatGPT, its group comes first in both, listing the same published models,
+    The drawing (llm) and vision catalogs are returned, and hold the same models. When
+    the caller is signed in with ChatGPT, its group comes first in both, listing the same published models,
     with its labels in both languages and its abbreviation from the shared core. Requires a
     signed-in user; responds 401 when there is no valid session.
     """
@@ -362,7 +362,7 @@ def api_saijiki(
 def api_plugin_preview(
     name: str = Query(
         min_length=1, max_length=200,
-        description="Qualified plugin id, written as Namespace.id.",
+        description="Qualified plugin id, written as Namespace.id. A visible name of the word in its folded form (NFKC, lower case, single spaces) is accepted too.",
     ),
     scale: str = Query(
         default="1", pattern="^[12]$",
@@ -405,7 +405,7 @@ def api_reference(
 
 @authenticated_router.get("/api/client-config", summary="Get client configuration")
 def api_client_config() -> dict[str, object]:
-    """Server-owned values every client needs. Readable by any signed-in user; values are editable by administrators only."""
+    """Server-owned values every client needs. Readable by any signed-in user; administrators can change all of them but binding_protocol_version."""
     from ...pipeline_runtime import get_binding
     return {
         "binding_protocol_version": get_binding().versions["protocol_version"],
@@ -515,11 +515,12 @@ def api_demo_instruction(req: DemoInstructionBody, actor: dict = Depends(_curren
     """Ask the chosen model for one short demo instruction, written from the seed phrase.
 
     Requires a signed-in user. Responds 403 when the model is not offered to the
-    caller, or when a ChatGPT request is refused; 503 when the ChatGPT connection
-    is unavailable or times out. The 403 for a refused ChatGPT request and the
-    503 carry the error code and the next action in their details; the 403 for a
-    model that is not offered has a plain message. Returns 422 for invalid input
-    or configuration, 502 for provider failures, 503 for rate admission or
+    caller, or when a ChatGPT request is refused or its answer cannot be read; 503
+    when the ChatGPT connection is unavailable or times out. The 403 for a refused
+    ChatGPT request and the 503 carry the error code and the next action in their
+    details; the 403 for another provider's model that is not offered carries the code
+    model_not_offered and a message. Returns 422 for invalid input or
+    configuration, 502 when another provider fails, 503 for rate admission or
     accounting failures, 504 for a timeout and 500 for unexpected errors.
     """
     settings = _db.get_model_settings()

@@ -416,11 +416,11 @@ class ProviderStageUsage(BaseModel):
     output_limit_cuts: int | None = Field(default=None, exclude_if=lambda value: value is None, description="The sends whose answer was cut at the output limit. Absent when there were none.")
     reduced_sends: int | None = Field(default=None, exclude_if=lambda value: value is None, description="The sends the shared core marked for reduced thinking after a cut answer of the same stage. Absent when there were none.")
     thinking_sent: list[str] | None = Field(default=None, exclude_if=lambda value: value is None, description="Distinct thinking settings recorded for this stage's sends; absent when none were recorded.")
-    actions: dict[str, ProviderActionUsage] | None = Field(default=None, exclude_if=lambda value: value is None, description="The same counts by the action (the send's tag) within the stage, such as compose_description, write_description_ddl and review_description_ddl within read_and_draw. Each count adds up to the stage's own when every send named its action. Absent in a work saved before 2026-12-10 and for a stage none of whose sends named one.")
+    actions: dict[str, ProviderActionUsage] | None = Field(default=None, exclude_if=lambda value: value is None, description="The same counts by the action (the send's tag) within the stage, such as compose_description, write_description_ddl and review_description_ddl within read_and_draw. Each count adds up to the stage's own when every send named its action. Absent in a work saved before actions were kept and for a stage none of whose sends named one.")
 
 
 class HistoryItem(HistoryPostBody):
-    """A saved work as the history listing and the work endpoints return it."""
+    """A saved work as the history listing and the work endpoints return it. A field with no value is left out of the response."""
 
     id: str = Field(description="The identifier of the work, a UUID.")
     # Read-only: a work saved here records "server"; an imported work keeps the
@@ -574,7 +574,7 @@ class HistoryItem(HistoryPostBody):
         description=(
             "Read-only. The time Stage 1 took when the work was drawn (interpretation, with the sketch and the "
             "catalog choice), in milliseconds, as the drawing response gave it. Null when the work was saved "
-            "without it: drawn before 2026-12-10, saved from its parent without a run, imported, or saved by a device."
+            "without it: drawn before the time was kept, saved from its parent without a run, imported, or saved by a device."
         ),
     )
     elapsed_stage2_ms: int | None = Field(
@@ -761,7 +761,7 @@ class UserAccountItem(BaseModel):
     settings_tab: str = Field(
         default="db",
         description=(
-            "The settings tab the interface opens first: chatgpt, models, db, plugins, users, export, demo, "
+            "The settings tab the interface opens first: chatgpt, models, db, plugins, users, export, demo, examples, "
             "misc, server_misc, logs or limits."
         ),
     )
@@ -825,7 +825,7 @@ class ModelSettingsResponse(BaseModel):
     vision_catalog: list[dict] = Field(
         default_factory=list,
         description=(
-            "The model providers and their models for reading images (vision purpose). A signed-in "
+            "The same list as drawing_catalog, under the name a client reads when it chooses a model for reading images. A signed-in "
             "Sign in with ChatGPT group comes first, with `labels` (ja, en) and `abbreviation`."
         ),
     )

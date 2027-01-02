@@ -1058,6 +1058,29 @@ fn watercolor_stroke(
 /// granulation, both taken out of the colour's alpha (so `region` needs only
 /// hold the wash).
 fn wash_filter(id: &str, seed: Seed, unit: f64, bloom: f64, region: Region) -> Element {
+    thinned_wash_filter(id, seed, unit, bloom, region, 0.0)
+}
+
+/// 0 for a broad band of water, 1 for a narrow one (I-867): up to `NARROW_WHOLE`
+/// of the paper's short side a written width is wholly narrow, from
+/// `NARROW_NONE` on not at all, and it passes smoothly between the two.
+fn narrowness(width: f64) -> f64 {
+    const NARROW_WHOLE: f64 = 0.02;
+    const NARROW_NONE: f64 = 0.04;
+    let t = ((NARROW_NONE - width) / (NARROW_NONE - NARROW_WHOLE)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// [`wash_filter`] for a band of [`narrowness`] `thin`. A narrow band gives up
+/// the speckle, which made it a grey tube, for the slow change of tone.
+fn thinned_wash_filter(
+    id: &str,
+    seed: Seed,
+    unit: f64,
+    bloom: f64,
+    region: Region,
+    thin: f64,
+) -> Element {
     let mut f = filter(id, region);
     f.push(turbulence(
         1.0 / bloom.max(1.0),
@@ -1065,14 +1088,35 @@ fn wash_filter(id: &str, seed: Seed, unit: f64, bloom: f64, region: Region) -> E
         &noise_seed(seed, "wc-bloom"),
         "bloom",
     ));
-    f.push(alpha_from_noise("bloom", 1.6, 1.55, "bloom-alpha"));
+    // The slow change is a little gentler on a narrow band; its mean stays.
+    let (slope, offset) = (
+        1.6 - 0.4 * thin,
+        if thin > 0.0 {
+            0.75 + 0.5 * (1.6 - 0.4 * thin)
+        } else {
+            1.55
+        },
+    );
+    f.push(alpha_from_noise("bloom", slope, offset, "bloom-alpha"));
     f.push(turbulence(
         260.0 / unit.max(1.0),
         2,
         &noise_seed(seed, "wc-granule"),
         "granule",
     ));
-    f.push(alpha_from_noise("granule", 0.85, 1.32, "granule-alpha"));
+    // The mean stays 0.895 as the speckle weakens.
+    let keep = 1.0 - 0.8 * thin;
+    let offset = if thin > 0.0 {
+        0.895 + 0.425 * keep
+    } else {
+        1.32
+    };
+    f.push(alpha_from_noise(
+        "granule",
+        0.85 * keep,
+        offset,
+        "granule-alpha",
+    ));
     f.push(
         Element::new("feComposite")
             .attr("in", "bloom-alpha")
@@ -1898,12 +1942,17 @@ fn watercolor_fill(
         fresh("wc-wobble"),
     );
     let mut defs = Element::new("defs");
-    defs.push(wash_filter(
+    // Only a width written as a number narrows the water (I-867). The slow
+    // change of a narrow band is longer than the band is wide.
+    let thin = band_width.map_or(0.0, |w| narrowness(w / unit.max(1.0)));
+    let bloom = size * 0.32;
+    defs.push(thinned_wash_filter(
         &wash,
         seed,
         unit,
-        size * 0.32,
+        bloom + (bloom.max(unit * 0.07) - bloom) * thin,
         Region::around(contour, 0.0, unit),
+        thin,
     ));
     let mut clip_path = Element::new("clipPath").attr("id", &clip);
     clip_path.push(path(&d));
@@ -2027,7 +2076,8 @@ fn watercolor_fill(
                     .attr("fill", bloom)
                     .attr(
                         "fill-opacity",
-                        n(opacity * (0.18 + 0.12 * hash01(k, seed, "wc-bloom-o"))),
+                        // Without the speckle a narrow band shows these as dots.
+                        n(opacity * (0.18 + 0.12 * hash01(k, seed, "wc-bloom-o")) * (1.0 - thin)),
                     )
                     .attr("filter", format!("url(#{soft})")),
             );

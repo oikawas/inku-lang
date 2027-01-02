@@ -126,3 +126,26 @@ fn rows_of_a_closed_road_do_not_start_at_one_place() {
         .count();
     assert!(past >= 3, "{past}");
 }
+
+/// The speckle's strength in a wash: the slope and offset of its alpha.
+fn granule(svg: &str) -> String {
+    let filter = svg.split("result=\"granule\"").nth(1).unwrap();
+    let values = filter.split_once("values=\"").unwrap().1;
+    values.split('"').next().unwrap().to_owned()
+}
+
+#[test]
+fn a_narrow_band_of_water_gives_up_the_speckle() {
+    let wash = |width| band(&[[0.15, 0.5], [0.85, 0.5]], width, "watercolor");
+    assert_eq!(
+        granule(&wash(0.05)),
+        "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.85 0 0 0 1.32"
+    );
+    let slope: f64 = granule(&wash(0.02))
+        .split_whitespace()
+        .nth(15)
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(slope > -0.2, "{slope}");
+}

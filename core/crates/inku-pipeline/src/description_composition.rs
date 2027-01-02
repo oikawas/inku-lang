@@ -2080,13 +2080,13 @@ const HEAD_UNREAD: [&str; 2] = [
 
 const THINGS: [&str; 2] = [
     r#"# 物
-画に描く物を、1 から番号を付けて things に並べる。物は、描き手が何文かの DDL で描く一つのまとまりである（灯台、池、波の線の群れ、本の背の列など）。地と背景の色の面は物にしない。
+画に描く物を、1 から番号を付けて things に並べる。物は、描き手が何文かの DDL で描く一つのまとまりである（灯台、池、波の線の群れ、本の背の列など）。地と背景の色の面は物にしない。塗り方・画材・筆の跡・面のむらも物にせず、それが付く物の what に含める（「筆で塗った十三本の縦の帯」）。地に残る筆の跡も物にしない。ただし、短い筆の跡が何百も重なる絵のように、跡そのものが画を作る時は、その跡を物にする。
 - what: 物が何かを、物の言葉で短く書く。
 - role: field（場: ほかの物を受けとめる地や面、画面を横切る線や列）・focal（主: 目が最初に行くもの）・secondary（従: 主を支える二番目のもの）・scattered（散在: 範囲に散らばる多くの小さなもの）・accent（添え: 主と従に添える小さなもの）。
 - kind: cluster（1 か所に置く形、またはその組み合わせ）・row（同じ形を並べた列）・surface（範囲に広げる面や群れ）・line（線）。
 - quote: その物を呼ぶ語を、記述からそのまま短く引く。記述が直接言わない物は、読みの核の像か項目からそのまま短く引く。"#,
     r#"# Things
-List the things to draw in things, numbered from 1. A thing is one unit the drawer draws in a few DDL sentences (a lighthouse, a pond, a set of wave lines, a row of book spines). The ground and the background's color are not things.
+List the things to draw in things, numbered from 1. A thing is one unit the drawer draws in a few DDL sentences (a lighthouse, a pond, a set of wave lines, a row of book spines). The ground and the background's color are not things. The way a thing is painted, its tool, its brush marks and the unevenness of its surface are not things either; put them in the what of the thing they belong to ("thirteen vertical bands painted with a brush"). Brush marks left in the ground are not a thing. But when the strokes themselves make the picture, such as hundreds of short overlapping strokes, they are a thing.
 - what: what the thing is, in a few plain words for things.
 - role: field (what receives the others: a ground, a surface, a line or a row that crosses the canvas), focal (where the eye goes first), secondary (the second thing that supports the focal), scattered (many small things scattered in an area), accent (a small thing beside the focal and the secondary).
 - kind: cluster (a shape, or shapes together, placed in one place), row (the same shape lined up), surface (a surface or a crowd spread over an area), line (a line).

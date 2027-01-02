@@ -606,7 +606,7 @@ fn warm(place: f64) -> bool {
 // --- the colors the description states (F0) -----------------------------------------------------
 
 /// The Japanese color words, found anywhere, and the names each is drawn with.
-const JA_WORDS: [(&str, &[Color]); 72] = [
+const JA_WORDS: [(&str, &[Color]); 113] = [
     ("杏色", &[Color::Orange]),
     ("蜜柑色", &[Color::Orange]),
     ("狐色", &[Color::Orange]),
@@ -641,15 +641,15 @@ const JA_WORDS: [(&str, &[Color]); 72] = [
     ("紫", &[Color::Purple]),
     ("銀", &[Color::White, Color::Gray]),
     ("桃", &[Color::Red, Color::Purple]),
-    ("山吹色", &[Color::Yellow, Color::Orange]),
+    ("山吹", &[Color::Yellow, Color::Orange]),
     ("レモン色", &[Color::Yellow]),
-    ("檸檬色", &[Color::Yellow]),
+    ("檸檬", &[Color::Yellow]),
     ("クリーム色", &[Color::White, Color::Yellow]),
     ("生成り", &[Color::White, Color::Yellow]),
     ("象牙色", &[Color::White, Color::Yellow]),
     ("アイボリー", &[Color::White, Color::Yellow]),
     ("飴色", &[Color::Orange, Color::Yellow]),
-    ("琥珀色", &[Color::Orange, Color::Yellow]),
+    ("琥珀", &[Color::Orange, Color::Yellow]),
     ("蜂蜜色", &[Color::Orange, Color::Yellow]),
     ("真鍮", &[Color::Orange, Color::Yellow]),
     ("葡萄色", &[Color::Red, Color::Purple]),
@@ -659,11 +659,11 @@ const JA_WORDS: [(&str, &[Color]); 72] = [
     ("バラ色", &[Color::Red, Color::Purple]),
     ("ピンク", &[Color::Red, Color::Purple]),
     ("藤色", &[Color::Purple]),
-    ("菫色", &[Color::Purple]),
+    ("菫", &[Color::Purple]),
     ("すみれ色", &[Color::Purple]),
     ("ラベンダー色", &[Color::Purple]),
     ("臙脂", &[Color::Red]),
-    ("若草色", &[Color::Green, Color::Yellow]),
+    ("若草", &[Color::Green, Color::Yellow]),
     ("萌黄", &[Color::Green, Color::Yellow]),
     ("エメラルド", &[Color::Green]),
     ("ターコイズ", &[Color::Blue, Color::Green]),
@@ -676,13 +676,79 @@ const JA_WORDS: [(&str, &[Color]); 72] = [
     ("赤銅", &[Color::Red, Color::Orange]),
     ("柿色", &[Color::Red, Color::Orange]),
     ("煉瓦色", &[Color::Red, Color::Orange]),
-    ("錆色", &[Color::Red, Color::Orange]),
+    ("錆", &[Color::Red, Color::Orange]),
     ("珊瑚色", &[Color::Red, Color::Orange]),
     ("ベージュ", &[Color::White, Color::Yellow, Color::Orange]),
+    ("鬱金色", &[Color::Yellow, Color::Orange]),
+    ("うこん色", &[Color::Yellow, Color::Orange]),
+    ("きなこ色", &[Color::Yellow, Color::Orange]),
+    ("きな粉色", &[Color::Yellow, Color::Orange]),
+    ("菖蒲色", &[Color::Purple]),
+    ("小麦色", &[Color::Orange, Color::Yellow]),
+    ("蜜色", &[Color::Orange, Color::Yellow]),
+    ("鶯色", &[Color::Green, Color::Yellow]),
+    ("うぐいす色", &[Color::Green, Color::Yellow]),
+    ("刈安色", &[Color::Yellow]),
+    ("弁柄", &[Color::Red, Color::Orange]),
+    ("代赭", &[Color::Red, Color::Orange]),
+    ("岱赭", &[Color::Red, Color::Orange]),
+    ("葡萄鼠", &[Color::Purple, Color::Gray]),
+    ("胡粉", &[Color::White]),
+    ("縹", &[Color::Blue]),
+    ("瓶覗", &[Color::Blue]),
+    ("納戸色", &[Color::Blue]),
+    ("砂色", &[Color::White, Color::Yellow, Color::Orange]),
+    ("亜麻色", &[Color::White, Color::Yellow, Color::Orange]),
+    ("肌色", &[Color::White, Color::Yellow, Color::Orange]),
+    ("骨色", &[Color::White, Color::Yellow]),
+    ("薄荷色", &[Color::Green]),
+    ("松葉色", &[Color::Green]),
+    ("若竹色", &[Color::Green]),
+    ("常磐色", &[Color::Green]),
+    ("常盤色", &[Color::Green]),
+    ("ひすい色", &[Color::Green]),
+    ("桜色", &[Color::Red, Color::Purple]),
+    ("鴇色", &[Color::Red, Color::Purple]),
+    ("朱鷺色", &[Color::Red, Color::Purple]),
+    ("撫子色", &[Color::Red, Color::Purple]),
+    ("牡丹色", &[Color::Red, Color::Purple]),
+    ("蘇芳", &[Color::Red, Color::Purple]),
+    ("褐色", &[Color::Orange]),
+    ("きつね色", &[Color::Orange]),
+    ("土色", &[Color::Orange]),
+    ("鳶色", &[Color::Orange]),
+    ("煤色", &[Color::Black, Color::Gray]),
+    ("桔梗色", &[Color::Purple, Color::Blue]),
+    ("鉛色", &[Color::Gray]),
 ];
 
+/// The Japanese color words in katakana, read only where no katakana goes on
+/// after them (ブルーベリー and グレープ are not colors).
+const KATAKANA_WORDS: [(&str, &[Color]); 17] = [
+    ("ブルー", &[Color::Blue]),
+    ("ネイビー", &[Color::Blue]),
+    ("コバルト", &[Color::Blue]),
+    ("グリーン", &[Color::Green]),
+    ("レッド", &[Color::Red]),
+    ("イエロー", &[Color::Yellow]),
+    ("グレー", &[Color::Gray]),
+    ("グレイ", &[Color::Gray]),
+    ("ブラウン", &[Color::Orange]),
+    ("ブラック", &[Color::Black]),
+    ("ホワイト", &[Color::White]),
+    ("パープル", &[Color::Purple]),
+    ("セピア", &[Color::Orange, Color::Gray]),
+    ("カーキ", &[Color::Yellow, Color::Green, Color::Orange]),
+    ("マゼンタ", &[Color::Red, Color::Purple]),
+    ("シアン", &[Color::Blue, Color::Green]),
+    ("インディゴ", &[Color::Blue, Color::Purple]),
+];
+
+/// Names that are also flowers: not a color when の花 follows.
+const FLOWER_WORDS: [&str; 2] = ["山吹", "菫"];
+
 /// The English color words, found as whole words in any case.
-const EN_WORDS: [(&str, &[Color]); 56] = [
+const EN_WORDS: [(&str, &[Color]); 93] = [
     ("mustard", &[Color::Yellow, Color::Orange]),
     ("mint", &[Color::Green]),
     ("peach", &[Color::Orange, Color::Red]),
@@ -739,6 +805,43 @@ const EN_WORDS: [(&str, &[Color]); 56] = [
     ("burgundy", &[Color::Red]),
     ("charcoal", &[Color::Black, Color::Gray]),
     ("beige", &[Color::White, Color::Yellow, Color::Orange]),
+    ("rose", &[Color::Red, Color::Purple]),
+    ("fuchsia", &[Color::Red, Color::Purple]),
+    ("pinks", &[Color::Red, Color::Purple]),
+    ("slate", &[Color::Gray, Color::Blue]),
+    ("moss", &[Color::Green]),
+    ("sage", &[Color::Green]),
+    ("celadon", &[Color::Green]),
+    ("greens", &[Color::Green]),
+    ("pearl", &[Color::White, Color::Gray]),
+    ("umber", &[Color::Orange]),
+    ("browns", &[Color::Orange]),
+    ("saffron", &[Color::Yellow, Color::Orange]),
+    ("ruby", &[Color::Red]),
+    ("carmine", &[Color::Red]),
+    ("reds", &[Color::Red]),
+    ("sapphire", &[Color::Blue]),
+    ("azure", &[Color::Blue]),
+    ("cerulean", &[Color::Blue]),
+    ("blues", &[Color::Blue]),
+    ("sepia", &[Color::Orange, Color::Gray]),
+    ("khaki", &[Color::Yellow, Color::Green, Color::Orange]),
+    ("cyan", &[Color::Blue, Color::Green]),
+    ("aquamarine", &[Color::Blue, Color::Green]),
+    ("sienna", &[Color::Orange, Color::Red]),
+    ("chartreuse", &[Color::Yellow, Color::Green]),
+    ("russet", &[Color::Red, Color::Orange]),
+    ("tawny", &[Color::Orange, Color::Yellow]),
+    ("taupe", &[Color::Gray, Color::Orange]),
+    ("ecru", &[Color::White, Color::Yellow]),
+    ("periwinkle", &[Color::Blue, Color::Purple]),
+    ("verdigris", &[Color::Green, Color::Blue]),
+    ("yellows", &[Color::Yellow]),
+    ("purples", &[Color::Purple]),
+    ("grays", &[Color::Gray]),
+    ("greys", &[Color::Gray]),
+    ("whites", &[Color::White]),
+    ("blacks", &[Color::Black]),
 ];
 
 fn word_character(character: char) -> bool {
@@ -751,7 +854,18 @@ fn color_terms(description: &str) -> Vec<(String, &'static [Color])> {
     let mut found: Vec<(usize, String, &'static [Color])> = Vec::new();
     for (word, names) in JA_WORDS {
         for (at, _) in description.match_indices(word) {
-            found.push((at, word.to_owned(), names));
+            if !(FLOWER_WORDS.contains(&word) && description[at + word.len()..].starts_with("の花"))
+            {
+                found.push((at, word.to_owned(), names));
+            }
+        }
+    }
+    for (word, names) in KATAKANA_WORDS {
+        for (at, _) in description.match_indices(word) {
+            let after = description[at + word.len()..].chars().next();
+            if !after.is_some_and(|c| matches!(c, '\u{30a1}'..='\u{30fa}' | 'ー')) {
+                found.push((at, word.to_owned(), names));
+            }
         }
     }
     let lower = description.to_ascii_lowercase();

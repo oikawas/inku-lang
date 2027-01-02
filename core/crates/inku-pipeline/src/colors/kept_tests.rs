@@ -117,23 +117,20 @@ fn changing_ground_checks_exposed_layers_and_the_stated_ground() {
 fn color_words_protect_their_layers_and_ground() {
     let mut score = scene("赤", "白", "紫", "0.4", "").score;
     for (words, names) in [
-        ("山吹色", &[Color::Yellow, Color::Orange][..]),
-        ("レモン色 檸檬色", &[Color::Yellow][..]),
+        ("山吹", &[Color::Yellow, Color::Orange][..]),
+        ("レモン色 檸檬", &[Color::Yellow][..]),
         (
             "クリーム色 生成り 象牙色 アイボリー",
             &[Color::White, Color::Yellow][..],
         ),
-        (
-            "飴色 琥珀色 蜂蜜色 真鍮",
-            &[Color::Orange, Color::Yellow][..],
-        ),
+        ("飴色 琥珀 蜂蜜色 真鍮", &[Color::Orange, Color::Yellow][..]),
         (
             "葡萄色 ぶどう色 小豆色 薔薇色 バラ色 ピンク",
             &[Color::Red, Color::Purple][..],
         ),
-        ("藤色 菫色 すみれ色 ラベンダー色", &[Color::Purple][..]),
+        ("藤色 菫 すみれ色 ラベンダー色", &[Color::Purple][..]),
         ("臙脂", &[Color::Red][..]),
-        ("若草色 萌黄", &[Color::Green, Color::Yellow][..]),
+        ("若草 萌黄", &[Color::Green, Color::Yellow][..]),
         ("エメラルド", &[Color::Green][..]),
         ("ターコイズ", &[Color::Blue, Color::Green][..]),
         ("水色 空色 瑠璃", &[Color::Blue][..]),
@@ -150,7 +147,7 @@ fn color_words_protect_their_layers_and_ground() {
         ("鮭色 salmon", &[Color::Red, Color::Orange][..]),
         ("peach", &[Color::Orange, Color::Red][..]),
         (
-            "赤銅 柿色 煉瓦色 錆色 珊瑚色",
+            "赤銅 柿色 煉瓦色 錆 珊瑚色",
             &[Color::Red, Color::Orange][..],
         ),
         (
@@ -178,6 +175,73 @@ fn color_words_protect_their_layers_and_ground() {
         ("maroon burgundy", &[Color::Red][..]),
         ("charcoal", &[Color::Black, Color::Gray][..]),
         ("beige", &[Color::White, Color::Yellow, Color::Orange][..]),
+        (
+            "鬱金色 うこん色 きなこ色 きな粉色",
+            &[Color::Yellow, Color::Orange][..],
+        ),
+        ("菖蒲色", &[Color::Purple][..]),
+        ("小麦色 蜜色", &[Color::Orange, Color::Yellow][..]),
+        ("鶯色 うぐいす色", &[Color::Green, Color::Yellow][..]),
+        ("刈安色", &[Color::Yellow][..]),
+        ("弁柄 代赭 岱赭", &[Color::Red, Color::Orange][..]),
+        ("葡萄鼠", &[Color::Purple, Color::Gray][..]),
+        ("胡粉", &[Color::White][..]),
+        ("縹 瓶覗 納戸色", &[Color::Blue][..]),
+        (
+            "砂色 亜麻色 肌色",
+            &[Color::White, Color::Yellow, Color::Orange][..],
+        ),
+        ("骨色", &[Color::White, Color::Yellow][..]),
+        (
+            "薄荷色 松葉色 若竹色 常磐色 常盤色 ひすい色",
+            &[Color::Green][..],
+        ),
+        (
+            "桜色 鴇色 朱鷺色 撫子色 牡丹色 蘇芳",
+            &[Color::Red, Color::Purple][..],
+        ),
+        ("褐色 きつね色 土色 鳶色", &[Color::Orange][..]),
+        ("煤色", &[Color::Black, Color::Gray][..]),
+        ("桔梗色", &[Color::Purple, Color::Blue][..]),
+        ("鉛色", &[Color::Gray][..]),
+        ("ブルー ネイビー コバルト", &[Color::Blue][..]),
+        ("グリーン", &[Color::Green][..]),
+        ("レッド", &[Color::Red][..]),
+        ("イエロー", &[Color::Yellow][..]),
+        ("グレー グレイ", &[Color::Gray][..]),
+        ("ブラウン", &[Color::Orange][..]),
+        ("ブラック", &[Color::Black][..]),
+        ("ホワイト", &[Color::White][..]),
+        ("パープル", &[Color::Purple][..]),
+        ("セピア", &[Color::Orange, Color::Gray][..]),
+        ("カーキ", &[Color::Yellow, Color::Green, Color::Orange][..]),
+        ("マゼンタ", &[Color::Red, Color::Purple][..]),
+        ("シアン", &[Color::Blue, Color::Green][..]),
+        ("インディゴ", &[Color::Blue, Color::Purple][..]),
+        ("rose fuchsia pinks", &[Color::Red, Color::Purple][..]),
+        ("slate", &[Color::Gray, Color::Blue][..]),
+        ("moss sage celadon greens", &[Color::Green][..]),
+        ("pearl", &[Color::White, Color::Gray][..]),
+        ("umber browns", &[Color::Orange][..]),
+        ("saffron", &[Color::Yellow, Color::Orange][..]),
+        ("ruby carmine reds", &[Color::Red][..]),
+        ("sapphire azure cerulean blues", &[Color::Blue][..]),
+        ("sepia", &[Color::Orange, Color::Gray][..]),
+        ("khaki", &[Color::Yellow, Color::Green, Color::Orange][..]),
+        ("cyan aquamarine", &[Color::Blue, Color::Green][..]),
+        ("sienna", &[Color::Orange, Color::Red][..]),
+        ("chartreuse", &[Color::Yellow, Color::Green][..]),
+        ("russet", &[Color::Red, Color::Orange][..]),
+        ("tawny", &[Color::Orange, Color::Yellow][..]),
+        ("taupe", &[Color::Gray, Color::Orange][..]),
+        ("ecru", &[Color::White, Color::Yellow][..]),
+        ("periwinkle", &[Color::Blue, Color::Purple][..]),
+        ("verdigris", &[Color::Green, Color::Blue][..]),
+        ("yellows", &[Color::Yellow][..]),
+        ("purples", &[Color::Purple][..]),
+        ("grays greys", &[Color::Gray][..]),
+        ("whites", &[Color::White][..]),
+        ("blacks", &[Color::Black][..]),
     ] {
         for word in words.split_whitespace() {
             assert!(
@@ -197,8 +261,17 @@ fn color_words_protect_their_layers_and_ground() {
             }
         }
     }
-    assert_eq!(color_terms("水浅葱と浅葱色").len(), 2);
-    assert!(color_terms("山吹の花 creamy crusty rustic snow sand rose ink jet steel").is_empty());
+    // The forms with 色, a prefix and の花 after 山吹色 are still read.
+    for text in "水浅葱 浅葱色 山吹色 山吹色の花 菫色 琥珀色 若草色 檸檬色 錆色 スカイブルー"
+        .split_whitespace()
+    {
+        assert_eq!(color_terms(text).len(), 1, "{text}");
+    }
+    assert!(
+        color_terms("山吹の花 菫の花 ブルーベリー グリーンピース グレープ ホワイトハウス")
+            .is_empty()
+    );
+    assert!(color_terms("creamy crusty rustic snow sand ink jet steel").is_empty());
     assert_eq!(color_terms("山吹色の花").len(), 1);
     let terms = color_terms("Rust and RUSTY");
     assert_eq!(

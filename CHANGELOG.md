@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Pencil, chalk and crayon lines written close together no longer all break at the same place and leave a white band across them. Fine lines skip over shorter stretches; broad lines keep their clean breaks. Thirty or more marks scattered over a small range now form a round flock instead of a square one. This is render engine 134. Saved pictures keep their appearance until they are drawn again.
-
-- A row made by one sentence, such as an alternation, a sequence repeated in order or sets, now counts as one under the "instructions per work" limit, so works with many fine rows lose fewer sentences. When a sentence is not drawn because of a limit, you are told its name. This is DDL 48, DDL engine 98, Score 0.32.0 and render engine 133. The scores and pictures of works that fitted the limit are unchanged.
-
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.
@@ -1246,6 +1242,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.755 (2027-01-02 / Build 1848)
+
+- Pencil, chalk and crayon lines written close together no longer all break at the same place and leave a white band across them. Fine lines skip over shorter stretches; broad lines keep their clean breaks. Thirty or more marks scattered over a small range now form a round flock instead of a square one. This is render engine 134. Saved pictures keep their appearance until they are drawn again.
+
+- A row made by one sentence, such as an alternation, a sequence repeated in order or sets, now counts as one under the "instructions per work" limit, so works with many fine rows lose fewer sentences. When a sentence is not drawn because of a limit, you are told its name. This is DDL 48, DDL engine 98, Score 0.32.0 and render engine 133. The scores and pictures of works that fitted the limit are unchanged.
 
 ## v2.15.754 (2027-01-02 / Build 1847)
 

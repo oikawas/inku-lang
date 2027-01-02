@@ -4373,6 +4373,41 @@ def command_history_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_export_animation(args: argparse.Namespace) -> int:
+    single = len(args.work_ids) == 1
+    if single and args.pattern:
+        raise CliError("--pattern needs several works")
+    if not single and (args.no_ddl or args.replay):
+        raise CliError("--no-ddl and --replay need a single work")
+    out = Path(args.out)
+    fmt = args.format or {".gif": "gif", ".png": "apng", ".apng": "apng"}.get(out.suffix.lower())
+    if not fmt:
+        raise CliError("use --format or an output ending in .gif, .png or .apng")
+
+    client = _configured_client(args, load_config())
+    ids = [_fetch_history_item_by_id(client, ref, include_svg=False)["id"] for ref in args.work_ids]
+    if len(set(ids)) != len(ids):
+        raise CliError("duplicate work ID: give each work only once")
+    payload: dict[str, Any] = {"ids": ids, "format": fmt}
+    for key, value in (("height_px", args.height), ("hold_seconds", args.hold),
+                       ("pattern", args.pattern), ("replay", args.replay)):
+        if value is not None:
+            payload[key] = value
+    if args.no_ddl:
+        payload["show_ddl"] = False
+    raw, response = client.request_raw(
+        "POST", "/api/history/export-animation", data=payload, headers={"Accept": f"image/{fmt}"}
+    )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(raw)
+    result = {"ids": ids, "path": str(out), "bytes": len(raw), "format": fmt}
+    if single:
+        result["matches_saved_svg"] = response.headers.get("X-Inku-Matches-Saved-Svg")
+        result["compile_outcome"] = response.headers.get("X-Inku-Compile-Outcome")
+    _print_json(result)
+    return 0
+
+
 def command_export_card(args: argparse.Namespace) -> int:
     """Ask the server to typeset one work as a shareable sheet and save the PNG.
 
@@ -4518,6 +4553,20 @@ def command_history_show(args: argparse.Namespace) -> int:
         _print_json(item.get("score"))
     elif args.part == "draw-options":
         _print_json(item.get("draw_options") or {})
+    elif args.part == "caption":
+        seed = item.get("render_seed")
+        _print_json({
+            "id": item.get("id"),
+            "title": item.get("title"),
+            "description": item.get("source_text") or item.get("input"),
+            "models": {"stage1": item.get("stage1_model"), "stage2": item.get("stage2_model")},
+            "color_catalog": {"id": item.get("render_color_catalog_id"), "name": item.get("render_color_catalog_name")},
+            "render_seed": str(seed) if seed is not None else None,
+            "render_engine_version": item.get("render_engine_version"),
+            "ddl_version": item.get("ddl_version"),
+            "render_build_number": item.get("render_build_number"),
+            "canvas_aspect": item.get("render_canvas_aspect_id") or item.get("render_canvas_aspect"),
+        })
     else:
         _print_json(
             {
@@ -4744,7 +4793,9 @@ def command_lineage(args: argparse.Namespace) -> int:
                 elif node.get("state") == "tombstone" or node.get("redacted") == "deleted":
                     text = "[Deleted]"
                 
-                print("  " * indent + f"- {op} {node_id[:8]} {is_focus} : {text}")
+                work_id = (node.get("history") or {}).get("id")
+                work = f" work={work_id[:8]}" if work_id else ""
+                print("  " * indent + f"- {op} {node_id[:8]}{work} {is_focus} : {text}")
                 for child_edge in sorted(edges_by_parent.get(node_id, []), key=lambda e: e.get("at", 0)):
                     print_tree(child_edge["child_node_id"], indent + 1)
 
@@ -4828,6 +4879,8 @@ def _variant_flag_checks(args: argparse.Namespace) -> None:
         raise CliError("--kind ground needs --material NAME; --list shows the grounds")
     if kind == "tool" and args.tool and args.index is not None:
         raise CliError("--tool and --index both choose the tools; give one")
+    if args.all_tools is not None and (args.tool or args.index is not None or args.list or args.mode == "per_sentence"):
+        raise CliError("--all-tools cannot be combined with --tool, --index, --list or --mode per_sentence")
 
 
 def _variant_plan(client: ApiClient, work_id: str, args: argparse.Namespace) -> dict[str, Any]:
@@ -4866,6 +4919,13 @@ def _refine_variant(client: ApiClient, target: dict[str, Any], args: argparse.Na
         mode = args.mode or "uniform"
         if args.tool:
             tools = _key_value_pairs(args.tool, option="--tool")
+        elif args.all_tools is not None:
+            plan = _variant_plan(client, work_id, args)
+            names = {word: key for key, labels in plan["tools"].items()
+                     for word in (key, labels["ja"], labels["en"])}
+            if args.all_tools not in names:
+                raise CliError(f"unknown tool {args.all_tools!r}. Available tools: {', '.join(names)}")
+            tools = {str(sentence["index"]): names[args.all_tools] for sentence in plan["sentences"]}
         else:
             entries = _variant_plan(client, work_id, args).get("entries") or []
             index = args.index or 0
@@ -5006,6 +5066,8 @@ def command_refine(args: argparse.Namespace) -> int:
     config = load_config()
     client = _configured_client(args, config)
     if args.refine_cmd == "perform":
+        if args.all_tools is not None and args.kind != "tool":
+            raise CliError("--all-tools needs --kind tool")
         if args.kind in _VARIANT_REFINE_KINDS:
             _variant_flag_checks(args)
         elif any((args.index is not None, args.list, args.material, args.mode, args.tool, args.canvas_aspect, args.wild)):
@@ -5052,6 +5114,8 @@ def command_refine(args: argparse.Namespace) -> int:
             _write_json_file(out_dir / f"{stem}.json", data)
             (out_dir / f"{stem}.svg").write_text(data["svg"], encoding="utf-8")
             print(f"Saved: {out_dir}/{stem}.[json|svg]")
+            if args.save_history and data.get("history_id"):
+                print(f"history_id: {data['history_id']}")
             if args.png:
                 try:
                     (out_dir / f"{stem}.png").write_bytes(_rasterize_png(data["svg"]))
@@ -6221,11 +6285,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     history_show.add_argument(
         "--part",
-        choices=("all", "description", "ddl", "score", "draw-options"),
+        choices=("all", "description", "ddl", "score", "draw-options", "caption"),
         default="all",
         help="all prints one JSON object with id, at, description, ddl, score and draw_options (default); "
         "description and ddl print that text alone; score prints the JSON Score alone; "
-        "draw-options prints the drawing choices recorded on the work (null for a choice it did not record)",
+        "draw-options prints the drawing choices recorded on the work (null for a choice it did not record). "
+        "caption prints the title, description and drawing details for a caption as JSON",
     )
     history_show.set_defaults(func=command_history_show)
 
@@ -6340,6 +6405,18 @@ def build_parser() -> argparse.ArgumentParser:
     _add_watermark_args(export_card)
     export_card.set_defaults(func=command_export_card)
 
+    animation = subparsers.add_parser("export-animation", help="animate one work line by line or several works in order")
+    _add_common_server_args(animation)
+    animation.add_argument("work_ids", nargs="+", metavar="WORK_ID", help="distinct work UUIDs or unique prefixes, in playback order")
+    animation.add_argument("-o", "--out", required=True, metavar="PATH", help="output file")
+    animation.add_argument("--format", choices=("gif", "apng"), help="default from .gif, .png or .apng")
+    animation.add_argument("--height", type=int, metavar="PX", help="frame height in pixels (64 to 12000)")
+    animation.add_argument("--hold", type=float, metavar="SECONDS", help="time per frame (0.1 to 30 seconds)")
+    animation.add_argument("--pattern", choices=("cut", "crossfade", "fade_white", "slide"), help="transition between works (several works only)")
+    animation.add_argument("--no-ddl", action="store_true", help="hide the DDL (one work only)")
+    animation.add_argument("--replay", choices=("restart", "reverse", "once"), help="playback mode (one work only)")
+    animation.set_defaults(func=command_export_animation)
+
     watermark_inspect = subparsers.add_parser(
         "watermark-inspect",
         help="read and verify the inku electronic watermark embedded in an SVG or PNG file",
@@ -6436,7 +6513,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_server_args(lineage)
     lineage_sub = lineage.add_subparsers(dest="lineage_cmd", required=True)
     
-    lineage_show = lineage_sub.add_parser("show", help="show lineage tree for a work")
+    lineage_show = lineage_sub.add_parser("show", help="show lineage nodes and the first eight characters of visible work IDs")
     lineage_show.add_argument("item_id", help="history item ID or lineage node ID")
     lineage_show.add_argument("--depth", type=int, default=2, help="descendant search depth")
     lineage_show.add_argument("--limit", type=int, default=200, help="max lineage edges to load, counted outward from the work's node (default 200)")
@@ -6496,13 +6573,14 @@ def build_parser() -> argparse.ArgumentParser:
             "--kind",
             choices=("layout", "color", "arrangement", "ground", "tool", "fit"),
             required=True,
-            help="what to change: layout (placement seed), color (another catalog), arrangement (another arrangement of the work's colors; --index, --list), ground (another ground; --material, --list), tool (the tools of the sentences; --mode, --tool, --index, --list), fit (fit the work onto another paper; --canvas-aspect). The last four are drawn by the Server from the saved work and saved with the derivation record it returns",
+            help="what to change: layout (placement seed), color (another catalog), arrangement (another arrangement of the work's colors; --index, --list), ground (another ground; --material, --list), tool (the tools of the sentences; --mode, --tool, --all-tools, --index, --list), fit (fit the work onto another paper; --canvas-aspect). The last four are drawn by the Server from the saved work and saved with the derivation record it returns",
         )
         command.add_argument("--index", type=int, help="with --kind arrangement: the arrangement's index in the plan (default: the first; stable between calls). With --kind tool: which of the plan's tool changes (default: the first) -- but the Server plans tool changes with a new seed at every call, so the same --index is another change each time; look with --list and pass the tools you saw with --tool IDX=WORD")
         command.add_argument("--list", action="store_true", help="with --kind arrangement, ground or tool: print the Server's plan and draw nothing")
         command.add_argument("--material", help="with --kind ground: the ground to draw on, as --list names it")
         command.add_argument("--mode", choices=("uniform", "per_sentence"), help="with --kind tool: uniform (one tool for every sentence, default) or per_sentence")
-        command.add_argument("--tool", action="append", metavar="IDX=WORD", help="with --kind tool: the tool word for the sentence at instruction index IDX, repeatable; without it the plan's change is used")
+        command.add_argument("--all-tools", metavar="WORD", help="with --kind tool: use one tool for every sentence by key, Japanese or English name. Incompatible with --tool, --index, --mode per_sentence and --list")
+        command.add_argument("--tool", action="append", metavar="IDX=WORD", help="with --kind tool: the tool word for the sentence at instruction index IDX, repeatable; without --tool or --all-tools the plan's change is used")
         command.add_argument("--canvas-aspect", metavar="ID", help="with --kind fit: the paper to fit the work into")
         command.add_argument("--wild", action="store_true", help="with --kind arrangement, ground or tool: remove the amplitude ceiling of the stroke performance. Not sent unless written (the Server's default is off, also for a work drawn wild); the saved child is drawn again with the same choice")
         command.add_argument("--save-history", action="store_true", default=True, help="automatically save the result to history")

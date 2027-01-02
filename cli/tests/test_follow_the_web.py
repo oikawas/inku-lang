@@ -354,6 +354,49 @@ def test_a_flag_on_the_wrong_kind_is_refused_before_anything_is_sent(monkeypatch
     assert not server.calls
 
 
+TOOL_PLAN = {
+    "tools": {"oil_paint": {"ja": "油絵具", "en": "oil paint"}, "pen": {"ja": "ペン", "en": "pen"}},
+    "sentences": [{"index": 1, "tool": "pen"}, {"index": 4, "tool": "pen"}],
+}
+
+
+@pytest.mark.parametrize("word", ["oil_paint", "油絵具", "oil paint"])
+def test_all_tools_uses_every_planned_index(monkeypatch, word):
+    server = _refine_server(**{"POST /api/tool-variants/plan": TOOL_PLAN})
+    assert run(monkeypatch, server, ["refine", "perform", WORK, "--kind", "tool", "--all-tools", word, "--no-save"]) == 0
+    assert server.sent("POST", "/api/render-tool-variant") == [
+        {"work_id": WORK, "mode": "uniform", "tools": {"1": "oil_paint", "4": "oil_paint"}}
+    ]
+    assert not server.sent("POST", "/api/history")
+
+
+def test_unknown_tool_lists_names_without_drawing(monkeypatch, capsys):
+    server = _refine_server(**{"POST /api/tool-variants/plan": TOOL_PLAN})
+    assert run(monkeypatch, server, ["refine", "perform", WORK, "--kind", "tool", "--all-tools", "?"]) == 2
+    error = capsys.readouterr().err
+    assert all(word in error for word in ("oil_paint", "油絵具", "oil paint", "ペン"))
+    assert not server.sent("POST", "/api/render-tool-variant")
+
+
+@pytest.mark.parametrize("options", [
+    ["tool", "--tool", "0=pen"], ["tool", "--index", "0"], ["tool", "--mode", "per_sentence"],
+    ["tool", "--list"], ["layout"],
+])
+def test_all_tools_rejects_conflicts(monkeypatch, options):
+    server = _refine_server()
+    assert run(monkeypatch, server, ["refine", "perform", WORK, "--all-tools", "pen", "--kind", *options]) == 2
+    assert not server.calls
+
+
+def test_saved_output_prints_full_child_work_id(monkeypatch, tmp_path, capsys):
+    child = "ba5eba11-1111-4222-8333-444444444444"
+    server = _refine_server(**{"POST /api/history": {"id": child, "lineage_node_id": "n2"}})
+    assert run(monkeypatch, server, ["refine", "perform", WORK, "--kind", "arrangement", "-o", str(tmp_path)]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"Saved: {tmp_path}/refine-arrangement-item.[json|svg]", f"history_id: {child}",
+    ]
+
+
 # --- CLI-7 ---------------------------------------------------------------------------------------
 
 def test_execution_commands_send_what_the_web_buttons_send(monkeypatch, capsys, tmp_path):

@@ -3501,7 +3501,7 @@ def test_lineage_show_labels_a_withheld_parent_apart_from_a_deleted_one(monkeypa
             {"id": "withheld", "state": "active", "at": 1, "redacted": "not_permitted"},
             {"id": "gone", "state": "tombstone", "at": 2, "redacted": "deleted", "child_count": 1},
             {"id": "mine", "state": "active", "at": 3, "redacted": None,
-             "history": {"source_text": "my own work"}},
+             "history": {"id": "ca11ab1e-1111-4222-8333-444444444444", "source_text": "my own work"}},
         ],
         "edges": [
             {"parent_node_id": "withheld", "child_node_id": "mine",
@@ -3523,6 +3523,8 @@ def test_lineage_show_labels_a_withheld_parent_apart_from_a_deleted_one(monkeypa
     assert cli.command_lineage(args) == 0
     printed = capsys.readouterr().out
 
+    assert printed.count("work=") == 1
+    assert "mine work=ca11ab1e " in printed
     assert "[Private]" in printed, "a withheld parent is not labelled"
     assert "[Deleted]" in printed, "a deleted parent is not labelled"
     # And they are on different lines: one label for both would be the defect.

@@ -54,6 +54,7 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | config | サーバーのシステム設定の表示と更新 |
 | api | 任意の公開APIをHTTP method指定で操作 |
 | ddl-export / export-card | 保存済み作品のDDLの書き出し、共有用カード（PNG）の書き出し |
+| export-animation | 1 作品を行ごとに描く様子や、複数の作品をつないだアニメーションを書き出します |
 | watermark-inspect | SVG／PNG ファイル（64 MiB まで）の電子透かしをローカルの core で読み取り・検証 |
 | onpu | 保存作品の音譜 JSON を Server から取得して保存 |
 | version | CLIと接続先serverのversion/build表示 |
@@ -268,7 +269,7 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 | `history acl` | （引数は作品IDのみ）いま誰がその作品を見られる／変えられるかを表示します |
 | `history peers` | （旗なし）自分と同じ組織グループの利用者をIDつきで一覧します |
 | `history state` | `--bytes`（応答が届いた実バイト数を添えます）。作品の総数と、最新の作品の時刻とIDだけを返します。**作品の絵は1バイトも読みません**ので、一覧を取り直す前に「変わったかどうか」だけを安く確かめられます |
-| `history show WORK_ID` | `--part {all,description,ddl,score,draw-options}`。作品の記述（作者が書いた文）・DDL・JSON Score・記録された描画の選択を表示します。既定の `all` は `id`・`at`・`description`・`ddl`・`score`・`draw_options` を1つのJSONで、`description`・`ddl` はその文だけを、`score` はJSON Scoreだけを、`draw-options` は作品に記録された選択（route・placement・sketch・composition・kotei・wild・catalog・canvas_aspect・models。記録の無い項目は null）だけを出します |
+| `history show WORK_ID` | `--part {all,description,ddl,score,draw-options,caption}`。作品の記述（作者が書いた文）・DDL・JSON Score・記録された描画の選択を表示します。既定の `all` は `id`・`at`・`description`・`ddl`・`score`・`draw_options` を1つのJSONで、`description`・`ddl` はその文だけを、`score` はJSON Scoreだけを、`draw-options` は作品に記録された選択（route・placement・sketch・composition・kotei・wild・catalog・canvas_aspect・models。記録の無い項目は null）だけを出します |
 | `history mark WORK_ID` | `--star` / `--no-star`・`--note TEXT`（240字まで。空文字で消す）・`--for-revision` / `--no-for-revision`・`--title TEXT`（空文字で消す）・`--for-share` / `--no-for-share`（`--share-group-id ID`）。**`--note` だけを書いたときは今の星を読み直して一緒に送ります**（Serverの `/star` は `starred` の既定が false で、コメントだけ送ると星が外れるため）。一つも書かなければ断ります |
 | `history trash WORK_ID...` / `history restore WORK_ID...` | ごみ箱へ移す／戻す。**UUIDの全文**で指定します（ごみ箱の作品は一覧に出ないので先頭数文字は使えません）。見つからないIDは数えず飛ばされます。永久削除は専用コマンドにせず `api` のままです |
 | `history png WORK_ID` | `--out` / `-o`（必須。末尾が `/` のパスか既存のディレクトリなら、その中に `<UUID>.png`）/ `--size`（長い辺の画素数、64以上、既定1024）。保存された表示用のSVGを、画だけのPNGに焼きます。AIに作品を見せる時に使います |
@@ -314,6 +315,26 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
     uv run inku-cli workpack import work.inkupack
 
 `workpack import` の前に `workpack plan` で内容を確認できます。パックの上限は 256 MiB です。書き出し先がディレクトリなら、1 作品は `inku-<IDの先頭12文字>-<保存日時>.inkupack`、複数作品は `inku-works-<現在日時>.inkupack` の名になります。
+
+### README のサンプルを作る
+
+`export-animation WORK_ID [WORK_ID ...] -o PATH` には作品の UUID か、一意に決まる先頭の文字を再生順に並べます。同じ作品を二度は指定できません。`--format {gif,apng}` を省くと、拡張子が `.gif` なら GIF、`.png`・`.apng` なら APNG になります。ほかの拡張子では形式を指定してください。`--height PX` は高さ、`--hold SECONDS` は各コマを見せる秒数です。
+
+- 1 作品では行ごとに描きます。`--no-ddl` で指示書を隠し、`--replay {restart,reverse,once}` で再生方法を選べます。
+- 複数の作品では `--pattern {cut,crossfade,fade_white,slide}` で切り替え方を選べます。
+
+出力 JSON には作品 ID の全文の並び、パス、バイト数、形式が入ります。1 作品では保存済み SVG との一致と指示書の読み取り結果も入ります。`history show --part caption` は題、記述、モデル、色カタログ、乱数の種（文字列）、版、ビルド番号、画面の形を作品 ID とともに返します。記録のない値は `null` です。
+
+次の例は元の作品と画材を替えた子をつなぎます。`refine perform` は子を履歴に保存します。`CHILD_ID` には `Saved:` の次に出る `history_id` を使います。系譜では節の ID の隣に、見える作品だけ `work=` と作品 ID の先頭 8 字が出ます。
+
+    uv run inku-cli history png WORK_ID --size 1000 -o sample.png
+    uv run inku-cli history show WORK_ID --part caption
+    uv run inku-cli export-animation WORK_ID --height 480 --no-ddl -o lines.gif
+    uv run inku-cli refine perform WORK_ID --kind tool --all-tools etching -o ./samples
+    uv run inku-cli lineage show WORK_ID
+    uv run inku-cli export-animation WORK_ID CHILD_ID --hold 1 --pattern crossfade -o pair.apng
+
+`--all-tools WORD` は画材のキーか日本語・英語の名で指定します。`--tool`・`--index`・`--mode per_sentence`・`--list` とは併用できません。
 
 ## プラグインと参照
 
@@ -484,7 +505,7 @@ AIエージェントによる自動生成、評価、および系譜ツリーを
   |---|---|
   | `arrangement` | `--index N`（省くとplanの先頭）・`--list`（planを表示して描かない） |
   | `ground` | `--material NAME`（必須）・`--list` |
-  | `tool` | `--mode {uniform,per_sentence}`（既定 `uniform`）・`--tool IDX=WORD`（繰り返せる。省くとplanの変更の `--index` 番目、既定は先頭）・`--list`。**`tool` の `--index` は呼ぶたびに変わります**（Serverが道具のplanを呼ぶたびに新しい seed で作るため、同じ番号でも別の候補になります）。`--list` で見た `tools` を `--tool IDX=WORD` で渡してください。`arrangement` の `--index` は安定です |
+  | `tool` | `--mode {uniform,per_sentence}`（既定 `uniform`）・`--all-tools WORD`（全文に同じ画材）・`--tool IDX=WORD`（繰り返せる。どちらも省くとplanの変更の `--index` 番目、既定は先頭）・`--list`。**`tool` の `--index` は呼ぶたびに変わります**（Serverが道具のplanを呼ぶたびに新しい seed で作るため、同じ番号でも別の候補になります）。`--list` で見た `tools` を `--tool IDX=WORD` で渡してください。`arrangement` の `--index` は安定です |
   | `fit` | `--canvas-aspect ID`（必須） |
 
   別の種類の旗を書くと、送る前に断ります。

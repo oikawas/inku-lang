@@ -286,13 +286,13 @@ If a 503 reports that the render wait expired and includes an `execution_id`, ru
 
 ```
 usage: inku-cli [-h]
-                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
+                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,export-animation,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
                 ...
 
 Control an inku API server from the command line
 
 positional arguments:
-  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
+  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,export-animation,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
     login               log in and store an API session
     logout              log out and remove the stored config file (session and
                         saved CLI settings)
@@ -327,6 +327,8 @@ positional arguments:
     history-export      export history items by hash for benchmark review
     export-card         write one work as a shareable card: the picture in its
                         own shape, with the headnote and seal under it
+    export-animation    animate one work line by line or several works in
+                        order
     watermark-inspect   read and verify the inku electronic watermark embedded
                         in an SVG or PNG file
     api                 call any public inku HTTP API endpoint with the stored
@@ -1334,7 +1336,7 @@ options:
 
 ```
 usage: inku-cli history show [-h]
-                             [--part {all,description,ddl,score,draw-options}]
+                             [--part {all,description,ddl,score,draw-options,caption}]
                              item_id
 
 positional arguments:
@@ -1344,13 +1346,14 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --part {all,description,ddl,score,draw-options}
+  --part {all,description,ddl,score,draw-options,caption}
                         all prints one JSON object with id, at, description,
                         ddl, score and draw_options (default); description and
                         ddl print that text alone; score prints the JSON Score
                         alone; draw-options prints the drawing choices
                         recorded on the work (null for a choice it did not
-                        record)
+                        record). caption prints the title, description and
+                        drawing details for a caption as JSON
 
 ```
 
@@ -1562,6 +1565,38 @@ options:
   --watermark-include-export-kind
                         include the export kind label in the watermark payload
                         (off by default)
+
+```
+
+### `inku-cli export-animation`
+
+```
+usage: inku-cli export-animation [-h] [--base-url BASE_URL]
+                                 [--timeout-seconds TIMEOUT_SECONDS] -o PATH
+                                 [--format {gif,apng}] [--height PX]
+                                 [--hold SECONDS]
+                                 [--pattern {cut,crossfade,fade_white,slide}]
+                                 [--no-ddl] [--replay {restart,reverse,once}]
+                                 WORK_ID [WORK_ID ...]
+
+positional arguments:
+  WORK_ID               distinct work UUIDs or unique prefixes, in playback
+                        order
+
+options:
+  -h, --help            show this help message and exit
+  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --timeout-seconds TIMEOUT_SECONDS
+                        HTTP timeout in seconds (default: 600)
+  -o PATH, --out PATH   output file
+  --format {gif,apng}   default from .gif, .png or .apng
+  --height PX           frame height in pixels (64 to 12000)
+  --hold SECONDS        time per frame (0.1 to 30 seconds)
+  --pattern {cut,crossfade,fade_white,slide}
+                        transition between works (several works only)
+  --no-ddl              hide the DDL (one work only)
+  --replay {restart,reverse,once}
+                        playback mode (one work only)
 
 ```
 
@@ -1812,7 +1847,8 @@ usage: inku-cli lineage [-h] [--base-url BASE_URL]
 
 positional arguments:
   {show}
-    show                show lineage tree for a work
+    show                show lineage nodes and the first eight characters of
+                        visible work IDs
 
 options:
   -h, --help            show this help message and exit
@@ -2026,9 +2062,9 @@ usage: inku-cli refine perform [-h] --kind
                                {layout,color,arrangement,ground,tool,fit}
                                [--index INDEX] [--list] [--material MATERIAL]
                                [--mode {uniform,per_sentence}]
-                               [--tool IDX=WORD] [--canvas-aspect ID] [--wild]
-                               [--save-history] [--no-save] [-o OUT_DIR]
-                               [--png]
+                               [--all-tools WORD] [--tool IDX=WORD]
+                               [--canvas-aspect ID] [--wild] [--save-history]
+                               [--no-save] [-o OUT_DIR] [--png]
                                item_id
 
 positional arguments:
@@ -2041,10 +2077,11 @@ options:
                         (another catalog), arrangement (another arrangement of
                         the work's colors; --index, --list), ground (another
                         ground; --material, --list), tool (the tools of the
-                        sentences; --mode, --tool, --index, --list), fit (fit
-                        the work onto another paper; --canvas-aspect). The
-                        last four are drawn by the Server from the saved work
-                        and saved with the derivation record it returns
+                        sentences; --mode, --tool, --all-tools, --index,
+                        --list), fit (fit the work onto another paper;
+                        --canvas-aspect). The last four are drawn by the
+                        Server from the saved work and saved with the
+                        derivation record it returns
   --index INDEX         with --kind arrangement: the arrangement's index in
                         the plan (default: the first; stable between calls).
                         With --kind tool: which of the plan's tool changes
@@ -2059,9 +2096,12 @@ options:
   --mode {uniform,per_sentence}
                         with --kind tool: uniform (one tool for every
                         sentence, default) or per_sentence
+  --all-tools WORD      with --kind tool: use one tool for every sentence by
+                        key, Japanese or English name. Incompatible with
+                        --tool, --index, --mode per_sentence and --list
   --tool IDX=WORD       with --kind tool: the tool word for the sentence at
-                        instruction index IDX, repeatable; without it the
-                        plan's change is used
+                        instruction index IDX, repeatable; without --tool or
+                        --all-tools the plan's change is used
   --canvas-aspect ID    with --kind fit: the paper to fit the work into
   --wild                with --kind arrangement, ground or tool: remove the
                         amplitude ceiling of the stroke performance. Not sent

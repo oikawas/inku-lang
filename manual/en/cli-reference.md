@@ -54,6 +54,7 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | config | Show and update the server's system settings |
 | api | Call any public API with an explicit HTTP method |
 | ddl-export / export-card | Export a saved work's DDL, or write a shareable card (PNG) |
+| export-animation | Export a line-by-line animation or a sequence of works |
 | watermark-inspect | Read and verify a digital watermark in an SVG or PNG file (up to 64 MiB) using the local core |
 | onpu | Export a saved work's Onpu JSON from the Server |
 | version | Show CLI and server version and build information |
@@ -268,7 +269,7 @@ The JSON on standard output records the engine versions at saving and now (`reco
 | `history acl` | (the work ID only) shows who else may see or change that work |
 | `history peers` | (no flags) lists the members of your own organisation group with their IDs |
 | `history state` | `--bytes` (adds the byte count the response actually arrived in). Returns only the number of works and the newest work's timestamp and ID. **It reads no picture bytes at all**, so you can ask whether anything changed before re-fetching the listing |
-| `history show WORK_ID` | `--part {all,description,ddl,score,draw-options}`. Prints the work's description (the author's own words), DDL, JSON Score and recorded drawing choices. The default `all` prints `id`, `at`, `description`, `ddl`, `score` and `draw_options` as one JSON object; `description` and `ddl` print that text alone, `score` prints the JSON Score alone, and `draw-options` prints only the choices recorded on the work (route, placement, sketch, composition, kotei, wild, catalog, canvas_aspect, models; null for one it did not record) |
+| `history show WORK_ID` | `--part {all,description,ddl,score,draw-options,caption}`. Prints the work's description (the author's own words), DDL, JSON Score and recorded drawing choices. The default `all` prints `id`, `at`, `description`, `ddl`, `score` and `draw_options` as one JSON object; `description` and `ddl` print that text alone, `score` prints the JSON Score alone, and `draw-options` prints only the choices recorded on the work (route, placement, sketch, composition, kotei, wild, catalog, canvas_aspect, models; null for one it did not record) |
 | `history mark WORK_ID` | `--star` / `--no-star`, `--note TEXT` (up to 240 characters; an empty string clears it), `--for-revision` / `--no-for-revision`, `--title TEXT` (an empty string removes it), `--for-share` / `--no-for-share` (`--share-group-id ID`). **When only `--note` is written, the present star is read again and sent with it**, because the Server's `/star` takes `starred` with a default of false and a note alone would take the star off. With nothing to set it refuses |
 | `history trash WORK_ID...` / `history restore WORK_ID...` | Move works to the trash or back. Give the **full UUIDs**: a trashed work is not in the listing, so a prefix cannot be resolved. IDs the Server does not find for you are skipped and not counted. Deleting for good stays with `api` |
 | `history png WORK_ID` | `--out` / `-o` (required; a path ending in `/`, or an existing directory, gets `<UUID>.png` inside it) / `--size` (pixels on the longer side, at least 64, default 1024). Rasterizes the saved display SVG into a PNG of the drawing alone, for showing a work to an AI |
@@ -313,6 +314,26 @@ somebody else's.
     uv run inku-cli workpack import work.inkupack
 
 Use `workpack plan` to inspect a pack before importing it. Packs are limited to 256 MiB. When exporting to a directory, one work is named `inku-<first 12 ID characters>-<saved time>.inkupack`; multiple works use `inku-works-<current time>.inkupack`.
+
+### Preparing README samples
+
+Give `export-animation WORK_ID [WORK_ID ...] -o PATH` distinct work UUIDs or unique prefixes in playback order. Without `--format {gif,apng}`, the extension selects GIF for `.gif` and APNG for `.png` or `.apng`. Specify the format for other extensions. Use `--height PX` for frame height and `--hold SECONDS` for the time per frame.
+
+- One work is drawn line by line. Use `--no-ddl` to hide the DDL and `--replay {restart,reverse,once}` to choose playback.
+- For several works, choose a transition with `--pattern {cut,crossfade,fade_white,slide}`.
+
+The JSON output lists full work IDs in order, the path, byte count and format. For one work it also reports whether the SVG matches the saved SVG and how compilation went. `history show --part caption` returns the work ID, title, description, models, color catalog, seed (a string), versions, build number and canvas aspect. Missing values are `null`.
+
+This example pairs a work with a child drawn with a different tool. `refine perform` saves the child to history. Replace `CHILD_ID` with the `history_id` printed after `Saved:`. The lineage tree shows `work=` and the first eight characters of the work ID beside the node ID for visible works only.
+
+    uv run inku-cli history png WORK_ID --size 1000 -o sample.png
+    uv run inku-cli history show WORK_ID --part caption
+    uv run inku-cli export-animation WORK_ID --height 480 --no-ddl -o lines.gif
+    uv run inku-cli refine perform WORK_ID --kind tool --all-tools etching -o ./samples
+    uv run inku-cli lineage show WORK_ID
+    uv run inku-cli export-animation WORK_ID CHILD_ID --hold 1 --pattern crossfade -o pair.apng
+
+`--all-tools WORD` accepts a tool key or its Japanese or English name. It cannot be combined with `--tool`, `--index`, `--mode per_sentence` or `--list`.
 
 ## Plugins and reference
 
@@ -483,7 +504,7 @@ Attach an existing work as the parent node and produce a local option, saved int
   |---|---|
   | `arrangement` | `--index N` (default: the plan's first), `--list` (print the plan and draw nothing) |
   | `ground` | `--material NAME` (required), `--list` |
-  | `tool` | `--mode {uniform,per_sentence}` (default `uniform`), `--tool IDX=WORD` (repeatable; without it the plan's change at `--index`, default the first), `--list`. **The `--index` of `tool` changes at every call**: the Server makes the tool plan with a new seed each time, so the same number is another candidate. Pass the tools you saw with `--list` through `--tool IDX=WORD`. The `--index` of `arrangement` is stable |
+  | `tool` | `--mode {uniform,per_sentence}` (default `uniform`), `--all-tools WORD` (one tool for every sentence), `--tool IDX=WORD` (repeatable), `--list`. If you specify neither tool option, the plan supplies the change at `--index` (default first). **The `--index` of `tool` changes at every call**: the Server makes the tool plan with a new seed each time, so the same number is another candidate. Pass the tools you saw with `--list` through `--tool IDX=WORD`. The `--index` of `arrangement` is stable |
   | `fit` | `--canvas-aspect ID` (required) |
 
   A flag of another kind is refused before anything is sent.

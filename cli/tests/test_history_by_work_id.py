@@ -90,6 +90,26 @@ def _run(argv):
     return args.func(args)
 
 
+def test_caption_preserves_large_seed(server, monkeypatch):
+    monkeypatch.setitem(ITEMS[0], "render_seed", 18446744073709551615)
+    monkeypatch.setitem(ITEMS[0], "stage2_model", "writer")
+    monkeypatch.setitem(ITEMS[0], "render_color_catalog_name", "Spring")
+    assert _run(["history", "show", WORK_C, "--part", "caption"]) == 0
+    assert server[0]["render_seed"] == "18446744073709551615"
+    assert server[0]["models"]["stage2"] == "writer"
+    assert server[0]["color_catalog"]["name"] == "Spring"
+
+
+def test_caption_keeps_missing_values_null(server):
+    assert _run(["history", "show", WORK_A, "--part", "caption"]) == 0
+    assert server == [{
+        "id": WORK_A, "title": None, "description": "赤い丸",
+        "models": {"stage1": None, "stage2": None}, "color_catalog": {"id": None, "name": None},
+        "render_seed": None, "render_engine_version": None, "ddl_version": None,
+        "render_build_number": None, "canvas_aspect": None,
+    }]
+
+
 def test_a_full_uuid_is_one_page_of_one_by_anchor(server):
     assert _run(["history", "show", WORK_A]) == 0
     assert FakeServer.last.calls == [{"anchor_id": WORK_A, "limit": 1, "include_svg": False}]

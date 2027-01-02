@@ -1575,7 +1575,7 @@ mod dry_skip_tests {
 
     #[test]
     fn lines_side_by_side_break_apart_and_lines_on_one_another_together() {
-        // The first and third lines stand beside the ones before them; the
+        // The second and fourth lines stand beside the ones before them; the
         // third lies on the second.
         let heights = [0.5, 0.509, 0.5095, 0.518];
         let seed = (1..100)

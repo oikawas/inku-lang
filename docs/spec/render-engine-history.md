@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `133` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `134` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `18` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `98` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `48` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,13 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 134 — Breaks in neighbouring pencil lines, and the outline of small crowded scatters
+
+- Pencil, chalk and crayon lines written close together no longer all break at the same place and leave a white band across them. Fine lines skip over shorter stretches; broad lines keep their clean breaks.
+- Thirty or more marks scattered over a small range now form a round flock instead of a square one. A range that reaches a paper edge, or that covers a filled square, is used up to its corners.
+
+Works with neither pencil, chalk or crayon lines nor a small crowded scatter draw as before. Saved pictures keep their appearance.
 
 ## engine 133 — A row made by one sentence counts as one
 

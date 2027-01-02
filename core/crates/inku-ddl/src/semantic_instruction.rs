@@ -1498,6 +1498,16 @@ fn coordination_gap_is_clear(
         .all(|atom| {
             atom.span() == marker_span
                 || right_owned.contains(&(atom.span().start_byte, atom.span().end_byte))
+                // A width stated before the right head (`a diameter 0.1, width
+                // 0.02 empty circle`) is one atom of that noun phrase.
+                || right.stroke_width.is_some()
+                    && matches!(
+                        atom,
+                        ClauseAtom::FunctionWord {
+                            geometry_keyword: Some(crate::GeometryKeyword::StrokeWidth),
+                            ..
+                        }
+                    )
                 // An accepted right modifier keeps its genitive bridge to that
                 // entity head, e.g. `circle と vertical の line`; it is part of
                 // the right noun phrase, not a coordination boundary.

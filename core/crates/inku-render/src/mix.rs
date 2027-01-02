@@ -62,7 +62,12 @@ thread_local! {
     static HISTORY: RefCell<Option<History>> = const { RefCell::new(None) };
 }
 
-pub(crate) struct Scope(Option<History>);
+/// One drawing's paint history, and with it the sides of its faces
+/// ([`crate::face_lines`]).
+pub(crate) struct Scope(
+    Option<History>,
+    #[allow(dead_code)] crate::face_lines::Scope,
+);
 
 impl Scope {
     pub(crate) fn enter<'a>(
@@ -74,11 +79,12 @@ impl Scope {
             active |= matches!(i.weight, Weight::PaintingKnife | Weight::OilPaint);
             i.weight == Weight::Watercolor
         });
-        Self(HISTORY.replace((water || active).then(|| History {
+        let history = (water || active).then(|| History {
             washes: water.then(Default::default),
             margin: 0.02 * unit,
             ..History::default()
-        })))
+        });
+        Self(HISTORY.replace(history), crate::face_lines::Scope::enter())
     }
 }
 

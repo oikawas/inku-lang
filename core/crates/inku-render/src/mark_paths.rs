@@ -20,7 +20,7 @@ use crate::planning::instruction_anchor_on_canvas;
 use crate::stroke::{
     BandHand, ContourStrokeRequest, ContourStrokeResult, StrokeRequest, StrokeSample,
     StrokeTerminal, outline_for_centerline, stroke_event_count, synthesize_contour_by,
-    synthesize_line,
+    synthesize_line, synthesize_line_by,
 };
 use crate::support::{Support, support_with_mark_word};
 use crate::svg::{Element, closed_polyline_path, format_number, points_list, write_number};
@@ -795,7 +795,19 @@ pub(crate) fn hand_line(
             )
         }
     } else {
-        let stroke = synthesize_line(
+        // I-865: on an earlier face's side the line keeps to that side. The
+        // bow no longer lays it over the face, so a skip on the paper's tooth
+        // would show as a notch in the edge: it does not skip there.
+        let bows = !crate::face_lines::lies_on_side(instruction, context, start, end);
+        let support = if bows {
+            support
+        } else {
+            crate::support::Support {
+                tooth: 0.,
+                ..support
+            }
+        };
+        let stroke = synthesize_line_by(
             StrokeRequest {
                 start,
                 end,
@@ -809,6 +821,7 @@ pub(crate) fn hand_line(
             },
             hand,
             Some(context.canvas.unit()),
+            bows,
         );
         #[cfg(feature = "geometry-export")]
         drawn_line::record(stroke.samples.iter().map(|sample| sample.point));

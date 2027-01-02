@@ -633,6 +633,16 @@ pub(crate) fn synthesize_line(
     hand: BandHand,
     short_side: Option<f64>,
 ) -> StrokeResult {
+    synthesize_line_by(request, hand, short_side, true)
+}
+
+/// [`synthesize_line`], without the gesture's bow unless `bows` (I-865).
+pub(crate) fn synthesize_line_by(
+    request: StrokeRequest,
+    hand: BandHand,
+    short_side: Option<f64>,
+    bows: bool,
+) -> StrokeResult {
     let StrokeRequest {
         start,
         end,
@@ -677,6 +687,9 @@ pub(crate) fn synthesize_line(
     }
     if wild && !grammar.periodic {
         gesture_amplitude *= WILD_GAIN;
+    }
+    if !bows {
+        gesture_amplitude = 0.0;
     }
     let mut samples = Vec::with_capacity(sample_count);
     for index in 0..sample_count {

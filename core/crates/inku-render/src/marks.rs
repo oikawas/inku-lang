@@ -1016,7 +1016,7 @@ impl Radii {
 }
 
 /// A Square's corners in pixels, clockwise from its top left.
-fn square_corners(position: Point, size: Point, canvas: CanvasSize) -> Vec<Point> {
+pub(crate) fn square_corners(position: Point, size: Point, canvas: CanvasSize) -> Vec<Point> {
     let position = point_to_pixels(position, canvas);
     let size = size_to_pixels(size, canvas);
     vec![
@@ -1028,7 +1028,7 @@ fn square_corners(position: Point, size: Point, canvas: CanvasSize) -> Vec<Point
 }
 
 /// A Triangle's corners in pixels: its apex, then its bottom left and bottom right.
-fn triangle_corners(position: Point, size: Point, canvas: CanvasSize) -> Vec<Point> {
+pub(crate) fn triangle_corners(position: Point, size: Point, canvas: CanvasSize) -> Vec<Point> {
     let position = point_to_pixels(position, canvas);
     let size = size_to_pixels(size, canvas);
     vec![
@@ -1038,7 +1038,12 @@ fn triangle_corners(position: Point, size: Point, canvas: CanvasSize) -> Vec<Poi
     ]
 }
 
-fn polygon_corners(center: Point, radius: f64, sides: usize, canvas: CanvasSize) -> Vec<Point> {
+pub(crate) fn polygon_corners(
+    center: Point,
+    radius: f64,
+    sides: usize,
+    canvas: CanvasSize,
+) -> Vec<Point> {
     polygon_points(
         point_to_pixels(center, canvas),
         radius * canvas.unit(),
@@ -1771,6 +1776,7 @@ pub(crate) fn render_with_edge_mask(
     obstacles: &[Obstacle],
     edge_mask: Option<Element>,
 ) -> Element {
+    crate::face_lines::remember(geometry, instruction, context);
     if instruction.is_outline_face() {
         // A texture supplies its own wash. Do not stroke the boundary as a line.
         if !instruction.filled

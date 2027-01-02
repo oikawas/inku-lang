@@ -1200,6 +1200,8 @@ fn export_scene(
         std::borrow::Cow::Borrowed(plan.score.instructions.as_slice())
     };
     let oil_fill_pass_limit = crate::fills::oil_fill_pass_limit(&drawn_instructions);
+    // The drawn lines alone are still held to the faces before them (I-865).
+    let _faces = matches!(painting, Painting::DrawnLines).then(crate::face_lines::Scope::enter);
     let _mix = with_appearance.then(|| {
         crate::mix::Scope::enter(
             canvas.unit(),
@@ -1527,6 +1529,9 @@ fn export_scene(
             let is_object = objects
                 .templates
                 .contains_key(&performed.original_instruction_index);
+            if matches!(painting, Painting::DrawnLines) && !is_object {
+                crate::face_lines::remember(geometry, instruction, context);
+            }
             if matches!(painting, Painting::DrawnLines)
                 && !instruction.is_outline_face()
                 && !is_object

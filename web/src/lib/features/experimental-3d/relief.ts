@@ -237,7 +237,9 @@ export async function painted(gl:WebGL2RenderingContext, pause:Pause) {
 	gl.deleteSync(done);
 }
 
-export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImageElement|HTMLCanvasElement,
+type Picture=HTMLImageElement|HTMLCanvasElement|ImageBitmap;
+
+export async function relief(gl: WebGL2RenderingContext, original: ()=>Promise<Picture>,
 	background:string, [w,h]:number[], sheets:Sheet[], prepare:Motion, pause:Pause, space?:Space, body?:Body) {
 	const canvas=gl.canvas as HTMLCanvasElement;
 	let program=gl.createProgram()!;
@@ -279,7 +281,7 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		gl.bindVertexArray(null);
 		return vao;
 	}
-	function upload(image:HTMLImageElement|HTMLCanvasElement){
+	function upload(image:Picture){
 		const texture=gl.createTexture();
 		if(!texture) throw Error('texture allocation');
 		textures.push(texture);
@@ -346,7 +348,10 @@ export async function relief(gl: WebGL2RenderingContext, original: ()=>HTMLImage
 		await pause();
 		if(space) scenery=hangPlate(gl,space.plate);
 		await pause();
-		const flat=upload(original());
+		const picture=await original();
+		await pause();
+		const flat=upload(picture);
+		if('close' in picture) picture.close();
 		if(loc('behind')) plate=backplate(gl,flat);
 		gl.uniform1i(loc('behind'),1);
 		const refraction=loc('refractScene'), air=loc('air'), moment=loc('moment');

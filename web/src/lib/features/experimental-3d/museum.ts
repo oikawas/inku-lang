@@ -341,14 +341,26 @@ function quickly(image:HTMLImageElement) {
 	return canvas;
 }
 
+/** The picture painted aside, pixel for pixel as a direct texture but for a few
+ * bytes by one step. The direct one halts the page until all its filters are done.
+ * A bitmap ignores what WebGL is told about alpha, so it has to be asked for here. */
+async function aside(image:HTMLImageElement) {
+	try { return await createImageBitmap(image,{premultiplyAlpha:'premultiply'}); }
+	catch { return null; }
+}
+
 /** `running`: the exhibition goes on meanwhile and must not halt. */
 export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, originalScore:string, signal: AbortSignal, prepared?: Scene|Promise<Scene>, style: MuseumStyle='quiet', view: View='auto', running=false) {
 	const version = JSON.parse(music).provenance.render_engine_version;
 	const score=JSON.stringify(work.score), pause=pacer(signal);
 	// Opening it later would wait for all the paint queued by then.
 	const gl=open3d(canvas);
+	let bitmap:ReturnType<typeof aside>|undefined;
 	const [scene, original, pose] = await Promise.all([
-		prepared ?? shapesOf(work, viewer, signal), image(work.svg),
+		prepared ?? shapesOf(work, viewer, signal), image(work.svg).then(picture=>{
+			if(view==='solid' && !running) bitmap=aside(picture);
+			return picture;
+		}),
 		choreography(music, score, signal, style, originalScore)
 	]);
 	if (!samePerformanceEngine(scene.engineVersion,version))
@@ -362,6 +374,7 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 		const known=judged;
 		judged=undefined;
 		let sheets:Sheets, space:Space|undefined;
+		if(shown==='solid' && !running) bitmap??=aside(original);
 		const broad:Broad={kind:null,pieces:[],short:Math.min(...scene.canvas)};
 		if(shown==='space'){
 			const paper=await paperOf(work.svg,scene.background);
@@ -392,9 +405,9 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 			if(broad.body) broad.kind=null;
 			broad.pieces=sheets.map(({source,mesh,w,h})=>({source,mesh,w,h}));
 		}
-		const flat=()=>space || running?quickly(original):original;
+		const flat=async()=>space || running?quickly(original):await bitmap ?? original;
 		return {broad,drawing:await relief(gl, flat, scene.background, scene.canvas, sheets, pose(broad), pause, space, broad.body)};
-	});
+	}).finally(()=>{void bitmap?.then(made=>made?.close());});
 	return {...drawing, scene, shown, async prepareMix(text:string, next:MuseumStyle) {
 		return drawing.prepareMotion((await choreography(text,score,signal,next,originalScore))(broad));
 	}};

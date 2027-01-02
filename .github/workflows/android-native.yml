@@ -40,24 +40,13 @@ on:
   workflow_dispatch:
 
 jobs:
-  rust-and-android-host:
+  rust:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Set up Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "21"
-      - name: Install pinned Rust and Android target
-        run: >-
-          rustup toolchain install 1.99.1 --profile minimal
-          --component rustfmt --component clippy
-          --target aarch64-linux-android --target wasm32-unknown-unknown
-      - name: Install pinned NDK
-        run: >-
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
       - name: Rust format
         working-directory: core
         run: rustup run 1.99.1 cargo fmt --all -- --check
@@ -79,6 +68,40 @@ jobs:
       - name: Rust lint
         working-directory: core
         run: rustup run 1.99.1 cargo-clippy clippy --locked --workspace --all-targets -- -D warnings
+
+  onpu:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Onpu synthesizer on wasm32
+        working-directory: core
+        run: |
+          rustup run 1.99.1 cargo build --locked -p inku-onpu-wasm --release --target wasm32-unknown-unknown
+          node crates/inku-onpu-wasm/tests/node/run.mjs target/wasm32-unknown-unknown/release/inku_onpu_wasm.wasm
+
+  android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.99.1 --profile minimal --target aarch64-linux-android
+      - name: Install pinned NDK
+        run: >-
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
       - name: Check Android display JNI outside the test build
         working-directory: core
         run: |
@@ -91,18 +114,26 @@ jobs:
           SKIA_BINARIES_URL="$(../scripts/skia-binaries.sh aarch64-linux-android)"
           export SKIA_BINARIES_URL
           rustup run 1.99.1 cargo check --locked -p inku-render-android --target aarch64-linux-android --features display
-      - name: Set up Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - name: Onpu synthesizer on wasm32
-        working-directory: core
-        run: |
-          rustup run 1.99.1 cargo build --locked -p inku-onpu-wasm --release --target wasm32-unknown-unknown
-          node crates/inku-onpu-wasm/tests/node/run.mjs target/wasm32-unknown-unknown/release/inku_onpu_wasm.wasm
       - name: Android arm64 native packaging input
         working-directory: android
         run: ./gradlew :app:checkRustNative
+
+  android-jvm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.99.1 --profile minimal --target aarch64-linux-android
+      - name: Install pinned NDK
+        run: >-
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
       - name: Android host-boundary JVM tests
         working-directory: android
         run: >-
@@ -110,3 +141,14 @@ jobs:
           --tests app.inku.mobile.render.AndroidRenderHostTest
           --tests app.inku.mobile.render.RustArtworkRasterizerTest
           --tests app.inku.mobile.render.WorkColorSnapshotTest
+
+  # Keep the existing check name and require all four branches to succeed.
+  rust-and-android-host:
+    needs: [rust, onpu, android-arm64, android-jvm]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every boundary check
+        env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+        run: test "$RESULTS" = success,success,success,success

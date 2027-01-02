@@ -46,6 +46,17 @@ jobs:
       # pinned toolchain and injects it into the suite.
       - name: Pinned Rust toolchain
         run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' core/rust-toolchain.toml)" --profile minimal
+      # Both suites build from this checkout. Restore Cargo intermediates
+      # under the same lock and toolchain, never a ready-to-install wheel.
+      - name: Cache native build inputs
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            core/target/release
+          key: native-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock', 'core/Cargo.toml') }}
       # A literal block: the folded `>` that stood here joined these comments
       # and the command into one shell line beginning with `#`, so from
       # 2026-08-17 the step ran nothing and passed.
@@ -74,6 +85,17 @@ jobs:
         run: uv run ruff check src tests scripts
       - name: Pinned Rust toolchain
         run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' core/rust-toolchain.toml)" --profile minimal
+      # Both suites build from this checkout. Restore Cargo intermediates
+      # under the same lock and toolchain, never a ready-to-install wheel.
+      - name: Cache native build inputs
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            core/target/release
+          key: native-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock', 'core/Cargo.toml') }}
       - name: Test
         run: make test-cli
 

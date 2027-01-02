@@ -21,8 +21,6 @@ object InkuStringsEn : InkuStrings {
     override val developerModeOn = "Developer mode is on."
     override val developerModeOff = "Developer mode is off."
     override val tooltipCanvasListenDrawing = "Not while painting."
-    override val onpuPreparing = "Preparing the Onpu…"
-    override val onpuPlaying = "Playing the Onpu."
     override val onpuInterrupted = "The Onpu was interrupted. Press Listen again."
     override val onpuLoadFailed = "Could not load the Onpu. Press again."
     override val onpuUnavailable = "This work cannot make an Onpu."
@@ -116,7 +114,6 @@ object InkuStringsEn : InkuStrings {
     override val textSizeStandard = "Standard"
     override val textSizeLarge = "Larger"
     override val textSizeLargest = "Largest"
-    override val worksTitle = "Works"
     override val historyWorkPackInvalidCanvas = "This work pack cannot be imported because a work has a missing or unknown canvas aspect ratio."
     override val renderInvalidCanvas = "This work cannot be drawn because its canvas aspect ratio is missing or unknown."
     override val exportInvalidCanvas = "Cannot export because a work has a missing or unknown canvas aspect ratio."
@@ -196,11 +193,8 @@ object InkuStringsEn : InkuStrings {
         else -> code.replace('_', ' ')
     }
 
-    override val demoPromptGenerationEmpty = "The demo description came back empty."
-
     override val refinementFailed = "The candidates could not be made."
     override val refinementNeedsDescription = "This work has no description, so no refinement options can be made. Choose a work drawn from a description."
-    override val refinementNeedsDdl = "This work has no instructions, so no refinement options can be made."
     override val refinementNoOtherCatalog = "No other color catalog is available."
 
     override val derivationOrigin = "Origin"
@@ -316,7 +310,6 @@ object InkuStringsEn : InkuStrings {
     override val exportPngTooLarge = "The PNG is too large to write. Lower the canvas ratio or the output size."
     override val exportPngHeightOutOfRange: (Int, Int) -> String = { min, max -> "A PNG height must be ${min} to ${max}px. Change the template's height." }
     // Web's wording (`settingsPngAlpha`); the earlier label read the opposite way.
-    override val pngAlphaWhite = "Enable alpha channel on white background"
     // Web's `settingsWatermark*` and Swift's `ExportSettingsView`, where the Japanese says the same.
     override val watermarkTitle = "Electronic watermark"
     override val watermarkSubtitle = "Embeds invisible metadata via core. Instance-identifying fields default to off."
@@ -348,8 +341,6 @@ object InkuStringsEn : InkuStrings {
     override val restoreDefaults = "Restore the defaults"
     override val demo = "Demo"
     override val versionInfo = "Version"
-    override val promptLabel = "Description"
-    override val confirmRestore: (Int) -> String = { count -> "Restore $count item${if (count == 1) "" else "s"}?" }
     override val workTrashed = "Moved to the trash."
     override val workDeleted = "Deleted for good."
     override val model = "Model"
@@ -438,20 +429,15 @@ object InkuStringsEn : InkuStrings {
         else -> if (reason.isEmpty()) "Refused by the check." else "Refused by the check ($reason)."
     }
     override val renderExpression = "Stroke"
-    override val refinementElements = "Refinement elements"
     override val newApiKey = "New API key"
     override val wildToggle = "Lift the stroke limit"
     override val saijiki = "Saijiki"
     override val saijikiDescriptionFallback = "A vocabulary word that shapes how the description is read."
     override val lineage = "Lineage"
-    override fun lineageGenerations(maximum: Int, current: Int) = "Lineage $maximum-$current"
     override val edit = "Edit"
     override val renderExpressionSubtitle = "Letting the stroke off its rules"
     override val colorCatalogAuto = "Choose from description"
     override val autoRepair = "Auto-repair"
-    override val rangeNumbers = "Range numbers"
-    override val rangeEditNote = "The frame previews the range. Use Draw from instructions to redraw the work."
-    override val rangeInvalid = "Example: (horizontal 1/3 to 2/3, vertical 2/3 to 1). Join numbers with to, - or –. Use numbers from 0 to 1, with each start below its end. The frame shows the last valid range."
     override val rangeClose = "Close range editing"
     override val miscSubtitle = "Language, text size and display"
     override val description = "Description"
@@ -476,11 +462,9 @@ object InkuStringsEn : InkuStrings {
     override val apiKeyDeleteBody: (String) -> String = { name -> "Deletes the stored API key for $name." }
     override val serviceDeleteBody: (String) -> String = { name -> "Removes $name from the model services." }
     override val seconds: (Int) -> String = { seconds -> "${seconds}s" }
-    override val llmSummary: (String) -> String = { model -> "LLM $model · shared by demo and drawing steps" }
     override val qualityTier: (String) -> String = { tier -> "Quality: $tier" }
     override val downloadStateOf: (String, String) -> String = { state, progress -> "State: $state$progress" }
 
-    override val worksScrollbarDescription = "Works scrollbar"
     override val listSeparator = ", "
     override val promptEmpty = "The description is empty."
     override val exportFailed: (String) -> String = { format -> "$format export failed." }

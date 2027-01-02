@@ -2,7 +2,6 @@ package app.inku.mobile.ui.camera
 
 import app.inku.mobile.data.db.ModelAssetEntity
 import app.inku.mobile.data.db.ProviderSettingEntity
-import app.inku.mobile.data.model.CameraInputProvenance
 
 /** The drawing settings a photo is written into a DDL with ([CameraImageDdl.request]). */
 internal data class CameraDrawSettings(
@@ -12,11 +11,6 @@ internal data class CameraDrawSettings(
     val sketchRequested: Boolean,
     val renderWild: Boolean = false,
 )
-
-internal object CameraDrawRouting {
-    fun provenanceFor(state: CameraCaptureState): CameraInputProvenance? =
-        (state as? CameraCaptureState.ReadyToEdit)?.inputProvenance
-}
 
 internal enum class ModelReadinessIssue {
     LocalModelNotReady,
@@ -44,12 +38,3 @@ internal fun modelReadinessIssue(
 
     return null
 }
-
-/** Clear only a camera description that is still eligible for the camera draw route. */
-internal fun CameraCaptureState.clearCameraOrigin(): CameraCaptureState =
-    when (this) {
-        is CameraCaptureState.ReadyToEdit,
-        is CameraCaptureState.Failed,
-        -> CameraCaptureState.Idle
-        else -> this
-    }

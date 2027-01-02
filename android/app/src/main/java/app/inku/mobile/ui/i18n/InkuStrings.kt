@@ -39,8 +39,6 @@ interface InkuStrings {
     val developerModeOn: String
     val developerModeOff: String
     val tooltipCanvasListenDrawing: String
-    val onpuPreparing: String
-    val onpuPlaying: String
     val onpuInterrupted: String
     val onpuLoadFailed: String
     val onpuUnavailable: String
@@ -126,7 +124,6 @@ interface InkuStrings {
     val textSizeStandard: String
     val textSizeLarge: String
     val textSizeLargest: String
-    val worksTitle: String
     val historyWorkPackInvalidCanvas: String
     val renderInvalidCanvas: String
     val exportInvalidCanvas: String
@@ -168,13 +165,9 @@ interface InkuStrings {
     fun inputTooLong(kind: String, length: Int, limit: Int): String
     fun savedRenderRefused(code: String): String
 
-    val demoPromptGenerationEmpty: String
-
     val refinementFailed: String
     /** The web's `refineNeedsDescription`, pointing at a work: Android refines a saved work's description. */
     val refinementNeedsDescription: String
-    /** The web's `refineNeedsDdl`: layout needs the work's DDL. */
-    val refinementNeedsDdl: String
     val refinementNoOtherCatalog: String
 
     // --- Lineage ------------------------------------------------------------
@@ -239,7 +232,6 @@ interface InkuStrings {
     val exportPngTooLarge: String
     /** A PNG height outside the range the export draws, with the range. */
     val exportPngHeightOutOfRange: (Int, Int) -> String
-    val pngAlphaWhite: String
     /** The export settings' electronic watermark card (Web `settingsWatermark*`, Swift `ExportSettingsView`). */
     val watermarkTitle: String
     val watermarkSubtitle: String
@@ -271,8 +263,6 @@ interface InkuStrings {
     val restoreDefaults: String
     val demo: String
     val versionInfo: String
-    val promptLabel: String
-    val confirmRestore: (Int) -> String
     val workTrashed: String
     val workDeleted: String
     val model: String
@@ -349,20 +339,15 @@ interface InkuStrings {
     val pipelineUncompletedHoles: String
     fun pipelineHoleCompletionReason(reason: String): String
     val renderExpression: String
-    val refinementElements: String
     val newApiKey: String
     val wildToggle: String
     val saijiki: String
     val saijikiDescriptionFallback: String
     val lineage: String
-    fun lineageGenerations(maximum: Int, current: Int): String
     val edit: String
     val renderExpressionSubtitle: String
     val colorCatalogAuto: String
     val autoRepair: String
-    val rangeNumbers: String
-    val rangeEditNote: String
-    val rangeInvalid: String
     val rangeClose: String
     val miscSubtitle: String
     val description: String
@@ -387,12 +372,9 @@ interface InkuStrings {
     val apiKeyDeleteBody: (String) -> String
     val serviceDeleteBody: (String) -> String
     val seconds: (Int) -> String
-    val llmSummary: (String) -> String
     val qualityTier: (String) -> String
     val downloadStateOf: (String, String) -> String
 
-    /** Accessibility name of the Works grid's scrollbar. */
-    val worksScrollbarDescription: String
     /** Between the names of a list written into a sentence (「・」 / ", "). */
     val listSeparator: String
     val promptEmpty: String

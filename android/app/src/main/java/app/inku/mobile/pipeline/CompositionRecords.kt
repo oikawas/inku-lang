@@ -23,14 +23,6 @@ data class WorkCompositionRecord(
     /** The record the core's `place` reads: the own one, else the inherited one. */
     val source: JSONObject? get() = own ?: inheritedRecord
 
-    /** `{"owners", "things"}` from [source], as `compositionPlace` builds it, or null. */
-    fun placeComposition(): JSONObject? {
-        val record = source ?: return null
-        val owners = record.optJSONArray("things") ?: return null
-        val things = record.optJSONObject("answer")?.optJSONArray("things") ?: return null
-        return JSONObject().put("owners", owners).put("things", things)
-    }
-
     companion object {
         val NONE = WorkCompositionRecord(null, null, null, null)
     }
@@ -129,24 +121,6 @@ object CompositionRecords {
         .put("ddl", ddl ?: JSONObject.NULL)
         .put("composition", composition ?: JSONObject.NULL)
         .put("metadata", metadata)
-
-    /** The core's `chunk_moves` action `place`, with the inputs `compositionPlace` sends. */
-    fun placeRequest(
-        config: JSONObject,
-        ddl: String,
-        record: WorkCompositionRecord,
-        chunk: String,
-        at: String,
-        score: JSONObject,
-    ): JSONObject = JSONObject()
-        .put("action", "place")
-        .put("config", config)
-        .put("ddl", ddl)
-        .put("composition", record.placeComposition() ?: JSONObject.NULL)
-        .put("chunk", chunk)
-        .put("at", at)
-        .put("derivation_kind", record.derivationKind ?: JSONObject.NULL)
-        .put("score", score)
 
     /** The history the core's `walk` says [start] inherits its composition from, or null. */
     fun inheritedHistoryId(binding: (ByteArray) -> ByteArray, start: String, nodes: JSONArray): String? {

@@ -145,15 +145,12 @@ tasks.withType<Test>().configureEach {
     dependsOn(syncShareCardFont)
     systemProperty("inku.shareCardFontDir", shareCardFontAssets.get().dir("sharecard-font").asFile.absolutePath)
     systemProperty("inku.shareCardFontSourceDir", shareCardFontSource.absolutePath)
-    val lineageGenerationsFixture = rootProject.file("../persistence/fixtures/lineage-generations.json")
-    systemProperty("inku.lineageGenerationsFixture", lineageGenerationsFixture.absolutePath)
     val savedWorkFixtures = rootProject.file("../persistence/fixtures/saved-context")
     systemProperty("inku.savedWorkFixtures", savedWorkFixtures.absolutePath)
     inputs.dir(savedWorkFixtures)
     val workPackFixtures = rootProject.file("../persistence/fixtures")
     systemProperty("inku.workPackFixtures", workPackFixtures.absolutePath)
     inputs.files(workPackFixtures.resolve("workpack-minimal.inkupack"), workPackFixtures.resolve("workpack-refinement.inkupack"))
-    inputs.file(lineageGenerationsFixture)
     val sharedFixtures = listOf(
         "inku.authorityCommitCheckCases" to "authority-commit-check.json",
         "inku.providerUsageCases" to "provider-usage-cases.json",

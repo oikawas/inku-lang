@@ -3,7 +3,6 @@ package app.inku.mobile.ui.camera
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.FileProvider
-import app.inku.mobile.data.model.CameraInputProvenance
 import java.io.File
 
 /**
@@ -15,7 +14,6 @@ data class CameraCaptureRequest(val file: File, val uri: Uri)
 sealed interface CameraCaptureState {
     data object Idle : CameraCaptureState
     data object Capturing : CameraCaptureState
-    data class ReadyToEdit(val inputProvenance: CameraInputProvenance) : CameraCaptureState
     data class Failed(val reason: CameraFailure) : CameraCaptureState
 }
 

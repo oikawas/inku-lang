@@ -97,12 +97,3 @@ object ImageProvenance {
         return bytes
     }
 }
-
-/**
- * The source note after a picture is chosen (Swift AppModel.swift:1337-1342, Web
- * `fillImageProvenance`): a note the author typed stays, and the typed mark with
- * it; a typed note that is only spaces is filled again, and the mark comes down.
- * Returns the note and the mark.
- */
-internal fun provenanceAfterImageChosen(current: String, typed: Boolean, automatic: String): Pair<String, Boolean> =
-    if (typed && current.isNotBlank()) current to true else automatic to false

@@ -39,8 +39,6 @@ data class ModelRequest(
     val chatGptSession: ChatGptSessionRef? = null,
     /** The shared-pipeline run this request belongs to (null outside a run); a ChatGPT failure is kept under it. */
     val executionId: String? = null,
-    /** The demo's free-text instruction, whose Claude budget follows Server's demo route. */
-    val demoInstruction: Boolean = false,
     /**
      * A pipeline request's images (the image stages, SPEC §12.6.6): the
      * prompt's `images` references as the core wrote them, and the `data:`

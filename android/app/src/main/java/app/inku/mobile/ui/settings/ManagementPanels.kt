@@ -31,8 +31,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import app.inku.mobile.DatabaseRestoreRestartRequired
 import app.inku.mobile.InkuApplication
-import app.inku.mobile.data.db.HistoryListItem
-import app.inku.mobile.pipeline.SaijikiGenerated
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
 import app.inku.mobile.ui.i18n.LocalStrings
@@ -61,38 +59,6 @@ internal fun isValidSqliteHeader(bytes: ByteArray): Boolean {
         if (bytes[i] != magic[i]) return false
     }
     return true
-}
-
-/**
- * Words in the saved works' descriptions that the built-in Saijiki does not list.
- *
- * Only the built-in Saijiki is the reference. User plugins were taken off the
- * screen on 2026-11-27 because nothing handed them to the drawing.
- */
-internal fun extractUnreadWords(
-    history: List<HistoryListItem>,
-    limit: Int = 60,
-): List<Pair<String, Int>> {
-    val known = buildSet {
-        SaijikiGenerated.CATEGORIES.forEach { cat ->
-            cat.wordsJa.forEach { add(it.lowercase(Locale.US)) }
-            cat.wordsEn.forEach { add(it.lowercase(Locale.US)) }
-        }
-    }
-    val counts = linkedMapOf<String, Int>()
-    val splitter = Regex("[\\s、。,.!?;:「」『』()（）/\\-・]+")
-    history.forEach { item ->
-        item.originalInput.split(splitter).forEach { rawToken ->
-            val token = rawToken.trim()
-            if (token.length >= 2 && token.lowercase(Locale.US) !in known) {
-                counts[token] = (counts[token] ?: 0) + 1
-            }
-        }
-    }
-    return counts.entries
-        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-        .take(limit)
-        .map { it.key to it.value }
 }
 
 /**

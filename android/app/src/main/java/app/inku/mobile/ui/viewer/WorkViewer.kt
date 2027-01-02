@@ -10,30 +10,3 @@ internal fun workViewerCanvasRatio(aspect: String?): Float? = try {
     if (error.message != "unknown_canvas_format") throw error
     null
 }
-
-internal fun formatVerticalCaption(text: String): String {
-    val trimmed = text.trim()
-    if (trimmed.isEmpty()) return ""
-    return buildString(trimmed.length * 2) {
-        trimmed.forEachIndexed { index, ch ->
-            if (index > 0 && ch != '\n' && trimmed[index - 1] != '\n') append('\n')
-            val mapped = when (ch) {
-                'ー' -> '｜'
-                '―', '—', '-' -> '｜'
-                '（', '(' -> '︵'
-                '）', ')' -> '︶'
-                '「' -> '﹁'
-                '」' -> '﹂'
-                '『' -> '﹃'
-                '』' -> '﹄'
-                '【' -> '︻'
-                '】' -> '︼'
-                '［', '[' -> '﹇'
-                '］', ']' -> '﹈'
-                '〜', '~' -> '⌇'
-                else -> ch
-            }
-            append(mapped)
-        }
-    }
-}

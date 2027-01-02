@@ -16,7 +16,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.drawscope.withTransform
 import android.content.Context
 import android.content.Intent
-import android.content.ClipData
 import android.graphics.BitmapFactory
 import android.net.Uri
 import app.inku.mobile.ui.phone.usableModelGroups
@@ -2148,44 +2147,6 @@ internal fun modelLabelFor(state: InkuUiState, modelId: String): String {
         ?: modelChoicesFor(state).firstOrNull { it.id == modelId }?.label
         ?: state.modelAssets.firstOrNull { it.modelId == modelId }?.displayName
         ?: modelId
-}
-
-internal data class SharePayload(
-    val uri: Uri,
-    val mimeType: String,
-    val subject: String,
-    val clipLabel: String,
-    val chooserTitle: String,
-)
-
-/**
- * The shared export folder, with yesterday's files cleared out.
- *
- * Every export lands here for the share sheet and nothing removed it: a 2160px
- * PNG can be megabytes, and each work and height kept its own file. A
- * file older than a day has long been read by whatever it was shared to.
- */
-internal fun exportCacheDir(context: Context): File {
-    val dir = File(context.cacheDir, "exports")
-    check(dir.isDirectory || dir.mkdirs()) { "Export cache is unavailable." }
-    val cutoff = System.currentTimeMillis() - EXPORT_RETENTION_MS
-    dir.listFiles()?.forEach { file ->
-        if (file.isFile && file.lastModified() < cutoff) file.delete()
-    }
-    return dir
-}
-
-private const val EXPORT_RETENTION_MS = 24L * 60L * 60L * 1000L
-
-internal fun launchShareIntent(context: Context, payload: SharePayload) {
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = payload.mimeType
-        putExtra(Intent.EXTRA_SUBJECT, payload.subject)
-        putExtra(Intent.EXTRA_STREAM, payload.uri)
-        clipData = ClipData.newUri(context.contentResolver, payload.clipLabel, payload.uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(intent, payload.chooserTitle))
 }
 
 @Composable

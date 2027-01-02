@@ -1,14 +1,6 @@
 package app.inku.mobile.data.refinement
 
 /**
- * What a model comparison candidate records as its `comparison_mode`. One model
- * draws both stages (2026-09-30, the author), so each compared model runs Stage 1
- * and Stage 2 alike; the modes that held one stage fixed are gone, and every new
- * candidate says `common`, as web's do (`state.svelte.ts`).
- */
-const val MODEL_COMPARISON_MODE = "common"
-
-/**
  * The lineage edge a model comparison candidate is saved under. Works saved as
  * `language_comparison` before the language comparison was retired (the web on
  * 2026-08-29, here on 2026-09-26) keep their own kind and stay readable.

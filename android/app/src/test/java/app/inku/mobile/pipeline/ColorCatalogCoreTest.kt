@@ -35,20 +35,11 @@ class ColorCatalogCoreTest {
             assertEquals(19, catalog.renderMap.size)
             assertEquals((0 until paints.length()).map { paints.getJSONObject(it).getString("name") }, catalog.palette.keys.toList())
         }
-        for (i in 0 until cases.length()) {
-            val row = cases.getJSONObject(i)
-            val id = row.getJSONObject("request").optString("id")
-            if (id.isEmpty()) continue
-            val expectedId = row.optJSONObject("at")?.optString("/catalog_id")
-            if (!expectedId.isNullOrEmpty()) assertEquals(row.getString("id"), expectedId, ColorCatalogs.currentDisplayCatalog(id)?.id)
-            else assertNull(row.getString("id"), ColorCatalogs.currentDisplayCatalog(id))
-        }
         assertEquals(ColorCatalogs.get("default"), ColorCatalogs.get("unknown"))
     }
 
     @Test fun configRejectsAliasesAndUnknownIds() {
         val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
-        assertEquals("ink_season", ColorCatalogs.currentDisplayCatalog("japanese")?.id)
         for (id in listOf("japanese", "unknown")) {
             try {
                 builder.build(SharedPipelineConfigRequest("ja", "square", id, renderSeed = 7L, plugins = PluginInstallation.bundled(false)))

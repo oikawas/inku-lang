@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -269,18 +268,5 @@ internal fun IconBeside(
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
         InkuIcon(name, tint = tint)
         content()
-    }
-}
-
-/**
- * A menu's leading slot: the icon, or, for an item Web draws without one, the
- * same room left empty, so that the words of every item in the menu line up.
- */
-@Composable
-internal fun InkuIconSlot(name: String?) {
-    if (name != null) {
-        InkuIcon(name)
-    } else {
-        Spacer(Modifier.size(Dimens.inkuIcon * (LocalUiTextScale.current * LocalDensity.current.fontScale)))
     }
 }

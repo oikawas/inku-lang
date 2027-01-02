@@ -72,7 +72,7 @@ class RoutingModelProvider(
 
     override suspend fun generate(request: ModelRequest): ModelResponse {
         val (routing, providers) = routingContext(request.chatGptSession, useActiveWhenUnpinned = false)
-        val operation = request.routingOperation ?: if (request.demoInstruction) "demo" else "pipeline"
+        val operation = request.routingOperation ?: "pipeline"
         val stage = when {
             operation in setOf("camera", "camera_observation", "vision_advice", "okugaki") -> "vision"
             request.routingEffect == "complete_visible_ddl_holes" -> "stage2"

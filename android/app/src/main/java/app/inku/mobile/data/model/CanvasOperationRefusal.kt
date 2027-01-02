@@ -10,9 +10,6 @@ internal fun canvasAspectForExport(id: String?): String = try {
     throw InkuFailure("unknown_canvas_format") { it.exportInvalidCanvas }
 }
 
-internal fun canvasRatioForExport(id: String?): Double =
-    CanvasAspects.ratioFor(canvasAspectForExport(id))
-
 internal fun canvasAspectForRender(id: String?): String = try {
     CanvasAspects.normalize(id)
 } catch (error: IllegalArgumentException) {

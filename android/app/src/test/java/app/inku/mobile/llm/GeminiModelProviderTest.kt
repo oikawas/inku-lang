@@ -165,23 +165,6 @@ class GeminiModelProviderTest {
 
 class GeminiVisionRequestTest {
     @Test
-    fun demoUsesTheNewBudgetAndKeepsGemmasThoughtsOutOfTheInstruction() = runBlocking {
-        for ((model, expected) in listOf("gemma-4-31b-it" to "minimal", "gemini-flash-latest" to "low",
-            "gemini-2.5-flash-image" to null)) {
-            lateinit var connection: GeminiConnection
-            val provider = GeminiModelProvider("custom-google", "https://generativelanguage.invalid", "test-only") { url ->
-                GeminiConnection(url, """{"candidates":[{"content":{"parts":[
-                    {"thought":true,"text":"The user wants a scene..."},{"text":"a pond at dusk"}]}}]}""")
-                    .also { connection = it }
-            }
-            assertEquals("a pond at dusk", DemoInstructionWriter(provider).write("pond", "custom-google:$model"))
-            val payload = JSONObject(connection.body.toString(Charsets.UTF_8.name()))
-            assertThinking(model, expected, payload, 256)
-            assertFalse(payload.getJSONObject("generationConfig").has("temperature"))
-        }
-    }
-
-    @Test
     fun imageModelsSendTheServersLowestThinkingLevel() = runBlocking {
         for ((model, expected) in THINKING_CASES) {
             lateinit var connection: GeminiConnection

@@ -41,34 +41,4 @@ class CompositionAndPlaceTest {
         assertEquals(setOf("mode", "thesis"), thesis.keys().asSequence().toSet())
         assertEquals("妹を左上に置く。", thesis.getString("thesis"))
     }
-
-    @Test
-    fun parsePlaceBoxesResponseReadsUnitsAndRefusals() {
-        val ok = parsePlaceBoxesResponse(
-            """{"schema":"inku.chunk-moves.v1","outcome":"ok","free_lines":true,"units":[{"title":"灯台","at":"golden_ul","places":{"golden_ul":"ok","center":"clamped","third_bottom":"blocked"}}]}""",
-        )
-        assertNull(ok.error)
-        assertTrue(ok.freeLines)
-        assertEquals(1, ok.units.size)
-        assertEquals("灯台", ok.units[0].title)
-        assertEquals("golden_ul", ok.units[0].at)
-        assertEquals("clamped", ok.units[0].places["center"])
-
-        val refused = parsePlaceBoxesResponse("""{"outcome":"refused","reason":"no_units","detail":"none"}""")
-        assertEquals("none", refused.error)
-        assertTrue(refused.units.isEmpty())
-    }
-
-    @Test
-    fun compositionChoicesAndPlaceSlotsAreComplete() {
-        val forms = compositionFormChoices(app.inku.mobile.pipeline.NativePipelineBridge.compositionNames())
-        assertEquals(8, forms.size)
-        assertNull(forms[0].id)
-        assertEquals("one_corner", forms[1].id)
-        assertEquals("分ける線", forms.first { it.id == "dividing_line" }.labelJa)
-        assertEquals("All over", forms.first { it.id == "all_over" }.labelEn)
-        assertTrue(COMPOSITION_MAIN_LAW_CHOICES.size >= 8)
-        assertEquals(0.5f to 0.5f, placeSlotPoint("center"))
-        assertEquals(0.382f to 0.382f, placeSlotPoint("golden_ul"))
-    }
 }

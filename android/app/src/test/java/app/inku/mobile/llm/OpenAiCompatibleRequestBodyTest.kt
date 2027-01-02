@@ -118,7 +118,7 @@ class OpenAiCompatibleRequestBodyTest {
     }
 
     @Test
-    fun nimVisionPhotoDescriptionAndDemoSendTheSwitchInTheirActualJsonBodies() = runBlocking {
+    fun nimVisionAndPhotoDescriptionSendTheSwitchInTheirActualJsonBodies() = runBlocking {
         val sent = mutableListOf<RecordingConnection>()
         val provider = OpenAiCompatibleProvider("nvidia", NVIDIA_URL, "test-only") { url ->
             RecordingConnection(url, """{"choices":[{"finish_reason":"stop","message":{"content":"A red circle."}}]}""")
@@ -127,10 +127,9 @@ class OpenAiCompatibleRequestBodyTest {
         val model = "nvidia:google/gemma-4-31b-it"
         RemoteVisionAnalyzer(provider).analyze(VisionAnalysisRequest(byteArrayOf(1, 2, 3), 1, 1, "en", model))
         CameraDescriptionWriter(provider).write(CameraDescriptionRequest("A red circle", model, "en"))
-        assertEquals("A red circle.", DemoInstructionWriter(provider).write("circle", model))
         val bodies = sent.map { JSONObject(it.sent.toString(Charsets.UTF_8.name())) }
-        assertEquals(listOf(2048, 2048, 256), bodies.map { it.getInt("max_tokens") })
-        assertEquals(listOf(0.2, 0.7, 0.85), bodies.map { it.getDouble("temperature") })
+        assertEquals(listOf(2048, 2048), bodies.map { it.getInt("max_tokens") })
+        assertEquals(listOf(0.2, 0.7), bodies.map { it.getDouble("temperature") })
         for (body in bodies) {
             assertEquals("google/gemma-4-31b-it", body.getString("model"))
             assertFalse(body.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
@@ -153,11 +152,10 @@ class OpenAiCompatibleRequestBodyTest {
             val model = "$id:gpt-oss:20b"
             RemoteVisionAnalyzer(provider).analyze(VisionAnalysisRequest(byteArrayOf(1, 2, 3), 1, 1, "en", model))
             CameraDescriptionWriter(provider).write(CameraDescriptionRequest("A red circle", model, "en"))
-            assertEquals("A red circle.", DemoInstructionWriter(provider).write("circle", model))
             val bodies = sent.map { JSONObject(it.sent.toString(Charsets.UTF_8.name())) }
-            assertEquals(listOf(10240, 10240, 8448), bodies.map { it.getInt("max_tokens") })
-            assertEquals(listOf("low", "low", "low"), bodies.map { it.getString("reasoning_effort") })
-            assertEquals(listOf(0.2, 0.7, 0.85), bodies.map { it.getDouble("temperature") })
+            assertEquals(listOf(10240, 10240), bodies.map { it.getInt("max_tokens") })
+            assertEquals(listOf("low", "low"), bodies.map { it.getString("reasoning_effort") })
+            assertEquals(listOf(0.2, 0.7), bodies.map { it.getDouble("temperature") })
             val image = bodies.first().getJSONArray("messages").getJSONObject(1).getJSONArray("content")
             assertEquals("data:image/jpeg;base64,AQID", image.getJSONObject(1).getJSONObject("image_url").getString("url"))
             assertFalse(bodies.last().has("tools"))
@@ -279,10 +277,9 @@ class OpenAiCompatibleRequestBodyTest {
         val model = "openai:gpt-6.1-sol"
         RemoteVisionAnalyzer(provider).analyze(VisionAnalysisRequest(byteArrayOf(1, 2, 3), 1, 1, "en", model))
         CameraDescriptionWriter(provider).write(CameraDescriptionRequest("A red circle", model, "en"))
-        assertEquals("A red circle.", DemoInstructionWriter(provider).write("circle", model))
         assertTrue(sent.all { it.url.path == "/v1/chat/completions" })
         val bodies = sent.map { JSONObject(it.sent.toString(Charsets.UTF_8.name())) }
-        assertEquals(listOf(27048, 27048, 25256), bodies.map { it.getInt("max_completion_tokens") })
+        assertEquals(listOf(27048, 27048), bodies.map { it.getInt("max_completion_tokens") })
         for (body in bodies) {
             assertEquals("low", body.getString("reasoning_effort"))
             assertFalse(body.has("temperature")); assertFalse(body.has("top_p"))

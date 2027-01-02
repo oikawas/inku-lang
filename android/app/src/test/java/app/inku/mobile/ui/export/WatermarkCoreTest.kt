@@ -10,9 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatermarkCoreTest {
-    private val sampleSvg =
-        """<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><rect width="200" height="200" fill="#fbfaf7"/></svg>"""
-
     private fun minimalPng(): ByteArray {
         fun chunk(type: String, data: ByteArray): ByteArray {
             val out = ByteArrayOutputStream()
@@ -60,13 +57,13 @@ class WatermarkCoreTest {
             renderHash = "rh3:androidtest",
             workId = "work-android-1",
             createdAtMs = 1_733_659_200_000L,
-            exportKind = "svg",
+            exportKind = "png",
         )
-        val stampedSvg = WatermarkCore.applySvg(sampleSvg, defaults, ctx)
-        val readSvg = WatermarkCore.readSvg(stampedSvg)
-        assertTrue(readSvg.getBoolean("found"))
-        assertTrue(readSvg.getBoolean("valid"))
-        val payload = readSvg.getJSONObject("payload")
+        val stamped = WatermarkCore.applyPng(minimalPng(), defaults, ctx)
+        val result = WatermarkCore.readPng(stamped)
+        assertTrue(result.getBoolean("found"))
+        assertTrue(result.getBoolean("valid"))
+        val payload = result.getJSONObject("payload")
         assertEquals("rh3:androidtest", payload.getString("render_hash"))
         assertFalse(payload.has("work_id"))
         assertFalse(payload.has("created_at"))

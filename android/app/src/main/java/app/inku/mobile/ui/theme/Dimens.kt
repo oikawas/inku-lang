@@ -96,14 +96,8 @@ object Dimens {
     /** 56dp. 主 -- the one action a screen is for. */
     val buttonHeightLarge: Dp = 56.dp
 
-    /** 64dp. A bottom-nav button. */
-    val navButtonWidth: Dp = 64.dp
-
     /** 76dp. The 全選択 / 全解除 pair in the model picker. */
     val modelActionWidth: Dp = 76.dp
-
-    /** 64dp. The bottom navigation bar. */
-    val bottomNavHeight: Dp = 64.dp
 
     /** 104dp. A lineage node card, and the stop button beside it. */
     val chipWidth: Dp = 104.dp
@@ -129,24 +123,6 @@ object Dimens {
 
     /** 680dp. The local model management dialog. */
     val localModelDialogMaxHeight: Dp = 680.dp
-
-    /** 152dp. The narrowest works-grid column; keeps two columns on a Pixel 9. */
-    val historyGridMinCellWidth: Dp = 152.dp
-
-    /** 52dp. The grid's right padding, clearing the 48dp scroll handle. */
-    val historyGridHandleClearance: Dp = 52.dp
-
-    /** 12dp. The gap between works-grid rows. */
-    val historyGridRowGap: Dp = 12.dp
-
-    /** 16dp. From the handle's right edge to the rail's centre. */
-    val scrollRailInset: Dp = 16.dp
-
-    /** 4dp. The scroll rail's width. */
-    val scrollRailWidth: Dp = 4.dp
-
-    /** 12dp. The scroll thumb's width. */
-    val scrollThumbWidth: Dp = 12.dp
 
     // --- Library, by description ------------------------------------------
 

@@ -39,11 +39,6 @@ class PhoneNavigation(
         mutableState.value = PhoneNavigationState()
     }
 
-    /** The settings close from their own header too, whichever page they were opened at. */
-    fun closeSettings() {
-        state.value.path.lastOrNull { it is PhoneRoute.Settings }?.let(::close)
-    }
-
     fun openSheet(sheet: PhoneSheet) = mutableState.update { it.copy(sheet = sheet) }
 
     fun closeSheet() = mutableState.update { it.copy(sheet = null) }

@@ -271,9 +271,6 @@ class SharedPipelineHostTest {
     fun svgLimitSettingsAcceptOnlyIntegerMiBAndDefaultSafely() {
         val policy = app.inku.mobile.render.SvgOutputLimit
         assertEquals(12, policy.storedMiB(null))
-        assertEquals(1, policy.parseMiB("1"))
-        assertEquals(32, policy.parseMiB("32"))
-        listOf("0", "33", "12.0", "", "-1", "NaN").forEach { assertNull(policy.parseMiB(it)) }
         assertEquals(32, policy.storedMiB("""{"value":33554432}"""))
         listOf("{}", "broken", """{"value":33554433}""", """{"value":12582912.0}""", """{"value":"12582912"}""")
             .forEach { assertEquals(12, policy.storedMiB(it)) }

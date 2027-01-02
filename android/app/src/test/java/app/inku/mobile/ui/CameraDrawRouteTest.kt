@@ -2,29 +2,13 @@ package app.inku.mobile.ui
 
 import app.inku.mobile.data.db.ModelAssetEntity
 import app.inku.mobile.data.db.ProviderSettingEntity
-import app.inku.mobile.data.model.CameraInputOrigin
-import app.inku.mobile.data.model.CameraInputProvenance
-import app.inku.mobile.data.model.CameraInputRoute
-import app.inku.mobile.data.model.CameraVisionOutputMode
-import app.inku.mobile.ui.camera.CameraCaptureState
-import app.inku.mobile.ui.camera.CameraDrawRouting
 import app.inku.mobile.ui.camera.ModelReadinessIssue
-import app.inku.mobile.ui.camera.clearCameraOrigin
 import app.inku.mobile.ui.camera.modelReadinessIssue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CameraDrawRouteTest {
-    @Test
-    fun onlyReadyToEditCarriesACameraOrigin() {
-        assertEquals(provenance(), CameraDrawRouting.provenanceFor(CameraCaptureState.ReadyToEdit(provenance())))
-        assertNull(CameraDrawRouting.provenanceFor(CameraCaptureState.Idle))
-        assertNull(CameraDrawRouting.provenanceFor(CameraCaptureState.Capturing))
-    }
-
     @Test
     fun readinessChecksLocalDownloadsAndRemoteProviderConfiguration() {
         val e2b = "local-litert-lm:gemma-4-e2b"
@@ -33,13 +17,6 @@ class CameraDrawRouteTest {
         assertNull(modelReadinessIssue(e2b, emptyList(), listOf(asset("ready"))))
         // Remote readiness is decided by send_target after this local asset check.
         assertNull(modelReadinessIssue("gemini:gemma-4-31b-it", emptyList(), emptyList()))
-    }
-
-    @Test
-    fun explicitBoundaryActionsClearTerminalCameraOrigin() {
-        assertSame(CameraCaptureState.Idle, CameraCaptureState.ReadyToEdit(provenance()).clearCameraOrigin())
-        val failed = CameraCaptureState.Failed(app.inku.mobile.ui.camera.CameraFailure.CaptureUnavailable)
-        assertSame(CameraCaptureState.Idle, failed.clearCameraOrigin())
     }
 
     private fun provider(
@@ -73,16 +50,5 @@ class CameraDrawRouteTest {
         bytesDownloaded = 0L,
         bytesTotal = 0L,
         updatedAt = 0L,
-    )
-
-    private fun provenance() = CameraInputProvenance(
-        origin = CameraInputOrigin.Camera,
-        route = CameraInputRoute.DescriptionToPipeline,
-        visionProviderId = "local-litert-lm",
-        visionModelId = "local-litert-lm:gemma-4-e2b",
-        visionPromptVersion = "camera-description-v4",
-        visionOutputMode = CameraVisionOutputMode.Description,
-        normalizedImageWidth = 720,
-        normalizedImageHeight = 1280,
     )
 }

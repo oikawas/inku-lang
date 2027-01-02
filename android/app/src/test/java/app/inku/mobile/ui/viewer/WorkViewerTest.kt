@@ -14,11 +14,4 @@ class WorkViewerTest {
         assertEquals(2f / 3f, workViewerCanvasRatio("oban")!!, 0.0001f)
         assertEquals(9f / 5f, workViewerCanvasRatio("pixel9_landscape_safe")!!, 0.0001f)
     }
-
-    @Test
-    fun verticalCaptionFormatsCharactersAndPunctuationForVerticalDisplay() {
-        assertEquals("", formatVerticalCaption("   "))
-        assertEquals("あ\n｜\nい", formatVerticalCaption("あーい"))
-        assertEquals("﹁\n風\n﹂", formatVerticalCaption("「風」"))
-    }
 }

@@ -88,9 +88,6 @@ const val SETTING_KEY_DEVELOPER_MODE = "developer_mode"
 internal fun parseShowTooltips(json: String?): Boolean =
     json?.let { runCatching { JSONObject(it).optBoolean("enabled", true) }.getOrNull() } ?: true
 
-/** What [SETTING_KEY_SHOW_TOOLTIPS] stores. */
-internal fun showTooltipsSetting(enabled: Boolean): String = JSONObject().put("enabled", enabled).toString()
-
 /**
  * Web's `generation_info_token_detail` (`generation-info-tokens.ts`): whether
  * the generation information shows a row for each step under the token total.
@@ -307,7 +304,7 @@ class InkuViewModel @JvmOverloads constructor(
             }
             stopOnpuImmediately()
             localState.update { it.copy(phoneExhibitId = workId, message = null) }
-            playOnpu(workId, announced = false)
+            playOnpu(workId)
         }
 
         override fun toggleExhibitSound() {
@@ -317,7 +314,7 @@ class InkuViewModel @JvmOverloads constructor(
                 current.onpuPlaying -> onpuPlayer.fadeOut()
                 current.onpuPreparing -> stopOnpuImmediately()
                 current.isRunning -> localState.update { it.copy(message = strings().tooltipCanvasListenDrawing) }
-                else -> playOnpu(workId, announced = false)
+                else -> playOnpu(workId)
             }
         }
 
@@ -671,15 +668,14 @@ class InkuViewModel @JvmOverloads constructor(
         persistSetting(SETTING_KEY_DEVELOPER_MODE, JSONObject().put("enabled", enabled).toString())
     }
 
-    /** [announced]: the studio says on screen that the Onpu is prepared and playing; the exhibit shows it itself. */
-    private fun playOnpu(id: String, announced: Boolean) {
+    private fun playOnpu(id: String) {
         onpuWorkId = id
-        localState.update { it.copy(onpuPreparing = true, message = if (announced) strings().onpuPreparing else it.message) }
+        localState.update { it.copy(onpuPreparing = true) }
         onpuJob = viewModelScope.launch {
             try {
                 val bytes = withContext(Dispatchers.IO) { repository.onpuForWork(id) }
                 if (onpuWorkId != id) return@launch
-                localState.update { it.copy(onpuPreparing = false, onpuPlaying = true, message = if (announced) strings().onpuPlaying else it.message) }
+                localState.update { it.copy(onpuPreparing = false, onpuPlaying = true) }
                 onpuPlayer.play(bytes)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -709,11 +705,6 @@ class InkuViewModel @JvmOverloads constructor(
     fun setShareCardSettings(settings: ShareCardSettings) {
         localState.value = localState.value.copy(shareCardSettings = settings)
         persistSetting(SETTING_KEY_SHARE_CARD, settings.toJson().toString())
-    }
-
-    fun setGenerationInfoTokenDetail(detail: Boolean) {
-        localState.value = localState.value.copy(generationInfoTokenDetail = detail)
-        persistSetting(SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL, JSONObject().put("enabled", detail).toString())
     }
 
     /**
@@ -1044,28 +1035,6 @@ class InkuViewModel @JvmOverloads constructor(
     private fun persistSetting(key: String, valueJson: String) {
         guardedScope.launch {
             repository.saveSetting(key, valueJson)
-        }
-    }
-
-    private fun modelStatusText(asset: ModelAssetEntity): String {
-        val progress = if (asset.bytesTotal != null && asset.bytesTotal > 0L) {
-            val percent = (asset.bytesDownloaded * 100.0 / asset.bytesTotal).coerceIn(0.0, 100.0)
-            " ${"%.1f".format(percent)}% (${formatBytes(asset.bytesDownloaded)} / ${formatBytes(asset.bytesTotal)})"
-        } else if (asset.bytesDownloaded > 0L) {
-            " ${formatBytes(asset.bytesDownloaded)}"
-        } else {
-            ""
-        }
-        return "${asset.displayName}: ${asset.downloadState}$progress"
-    }
-
-    private fun formatBytes(bytes: Long): String {
-        val gb = 1024.0 * 1024.0 * 1024.0
-        val mb = 1024.0 * 1024.0
-        return if (bytes >= gb) {
-            "%.2f GB".format(bytes / gb)
-        } else {
-            "%.1f MB".format(bytes / mb)
         }
     }
 }

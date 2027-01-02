@@ -13,9 +13,6 @@ object SvgOutputLimit {
     val DEFAULT_BYTES: Long get() = DEFAULT_MIB * BYTES_PER_MIB
     const val CONSUMER_BYTES = 64L * BYTES_PER_MIB
 
-    fun parseMiB(text: String): Int? = text.trim().takeIf { it.matches(Regex("[0-9]+")) }
-        ?.toIntOrNull()?.takeIf { it in MIN_MIB..MAX_MIB }
-
     fun storedMiB(json: String?): Int = runCatching {
         val bytes = JSONObject(json ?: return DEFAULT_MIB).opt("value")
         val integer = when (bytes) {

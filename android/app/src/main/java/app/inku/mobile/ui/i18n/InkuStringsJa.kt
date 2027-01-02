@@ -14,8 +14,6 @@ object InkuStringsJa : InkuStrings {
     override val developerModeOn = "開発者モードをオンにしました。"
     override val developerModeOff = "開発者モードをオフにしました。"
     override val tooltipCanvasListenDrawing = "描いている間は聴けません。"
-    override val onpuPreparing = "音譜を用意しています…"
-    override val onpuPlaying = "音譜を鳴らしています。"
     override val onpuInterrupted = "音譜が中断されました。もう一度「聴く」を押してください。"
     override val onpuLoadFailed = "音譜を読み込めませんでした。もう一度押してください。"
     override val onpuUnavailable = "この作品からは音譜を作れません。"
@@ -109,7 +107,6 @@ object InkuStringsJa : InkuStrings {
     override val textSizeStandard = "標準"
     override val textSizeLarge = "大きめ"
     override val textSizeLargest = "最大"
-    override val worksTitle = "作品"
     override val historyWorkPackInvalidCanvas = "画面比が無いか不明な作品が含まれているため、作品パックを取り込めません。"
     override val renderInvalidCanvas = "この作品は画面比が無いか不明なため描けません。"
     override val exportInvalidCanvas = "画面比が無いか不明な作品が含まれているため、書き出せません。"
@@ -189,11 +186,8 @@ object InkuStringsJa : InkuStrings {
         else -> code.replace('_', ' ')
     }
 
-    override val demoPromptGenerationEmpty = "デモ指示文生成が空でした。"
-
     override val refinementFailed = "候補の生成に失敗しました。"
     override val refinementNeedsDescription = "この作品には記述が無いため、推敲の候補を作れません。記述から描いた作品を選んでください。"
-    override val refinementNeedsDdl = "この作品には指示書が無いため、推敲の候補を作れません。"
     override val refinementNoOtherCatalog = "別の色カタログがありません。"
 
     override val derivationOrigin = "起点"
@@ -295,7 +289,6 @@ object InkuStringsJa : InkuStrings {
     override val exportPngTooLarge = "PNG出力サイズが大きすぎます。キャンバス比率または出力サイズを下げてください。"
     override val exportPngHeightOutOfRange: (Int, Int) -> String = { min, max -> "PNGの高さは${min}〜${max}pxにしてください。テンプレートの高さを直してください。" }
     // Web's wording (`settingsPngAlpha`); the earlier label read the opposite way.
-    override val pngAlphaWhite = "白背景時アルファチャンネルを有効にする"
     override val watermarkTitle = "電子透かし"
     override val watermarkSubtitle = "書き出し画像に共通 core で見えない来歴メタデータを埋め込みます。インスタンス特定項目は既定オフです。"
     override val watermarkStatusOn = "有効"
@@ -326,8 +319,6 @@ object InkuStringsJa : InkuStrings {
     override val restoreDefaults = "デフォルト値に戻す"
     override val demo = "デモ"
     override val versionInfo = "バージョン情報"
-    override val promptLabel = "プロンプト"
-    override val confirmRestore: (Int) -> String = { count -> "${count}件を復元しますか？" }
     override val workTrashed = "ごみ箱に移動しました。"
     override val workDeleted = "完全に削除しました。"
     override val model = "モデル"
@@ -416,20 +407,15 @@ object InkuStringsJa : InkuStrings {
         else -> if (reason.isEmpty()) "検査で断られた" else "検査で断られた（$reason）"
     }
     override val renderExpression = "描画表現"
-    override val refinementElements = "描画要素"
     override val newApiKey = "新しいAPIキー"
     override val wildToggle = "筆致制限を外す"
     override val saijiki = "歳時記"
     override val saijikiDescriptionFallback = "記述の解釈に影響する語彙です。"
     override val lineage = "系譜"
-    override fun lineageGenerations(maximum: Int, current: Int) = "系譜 $maximum-$current"
     override val edit = "編集"
     override val renderExpressionSubtitle = "脱・規則化"
     override val colorCatalogAuto = "記述から自動選択"
     override val autoRepair = "補正"
-    override val rangeNumbers = "範囲の数"
-    override val rangeEditNote = "枠で範囲を確認できます。絵は「DDLから描画」で描き直します。"
-    override val rangeInvalid = "例：日本語は（横1/3-2/3、縦2/3〜1）、英語は (horizontal 1/3 to 2/3, vertical 2/3 to 1)。日本語のつなぎは 〜・～・~・-・－、英語は to・-・– です。数は0から1で、始まりを終わりより小さくしてください。枠は最後の有効な範囲を示しています。"
     override val rangeClose = "範囲の編集を閉じる"
     override val miscSubtitle = "言語・文字の大きさ・表示"
     override val description = "記述"
@@ -454,11 +440,9 @@ object InkuStringsJa : InkuStrings {
     override val apiKeyDeleteBody: (String) -> String = { name -> "$name の保存済みAPIキーを削除します。" }
     override val serviceDeleteBody: (String) -> String = { name -> "$name をモデル接続先から削除します。" }
     override val seconds: (Int) -> String = { seconds -> "${seconds}秒" }
-    override val llmSummary: (String) -> String = { model -> "LLM $model · デモ・描画の全工程で共通" }
     override val qualityTier: (String) -> String = { tier -> "品質: $tier" }
     override val downloadStateOf: (String, String) -> String = { state, progress -> "状態: $state$progress" }
 
-    override val worksScrollbarDescription = "作品のスクロールバー"
     override val listSeparator = "・"
     override val promptEmpty = "記述が空です。"
     override val exportFailed: (String) -> String = { format -> "$format の書き出しに失敗しました。" }

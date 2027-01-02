@@ -4,7 +4,6 @@ import app.inku.mobile.ui.sourceSection
 import app.inku.mobile.data.db.productFile
 import app.inku.mobile.ui.SETTING_KEY_SHOW_TOOLTIPS
 import app.inku.mobile.ui.parseShowTooltips
-import app.inku.mobile.ui.showTooltipsSetting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,11 +21,10 @@ class ShowTooltipsSettingTest {
     private val app by lazy { source("InkuApp.kt") }
     private val viewModel by lazy { source("InkuViewModel.kt") }
 
-    @Test fun theSettingIsStoredAndReadBack() {
+    @Test fun theStoredSettingIsReadBack() {
         assertEquals("show_tooltips", SETTING_KEY_SHOW_TOOLTIPS)
-        assertEquals("""{"enabled":false}""", showTooltipsSetting(false))
-        assertFalse(parseShowTooltips(showTooltipsSetting(false)))
-        assertTrue(parseShowTooltips(showTooltipsSetting(true)))
+        assertFalse(parseShowTooltips("""{"enabled":false}"""))
+        assertTrue(parseShowTooltips("""{"enabled":true}"""))
         // One who never chose, or a value that cannot be read, has the tooltips on.
         assertTrue(parseShowTooltips(null))
         assertTrue(parseShowTooltips("{}"))

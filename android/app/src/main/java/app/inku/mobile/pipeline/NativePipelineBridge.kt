@@ -57,8 +57,6 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun resolveInstructionLanguage(text: String, requested: String?, fallback: String): String?
     external override fun normalizeInstructionLanguage(value: String?, default: String): String?
 
-    external fun lineageGenerations(inputBytes: ByteArray): ByteArray
-    external override fun savedWork(inputBytes: ByteArray): ByteArray
     external fun workpackReadLine(line: ByteArray, lineNumber: Long): ByteArray
     external fun workpackPlan(request: ByteArray): ByteArray
     external fun workpackEncodeLine(request: ByteArray): ByteArray

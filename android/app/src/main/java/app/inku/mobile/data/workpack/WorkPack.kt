@@ -22,15 +22,6 @@ internal class WorkPack(
         return JSONObject(bytes.decodeToString())
     }
 
-    fun refinementCount(plan: JSONObject): Int {
-        val accepted = plan.getJSONArray("refinements").strings().toSet()
-        return (0 until entries.length()).count { index ->
-            val entry = entries.getJSONObject(index)
-            entry.getString("kind") == "refinement" && entry.getString("key") in accepted &&
-                !entry.getJSONObject("identity").isNull("saijiki")
-        }
-    }
-
     override fun close() { stagedFile.delete() }
 
     fun plan(existingWorks: JSONArray, nodeRoots: JSONObject, parents: JSONObject): JSONObject =

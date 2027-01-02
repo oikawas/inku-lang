@@ -23,7 +23,6 @@ object ColorCatalogs {
         val order = table.getJSONArray("swatch_key_order")
         (0 until order.length()).map { order.getString(it) }
     }
-    private val aliases: Map<String, String> by lazy { table.getJSONObject("renamed_catalog_ids").stringMap() }
     private val defaultId: String by lazy { table.getString("default_catalog_id") }
     val all: List<ColorCatalog> by lazy {
         val rows = table.getJSONArray("catalogs")
@@ -46,8 +45,4 @@ object ColorCatalogs {
 
     fun find(id: String?): ColorCatalog? = byId[id]
     fun get(id: String?): ColorCatalog = byId[id] ?: byId.getValue(defaultId)
-
-    // Resolve historical IDs only for display; work snapshots keep their drawn-with ID and colors.
-    fun currentDisplayCatalog(id: String?): ColorCatalog? = find(id?.let { aliases[it] ?: it } ?: defaultId)
-
 }

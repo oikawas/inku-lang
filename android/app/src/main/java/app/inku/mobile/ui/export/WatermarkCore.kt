@@ -77,25 +77,6 @@ data class WatermarkContext(
  * `watermark_svg`, `watermark_png`, and `watermark_read`.
  */
 object WatermarkCore {
-    fun applySvg(
-        svg: String,
-        settings: WatermarkSettings = WatermarkSettings(),
-        context: WatermarkContext = WatermarkContext(),
-        allowVisible: Boolean = true,
-    ): String {
-        if (!settings.enabled) return svg
-        val answer = SavedWorkCore.call(
-            JSONObject()
-                .put("action", "watermark_svg")
-                .put("svg", svg)
-                .put("settings", settings.toJson())
-                .put("context", context.toJson())
-                .put("allow_visible", allowVisible),
-        )
-        if (!answer.optBoolean("applied", false)) return svg
-        return answer.optString("svg", svg)
-    }
-
     fun applyPng(
         png: ByteArray,
         settings: WatermarkSettings = WatermarkSettings(),

@@ -258,8 +258,6 @@ data class ProviderAttempt(
     val maxAttempts: Int,
     val askedAgain: Boolean = false,
 ) {
-    val isRetry: Boolean get() = attempt > 1 && !askedAgain
-
     companion object {
         /** The core's report, or null for none, a broken snapshot, or an answer that cannot be read. */
         fun fromReport(executionId: String, report: ByteArray): ProviderAttempt? = runCatching {

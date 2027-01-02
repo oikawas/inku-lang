@@ -143,12 +143,6 @@ class ImageProvenanceTest {
     }
 
     /** Swift AppModel.swift:1337-1342 and the Web's `fillImageProvenance`. */
-    @Test fun aTypedNoteIsKeptAndABlankOneFilledAgain() {
-        assertEquals("自分の文" to true, provenanceAfterImageChosen("自分の文", typed = true, automatic = "ファイル名: a.jpg"))
-        assertEquals("ファイル名: a.jpg" to false, provenanceAfterImageChosen("  \n", typed = true, automatic = "ファイル名: a.jpg"))
-        assertEquals("ファイル名: b.jpg" to false, provenanceAfterImageChosen("ファイル名: a.jpg", typed = false, automatic = "ファイル名: b.jpg"))
-        assertEquals("" to false, provenanceAfterImageChosen("old", typed = false, automatic = ""))
-    }
 
     private val viewModel by lazy { productFile("android/app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText() }
 

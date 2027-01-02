@@ -205,11 +205,11 @@ class PhoneSeriesRunTest {
         assertTrue(phone.run.startTouches("parent", "series"))
         phone.ended()
         assertEquals(PhoneSeriesNotice.Nothing to "tool_change", phone.now.notice to phone.now.kind)
-        phone.run.start("parent", "series", "catalog_change", 3) { throw InkuFailure { it.refinementNeedsDdl } }
+        phone.run.start("parent", "series", "catalog_change", 3) { throw InkuFailure { it.refinementNoOtherCatalog } }
         phone.ended()
-        assertEquals(PhoneSeriesNotice.Failed(InkuStringsJa.refinementNeedsDdl), phone.now.notice)
+        assertEquals(PhoneSeriesNotice.Failed(InkuStringsJa.refinementNoOtherCatalog), phone.now.notice)
         assertTrue(phone.now.lanes.isEmpty())
-        assertEquals(listOf(PhoneRunBand.RefinementFailed(InkuStringsJa.refinementNeedsDdl, "series", "parent")), phone.bands)
+        assertEquals(listOf(PhoneRunBand.RefinementFailed(InkuStringsJa.refinementNoOtherCatalog, "series", "parent")), phone.bands)
         assertEquals(1, saves.saved.size)
         phone.drawsNext()
     }

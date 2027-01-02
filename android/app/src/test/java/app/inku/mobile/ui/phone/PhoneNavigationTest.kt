@@ -105,13 +105,4 @@ class PhoneNavigationTest {
         assertEquals(PhoneSheet.Make, state.sheet)
         assertEquals(PhoneRunBand.Failed("x", photo = true), acted[acted.size - 2])
     }
-
-    @Test
-    fun theSettingsCloseFromTheirOwnHeader() {
-        navigation.closeSettings()
-        assertEquals(PhoneNavigationState(), state)
-        navigation.open(PhoneRoute.Settings(SettingsPane.ChatGpt))
-        navigation.closeSettings()
-        assertTrue(state.path.isEmpty())
-    }
 }

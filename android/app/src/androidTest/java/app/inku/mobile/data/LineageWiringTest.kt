@@ -104,7 +104,7 @@ class LineageWiringTest {
             "子",
             lineage = LineageDeclaration(
                 parentNodeId = parentNodeId,
-                derivationKind = "touch_change",
+                derivationKind = "tool_change",
                 derivationMetadata = mapOf("b" to 1, "a" to 2),
             ),
         )
@@ -113,7 +113,7 @@ class LineageWiringTest {
         val edge = database.lineageDao().getEdgeByChildId(child.lineageNodeId!!)
         assertNotNull(edge)
         assertEquals(parentNodeId, edge!!.parentNodeId)
-        assertEquals("touch_change", edge.derivationKind)
+        assertEquals("tool_change", edge.derivationKind)
         assertEquals("""{"a":2,"b":1}""", edge.metadataJson)
         assertEquals(child.createdAt, edge.at)
     }
@@ -138,7 +138,7 @@ class LineageWiringTest {
         val a = save("祖")
         val b = save(
             "親",
-            lineage = LineageDeclaration(parentNodeId = a.lineageNodeId, derivationKind = "variation"),
+            lineage = LineageDeclaration(parentNodeId = a.lineageNodeId, derivationKind = "description_edit"),
         )
         val c = save(
             "子",
@@ -196,7 +196,7 @@ class LineageWiringTest {
     fun aRejectedDerivationLeavesNoRows() = runBlocking {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {
-                save("親のいない派生", lineage = LineageDeclaration(derivationKind = "touch_change"))
+                save("親のいない派生", lineage = LineageDeclaration(derivationKind = "tool_change"))
             }
         }
 
@@ -237,7 +237,7 @@ class LineageWiringTest {
         // Nothing can descend from the deleted work any more.
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {
-                save("消えた親からの派生", lineage = LineageDeclaration(parentNodeId = parent.lineageNodeId!!, derivationKind = "touch_change"))
+                save("消えた親からの派生", lineage = LineageDeclaration(parentNodeId = parent.lineageNodeId!!, derivationKind = "tool_change"))
             }
         }
     }

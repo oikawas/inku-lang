@@ -602,3 +602,27 @@ def test_line_animation_gif_keeps_every_frame_and_its_time(monkeypatch):
     gif.seek(2)
     assert gif.disposal_method == 1
     assert gif.tile[0][1] != (0, 0, 96, 64)
+
+
+def test_line_animation_gif_keeps_the_picture_whites_and_ground_among_many_colors():
+    """A palette spread over every color must not round the large areas to a neighbor."""
+    from PIL import ImageDraw
+
+    flat = [(255, 255, 255), (247, 245, 242), (211, 56, 28), (64, 64, 68)]
+    base = Image.new("RGB", (320, 200))
+    # Thousands of colors, each on only a pixel or two.
+    base.putdata([((x * 7 + y) % 256, (y * 5 + x // 3) % 256, (x + y * 3) % 256)
+                  for y in range(200) for x in range(320)])
+    draw = ImageDraw.Draw(base)
+    for index, color in enumerate(flat):
+        draw.rectangle((index * 80, 0, index * 80 + 79, 119), fill=color)
+    frames = [base.convert("RGBA"), base.convert("RGBA")]
+    ImageDraw.Draw(frames[1]).rectangle((0, 190, 40, 199), fill="black")
+    payload = animation_export._encode_frames(frames, [500, 500], "gif", gif_changes_only=True)
+    gif = Image.open(BytesIO(payload))
+    for index in range(gif.n_frames):
+        gif.seek(index)
+        decoded = gif.convert("RGB")
+        for position, color in enumerate(flat):
+            got = decoded.getpixel((position * 80 + 40, 60))
+            assert max(abs(a - b) for a, b in zip(got, color)) <= 3, (index, color, got)

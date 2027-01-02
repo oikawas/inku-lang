@@ -29,6 +29,14 @@ _TOO_MANY_SEQUENCE_FRAMES = "this resolution and transition pattern produce too 
 # The frames a shared GIF palette is read from, and the size each is reduced to.
 _PALETTE_SAMPLES = 8
 _PALETTE_SAMPLE_PIXELS = 1_000_000
+# The palette's three parts, of 255 colors in all: the most used colors as they
+# are (none within _PALETTE_FLAT_SPACING levels of another), then a median cut for the
+# shades that cover much of the picture, then MAXCOVERAGE for the rare hues.
+_PALETTE_FLAT_COLORS = 24
+_PALETTE_FLAT_SPACING = 1
+_PALETTE_MEDIAN_COLORS = 32
+# How far Pillow's lookup may take a flat color before the color taking it is dropped.
+_PALETTE_FLAT_TOLERANCE = 2
 
 # The root start tag of a saved SVG, read without an XML parser (see
 # _sequence_least_width). Only the forms below are read; anything else -- a
@@ -101,8 +109,9 @@ def _shared_palette(frames: list[Image.Image]) -> Image.Image:
     """One palette for every frame, read from a few frames spread over the animation.
 
     It leaves one of the 256 entries free for the writer's unchanged pixels.
-    NEAREST keeps the sampled colors as they are, and MAXCOVERAGE keeps the
-    white of the paper white.
+    NEAREST keeps the sampled colors as they are. No one method is enough:
+    MAXCOVERAGE alone moved a work's whites from 247 to 244, and a median cut
+    alone loses a small red shape.
     """
     last = len(frames) - 1
     picked = sorted({round(i * last / (_PALETTE_SAMPLES - 1)) for i in range(_PALETTE_SAMPLES)})
@@ -114,9 +123,54 @@ def _shared_palette(frames: list[Image.Image]) -> Image.Image:
         with frames[index].convert("RGB") as opaque:
             sheet.paste(opaque.resize(size, Image.Resampling.NEAREST), (0, row * size[1]))
     try:
-        return sheet.quantize(colors=255, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
+        flat: list[tuple[int, ...]] = []
+        for _, color in sorted(sheet.getcolors(sheet.width * sheet.height), reverse=True):
+            if all(_color_distance(color, kept) > _PALETTE_FLAT_SPACING for kept in flat):
+                flat.append(color)
+                if len(flat) == _PALETTE_FLAT_COLORS:
+                    break
+        shades = _quantized_colors(sheet, _PALETTE_MEDIAN_COLORS, Image.Quantize.MEDIANCUT)
+        hues = _quantized_colors(sheet, 255 - len(flat) - len(shades), Image.Quantize.MAXCOVERAGE)
     finally:
         sheet.close()
+    return _keeping_flat_colors(flat, shades + hues)
+
+
+def _color_distance(first: tuple[int, ...], second: tuple[int, ...]) -> int:
+    return max(abs(a - b) for a, b in zip(first, second))
+
+
+def _quantized_colors(image: Image.Image, count: int, method: Image.Quantize) -> list[tuple[int, ...]]:
+    with image.quantize(colors=count, method=method, dither=Image.Dither.NONE) as part:
+        values = part.getpalette()[:3 * count]
+    return [tuple(values[i:i + 3]) for i in range(0, len(values), 3)]
+
+
+def _keeping_flat_colors(flat: list[tuple[int, ...]], others: list[tuple[int, ...]]) -> Image.Image:
+    """The palette of both, without the others that take a flat color's pixels.
+
+    Pillow looks a color up by the corner of its 4-level cell, so 255 white
+    can go to a 251 beside it although white is in the palette.
+    """
+    row = Image.new("RGB", (len(flat), 1))
+    row.putdata(flat)
+    try:
+        while True:
+            colors = flat + others
+            palette = Image.new("P", (1, 1))
+            palette.putpalette([channel for color in colors for channel in color])
+            with row.quantize(palette=palette, dither=Image.Dither.NONE) as looked_up:
+                taking = {
+                    taken for index, color in enumerate(flat)
+                    if (taken := looked_up.getpixel((index, 0))) >= len(flat)
+                    and _color_distance(color, colors[taken]) > _PALETTE_FLAT_TOLERANCE
+                }
+            if not taking:
+                return palette
+            # Each pass drops at least one color, so it ends.
+            others = [color for index, color in enumerate(others, len(flat)) if index not in taking]
+    finally:
+        row.close()
 
 
 def _gif_frames(frames: list[Image.Image], palette: Image.Image | None) -> list[Image.Image]:

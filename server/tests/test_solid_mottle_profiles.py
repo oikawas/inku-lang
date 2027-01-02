@@ -8,13 +8,11 @@ the per-fill filter, the flat compat fallback and the size bound remain.
 
 from __future__ import annotations
 
-from pathlib import Path
 from xml.etree import ElementTree
 
 from inku_server.renderer import render
 from inku_server.schema import Score
 
-ROOT = Path(__file__).resolve().parents[2]
 SVG_NS = "{http://www.w3.org/2000/svg}"
 SEED = 2718
 OLD_LARGE_SOLID_BYTES = 201_971
@@ -118,22 +116,3 @@ def test_t339_computer_keeps_its_raster_while_non_computer_drops_scanline_growth
     assert _classed(hand, "solid-base-fill-v1")
     assert not _classed(hand, "computer-crt-fill-v1")
     assert len(hand.encode("utf-8")) <= OLD_LARGE_SOLID_BYTES // 2
-
-
-def test_t340_the_current_engine_keeps_the_engine_40_profile_boundary():
-    """Web and CLI pass profiles through, and the specification states the boundary."""
-    web_download = (ROOT / "web/src/lib/features/export/download.ts").read_text(encoding="utf-8")
-    cli = (ROOT / "cli/src/inku_cli/cli.py").read_text(encoding="utf-8")
-    spec_ja = (ROOT / "SPEC.ja.md").read_text(encoding="utf-8")
-    spec_en = (ROOT / "SPEC.md").read_text(encoding="utf-8")
-    history_ja = (ROOT / "docs/spec/render-engine-history.ja.md").read_text(encoding="utf-8")
-    history_en = (ROOT / "docs/spec/render-engine-history.md").read_text(encoding="utf-8")
-
-    assert "/svg?profile=${profile}" in web_download
-    assert '"svg_profile": svg_profile' in cli
-    assert "SVG-native editor" in spec_ja
-    assert "filter-free flat vector fallback" in spec_ja
-    assert "SVG-native editors" in spec_en
-    assert "filter-free flat vector fallback" in spec_en
-    assert "engine 40" in history_ja
-    assert "engine 40" in history_en

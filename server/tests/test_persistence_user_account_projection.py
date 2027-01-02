@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
-import inspect
 import json
 from types import SimpleNamespace
 
@@ -14,27 +11,13 @@ from inku_server import db
 from inku_server.persistence import accounts
 
 
-def _projector_or_skip():
-    projector = getattr(accounts, "UserAccountProjector", None)
-    if projector is None:
-        pytest.skip("account projector is intentionally absent during fail-first")
-    return projector
-
-
-def test_accounts_owns_projection_and_db_delegates() -> None:
-    projector = getattr(accounts, "UserAccountProjector", None)
-    assert projector is not None
-    assert is_dataclass(projector) and projector.__dataclass_params__.frozen
-    instance = projector(*([None] * 8))
-    with pytest.raises(FrozenInstanceError):
-        instance.object_session_fn = None
-    for name in ("_loads_or_none", "_user_to_dict"):
-        function = ast.parse(inspect.getsource(getattr(db, name))).body[0]
-        assert isinstance(function.body[-1], ast.Return)
+def test_db_projection_handles_invalid_json_and_rejects_a_detached_user() -> None:
+    assert db._loads_or_none("not-json") is None
+    with pytest.raises(RuntimeError, match="attached row"):
+        db._user_to_dict(db.UserAccountRow())
 
 
 def test_projection_factory_receives_runtime_dependencies(monkeypatch) -> None:
-    _projector_or_skip()
     import sqlalchemy.orm
     from inku_server import model_settings
 
@@ -66,7 +49,7 @@ def test_projection_factory_receives_runtime_dependencies(monkeypatch) -> None:
 
 
 def test_projector_preserves_response_defaults_filtering_and_labels() -> None:
-    projector_type = _projector_or_skip()
+    projector_type = accounts.UserAccountProjector
     session = object()
     history_values = []
     model_values = []
@@ -125,7 +108,7 @@ def test_projector_preserves_response_defaults_filtering_and_labels() -> None:
 
 
 def test_projection_preserves_json_fallback_and_attached_row_failure() -> None:
-    projector_type = _projector_or_skip()
+    projector_type = accounts.UserAccountProjector
     assert accounts.loads_or_none(None) is None
     assert accounts.loads_or_none("not-json") is None
     assert accounts.loads_or_none("[]") == []

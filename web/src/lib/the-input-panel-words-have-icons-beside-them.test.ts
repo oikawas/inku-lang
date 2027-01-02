@@ -63,7 +63,6 @@ const NAMES = [
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 135);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });

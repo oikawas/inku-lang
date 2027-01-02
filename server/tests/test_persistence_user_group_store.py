@@ -4,29 +4,13 @@ from __future__ import annotations
 
 import ast
 from dataclasses import FrozenInstanceError, is_dataclass
-import importlib
-import importlib.util
 import inspect
 from types import SimpleNamespace
 
 import pytest
 
 from inku_server import db
-
-groups = (
-    importlib.import_module("inku_server.persistence.groups")
-    if importlib.util.find_spec("inku_server.persistence.groups") is not None
-    else None
-)
-
-
-def _store_or_skip():
-    if groups is None:
-        pytest.skip("production groups module is intentionally absent during fail-first")
-    store = getattr(groups, "UserGroupStore", None)
-    if store is None:
-        pytest.skip("production user-group owner is intentionally absent during fail-first")
-    return store
+from inku_server.persistence import groups
 
 
 def test_persistence_groups_owns_store_and_db_delegates(
@@ -90,7 +74,7 @@ def test_persistence_groups_owns_store_and_db_delegates(
 
 
 def test_list_and_add_preserve_order_validation_projection_and_transaction() -> None:
-    store_type = _store_or_skip()
+    store_type = groups.UserGroupStore
 
     def fail_if_opened() -> None:
         raise AssertionError("invalid group name must not open a session")
@@ -157,7 +141,7 @@ def test_list_and_add_preserve_order_validation_projection_and_transaction() -> 
 
 
 def test_update_preserves_validation_missing_and_commit_refresh() -> None:
-    store_type = _store_or_skip()
+    store_type = groups.UserGroupStore
 
     def fail_if_opened() -> None:
         raise AssertionError("invalid group name must not open a session")
@@ -202,7 +186,7 @@ def test_update_preserves_validation_missing_and_commit_refresh() -> None:
 
 
 def test_delete_preserves_in_use_missing_acl_cleanup_and_commit_order() -> None:
-    store_type = _store_or_skip()
+    store_type = groups.UserGroupStore
     row = SimpleNamespace(id="g", name="Group", at=1)
 
     class Query:
@@ -268,7 +252,7 @@ def test_delete_preserves_in_use_missing_acl_cleanup_and_commit_order() -> None:
 
 
 def test_store_exceptions_propagate() -> None:
-    store_type = _store_or_skip()
+    store_type = groups.UserGroupStore
 
     class Query:
         def order_by(self, _clause: object) -> Query:

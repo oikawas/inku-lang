@@ -4,30 +4,13 @@ from __future__ import annotations
 
 import ast
 from dataclasses import FrozenInstanceError, is_dataclass
-import importlib
-import importlib.util
 import inspect
 from types import SimpleNamespace
 
 import pytest
 
 from inku_server import db
-
-
-accounts = (
-    importlib.import_module("inku_server.persistence.accounts")
-    if importlib.util.find_spec("inku_server.persistence.accounts") is not None
-    else None
-)
-
-
-def _reader_or_skip():
-    if accounts is None:
-        pytest.skip("production accounts module is intentionally absent during fail-first")
-    reader = getattr(accounts, "UserAccountReader", None)
-    if reader is None:
-        pytest.skip("production user-account owner is intentionally absent during fail-first")
-    return reader
+from inku_server.persistence import accounts
 
 
 def test_persistence_accounts_owns_reader_and_db_delegates(
@@ -81,7 +64,7 @@ def test_persistence_accounts_owns_reader_and_db_delegates(
 
 
 def test_list_and_get_preserve_join_order_group_lookup_and_projection() -> None:
-    reader_type = _reader_or_skip()
+    reader_type = accounts.UserAccountReader
     first = SimpleNamespace(id="u1", username="alpha", group_id="g1")
     second = SimpleNamespace(id="u2", username="beta", group_id=None)
     group = SimpleNamespace(id="g1", name="Group")
@@ -152,7 +135,7 @@ def test_list_and_get_preserve_join_order_group_lookup_and_projection() -> None:
 
 
 def test_authentication_preserves_strip_dummy_hash_and_success_projection() -> None:
-    reader_type = _reader_or_skip()
+    reader_type = accounts.UserAccountReader
     row = SimpleNamespace(id="u", username="name", password_hash="real-hash", group_id="g")
     group = SimpleNamespace(name="Group")
 
@@ -209,7 +192,7 @@ def test_authentication_preserves_strip_dummy_hash_and_success_projection() -> N
 
 
 def test_reader_exceptions_propagate() -> None:
-    reader_type = _reader_or_skip()
+    reader_type = accounts.UserAccountReader
 
     class Session:
         def __enter__(self) -> Session:

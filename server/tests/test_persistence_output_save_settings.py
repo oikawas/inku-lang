@@ -13,13 +13,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "OutputSaveSettingsStore", None)
-    if store is None:
-        pytest.skip("output-save settings store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_output_save_settings_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -67,7 +60,6 @@ def test_settings_owns_output_save_settings_and_db_delegates(
 
 
 def test_output_save_normalization_preserves_defaults_and_validation() -> None:
-    _store_or_skip()
     default = settings.normalize_output_save_settings(None)
     assert default == settings.OUTPUT_SAVE_DEFAULT_SETTINGS
     assert default is not settings.OUTPUT_SAVE_DEFAULT_SETTINGS
@@ -103,7 +95,7 @@ class _AppSettings:
 
 
 def test_output_save_store_preserves_read_and_write() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.OutputSaveSettingsStore
     missing = _AppSettings(None)
     assert store_type(missing).get() == settings.OUTPUT_SAVE_DEFAULT_SETTINGS
     assert missing.calls == [("read", settings.OUTPUT_SAVE_SETTINGS_KEY)]
@@ -133,7 +125,7 @@ def test_output_save_store_preserves_read_and_write() -> None:
 
 
 def test_output_save_store_preserves_validation_and_exceptions() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.OutputSaveSettingsStore
     dependency = _AppSettings(None)
     store = store_type(dependency)
     with pytest.raises(ValueError, match="absolute path"):

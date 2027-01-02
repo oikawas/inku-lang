@@ -13,13 +13,6 @@ from inku_server.persistence import settings
 from inku_server.limits import normalize_render_limit_settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "RenderLimitSettingsStore", None)
-    if store is None:
-        pytest.skip("render-limit settings store is intentionally absent during fail-first")
-    return store
-
-
 def test_render_limits_use_core_rounding_for_saved_values():
     rounded = normalize_render_limit_settings({
         "max_instructions": "1_000", "max_generated_svg_mib": "1_0",
@@ -100,7 +93,7 @@ class _AppSettings:
 
 
 def test_render_limit_store_normalizes_every_read() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.RenderLimitSettingsStore
     dependency = _AppSettings({"known": "7"})
     seen: list[object] = []
 
@@ -114,7 +107,7 @@ def test_render_limit_store_normalizes_every_read() -> None:
 
 
 def test_render_limit_store_merges_only_known_keys_then_normalizes() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.RenderLimitSettingsStore
     dependency = _AppSettings({"known": 1, "other": 2}, write_result="stored")
     seen: list[object] = []
 
@@ -137,7 +130,7 @@ def test_render_limit_store_merges_only_known_keys_then_normalizes() -> None:
 
 
 def test_render_limit_store_preserves_non_dict_updates_and_exceptions() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.RenderLimitSettingsStore
     dependency = _AppSettings(None)
     calls: list[object] = []
 

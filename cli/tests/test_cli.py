@@ -594,6 +594,11 @@ def test_compose_response_as_paint_result_uses_effective_ddl():
 
 def test_compose_response_as_paint_result_carries_coerce_diagnostics():
     diagnostics = {
+        "pipeline_diagnostics": {
+            "upstream_diagnostics": [{"reason": "unresolved_clause"}],
+            "downstream_diagnostics": [],
+        },
+        "compiler_outcome": "partial",
         "coerce_branch_counts": {"with_ddl_coverage": 2},
         "coerce_relation_input_count": 3,
         "coerce_relation_output_count": 2,
@@ -2875,7 +2880,7 @@ def test_render_score_refuses_to_guess_when_the_server_will_not_say(monkeypatch)
         json.dumps({"version": "0.1.0", "background": "white", "instructions": []}),
         "--color-catalog", "default",
     ])
-    with pytest.raises(cli.CliError, match="/api/render-score"):
+    with pytest.raises(cli.CliError, match="/api/render-score: connection refused"):
         cli.command_render_score(args)
 
     incomplete = {key: value for key, value in SERVER_INFO.items() if key != "render_engine_version"}
@@ -3793,7 +3798,7 @@ REPLAY_WORK = {
 }
 
 
-def _replay_client(work=REPLAY_WORK, replayed_svg="<svg>replayed</svg>"):
+def _replay_client(work=REPLAY_WORK, replayed_svg="<svg>replayed</svg>", *, refusal=None):
     """A client for `replay`: the work's lineage, the replay and the child save."""
 
     class FakeClient:
@@ -3805,6 +3810,8 @@ def _replay_client(work=REPLAY_WORK, replayed_svg="<svg>replayed</svg>"):
             if path == f"/api/history/{work['id']}/lineage":
                 return {"nodes": [{"id": work["lineage_node_id"], "history": dict(work)}]}, None
             if path == "/api/render-score":
+                if refusal:
+                    raise cli.CliError(refusal)
                 return {
                     "score": work["score"],
                     "svg": replayed_svg,
@@ -3828,6 +3835,11 @@ def _run_replay(monkeypatch, capsys, client, *extra_argv):
     args = cli.build_parser().parse_args(["replay", REPLAY_WORK["id"], *extra_argv])
     assert cli.command_replay(args) == 0
     return json.loads(capsys.readouterr().out)
+
+
+def test_replay_reports_the_server_refusal(monkeypatch, capsys):
+    with pytest.raises(cli.CliError, match="/api/render-score: HTTP 404 unknown work"):
+        _run_replay(monkeypatch, capsys, _replay_client(refusal="HTTP 404 unknown work"))
 
 
 def test_replay_lets_the_server_draw_from_the_saved_work(monkeypatch, capsys):

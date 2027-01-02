@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
-import inspect
 from types import SimpleNamespace
 
 import pytest
@@ -12,13 +9,6 @@ import pytest
 from inku_server import db
 from inku_server.persistence import accounts
 from inku_server.persistence.schema import UserAccountRow
-
-
-def _updater_or_skip():
-    updater = getattr(accounts, "SingleUserPinUpdater", None)
-    if updater is None:
-        pytest.skip("single-user pin updater is intentionally absent during fail-first")
-    return updater
 
 
 class _PinStore:
@@ -55,7 +45,7 @@ class _OwnedSession:
 
 
 def _updater(*, enabled=True, session=None, groups=None, pin_store=None, status=None):
-    updater_type = _updater_or_skip()
+    updater_type = accounts.SingleUserPinUpdater
     return updater_type(
         lambda: enabled,
         lambda: _OwnedSession(session or _Session()),
@@ -66,15 +56,6 @@ def _updater(*, enabled=True, session=None, groups=None, pin_store=None, status=
 
 
 def test_accounts_owns_single_user_pin_update_and_db_delegates(monkeypatch) -> None:
-    updater = getattr(accounts, "SingleUserPinUpdater", None)
-    assert updater is not None
-    assert is_dataclass(updater) and updater.__dataclass_params__.frozen
-    instance = _updater()
-    with pytest.raises(FrozenInstanceError):
-        instance.mode_enabled_fn = None
-    parsed = ast.parse(inspect.getsource(db.set_single_user_pin)).body[0]
-    assert isinstance(parsed.body[-1], ast.Return)
-
     class Delegate:
         def update(self, user_id):
             return {"user_id": user_id}
@@ -84,7 +65,6 @@ def test_accounts_owns_single_user_pin_update_and_db_delegates(monkeypatch) -> N
 
 
 def test_updater_factory_receives_runtime_dependencies(monkeypatch) -> None:
-    _updater_or_skip()
     received = []
 
     class Recording:

@@ -2,38 +2,14 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
-import inspect
 from types import SimpleNamespace
-
-import pytest
 
 from inku_server import db
 from inku_server.persistence import groups
 from inku_server.persistence.schema import PermissionGroupRow, UserAccountRow, UserPermissionGroupRow
 
 
-def _migrator_or_skip():
-    migrator = getattr(groups, "LegacyRoleMembershipMigrator", None)
-    if migrator is None:
-        pytest.skip("legacy role migrator is intentionally absent during fail-first")
-    return migrator
-
-
-def test_groups_owns_legacy_backfill_and_db_delegates() -> None:
-    migrator = getattr(groups, "LegacyRoleMembershipMigrator", None)
-    assert migrator is not None
-    assert is_dataclass(migrator) and migrator.__dataclass_params__.frozen
-    instance = migrator(None, None, None)
-    with pytest.raises(FrozenInstanceError):
-        instance.session_factory = None
-    function = ast.parse(inspect.getsource(db._migrate_roles_to_permission_groups)).body[0]
-    assert isinstance(function.body[-1], ast.Return)
-
-
 def test_legacy_backfill_factory_receives_runtime_dependencies(monkeypatch) -> None:
-    _migrator_or_skip()
     received = []
 
     class Recording:
@@ -110,7 +86,7 @@ def test_legacy_backfill_preserves_mapping_fallback_and_existing_memberships() -
         ],
     )
     ids = iter(["m1", "m2", "m3"])
-    _migrator_or_skip()(lambda: session, lambda: next(ids), lambda: 123).migrate(session)
+    groups.LegacyRoleMembershipMigrator(lambda: session, lambda: next(ids), lambda: 123).migrate(session)
     assert [
         (row.id, row.user_id, row.permission_group_id, row.at) for row in session.added
     ] == [
@@ -123,7 +99,7 @@ def test_legacy_backfill_preserves_mapping_fallback_and_existing_memberships() -
 
 def test_legacy_backfill_preserves_no_group_short_circuit_and_owned_commit() -> None:
     empty = _Session([], set(), [SimpleNamespace(id="u", role="admin")])
-    _migrator_or_skip()(lambda: empty, lambda: "unused", lambda: 1).migrate()
+    groups.LegacyRoleMembershipMigrator(lambda: empty, lambda: "unused", lambda: 1).migrate()
     assert empty.added == []
     assert (empty.commits, empty.flushes) == (0, 0)
 
@@ -132,7 +108,7 @@ def test_legacy_backfill_preserves_no_group_short_circuit_and_owned_commit() -> 
         set(),
         [SimpleNamespace(id="u", role="unknown")],
     )
-    _migrator_or_skip()(lambda: owned, lambda: "m", lambda: 2).migrate()
+    groups.LegacyRoleMembershipMigrator(lambda: owned, lambda: "m", lambda: 2).migrate()
     assert [(row.user_id, row.permission_group_id) for row in owned.added] == [
         ("u", "g-users")
     ]

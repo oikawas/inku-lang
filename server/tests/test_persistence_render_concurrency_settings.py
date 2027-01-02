@@ -12,15 +12,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "RenderConcurrencySettingsStore", None)
-    if store is None:
-        pytest.skip(
-            "render-concurrency settings store is intentionally absent during fail-first"
-        )
-    return store
-
-
 def test_settings_owns_render_concurrency_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -71,7 +62,6 @@ def test_settings_owns_render_concurrency_and_db_delegates(
 
 
 def test_render_concurrency_normalization_preserves_defaults_and_range() -> None:
-    _store_or_skip()
     default = settings.normalize_render_concurrency_settings(None)
     assert default == settings.RENDER_CONCURRENCY_DEFAULT_SETTINGS
     assert default is not settings.RENDER_CONCURRENCY_DEFAULT_SETTINGS
@@ -108,7 +98,7 @@ class _AppSettings:
 
 
 def test_render_concurrency_store_preserves_read_and_write() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.RenderConcurrencySettingsStore
     missing = _AppSettings(None)
     assert store_type(missing).get() == settings.RENDER_CONCURRENCY_DEFAULT_SETTINGS
     assert missing.calls == [("read", settings.RENDER_CONCURRENCY_SETTINGS_KEY)]
@@ -128,7 +118,7 @@ def test_render_concurrency_store_preserves_read_and_write() -> None:
 
 
 def test_render_concurrency_store_preserves_validation_and_exceptions() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.RenderConcurrencySettingsStore
     dependency = _AppSettings(None)
     store = store_type(dependency)
     with pytest.raises(ValueError, match="server_limit must be between 1 and 16"):

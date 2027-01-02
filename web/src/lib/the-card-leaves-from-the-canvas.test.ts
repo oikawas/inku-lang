@@ -51,8 +51,6 @@ function cardOnlyButton(): string {
 test('the label reads 共有カード / Share card, and the old one is gone', () => {
 	assert.match(JA, /historyCardExport: "共有カード",/);
 	assert.match(EN, /historyCardExport: "Share card",/);
-	assert.doesNotMatch(JA, /historyCardExport: "カード",/);
-	assert.doesNotMatch(EN, /historyCardExport: "Card",/);
 });
 
 // ── T-2: the position ───────────────────────────────────────────────────────

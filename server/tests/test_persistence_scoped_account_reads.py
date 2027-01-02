@@ -12,13 +12,6 @@ from inku_server import db
 from inku_server.persistence import accounts
 
 
-def _reader_or_skip():
-    reader = accounts.UserAccountReader
-    if not hasattr(reader, "list_users_for_actor") or not hasattr(reader, "list_group_peers"):
-        pytest.skip("scoped account reads are intentionally absent during fail-first")
-    return reader
-
-
 def test_accounts_owns_scoped_reads_and_db_delegates(monkeypatch: pytest.MonkeyPatch) -> None:
     reader = accounts.UserAccountReader
     assert hasattr(reader, "list_users_for_actor"), "account owner must own actor-scoped lists"
@@ -63,7 +56,7 @@ def test_accounts_owns_scoped_reads_and_db_delegates(monkeypatch: pytest.MonkeyP
 
 
 def test_actor_scoped_list_preserves_roles_group_filter_order_and_early_return() -> None:
-    reader_type = _reader_or_skip()
+    reader_type = accounts.UserAccountReader
     alpha = SimpleNamespace(id="a", username="alpha", group_id="g")
     beta = SimpleNamespace(id="b", username="beta", group_id="g")
 
@@ -136,7 +129,7 @@ def test_actor_scoped_list_preserves_roles_group_filter_order_and_early_return()
 
 
 def test_group_peers_preserve_early_empty_scope_filter_order_and_projection() -> None:
-    reader_type = _reader_or_skip()
+    reader_type = accounts.UserAccountReader
     caller = SimpleNamespace(id="u", group_id="g")
     peers = [SimpleNamespace(id="a", username="alpha"), SimpleNamespace(id="b", username="beta")]
 
@@ -195,7 +188,7 @@ def test_group_peers_preserve_early_empty_scope_filter_order_and_projection() ->
 
 
 def test_scoped_reader_exceptions_propagate() -> None:
-    reader_type = _reader_or_skip()
+    reader_type = accounts.UserAccountReader
 
     class Session:
         def __enter__(self) -> Session:

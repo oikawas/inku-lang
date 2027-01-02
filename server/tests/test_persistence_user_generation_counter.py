@@ -13,13 +13,6 @@ from inku_server import db
 from inku_server.persistence import accounts
 
 
-def _counter_or_skip():
-    counter = getattr(accounts, "UserGenerationCounter", None)
-    if counter is None:
-        pytest.skip("generation counter is intentionally absent during fail-first")
-    return counter
-
-
 def test_accounts_owns_generation_counter_and_db_delegates(monkeypatch: pytest.MonkeyPatch) -> None:
     counter = getattr(accounts, "UserGenerationCounter", None)
     assert counter is not None, "persistence.accounts must own atomic generation counts"
@@ -78,7 +71,7 @@ class _Session:
 
 
 def test_generation_counter_rejects_nonpositive_amount_before_opening_session() -> None:
-    counter_type = _counter_or_skip()
+    counter_type = accounts.UserGenerationCounter
     opened = False
 
     def factory() -> _Session:
@@ -94,7 +87,7 @@ def test_generation_counter_rejects_nonpositive_amount_before_opening_session() 
 
 
 def test_generation_counter_preserves_atomic_sql_and_transaction_results() -> None:
-    counter_type = _counter_or_skip()
+    counter_type = accounts.UserGenerationCounter
     missing = _Session(rowcount=0)
     assert counter_type(lambda: missing).increment_user_generation_count("missing", 2) is None
     assert missing.events[-1] == "rollback"
@@ -117,7 +110,7 @@ def test_generation_counter_preserves_atomic_sql_and_transaction_results() -> No
 
 
 def test_generation_counter_propagates_execute_errors() -> None:
-    counter_type = _counter_or_skip()
+    counter_type = accounts.UserGenerationCounter
 
     class BrokenSession(_Session):
         def execute(self, _statement: object, _params: dict[str, object]) -> object:

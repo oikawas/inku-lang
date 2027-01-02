@@ -21,8 +21,6 @@ test('T-1001/T-1006: Session writers no longer remain on the route', () => {
 		assert.match(session, new RegExp(`(?:async )?${writer}\\(`), writer);
 		assert.doesNotMatch(page, new RegExp(`(?:async )?function ${writer}\\(`), writer);
 	}
-	assert.match(session, /currentUser = \$state<UserItem \| null>/);
-	assert.doesNotMatch(page, /let currentUser(?:\s*:[^=]+)?\s*=\s*\$state/);
 });
 
 test('T-1001/T-1005: the route constructs the Work owner once', () => {

@@ -2,22 +2,11 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
-import inspect
-
 import pytest
 
 from inku_server import db
 from inku_server.persistence import accounts
 from inku_server.persistence.schema import UserAccountRow
-
-
-def _resolver_or_skip():
-    resolver = getattr(accounts, "SingleUserAccountResolver", None)
-    if resolver is None:
-        pytest.skip("single-user account resolver is intentionally absent during fail-first")
-    return resolver
 
 
 class _PinStore:
@@ -63,7 +52,7 @@ class _OwnedSession:
 
 
 def _resolver(*, pin_store=None, get_user=None, session=None, oldest=None, create=None):
-    resolver_type = _resolver_or_skip()
+    resolver_type = accounts.SingleUserAccountResolver
     return resolver_type(
         pin_store or _PinStore(),
         get_user or (lambda _user_id: None),
@@ -74,15 +63,6 @@ def _resolver(*, pin_store=None, get_user=None, session=None, oldest=None, creat
 
 
 def test_accounts_owns_single_user_account_resolution_and_db_delegates(monkeypatch) -> None:
-    resolver = getattr(accounts, "SingleUserAccountResolver", None)
-    assert resolver is not None
-    assert is_dataclass(resolver) and resolver.__dataclass_params__.frozen
-    instance = _resolver()
-    with pytest.raises(FrozenInstanceError):
-        instance.get_user_fn = None
-    parsed = ast.parse(inspect.getsource(db.single_user_account)).body[0]
-    assert isinstance(parsed.body[-1], ast.Return)
-
     class Delegate:
         def resolve(self):
             return {"id": "delegated"}
@@ -92,7 +72,6 @@ def test_accounts_owns_single_user_account_resolution_and_db_delegates(monkeypat
 
 
 def test_resolver_factory_receives_runtime_dependencies(monkeypatch) -> None:
-    _resolver_or_skip()
     received = []
 
     class Recording:

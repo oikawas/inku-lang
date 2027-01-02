@@ -1,21 +1,25 @@
-// @ts-nocheck -- this focused component test runs under Vitest, not svelte-check.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
-import PipelineStatus from './PipelineStatus.svelte';
-import { setLang } from '../i18n/index.svelte';
 import { ja } from '../i18n/ja';
 import { en } from '../i18n/en';
 
-function view(patch: { tag: string; candidate: { source: string }; unread_words_not_kept?: { hole_id: string; words: string[] }[] } | null) {
-	return render(PipelineStatus, { props: {
-		patch, committedDdl: 'original', diagnostics: [], diagnosticsUnavailable: false,
-		busy: false, reason: null, onApprove: () => {}, onDecline: () => {},
-	} }).body;
-}
+const source = readFileSync(new URL('./PipelineStatus.svelte', import.meta.url), 'utf8');
+const notice = source.slice(source.indexOf('{#if patch}'), source.indexOf('{#if completionIssues'));
+const harness = `<script>
+	let { patch, strings, language } = $props();
+	const t = () => strings, getLang = () => language, committedDdl = 'original';
+	const busy = false, actionError = null, interruptedSend = false, onApprove = () => {}, onDecline = () => {};
+</script>${notice}`;
+const code = compile(harness, { generate: 'server', filename: 'pipeline-patch.svelte' }).js.code
+	.replace(/(['"])svelte\/internal\/server\1/g, JSON.stringify(import.meta.resolve('svelte/internal/server')));
+const component = (await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))).default;
 
 for (const [language, strings, separator] of [['ja', ja, '、'], ['en', en, ', ']] as const) {
+	const view = (patch: unknown) => render(component, { props: { patch, strings, language } }).body;
 	test(`${language}: unread words appear in author order between comparison and actions`, () => {
-		setLang(language);
 		const html = view({ tag: 'awaiting_patch_approval', candidate: { source: 'proposal' }, unread_words_not_kept: [
 			{ hole_id: 'one', words: ['青い', '<b>作者</b>'] },
 			{ hole_id: 'two', words: ['  unchanged  '] },
@@ -32,7 +36,6 @@ for (const [language, strings, separator] of [['ja', ja, '、'], ['en', en, ', '
 	});
 
 	test(`${language}: absent or empty unread words add no notice`, () => {
-		setLang(language);
 		for (const unread of [undefined, [], [{ hole_id: 'one', words: [] }]]) {
 			const html = view({ tag: 'awaiting_patch_approval', candidate: { source: 'proposal' }, unread_words_not_kept: unread });
 			assert.ok(!html.includes('pipeline-unread-not-kept'));

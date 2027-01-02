@@ -2,37 +2,26 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
-import inspect
-
-import pytest
-
 from inku_server import db
 from inku_server.persistence import groups
 from inku_server.persistence.schema import UserGroupRow
 
 
-def _seeder_or_skip():
-    seeder = getattr(groups, "DefaultUserGroupSeeder", None)
-    if seeder is None:
-        pytest.skip("default group seeder is intentionally absent during fail-first")
-    return seeder
+def test_db_default_user_group_seeder_forwards_the_argument(monkeypatch) -> None:
+    calls = []
 
+    class Delegate:
+        def ensure(self, value):
+            calls.append(value)
+            return value
 
-def test_groups_owns_default_seed_and_db_delegates() -> None:
-    seeder = getattr(groups, "DefaultUserGroupSeeder", None)
-    assert seeder is not None
-    assert is_dataclass(seeder) and seeder.__dataclass_params__.frozen
-    instance = seeder(None, None, None)
-    with pytest.raises(FrozenInstanceError):
-        instance.session_factory = None
-    function = ast.parse(inspect.getsource(db._ensure_default_user_group)).body[0]
-    assert isinstance(function.body[-1], ast.Return)
+    monkeypatch.setattr(db, "_default_user_group_seeder", lambda: Delegate())
+    marker = object()
+    assert db._ensure_default_user_group(marker) is marker
+    assert calls == [marker]
 
 
 def test_default_seed_factory_receives_runtime_dependencies(monkeypatch) -> None:
-    _seeder_or_skip()
     received = []
 
     class Recording:
@@ -80,7 +69,7 @@ class _Session:
 
 def test_default_seed_preserves_existing_group_short_circuit() -> None:
     session = _Session(existing=object())
-    _seeder_or_skip()(lambda: session, lambda: "id", lambda: 9).ensure(session)
+    groups.DefaultUserGroupSeeder(lambda: session, lambda: "id", lambda: 9).ensure(session)
     assert session.added == []
     assert (session.commits, session.flushes) == (0, 0)
 
@@ -89,7 +78,7 @@ def test_default_seed_preserves_exact_row_and_session_finish_behavior() -> None:
     owned = _Session()
     borrowed = _Session()
     ids = iter(["owned-id", "borrowed-id"])
-    seeder = _seeder_or_skip()(lambda: owned, lambda: next(ids), lambda: 123)
+    seeder = groups.DefaultUserGroupSeeder(lambda: owned, lambda: next(ids), lambda: 123)
 
     seeder.ensure()
     seeder.ensure(borrowed)

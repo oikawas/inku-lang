@@ -14,13 +14,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "UserDemoSettingsStore", None)
-    if store is None:
-        pytest.skip("demo settings store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_demo_settings_and_db_delegates(monkeypatch: pytest.MonkeyPatch) -> None:
     store = getattr(settings, "UserDemoSettingsStore", None)
     assert store is not None, "persistence.settings must own user demo settings"
@@ -66,7 +59,6 @@ def test_settings_owns_demo_settings_and_db_delegates(monkeypatch: pytest.Monkey
 
 
 def test_demo_settings_preserves_defaults_and_legacy_model_pair() -> None:
-    _store_or_skip()
     default = settings.normalize_demo_settings({})
     assert default == settings.DEMO_DEFAULT_SETTINGS
     legacy = settings.normalize_demo_settings(
@@ -83,7 +75,6 @@ def test_demo_settings_preserves_defaults_and_legacy_model_pair() -> None:
 
 
 def test_demo_settings_preserves_validation_and_ranges() -> None:
-    _store_or_skip()
     cases = (
         ([], "must be an object"),
         ({"prompt_provider": " "}, "prompt provider is required"),
@@ -144,7 +135,7 @@ class _Session:
 
 
 def _build(session: _Session):
-    return _store_or_skip()(lambda: session)
+    return settings.UserDemoSettingsStore(lambda: session)
 
 
 def test_demo_settings_preserves_read_write_fallbacks_and_exceptions() -> None:

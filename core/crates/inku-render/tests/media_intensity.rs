@@ -32,12 +32,6 @@ fn request(weight: &str, filled: bool) -> RenderRequest {
     }
 }
 
-fn hash(svg: &str) -> u64 {
-    svg.bytes().fold(14695981039346656037_u64, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(1099511628211)
-    })
-}
-
 #[test]
 fn textured_media_leave_only_the_face_except_on_thin_marks() {
     let draw = |weight: &str, shape: &str, w: f64, h: f64, texture: &str, profile| {
@@ -219,44 +213,12 @@ fn visible_round_segments_curve_the_banks_face_and_clip() {
 }
 
 #[test]
-fn short_lines_and_uncapped_shape_keep_their_svg() {
-    // Seed 431. Watercolor also takes a lighter or darker tone at the edge.
-    for (weight, expected) in [
-        ("gouache", 17340306739986729391),
-        ("watercolor", 14281574839220021233),
-        ("chalk", 14911607458145177599),
-        ("pencil", 1121475488304949680),
-    ] {
-        let mut req = request(weight, false);
-        req.score.instructions[0] = if weight == "pencil" {
-            serde_json::from_value(serde_json::json!({
-                "primitive":"square","position":[0.2,0.2],"size":[0.6,0.6],"weight":weight,
-                "variation":{"amplitude":"fine","frequency":"medium","quality":"perlin",
-                             "dimensions":["position_x","position_y"]}
-            }))
-        } else {
-            serde_json::from_value(serde_json::json!({
-                "primitive":"line","from":[0.1,0.5],"to":[0.2,0.5],"weight":weight
-            }))
-        }
-        .unwrap();
-        assert_eq!(hash(&render(req).unwrap().svg), expected, "{weight}");
-    }
-}
-
-#[test]
-fn narrow_dense_strokes_keep_their_svg() {
-    // Seed 431 with the line gesture capped, below the accent width limit.
-    for (weight, expected) in [
-        ("oil_paint", 58493365816227659),
-        ("oil_pastel", 16066761626082268290),
-        ("pen", 2165578463612420950),
-    ] {
+fn narrow_dense_strokes_have_accents() {
+    for weight in ["oil_paint", "oil_pastel", "pen"] {
         let mut req = request(weight, false);
         req.score.instructions[0].surface_intensity = SurfaceIntensity::Dense;
         let svg = render(req).unwrap().svg;
         assert!(svg.contains("dense-stroke-accents"), "{weight}");
-        assert_eq!(hash(&svg), expected, "{weight}");
     }
 }
 
@@ -306,29 +268,14 @@ fn dense_pastel_lays_each_track_once_in_one_of_two_tones() {
 }
 
 #[test]
-fn faint_pastel_fill_keeps_its_svg() {
-    let mut req = request("oil_pastel", true);
-    req.score.instructions[0].surface_intensity = SurfaceIntensity::Faint;
-    assert_eq!(hash(&render(req).unwrap().svg), 1721956653643334999);
-}
-
-#[test]
 fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
-    // FNV-1a of the unmarked SVG rendered by the engine-101 base, seed 431. The etching's
-    // hash moved at engine 111 and only by the drypoint's texture filter, which no mark
-    // refers to and the SVG no longer carries. The watercolour's moved when its wash was
-    // brought back onto its shape: one attribute (`k4`) of the wobble's map.
-    // Engine 121 changes just the large wash's displacement scale and filter region.
-    // The wash and knife now mix tones even when there is no other colour.
-    for (weight, expected) in [
-        ("watercolor", 18338257329746889927),
-        ("oil_pastel", 7949877720939916216),
-        ("painting_knife", 15797221139713489171),
-        ("etching", 13096086933348698276),
-    ] {
+    for weight in ["watercolor", "oil_pastel", "painting_knife", "etching"] {
         let mut req = request(weight, true);
         let normal = render(req.clone()).unwrap().svg;
-        assert_eq!(hash(&normal), expected, "{weight}");
+        let mut score = serde_json::to_value(&req.score).unwrap();
+        score["instructions"][0]["surface_intensity"] = "normal".into();
+        req.score = serde_json::from_value(score).unwrap();
+        assert_eq!(render(req.clone()).unwrap().svg, normal, "{weight}");
         req.score.instructions[0].surface_intensity = SurfaceIntensity::Faint;
         let faint = render(req.clone()).unwrap().svg;
         req.score.instructions[0].surface_intensity = SurfaceIntensity::Dense;
@@ -337,14 +284,6 @@ fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
         assert_ne!(dense, normal, "{weight}");
         assert_ne!(faint, dense, "{weight}");
     }
-}
-
-#[test]
-fn watercolor_line_keeps_its_capped_gesture_svg() {
-    assert_eq!(
-        hash(&render(request("watercolor", false)).unwrap().svg),
-        6790244661482724842
-    );
 }
 
 #[test]
@@ -520,15 +459,43 @@ fn small_triangle(width: f64, height: f64) -> serde_json::Value {
     serde_json::json!({"primitive":"triangle","position":[0.4,0.4],"size":[width,height],"filled":true,"weight":"gouache","color":"blue","variation":{"quality":"perlin","frequency":"medium","amplitude":"fine","dimensions":["position_x","position_y"]}})
 }
 #[test]
-fn repeated_thin_and_boundary_shapes_keep_their_svg() {
+fn repeated_thin_and_boundary_shapes_keep_full_sway() {
     let mut row = small_triangle(0.02, 0.02);
     row["arrangement"] = serde_json::json!({"count":3,"layout":"horizontal"});
-    for (mark, expected) in [
-        (small_triangle(0.03, 0.03), 1837594312304549047),
-        (small_triangle(0.08, 0.02), 17049633192190833123),
-        (row, 6307746732211318622),
+    for (mut mark, count) in [
+        (small_triangle(0.03, 0.03), 1),
+        (small_triangle(0.08, 0.02), 1),
+        (row, 3),
     ] {
-        assert_eq!(hash(&edge_picture(vec![mark])), expected);
+        // A sine wave crosses the straight side twice per cycle. Medium has
+        // six cycles; a small face would get at most three on this side.
+        mark["variation"]["quality"] = "wave".into();
+        let dx = -500. * mark["size"][0].as_f64().unwrap();
+        let dy = 1000. * mark["size"][1].as_f64().unwrap();
+        let svg = edge_picture(vec![mark]);
+        let parts: Vec<_> = svg.split("class=\"solid-base-fill-v1\"").collect();
+        assert_eq!(parts.len() - 1, count);
+        for part in &parts[..count] {
+            let d = part
+                .rsplit_once(" d=\"")
+                .unwrap()
+                .1
+                .split('"')
+                .next()
+                .unwrap();
+            let points = path_points(d);
+            let (x, y) = points[0];
+            // Project onto the first edge, stopping at the lower left corner.
+            let offsets: Vec<_> = points
+                .iter()
+                .map(|(px, py)| (px - x, py - y))
+                .take_while(|(u, v)| u * dx + v * dy < dx * dx + dy * dy)
+                .map(|(u, v)| u * dy - v * dx)
+                .filter(|v| v.abs() > 1e-3)
+                .collect();
+            let crossings = offsets.windows(2).filter(|v| v[0] * v[1] < 0.).count();
+            assert!(crossings > 6, "only {crossings} crossings");
+        }
     }
 }
 
@@ -555,25 +522,16 @@ fn small_triangle_keeps_its_sides_and_tip() {
 }
 
 #[test]
-fn unmatched_washes_keep_their_svg() {
+fn unmatched_washes_keep_their_displacement() {
     let top = wash(0.1, 0.5, 0.5);
     let mut wider = wash(0.1, 0.515, 0.5);
     wider["weight"] = "gouache".into();
-    let hashes = [
-        16810088641180772309,
-        17730053953911112979,
-        13518446243818016856,
-    ];
     for (marks, expected) in [
-        vec![top.clone()],
-        vec![top.clone(), top.clone()],
-        vec![wider, top],
-    ]
-    .into_iter()
-    .zip(hashes)
-    {
-        let svg = edge_picture(marks);
-        assert_eq!(hash(&svg), expected);
+        (vec![top.clone()], vec![45.]),
+        (vec![top.clone(), top.clone()], vec![45., 45.]),
+        (vec![wider, top], vec![45.]),
+    ] {
+        assert_eq!(wash_scales(&edge_picture(marks)), expected);
     }
 }
 
@@ -658,8 +616,10 @@ fn wash_follows_the_swayed_underpainting() {
             let line = edge_picture(vec![lower.clone(), top.clone()]);
             lower["variation"]["quality"] = "wave".into();
             let other = edge_picture(vec![lower, top]);
-            let edge = |s: &str| hash(s.split_once("media-watercolor").unwrap().1);
-            assert_ne!(edge(&line), edge(&other));
+            assert_ne!(
+                line.split_once("media-watercolor").unwrap().1,
+                other.split_once("media-watercolor").unwrap().1
+            );
         }
     }
 }

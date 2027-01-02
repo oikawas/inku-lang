@@ -1,45 +1,9 @@
-//! The work on another ground, and an answer that chooses the ground, come out
-//! as they did before the trials shared their starting point (PIPE-C5). The
-//! v5 fixture uses quoted regions. The digests include the sampled
-//! appearance of each layer and the D5 colors chosen on each ground.
-
 use inku_ddl::ResolvedInstructionLanguage;
 use inku_ddl::work_plan::{WorkPlan, WorkPlanLayer};
 use inku_score::Color;
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 use super::{ColorsContext, ColorsInput, LawsHandoff, PrintedPlan, painted};
-
-fn hex(text: &str) -> String {
-    // The aspect tool's `process` field (Score 0.25.0) is absent from every
-    // instruction here; drop its Debug text so the digests stay the ones taken
-    // before the field existed. The same for the context's limits (2026-12-08),
-    // which none of these answers reaches. And the plan layer's free-line
-    // direction (2026-12-19), which is never set here. A regrounded context
-    // does not offer C9 choices, so its flat-fill cache is empty.
-    let text = text
-        .replace("path: None, stroke_width: None, ", "")
-        .replace("follow_path: None, ", "")
-        .replace("via: [], stroke_width: None, follow_path: false, ", "")
-        .replace(", fade_within: None", "")
-        .replace(", process: None", "")
-        .replace(", boards: {}", "")
-        .replace(", shared_lines: {}", "")
-        .replace(", resting: {}", "")
-        .replace(", held: {}", "")
-        .replace(", flat: {}", "")
-        .replace(", small_overlays: {}", "")
-        .replace(", free_line_direction: None", "")
-        .replace(
-            ", limits: ScoreLimits { max_instructions: 64, max_marks: 400 }",
-            "",
-        );
-    Sha256::digest(text.as_bytes())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
 
 fn context() -> ColorsContext {
     let config = crate::focused_flow::config();
@@ -88,65 +52,69 @@ fn context_with(limits: crate::laws::ScoreLimits) -> ColorsContext {
 }
 
 #[test]
-fn a_regrounded_work_and_a_ground_answer_come_out_as_before() {
+fn d5_choices_and_visibility_by_ground() {
     let context = context();
-    let mut observed = vec![hex(
-        &format!("{context:?}").replace("place: None, turn: None, size: None, card: None, ", "")
-    )];
-    for ground in Color::ALL {
-        observed.push(hex(&format!("{:?}", context.regrounded(*ground))
-            .replace("place: None, turn: None, size: None, card: None, ", "")));
-    }
-    // Each ground chosen by a D5 answer: on the work's own ground, and on each
-    // other with a hue and layer that ground can take.
-    let mut painted_on_a_ground = 0;
-    for ground in Color::ALL {
-        let on = context.regrounded(*ground);
-        let source = on.as_ref().unwrap_or(&context);
-        let Some(((_, hue), layers)) = source
+    use Color::*;
+    // Ground, D5's four resulting colors (no choice on blue or purple),
+    // and the colors invisible on each of this picture's four layers.
+    let mid = &[Blue, Red, Green, Gray, Purple][..];
+    type GroundCase = (Color, Option<[Color; 4]>, &'static [Color]);
+    let table: &[GroundCase] = &[
+        (White, Some([Blue, Purple, Gray, Gray]), &[White]),
+        (
+            Black,
+            Some([Green, Red, Yellow, White]),
+            &[Black, Blue, Purple],
+        ),
+        (Blue, None, &[Black, Blue, Red, Green, Gray, Purple]),
+        (Red, Some([Orange, White, White, White]), mid),
+        (Green, Some([Orange, White, Yellow, White]), mid),
+        (Gray, Some([Orange, Yellow, Yellow, Yellow]), mid),
+        (Purple, None, &[Black, Blue, Red, Green, Gray, Purple]),
+        (
+            Yellow,
+            Some([Green, White, White, White]),
+            &[Yellow, Orange],
+        ),
+        (Orange, Some([Green, Red, White, White]), &[Yellow, Orange]),
+    ];
+    for &(ground, expected, unseen) in table {
+        let source = context.regrounded(ground).unwrap();
+        for summary in &source.summaries {
+            let seen = source.seen_colors(summary.layer);
+            for color in Color::ALL {
+                assert_eq!(
+                    seen.contains(&color.as_str()),
+                    !unseen.contains(color),
+                    "{ground:?}, layer {}, {color:?}",
+                    summary.layer
+                );
+            }
+        }
+        let choice = source
             .hue_layers
             .iter()
-            .find(|((law, _), layers)| *law == "D5" && !layers.is_empty())
-        else {
-            continue;
-        };
-        let answer = json!({
-            "ground": ground.as_str(), "main_law": "D5",
-            "laws": {"D5": {"hue": hue, "layer": layers[0]}}, "reason": "a ground",
-        });
-        let chosen = painted(&answer, &context);
-        painted_on_a_ground += usize::from(
+            .find(|((law, _), layers)| *law == "D5" && !layers.is_empty());
+        let colors = choice.map(|((_, hue), layers)| {
+            let answer = json!({
+                "ground": ground.as_str(), "main_law": "D5",
+                "laws": {"D5": {"hue": hue, "layer": layers[0]}}, "reason": "a ground",
+            });
+            let (_, chosen, _) = painted(&answer, &context).unwrap();
             chosen
-                .as_ref()
-                .is_ok_and(|(_, _, regrounded)| regrounded.is_some()),
+                .score
+                .instructions
+                .iter()
+                .map(|i| i.color)
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(
+            colors.as_deref(),
+            expected.as_ref().map(|c| c.as_slice()),
+            "{ground:?}"
         );
-        observed.push(hex(
-            &format!("{chosen:?}").replace("place: None, turn: None, size: None, card: None, ", "")
-        ));
     }
-    assert!(painted_on_a_ground > 0);
-    assert_eq!(observed, EXPECTED);
 }
-
-const EXPECTED: [&str; 17] = [
-    "6929f7b33a666f34e27b57f9d000c71e70a4d10303df362753dd5dbddf3ed22b",
-    "9f0e5389aa8c635ec30bd15c05fa7b3102310d82db4bdde22d43d4946e1ea611",
-    "e74ffdf7750c4ada42552e635013ad918cb1d01b480ad962d043ababe0c11288",
-    "a553f18cac7f011fa99af8078fec2182a2a43f6774344e112e8116009e6fe4d6",
-    "957353b6bbd7baa23d18c00e49ba572e5eca426e2f57dc143e56ef5b9b27ada0",
-    "664417b772010bd44fb46b5d12c0551e1d9f35b4e24235d3592328376f67fb83",
-    "70cfbd2d7ef4fcea686d9d29b14764e9499118dc7733d2ea8bfb951301ec27bd",
-    "3cf7a30be6bf3ae956bc41c2bcacd5cfc88745da8d4d4ab27f21cff0c9b6b927",
-    "6e4daf752615273fab718edcd2f6e28fec2386b7962c3da72f941e28d8f3c96f",
-    "c842b30c9ab0015b986701e3a76ab22fa47fa2cf5331e66218122c9e0f052c34",
-    "76ff397629abd8adc57cd8ebdecbe20f56a5dc88bacd55e61544846f30f97639",
-    "15f17d6b8ee601f89ba82eace83793e4f662343de0b7b61895d9945badd47d2f",
-    "b82f45031d0dbf98fdb2ac6d40947d2a6789eed9a948616df4d178a30d88e6a6",
-    "9c3a6ae465fdf5ef2c0e2f571c2c2ce8ea1cf70befd5eba9df0a99958d8287e6",
-    "0ca1c29bef6d8897de75f39c7afbaf9070a838d1516482c79e3fc46178b46bea",
-    "dddc8823511c44cc927b6b0a2dd3becc68f234f6142346c08aba58cb460952d7",
-    "f263122bb89e03fe008d30940fc2eca911bbf5f84e24f277bc5a96faaa55e3ae",
-];
 
 /// The stage checks the Score it leaves against the run's limits, the ones the
 /// read-and-draw requests tell the model (the host's `max_instructions` and

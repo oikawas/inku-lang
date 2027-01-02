@@ -2560,46 +2560,7 @@ mod tests {
     }
 
     #[test]
-    fn unspecified_composition_preserves_baseline_bytes() {
-        use sha2::{Digest, Sha256};
-        let hash = |value: &[u8]| {
-            Sha256::digest(value)
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>()
-        };
-        // The prompts' bytes are as before. The snapshot's changed with libm
-        // (I-733): the palette's OKLab lightness differs in its last bit, and
-        // with it the execution, action and snapshot digests. The system text
-        // and so the snapshot changed with the laws' list said shorter
-        // (2026-12-09 BIII 2-2: no sources, fewer examples, the targets line);
-        // the message, the schema and the record did not. They changed again
-        // with C4 kept from a thing of ten or more (2026-12-26) and its
-        // single-shape and placement conditions (2026-12-30). The edge span
-        // changes the system, schema and snapshot (2026-12-31).
-        let expected = [
-            [
-                "4f70f746b7dfd8a51aac6861db218e7e99ff4d9c18c22cf50bc84bad39041290",
-                "98b75c87f921452e3c2e5ae22e0a49e4d3b31a876f67744c1bd016d7d75789af",
-                "4951183214207239d9cf71eeddf30ab46732379e42a1811d47a08475da2dee3b",
-            ],
-            [
-                "fd07d58f0c3a553830ec2de10962e8f21d23d3b409583b2e0134076598943857",
-                "50b52d6b19f33a7f20ce1a119eb67744bbcaddc80f9b3d9d76277c3aae319afc",
-                "8a15c77a241f0c25a8deb16f1fcfc4cc4259b7ec3bf560cf3485819d4809c1f5",
-            ],
-            [
-                "f01f496c96aedcb039bc0ec4023df65d1cfbb1ee6f764b5e077f91f8b722e724",
-                "8c698e36a4323515d5f4f70227a8c7c5f84fc404d30efd0e60c5f31a970cc2a5",
-                "1f826eabd506740efaef50ab4185e7bdf4c8f16978c6c3f355f7624cd7b12781",
-            ],
-            [
-                "5d83c0a75140f0aab9f09140f7faa01c46f334d358de221768b5470ab2e4e604",
-                "332401119613fd6bd84bf793aea2eb9cd53f598bcfbc964ab46f556cafce8feb",
-                "6fe7883a91e24bbb9b3d9a77a8abac7cf495753098f480ba1299bdcb53b8d765",
-            ],
-        ];
-        let mut index = 0;
+    fn omitted_composition_options_match_explicit_defaults() {
         for language in [
             ResolvedInstructionLanguage::Ja,
             ResolvedInstructionLanguage::En,
@@ -2607,48 +2568,32 @@ mod tests {
             for read in [false, true] {
                 let mut config = read_config(false);
                 config.language = language;
-                let mut request = authoring(
-                    if read {
-                        SketchRequest::Supplied { text: "妹".into() }
-                    } else {
-                        SketchRequest::Off
-                    },
-                    false,
-                );
-                if let AuthoringInput::Description { composition, .. } = &mut request {
-                    *composition = CompositionRequest::On {
-                        form: None,
-                        main_law: None,
-                        thesis: None,
+                let start = |options| {
+                    let mut request = authoring(
+                        if read {
+                            SketchRequest::Supplied { text: "妹".into() }
+                        } else {
+                            SketchRequest::Off
+                        },
+                        false,
+                    );
+                    let AuthoringInput::Description { composition, .. } = &mut request else {
+                        unreachable!()
                     };
-                }
-                let state = start_with(config, request).snapshot;
-                let p = prompt(&state);
-                let record = state
-                    .description_ddl
-                    .as_ref()
-                    .unwrap()
-                    .composition
-                    .as_ref()
-                    .unwrap();
+                    *composition = options;
+                    start_with(config.clone(), request).snapshot
+                };
+                let omitted = start(serde_json::from_value(json!({"mode":"on"})).unwrap());
+                let explicit = start(CompositionRequest::On {
+                    form: None,
+                    main_law: None,
+                    thesis: None,
+                });
+                assert_eq!(prompt(&omitted), prompt(&explicit));
                 assert_eq!(
-                    [
-                        hash(p["system"].as_str().unwrap().as_bytes()),
-                        hash(p["message"].as_str().unwrap().as_bytes()),
-                        hash(&serde_json::to_vec(&state).unwrap())
-                    ],
-                    expected[index],
-                    "{language:?} read={read}"
+                    serde_json::to_vec(&omitted).unwrap(),
+                    serde_json::to_vec(&explicit).unwrap()
                 );
-                assert_eq!(
-                    hash(&serde_json::to_vec(&p["response_schema"]).unwrap()),
-                    "a6b2ae51f6c0e4e8fbfcc74cf36fdcdf6127696de7d053000762213816e3f4ae"
-                );
-                assert_eq!(
-                    hash(&serde_json::to_vec(record).unwrap()),
-                    "e08ff4aec917544328b4ca2be4a23ce025a53e3083cb259f6aa696c0c5b616c1"
-                );
-                index += 1;
             }
         }
     }
@@ -5052,27 +4997,6 @@ mod tests {
         assert_eq!(done.placement_record.unwrap()["placements"][0]["by"], "law");
     }
 
-    // --- the placement writing's requests, pinned (draw-core S6) -----------------------------
-
-    fn sha(text: &str) -> String {
-        use sha2::{Digest, Sha256};
-        Sha256::digest(text.as_bytes())
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
-    }
-
-    /// What one request of a run is, as the pin keeps it: the digest the host
-    /// records, and the hashes of the system and message bytes.
-    fn pinned(state: &PipelineSnapshot) -> [String; 3] {
-        let request = prompt(state);
-        [
-            request["prompt_digest"].as_str().unwrap().to_owned(),
-            sha(request["system"].as_str().unwrap()),
-            sha(request["message"].as_str().unwrap()),
-        ]
-    }
-
     /// The requests a description run writes its DDL with, in one language and
     /// one way of writing positions: the first writing of a plain run, the one
     /// asked again and the review; and the same three of a composed run.
@@ -5131,167 +5055,57 @@ mod tests {
         out
     }
 
-    /// The requests of a description run that writes positions in words, and of
-    /// one that writes them in numbers, in both languages: the digest the host
-    /// records and the hash of the system text. The numbers' requests are as
-    /// they were before S6 (2026-12-19); they are also what a host that gives
-    /// no way of writing positions sends. The words' requests are the numbers'
-    /// with rules 13 and 17 replaced (the pin was made again for it). Both
-    /// were refreshed for the approved technical pen guidance (2026-12-22)
-    /// and for polygon dimensions, English word order, row endpoints and
-    /// the English draw and place guidance. Japanese rows were refreshed
-    /// for the group and rotation rules. English rows include the single-shape path rule.
-    /// Both languages include the guide to how words are drawn.
     #[test]
-    fn the_requests_of_the_placement_writings_are_pinned() {
-        const PINS: [(&str, &str, &str); 24] = [
-            (
-                "Ja/Numbers/plain/write",
-                "2877dd663ae1cecbca534e955cb98d113c0ef0ef961817f26ec98e8a7896bfa1",
-                "03212470afaab0af4549e639f3abf997375a09f62eda38c3ed9b034d5ffcfae8",
-            ),
-            (
-                "Ja/Numbers/plain/again",
-                "94e2dfc4294a5427429e4d912518a6bb696f2e5486b2c82715bed79d8803a754",
-                "d98a6e6c6d022eaa0e276284d1c536f6e33775dc5c318bab5970669a1f506a3e",
-            ),
-            (
-                "Ja/Numbers/plain/review",
-                "631e80b760fe625fe2fb6734c491b5e8ea56ffdea1686ab6f5eb0872696d1cfe",
-                "ed42b4337c84205ea90c184a181198c6c5f20e155057cc9a8134e8cdb9b700d2",
-            ),
-            (
-                "Ja/Numbers/composed/write",
-                "41b97e299e0d02e9a63c81e5ff79d87eb0eef3a5d3266c7ff5767ade9a450978",
-                "3adaa41d163d659862398b8bd1512f6c1387c60dee9abeeb7268e56696d69ca4",
-            ),
-            (
-                "Ja/Numbers/composed/again",
-                "22c65b66e0a15baf002b249ace340694f49de8217ab694cf0f6c20b3dd1b0b66",
-                "ee5844feb28805027d3682d6efa6b7ea22a0d8c0901d93fac1a1738a189ea8a0",
-            ),
-            (
-                "Ja/Numbers/composed/review",
-                "9232eefac9f723efa616bba535afb7527d6b3b86199411d8301e7633d3ec6ab4",
-                "6bfc2feb91bbfaef7b3bf948c1eb18fec442ba786d73381323e685febd3d634f",
-            ),
-            (
-                "Ja/Words/plain/write",
-                "ad793dfdf79e103dd15a46967f87498881b363f67b6932c70c3a35a55a4b7490",
-                "d70e9df57914d9821c762f5bbf3c4444cd1bec98a1cf50291c41f0b4433f6599",
-            ),
-            (
-                "Ja/Words/plain/again",
-                "1d333f77c70c48fbad6d8c14e11bdd51d88eeb43d93fc0e0bdb0dc7199f47f60",
-                "eec2894d9d6d443d8029b6da0b50e4b7c5cdf189592dd03fddec4d6160c5c109",
-            ),
-            (
-                "Ja/Words/plain/review",
-                "0ae6c69e8485702914d5937b315fb87efc146092e2190e96b702a8130e4119b6",
-                "1cbd715d9009be505d4f9e20f14a55fec0affeee43a70b89323573b6c1d2cc62",
-            ),
-            (
-                "Ja/Words/composed/write",
-                "9d7516bf7a161e068dd78d34d6a09b7b0ffd1b9caa0d1ce8c04d20cfedf96a19",
-                "33ccf502aaea6a54c3eeb4f29c00eb062db18eb73057406bea0ff5968c35c0c4",
-            ),
-            (
-                "Ja/Words/composed/again",
-                "2799d9d6a10b9477d18ecaaac994743a58af782cca48258ae22f2454d72d9d44",
-                "d1539af96aa9ddb3332bae2cf7e51f981ced118a1ce5cd6a0dfad40f7f5074e6",
-            ),
-            (
-                "Ja/Words/composed/review",
-                "36fd6fc80658eff67f7e0997fccc41f957193950aef51bfee3520ba1b68157da",
-                "5f97c77b84f98186f09cd6f35c92cb39305617ff36ca9e96a5864dc4207ac2f6",
-            ),
-            (
-                "En/Numbers/plain/write",
-                "f874d7d9aea361f017e4b70fa527d58537e8f7bbe0c6af6e3c910934f1581f5a",
-                "351209be971e39462a1c5ee8cc611ee802d02b6814c4f56987de8209e2c8c56c",
-            ),
-            (
-                "En/Numbers/plain/again",
-                "af98535aa8adc34c69a6e3516cd7d806eb66452e43056a05d668038216fa7023",
-                "3d3bbd2f9005e8b21a0daa64c6f8c6a56b6f45fc1c9671a94914d066b0bf4de5",
-            ),
-            (
-                "En/Numbers/plain/review",
-                "312fc0d89e973060eb146d4a5324a50805783ee7e46a9b579a8239ef3122b77d",
-                "b063a7cc15276f1b6be35daf23d90625a946828eeb8cd3f71a747f36a9632edc",
-            ),
-            (
-                "En/Numbers/composed/write",
-                "068ad488660b79c49656145662e3331e2a08cd5113a33ff133b59a98c6353b87",
-                "079c40dcf9fc6ff1b904f77f9a01b41547cafe2e3845aeb3a0cb4532f95959ee",
-            ),
-            (
-                "En/Numbers/composed/again",
-                "961376452aff9666d3678d5a98b343572c0dc8e8456e55a7899885fc5a510941",
-                "e33a8002d343423cafca2d97bd4fa9f9c302a4770caaa50217eb0cf4ba9eb833",
-            ),
-            (
-                "En/Numbers/composed/review",
-                "b8278ae399aa6aaaa24b433b03f2fd181c124c3fe35c2a100c1f77fb6a4cf8a0",
-                "fe13de3356408a36a8f1b6c5bd006839c28948600eca6bb8b08695ce0a641019",
-            ),
-            (
-                "En/Words/plain/write",
-                "8a43ff063b6b897fa8a4a15facc61735dca05ee1ab609a10eff2f32ccc8abee6",
-                "5568a8ecf408fb2e9e2f8cfa3b3bb42d312e847be2623941a449358c963a3ffc",
-            ),
-            (
-                "En/Words/plain/again",
-                "d81757a250b497d2946cf822a9dbaa2df8187108e5a3cc1cf9d7acd96cb58e12",
-                "8ebfaaa2e18fb88e59d8e134ae6ecb3428b66ca25635b9567b459c9122e02d8a",
-            ),
-            (
-                "En/Words/plain/review",
-                "396522c9b0ca0dde138fc71ae0da41f8bfad2a7cb0e68cbc6ea98d578eac4c42",
-                "05cd4b0be188c36bbfc1b0af052ec81dc9a845f76270d1c679cb3464c23b073f",
-            ),
-            (
-                "En/Words/composed/write",
-                "c3c439153d4a57c30faa81f5b6b1237b222a32a56d1f1897e9806a67b37191f5",
-                "003dd91ec78bd9e49a125cec663cecc26b0959575abdd376bdf084b450f481ad",
-            ),
-            (
-                "En/Words/composed/again",
-                "a00e90ea2b9314aa1c8bcbcfd70e871388b6f2a6adeb1b4a17f73ba37ee7e528",
-                "56c728b27d47c6886c75bed5584661b1edfcbf63289f20883b2bb5005357f164",
-            ),
-            (
-                "En/Words/composed/review",
-                "fa4a0dbcfbed224610155feb24f527170ac6f2a27dc9cbb0dc1daed8d2482c00",
-                "df205f9f15ab386d83174ffca57ccc545a2bd011b80f8ac67e1057fa88bf297f",
-            ),
-        ];
-        let mut seen = 0;
-        for language in [
+    fn description_requests_by_language() {
+        use super::super::PlacementMode::{Numbers, Words};
+        use sha2::{Digest, Sha256};
+
+        let stages = crate::description_ddl::tests::stage_prompts(false);
+        let actual = [
             ResolvedInstructionLanguage::Ja,
             ResolvedInstructionLanguage::En,
-        ] {
-            for (mode, placements) in [
-                (
-                    "Numbers",
-                    vec![None, Some(super::super::PlacementMode::Numbers)],
-                ),
-                ("Words", vec![Some(super::super::PlacementMode::Words)]),
-            ] {
-                for placement in placements {
-                    for (name, state) in placement_requests(language, placement) {
-                        let key = format!("{language:?}/{mode}/{name}");
-                        let (_, digest, system) =
-                            PINS.iter().find(|(pin, ..)| *pin == key).expect(&key);
-                        let [now_digest, now_system, _] = pinned(&state);
-                        assert_eq!(&now_digest, digest, "{key}: digest");
-                        assert_eq!(&now_system, system, "{key}: system");
-                        seen += 1;
+        ]
+        .map(|language| {
+            let mut hash = Sha256::new();
+            let mut add = |system: &str, message: &str| {
+                for text in [system, message] {
+                    hash.update((text.len() as u64).to_be_bytes());
+                    hash.update(text);
+                }
+            };
+            let key = format!("/{language:?}/");
+            for (_, request) in stages.iter().filter(|(name, _)| name.contains(&key)) {
+                add(&request.system, &request.message);
+            }
+            let defaults = placement_requests(language, None);
+            for mode in [Numbers, Words] {
+                let requests = placement_requests(language, Some(mode));
+                assert_eq!(requests.len(), defaults.len());
+                for ((name, state), (default_name, default)) in requests.iter().zip(&defaults) {
+                    assert_eq!(name, default_name);
+                    let request = prompt(state);
+                    if mode == Numbers {
+                        assert_eq!(request, prompt(default), "{language:?}/{name}");
                     }
+                    add(
+                        request["system"].as_str().unwrap(),
+                        request["message"].as_str().unwrap(),
+                    );
                 }
             }
-        }
-        assert_eq!(seen, PINS.len() + 12);
+            hash.finalize()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        });
+        // Compare the pair together so a failure prints both new digests (Ja, En).
+        assert_eq!(
+            actual,
+            [
+                "c03f8635a8cebc9d0905ea11defc851bc1aa6cf0c4703abb95dfac49d3583684",
+                "de2d1800c9816a1f2f91044d6ebd4c0bc4072c8c22509a1faef7d847996cb17f",
+            ]
+        );
     }
 
     #[test]

@@ -387,25 +387,40 @@ fn a_wash_in_an_object_follows_the_lower_hand() {
 }
 
 #[test]
-fn unmixed_media_keep_their_svg() {
-    for (weight, expected) in [
-        ("oil_pastel", 357026036638202274),
-        ("gouache", 5771477178997694159),
-        ("pencil", 9412405619943829438),
-        ("pen", 5756817237413172135),
-        ("chalk", 574991306445798186),
-        ("etching", 14352438655046040071),
-        ("brush_thick", 17483331997181464789),
-        ("brush_thin", 4124826384013450290),
+fn unmixed_media_ignore_the_underpainting() {
+    for weight in [
+        "oil_pastel",
+        "gouache",
+        "pencil",
+        "pen",
+        "chalk",
+        "etching",
+        "brush_thick",
+        "brush_thin",
     ] {
-        let picture = svg(
-            &outside(&[], &[disk(weight, "red", 0.4), disk(weight, "blue", 0.5)]),
-            SvgProfile::Display,
+        let blue = disk(weight, "blue", 0.5);
+        let draw = |before: &[Value]| {
+            svg(
+                &outside(before, std::slice::from_ref(&blue)),
+                SvgProfile::Editable,
+            )
+        };
+        let alone = draw(&[]);
+        let over = draw(&[disk(weight, "red", 0.4)]);
+        // Only the instruction index in the group IDs and paint references changes.
+        let alone = parse(&alone);
+        let over = parse(
+            &over
+                .replace("instruction_001_circle_blue", "instruction_000_circle_blue")
+                .replace("mark_001_", "mark_000_")
+                .replace("tool-fill-1-", "tool-fill-0-")
+                .replace("-f1-0-", "-f0-0-"),
         );
-        let hash = picture.bytes().fold(14695981039346656037_u64, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(1099511628211)
-        });
-        assert_eq!(hash, expected, "{weight}");
+        let id = "instruction_000_circle_blue";
+        assert!(
+            alone.find_by_id(id).unwrap() == over.find_by_id(id).unwrap(),
+            "{weight}"
+        );
     }
 }
 

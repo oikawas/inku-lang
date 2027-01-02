@@ -1100,7 +1100,9 @@ fn drawings(
 /// Fill a mark as the printed `flat` does: a face that was not filled loses
 /// its texture, and an underpainted one keeps the texture over its fill.
 fn lay_flat(instruction: &mut Instruction) {
-    if instruction.has_closed_path() && !instruction.is_outline_face() {
+    if instruction.ring_width().is_some()
+        || instruction.has_closed_path() && !instruction.is_outline_face()
+    {
         return;
     }
     if !instruction.filled {
@@ -1976,6 +1978,9 @@ fn marks_area(score: &Score, positions: &[usize], units: laws::Units) -> f64 {
             if let Some(stroke) = laws::stroke_metrics(instruction, units) {
                 return f64::from(count_of(instruction)) * stroke.area();
             }
+            if let Some(ring) = laws::ring_area(instruction) {
+                return f64::from(count_of(instruction)) * ring;
+            }
             let one = match area_factor(instruction.primitive) {
                 Some(factor) => factor * (2.0 * hx) * (2.0 * hy),
                 None if laws::is_line(instruction.primitive) => {
@@ -2024,6 +2029,7 @@ fn held_layers(
             positions.iter().all(|&p| {
                 let mark = &score.instructions[p];
                 laws::is_line(mark.primitive) && !mark.is_outline_face()
+                    || mark.ring_width().is_some()
             })
         })
     };
@@ -3160,6 +3166,10 @@ impl ColorsContext {
             .copied()
             .filter(|layer| {
                 self.movable(*layer)
+                    && !positions.get(layer).is_some_and(|ps| {
+                        ps.iter()
+                            .any(|&i| self.score.instructions[i].ring_width().is_some())
+                    })
                     && (self.first_primitive(*layer).and_then(area_factor).is_some()
                         || positions.get(layer).is_some_and(|ps| {
                             ps.iter()
@@ -6921,6 +6931,9 @@ fn kasane_area(mark: &Instruction, units: Units) -> f64 {
     if let Some(stroke) = laws::stroke_metrics(mark, units) {
         return stroke.area();
     }
+    if let Some(ring) = laws::ring_area(mark) {
+        return ring;
+    }
     let (hx, hy) = laws::extent(mark, units);
     let (w, h) = (2.0 * hx, 2.0 * hy);
     match mark.primitive {
@@ -6951,7 +6964,10 @@ fn kasane_shows(mark: &Instruction, units: Units, offset: f64) -> f64 {
             inku_score::Point::new(dx * c + dy * s, dy * c - dx * s),
         );
     }
-    if laws::is_line(mark.primitive) || mark.primitive == Primitive::Arc {
+    if laws::is_line(mark.primitive)
+        || mark.primitive == Primitive::Arc
+        || mark.ring_width().is_some()
+    {
         let width = laws::stroke_metrics(mark, units)
             .map_or_else(|| stroke_width(mark, units), |s| s.mean_width);
         return (dx.abs().max(dy.abs()) / width).min(1.0);
@@ -7060,6 +7076,7 @@ fn print_colors(context: &ColorsContext, painted: &Painted) -> Option<ColorsPrin
         let top = top[0];
         let mut edited = plan_layer.clone();
         let mut numeric = printed.numeric[k].clone().unwrap_or_default();
+        laws::write_ring(&mut numeric, top, units);
         let colors_changed = layer_colors(&context.score, &before[&layer])
             != layer_colors(&painted.score, &after[&layer])
             || lower > 0;
@@ -7470,6 +7487,26 @@ mod kasane_tests {
             "画面比1:1。\n背景を白で埋める。\n画面の横0.4、縦0.5の位置に、直径0.6の青の塗りの円を1個置く。\n画面の横{x}、縦0.5の位置に、直径0.1の{ink}の塗りの円を1個置く。"
         );
         law_tests::described_context(&text, Ja, &crate::laws::board_test_palette(false), "").0
+    }
+
+    /// A ring (I-875) is counted and kept as a line: nothing fills it, and
+    /// the sentence written back keeps its width.
+    #[test]
+    fn a_ring_is_not_filled_and_keeps_its_width() {
+        let text = "画面比1:1。\n背景を白で埋める。\n画面の横0.5、縦0.5の位置に、幅0.8、高さ0.6の、幅0.05の青の空の楕円を1個置く。";
+        let ctx =
+            law_tests::described_context(text, Ja, &crate::laws::board_test_palette(false), "").0;
+        let mut ring = ctx.score.instructions[0].clone();
+        let area = kasane_area(&ring, ctx.units);
+        // Half a turn's length by half axes 0.4 and 0.3 is about 2.2.
+        assert!((area - 2.21 * 0.05).abs() < 0.005, "{area}");
+        assert!(ctx.c9_layers().is_empty());
+        lay_flat(&mut ring);
+        assert!(!ring.filled);
+        let mut numeric = NumericWriting::default();
+        laws::write_ring(&mut numeric, &ring, ctx.units);
+        assert_eq!(numeric.stroke_width, Some([0.05; 2]));
+        assert!(numeric.size.is_some());
     }
 
     #[test]

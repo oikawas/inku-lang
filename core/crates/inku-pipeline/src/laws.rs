@@ -404,8 +404,51 @@ pub(crate) fn stroke_metrics(
     Some(inku_score::polyline::measure(&points, width))
 }
 
-/// Half the width and height of one mark, in short-edge units.
+/// The area of the ring a Circle, an Ellipse or an Arc is painted as (I-875):
+/// its length by its width, at most the disc of its outer edge. `None` for a
+/// mark that is not a ring.
+pub(crate) fn ring_area(instruction: &Instruction) -> Option<f64> {
+    use std::f64::consts::{PI, TAU};
+    let width = instruction.ring_width()?;
+    let (a, b) = match instruction.size {
+        Some(size) if instruction.primitive == Primitive::Ellipse => (size.x / 2., size.y / 2.),
+        _ => {
+            let radius = instruction.radius?;
+            (radius, radius)
+        }
+    };
+    if instruction.primitive == Primitive::Arc {
+        let turn = (instruction.angle_end? - instruction.angle_start?)
+            .to_radians()
+            .abs()
+            .min(TAU);
+        return Some(a * turn * width + PI * width * width / 4.);
+    }
+    let h = ((a - b) / (a + b)).powi(2);
+    let length = PI * (a + b) * (1. + 3. * h / (10. + (4. - 3. * h).sqrt()));
+    Some((length * width).min(PI * (a + width / 2.) * (b + width / 2.)))
+}
+
+/// Writes a ring's width as the sentence's own width. An ellipse reads it only
+/// beside its size, so the size is written too (I-875).
+pub(crate) fn write_ring(numeric: &mut NumericWriting, mark: &Instruction, units: Units) {
+    if let Some(width) = mark.ring_width() {
+        numeric.stroke_width = Some([width; 2]);
+        if mark.primitive == Primitive::Ellipse && numeric.size.is_none() {
+            numeric.size = numeric_size(mark, units);
+        }
+    }
+}
+
+/// Half the width and height of one mark, in short-edge units. A ring's width
+/// is part of its size.
 pub(crate) fn extent(instruction: &Instruction, units: Units) -> (f64, f64) {
+    let (x, y) = centerline_extent(instruction, units);
+    let half = instruction.ring_width().map_or(0., |width| width / 2.);
+    (x + half, y + half)
+}
+
+fn centerline_extent(instruction: &Instruction, units: Units) -> (f64, f64) {
     if let Some(m) = stroke_metrics(instruction, units) {
         let [x, y, r, b] = m.bounds;
         return ((r - x) / 2., (b - y) / 2.);
@@ -728,6 +771,9 @@ pub(crate) fn scale_geometry(instruction: &mut Instruction, factor: f64) {
             *w = (*w * factor).min(1.);
         }
     }
+    if let Some(width) = &mut instruction.outline_width {
+        *width = (*width * factor).min(1.);
+    }
     for end in [instruction.from_.as_mut(), instruction.to.as_mut()]
         .into_iter()
         .flatten()
@@ -1014,6 +1060,7 @@ fn shaped(template: &Instruction, primitive: Primitive) -> Instruction {
     mark.angle_start = None;
     mark.angle_end = None;
     mark.arc_form = None;
+    mark.outline_width = None;
     mark.primitive = primitive;
     mark.rotation = Some(0.0);
     set_hand(&mut mark, Hand::Still);
@@ -6012,6 +6059,7 @@ fn edit_layer(
         layer.proportion = None;
     }
     numeric.turn = row_turn(after);
+    write_ring(&mut numeric, after, units);
     retouch(&mut layer, before, after, hand);
     // A pair is placed in numbers; a relation would move its marks again.
     let dropped = before.relation.is_some() && after.relation.is_none();
@@ -6108,6 +6156,7 @@ fn edit_opened(
         numeric.size = Some(size?);
         layer.proportion = None;
     }
+    write_ring(&mut numeric, mark, units);
     retouch(&mut layer, before, mark, hand);
     Some(Edit {
         layer,
@@ -6312,6 +6361,7 @@ fn edit_rebuilt(
             layer.set_untextured_surface("flat");
         }
     }
+    write_ring(&mut numeric, mark, units);
     write_hand(&mut layer, mark.variation.as_ref());
     Some(Edit {
         layer,
@@ -6349,6 +6399,7 @@ fn edit_pair_mark(
         numeric.size = Some(size?);
         layer.proportion = None;
     }
+    write_ring(&mut numeric, mark, units);
     retouch(&mut layer, before, mark, hand);
     Some(Edit {
         layer,

@@ -65,14 +65,3 @@ internal fun currentWork(current: ProgressCurrent?, label: String, attempt: Prov
 }
 
 internal fun tokenCount(value: Long?): String = value?.let { String.format(Locale.US, "%,d", it) } ?: "−"
-
-internal fun batchElapsedTime(milliseconds: Long, s: InkuStrings): String {
-    val total = (milliseconds / 1000).coerceAtLeast(0)
-    val seconds = (total % 60).toString().padStart(2, '0')
-    val minutes = total / 60
-    return when {
-        total < 60 -> s.elapsedSeconds(total.toString())
-        total < 3600 -> s.elapsedMinutes(minutes.toString(), seconds)
-        else -> s.elapsedHours((minutes / 60).toString(), (minutes % 60).toString().padStart(2, '0'), seconds)
-    }
-}

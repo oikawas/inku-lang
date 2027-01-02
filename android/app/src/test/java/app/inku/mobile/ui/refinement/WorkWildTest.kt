@@ -8,9 +8,6 @@ import app.inku.mobile.data.refinement.seriesReadingRequest
 import app.inku.mobile.data.refinement.seriesWordsRequest
 import app.inku.mobile.pipeline.PaintRequest
 import app.inku.mobile.pipeline.PositionNotation
-import app.inku.mobile.ui.InkuUiState
-import app.inku.mobile.ui.withOwnWild
-import app.inku.mobile.ui.withRunWild
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -43,19 +40,6 @@ class WorkWildTest {
             val defaults = PaintRequest("", stage1Model = "model", stage2Model = "model",
                 colorCatalogId = "default", canvasAspect = "square", autoRepair = true, renderWild = setting)
             assertEquals(recorded, seriesWordsRequest(item, "青い円。", defaults).renderWild)
-        }
-    }
-
-    @Test
-    fun aStoppedRunOfAWorkGivesTheFieldItsOwnValueBack() {
-        for (own in listOf(true, false)) {
-            val field = InkuUiState(renderWild = own)
-            val stopped = field.withRunWild(!own, ofWork = true)
-            assertEquals("the run goes on with its own", !own, stopped.renderWild)
-            // Presented again after a declined proposal, the field's value is still the first one.
-            assertEquals(field, stopped.withRunWild(!own, ofWork = true).withOwnWild())
-            assertEquals("a run of new words is the field's", !own, field.withRunWild(!own, ofWork = false).withOwnWild().renderWild)
-            assertEquals(field, field.withRunWild(null, ofWork = true).withOwnWild())
         }
     }
 }

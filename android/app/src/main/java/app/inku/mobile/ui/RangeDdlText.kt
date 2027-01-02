@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,7 +21,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -35,7 +33,6 @@ import app.inku.mobile.ui.theme.PillInkOnDark
 import app.inku.mobile.ui.theme.PillInkOnLight
 
 internal val LocalCompositionRangeTable = staticCompositionLocalOf { CompositionRangeTable.Empty }
-internal val LocalDdlRangePreview = staticCompositionLocalOf<(DdlRangePreview?) -> Unit> { {} }
 
 /** The nearest caret can be on either side of the glyph under the finger. */
 internal fun TextLayoutResult.ddlCharacterAt(point: Offset): Int? {
@@ -45,49 +42,34 @@ internal fun TextLayoutResult.ddlCharacterAt(point: Offset): Int? {
     }
 }
 
-/** A display projection; the copy/export/full editor keep using [source]. */
+/** Read-only phrases in the proposal and its original. */
 @Composable
 internal fun RangeDdlText(
     source: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodySmall,
-    placement: app.inku.mobile.pipeline.PlacementEditor? = null,
-    workKey: String? = null,
-    failed: Boolean = false,
-    onRecord: (String?) -> Unit = {},
-    onEditSource: ((String) -> Unit)? = null,
-    onOpenEditor: (() -> Unit)? = null,
-    enabled: Boolean = true,
-    editState: MutableState<DdlRangeEdit?> = remember(workKey) { mutableStateOf(null) },
+    editState: MutableState<DdlRangeEdit?> = remember { mutableStateOf(null) },
     onTextTap: () -> Unit = {},
-    preview: @Composable ((DdlRangeBounds?) -> Unit)? = null,
 ) {
     val table = LocalCompositionRangeTable.current
-    val showPreview = LocalDdlRangePreview.current
     val strings = LocalStrings.current
     val tokens = rememberDdlVocabularyTokens(LocalUiLanguage.current)
     val placeColor = app.inku.mobile.ui.theme.SaijikiGroupMoss
     val placeInk = if (isLightColor(placeColor)) PillInkOnLight else PillInkOnDark
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var edit by editState
-    var hoveredBounds by remember { mutableStateOf<DdlRangeBounds?>(null) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     LaunchedEffect(source) {
         if (edit?.source != source) edit = null
-        hoveredBounds = null
     }
     var standalone by remember(source) { mutableStateOf<app.inku.mobile.pipeline.PlacementEditor?>(null) }
     var readFinished by remember(source) { mutableStateOf(false) }
-    LaunchedEffect(source, onEditSource == null) {
-        if (onEditSource == null && placement == null) {
-            standalone = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { locations(source) }
-            readFinished = true
-        }
+    LaunchedEffect(source) {
+        standalone = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { locations(source) }
+        readFinished = true
     }
-    val presentation = rememberDdlPresentation(source, placement ?: standalone,
-        if (onEditSource == null) source else workKey, strings.code == "ja")
-    if (presentation == null && !readFinished && !failed && source.isNotBlank() &&
-        (onEditSource == null || app.inku.mobile.data.DdlSource.hasBody(source))) {
+    val presentation = rememberDdlPresentation(source, standalone, source, strings.code == "ja")
+    if (presentation == null && !readFinished && source.isNotBlank()) {
         Column(modifier) { androidx.compose.material3.LinearProgressIndicator() }
         return
     }
@@ -111,65 +93,17 @@ internal fun RangeDdlText(
         }.toAnnotatedString()
     }
     fun at(offset: Int) = display.spans.firstOrNull { offset in it.start until it.end }
-    fun show(bounds: DdlRangeBounds?, draft: String = source) {
-        showPreview(bounds?.let { DdlRangePreview(draft, it) })
-    }
-    var pending by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(placement, pending) {
-        val current = edit ?: return@LaunchedEffect
-        if (pending != source || placement?.source != source || onEditSource == null) return@LaunchedEffect
-        var record: String? = null
-        val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            current.update(current.numbers, table, placement) { record = it }
-        }
-        if (edit != current) return@LaunchedEffect
-        pending = null
-        edit = next
-        record?.let(onRecord)
-        if (next.source != source) onEditSource(next.source)
-        show(next.lastValidBounds, next.source)
-    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
         Text(
             text = text,
             style = style,
             modifier = Modifier.fillMaxWidth()
-                .pointerInput(display, enabled, editState) {
-                    if (!enabled) return@pointerInput
+                .pointerInput(display, editState) {
                     detectTapGestures(onLongPress = {}, onTap = { position ->
                         onTextTap()
                         val offset = layout?.ddlCharacterAt(position)
-                        val span = offset?.let { at(it) }
-                        if (span == null && edit == null) {
-                            onOpenEditor?.invoke()
-                        } else {
-                            val next = if (offset == null) null else span?.tap(source, edit, offset)
-                            if (next != edit) {
-                                pending = null
-                                hoveredBounds = null
-                                edit = next
-                                show(next?.lastValidBounds)
-                            }
-                        }
+                        edit = offset?.let { at(it)?.tap(source, edit, it) }
                     })
-                }
-                .pointerInput(display) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            when (event.type) {
-                                PointerEventType.Enter, PointerEventType.Move -> {
-                                    hoveredBounds = event.changes.firstOrNull()?.position?.let { layout?.ddlCharacterAt(it) }
-                                        ?.let { at(it)?.range?.bounds }
-                                    show(hoveredBounds ?: edit?.lastValidBounds)
-                                }
-                                PointerEventType.Exit -> {
-                                    hoveredBounds = null
-                                    show(edit?.lastValidBounds)
-                                }
-                            }
-                        }
-                    }
                 }
                 .drawBehind {
                     val result = layout ?: return@drawBehind
@@ -195,36 +129,10 @@ internal fun RangeDdlText(
             onTextLayout = { layout = it },
         )
         presentation?.placements?.forEach { tag ->
-            TextButton(onClick = { onOpenEditor?.invoke() }, enabled = enabled) {
+            TextButton(onClick = {}) {
                 Text(tag.label + tag.text)
             }
         }
-        if (edit != null || hoveredBounds != null) preview?.invoke(hoveredBounds ?: edit?.lastValidBounds)
-        edit?.let { current ->
-            if (onEditSource != null && current.range.kind == "range") {
-                OutlinedTextField(
-                    value = current.numbers,
-                    onValueChange = { value ->
-                        val typed = current.typedSource(value)
-                        if (typed == source) return@OutlinedTextField
-                        pending = typed
-                        edit = current.copy(numbers = value, source = typed, valid = true)
-                        onEditSource(typed)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(strings.rangeNumbers) },
-                    textStyle = style.copy(color = muted),
-                    isError = !current.valid,
-                    supportingText = { Text(if (current.valid) strings.rangeEditNote else strings.rangeInvalid) },
-                    enabled = enabled,
-                    singleLine = true,
-                )
-            }
-            TextButton(onClick = {
-                pending = null
-                edit = null
-                show(null)
-            }) { Text(strings.rangeClose) }
-        }
+        if (edit != null) TextButton(onClick = { edit = null }) { Text(strings.rangeClose) }
     }
 }

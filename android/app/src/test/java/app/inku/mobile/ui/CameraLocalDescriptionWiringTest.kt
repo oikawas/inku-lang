@@ -65,7 +65,7 @@ class CameraLocalDescriptionWiringTest {
     @Test
     fun savingPhaseIsReportedBeforeTheFinalCancellationFenceAndTransaction() {
         val repository = projectFile("app/src/main/java/app/inku/mobile/data/InkuRepository.kt").readText()
-        val compose = sourceSection(repository, "suspend fun composeFromDdl", "suspend fun generateDemoPrompt")
+        val compose = sourceSection(repository, "suspend fun composeFromDdl", "suspend fun renderFromScore")
         val saving = compose.indexOf("onProgress(ComposeFromDdlProgress.Saving)")
         val fence = compose.indexOf("beforeSave()")
         val save = compose.indexOf("return saveResult(")

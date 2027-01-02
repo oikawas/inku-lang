@@ -128,8 +128,6 @@ class HistoryDdlNullableMigrationTest {
         assertEquals("", RefinementParent.of(absent, absent.originalInput).ddl)
         val summary = opened.historyDao().listActiveSummaries(10, 0).first().single { it.id == absent.id }
         assertNull(summary.normalizedDdl)
-        assertFalse(summary.searchText.contains("null"))
-        assertTrue(summary.searchText.contains(absent.originalInput))
         opened.historyDao().insert(absent.copy(id = "null-roundtrip", lineageNodeId = null))
         assertNull(checkNotNull(opened.historyDao().getById("null-roundtrip")).normalizedDdl)
     }

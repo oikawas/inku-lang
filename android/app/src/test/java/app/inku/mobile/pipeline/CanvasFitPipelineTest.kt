@@ -2,7 +2,6 @@ package app.inku.mobile.pipeline
 
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.db.ManagedHistoryRead
-import app.inku.mobile.data.lineage.LineagePlanner
 import app.inku.mobile.data.refinement.CanvasFit
 import app.inku.mobile.llm.ModelProvider
 import app.inku.mobile.llm.ModelRequest
@@ -141,55 +140,6 @@ class CanvasFitPipelineTest {
             executionId = fitted.pipelineView!!.executionId, canvasAspect = "vertical"))
         assertEquals("contain", fixture.starts.last().getJSONObject("config").getJSONObject("compiler").getJSONObject("host").getString("canvas_fit"))
         assertEquals("contain", JSONObject(inherited.scoreJson).getJSONObject("canvas").getString("fit"))
-    }
-
-    @Test
-    fun fittingAnUntouchedWorkKeepsItsScoreVersionDdlAuthorityAndRenderingEvidence() = runBlocking {
-        val fixture = Fixture()
-        val root = fixture.saveParent()
-        val committed = fixture.commits
-        val (fitted, metadata) = fixture.pipeline.renderCanvasFit(root.scoreJson,
-            request().copy(parentHistoryId = "parent", canvasAspect = "vertical"))
-        assertEquals(committed, fixture.commits)
-        assertTrue("No authoring start may re-read a saved work", fixture.starts.isEmpty())
-        assertEquals(root.normalizedDdl, fitted.normalizedDdl)
-        assertNull(fitted.managedHistoryLink)
-        assertNull(fitted.managedHistoryReplay)
-        val replay = requireNotNull(fitted.managedCanvasFit?.replay)
-        assertEquals("parent", replay.sourceHistoryId)
-        assertEquals("vertical", JSONObject(replay.hostOptionsJson).getString("canvas_aspect"))
-        val original = JSONObject(root.scoreJson)
-        val changed = JSONObject(fitted.scoreJson)
-        assertEquals(original.getString("version"), changed.getString("version"))
-        assertEquals(CoreIdentityJson.canonical(original.getJSONArray("instructions")), CoreIdentityJson.canonical(changed.getJSONArray("instructions")))
-        assertEquals("contain", changed.getJSONObject("canvas").getString("fit"))
-        assertEquals(7L, fitted.renderSeed)
-        assertEquals(11L, fitted.compositionSeed)
-        assertTrue(fitted.displaySvg.startsWith("<svg"))
-        val parentMetadata = JSONObject(root.renderMetadataJson)
-        val childMetadata = JSONObject(fitted.renderMetadataJson)
-        assertEquals(CoreIdentityJson.canonical(parentMetadata.getJSONObject("render_color_map")),
-            CoreIdentityJson.canonical(childMetadata.getJSONObject("render_color_map")))
-        val child = item(fitted).copy(id = "child", canvasAspect = "vertical")
-        val edgeMetadata = LineagePlanner.canonicalJson(metadata)
-        CanvasFit.verify(fixture.parent!!.history, child, edgeMetadata)
-        assertTrue(runCatching { CanvasFit.verify(fixture.parent!!.history, child.copy(scoreJson = root.scoreJson), edgeMetadata) }.isFailure)
-        assertTrue(runCatching { CanvasFit.verify(fixture.parent!!.history, child.copy(normalizedDdl = DDL), edgeMetadata) }.isFailure)
-    }
-
-    @Test
-    fun aSavedFitUsesTheFrozenSeedOrRefusesRatherThanAllocatingAnother() = runBlocking {
-        val fixture = Fixture()
-        val root = fixture.saveParent()
-        val parent = requireNotNull(fixture.parent)
-        fixture.parent = parent.copy(history = parent.history.copy(renderSeed = null))
-        val (fitted, _) = fixture.pipeline.renderCanvasFit(root.scoreJson,
-            request().copy(parentHistoryId = "parent", canvasAspect = "vertical", renderSeed = null))
-        assertEquals(7L, fitted.renderSeed)
-        fixture.parent = ManagedHistoryRead(parent.history.copy(renderSeed = null, renderMetadataJson = "{}"), "legacy_unknown")
-        val failure = runCatching { fixture.pipeline.renderCanvasFit(root.scoreJson,
-            request().copy(parentHistoryId = "parent", canvasAspect = "vertical", renderSeed = null)) }.exceptionOrNull()
-        assertEquals("saved_render_seed_missing", failure?.message)
     }
 
     @Test

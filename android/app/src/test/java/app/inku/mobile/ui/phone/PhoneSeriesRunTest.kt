@@ -268,11 +268,11 @@ class PhoneSeriesRunTest {
 
     @Test
     fun nothingStartsBesideAnotherRun() = phone { phone, _ ->
-        phone.ui.update { it.copy(isDrawing = true) }
+        phone.ui.update { it.copy(phoneRunning = true) }
         assertFalse(phone.start(phone.job()))
         assertFalse(phone.words())
         assertEquals(PhoneSeriesRunState(), phone.now)
-        phone.ui.update { it.copy(isDrawing = false) }
+        phone.ui.update { it.copy(phoneRunning = false) }
         phone.drawsNext()
     }
 

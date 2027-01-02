@@ -542,12 +542,12 @@ class PhoneRunTest {
     @Test
     fun nothingIsDrawnBesideAnotherRunOrWithoutWords() = phone { phone ->
         phone.session.drawing.draw("  ")
-        phone.ui.update { it.copy(isDrawing = true) }
+        phone.ui.update { it.copy(phoneRunning = true) }
         phone.session.drawing.draw("a red circle")
         assertEquals(0, phone.drawn.size)
         assertEquals(2, phone.messages.size)
         assertEquals(listOf(PhoneRunBand.OtherRun), phone.bands)
-        phone.ui.update { it.copy(isDrawing = false) }
+        phone.ui.update { it.copy(phoneRunning = false) }
         phone.drawsNext()
     }
 

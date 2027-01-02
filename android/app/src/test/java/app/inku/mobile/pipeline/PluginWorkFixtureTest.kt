@@ -24,16 +24,6 @@ class PluginWorkFixtureTest {
             checks.keys().forEach { path -> assertEquals("${row.getString("id")} $path", tree(checks.get(path)), tree(pointer(result, path))) }
         }
     }
-    @Test fun sharedExportCases() {
-        val cases = file("plugin-work-host-export.json").getJSONArray("cases")
-        for (i in 0 until cases.length()) {
-            val row = cases.getJSONObject(i); val input = row.getJSONObject("request")
-            val result = app.inku.mobile.data.DdlExport.build(input.optString("ddl"), input.getString("language"),
-                input.optJSONArray("definitions"), input.optJSONArray("summaries"), input.optJSONObject("exported_from") ?: JSONObject(),
-                locks = input.optJSONArray("locks"))
-            assertEquals(row.getString("id"), tree(row.getJSONObject("expected_file")), tree(result))
-        }
-    }
     @Test fun sharedContextCases() {
         val fixture = file("plugin-work-host-context.json"); val base = fixture.getJSONObject("base"); val cases = fixture.getJSONArray("cases")
         for (i in 0 until cases.length()) {

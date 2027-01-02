@@ -60,23 +60,11 @@ interface HistoryDao {
     )
     suspend fun compositionHistoryFacts(ownerId: String, ids: List<String>): List<CompositionHistoryFacts>
 
-    @Query("SELECT history_items.id, original_input, source_text, render_hash, history_payloads.render_metadata_json FROM history_items JOIN history_payloads ON history_payloads.id = history_items.id WHERE trashed = 0 AND NOT EXISTS (SELECT 1 FROM lineage_nodes WHERE lineage_nodes.id = history_items.lineage_node_id AND lineage_nodes.state = 'lineage_only') ORDER BY created_at DESC, history_items.id ASC")
-    suspend fun canvasSearchEntries(): List<CanvasSearchEntry>
-
     @Query(TRASHED_SUMMARIES)
     fun listTrashedSummaries(limit: Int, offset: Int): Flow<List<HistoryListItem>>
 
     @Query("$WHOLE_WORK WHERE history_items.id = :id LIMIT 1")
     suspend fun getById(id: String): HistoryItemEntity?
-
-    @Query("$WHOLE_WORK WHERE history_items.id IN (:ids)")
-    suspend fun lineageWorks(ids: List<String>): List<HistoryItemEntity>
-
-    /** Only the links for this owner's requested works. The caller checks the frozen bytes before projection. */
-    @Query("SELECT * FROM pipeline_history_links WHERE owner_id = :ownerId AND history_id IN (:ids) " +
-        "AND CASE WHEN json_valid(CAST(fork_context_bytes AS TEXT)) THEN " +
-        "json_type(CAST(fork_context_bytes AS TEXT), '\$.config.description_ddl.placement') = 'text' ELSE 0 END")
-    suspend fun positionLinks(ownerId: String, ids: List<String>): List<PipelineHistoryLinkEntity>
 
     /** Includes lineage-only children; their thumbnail can arrive after their save. */
     @Query("$WHOLE_WORK WHERE history_items.id = :id LIMIT 1")
@@ -102,9 +90,6 @@ interface HistoryDao {
 
     @Query("UPDATE history_items SET starred = :starred, updated_at = :updatedAt WHERE id = :id")
     suspend fun setStarred(id: String, starred: Boolean, updatedAt: Long)
-
-    @Query("UPDATE history_items SET trashed = :trashed, updated_at = :updatedAt WHERE id = :id")
-    suspend fun setTrashed(id: String, trashed: Boolean, updatedAt: Long)
 
     /** Returns the rows updated: 0 when the work was deleted while its thumbnail was drawn. */
     @Query("UPDATE history_items SET thumbnail_path = :path, thumbnail_width = :width, thumbnail_height = :height, updated_at = :updatedAt WHERE id = :id")

@@ -245,8 +245,8 @@ class LineageWiringTest {
     @Test
     fun aRestoredWorkKeepsItsRowAndLineageWhenTrashDeletionReachesTheRepository() = runBlocking {
         val work = save("ごみ箱から戻る")
-        repository.trash(work.id)
-        repository.restore(work.id)
+        repository.phoneLibrary.trashWork(work.id)
+        repository.phoneLibrary.restore(listOf(work.id))
 
         assertFalse(repository.deleteHistoryPermanently(work.id, requireTrashed = true))
 

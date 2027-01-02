@@ -205,7 +205,7 @@ class WorkGrabSaveTest {
         database.openHelper.writableDatabase.execSQL("UPDATE history_payloads SET score_json = replace(score_json, '0.8', '0.7') WHERE id = ?",
             arrayOf<Any>(parent.id))
         assertTrue(runCatching { repository.saveGrab(moved) }.isFailure)
-        repository.trash(parent.id)
+        repository.phoneLibrary.trashWork(parent.id)
         assertTrue(runCatching { repository.saveGrab(moved) }.isFailure)
         assertTrue(runCatching { repository.grabDraft(parent.id) }.exceptionOrNull() is GrabRefused)
         assertEquals(1, works())
@@ -215,11 +215,12 @@ class WorkGrabSaveTest {
     fun aWorkPackCarriesAMovedWorkAndItsAuthority() = runBlocking {
         val parent = saveParent()
         val child = repository.saveGrab(repository.grabDraft(parent.id).moved("灯台", -0.2, 0.0))
-        val pack = repository.exportWorkPackMany(listOf(parent.id, child.id))
+        val pack = java.io.ByteArrayOutputStream()
+        requireNotNull(app.inku.mobile.data.workpack.WorkPackExport(database).all(context.cacheDir)).use { it.writeTo(pack) }
         val otherDatabase = openDatabase()
         val other = InkuRepository(context, otherDatabase, modelProviderOverride = NoModel)
         try {
-            WorkPackReader.read(pack.inputStream(), context.cacheDir).use { assertEquals(2, other.importWorkPack(it)) }
+            WorkPackReader.read(pack.toByteArray().inputStream(), context.cacheDir).use { assertEquals(2, other.importWorkPack(it)) }
             val back = requireNotNull(other.getHistoryById(child.id))
             assertEquals(child.normalizedDdl, back.normalizedDdl)
             assertTrue(other.isDescriptionLocked(back))

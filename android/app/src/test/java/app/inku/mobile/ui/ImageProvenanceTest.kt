@@ -154,16 +154,6 @@ class ImageProvenanceTest {
 
     private fun body(start: String) = sourceSection(viewModel, start, "\n    }\n")
 
-    @Test fun typingRaisesTheMarkAndClearingOrTheCameraLowersIt() {
-        assertTrue(body("fun setImageTabProvenance(").contains("imageTabProvenanceTyped = true"))
-        assertTrue(body("fun clearImageTabSelection(").contains("imageTabProvenanceTyped = false"))
-        val camera = body("fun onCameraCaptureResult(")
-        assertTrue(camera.contains("imageTabProvenance = \"\",\n            imageTabProvenanceTyped = false"))
-        assertTrue(camera.contains("imageProvenanceOf(file, fileName = null,"))
-        // The settings change only the next picture.
-        assertFalse(body("fun setImageProvenanceOptions(").contains("imageTabProvenance"))
-    }
-
     @Test fun provenanceOptionsAreRestored() {
         val restore = body("private suspend fun restorePersistedSettings()")
         assertTrue(restore.contains("settings[SETTING_KEY_IMAGE_PROVENANCE]?.let(ImageProvenanceOptions::fromJson)"))

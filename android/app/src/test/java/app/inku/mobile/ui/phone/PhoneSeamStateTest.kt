@@ -26,8 +26,6 @@ class PhoneSeamStateTest {
         val running = InkuUiState().withPhoneRun()
         assertEquals(true, running?.isRunning)
         assertNull(running?.withPhoneRun())
-        assertNull(InkuUiState(isDrawing = true).withPhoneRun())
-        assertNull(InkuUiState(refinementBusy = true).withPhoneRun())
         assertNotNull(running?.copy(phoneRunning = false)?.withPhoneRun())
     }
 

@@ -25,35 +25,10 @@ internal const val WORK_PACK_LIMIT = 256L * 1024 * 1024
 private val WORK_PACK_KINDS = listOf("history", "lineage_node", "lineage_edge", "annotation", "refinement")
 
 internal class WorkPackExport(private val database: InkuDatabase) {
-    suspend fun one(id: String): ByteArray = many(listOf(id))
-
-    suspend fun many(ids: Collection<String>): ByteArray = database.withTransaction {
-        val uniqueIds = ids.distinct()
-        require(uniqueIds.isNotEmpty()) { "No works selected" }
-        val items = uniqueIds.mapNotNull { id ->
-            database.historyDao().getById(id)?.takeUnless { it.trashed }
-        }
-        require(items.isNotEmpty()) { "Work is unavailable" }
-        validateWorkPackExportCanvases(items.map { it.canvasAspect })
-
-        val lines = WORK_PACK_KINDS.associateWith { mutableListOf<ByteArray>() }
-        val emit = { kind: String, line: ByteArray -> lines.getValue(kind).add(line); Unit }
-        val seenNodes = linkedSetOf<String>()
-        items.forEach { work(it, seenNodes, emit) }
-        edges(seenNodes, emit)
-
-        val output = java.io.ByteArrayOutputStream()
-        for (line in listOf(workPackHeader(lines.mapValues { it.value.size })) + lines.values.flatten()) {
-            require(output.size().toLong() + line.size + 1 <= WORK_PACK_LIMIT)
-            output.write(line); output.write('\n'.code)
-        }
-        output.toByteArray()
-    }
-
     /**
      * Every work outside the trash, one in memory at a time. The caller writes
      * the spool out and closes it; null when there is no work. A work on paper
-     * this app does not know refuses the whole pack, as in [many].
+     * this app does not know refuses the whole pack.
      */
     suspend fun all(cacheDir: File): WorkPackSpool? = spoolWorkPack(cacheDir) { emit ->
         database.withTransaction {

@@ -3,7 +3,6 @@ package app.inku.mobile.pipeline
 import app.inku.mobile.BuildConfig
 
 import app.inku.mobile.data.db.HistoryItemEntity
-import app.inku.mobile.data.db.renderingCanvasAspect
 import app.inku.mobile.data.db.renderingCatalogId
 
 import android.util.Log
@@ -136,25 +135,6 @@ class AndroidWorkPipeline(
 
     internal suspend fun <T> withIdleVariation(variationId: String, busy: (String) -> T, ownerId: String = OWNER_ID, block: suspend () -> T): T =
         host.withIdleVariation(ownerId, variationId, busy, block)
-
-    internal suspend fun placementEditor(source: String, request: PaintRequest): PlacementEditor {
-        val active = request.executionId?.let { host.executionContext(OWNER_ID, it) }
-        val parent = request.parentHistoryId?.let { readHistory(it) }
-        val context = (active?.snapshotJson ?: parent?.forkContextJson)?.let(::JSONObject)
-        val config = active?.configJson?.let(::JSONObject)
-            ?: JSONObject(prepare(request, false, source).request.config.configJson)
-        config.remove("reposition")
-        val input = JSONObject().put("source", source).put("config", config)
-        for (name in listOf("placement_record", "completion_ranges", "description_ddl", "laws_basis")) {
-            input.put(name, context?.optJSONObject(name))
-        }
-        request.placementRecordJson?.let {
-            input.put("placement_record", JSONObject(it))
-            input.remove("completion_ranges")
-        }
-        parent?.history?.let { input.put("migration_placement", JSONObject(it.renderMetadataJson).optJSONObject("migration_placement")) }
-        return PlacementEditor(input, binding)
-    }
 
     suspend fun pluginEditorAnalysis(source: String, language: String, executionId: String?, historyId: String?, imported: List<ImportedPluginDefinition>): JSONObject {
         val execution = executionId?.let { host.pluginSnapshotBytes(OWNER_ID, it) }
@@ -504,30 +484,6 @@ class AndroidWorkPipeline(
         )
     }
 
-    /** Fit the saved Score without recompiling or creating a new DDL authority. */
-    suspend fun renderCanvasFit(parentScoreJson: String, request: PaintRequest): Pair<PaintResult, Map<String, Any?>> {
-        val parent = replaySource(request.parentHistoryId, parentScoreJson)
-            ?: throw PipelineHostException("canvas_fit_parent_not_found")
-        val source = parent.history
-        val changed = app.inku.mobile.data.refinement.CanvasFit.render(
-            source.scoreJson, app.inku.mobile.data.refinement.recordedCanvasAspect(source), request.canvasAspect, binding,
-        )
-        val seeds = app.inku.mobile.data.refinement.PaintSeeds.of(source)
-        val saved = parent.forkContextJson?.let(::JSONObject)
-        val sourceMetadata = JSONObject(source.renderMetadataJson)
-        val renderSeed = seeds.renderSeed ?: saved?.optJSONObject("host")?.optJSONObject("host_options")?.optionalUnsignedLong("render_seed")
-            ?: sourceMetadata.optionalUnsignedLong("render_seed")
-            ?: throw PipelineHostException("saved_render_seed_missing")
-        val compositionSeed = seeds.compositionSeed ?: saved?.optJSONObject("config")?.optJSONObject("compiler")
-            ?.optionalUnsignedLong("composition_seed") ?: sourceMetadata.optionalUnsignedLong("composition_seed")
-        val result = renderScoreWithSource(changed.scoreJson, request.copy(renderSeed = renderSeed, compositionSeed = compositionSeed), parent)
-        return result.copy(
-            scoreJson = changed.scoreJson,
-            managedHistoryReplay = null,
-            managedCanvasFit = app.inku.mobile.data.db.ManagedCanvasFitInput(source.id, result.managedHistoryReplay),
-        ) to changed.derivationMetadata
-    }
-
     /** A touch change reads the parent's policy, not the editor or today's model choices. */
     suspend fun toolChangeSource(
         ddl: String,
@@ -650,32 +606,6 @@ class AndroidWorkPipeline(
             replaySource,
             replayPersistence(replaySource, replayRequest, catalogId, colors, metadata),
         )
-    }
-
-    /**
-     * A saved work drawn again as an editable, compat or live SVG file, the way the
-     * server's `GET /api/history/{id}/svg?profile=` redraws it
-     * (`routers/history.py`): the work's own colors, seeds and Wild through
-     * today's engine, under the same restored policy as a replay. Nothing is
-     * saved; the display profile is the saved SVG and needs no drawing.
-     */
-    suspend fun renderExportSvg(scoreJson: String, request: PaintRequest, svgProfile: String): String {
-        if (request.canvasAspect == PIXEL9_HOST_ONLY_FORMAT) {
-            return legacyRenderer.render(
-                RenderRequest(
-                    scoreJson = scoreJson,
-                    colorCatalogId = request.colorCatalogId,
-                    canvasAspect = request.canvasAspect,
-                    svgProfile = svgProfile,
-                    renderSeed = request.renderSeed,
-                    compositionSeed = request.compositionSeed,
-                    workColorSnapshot = request.workColorSnapshot,
-                    wild = request.renderWild,
-                    maxSvgBytes = SvgOutputLimit.CONSUMER_BYTES,
-                ),
-            ).svg
-        }
-        return renderSaved(scoreJson, request, svgProfile, generatedWork = false).output.requiredString("svg")
     }
 
     private class SavedRender(
@@ -1542,78 +1472,6 @@ class AndroidWorkPipeline(
     internal data class CanvasInfo(val width: Double, val height: Double, val ratio: Double)
 
     /**
-     * The configuration a saved work's chunks are measured in: the one it was
-     * saved with, as the Swift host reads it, else today's for its language,
-     * canvas and catalog (a work saved without one).
-     */
-    private suspend fun chunkConfig(item: HistoryItemEntity, ddl: String, record: WorkCompositionRecord): JSONObject {
-        record.savedConfig?.let { return it }
-        val lang = InstructionLanguages.ofDdl(ddl, item.normalizedDdl, item.instructionLangResolved, "ja")
-        val config = configBuilder.build(
-            SharedPipelineConfigRequest(
-                resolvedLanguage = lang,
-                canvasFormatId = item.renderingCanvasAspect,
-                catalogSelectionId = item.renderingCatalogId,
-                renderSeed = newRenderSeed(),
-                compositionSeed = item.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() },
-                plugins = plugins(),
-                kind = "ddl",
-                limits = runCatching { JSONObject(item.renderMetadataJson).optJSONObject("render_limits") }.getOrNull(),
-                parentColorRecord = parentColorRecord(item),
-            ),
-        )
-        return JSONObject(config.configJson)
-    }
-
-    /** The core's `work_boxes` with the inputs the Swift host's `compositionWorkBoxes` sends. */
-    suspend fun workPlaceBoxes(item: HistoryItemEntity, record: WorkCompositionRecord = WorkCompositionRecord.NONE): String {
-        val ddl = item.normalizedDdl?.takeIf { it.isNotBlank() }
-            ?: return JSONObject().put("outcome", "refused").put("reason", "no_ddl").toString()
-        val request = JSONObject()
-            .put("action", "work_boxes")
-            .put("config", chunkConfig(item, ddl, record))
-            .put("ddl", ddl)
-            .put("own_record", record.own ?: JSONObject.NULL)
-            .put("inherited_record", record.inheritedRecord ?: JSONObject.NULL)
-            .put("derivation_kind", record.derivationKind ?: JSONObject.NULL)
-            .put("score", runCatching { JSONObject(item.scoreJson) }.getOrDefault(JSONObject()))
-        return NativePipelineBridge.chunkMoves(request.toString().encodeToByteArray()).toString(Charsets.UTF_8)
-    }
-
-    /**
-     * The chunk moved to [at] by the core's `place`, with the inputs the Swift
-     * host's `compositionPlace` sends: the new DDL, and the `place` the edge
-     * records (its `thing` read from the composition record's owners).
-     */
-    suspend fun applyWorkPlaceMove(
-        item: HistoryItemEntity,
-        chunk: String,
-        at: String,
-        record: WorkCompositionRecord = WorkCompositionRecord.NONE,
-    ): WorkPlaceMove {
-        val ddl = item.normalizedDdl?.takeIf { it.isNotBlank() }
-            ?: throw PipelineHostException("no_ddl")
-        val request = CompositionRecords.placeRequest(
-            config = chunkConfig(item, ddl, record),
-            ddl = ddl,
-            record = record,
-            chunk = chunk,
-            at = at,
-            score = runCatching { JSONObject(item.scoreJson) }.getOrDefault(JSONObject()),
-        )
-        val raw = NativePipelineBridge.chunkMoves(request.toString().encodeToByteArray()).toString(Charsets.UTF_8)
-        val response = JSONObject(raw)
-        if (response.optString("outcome") != "ok") {
-            throw PipelineHostException(response.optString("detail").ifBlank { response.optString("reason", "place_failed") })
-        }
-        val movedDdl = response.optString("ddl").takeIf { it.isNotBlank() }
-            ?: response.optString("source").takeIf { it.isNotBlank() }
-            ?: throw PipelineHostException("place_empty_ddl")
-        val place = response.optJSONObject("place") ?: throw PipelineHostException("place_missing")
-        return WorkPlaceMove(movedDdl, place)
-    }
-
-    /**
      * The saved work [request] is a refinement of, before anything is moved.
      * A work without its saved conditions, and one on a canvas only the legacy
      * renderer draws, are refused here; the core refuses the rest.
@@ -1682,9 +1540,6 @@ class AndroidWorkPipeline(
 
 internal fun unsavedParentModelsUnrecorded(context: JSONObject, parentUnrecorded: Boolean): Boolean =
     parentUnrecorded && context.optJSONObject("provider_usage")?.length() == 0
-
-/** A chunk moved by the core's `chunk_moves` action `place`: the DDL to draw and the answer's `place`. */
-data class WorkPlaceMove(val ddl: String, val place: JSONObject)
 
 internal fun buildCompositionRequestJson(
     enabled: Boolean,

@@ -7,43 +7,33 @@ import app.inku.mobile.data.db.dropLinkOfDeletedWork
 import app.inku.mobile.data.db.dropUncommittedExecutions
 import app.inku.mobile.data.db.insert
 import app.inku.mobile.data.db.linksOfDeletedWorks
-import app.inku.mobile.ui.export.PngExportSize
 import app.inku.mobile.ui.sourceTextOf
 import app.inku.mobile.ui.trimDescription
 import app.inku.mobile.ui.i18n.inkuError
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.database.sqlite.SQLiteConstraintException
 import androidx.room.withTransaction
 import app.inku.mobile.BuildConfig
 import app.inku.mobile.data.db.AppSettingEntity
 import app.inku.mobile.data.db.ExportTemplateEntity
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.db.HistoryListItem
-import app.inku.mobile.data.db.drawnWild
-import app.inku.mobile.data.db.renderingCanvasAspect
 import app.inku.mobile.data.db.renderingCatalogId
 import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.db.LineageEdgeEntity
 import app.inku.mobile.data.db.ManagedHistoryLinkInput
 import app.inku.mobile.data.db.ManagedHistoryRead
 import app.inku.mobile.data.db.ModelAssetEntity
-import app.inku.mobile.data.db.PluginSettingEntity
 import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.data.db.RoomSharedPipelineStore
 import app.inku.mobile.data.lineage.DescriptionLock
 import app.inku.mobile.data.lineage.LineageDeclaration
-import app.inku.mobile.data.lineage.LineageGraph
-import app.inku.mobile.data.lineage.LineageGraphResult
-import app.inku.mobile.data.lineage.LineageGenerations
-import app.inku.mobile.data.lineage.WorkLineageGenerations
 import app.inku.mobile.data.lineage.LineagePlanner
 import app.inku.mobile.data.model.CatalogSelection
 import app.inku.mobile.data.model.ColorCatalogs
 import app.inku.mobile.data.model.WorkColorSnapshot
 import app.inku.mobile.data.model.workColorSnapshot
-import app.inku.mobile.data.model.CompatibilityConstants
 import app.inku.mobile.data.model.CameraInputProvenance
 import app.inku.mobile.data.model.mergeInputProvenance
 import app.inku.mobile.data.refinement.PaintSeeds
@@ -52,13 +42,8 @@ import app.inku.mobile.data.refinement.RefinementElement
 import app.inku.mobile.data.refinement.RefinementPlan
 import app.inku.mobile.data.refinement.RefinementPlanner
 import app.inku.mobile.data.refinement.RefinementRoute
-import app.inku.mobile.data.refinement.ColorArrangementPage
-import app.inku.mobile.data.refinement.GroundVariantPlan
-import app.inku.mobile.data.refinement.GroundVariants
-import app.inku.mobile.data.refinement.ReplayComparison
 import app.inku.mobile.data.refinement.SavedColorArrangements
 import app.inku.mobile.data.refinement.SavedVariantRefused
-import app.inku.mobile.data.refinement.SentPrompts
 import app.inku.mobile.data.refinement.SeriesColorOption
 import app.inku.mobile.data.refinement.SeriesColors
 import app.inku.mobile.data.refinement.SeriesEdge
@@ -68,7 +53,6 @@ import app.inku.mobile.data.refinement.SeriesOptions
 import app.inku.mobile.data.refinement.SeriesReading
 import app.inku.mobile.data.refinement.ToolChangeOption
 import app.inku.mobile.data.refinement.ToolChangePlanner
-import app.inku.mobile.data.refinement.sentPromptsFromHistoryRecord
 import app.inku.mobile.data.refinement.DESCRIPTION_EDIT_KIND
 import app.inku.mobile.data.refinement.seriesCompositionEdge
 import app.inku.mobile.data.refinement.seriesReadingPlan
@@ -85,8 +69,6 @@ import app.inku.mobile.llm.LocalLiteRtLmProvider
 import app.inku.mobile.llm.LocalModelDownloader
 import app.inku.mobile.llm.ModelDownloadSpec
 import app.inku.mobile.llm.ModelProvider
-import app.inku.mobile.llm.ModelRequest
-import app.inku.mobile.llm.DemoInstructionWriter
 import app.inku.mobile.llm.VisionAnalysisRequest
 import app.inku.mobile.llm.VisionAnalysisResult
 import app.inku.mobile.llm.deleteWithdrawnModelFiles
@@ -104,7 +86,6 @@ import app.inku.mobile.pipeline.GrabTo
 import app.inku.mobile.pipeline.BUNDLED_PLUGIN_PACKAGE
 import app.inku.mobile.pipeline.ImportedPluginDefinition
 import app.inku.mobile.pipeline.NativePipelineBridge
-import app.inku.mobile.pipeline.PipelineHostException
 import app.inku.mobile.pipeline.PipelineView
 import app.inku.mobile.pipeline.SharedPipelineHost
 import app.inku.mobile.pipeline.ComposeFromDdlProgress
@@ -127,7 +108,6 @@ import java.util.UUID
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -315,9 +295,6 @@ class InkuRepository(
 
     fun observeHistoryById(id: String): Flow<HistoryItemEntity?> = database.historyDao().observeById(id)
 
-    suspend fun canvasSearchEntries(): List<app.inku.mobile.data.db.CanvasSearchEntry> =
-        database.historyDao().canvasSearchEntries()
-
     fun pipelineCommitStore(): PipelineCommitStore = sharedPipelineStore
 
     internal suspend fun previewWorkPack(pack: app.inku.mobile.data.workpack.WorkPack): JSONObject =
@@ -328,15 +305,6 @@ class InkuRepository(
         works.forEach { scheduleThumbnailGeneration(it.id, it.displaySvg) }
         return works.size
     }
-
-    internal suspend fun exportWorkPack(id: String): ByteArray =
-        app.inku.mobile.data.workpack.WorkPackExport(database).one(id)
-
-    internal suspend fun exportWorkPackMany(ids: Collection<String>): ByteArray =
-        app.inku.mobile.data.workpack.WorkPackExport(database).many(ids)
-
-    internal suspend fun historyRootMap(): Map<String, String> =
-        database.lineageDao().getHistoryRootPairs().associate { it.historyId to it.rootNodeId }
 
     /** The description grouping's facts for these works, read in chunks under SQLite's variable limit. */
     internal suspend fun descriptionGroupFacts(ids: Collection<String>): Map<String, app.inku.mobile.data.db.DescriptionGroupFacts> =
@@ -373,35 +341,6 @@ class InkuRepository(
     }
 
     fun pipelineExecutionStore(): PipelineExecutionStore = sharedPipelineStore
-
-    suspend fun pipelineViewFor(item: HistoryItemEntity): PipelineView? {
-        val executionId = JSONObject(item.renderMetadataJson).optString("pipeline_execution_id")
-        return executionId.takeIf { it.isNotBlank() }?.let { pipeline.view(it) }
-    }
-
-    /** Read only the exact execution attached to this history row. */
-    suspend fun sentPrompts(historyId: String): SentPrompts {
-        val item = getHistoryById(historyId) ?: return SentPrompts.Unavailable
-        val metadata = runCatching { JSONObject(item.renderMetadataJson) }.getOrNull()
-            ?: return SentPrompts.Unavailable
-        val executionId = metadata.optString("pipeline_execution_id").takeIf(String::isNotBlank)
-            ?: return SentPrompts.NotRecorded
-        return try {
-            val history = sharedPipelineStore.readHistory(AndroidWorkPipeline.OWNER_ID, historyId)
-                ?: return SentPrompts.Unavailable
-            if (history.warning != null || history.variationId == null || history.revision == null ||
-                metadata.optString("pipeline_variation_id") != history.variationId ||
-                metadata.optString("pipeline_revision") != history.revision
-            ) return SentPrompts.Unavailable
-            sentPromptsFromHistoryRecord(item.renderMetadataJson, executionId, history.variationId, history.revision)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            SentPrompts.Unavailable
-        }
-    }
-
-    internal suspend fun placementEditor(source: String, request: PaintRequest) = pipeline.placementEditor(source, request)
 
     /**
      * The drawing to put back on screen at start, if one was left behind: an
@@ -501,8 +440,6 @@ class InkuRepository(
     suspend fun declinePipelinePatch(executionId: String, proposalDigest: String): PipelineView =
         pipeline.declinePatch(executionId, proposalDigest)
 
-    suspend fun cancelPipeline(executionId: String): PipelineView = pipeline.cancel(executionId)
-
     suspend fun pipelineView(executionId: String): PipelineView = pipeline.view(executionId)
 
     /** The work [view]'s run has saved, also after the app was started again; null for one in the trash. */
@@ -588,59 +525,6 @@ class InkuRepository(
     }
 
     /**
-     * The metadata a `layout_change` or `composition_form_change` edge from
-     * [parent] records, written by the core's composition rules (action
-     * `metadata`), as the Server's `save_composition_form` and the Swift host
-     * ask it. [settings] carries what the author chose (`composition_form`,
-     * `composition_main_law`, or `derivation_metadata.place`). The parent's
-     * answer is its own composition record, as on the Server. A refusal (a
-     * description held by its DDL, a missing place) is thrown before drawing.
-     */
-    suspend fun compositionEdgeMetadata(
-        parent: HistoryItemEntity,
-        derivationKind: String,
-        settings: JSONObject,
-    ): Map<String, Any?> {
-        val parentNodeId = parent.lineageNodeId ?: throw PipelineHostException("lineage_parent_unavailable")
-        val context = readManagedHistory(AndroidWorkPipeline.OWNER_ID, parent.id)?.forkContextJson?.let(::JSONObject)
-        val answer = context?.optJSONObject("description_ddl")?.optJSONObject("composition")?.optJSONObject("answer")
-        val request = app.inku.mobile.pipeline.CompositionEdgeMetadata.request(
-            derivationKind = derivationKind,
-            settings = settings,
-            parentNodeId = parentNodeId,
-            parentAnswer = answer,
-            historyFound = !parent.trashed,
-            descriptionLocked = isDescriptionLocked(parent),
-        )
-        return app.inku.mobile.pipeline.CompositionEdgeMetadata.ask(NativePipelineBridge::compositionRules, request)
-    }
-
-    /**
-     * The saved work as `inku.ddl-export.v2`, with its locked plugin definitions.
-     */
-    suspend fun ddlExportJson(item: HistoryItemEntity): String {
-        val contextBytes = readManagedHistory(AndroidWorkPipeline.OWNER_ID, item.id)?.forkContextJson
-        val fallbackLanguage = item.instructionLangResolved ?: "ja"
-        val context = contextBytes?.let { bytes ->
-            app.inku.mobile.pipeline.SharedPipelineConfigBuilder(app.inku.mobile.pipeline.NativePipelineBridge)
-                .workPluginContext("saved", fallbackLanguage, pluginInstallation(), contextBytes = bytes)
-        }
-        val language = context?.getString("language") ?: fallbackLanguage
-        val engineVersion = runCatching { JSONObject(item.renderMetadataJson).opt("render_engine_version") }.getOrNull()
-        return DdlExport.build(
-            source = item.normalizedDdl,
-            language = language,
-            definitions = context?.getJSONArray("definitions"),
-            summaries = context?.getJSONArray("summaries"),
-            exportedFrom = JSONObject()
-                .put("build_number", BuildConfig.BUILD_NUMBER)
-                .put("render_engine_version", engineVersion ?: JSONObject.NULL),
-            ddlSourceOrigin = item.ddlSourceOrigin,
-            locks = context?.getJSONArray("locks"),
-        ).toString(2)
-    }
-
-    /**
      * Saves one shared-core performance and its exact authoring revision as one
      * Room transaction. A caller never has a history row without its fork
      * context, or a fork context pointing at a rolled-back history row.
@@ -674,110 +558,6 @@ class InkuRepository(
         sharedPipelineStore.saveManagedHistory(saved, write, link)
         scheduleThumbnailGeneration(saved.id, saved.displaySvg)
         return saved
-    }
-
-    suspend fun loadWorkLineageGenerations(historyId: String): WorkLineageGenerations = database.withTransaction {
-        val dao = database.lineageDao()
-        val node = dao.getNodeByHistoryId(historyId) ?: return@withTransaction WorkLineageGenerations(1, 1)
-        val root = node.rootNodeId ?: node.id
-        val current = LineageGenerations.count(listOf(node.id), lineageAncestorEdges(node.id).values)
-            .generations.getValue(node.id)
-        val maximum = LineageGenerations.count(dao.getNodeIdsByRootId(root), dao.getEdgesByRootId(root), treeRoot = root)
-            .maxima.getValue(root)
-        WorkLineageGenerations(maxOf(maximum, current), current)
-    }
-
-    private suspend fun lineageAncestorEdges(focusNodeId: String): LinkedHashMap<String, LineageEdgeEntity> {
-        val dao = database.lineageDao()
-        val edges = LinkedHashMap<String, LineageEdgeEntity>()
-        // The primary parent is unique per child. A repeated edge ends a cycle.
-        var cursor: String? = focusNodeId
-        while (cursor != null) {
-            val edge = dao.getEdgeByChildId(cursor) ?: break
-            if (edges.put(edge.id, edge) != null) break
-            cursor = edge.parentNodeId
-        }
-        return edges
-    }
-
-    /**
-     * Gathers the rows around [focusNodeId] and hands them to [LineageGraph].
-     *
-     * Only the fetching lives here; which rows become the graph is decided
-     * there. Two of the walks below are deliberately wider than the graph that
-     * comes out of them, because the server reads wider too:
-     *
-     *  - the climb to the root ignores the node limit, since a generation is
-     *    counted from the root even for a node the limit truncated the graph
-     *    below (`_lineage_generations`, `db.py:1033`);
-     *  - the children of every gathered node are read whether or not they are
-     *    drawn, since `child_count` counts all of them (`db.py:1119`).
-     *
-     * The clamps are not repeated here; they are asked of [LineageGraph], so
-     * that there is one place where 0 becomes 1 and 999 becomes 200.
-     */
-    suspend fun loadLineage(
-        focusNodeId: String,
-        descendantDepth: Int = LineageGraph.DEFAULT_DESCENDANT_DEPTH,
-        nodeLimit: Int = LineageGraph.DEFAULT_NODE_LIMIT,
-    ): LineageGraphResult? {
-        val dao = database.lineageDao()
-        val edges = lineageAncestorEdges(focusNodeId)
-
-        // Down as far as the clamped depth reaches, one generation per query.
-        var frontier = listOf(focusNodeId)
-        var level = 0
-        val depth = LineageGraph.effectiveDescendantDepth(descendantDepth)
-        while (level < depth && frontier.isNotEmpty()) {
-            val found = dao.getEdgesByParentIds(frontier)
-            val next = mutableListOf<String>()
-            found.forEach { edge ->
-                if (edges.put(edge.id, edge) == null) next.add(edge.childNodeId)
-            }
-            frontier = next
-            level += 1
-        }
-
-        val nodeIds = LinkedHashSet<String>().apply {
-            add(focusNodeId)
-            edges.values.forEach {
-                add(it.parentNodeId)
-                add(it.childNodeId)
-            }
-        }
-        // One more generation, for the child counts of the deepest nodes.
-        dao.getEdgesByParentIds(nodeIds).forEach { edges.putIfAbsent(it.id, it) }
-
-        val nodes = dao.getNodesByIds(nodeIds)
-        val historyDao = database.historyDao()
-        val histories = nodes.mapNotNull { it.historyId }.distinct().chunked(100)
-            .flatMap { historyDao.lineageWorks(it) }.associateBy { it.id }
-        val placements = withContext(Dispatchers.Default) {
-            buildMap {
-                histories.values.filter { it.drawRoute == "read_and_draw" }.map { it.id }.chunked(32).forEach { ids ->
-                    for (link in historyDao.positionLinks(AndroidWorkPipeline.OWNER_ID, ids)) {
-                        val bytes = link.forkContextBytes.decodeToString()
-                        if (sha256(bytes) != link.forkContextDigest) continue
-                        val context = runCatching { JSONObject(bytes) }.getOrNull() ?: continue
-                        val item = histories.getValue(link.historyId)
-                        if (context.optString("ddl_digest") != link.ddlDigest ||
-                            item.normalizedDdl?.let(::sha256) != link.ddlDigest) continue
-                        app.inku.mobile.pipeline.PositionNotation.forWork(item.drawRoute, context)
-                            ?.let { put(item.id, it) }
-                    }
-                }
-            }
-        }
-
-        return LineageGraph.build(
-            focusNodeId = focusNodeId,
-            nodes = nodes,
-            edges = edges.values.toList(),
-            histories = histories,
-            placements = placements,
-            descendantDepth = descendantDepth,
-            nodeLimit = nodeLimit,
-        )
     }
 
     suspend fun ensureDefaultModelAssets() {
@@ -869,7 +649,6 @@ class InkuRepository(
             ?.let { JSONObject(it).optBoolean("enabled", true) }
     }.getOrNull() ?: true
 
-
     /** The author's plugin packages under `filesDir/plugin-packages` (Swift keeps them beside its database). */
     val pluginPackages: PluginPackageRepository by lazy {
         PluginPackageRepository(java.io.File(context.filesDir, PLUGIN_PACKAGES_DIRECTORY))
@@ -890,15 +669,6 @@ class InkuRepository(
         val parsed = PluginPackageRepository.call(JSONObject().put("action", "read_stored").put("document", text))
         if (parsed.optString("outcome") != "ok") throw PluginPackageException("bundled_plugins_invalid")
         parsed.getJSONObject("package") to (bundle.optJSONObject("pictures") ?: JSONObject())
-    }
-
-    /** Every visible name of the bundled words: a checked package may not take them (Swift `taken_names`). */
-    private fun bundledPluginVisibleNames(): List<String> {
-        val words = bundledPluginPackage.first.optJSONArray("words") ?: JSONArray()
-        return (0 until words.length()).flatMap { index ->
-            val names = words.getJSONObject(index).optJSONArray("visible_qualified_names") ?: JSONArray()
-            (0 until names.length()).mapNotNull { names.opt(it) as? String }
-        }
     }
 
     /**
@@ -939,64 +709,6 @@ class InkuRepository(
         }
     }
 
-    /**
-     * Core's check of a chosen file, its examples drawn by a pipeline of their
-     * own over memory stores and a refusing provider (Swift `checkPluginPackage`).
-     * The examples see every installed package on, as Swift draws them with
-     * default settings.
-     */
-    suspend fun checkPluginPackage(data: ByteArray, isArchive: Boolean): PluginPackageCheck = withContext(Dispatchers.Default) {
-        val installed = pluginPackages.installed()
-        val examples = app.inku.mobile.pipeline.PluginExamples.pipeline(pluginInstallation(installed, true) { true })
-        pluginPackages.check(data, isArchive, bundledPluginVisibleNames()) { started ->
-            app.inku.mobile.pipeline.PluginExamples.draw(started, examples)
-        }
-    }
-
-    /**
-     * Checks [data] again and writes it when it passes, then rebuilds the list
-     * and the new-work catalogue (Swift `installPluginPackage`). A package that
-     * no longer passes comes back unwritten.
-     */
-    suspend fun installPluginPackage(data: ByteArray, isArchive: Boolean, replace: Boolean, language: String,
-        imported: List<app.inku.mobile.pipeline.ImportedPluginDefinition>, stillIdle: () -> Boolean = { true }): PluginPackageCheck {
-        val checked = checkPluginPackage(data, isArchive)
-        if (!checked.ok) return checked
-        // A drawing may have started during the check (Swift checks `isBusy` again here).
-        if (!stillIdle()) throw PluginPackageException("plugin_package_busy")
-        withContext(Dispatchers.IO) { pluginPackages.install(checked, replace) }
-        reloadPluginPackages(language, imported)
-        return checked
-    }
-
-    /** Removes an installed package and its switch, then rebuilds (Swift `deletePluginPackage`). */
-    suspend fun deletePluginPackage(id: String, language: String, imported: List<app.inku.mobile.pipeline.ImportedPluginDefinition>) {
-        withContext(Dispatchers.IO) {
-            if (pluginPackages.load().none { it.id == id }) throw PluginPackageException("plugin_package_not_found")
-            pluginPackages.delete(id)
-        }
-        database.pluginSettingDao().delete(pluginPackageSettingKey(id))
-        reloadPluginPackages(language, imported)
-    }
-
-    /**
-     * Drops the kept list and reads the packages again, then builds the
-     * new-work catalogue once so a package core cannot combine is found here
-     * rather than at the next drawing (Swift `reloadPluginPackages`).
-     */
-    suspend fun reloadPluginPackages(language: String, imported: List<app.inku.mobile.pipeline.ImportedPluginDefinition>) {
-        pluginPackages.invalidate()
-        val installation = pluginInstallation()
-        withContext(Dispatchers.Default) {
-            try {
-                app.inku.mobile.pipeline.SharedPipelineConfigBuilder(app.inku.mobile.pipeline.NativePipelineBridge)
-                    .workPluginContext("new", language, installation, imported)
-            } catch (error: app.inku.mobile.pipeline.SavedWorkException) {
-                throw PluginPackageException(error.code, error)
-            }
-        }
-    }
-
     /** `package:<id>:enabled` by package id; a package without a record is on. */
     suspend fun pluginPackageSwitches(): Map<String, Boolean> = runCatching {
         database.pluginSettingDao().listPackageSwitches().associate { setting ->
@@ -1004,33 +716,8 @@ class InkuRepository(
         }
     }.getOrNull() ?: emptyMap()
 
-    suspend fun setPluginPackageEnabled(id: String, enabled: Boolean) {
-        database.pluginSettingDao().upsert(
-            PluginSettingEntity(
-                key = pluginPackageSettingKey(id),
-                pluginId = id,
-                valueJson = JSONObject().put("enabled", enabled).toString(),
-                updatedAt = System.currentTimeMillis(),
-            ),
-        )
-    }
-
     suspend fun pluginEditorAnalysis(source: String, language: String, executionId: String?, historyId: String?, imported: List<app.inku.mobile.pipeline.ImportedPluginDefinition>): JSONObject =
         pipeline.pluginEditorAnalysis(source, language, executionId, historyId, imported)
-
-    suspend fun pluginOfferConfig(historyId: String): JSONObject? =
-        readManagedHistory(AndroidWorkPipeline.OWNER_ID, historyId)?.forkContextJson?.let(::JSONObject)?.optJSONObject("config")
-
-    suspend fun setBundledPluginPackageEnabled(enabled: Boolean) {
-        database.pluginSettingDao().upsert(
-            PluginSettingEntity(
-                key = BUNDLED_PLUGIN_SETTING_KEY,
-                pluginId = BUNDLED_PLUGIN_PACKAGE,
-                valueJson = JSONObject().put("enabled", enabled).toString(),
-                updatedAt = System.currentTimeMillis(),
-            ),
-        )
-    }
 
     suspend fun getSettingsMap(): Map<String, String> =
         database.settingsDao().listAll().associate { it.key to it.valueJson }
@@ -1046,24 +733,6 @@ class InkuRepository(
             database.settingsDao().upsert(AppSettingEntity("model_selection", migrated, System.currentTimeMillis()))
             migrated
         } else current ?: expected
-    }
-
-    suspend fun saveExportTemplate(id: String, name: String, description: String, heightPx: Int, sortOrder: Int, isBuiltin: Boolean = false) {
-        database.exportTemplateDao().upsert(
-            ExportTemplateEntity(
-                id = id.take(80),
-                name = name.trim().ifBlank { "PNG" }.take(80),
-                description = description.trim().take(240),
-                heightPx = heightPx.coerceIn(PngExportSize.MIN_HEIGHT_PX, PngExportSize.MAX_HEIGHT_PX),
-                sortOrder = sortOrder,
-                isBuiltin = isBuiltin,
-                updatedAt = System.currentTimeMillis(),
-            ),
-        )
-    }
-
-    suspend fun deleteExportTemplate(id: String) {
-        database.exportTemplateDao().delete(id)
     }
 
     suspend fun saveProviderSetting(
@@ -1387,44 +1056,6 @@ class InkuRepository(
         return saveResult(result, catalogId, canvasAspect, model, model, System.currentTimeMillis() - started, lineage = lineage, historyVisibility = historyVisibility, sourceText = sourceText, inputProvenance = inputProvenance, originalPhoto = originalPhoto)
     }
 
-    /**
-     * The work as an SVG file in one of the three profiles the server offers.
-     *
-     * Display is the saved SVG with the description it was drawn from in a
-     * `<desc>`, as web's download writes it. Editable and compat are drawn again from
-     * the saved Score with the work's own colors, seeds and Wild, as the
-     * server's `GET /api/history/{id}/svg?profile=` does; they used to be the
-     * display SVG with a new title, so neither carried the groups and ids the
-     * editable file promises nor the compat file's simplified effects.
-     */
-    suspend fun exportSvg(item: HistoryItemEntity, profile: String): String {
-        if (profile == "display") return withDescription(item.displaySvg, item.sourceText ?: item.originalInput)
-        app.inku.mobile.data.model.canvasAspectForRender(item.canvasAspect)
-        val seeds = PaintSeeds.of(item)
-        val description = item.sourceText ?: item.originalInput
-        return pipeline.renderExportSvg(
-            item.scoreJson,
-            PaintRequest(
-                description = description,
-                originalText = description,
-                stage1Model = item.stage1Model.orEmpty(),
-                stage2Model = item.stage2Model.orEmpty(),
-                colorCatalogId = item.renderingCatalogId,
-                canvasAspect = item.renderingCanvasAspect,
-                autoRepair = false,
-                renderSeed = seeds.renderSeed,
-                compositionSeed = seeds.compositionSeed,
-                workColorSnapshot = app.inku.mobile.data.model.workColorSnapshot(item.renderMetadataJson),
-                renderWild = item.drawnWild,
-                parentHistoryId = item.id,
-            ),
-            profile,
-        )
-    }
-
-    suspend fun generateDemoPrompt(seedPhrase: String, modelId: String): String =
-        DemoInstructionWriter(activeModelProvider).write(seedPhrase, modelId)
-
     suspend fun renderFromScore(description: String, scoreJson: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), sourceText: String? = null, parentHistoryId: String? = null): HistoryItemEntity {
         val started = System.currentTimeMillis()
         val result = pipeline.renderFromScore(
@@ -1447,13 +1078,6 @@ class InkuRepository(
         val (firstModel, secondModel) = parent?.let(::retainedModels) ?: (model to model)
         return saveResult(result, catalogId, canvasAspect, firstModel, secondModel, System.currentTimeMillis() - started,
             lineage = lineage, historyVisibility = historyVisibility, sourceText = sourceText)
-    }
-
-    /** Eight distinct assignments per page, excluding the saved SVG's visible assignment. */
-    suspend fun colorArrangementPage(parent: RefinementParent, cursor: BigInteger = BigInteger.ZERO): ColorArrangementPage {
-        val item = savedVariantParent(parent.historyId)
-        val colors = savedColorSnapshot(item)
-        return SavedColorArrangements.fromSaved(item.displaySvg, colors.colorMap, item.id).page(cursor)
     }
 
     suspend fun renderColorArrangementCandidate(
@@ -1481,54 +1105,10 @@ class InkuRepository(
         return plan to renderRefinementCandidate(savedParent, plan)
     }
 
-    fun groundVariantPlan(parent: RefinementParent): GroundVariantPlan = GroundVariants.plan(parent.scoreJson)
-
-    suspend fun renderGroundVariantCandidate(
-        parent: RefinementParent,
-        material: String,
-        renderWildOverride: Boolean? = null,
-    ): Pair<RefinementPlan, PaintResult> {
-        val item = savedVariantParent(parent.historyId)
-        val savedParent = RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput))
-        require(savedParent.seeds.renderSeed != null) { "saved work has no performance seed to preserve its drawing" }
-        val changed = GroundVariants.render(savedParent.scoreJson, savedParent.ddl, material, item.instructionLangResolved)
-        val plan = RefinementPlan(
-            element = null,
-            route = RefinementRoute.RenderFromScore,
-            catalogId = savedParent.catalogId,
-            canvasAspect = savedParent.canvasAspect,
-            seeds = savedParent.seeds,
-            derivationKind = "ground_change",
-            derivationMetadata = changed.derivationMetadata,
-            scoreOverrideJson = changed.scoreJson,
-            ddlOverride = changed.ddl,
-            renderWildOverride = renderWildOverride,
-        )
-        return plan to renderRefinementCandidate(savedParent, plan)
-    }
-
     private suspend fun savedVariantParent(historyId: String): HistoryItemEntity {
         val item = getHistoryById(historyId)?.takeUnless { it.trashed } ?: error("saved variant parent was not found")
         app.inku.mobile.data.model.canvasAspectForRender(item.canvasAspect)
         return item
-    }
-
-    suspend fun fitSavedWork(historyId: String, paper: String): HistoryItemEntity {
-        val parent = savedVariantParent(historyId)
-        val seeds = PaintSeeds.of(parent)
-        val started = System.currentTimeMillis()
-        val (result, metadata) = pipeline.renderCanvasFit(parent.scoreJson, PaintRequest(
-            description = parent.sourceText ?: parent.originalInput, originalText = parent.originalInput,
-            stage1Model = parent.stage1Model.orEmpty(), stage2Model = parent.stage2Model.orEmpty(),
-            colorCatalogId = parent.renderingCatalogId, canvasAspect = paper, autoRepair = false,
-            parentHistoryId = parent.id, renderSeed = seeds.renderSeed, compositionSeed = seeds.compositionSeed,
-            workColorSnapshot = savedColorSnapshot(parent), renderWild = parent.drawnWild,
-            sketch = SketchInput(text = parent.sketchText, grain = parent.sketchGrain),
-        ))
-        return saveResult(result, parent.renderingCatalogId, paper, parent.stage1Model, parent.stage2Model,
-            System.currentTimeMillis() - started, sourceText = parent.sourceText,
-            lineage = LineageDeclaration(parentNodeId = requireNotNull(parent.lineageNodeId),
-                derivationKind = "canvas_fit", derivationMetadata = metadata))
     }
 
     private fun savedColorSnapshot(item: HistoryItemEntity): WorkColorSnapshot {
@@ -1536,104 +1116,6 @@ class InkuRepository(
         val catalog = ColorCatalogs.find(item.colorCatalogId ?: "default")
             ?: error("saved color catalog is unknown and has no snapshot")
         return WorkColorSnapshot(catalog.id, catalog.renderMap, catalog.name, catalog.sub)
-    }
-
-    /** Compare a stored SVG with the current engine's rendering of its exact Score. */
-    suspend fun replaySavedWork(historyId: String): ReplayComparison {
-        val item = savedVariantParent(historyId)
-        val parentNode = requireNotNull(item.lineageNodeId) { "replay parent has no lineage node" }
-        val seeds = PaintSeeds.of(item)
-        val description = item.sourceText ?: item.originalInput
-        val started = System.currentTimeMillis()
-        val result = pipeline.renderFromScore(item.scoreJson, PaintRequest(
-            description = description,
-            originalText = description,
-            stage1Model = item.stage1Model.orEmpty(),
-            stage2Model = item.stage2Model.orEmpty(),
-            colorCatalogId = item.renderingCatalogId,
-            canvasAspect = item.renderingCanvasAspect,
-            autoRepair = false,
-            parentHistoryId = item.id,
-            renderSeed = seeds.renderSeed ?: 0L,
-            compositionSeed = seeds.compositionSeed,
-            workColorSnapshot = workColorSnapshot(item.renderMetadataJson),
-            renderWild = item.drawnWild,
-            sketch = SketchInput(text = item.sketchText, grain = item.sketchGrain),
-            saveHistory = false,
-        ))
-        val originalMetadata = JSONObject(item.renderMetadataJson)
-        val replayMetadata = JSONObject(result.renderMetadataJson)
-        return ReplayComparison(
-            parentHistoryId = item.id,
-            parentLineageNodeId = parentNode,
-            originalSvg = item.displaySvg,
-            replayedSvg = result.displaySvg,
-            recordedVersion = originalMetadata.optString("render_engine_version").takeIf(String::isNotBlank),
-            currentVersion = replayMetadata.optString("render_engine_version").takeIf(String::isNotBlank),
-            provisionalSeed = seeds.renderSeed == null,
-            originalSvgBytes = item.displaySvg.toByteArray(Charsets.UTF_8).size,
-            replayedSvgBytes = result.displaySvg.toByteArray(Charsets.UTF_8).size,
-            renderHash = result.renderHash,
-            svgSha256 = sha256(result.displaySvg),
-            elapsedMs = System.currentTimeMillis() - started,
-            result = result,
-            catalogId = replayMetadata.optString("catalog_id").ifBlank { item.renderingCatalogId },
-            canvasAspect = replayMetadata.optString("canvas_aspect_id").ifBlank { item.renderingCanvasAspect },
-            stage1ModelId = item.stage1Model,
-            stage2ModelId = item.stage2Model,
-            sourceText = description,
-            saveId = UUID.randomUUID().toString(),
-        )
-    }
-
-    /** A retry with the same comparison returns its one child. */
-    suspend fun saveReplayChild(comparison: ReplayComparison): HistoryItemEntity {
-        val parent = savedVariantParent(comparison.parentHistoryId)
-        require(parent.lineageNodeId == comparison.parentLineageNodeId &&
-            parent.displaySvg == comparison.originalSvg &&
-            LineagePlanner.canonicalJson(JSONObject(parent.scoreJson)) ==
-                LineagePlanner.canonicalJson(JSONObject(comparison.result.scoreJson))) {
-            "replay parent changed"
-        }
-        require(comparison.renderHash == comparison.result.renderHash &&
-            comparison.replayedSvg == comparison.result.displaySvg &&
-            comparison.svgSha256 == sha256(comparison.result.displaySvg)) { "replay preview changed" }
-        suspend fun verified(item: HistoryItemEntity): HistoryItemEntity {
-            val edge = item.lineageNodeId?.let { database.lineageDao().getEdgeByChildId(it) }
-            require(item.renderHash == comparison.renderHash && sha256(item.displaySvg) == comparison.svgSha256 &&
-                edge?.parentNodeId == comparison.parentLineageNodeId && edge.derivationKind == "replay") {
-                "replay save identity conflicts with another work"
-            }
-            return item
-        }
-        getHistoryById(comparison.saveId)?.let { return verified(it) }
-        val (firstModel, secondModel) = retainedModels(parent)
-        val saved = try {
-            saveResult(
-                result = comparison.result,
-                catalogId = comparison.catalogId,
-                canvasAspect = comparison.canvasAspect,
-                stage1ModelId = firstModel,
-                stage2ModelId = secondModel,
-                elapsedMs = comparison.elapsedMs,
-                sourceText = comparison.sourceText,
-                lineage = LineageDeclaration(
-                    parentNodeId = comparison.parentLineageNodeId,
-                    derivationKind = "replay",
-                    derivationMetadata = mapOf(
-                        "replay_work_id" to comparison.parentHistoryId,
-                        "replay_render_hash" to comparison.renderHash,
-                        "replay_svg_sha256" to comparison.svgSha256,
-                        "provisional_render_seed" to comparison.provisionalSeed,
-                    ),
-                ),
-                historyIdOverride = comparison.saveId,
-            )
-        } catch (conflict: SQLiteConstraintException) {
-            getHistoryById(comparison.saveId)?.let { return verified(it) }
-            throw conflict
-        }
-        return verified(saved)
     }
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
@@ -1708,39 +1190,12 @@ class InkuRepository(
         derivationKind = "tool_change", derivationMetadata = option?.metadata().orEmpty(), toolChange = option,
     )
 
-    suspend fun toolChangeOptions(
-        parent: RefinementParent,
-        mode: app.inku.mobile.data.refinement.ToolChangeMode,
-    ): List<app.inku.mobile.data.refinement.ToolChangeOption> {
-        val source = pipeline.toolChangeSource(parent.ddl, parent.scoreJson, refinementRequest(parent, toolChangePlan(parent)))
-        return app.inku.mobile.data.refinement.ToolChangePlanner.options(source, mode)
-    }
-
     suspend fun renderToolChangeCandidate(
         parent: RefinementParent,
         option: app.inku.mobile.data.refinement.ToolChangeOption,
     ): Pair<RefinementPlan, PaintResult>? {
         val plan = toolChangePlan(parent, option)
         return pipeline.renderToolChange(option, refinementRequest(parent, plan))?.let { plan to it }
-    }
-
-    /** Redraw from the saved parent/tools at save time; candidate Score/DDL are never trusted. */
-    suspend fun saveToolChangeCandidate(
-        parentItem: HistoryItemEntity,
-        option: app.inku.mobile.data.refinement.ToolChangeOption,
-        elapsedMs: Long,
-        historyVisibility: String?,
-    ): HistoryItemEntity {
-        val item = getHistoryById(parentItem.id)?.takeUnless { it.trashed }
-            ?: error("tool parent was not found")
-        val parent = RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput))
-        val source = pipeline.toolChangeSource(parent.ddl, parent.scoreJson, refinementRequest(parent, toolChangePlan(parent)))
-        val fresh = option.copy(source = source)
-        val (plan, result) = renderToolChangeCandidate(parent, fresh) ?: error("touch change could not be verified")
-        return saveRefinementCandidate(
-            result, plan, item.lineageNodeId, elapsedMs, historyVisibility,
-            item.stage1Model, item.stage2Model, parent.description,
-        )
     }
 
     /**
@@ -2165,12 +1620,6 @@ class InkuRepository(
         database.historyDao().setStarred(id, starred, System.currentTimeMillis())
     }
 
-    suspend fun workPlaceBoxes(item: HistoryItemEntity): String =
-        pipeline.workPlaceBoxes(item, compositionRecordOf(item))
-
-    suspend fun applyWorkPlaceMove(item: HistoryItemEntity, chunk: String, at: String): app.inku.mobile.pipeline.WorkPlaceMove =
-        pipeline.applyWorkPlaceMove(item, chunk, at, compositionRecordOf(item))
-
     private suspend fun savedContextOf(historyId: String): JSONObject? = runCatching {
         readManagedHistory(AndroidWorkPipeline.OWNER_ID, historyId)?.forkContextJson?.let(::JSONObject)
     }.getOrNull()
@@ -2221,36 +1670,6 @@ class InkuRepository(
         val inheritedRecord = inheritedFrom?.let { savedContextOf(it) }
             ?.optJSONObject("description_ddl")?.optJSONObject("composition")
         return app.inku.mobile.pipeline.WorkCompositionRecord(own, inheritedRecord, ownKind, savedConfig)
-    }
-
-    suspend fun getAnnotation(historyId: String): app.inku.mobile.data.db.WorkAnnotationEntity? =
-        database.workAnnotationDao().get(historyId)
-
-    fun observeAnnotation(historyId: String): kotlinx.coroutines.flow.Flow<app.inku.mobile.data.db.WorkAnnotationEntity?> =
-        database.workAnnotationDao().observe(historyId)
-
-    suspend fun saveAnnotation(historyId: String, note: String?, forRevision: Boolean) {
-        val normalized = app.inku.mobile.data.db.normalizeAnnotationNote(note)
-        if (normalized == null && !forRevision) {
-            database.workAnnotationDao().delete(historyId)
-        } else {
-            database.workAnnotationDao().upsert(
-                app.inku.mobile.data.db.WorkAnnotationEntity(
-                    historyId = historyId,
-                    note = normalized,
-                    forRevision = forRevision,
-                    updatedAt = System.currentTimeMillis(),
-                ),
-            )
-        }
-    }
-
-    suspend fun trash(id: String) {
-        database.historyDao().setTrashed(id, true, System.currentTimeMillis())
-    }
-
-    suspend fun restore(id: String) {
-        database.historyDao().setTrashed(id, false, System.currentTimeMillis())
     }
 
     /**

@@ -155,9 +155,6 @@ class ImageDdlPipelineTest {
             stage2Model = "anthropic:claude-opus-5-5", colorCatalogId = "default", canvasAspect = "square",
             autoRepair = true, renderSeed = 7, uiLang = "en", allowPlacement = true)
         val source = """place one red circle at "above" ()."""
-        val editor = fixture.pipeline.placementEditor(source, request)
-        assertEquals(1, editor.pending)
-        assertTrue(fixture.requests.isEmpty())
         val result = fixture.pipeline.composeFromDdl(source, request)
         val call = fixture.requests.single()
         assertEquals("place_words", call.pipelineAction)
@@ -171,8 +168,6 @@ class ImageDdlPipelineTest {
         fixture.pipeline.composeFromDdl(placed.replace("0.25", "0.4"), edited)
         assertEquals(1, fixture.requests.size)
         fixture.pipeline.composeFromDdl(placed, edited.copy(reposition = listOf(0)))
-        assertEquals(2, fixture.requests.size)
-        assertEquals(0, fixture.pipeline.placementEditor("place one red circle at the top (horizontal 0 to 1, vertical 0 to 1/3).", request).pending)
         assertEquals(2, fixture.requests.size)
     }
 
@@ -203,8 +198,6 @@ class ImageDdlPipelineTest {
         assertEquals(1, fixture.requests.size)
         marker.put("consumed", true)
         fixture.parent = fixture.parent!!.copy(history = item.copy(renderMetadataJson = metadata.toString()))
-        assertEquals(0, fixture.pipeline.placementEditor(source, run).pending)
-        assertEquals(1, fixture.pipeline.placementEditor("$source\n$source", run).pending)
     }
 
     private fun Fixture.adopt(id: String, request: PaintRequest, result: PaintResult): PipelineHistoryLinkEntity {
@@ -263,8 +256,6 @@ class ImageDdlPipelineTest {
         fixture.parent = fixture.parent!!.copy(forkContextJson = original)
         val edit = request.copy(parentHistoryId = "old", allowPlacement = true)
         val renamed = source.replace("the bottom right", "near the star")
-        assertEquals(0, fixture.pipeline.placementEditor(source, edit).pending)
-        assertEquals(1, fixture.pipeline.placementEditor(renamed, edit).pending)
         fixture.pipeline.composeFromDdl(renamed.replace("2/3", "0.6"), edit)
         assertTrue(fixture.requests.isEmpty())
         val result = fixture.pipeline.composeFromDdl(renamed, edit)
@@ -306,19 +297,8 @@ place one blue circle at "nearby" ()."""
         var selected = fixture.pipeline.composeFromDdl(source, request.copy(allowPlacement = true, placementRecordJson = initial))
         var link = adopt("initial", selected)
         assertEquals("place_words", fixture.requests.single().pipelineAction)
-        val opened = selected.normalizedDdl!! + "\nplace one green square at the riverbank (horizontal 2/3 to 1, vertical 2/3 to 1)."
-        val typed = opened.replace("horizontal 2/3", "horizontal 0.4")
-        val configured = fixture.pipeline.placementEditor(typed, request.copy(parentHistoryId = link.historyId))
-        assertNull(configured.moveNumbers(typed + " ", 0, source))
-        val moved = requireNotNull(configured.moveNumbers(typed, 2, opened))
-        val retained = moved.getJSONObject("placement_record").getJSONArray("placements")
-        assertEquals(3, retained.length())
-        assertEquals("composition", retained.getJSONObject(0).getString("by"))
-        assertEquals("drag_origin", retained.getJSONObject(2).getString("by"))
-        assertEquals("nearby", retained.getJSONObject(1).getString("words"))
         val edited = selected.normalizedDdl!!.replace("nearby", "far away")
         val editRequest = request.copy(parentHistoryId = link.historyId, allowPlacement = true)
-        assertEquals(1, fixture.pipeline.placementEditor(edited, editRequest).pending)
         fixture.pipeline.composeFromDdl(edited, editRequest)
         assertEquals(2, fixture.requests.size)
         for (seed in 1L..2L) {
@@ -339,10 +319,6 @@ place one blue circle at "nearby" ()."""
         assertEquals(work.normalizedDdl, restored.history.normalizedDdl)
         val record = JSONObject(restored.forkContextJson!!).getJSONObject("placement_record")
         assertEquals(JSONObject(link.forkContextBytes.decodeToString()).getJSONObject("placement_record").toString(), record.toString())
-        fixture.parent = restored
-        val reopened = fixture.pipeline.placementEditor(restored.history.normalizedDdl!!, request.copy(parentHistoryId = work.id))
-        assertEquals(0, reopened.pending)
-        assertEquals(record.toString(), reopened.record)
     }
 
     private suspend fun packRoundTrip(work: HistoryItemEntity, link: PipelineHistoryLinkEntity): ManagedHistoryRead {

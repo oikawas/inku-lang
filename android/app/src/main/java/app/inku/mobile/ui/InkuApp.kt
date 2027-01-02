@@ -141,7 +141,6 @@ import app.inku.mobile.data.model.ColorCatalogs
 import app.inku.mobile.pipeline.SaijikiGenerated
 import app.inku.mobile.ui.i18n.InkuStrings
 import app.inku.mobile.ui.i18n.LocalStrings
-import app.inku.mobile.ui.i18n.messageFor
 import app.inku.mobile.ui.i18n.LocalUiLanguage
 import app.inku.mobile.ui.i18n.stringsFor
 import app.inku.mobile.ui.i18n.UiLanguage
@@ -2217,11 +2216,6 @@ internal fun kotlinx.coroutines.CoroutineScope.launchImeBringIntoViewGuard(reque
             requester.bringIntoView()
         }
     }
-}
-
-internal fun placementFailureText(error: Throwable, strings: InkuStrings): String {
-    val fallback = placementText("error", strings.code == "ja")
-    return app.inku.mobile.ui.i18n.messageFor(error, strings, fallback).ifBlank { fallback }
 }
 
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDdlKeywordHighlights(

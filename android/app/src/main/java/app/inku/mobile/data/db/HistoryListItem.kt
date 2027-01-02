@@ -1,9 +1,6 @@
 package app.inku.mobile.data.db
 
 import androidx.room.ColumnInfo
-import androidx.room.Ignore
-import app.inku.mobile.pipeline.SavedWorkCore
-import org.json.JSONObject
 
 data class HistoryListItem(
     val id: String,
@@ -48,55 +45,4 @@ data class HistoryListItem(
     val lineageNodeId: String? = null,
     @ColumnInfo(name = "source_text")
     val sourceText: String? = null,
-) {
-    @get:Ignore
-    val searchText: String by lazy { searchText(LibrarySearchPlan.fields) }
-
-    internal fun searchText(fields: List<LibrarySearchField>): String = fields.joinToString("\n") { field ->
-        val value = field.keys.firstNotNullOfOrNull { key -> storedSearchValue(field.record, key) }.orEmpty()
-        when (field.transform) {
-            null -> value
-            "last_4_uppercase" -> value.takeLast(4).uppercase()
-            else -> error("Unknown library search transform: ${field.transform}")
-        }
-    }.lowercase()
-
-    private fun storedSearchValue(record: String, key: String): String? = when (record to key) {
-        "history" to "id" -> id
-        "history" to "title" -> null // Android does not store work titles.
-        "history" to "input" -> originalInput
-        "history" to "ddl" -> normalizedDdl
-        "history" to "render_hash" -> renderHash
-        "history" to "stage1_model" -> stage1Model
-        "history" to "stage2_model" -> stage2Model
-        "history" to "catalog_id" -> colorCatalogId
-        "history" to "render_canvas_aspect" -> canvasAspect
-        "annotation" to "note" -> annotationNote
-        else -> error("Unknown library search record/key: $record/$key")
-    }
-}
-
-internal data class LibrarySearchField(val name: String, val record: String, val keys: List<String>, val transform: String?)
-
-internal data class LibrarySearchPlan(val query: String, val fields: List<LibrarySearchField>, val idSearch: HistoryIdSearch) {
-    fun matches(item: HistoryListItem): Boolean = query.isEmpty() ||
-        (if (fields == Companion.fields) item.searchText else item.searchText(fields)).contains(query) ||
-        idSearch.matches(item.id, query)
-
-    companion object {
-        val fields: List<LibrarySearchField> by lazy { forQuery("").fields }
-        fun forQuery(query: String): LibrarySearchPlan {
-            val answer = SavedWorkCore.call(JSONObject().put("action", "library_search_plan").put("query", query))
-            val names = answer.getJSONArray("fields")
-            val id = answer.getJSONObject("id_search")
-            return LibrarySearchPlan(answer.getString("query"), (0 until names.length()).map { index ->
-                val field = names.getJSONObject(index)
-                val keys = field.getJSONArray("keys")
-                LibrarySearchField(field.getString("name"), field.getString("record"),
-                    (0 until keys.length()).map { keys.getString(it) },
-                    if (field.isNull("transform")) null else field.getString("transform"))
-            },
-                HistoryIdSearch(id.getBoolean("exact"), id.getBoolean("prefix"), id.getBoolean("suffix")))
-        }
-    }
-}
+)

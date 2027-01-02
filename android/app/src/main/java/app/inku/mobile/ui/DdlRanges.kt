@@ -194,7 +194,6 @@ internal data class DdlRangeEdit(
     }
 }
 
-data class DdlRangePreview(val source: String, val bounds: DdlRangeBounds)
 internal data class RangeFrame(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
 /** Coordinates follow the fitted image, including letterboxing and presentation rotation. */

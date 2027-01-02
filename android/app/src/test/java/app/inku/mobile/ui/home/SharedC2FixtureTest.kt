@@ -1,8 +1,6 @@
 package app.inku.mobile.ui.home
 
-import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.data.db.HistoryItemEntity
-import app.inku.mobile.data.db.LibrarySearchPlan
 import app.inku.mobile.data.db.LineageEdgeEntity
 import app.inku.mobile.data.db.LineageNodeEntity
 import app.inku.mobile.data.lineage.LineageGraph
@@ -10,7 +8,6 @@ import app.inku.mobile.data.lineage.generationEdgesForWindow
 import app.inku.mobile.llm.SharedProviderWire
 import app.inku.mobile.pipeline.classifyProviderFailure
 import app.inku.mobile.pipeline.providerFailureEvent
-import app.inku.mobile.ui.HistorySortOrder
 import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -43,53 +40,6 @@ class SharedC2FixtureTest {
         assertEquals("semantic_violation", classifyProviderFailure(providerFailureEvent(app.inku.mobile.llm.ChatGptException("test", "semantic_violation", "retry"))))
         assertEquals("rate_limited", classifyProviderFailure(providerFailureEvent(app.inku.mobile.llm.ModelProviderHttpException(429, "test"))))
         assertEquals("schema_violation", classifyProviderFailure(providerFailureEvent(app.inku.mobile.llm.ModelProviderHttpException(400, "test", failure = "schema_violation"))))
-    }
-
-    @Test fun librarySearchMatchesSharedFixtureThroughScreenFilter() {
-        val data = fixture("library-search-cases.json")
-        val rows = data.getJSONArray("items")
-        val items = (0 until rows.length()).map { i ->
-            val row = rows.getJSONObject(i)
-            val history = row.getJSONObject("history")
-            val annotation = row.optJSONObject("annotation")
-            fun JSONObject.nullable(key: String): String? = if (isNull(key)) null else getString(key)
-            HistoryListItem(id = history.getString("id"), createdAt = 0, updatedAt = 0,
-                originalInput = history.getString("input"), normalizedDdl = history.nullable("ddl"),
-                stage1Model = history.nullable("stage1_model"), stage2Model = history.nullable("stage2_model"),
-                renderHash = history.nullable("render_hash"), renderHashShort = "unused-in-fixture",
-                colorCatalogId = history.nullable("catalog_id"), canvasAspect = history.nullable("render_canvas_aspect"),
-                starred = false, trashed = false, thumbnailPath = null, thumbnailWidth = null, thumbnailHeight = null,
-                annotationNote = annotation?.nullable("note"))
-        }
-        val plan = LibrarySearchPlan.forQuery("")
-        val fields = plan.fields.map { listOf(it.name, it.record, it.keys.joinToString(","), it.transform.orEmpty()) }
-        assertEquals(listOf(
-            listOf("id", "history", "id", ""), listOf("description", "history", "input", ""),
-            listOf("ddl", "history", "ddl", ""), listOf("render_hash", "history", "render_hash", ""),
-            listOf("render_hash_short", "history", "render_hash", "last_4_uppercase"),
-            listOf("stage1_model", "history", "stage1_model", ""), listOf("stage2_model", "history", "stage2_model", ""),
-            listOf("color_catalog_id", "history", "catalog_id", ""),
-            listOf("canvas_aspect", "history", "render_canvas_aspect", ""), listOf("annotation_note", "annotation", "note", ""),
-            listOf("title", "history", "title", ""),
-        ), fields)
-        assertEquals("abc12345\n朝の海\n線\naabbccdd\nccdd\nclaude\ngemini\nsora\n16:9\n青い空\n", items[0].searchText)
-        val unknown = plan.fields.last().copy(keys = listOf("unknown"))
-        val error = runCatching { items.first().searchText(listOf(unknown)) }.exceptionOrNull()
-        assertEquals("Unknown library search record/key: history/unknown", error?.message)
-        val cases = data.getJSONArray("cases")
-        for (i in 0 until cases.length()) {
-            val row = cases.getJSONObject(i)
-            val query = row.getString("query")
-            val shared = row.getJSONArray("ids").strings().sorted()
-            // Android has no titles. Only abc12345 matches these queries by title alone.
-            // The percent and underscore also occur in def45678's note, which must still match.
-            val expected = when (query) {
-                "夕凪", "bLuE%_bAy", "%", "_" -> shared - "abc12345"
-                else -> shared
-            }
-            assertEquals(query, expected, items.filter { LibrarySearchPlan.forQuery(query).matches(it) }.map { it.id }.sorted())
-            assertEquals(query, expected, filterAndSortLibraryItems(items, query, false, HistorySortOrder.NewestFirst).map { it.id }.sorted())
-        }
     }
 
     @Test fun lineageWindowMatchesSharedFixtureThroughGraph() {

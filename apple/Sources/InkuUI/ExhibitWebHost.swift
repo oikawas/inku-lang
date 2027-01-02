@@ -83,7 +83,7 @@ public final class ExhibitWebHost: NSObject, ExhibitPage, WKNavigationDelegate, 
         let proxy = ExhibitMessageProxy(session: session)
         configuration.userContentController.add(proxy, name: "inkuExhibit")
         configuration.userContentController.addScriptMessageHandler(proxy, contentWorld: .page, name: "inkuExhibitOnpu")
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        webView = ExhibitPlatform.webView(configuration) { [weak session] in session?.close() }
         super.init()
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -99,6 +99,8 @@ public final class ExhibitWebHost: NSObject, ExhibitPage, WKNavigationDelegate, 
         // Esc and the page's own keys work without a press first.
         ExhibitPlatform.focus(webView)
     }
+
+    func pause() { call("window.inkuExhibit && window.inkuExhibit.pause()") }
 
     func close() { call("window.inkuExhibit && window.inkuExhibit.close()") }
 

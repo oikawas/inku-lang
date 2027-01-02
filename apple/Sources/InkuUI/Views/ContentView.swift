@@ -358,12 +358,14 @@ public struct ContentView: View {
     private var phoneShell: some View {
         PhoneShellView(model: model, settingsOpen: Binding(get: { ui.settingsOpen }, set: { if $0 { openSettings(nil) } else { openLibrary() } }),
                        ready: phoneWorkspaceInitialized, runStatus: automation.running ? automation.status : model.status) {
-            PhoneHomeView(model: model, preview: libraryPreview, ready: phoneWorkspaceInitialized, covered: ui.settingsOpen,
+            PhoneHomeView(model: model, preview: libraryPreview, ready: phoneWorkspaceInitialized,
+                          covered: ui.settingsOpen || exhibiting,
                           writingLocked: model.isBusy || automation.isOccupied,
                           runStatus: automation.running ? automation.status : model.status,
                           savedWork: phoneViewingEvents.savedWork,
                           scrollToTopRevision: workPackRevision,
-                          onCamera: { cameraRequest += 1 }, onSettings: { openSettings($0) })
+                          onCamera: { cameraRequest += 1 }, onSettings: { openSettings($0) },
+                          onExhibit: ExhibitInstallation.available ? openExhibit : nil)
                 .background(InkuColor.bg)
         } settings: {
             SettingsView(model: model, automation: automation, maintenance: maintenance, section: $ui.settingsSection,
@@ -1248,12 +1250,15 @@ public struct ContentView: View {
     }
     private var exhibiting: Bool { exhibit?.covers == true }
     /// The work the exhibition can show now (Web CanvasPanel's condition for its button): saved, not in the trash, not
-    /// being drawn, on the work tab with nothing else over the window. When it changes, an exhibition of another goes.
+    /// being drawn, on the work tab (the iPhone: on the work's page) with nothing else over the window. When it changes,
+    /// an exhibition of another goes.
     private var exhibitableWorkID: String? {
-        ExhibitOffer.workID(of: workspaceWork, unsaved: workspaceWork?.id == model.previewWork?.id,
-            drawing: model.isBusy || automation.isOccupied || automation.imageFolderBatch.running || model.isBrowsingLocked,
-            elsewhere: phoneLayout || ui.libraryOpen || ui.settingsOpen || ui.workspaceTab == "lineage" || presentation
-                || dialog != nil || workPack != nil)
+        let drawing = model.isBusy || automation.isOccupied || automation.imageFolderBatch.running || model.isBrowsingLocked
+        let over = ui.settingsOpen || presentation || dialog != nil || workPack != nil
+        // The iPhone's work page shows the library's work on view; its works are all saved.
+        if phoneLayout { return ExhibitOffer.workID(of: libraryPreview.work, unsaved: false, drawing: drawing, elsewhere: over) }
+        return ExhibitOffer.workID(of: workspaceWork, unsaved: workspaceWork?.id == model.previewWork?.id, drawing: drawing,
+            elsewhere: over || ui.libraryOpen || ui.workspaceTab == "lineage")
     }
     private func openExhibit(_ work: SavedWork) {
         guard let registration = ExhibitInstallation.registered, exhibitableWorkID == work.id, canUseWork, !model.grab.isOpen,

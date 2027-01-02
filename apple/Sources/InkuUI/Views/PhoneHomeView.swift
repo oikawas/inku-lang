@@ -25,6 +25,8 @@ struct PhoneHomeView: View {
     let savedWork: SavedWork?
     let scrollToTopRevision: Int
     let onCamera: () -> Void
+    /// The window's exhibition of a work; nil where the app has none.
+    let onExhibit: ((SavedWork) -> Void)?
     let onSettings: (SettingsSection?) -> Void
 
     @State private var path = PhoneRoutePath()
@@ -278,7 +280,7 @@ struct PhoneHomeView: View {
 
     @ViewBuilder private func destination(_ route: PhoneRoute) -> some View {
         switch route {
-        // The work's own page has its own edge: while ▶ or the exhibit is over it, a swipe closes only that.
+        // The work's own page has its own edge: while ▶ is over it, a swipe closes only that.
         case .work: workPage.background { Color.black.ignoresSafeArea() }.inkuAllowsLandscape()
         case .instructions(let section):
             if let work = preview.work {
@@ -326,7 +328,8 @@ struct PhoneHomeView: View {
                           handoffPicture: handoff.flatMap { $0.workID == work.id ? $0.picture : nil },
                           onBack: { close(.work) }, onMove: move,
                           onInstructions: { path.open(.instructions(section: $0)) },
-                          onSeries: { openSeries(of: work) }, onShare: share, onBand: model.openPhoneBand, onSaved: show)
+                          onSeries: { openSeries(of: work) }, onShare: share, onBand: model.openPhoneBand, onSaved: show,
+                          onExhibit: onExhibit)
         } else {
             // A work of the list has no picture until its record is read.
             VStack(spacing: 0) {

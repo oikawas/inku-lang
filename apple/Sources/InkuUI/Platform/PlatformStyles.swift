@@ -180,7 +180,7 @@ extension View {
         #endif
     }
 
-    /// The iPhone's screen does not go dark while the exhibit's music plays.
+    /// The iPhone's and the iPad's screen does not go dark while the exhibition's performance sounds.
     @ViewBuilder
     func inkuKeepsScreenOn(while on: Bool) -> some View {
         #if os(iOS)

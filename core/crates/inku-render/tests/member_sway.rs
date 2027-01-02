@@ -1171,3 +1171,48 @@ fn vertical_fish_and_diagonal_houses_join_across_the_row() {
     ]);
     assert_one_body(&houses[0], &houses[1], Point::new(0., -0.05), 1.);
 }
+
+#[test]
+fn rows_of_the_same_shape_apart_sway_by_their_own_hands() {
+    let line = |index, y| row(index, 5, 0.5, y, 0.18, mark("ellipse", 0.1, 0.06, "black"));
+    let found = members(vec![line(0, 0.3), line(1, 0.7)]);
+    // The first row keeps the sizes and tilts it had (render engine 128).
+    let first = [
+        (0.07146727600285488, -18.435035352929273),
+        (0.08492748818591411, -9.886349246112244),
+        (0.1257886885806892, -1.2298018253012113),
+        (0.08958919136658991, 13.140432456540978),
+        (0.12048608584690049, 24.523652613517747),
+    ];
+    for (member, (size, tilt)) in found[0].iter().zip(first) {
+        assert!((width(member) - size).abs() < 1.0e-12);
+        assert!((turn(member) - tilt).abs() < 1.0e-9);
+    }
+    for (upper, lower) in found[0].iter().zip(&found[1]) {
+        assert!((width(upper) - width(lower)).abs() > 1.0e-6);
+    }
+}
+
+#[test]
+fn heads_above_their_bodies_and_touching_tiers_keep_one_hand() {
+    let head = json!({
+        "primitive": "circle", "radius": 0.03, "weight": "gouache", "color": "red", "filled": true
+    });
+    let found = members(vec![
+        row(0, 5, 0.5, 0.3, 0.18, head),
+        row(1, 5, 0.5, 0.5, 0.18, mark("square", 0.08, 0.08, "black")),
+    ]);
+    assert!(sways(&found[1]));
+    for (head, body) in found[0].iter().zip(&found[1]) {
+        assert!((head.radius.unwrap() / 0.03 - width(body) / 0.08).abs() < 1.0e-9);
+    }
+    let tier = |index, y| row(index, 5, 0.5, y, 0.18, mark("square", 0.06, 0.06, "black"));
+    let tower = members(vec![tier(0, 0.4), tier(1, 0.46), tier(2, 0.52)]);
+    assert!(sways(&tower[0]));
+    for upper in &tower[1..] {
+        for (first, other) in tower[0].iter().zip(upper) {
+            assert!((width(first) - width(other)).abs() < 1.0e-12);
+            assert!((turn(first) - turn(other)).abs() < 1.0e-9);
+        }
+    }
+}

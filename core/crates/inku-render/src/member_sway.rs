@@ -14,6 +14,9 @@
 //! - Split stacks of like shapes into separate things, keeping their linings
 //!   and decorations. Join unlike shapes touching across the row, such as a
 //!   roof and wall, unless this would join repeated tiers or mirrored copies.
+//! - Where the same shape stands again at one place, apart from the first, it
+//!   sways by its own size and tilt, so that two rows do not repeat each other.
+//!   Things that touch still sway by one, and so does a group with a mirror.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -38,6 +41,9 @@ const SAME_PLACE_SHARE: f64 = 0.25;
 /// The same shape laid under a row in another color stands off it by at most
 /// this share of the canvas on each axis (the widest `kasane` offset is 0.016).
 const UNDERLAY_OFFSET: f64 = 0.0165;
+/// Two things of one kind of shape are the same shape while neither is more
+/// than this many times as long as the other.
+const SAME_SHAPE_RATIO: f64 = 2.0;
 /// Closer than this, in canvas shares, the same shape lies on itself.
 const SAME_POINT: f64 = 0.001;
 /// How far outside a box, in short sides, a center still counts as held by it.
@@ -550,18 +556,104 @@ fn sway_things(
             parts_at[place].push(member);
         }
     }
+    let mirrored = things
+        .layers
+        .iter()
+        .any(|&(layer, _)| layers[layer].mirrored);
     for (place, parts) in parts_at.iter().enumerate() {
-        let drawn = |label: &str| (hash01(place as i64, seed, label) - 0.5) * 2.0;
-        let scale = 1.0 + drawn("member-size") * hand.group_hand;
-        let tilt = if tilts {
-            drawn("member-rot") * hand.group_rotation
+        let mut found = bodies(instructions, parts, layers, things.axis, canvas);
+        // The order decides which thing keeps the place's first hand.
+        found.sort_by_key(|thing| thing.iter().map(|(member, _)| *member).min());
+        let families = if mirrored {
+            vec![found]
         } else {
-            0.0
+            families(instructions, found, canvas)
         };
-        for thing in bodies(instructions, parts, layers, things.axis, canvas) {
-            sway_whole(instructions, &thing, scale, tilt, canvas, moved);
+        for (family, members) in families.iter().enumerate() {
+            let drawn = |label: &str| {
+                let label = match family {
+                    0 => label.to_owned(),
+                    _ => format!("{label}#{family}"),
+                };
+                (hash01(place as i64, seed, &label) - 0.5) * 2.0
+            };
+            let scale = 1.0 + drawn("member-size") * hand.group_hand;
+            let tilt = if tilts {
+                drawn("member-rot") * hand.group_rotation
+            } else {
+                0.0
+            };
+            for thing in members {
+                sway_whole(instructions, thing, scale, tilt, canvas, moved);
+            }
         }
     }
+}
+
+/// The things of one place, split into those that sway by one hand. A thing
+/// goes with one it touches, else with the first that has no shape like its own.
+fn families(
+    instructions: &[Instruction],
+    things: Vec<Vec<(usize, Placed)>>,
+    canvas: Option<CanvasSize>,
+) -> Vec<Vec<Vec<(usize, Placed)>>> {
+    // The largest part says what shape a thing is.
+    let shape = |thing: &[(usize, Placed)]| {
+        let (member, placed) = thing
+            .iter()
+            .max_by(|a, b| {
+                let size = |p: &Placed| (p.area(), p.length());
+                size(&a.1)
+                    .0
+                    .total_cmp(&size(&b.1).0)
+                    .then(size(&a.1).1.total_cmp(&size(&b.1).1))
+            })
+            .expect("a thing has parts");
+        (instructions[*member].primitive, placed.length())
+    };
+    let alike = |a: &[(usize, Placed)], b: &[(usize, Placed)]| {
+        let (a, b) = (shape(a), shape(b));
+        a.0 == b.0 && a.1.max(b.1) <= SAME_SHAPE_RATIO * a.1.min(b.1) + ROUNDING
+    };
+    let touching = |a: &[(usize, Placed)], b: &[(usize, Placed)]| {
+        let (Some(a), Some(b)) = (common_box(a), common_box(b)) else {
+            return false;
+        };
+        let gap = point_from_short_side_units(
+            Point::new(
+                (a.min.x - b.max.x).max(b.min.x - a.max.x).max(0.0),
+                (a.min.y - b.max.y).max(b.min.y - a.max.y).max(0.0),
+            ),
+            canvas,
+        );
+        gap.x <= UNDERLAY_OFFSET && gap.y <= UNDERLAY_OFFSET
+    };
+    let mut families: Vec<Vec<Vec<(usize, Placed)>>> = Vec::new();
+    for thing in things {
+        let home = families
+            .iter()
+            .position(|family| family.iter().any(|other| touching(&thing, other)))
+            .or_else(|| {
+                families
+                    .iter()
+                    .position(|family| !family.iter().any(|other| alike(&thing, other)))
+            });
+        match home {
+            Some(family) => families[family].push(thing),
+            None => families.push(vec![thing]),
+        }
+    }
+    families
+}
+
+fn common_box(parts: &[(usize, Placed)]) -> Option<Bounds> {
+    parts
+        .iter()
+        .map(|(_, placed)| placed.bounds)
+        .reduce(|left, right| Bounds {
+            min: Point::new(left.min.x.min(right.min.x), left.min.y.min(right.min.y)),
+            max: Point::new(left.max.x.max(right.max.x), left.max.y.max(right.max.y)),
+        })
 }
 
 /// The parts of one place, split into those that hold each other's center.
@@ -754,14 +846,7 @@ fn sway_whole(
     canvas: Option<CanvasSize>,
     moved: &mut BTreeMap<usize, Point>,
 ) {
-    let Some(whole) = parts
-        .iter()
-        .map(|(_, placed)| placed.bounds)
-        .reduce(|left, right| Bounds {
-            min: Point::new(left.min.x.min(right.min.x), left.min.y.min(right.min.y)),
-            max: Point::new(left.max.x.max(right.max.x), left.max.y.max(right.max.y)),
-        })
-    else {
+    let Some(whole) = common_box(parts) else {
         return;
     };
     let pivot = whole.center();

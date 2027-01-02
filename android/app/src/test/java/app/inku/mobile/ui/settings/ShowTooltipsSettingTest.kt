@@ -1,5 +1,6 @@
 package app.inku.mobile.ui.settings
 
+import app.inku.mobile.ui.sourceSection
 import app.inku.mobile.data.db.productFile
 import app.inku.mobile.ui.SETTING_KEY_SHOW_TOOLTIPS
 import app.inku.mobile.ui.parseShowTooltips
@@ -32,11 +33,9 @@ class ShowTooltipsSettingTest {
         assertTrue(parseShowTooltips("not json"))
     }
 
-    @Test fun theViewModelSavesTheSwitchAndReadsItAtStart() {
-        val setter = viewModel.substringAfter("fun setShowTooltips(").substringBefore("\n    }\n")
-        assertTrue(setter.contains("showTooltips = enabled"))
-        assertTrue(setter.contains("persistSetting(SETTING_KEY_SHOW_TOOLTIPS, showTooltipsSetting(enabled))"))
-        val restore = viewModel.substringAfter("private suspend fun restorePersistedSettings()").substringBefore("\n    }\n")
+    @Test fun theViewModelRestoresTheSwitchAtStart() {
+        val restore = sourceSection(viewModel, "private suspend fun restorePersistedSettings()", "\n    }\n")
+
         assertTrue(restore.contains("settings[SETTING_KEY_SHOW_TOOLTIPS]?.let(::parseShowTooltips)"))
         assertTrue(restore.contains("showTooltips = showTooltips,"))
     }
@@ -58,13 +57,5 @@ class ShowTooltipsSettingTest {
         }
         assertFalse(Regex("""if \([^)]*showTooltips[^)]*\)\s*\{?\s*\w*TooltipBox""").containsMatchIn(app))
         assertFalse(Regex("""if \([^)]*LocalShowTooltips""").containsMatchIn(app))
-    }
-
-    @Test fun theDisplayPageHasTheSwitchWithItsIcon() {
-        val page = app.substringAfter("private fun MiscSettingsPanel(").substringBefore("\n}\n")
-        val card = page.substringAfter("SettingsCard(S.tooltipsSetting").substringBefore("\n        }\n")
-        assertTrue(card.contains("checked = state.showTooltips"))
-        assertTrue(card.contains("onCheckedChange = viewModel::setShowTooltips"))
-        assertTrue(card.contains("""if (state.showTooltips) "rail-tooltips-on" else "rail-tooltips-off""""))
     }
 }

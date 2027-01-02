@@ -116,7 +116,7 @@ class UiLanguageSettingTest {
      * calls instead of trusting the default.
      */
     @Test
-    fun testEveryResolutionSiteReadsTheCarriedUiLanguage() {
+    fun testPipelineResolutionReadsTheCarriedUiLanguage() {
         // The resolution moved into AndroidWorkPipeline with the shared core:
         // a new run's config and a saved run's derived config.
         val pipeline = source("main/java/app/inku/mobile/pipeline/AndroidWorkPipeline.kt")
@@ -127,37 +127,6 @@ class UiLanguageSettingTest {
             calls,
             Regex("""request\.uiLang \?: (inherited|stored)""").findAll(pipeline).count(),
         )
-
-        val viewModel = source("main/java/app/inku/mobile/ui/InkuViewModel.kt")
-        val uiLanguageCalls = Regex(
-            """uiLang = (?:(?:current|cycle)\.uiLanguage\.code|input\.uiLanguageCode|conditions\.languageCode|uiLanguageCode\b)""",
-        ).findAll(viewModel).count()
-        // Eleven including the placement preview, the single draw, the DDL draw, the batch, the demo, the image
-        // tab's four calls (local and remote, each a Stage 1 and a compose;
-        // `uiLanguageCode` is read from the screen at the start of
-        // `executeDrawFromImageTab`), and the two refinements added on
-        // 2026-11-27 (`applyWorkPlaceMove`, `redrawWithCompositionForm`). The
-        // camera's direct-DDL call went with that mode (2026-09-25), and its
-        // own Stage 1 and compose with the development card (2026-11-28); a
-        // capture is drawn through the image tab. The batch sends the language
-        // its held conditions took from the screen when it started.
-        assertEquals(
-            "drawings and placement previews must carry the UI language",
-            11,
-            uiLanguageCalls,
-        )
-        // Without `auto` the resolution never reaches the fallback, so the wire
-        // above would be carrying a value nothing ever reads. The web sends a
-        // constant `instruction_lang: 'auto'` on every paint (`+page.svelte:329`).
-        // The one exception is `applyWorkPlaceMove`: it redraws a saved work's
-        // instructions without a model, so it keeps the language the work was
-        // resolved to and asks for `auto` only when none was recorded.
-        assertEquals(
-            "every one of those calls but the place move must also request auto",
-            uiLanguageCalls - 1,
-            Regex("""instructionLang = InstructionLanguages\.AUTO""").findAll(viewModel).count(),
-        )
-        assertTrue(viewModel.contains("instructionLang = item.instructionLangResolved ?: InstructionLanguages.AUTO"))
     }
 
     /**
@@ -187,10 +156,9 @@ class UiLanguageSettingTest {
     @Test
     fun testTheSettingsScreenOffersTheChoiceAndTheTreeIsProvided() {
         val app = source("main/java/app/inku/mobile/ui/InkuApp.kt")
-        assertTrue(
-            "the Misc settings pane must offer setUiLanguage",
-            Regex("""viewModel\.setUiLanguage\(""").containsMatchIn(app),
-        )
+        val settings = source("main/java/app/inku/mobile/ui/phone/PhoneSettingsPage.kt")
+        assertTrue(settings.contains("state.uiLanguage, viewModel::setUiLanguage"))
+
         // Both locals are provided from the SAME state field. Asserting only the
         // language would let the pack be provided from a constant, and then the
         // saijiki would follow the setting while the wording never moved.

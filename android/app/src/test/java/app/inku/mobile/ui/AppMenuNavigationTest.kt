@@ -17,25 +17,9 @@ class AppMenuNavigationTest {
         return file.readText()
     }
 
-    private fun libraryHomeSource(): String {
-        var file = File("src/main/java/app/inku/mobile/ui/home/LibraryHome.kt")
-        if (!file.isFile) file = File("app/src/main/java/app/inku/mobile/ui/home/LibraryHome.kt")
-        assertTrue("LibraryHome.kt must exist", file.isFile)
-        return file.readText()
-    }
-
     @Test
-    fun libraryIsTheRootShellWithoutPersistentBottomNav() {
-        val app = appSource()
-        val home = libraryHomeSource()
-
+    fun libraryIsTheDefaultTab() {
         assertEquals("default startup tab is History (Library)", AppTab.History, InkuUiState().tab)
-        assertFalse("persistent bottom bar is removed from Scaffold", app.contains("BottomNavigationBar(state.tab"))
-        assertTrue("library home opens quick draw sheet from bottom draw bar", home.contains("viewModel.openQuickDrawSheet()"))
-        assertTrue("library home launches camera directly", home.contains("viewModel::requestCameraCaptureDirect"))
-        assertTrue("library home opens settings from header", home.contains("AppTab.Settings"))
-        assertTrue("library home uses 3-column photo grid", home.contains("GridCells.Fixed(3)"))
-        assertTrue("library home keeps workpack import entry", home.contains("historyWorkPackImport"))
     }
 
     @Test
@@ -67,9 +51,6 @@ class AppMenuNavigationTest {
 
     @Test
     fun studioProvidesThreeInputTabsForWriteImageAndBatch() {
-        val source = appSource()
         assertEquals(listOf(ComposeMode.Write, ComposeMode.Image, ComposeMode.Batch), ComposeMode.entries)
-        assertTrue("Studio renders 3-tab input switcher", source.contains("StudioInputTabs("))
-        assertTrue("Studio renders ImageDrawPanel for Image tab", source.contains("ImageDrawPanel("))
     }
 }

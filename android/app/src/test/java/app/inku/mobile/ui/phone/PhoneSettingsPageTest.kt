@@ -1,5 +1,6 @@
 package app.inku.mobile.ui.phone
 
+import app.inku.mobile.ui.sourceSection
 import app.inku.mobile.ui.SettingsPane
 import app.inku.mobile.ui.i18n.InkuStringsEn
 import app.inku.mobile.ui.i18n.InkuStringsJa
@@ -34,6 +35,7 @@ class PhoneSettingsPageTest {
         }
         for (pane in PHONE_SETTINGS_PAGES + SettingsPane.DrawingLog) assertEquals(pane, phoneSettingsPane(pane))
         val sources = File("src/main/java/app/inku/mobile/ui/phone").walk().filter { it.extension == "kt" }.map { it.readText() }.toList()
+        assertTrue(sources.isNotEmpty())
         for (name in listOf("DemoSettingsPanel", "PluginSettingsPanel", " SettingsPanel(", "startDemo")) {
             assertFalse(name, sources.any { name in it })
         }
@@ -43,7 +45,7 @@ class PhoneSettingsPageTest {
     @Test
     fun everyPageOfTheListHasItsOwnContentAndTitle() {
         val page = File("src/main/java/app/inku/mobile/ui/phone/PhoneSettingsPage.kt").readText()
-        val content = page.substringAfter("when (pane) {\n            ").substringBefore("else -> SettingsList(")
+        val content = sourceSection(sourceSection(page, "fun PhoneSettingsPage(", "\n}\n"), "when (pane) {", "else -> SettingsList(")
         val list = phoneSettingsTitle(SettingsPane.Home, phoneSettingsStrings(UiLanguage.Ja), InkuStringsJa)
         for (pane in PHONE_SETTINGS_PAGES) {
             assertTrue("$pane", "SettingsPane.$pane ->" in content)

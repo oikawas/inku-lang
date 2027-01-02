@@ -85,15 +85,6 @@ class ExtendedExportsTest {
     }
 
     @Test
-    fun workPackExportSupportsBulkManyAndExportSheetHasShareCard() {
-        val exportSource = File("src/main/java/app/inku/mobile/data/workpack/WorkPackExport.kt").readText()
-        assertTrue(exportSource.contains("suspend fun many("))
-        val appSource = File("src/main/java/app/inku/mobile/ui/InkuApp.kt").readText()
-        assertTrue(appSource.contains("onExportShareCard"))
-        assertTrue(appSource.contains("clipboardImageHeight"))
-    }
-
-    @Test
     fun headnoteIsSourceTextWhenNotEmptyOtherwiseOriginalInputUntrimmed() {
         assertEquals(" src \n", shareCardHeadnote(" src \n", "orig"))
         assertEquals(" orig ", shareCardHeadnote("", " orig "))

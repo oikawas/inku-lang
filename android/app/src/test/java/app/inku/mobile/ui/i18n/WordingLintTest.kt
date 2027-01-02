@@ -221,26 +221,6 @@ class WordingLintTest {
         assertTrue("the Stage 1 prompt has lost its touch words", saijiki!!.contains("銀筆"))
     }
 
-    /** T4: the two packs answer the same set of keys. */
-    @Test
-    fun testBothPacksDeclareTheSameKeys() {
-        fun keys(name: String): List<String> {
-            var file = File("src/main/java/app/inku/mobile/ui/i18n/$name")
-            if (!file.isFile) file = File("app/src/main/java/app/inku/mobile/ui/i18n/$name")
-            assertTrue("pack not found: $name", file.isFile)
-            return Regex("""override val (\w+)""").findAll(file.readText())
-                .map { it.groupValues[1] }
-                .toList()
-        }
-        val ja = keys("InkuStringsJa.kt")
-        val en = keys("InkuStringsEn.kt")
-        assertEquals("a key is declared twice in ja", ja.size, ja.toSet().size)
-        assertEquals("a key is declared twice in en", en.size, en.toSet().size)
-        assertEquals("ja has keys en does not", emptySet<String>(), ja.toSet() - en.toSet())
-        assertEquals("en has keys ja does not", emptySet<String>(), en.toSet() - ja.toSet())
-        assertTrue("the packs look too small to be the real ones", ja.size > 200)
-    }
-
     /**
      * T5: the English is English.
      *

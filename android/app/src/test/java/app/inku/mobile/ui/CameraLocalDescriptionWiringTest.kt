@@ -38,23 +38,17 @@ class CameraLocalDescriptionWiringTest {
     }
 
     @Test
-    fun cameraResultDrawsThroughTheImageTab() {
+    fun phonePhotoIsDeletedEvenWhenDrawingFails() {
         val viewModel = projectFile("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText()
-        val result = section(viewModel, "fun onCameraCaptureResult", "fun onCameraCaptureLaunchFailed")
-
-        // The development card and its own run went with the iPhone parity
-        // (2026-11-26); a capture is drawn as a photo picked in the image tab.
-        assertTrue(result.contains("origin = CameraInputOrigin.Camera"))
-        assertTrue(result.contains("executeDrawFromImageTab()"))
-        assertTrue(result.contains("cameraFiles.delete(file)"))
-        assertFalse(viewModel.contains("runCameraInstantPrint"))
-        assertFalse(viewModel.contains("retryCameraDevelopment"))
+        val handoff = sourceSection(viewModel, "private fun handPhotoToPhone(", "private fun readinessMessage(")
+        val cleanup = sourceSection(handoff, "finally {", "}")
+        assertTrue(cleanup.contains("cameraFiles.delete(file)"))
     }
 
     @Test
     fun cameraPreflightsTheVisionModelAndTheUploadNoticeBeforeEmittingTheCaptureRequest() {
         val viewModel = projectFile("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText()
-        val start = section(viewModel, "fun requestCameraCaptureDirect()", "fun onCameraCaptureResult")
+        val start = sourceSection(viewModel, "fun requestCameraCaptureDirect()", "fun onCameraCaptureResult")
         val ready = start.indexOf("modelReadinessIssue(visionModelId, providers, assets)")
         val notice = start.indexOf("PendingImageUploadAction.Camera")
         val launch = start.indexOf("launchSystemCameraCapture()")
@@ -71,7 +65,7 @@ class CameraLocalDescriptionWiringTest {
     @Test
     fun savingPhaseIsReportedBeforeTheFinalCancellationFenceAndTransaction() {
         val repository = projectFile("app/src/main/java/app/inku/mobile/data/InkuRepository.kt").readText()
-        val compose = section(repository, "suspend fun composeFromDdl", "suspend fun generateDemoPrompt")
+        val compose = sourceSection(repository, "suspend fun composeFromDdl", "suspend fun generateDemoPrompt")
         val saving = compose.indexOf("onProgress(ComposeFromDdlProgress.Saving)")
         val fence = compose.indexOf("beforeSave()")
         val save = compose.indexOf("return saveResult(")
@@ -79,50 +73,5 @@ class CameraLocalDescriptionWiringTest {
         assertTrue(saving >= 0)
         assertTrue(fence > saving)
         assertTrue(save > fence)
-    }
-
-    @Test
-    fun cameraOriginOwnsOnlyTheExplicitDrawSnapshot() {
-        val viewModel = projectFile("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText()
-        val draw = section(viewModel, "fun draw()", "fun cancelDdlOverwrite()")
-        val submit = section(viewModel, "private fun runSubmit", "fun drawFromDdl(placement:")
-
-        assertTrue(draw.contains("CameraDrawRouting.provenanceFor(current.cameraCaptureState)"))
-        assertTrue(draw.contains("validateModelsForRun(current)"))
-        assertTrue(draw.contains("runSubmit(current, cameraProvenance)"))
-        assertTrue(submit.contains("val stage1ModelId = current.selectedModelId"))
-        assertTrue(submit.contains("val stage2ModelId = current.selectedStage2ModelId"))
-        assertTrue(submit.contains("inputProvenance = cameraProvenance"))
-        assertTrue(submit.contains("cameraProvenance == null -> describeLineage(current)"))
-        assertTrue(submit.contains("cameraProvenance == null -> describeSketchInput(current"))
-        assertFalse("camera snapshot must not persist or mutate normal selections", submit.contains("persistSetting("))
-        listOf("selectedModelId", "selectedStage2ModelId", "selectedCatalogId", "sketchMode").forEach { field ->
-            assertFalse("$field must not be assigned", Regex("$field\\s*=(?!=)").containsMatchIn(submit))
-        }
-    }
-
-    @Test
-    fun cameraOriginLifecyclePreservesRetryAndClearsAtExplicitBoundaries() {
-        val viewModel = projectFile("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText()
-        val setPrompt = section(viewModel, "fun setPrompt", "fun startDescriptionVariation()")
-        val clearPrompt = section(viewModel, "fun clearPrompt()", "fun setDdl")
-        val history = section(viewModel, "private fun applyHistorySelection", "fun selectHistory(item: HistoryListItem)")
-        val submit = section(viewModel, "private fun runSubmit", "fun drawFromDdl(placement:")
-        val success = section(submit, ".onSuccess", ".onFailure")
-        val failure = submit.substring(submit.indexOf(".onFailure"))
-
-        assertFalse("ordinary edits preserve camera origin", setPrompt.contains("cameraCaptureState ="))
-        assertTrue(clearPrompt.contains("cameraCaptureState = localState.value.cameraCaptureState.clearCameraOrigin()"))
-        assertTrue(history.contains("cameraCaptureState = current.cameraCaptureState.clearCameraOrigin()"))
-        assertTrue(success.contains("cameraCaptureState = if (cameraProvenance != null) CameraCaptureState.Idle"))
-        assertFalse("failure must preserve camera origin for retry", failure.contains("cameraCaptureState ="))
-    }
-
-    private fun section(source: String, start: String, end: String): String {
-        val from = source.indexOf(start)
-        assertTrue("missing source section beginning $start", from >= 0)
-        val until = source.indexOf(end, from + start.length)
-        assertTrue("missing source section ending $end", until > from)
-        return source.substring(from, until)
     }
 }

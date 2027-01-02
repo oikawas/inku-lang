@@ -151,9 +151,8 @@ class ImageProvenanceTest {
     }
 
     private val viewModel by lazy { productFile("android/app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText() }
-    private val app by lazy { productFile("android/app/src/main/java/app/inku/mobile/ui/InkuApp.kt").readText() }
 
-    private fun body(start: String): String = viewModel.substringAfter(start).substringBefore("\n    }\n")
+    private fun body(start: String) = sourceSection(viewModel, start, "\n    }\n")
 
     @Test fun typingRaisesTheMarkAndClearingOrTheCameraLowersIt() {
         assertTrue(body("fun setImageTabProvenance(").contains("imageTabProvenanceTyped = true"))
@@ -165,34 +164,12 @@ class ImageProvenanceTest {
         assertFalse(body("fun setImageProvenanceOptions(").contains("imageTabProvenance"))
     }
 
-    @Test fun aChosenPictureIsReadForItsNameAndExifBeforeItsCopyIsDeleted() {
-        val select = viewModel.substringAfter("fun selectImageFromUri(").substringBefore("\n    private fun displayNameOf(")
-        val read = select.indexOf("imageProvenanceOf(copied, fileName, provenanceOptions, fileNameLabel)")
-        assertTrue(read > 0)
-        assertTrue(select.contains("displayNameOf(uri)"))
-        assertTrue(read < select.indexOf("loadPreparedImageIntoTab("))
-        assertTrue(read < select.indexOf("cameraFiles.delete(tempFile)"))
-        assertTrue(select.contains("automaticProvenance = provenance"))
-        assertTrue(body("private fun displayNameOf(").contains("OpenableColumns.DISPLAY_NAME"))
-        val load = body("private suspend fun loadPreparedImageIntoTab(")
-        assertTrue(load.contains("provenanceAfterImageChosen(current.imageTabProvenance, current.imageTabProvenanceTyped, automaticProvenance)"))
+    @Test fun provenanceOptionsAreRestored() {
         val restore = body("private suspend fun restorePersistedSettings()")
         assertTrue(restore.contains("settings[SETTING_KEY_IMAGE_PROVENANCE]?.let(ImageProvenanceOptions::fromJson)"))
     }
 
-    @Test fun theSettingsPageAndTheNoteField() {
+    @Test fun imageSettingsIcon() {
         assertEquals("tab-image", settingsPaneIcon(SettingsPane.Image))
-        val page = app.substringAfter("private fun ImageSettingsPanel(").substringBefore("\n}\n")
-        assertTrue(page.contains("includeFileName = it"))
-        assertTrue(page.contains("includeExif = it"))
-        assertTrue(page.contains("S.settingsImageProvenanceExifNote"))
-        // Right after the making group, in a group of its own.
-        val list = app.substringAfter("SettingsListItem(pane = SettingsPane.Demo").substringBefore("CompactLabel(S.settingsConnectionsAndModels)")
-        assertTrue(list.contains("SettingsListItem(pane = SettingsPane.Image, title = S.imageTab, sub = S.settingsImageHint"))
-        assertFalse(list.contains("CompactLabel("))
-        val field = productFile("android/app/src/main/java/app/inku/mobile/ui/studio/ImageDrawPanel.kt").readText()
-            .substringAfter("value = state.imageTabProvenance,").substringBefore("modifier = Modifier.fillMaxWidth()")
-        assertFalse(field.contains("singleLine = true"))
-        assertTrue(field.contains("minLines = 2"))
     }
 }

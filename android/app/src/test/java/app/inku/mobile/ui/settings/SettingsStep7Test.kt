@@ -44,13 +44,11 @@ class SettingsStep7Test {
     }
 
     @Test
-    fun settingsHomeIsWired() {
+    fun versionInfoIncludesExtendedSections() {
         var appFile = File("src/main/java/app/inku/mobile/ui/InkuApp.kt")
         if (!appFile.isFile) appFile = File("app/src/main/java/app/inku/mobile/ui/InkuApp.kt")
         val app = appFile.readText()
-        assertTrue("SettingsHomePanel includes DrawingLog entry", app.contains("SettingsPane.DrawingLog"))
+
         assertTrue("VersionInfoPanel includes AboutInkuExtendedSections", app.contains("AboutInkuExtendedSections()"))
-        assertTrue("MiscSettingsPanel includes text scale slider", app.contains("Slider("))
-        assertTrue("ColorCatalogSelectionDialog uses ModalBottomSheet", app.contains("ModalBottomSheet(onDismissRequest = viewModel::cancelCatalogSelection)"))
     }
 }

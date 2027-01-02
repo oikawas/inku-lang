@@ -1,5 +1,6 @@
 package app.inku.mobile.ui.phone
 
+import app.inku.mobile.ui.sourceSection
 import app.inku.mobile.data.db.ModelAssetEntity
 import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.ui.InkuUiState
@@ -118,8 +119,9 @@ class PhoneSeamStateTest {
         val with = state("kept", "ready", "")
         assertEquals(phoneUsableModels(with, DrawDefaultPurpose.Image).flatMap { group -> group.models.map { it.id } },
             usableModelGroups(with, DrawDefaultPurpose.Image).flatMap { group -> group.second.map { it.qualifiedId } })
-        val picker = java.io.File("src/main/java/app/inku/mobile/ui/InkuApp.kt").readText().substringAfter("internal fun DrawDefaultModelPickerSheet(")
-            .substringBefore("\n@Composable")
+        val app = java.io.File("src/main/java/app/inku/mobile/ui/InkuApp.kt").readText()
+        val picker = sourceSection(app, "internal fun DrawDefaultModelPickerSheet(", "\n@Composable")
+
         assertTrue(picker.contains("usableModelGroups("))
         assertFalse(picker.contains("drawDefaultModelGroups("))
     }

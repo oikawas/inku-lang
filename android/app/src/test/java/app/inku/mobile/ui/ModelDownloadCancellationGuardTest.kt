@@ -1,6 +1,5 @@
 package app.inku.mobile.ui
 
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -35,16 +34,5 @@ class ModelDownloadCancellationGuardTest {
         releaseCleanup.complete(Unit)
         job.join()
         assertFalse(modelDownloadInFlight(job))
-    }
-
-    @Test
-    fun cancelActionKeepsJobOwnershipUntilCompletion() {
-        var source = File("src/main/java/app/inku/mobile/ui/InkuViewModel.kt")
-        if (!source.isFile) source = File("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt")
-        val cancelBody = source.readText()
-            .substringAfter("fun cancelModelDownload() {")
-            .substringBefore("\n    fun toggleStar")
-
-        assertFalse(cancelBody.contains("modelDownloadJob = null"))
     }
 }

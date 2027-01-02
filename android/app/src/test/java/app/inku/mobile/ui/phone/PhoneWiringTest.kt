@@ -26,11 +26,6 @@ class PhoneWiringTest {
     }
 
     @Test
-    fun theCheckSeesEachName() {
-        assertEquals(listOf("setTab", "selectedModelId"), names("viewModel.setTab(x); state.selectedModelId; setTable()"))
-    }
-
-    @Test
     fun theAppOpensThePhoneAndTheStartMovesNoScreen() {
         assertTrue(source("MainActivity.kt").readText().contains("{ InkuApp() }"))
         assertTrue(source("ui/InkuApp.kt").readText().contains("legacy: Boolean = false"))

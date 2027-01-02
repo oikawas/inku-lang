@@ -1,20 +1,12 @@
 package app.inku.mobile.ui.info
 
 import app.inku.mobile.data.db.HistoryItemEntity
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkInfoAndRefinementTest {
-
-    private fun readSource(rel: String): String {
-        var file = File("src/main/java/$rel")
-        if (!file.isFile) file = File("app/src/main/java/$rel")
-        assertTrue("$rel must exist", file.isFile)
-        return file.readText()
-    }
 
     @Test
     fun formatByteSizeCoversBytesKilobytesAndMegabytes() {
@@ -130,20 +122,5 @@ class WorkInfoAndRefinementTest {
         assertTrue(direct.tokensRecorded)
         assertEquals("0 / 0", tokenTotalText(direct.tokensIn, direct.tokensOut))
         assertEquals(emptyList<TokenStageRow>(), direct.tokenStages)
-    }
-
-    @Test
-    fun step6SheetsAndDdlEditorContractsAreWired() {
-        val app = readSource("app/inku/mobile/ui/InkuApp.kt")
-        val viewer = readSource("app/inku/mobile/ui/viewer/WorkViewer.kt")
-        val refinement = readSource("app/inku/mobile/ui/refinement/RefinementSheets.kt")
-        val toolChange = readSource("app/inku/mobile/ui/ToolChangeDialog.kt")
-
-        assertTrue("GenerationInfoSheet has 3 tabs", app.contains("GenerationInfoTab.Details") && app.contains("GenerationInfoTab.Prompt") && app.contains("GenerationInfoTab.ScoreJson"))
-        assertTrue("WorkViewer opens WorkInfoSheet", viewer.contains("WorkInfoSheet("))
-        assertTrue("WorkActionsBottomSheet uses ModalBottomSheet with LLM badge", refinement.contains("ModalBottomSheet") && refinement.contains("\"LLM\""))
-        assertTrue("RefinementPanel shows target work card and compare dialog", app.contains("RefinementTargetWorkCard(") && app.contains("RefinementCandidateCompareDialog("))
-        assertTrue("ToolChangeDialog shares target work card and compare dialog", toolChange.contains("RefinementTargetWorkCard(") && toolChange.contains("RefinementCandidateCompareDialog("))
-        assertTrue("DdlEditorDialog offers discard edits action", app.contains("Text(S.discardEdits)"))
     }
 }

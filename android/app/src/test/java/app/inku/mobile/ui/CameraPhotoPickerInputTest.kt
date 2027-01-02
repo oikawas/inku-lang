@@ -19,9 +19,18 @@ class CameraPhotoPickerInputTest {
         val manifest = projectFile("app/src/main/AndroidManifest.xml").readText()
 
         assertTrue(app.contains("ActivityResultContracts.TakePicture"))
-        assertFalse(app.contains("CameraInputSourceDialog"))
-        assertFalse(app.contains("ActivityResultContracts.PickVisualMedia"))
-        assertFalse(app.contains("photoPickerRequests"))
+        val main = checkNotNull(projectFile("app/src/main/AndroidManifest.xml").parentFile)
+        val sources = main.walkTopDown().filter { it.extension in setOf("kt", "java", "xml") }.toList()
+        assertTrue(sources.isNotEmpty())
+        for (file in sources) {
+            val text = file.readText()
+            assertFalse(file.path, "CameraInputSourceDialog" in text || "photoPickerRequests" in text)
+            // The legacy image tab still has its own picker.
+            if (file.relativeTo(main).path != "java/app/inku/mobile/ui/studio/ImageDrawPanel.kt") {
+                assertFalse(file.path, "PickVisualMedia" in text || "ACTION_PICK_IMAGES" in text)
+            }
+        }
+
         assertFalse(manifest.contains("READ_MEDIA_IMAGES"))
         assertFalse(manifest.contains("READ_EXTERNAL_STORAGE"))
         assertFalse(manifest.contains("WRITE_EXTERNAL_STORAGE"))
@@ -32,10 +41,7 @@ class CameraPhotoPickerInputTest {
     @Test
     fun cameraRequestGoesStraightToTheCapture() {
         val viewModel = projectFile("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText()
-        val begin = viewModel.substring(
-            viewModel.indexOf("fun requestCameraCaptureDirect()"),
-            viewModel.indexOf("private fun launchSystemCameraCapture()"),
-        )
+        val begin = sourceSection(viewModel, "fun requestCameraCaptureDirect()", "private fun launchSystemCameraCapture()")
 
         assertTrue(begin.contains("launchSystemCameraCapture()"))
         // The picker, the source chooser and the overwrite question were

@@ -45,13 +45,13 @@ class SaijikiIsGeneratedTest {
         }
     }
 
-    private fun source(relative: String): String {
+    private fun sourceFile(relative: String): File {
         var file = File("src/$relative")
         if (!file.exists()) {
             file = File("app/src/$relative")
         }
         assertTrue("source not found (searched in ./src and ./app/src): $relative", file.exists())
-        return file.readText()
+        return file
     }
 
     /**
@@ -130,12 +130,14 @@ class SaijikiIsGeneratedTest {
      */
     @Test
     fun testTheUiPackageSpellsOutNoVocabularyOfItsOwn() {
-        val uiSources = listOf(
-            "main/java/app/inku/mobile/ui/InkuApp.kt",
-            "main/java/app/inku/mobile/ui/InkuViewModel.kt",
-        )
-        for (relative in uiSources) {
-            val text = source(relative)
+        val ui = sourceFile("main/java/app/inku/mobile/ui")
+        val files = ui.walkTopDown().filter { it.extension == "kt" }.toList()
+        assertTrue(files.isNotEmpty())
+        for (file in files) {
+            val relative = file.relativeTo(ui)
+            // Plugin previews use an empty group, without any built-in vocabulary.
+            val text = file.readText().replace("""SaijikiGroup("plugin", "plugin", "Plugin", "Plugin", emptyList())""", "")
+
             assertFalse(
                 "$relative constructs a SaijikiGroup from literals; the words must come from SaijikiGenerated",
                 Regex("""SaijikiGroup\(\s*"""").containsMatchIn(text),
@@ -144,7 +146,7 @@ class SaijikiIsGeneratedTest {
                 assertFalse("$relative spells out the vocabulary word $word", text.contains("\"$word\""))
             }
         }
-        val display = source("main/java/app/inku/mobile/ui/InkuApp.kt")
+        val display = File(ui, "InkuApp.kt").readText()
         assertTrue(
             "the display groups must be built from SaijikiGenerated.CATEGORIES",
             Regex("""fun saijikiGroups\([^)]*\)[^=]*=\s*SaijikiGenerated\.CATEGORIES""").containsMatchIn(display),

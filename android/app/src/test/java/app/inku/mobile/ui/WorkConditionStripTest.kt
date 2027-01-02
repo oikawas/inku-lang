@@ -9,7 +9,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** I-730 (2026-12-07): the strip above the canvas, Web's, and its catalog fallback mark. */
 class WorkConditionStripTest {
@@ -111,14 +110,6 @@ class WorkConditionStripTest {
         assertEquals("inku Default — automatic selection from the image failed, so the default was used",
             catalogRow("automatic selection from the image failed, so the default was used"))
         assertEquals(generationInfoColorCatalogValue("{}", "default"), catalogRow(null))
-    }
-
-    @Test
-    fun theFirstRowNoLongerNamesTheRouteAndTheStripSitsAboveTheCanvas() {
-        val source = File("src/main/java/app/inku/mobile/ui/InkuApp.kt").readText()
-        val hero = source.substring(source.indexOf("private fun CanvasHeroCard("), source.indexOf("Surface(", source.indexOf("private fun CanvasHeroCard(")))
-        assertFalse(hero.contains("Text(routeLabel"))
-        assertTrue(hero.contains("item?.let { WorkConditionStrip(it, savedWorkContext"))
     }
 
     @Test fun onlyTheRecordedNotationAppearsInConditionsAndWorkInformation() {

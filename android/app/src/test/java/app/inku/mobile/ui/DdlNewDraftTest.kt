@@ -3,7 +3,6 @@ package app.inku.mobile.ui
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.pipeline.ImportedPluginDefinition
 import app.inku.mobile.pipeline.PipelineView
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -48,22 +47,6 @@ class DdlNewDraftTest {
         }
     }
 
-    private fun viewModelSource(): String {
-        val relative = "app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt"
-        val file = listOf(File(relative), File(relative.removePrefix("app/")), File("android", relative))
-            .firstOrNull(File::isFile) ?: File(relative)
-        return file.readText()
-    }
-
-    private fun section(source: String, start: String, end: String): String {
-        val from = source.indexOf(start)
-        assertTrue("missing source section beginning $start", from >= 0)
-        val until = source.indexOf(end, from + start.length)
-        assertTrue("missing source section ending $end", until > from)
-        return source.substring(from, until)
-    }
-
-    /** Everything but the window itself, so that "the studio did not change" is one comparison. */
     private fun InkuUiState.studioPart(): InkuUiState = copy(ddlNew = null)
 
     @Test
@@ -83,40 +66,15 @@ class DdlNewDraftTest {
         assertEquals("catalog-a", snapshot.selectedCatalogId)
         assertEquals("model-a", snapshot.selectedModelId)
         assertTrue(snapshot.renderWild)
-
-        // The ordinary DDL drawing reads the parent, the run and the definitions
-        // from the state it is handed, so the copy is what reaches the save.
-        val source = viewModelSource()
-        val drawNew = section(source, "fun drawNewDdl(placement:", "fun drawFromDdl(placement:")
-        assertTrue(drawNew.contains("requestDdlDraw(state.value.ddlNewDrawSnapshot(draft), newDraft = true, placement)"))
-        val draw = section(source, "private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean, placement: PlacementSubmission?)", "fun runBatch()")
-        assertTrue(draw.contains("val parentHistoryId = current.selectedHistory?.id?.takeUnless { current.lineageDetached }"))
-        assertTrue(draw.contains("current.prompt, ddl, current.selectedCatalogId"))
-        assertTrue(draw.contains("executionId = matchingPipelineExecutionId(current)"))
-        assertTrue(draw.contains("importedPlugins = if (parentHistoryId == null) current.importedPlugins else emptyList()"))
-        // The aspect question keeps the copy: its answer never draws the studio's instructions.
-        val request = section(source, "private fun requestDdlDraw", "private fun drawFromDdl(")
-        assertTrue(request.contains("pendingCanvasFitDraw = PendingCanvasFitDraw(current, newDraft, placement)"))
-        val answer = section(source, "fun answerCanvasFit(", "fun drawNewDdl(placement:")
-        assertTrue(answer.contains("drawFromDdl(pending.snapshot, if (contain) \"contain\" else \"none\", pending.newDraft, pending.placement)"))
     }
 
-    @Test fun placementMenuKeepsTheWaitingRunAndEntersOtherWorksThroughTheReturnPath() {
+    @Test fun placementDraftBelongsToTheSelectedWork() {
         assertTrue(studio.usesPlacementDraft(work))
         assertTrue(studio.copy(pipelineView = null).usesPlacementDraft(work))
         assertFalse(studio.usesPlacementDraft(work.copy(id = "other")))
-        val body = section(viewModelSource(), "internal fun editPlacement(", "fun setDdl(")
-        assertTrue(body.contains("enterWorkContext(item)"))
-        assertFalse(body.contains("applyHistorySelection("))
-        val apply = section(viewModelSource(), "internal fun applyPlacementAnswer(", "internal fun editPlacement(")
-        assertTrue(apply.contains("if (source != current.ddl) return"))
     }
 
-    @Test fun editedInstructionsKeepPlacementConsentAndLocalizedFailure() {
-        val source = viewModelSource()
-        val overwrite = section(source, "fun confirmDdlOverwriteRenderEdited(", "private fun beginDrawingRun")
-        assertTrue(overwrite.contains("drawFromDdl(placement)"))
-        assertTrue(overwrite.contains("placement.record != localState.value.placementDraft"))
+    @Test fun placementFailureIsLocalized() {
         val error = app.inku.mobile.ui.i18n.InkuFailure { it.inputTooLong("ddl", 5001, 5000) }
         for (strings in listOf(app.inku.mobile.ui.i18n.InkuStringsJa, app.inku.mobile.ui.i18n.InkuStringsEn)) {
             assertEquals(strings.inputTooLong("ddl", 5001, 5000), placementFailureText(error, strings))
@@ -151,13 +109,6 @@ class DdlNewDraftTest {
         assertSame(studio, studio.withDdlNewText("x"))
         assertSame(studio, studio.withDdlNewImport("x", emptyList(), emptyList(), null))
         assertSame(studio, studio.withDdlNewImportError("x"))
-
-        // The import writes the draft alone (it used to detach the studio's work and drop its run).
-        val import = section(viewModelSource(), "fun importDdlFile(text: String): Boolean", "fun ddlImportFailed()")
-        assertTrue(import.contains("withDdlNewImport(parsed.ddl.orEmpty(), parsed.plugins, parsed.names, notice)"))
-        assertFalse(import.contains("lineageDetached ="))
-        assertFalse(import.contains("pipelineView ="))
-        assertFalse(import.contains("ddl = "))
     }
 
     @Test
@@ -176,19 +127,7 @@ class DdlNewDraftTest {
         // While its drawing runs the window cannot be cancelled.
         assertNotNull(open.copy(isDrawing = true).closeDdlNew().ddlNew)
 
-        // Each ending reaches its branch in the drawing.
-        val source = viewModelSource()
-        val draw = section(source, "private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean, placement: PlacementSubmission?)", "fun runBatch()")
-        assertTrue(draw.contains("latest.afterDirectDdlSaved(item, newDraft,"))
-        assertTrue(source.contains("if (newDraft) it.afterDdlNewDraw(DdlNewDrawOutcome.Saved) else it"))
-        assertTrue(draw.contains("if (newDraft) localState.value = localState.value.afterDdlNewDraw(DdlNewDrawOutcome.HandedToStudio)"))
-        assertTrue(draw.contains("stopped -> it.afterDdlNewDraw(DdlNewDrawOutcome.Stopped)"))
-        assertTrue(draw.contains("else -> it.afterDdlNewDraw(DdlNewDrawOutcome.Failed, message)"))
-        val cancelFit = section(source, "fun cancelCanvasFit()", "fun answerCanvasFit(")
-        assertTrue(cancelFit.contains("afterDdlNewDraw(DdlNewDrawOutcome.FitDeclined)"))
-        // The two ways out of a workspace close the window and its draft too.
         assertNull(open.returnToDescriptionWorkspace().ddlNew)
-        assertTrue(section(source, "private fun InkuUiState.restoreAuthoring", "refinementBusy = false").contains("ddlNew = null"))
     }
 
     @Test

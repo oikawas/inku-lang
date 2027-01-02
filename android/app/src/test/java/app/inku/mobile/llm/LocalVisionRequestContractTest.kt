@@ -16,14 +16,7 @@ class LocalVisionRequestContractTest {
     }
 
     @Test
-    fun visionHasOneDescriptionPromptAndNoDirectDdlMode() {
-        val boundary = source("VisionAnalyzer.kt")
-        assertTrue(boundary.contains("interface VisionAnalyzer"))
-        assertTrue(boundary.contains("VisionAnalysisRequest"))
-        assertTrue(boundary.contains("VisionAnalysisResult"))
-        assertFalse(boundary.contains("enum class VisionOutputMode"))
-        assertFalse(boundary.contains("outputMode"))
-        assertFalse(boundary.contains("stage1SystemProjection"))
+    fun visionUsesTheVersionedDescriptionPrompt() {
         assertEquals("camera-description-v4", VisionPrompts.VERSION)
         assertTrue(VisionPrompts.forLanguage("ja").contains("3〜5文"))
         assertTrue(VisionPrompts.forLanguage("en").contains("three to five"))

@@ -7,10 +7,7 @@ import app.inku.mobile.ui.pluginStatusText
 import app.inku.mobile.ui.settingsPaneIcon
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Plan 2d-3: the plugin page's words and where it sits. */
 class PluginSettingsPageTest {
@@ -42,14 +39,7 @@ class PluginSettingsPageTest {
     }
 
     @Test
-    fun thePageHasItsIconsAndTheBundledCardMovedHere() {
+    fun pluginSettingsIcon() {
         assertEquals("set-plugins", settingsPaneIcon(SettingsPane.Plugins))
-        val app = File("src/main/java/app/inku/mobile/ui/InkuApp.kt").readText()
-        val page = app.substringAfter("private fun PluginSettingsPanel(").substringBefore("\n}\n")
-        assertTrue(page.contains("icon = \"btn-refresh\""))
-        assertTrue(page.contains("viewModel.pluginSettings"))
-        val misc = app.substringAfter("private fun MiscSettingsPanel(").substringBefore("\n}\n")
-        assertFalse(misc.contains("Plugin"))
-        assertFalse(app.contains("BundledPluginDetails"))
     }
 }

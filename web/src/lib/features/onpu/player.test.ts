@@ -398,6 +398,35 @@ test('an unchanged score enters the exhibition in a room of its own on the worke
 	h.player.dispose();
 });
 
+test('a pause stops the reading ahead at four seconds, and Resume goes on with it',async()=>{
+	const h=harness();
+	const {worker,context}=await started(h,'art');
+	const acks=()=>worker.sent.filter(message=>message.type==='ack').length;
+	let at=0;
+	/** The worker makes a chunk for every answer. */
+	const answered=()=>{
+		const before=acks();
+		worker.reply(worker.chunk(worker.gen,1,CHUNK_FRAMES*at++));
+		return acks()>before;
+	};
+	answered();
+	context.currentTime=.2;
+	h.player.pause();
+	h.timers.at(-1)!();
+	while(answered()) assert.ok(at<20);
+	assert.equal(at,9,'4.4 seconds from .2');
+	const before=acks();
+	h.player.resume();
+	assert.equal(acks(),before+1);
+	const ack=worker.sent.at(-1)!;
+	assert.ok(ack.type==='ack' && Math.abs(ack.ahead-4.4)<1e-9);
+	assert.ok(answered());
+	h.player.pause();
+	h.player.resume();
+	assert.equal(acks(),before+2,'nothing was held back');
+	h.player.dispose();
+});
+
 test('aborting or failing a mix change keeps the original playing', async () => {
 	const h=harness();
 	const {worker,context}=await started(h,'art');

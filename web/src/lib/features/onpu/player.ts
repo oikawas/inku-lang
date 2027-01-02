@@ -32,6 +32,8 @@ export const SEAM_LEAD_FRAMES = 10 * SYNTH_RATE;
 /** The fade after a developer seek: short, it is a jump the developer asked for. */
 export const SEEK_FADE_SECONDS = 0.05;
 export const PAUSE_FADE_SECONDS = 0.05;
+/** As far as the Worker reads ahead (AHEAD_SECONDS in onpu-worker.js). */
+const AHEAD_SECONDS = 4;
 /** How long one mix passes into another. */
 const MIX_FADE_SECONDS = 0.18;
 
@@ -239,6 +241,7 @@ export class OnpuPlayer {
 				old.onmessage = old.onerror = null;
 				old.terminate();
 				this.worker = worker;
+				this.unanswered = null;
 				this.music = text;
 				this.colour = colour;
 				if (length !== nextLength) {
@@ -318,6 +321,8 @@ export class OnpuPlayer {
 	private pausedSeek: number | null = null;
 	private lastPosition = 0;
 	private contextRan = false;
+	/** The generation of a chunk the Worker still waits to hear about, held back in a pause. */
+	private unanswered: number | null = null;
 
 	constructor(deps: OnpuPlayerDeps) {
 		this.deps = deps;
@@ -428,7 +433,7 @@ export class OnpuPlayer {
 			const target = this.pausedSeek;
 			this.pausedSeek = null;
 			this.seek(target);
-		}
+		} else if (this.unanswered !== null) this.answer(context, this.unanswered);
 	}
 
 	/**
@@ -468,6 +473,7 @@ export class OnpuPlayer {
 		this.mix?.gain.cancelScheduledValues(0);
 		if (this.mix) this.mix.gain.value = 1;
 		this.silenceScheduled();
+		this.unanswered = null;
 		this.resampler = new StreamResampler(SYNTH_RATE, this.context.sampleRate);
 		this.runStarted = false;
 		this.fadeIn = SEEK_FADE_SECONDS;
@@ -609,7 +615,7 @@ export class OnpuPlayer {
 		}
 		this.schedule(context, chunk);
 		if (this.state.status === 'loading') this.set({ ...this.state, status: 'playing', notice: 'playing' });
-		this.worker?.postMessage({ type: 'ack', gen: chunk.gen, ahead: this.runBase + this.runFrames / context.sampleRate - now });
+		this.answer(context, chunk.gen);
 	}
 
 	/** Lay a chunk at the end of the current run. */
@@ -645,6 +651,15 @@ export class OnpuPlayer {
 			this.scheduled.push(entry);
 			this.runFrames += left.length;
 		}
+	}
+
+	/** Tell the Worker how far ahead the page is. In a pause the clock stands still,
+	 * and a Worker that heard it could never stop rendering. */
+	private answer(context: AudioContextLike, gen: number): void {
+		const ahead = this.runBase + this.runFrames / context.sampleRate - context.currentTime;
+		const held = this.state.status === 'paused' && ahead >= AHEAD_SECONDS;
+		this.unanswered = held ? gen : null;
+		if (!held) this.worker?.postMessage({ type: 'ack', gen, ahead });
 	}
 
 	private onContextState(context: AudioContextLike): void {
@@ -713,6 +728,7 @@ export class OnpuPlayer {
 		this.pauseTimer = null;
 		this.manualSuspend = false;
 		this.pausedSeek = null;
+		this.unanswered = null;
 		this.request?.abort();
 		this.request = null;
 		const worker = this.worker;

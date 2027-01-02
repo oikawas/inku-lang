@@ -182,6 +182,7 @@ impl Field {
         let baked = i.is_outline_face()
             || !c.geometry_transform.is_identity()
             || i.stroke_width.is_some()
+            || i.ring_width().is_some()
             || (i.primitive == Primitive::Arc && i.arc_form.is_none());
         let mut f = Self::measure(i, c, points, baked, 0.)?;
         if !baked {
@@ -200,6 +201,14 @@ impl Field {
             return None;
         }
         let half = crate::marks::mark_width(i, c.canvas) * 0.5;
+        if let Some(width) = i.ring_width()
+            && let Some(line) = crate::marks::ring_line(i, g, c)
+        {
+            if native(i, true) {
+                return None;
+            }
+            return Self::measure(i, c, &band_points(i, c, &line, [width; 2]), true, 0.);
+        }
         match g {
             MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } => {
                 if i.is_outline_face() {
@@ -272,6 +281,11 @@ fn band_points(i: &Instruction, c: MarkContext<'_>, line: &[Point], width: [f64;
 /// The face or band a fill paints, as stated.
 fn stated_face(i: &Instruction, c: MarkContext<'_>) -> Option<Vec<Point>> {
     let geometry = MarkGeometry::of(i).ok()?;
+    if let Some(width) = i.ring_width()
+        && let Some(line) = crate::marks::ring_line(i, geometry, c)
+    {
+        return Some(band_points(i, c, &line, [width; 2]));
+    }
     match (i.stroke_width, geometry) {
         (Some(width), MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to })
             if !i.is_outline_face() =>

@@ -172,7 +172,8 @@ fn mark_bounds(
     shape: Option<&GeometryShape>,
 ) -> Result<([f64; 4], [f64; 4]), String> {
     let unit = context.canvas.unit();
-    let (x, y, width, height) = crate::surface_geometry::mark_bbox(
+    // A ring is exported as its path, already turned, not as the round it was.
+    let boxed = crate::surface_geometry::mark_bbox(
         geometry,
         instruction,
         MarkContext {
@@ -186,32 +187,34 @@ fn mark_bounds(
             ..context
         },
     )
-    .or_else(|| {
-        let points = match shape? {
-            GeometryShape::Path { points } | GeometryShape::Contour { points } => points,
-            GeometryShape::Round { .. } => return None,
-        };
-        let x = points
-            .iter()
-            .map(|p| p[0] * unit)
-            .fold(f64::INFINITY, f64::min);
-        let y = points
-            .iter()
-            .map(|p| p[1] * unit)
-            .fold(f64::INFINITY, f64::min);
-        let width = points
-            .iter()
-            .map(|p| p[0] * unit)
-            .fold(f64::NEG_INFINITY, f64::max)
-            - x;
-        let height = points
-            .iter()
-            .map(|p| p[1] * unit)
-            .fold(f64::NEG_INFINITY, f64::max)
-            - y;
-        Some((x, y, width, height))
-    })
-    .ok_or("invalid_mark_appearance")?;
+    .filter(|_| instruction.ring_width().is_none());
+    let (x, y, width, height) = boxed
+        .or_else(|| {
+            let points = match shape? {
+                GeometryShape::Path { points } | GeometryShape::Contour { points } => points,
+                GeometryShape::Round { .. } => return None,
+            };
+            let x = points
+                .iter()
+                .map(|p| p[0] * unit)
+                .fold(f64::INFINITY, f64::min);
+            let y = points
+                .iter()
+                .map(|p| p[1] * unit)
+                .fold(f64::INFINITY, f64::min);
+            let width = points
+                .iter()
+                .map(|p| p[0] * unit)
+                .fold(f64::NEG_INFINITY, f64::max)
+                - x;
+            let height = points
+                .iter()
+                .map(|p| p[1] * unit)
+                .fold(f64::NEG_INFINITY, f64::max)
+                - y;
+            Some((x, y, width, height))
+        })
+        .ok_or("invalid_mark_appearance")?;
     let corners = [
         (x, y),
         (x + width, y),
@@ -1353,7 +1356,17 @@ fn export_scene(
             );
             let mut transform = performed.transform.compose(rotation);
             let points = |p: Vec<Point>| p.into_iter().map(|p| xy(p, unit)).collect::<Vec<_>>();
+            let ring = instruction
+                .ring_width()
+                .and_then(|_| crate::marks::ring_line(instruction, geometry, context));
             let mut shape = match geometry {
+                // A ring (I-875) is a path with a width, as a wide line is.
+                _ if ring.is_some() => {
+                    transform = AffineTransform::identity();
+                    GeometryShape::Path {
+                        points: points(ring.unwrap_or_default()),
+                    }
+                }
                 _ if instruction.is_outline_face() => {
                     transform = AffineTransform::identity();
                     GeometryShape::Contour {

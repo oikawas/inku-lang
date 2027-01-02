@@ -123,3 +123,35 @@ fn a_line_with_a_width_takes_its_rotation() {
         }
     }
 }
+
+#[test]
+fn a_ring_is_a_face_of_even_width_and_a_thin_round_is_not() {
+    let thin = json!({"primitive":"circle","center":[0.5,0.5],"radius":0.3,"weight":"technical_pen","color":"red"});
+    assert!(!draw(thin.clone(), SvgProfile::Display).contains("stroke-face"));
+    let mut mark = thin;
+    mark["outline_width"] = json!(0.08);
+    let svg = draw(mark.clone(), SvgProfile::Compat);
+    let face = &svg[svg.find("stroke-face").unwrap()..];
+    let path = &face[face.find(" d=\"").unwrap() + 4..];
+    // Each point is on the outer or the inner edge, and both edges are there.
+    let numbers: Vec<f64> = path[..path.find('"').unwrap()]
+        .split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    let radii: Vec<f64> = numbers
+        .chunks(2)
+        .map(|p| (p[0] - 500.0).dhypot(p[1] - 500.0))
+        .collect();
+    assert!(
+        radii
+            .iter()
+            .all(|r| (r - 340.0).abs() < 1.5 || (r - 260.0).abs() < 1.5)
+    );
+    assert!(radii.iter().any(|r| *r > 300.0) && radii.iter().any(|r| *r < 300.0));
+    // Wider than the round: a disc, with no hole.
+    mark["outline_width"] = json!(0.7);
+    let disc = draw(mark, SvgProfile::Compat);
+    let face = &disc[disc.find("stroke-face").unwrap()..];
+    let path = &face[face.find(" d=\"").unwrap() + 4..];
+    assert_eq!(path[..path.find('"').unwrap()].matches('M').count(), 1);
+}

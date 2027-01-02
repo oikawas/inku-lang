@@ -149,6 +149,7 @@ pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: M
             geometry,
             MarkGeometry::Line { .. } | MarkGeometry::FreeLine { .. }
         )
+        || instruction.ring_width().is_some()
     {
         // path_mark owns the obstacle-aware centerline and its union outline.
         HISTORY.with_borrow_mut(|h| {

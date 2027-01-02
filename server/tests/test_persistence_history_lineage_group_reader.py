@@ -12,13 +12,6 @@ from inku_server import db
 from inku_server.persistence import history
 
 
-def _reader_or_skip():
-    reader = getattr(history, "HistoryLineageGroupReader", None)
-    if reader is None:
-        pytest.skip("production group reader is intentionally absent during fail-first")
-    return reader
-
-
 def test_persistence_history_owns_group_reader_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -64,7 +57,7 @@ def test_persistence_history_owns_group_reader_and_db_delegates(
 
 
 def test_group_reader_keeps_query_and_projection_invariants() -> None:
-    reader = _reader_or_skip()
+    reader = history.HistoryLineageGroupReader
     source = inspect.getsource(reader)
     for marker in (
         "access._readable_by(actor, HistoryRow.user_id, HistoryRow.id)",
@@ -83,7 +76,7 @@ def test_group_reader_keeps_query_and_projection_invariants() -> None:
 
 
 def test_group_reader_propagates_dependency_exceptions() -> None:
-    reader = _reader_or_skip()
+    reader = history.HistoryLineageGroupReader
 
     class ActorError(RuntimeError):
         pass

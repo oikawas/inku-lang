@@ -12,13 +12,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "ThumbnailSettingsStore", None)
-    if store is None:
-        pytest.skip("thumbnail settings store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_thumbnail_settings_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -68,7 +61,6 @@ def test_settings_owns_thumbnail_settings_and_db_delegates(
 
 
 def test_thumbnail_normalization_preserves_defaults_fallback_and_clamp() -> None:
-    _store_or_skip()
     default = settings.normalize_thumbnail_settings(None)
     assert default == settings.THUMBNAIL_DEFAULT_SETTINGS
     assert default is not settings.THUMBNAIL_DEFAULT_SETTINGS
@@ -96,7 +88,7 @@ class _AppSettings:
 
 
 def test_thumbnail_store_preserves_read_and_write() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.ThumbnailSettingsStore
     dependency = _AppSettings({"hidpi": True, "workers": "6"})
     store = store_type(dependency)
     assert store.get() == {"hidpi": True, "workers": 6}
@@ -112,7 +104,7 @@ def test_thumbnail_store_preserves_read_and_write() -> None:
 
 
 def test_thumbnail_store_preserves_dependency_exceptions() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.ThumbnailSettingsStore
 
     class BrokenSettings(_AppSettings):
         def read(self, _key: str) -> dict | None:

@@ -16,13 +16,6 @@ from inku_server.persistence import accounts
 from inku_server.persistence.schema import Base, UserAccountRow
 
 
-def _creator_or_skip():
-    creator = getattr(accounts, "UserAccountCreator", None)
-    if creator is None:
-        pytest.skip("account creator is intentionally absent during fail-first")
-    return creator
-
-
 def test_accounts_owns_creator_and_db_delegates(monkeypatch: pytest.MonkeyPatch) -> None:
     creator = getattr(accounts, "UserAccountCreator", None)
     assert creator is not None, "persistence.accounts must own account creation"
@@ -64,7 +57,7 @@ def test_accounts_owns_creator_and_db_delegates(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_creator_validates_before_session_and_builds_exact_row() -> None:
-    creator_type = _creator_or_skip()
+    creator_type = accounts.UserAccountCreator
     events: list[object] = []
 
     def fail_session() -> None:
@@ -88,7 +81,7 @@ def test_creator_validates_before_session_and_builds_exact_row() -> None:
 
 
 def test_creator_preserves_group_check_single_commit_refresh_and_projection() -> None:
-    creator_type = _creator_or_skip()
+    creator_type = accounts.UserAccountCreator
     group = SimpleNamespace(name="Group")
 
     class Session:
@@ -177,7 +170,7 @@ def test_creator_rolls_back_the_account_when_permission_assignment_fails(tmp_pat
     def fail_permission_assignment(*_args: object) -> None:
         raise RuntimeError("permission assignment failed")
 
-    creator = _creator_or_skip()(
+    creator = accounts.UserAccountCreator(
         session_factory,
         lambda: "user-1",
         lambda: 123,
@@ -201,7 +194,7 @@ def test_new_account_starts_on_models_tab(tmp_path) -> None:
     engine = create_engine(f"sqlite:///{tmp_path / 'new-account.db'}")
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine)
-    creator = _creator_or_skip()(sessions, lambda: "new-user", lambda: 123,
+    creator = accounts.UserAccountCreator(sessions, lambda: "new-user", lambda: 123,
         lambda _password: "hash", lambda _groups: ["users"], lambda _groups: "user",
         lambda *_args: None, lambda row, _group: {"settings_tab": row.settings_tab})
     assert creator.add_user("name", "mail@example.test", "secret", ["users"], None)["settings_tab"] == "models"
@@ -209,7 +202,7 @@ def test_new_account_starts_on_models_tab(tmp_path) -> None:
 
 
 def test_creator_exceptions_propagate() -> None:
-    creator_type = _creator_or_skip()
+    creator_type = accounts.UserAccountCreator
 
     def fail_normalize(_groups: object) -> list[str]:
         raise RuntimeError("normalize failed")

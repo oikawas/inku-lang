@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import ast
 from dataclasses import FrozenInstanceError, is_dataclass
-import importlib
-import importlib.util
 import inspect
 from types import SimpleNamespace
 
@@ -15,21 +13,7 @@ from sqlalchemy.orm import sessionmaker
 
 from inku_server import db
 from inku_server.persistence.schema import UnreadWordRow
-
-feedback = (
-    importlib.import_module("inku_server.persistence.feedback")
-    if importlib.util.find_spec("inku_server.persistence.feedback") is not None
-    else None
-)
-
-
-def _store_or_skip():
-    if feedback is None:
-        pytest.skip("production feedback module is intentionally absent during fail-first")
-    store = getattr(feedback, "UnreadWordStore", None)
-    if store is None:
-        pytest.skip("production unread-word owner is intentionally absent during fail-first")
-    return store
+from inku_server.persistence import feedback
 
 
 def _row(
@@ -92,7 +76,7 @@ def test_persistence_feedback_owns_store_and_db_delegates(
 def test_record_normalizes_and_uses_one_atomic_upsert_per_api_sized_batch(
     tmp_path,
 ) -> None:
-    store_type = _store_or_skip()
+    store_type = feedback.UnreadWordStore
 
     def fail_if_opened() -> None:
         raise AssertionError("empty normalized words must not open a session")
@@ -134,7 +118,7 @@ def test_record_normalizes_and_uses_one_atomic_upsert_per_api_sized_batch(
 
 
 def test_list_preserves_filter_aggregation_order_contexts_user_count_and_limit() -> None:
-    store_type = _store_or_skip()
+    store_type = feedback.UnreadWordStore
     rows = [
         _row("alpha", "u1", 2, 5, 10, "c1"),
         _row("alpha", "u2", 3, 2, 9, "c2"),
@@ -205,7 +189,7 @@ def test_list_preserves_filter_aggregation_order_contexts_user_count_and_limit()
 
 
 def test_record_and_list_exceptions_propagate() -> None:
-    store_type = _store_or_skip()
+    store_type = feedback.UnreadWordStore
 
     class Query:
         def filter(self, *_conditions: object) -> Query:

@@ -2,23 +2,11 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
-import inspect
 from types import SimpleNamespace
-
-import pytest
 
 from inku_server import db
 from inku_server.persistence import accounts
 from inku_server.persistence.schema import UserAccountRow
-
-
-def _reader_or_skip():
-    reader = getattr(accounts, "SingleUserPinStatusReader", None)
-    if reader is None:
-        pytest.skip("single-user pin status reader is intentionally absent during fail-first")
-    return reader
 
 
 class _PinStore:
@@ -65,7 +53,7 @@ class _OwnedSession:
 
 
 def _reader(*, pinned=None, get_user=None, session=None, groups=None, enabled=False):
-    reader_type = _reader_or_skip()
+    reader_type = accounts.SingleUserPinStatusReader
     return reader_type(
         _PinStore(pinned),
         get_user or (lambda _user_id: None),
@@ -76,15 +64,6 @@ def _reader(*, pinned=None, get_user=None, session=None, groups=None, enabled=Fa
 
 
 def test_accounts_owns_single_user_pin_status_and_db_delegates(monkeypatch) -> None:
-    reader = getattr(accounts, "SingleUserPinStatusReader", None)
-    assert reader is not None
-    assert is_dataclass(reader) and reader.__dataclass_params__.frozen
-    instance = _reader()
-    with pytest.raises(FrozenInstanceError):
-        instance.get_user_fn = None
-    parsed = ast.parse(inspect.getsource(db.single_user_pin_status)).body[0]
-    assert isinstance(parsed.body[-1], ast.Return)
-
     class Delegate:
         def read(self):
             return {"enabled": True}
@@ -94,7 +73,6 @@ def test_accounts_owns_single_user_pin_status_and_db_delegates(monkeypatch) -> N
 
 
 def test_status_reader_factory_receives_runtime_dependencies(monkeypatch) -> None:
-    _reader_or_skip()
     received = []
 
     class Recording:

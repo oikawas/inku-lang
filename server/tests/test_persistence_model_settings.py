@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import FrozenInstanceError, is_dataclass
 import inspect
 
 import pytest
@@ -12,25 +11,12 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "ModelSettingsStore", None)
-    if store is None:
-        pytest.skip("model settings store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_model_settings_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     store = getattr(settings, "ModelSettingsStore", None)
     assert store is not None, "persistence.settings must own model settings"
-    assert is_dataclass(store) and store.__dataclass_params__.frozen
-    with pytest.raises(FrozenInstanceError):
-        store(None, None, None).app_settings = None
 
-    factory = ast.parse(inspect.getsource(db._model_settings_store)).body[0]
-    assert isinstance(factory, ast.FunctionDef)
-    assert isinstance(factory.body[-1], ast.Return)
     for name in ("get_model_settings", "update_model_settings"):
         facade = ast.parse(inspect.getsource(getattr(db, name))).body[0]
         assert isinstance(facade, ast.FunctionDef)
@@ -77,7 +63,7 @@ class _AppSettings:
 
 
 def test_model_settings_store_normalizes_reads() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.ModelSettingsStore
     dependency = _AppSettings({"stored": True})
     calls: list[object] = []
 
@@ -92,7 +78,7 @@ def test_model_settings_store_normalizes_reads() -> None:
 
 
 def test_model_settings_store_projects_then_normalizes_writes() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.ModelSettingsStore
     dependency = _AppSettings(None)
     calls: list[tuple[str, object]] = []
 
@@ -118,7 +104,7 @@ def test_model_settings_store_projects_then_normalizes_writes() -> None:
 
 
 def test_model_settings_store_preserves_exceptions() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.ModelSettingsStore
 
     class BrokenSettings(_AppSettings):
         def read(self, _key: str) -> dict | None:

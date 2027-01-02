@@ -13,13 +13,6 @@ from inku_server import db
 from inku_server.persistence import accounts
 
 
-def _updater_or_skip():
-    updater = getattr(accounts, "UserAccountUpdater", None)
-    if updater is None:
-        pytest.skip("account updater is intentionally absent during fail-first")
-    return updater
-
-
 def test_accounts_owns_updater_and_db_delegates(monkeypatch: pytest.MonkeyPatch) -> None:
     updater = getattr(accounts, "UserAccountUpdater", None)
     assert updater is not None, "persistence.accounts must own managed account updates"
@@ -73,7 +66,7 @@ def test_accounts_owns_updater_and_db_delegates(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_updater_preserves_actor_scope_and_missing_target() -> None:
-    updater_type = _updater_or_skip()
+    updater_type = accounts.UserAccountUpdater
     row = SimpleNamespace(id="u", group_id="g", username="old", email="old@example.test")
 
     class Query:
@@ -153,7 +146,7 @@ def test_updater_preserves_actor_scope_and_missing_target() -> None:
 
 
 def test_updater_preserves_fields_group_sentinel_and_transaction_order() -> None:
-    updater_type = _updater_or_skip()
+    updater_type = accounts.UserAccountUpdater
     unset = object()
     group = SimpleNamespace(name="New Group")
     row = SimpleNamespace(
@@ -250,7 +243,7 @@ def test_updater_preserves_fields_group_sentinel_and_transaction_order() -> None
 
 
 def test_updater_exceptions_propagate() -> None:
-    updater_type = _updater_or_skip()
+    updater_type = accounts.UserAccountUpdater
 
     class Session:
         def __enter__(self) -> Session:

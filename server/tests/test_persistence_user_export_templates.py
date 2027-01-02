@@ -14,13 +14,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "UserExportTemplateStore", None)
-    if store is None:
-        pytest.skip("export template store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_export_templates_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -69,7 +62,6 @@ def test_settings_owns_export_templates_and_db_delegates(
 
 
 def test_export_templates_preserves_defaults_legacy_dedup_and_limits() -> None:
-    _store_or_skip()
     assert settings.normalize_export_templates([]) == settings.EXPORT_TEMPLATE_DEFAULTS
     legacy = settings.normalize_export_templates(
         [
@@ -101,7 +93,6 @@ def test_export_templates_preserves_defaults_legacy_dedup_and_limits() -> None:
 
 
 def test_export_templates_preserves_validation_and_ranges() -> None:
-    _store_or_skip()
     cases = (
         ({}, "must be a list"),
         (["bad"], "must be an object"),
@@ -137,11 +128,10 @@ class _Session:
 
 
 def _build(session: _Session):
-    return _store_or_skip()(lambda: session)
+    return settings.UserExportTemplateStore(lambda: session)
 
 
 def test_export_templates_preserves_read_write_fallbacks_and_exceptions() -> None:
-    _store_or_skip()
     defaults = settings.EXPORT_TEMPLATE_DEFAULTS
     for row in (
         None,

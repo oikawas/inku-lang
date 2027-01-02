@@ -2369,6 +2369,8 @@ def _compose_response_as_paint_result(
         "compose_retry_count": result.get("retry_count", 0),
         "compose_retry_reasons": result.get("retry_reasons", []),
         "compose_fallback_used": result.get("fallback_used", False),
+        "pipeline_diagnostics": result.get("pipeline_diagnostics"),
+        "compiler_outcome": result.get("compiler_outcome"),
         "coerce_branch_counts": result.get("coerce_branch_counts"),
         "coerce_relation_input_count": result.get("coerce_relation_input_count"),
         "coerce_relation_output_count": result.get("coerce_relation_output_count"),
@@ -4010,7 +4012,7 @@ def command_render_score(args: argparse.Namespace) -> int:
     try:
         rendered, _ = client.request("POST", "/api/render-score", data=request_data)
     except CliError as exc:
-        raise CliError("the server must answer POST /api/render-score") from exc
+        raise CliError(f"the server must answer POST /api/render-score: {exc}") from exc
     if not isinstance(rendered, dict):
         raise CliError("/api/render-score did not return an object")
     required = (
@@ -4114,7 +4116,7 @@ def command_replay(args: argparse.Namespace) -> int:
             },
         )
     except CliError as exc:
-        raise CliError("the server must answer POST /api/render-score") from exc
+        raise CliError(f"the server must answer POST /api/render-score: {exc}") from exc
     if not isinstance(rendered, dict):
         raise CliError("/api/render-score did not return an object")
     required = ("score", "svg", "render_hash", "svg_sha256", "render_engine_version")

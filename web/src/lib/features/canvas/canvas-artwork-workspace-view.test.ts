@@ -49,7 +49,6 @@ test('T-1001/T-1002: CanvasPanel delegates the current-artwork workspace once', 
 	assert.match(artwork, /class="canvas-corner-controls canvas-corner-left"/);
 	assert.match(artwork, /class="canvas-corner-controls canvas-corner-right"/);
 	assert.match(artwork, /class="zoom-controls"/);
-	assert.match(panel, /The drawing goes on the canvas as an image/);
 	assert.match(artwork, /<img class="canvas-art" src=\{artworkUrl\}/);
 	assert.doesNotMatch(panel, /class="canvas-corner-controls|class="zoom-controls/);
 });

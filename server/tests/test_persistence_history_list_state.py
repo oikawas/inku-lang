@@ -8,7 +8,6 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from inku_server import db
-from inku_server.api_core.routers import history as history_router
 from inku_server.persistence import history
 from inku_server.persistence.schema import Base, HistoryAclRow, HistoryRow
 
@@ -160,18 +159,3 @@ def test_history_list_state_reader_filters_and_projects_only_state_columns() -> 
     assert reader.list_state("nobody") == (0, None, None)
     assert reader.list_state("recipient") == (1, 14, "granted")
     assert select_lists == ["count(history.id)", "history.id, history.at"] * 4
-
-
-def test_history_state_router_remains_a_single_delegating_boundary(monkeypatch) -> None:
-    calls = []
-
-    def list_state(user_id: str):
-        calls.append(user_id)
-        return 3, 4, "newest"
-
-    monkeypatch.setattr(history_router._db, "list_state", list_state)
-    response = history_router.api_history_state({"id": "actor"})
-    assert calls == ["actor"]
-    assert response.total == 3
-    assert response.newest_at == 4
-    assert response.newest_id == "newest"

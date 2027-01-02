@@ -14,13 +14,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "UserPluginStorageStore", None)
-    if store is None:
-        pytest.skip("plugin storage store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_plugin_storage_and_db_delegates(monkeypatch: pytest.MonkeyPatch) -> None:
     store = getattr(settings, "UserPluginStorageStore", None)
     assert store is not None, "persistence.settings must own user plugin storage"
@@ -72,7 +65,6 @@ def test_settings_owns_plugin_storage_and_db_delegates(monkeypatch: pytest.Monke
 
 
 def test_plugin_storage_preserves_validation_and_byte_ceiling() -> None:
-    _store_or_skip()
     value = {"plugin.one-2": {"enabled": True}}
     assert settings.normalize_plugin_storage(value) == value
     cases = (
@@ -115,11 +107,10 @@ class _Session:
 
 
 def _build(session: _Session):
-    return _store_or_skip()(lambda: session)
+    return settings.UserPluginStorageStore(lambda: session)
 
 
 def test_plugin_storage_preserves_read_write_fallbacks() -> None:
-    _store_or_skip()
     for row in (
         None,
         SimpleNamespace(plugin_storage="broken"),
@@ -141,7 +132,6 @@ def test_plugin_storage_preserves_read_write_fallbacks() -> None:
 
 
 def test_plugin_storage_preserves_single_value_merge_and_exceptions() -> None:
-    _store_or_skip()
     row = SimpleNamespace(plugin_storage='{"old": {"x": 1}}')
     session = _Session(row)
     result = _build(session).update_value("u", "new", {"y": 2})

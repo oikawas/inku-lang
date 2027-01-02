@@ -1,5 +1,6 @@
 import builtins
 import re
+import sys
 import tomllib
 from pathlib import Path
 
@@ -57,15 +58,9 @@ def test_raises_when_resvg_is_absent(monkeypatch):
     returns a PNG that looks cleaner than the work is.
     """
     _block_imports(monkeypatch, "inku_render")
+    # Even an importable fallback must not change the result.
+    monkeypatch.setitem(sys.modules, "cairosvg", object())
     assert rasterizer_backend() is None
-    with pytest.raises(RasterizerUnavailable):
-        svg_to_png(PLAIN_SVG, width=64)
-
-
-def test_installing_cairosvg_does_not_bring_a_fallback_back(monkeypatch):
-    """cairosvg being importable in some environment must not make it reachable."""
-    pytest.importorskip("cairosvg")
-    _block_imports(monkeypatch, "inku_render")
     with pytest.raises(RasterizerUnavailable):
         svg_to_png(PLAIN_SVG, width=64)
 

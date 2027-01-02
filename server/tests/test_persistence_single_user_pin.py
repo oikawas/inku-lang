@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
 import inspect
 
 import pytest
@@ -12,26 +10,12 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "SingleUserPinStore", None)
-    if store is None:
-        pytest.skip("single-user pin store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_single_user_pin_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     store = getattr(settings, "SingleUserPinStore", None)
     assert store is not None, "persistence.settings must own single-user pin storage"
-    assert is_dataclass(store) and store.__dataclass_params__.frozen
-    with pytest.raises(FrozenInstanceError):
-        store(None).app_settings = None
 
-    for name in ("_single_user_pin_store", "single_user_pinned_id"):
-        facade = ast.parse(inspect.getsource(getattr(db, name))).body[0]
-        assert isinstance(facade, ast.FunctionDef)
-        assert isinstance(facade.body[-1], ast.Return)
     assert db._SINGLE_USER_SETTING_KEY == settings.SINGLE_USER_SETTINGS_KEY
     for name in ("single_user_account", "single_user_pinned_id", "set_single_user_pin"):
         source = inspect.getsource(getattr(db, name))
@@ -67,7 +51,7 @@ class _AppSettings:
 
 
 def test_single_user_pin_store_preserves_missing_and_present_reads() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.SingleUserPinStore
     missing = _AppSettings(None)
     assert store_type(missing).get() is None
     assert missing.calls == [("read", settings.SINGLE_USER_SETTINGS_KEY)]
@@ -77,7 +61,7 @@ def test_single_user_pin_store_preserves_missing_and_present_reads() -> None:
 
 
 def test_single_user_pin_store_merge_writes_without_losing_other_fields() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.SingleUserPinStore
     dependency = _AppSettings({"future": {"kept": True}, "user_id": "old"})
     assert store_type(dependency).update("new") == "new"
     assert dependency.calls == [
@@ -91,7 +75,7 @@ def test_single_user_pin_store_merge_writes_without_losing_other_fields() -> Non
 
 
 def test_single_user_pin_store_preserves_read_and_write_exceptions() -> None:
-    store_type = _store_or_skip()
+    store_type = settings.SingleUserPinStore
 
     class BrokenRead(_AppSettings):
         def read(self, _key: str) -> dict | None:

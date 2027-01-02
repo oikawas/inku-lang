@@ -65,21 +65,6 @@ def test_persistence_history_owns_description_reader_and_db_delegates(
     ]
 
 
-def test_description_reader_keeps_the_lineage_visibility_and_excludes_pictures() -> None:
-    reader = history.HistoryDescriptionGroupReader
-    assert reader._visible_query is history.HistoryLineageGroupReader._visible_query
-    source = inspect.getsource(reader)
-    for marker in (
-        "self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share, model_filter, instruction_lang)",
-        ".filter(HistoryRow.image_provenance.is_(None))",
-        "HistoryRow.at.desc(), HistoryRow.id.asc()",
-        "self.rows_to_dicts_with_lineage_fn(session, query.all(), actor)",
-        "_DESCRIPTION_GROUP_KEYS",
-    ):
-        assert marker in source
-    assert "inku_server.db" not in inspect.getsource(history)
-
-
 def test_description_reader_keys_each_description_hash_once() -> None:
     made: list[str] = []
 

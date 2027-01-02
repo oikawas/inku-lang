@@ -4,33 +4,17 @@ from __future__ import annotations
 
 import ast
 from dataclasses import FrozenInstanceError, is_dataclass
-import importlib
-import importlib.util
 import inspect
 from types import SimpleNamespace
 
 import pytest
 
 from inku_server import db
-
-sessions = (
-    importlib.import_module("inku_server.persistence.sessions")
-    if importlib.util.find_spec("inku_server.persistence.sessions") is not None
-    else None
-)
-
-
-def _store_or_skip():
-    if sessions is None:
-        pytest.skip("production sessions module is intentionally absent during fail-first")
-    store = getattr(sessions, "SessionStore", None)
-    if store is None:
-        pytest.skip("production session owner is intentionally absent during fail-first")
-    return store
+from inku_server.persistence import sessions
 
 
 def _store(session_factory, *, now: int = 2_000, max_age: int = 1):
-    return _store_or_skip()(
+    return sessions.SessionStore(
         session_factory,
         lambda size: f"token-{size}",
         lambda token: f"hash:{token}",
@@ -132,7 +116,7 @@ def test_persistence_sessions_owns_store_and_db_delegates(
 
 
 def test_create_preserves_token_account_prune_add_commit_and_missing_error() -> None:
-    store_type = _store_or_skip()
+    store_type = sessions.SessionStore
     token_sizes: list[int] = []
 
     class Query:
@@ -197,7 +181,7 @@ def test_create_preserves_token_account_prune_add_commit_and_missing_error() -> 
 
 
 def test_expiry_cutoff_and_prune_preserve_disabled_and_bulk_delete() -> None:
-    store_type = _store_or_skip()
+    store_type = sessions.SessionStore
 
     class Query:
         def __init__(self) -> None:
@@ -281,7 +265,7 @@ def test_lookup_preserves_missing_expired_orphan_and_valid_projection() -> None:
 
     projected: list[tuple[object, str | None]] = []
     valid = Session([session_row, user_row, group_row])
-    store = _store_or_skip()(
+    store = sessions.SessionStore(
         lambda: valid,
         lambda _size: "token",
         lambda token: f"hash:{token}",

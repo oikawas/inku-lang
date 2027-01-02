@@ -1268,7 +1268,26 @@ fn knife_pull(
     let share = mix_share(Weight::PaintingKnife);
     let other =
         if share > 0.0 && ((whole && h(0, "pk-mix") < share) || h(1, "pk-mix-streak") < share) {
-            crate::mix::pick(color, h(0, "pk-mix-pick"), whole)
+            let draw = h(0, "pk-mix-pick");
+            if whole {
+                // Drag paint half a plane length past either end of the spine.
+                let area = (0..48).flat_map(|i| {
+                    let t = -0.5 + 2.0 * (f64::from(i) + 0.5) / 48.0;
+                    let end = t.clamp(0.0, 1.0);
+                    let ahead = (t - end) * length;
+                    let (c, half, u) = sample(end);
+                    (0..8).map(move |j| {
+                        let side = -1.0 + 2.0 * (f64::from(j) + 0.5) / 8.0;
+                        Point::new(
+                            c.x - u.y * half * side + u.x * ahead,
+                            c.y + u.x * half * side + u.y * ahead,
+                        )
+                    })
+                });
+                crate::mix::pick_area(color, draw, area)
+            } else {
+                crate::mix::pick(color, draw, false)
+            }
         } else {
             None
         };
@@ -2490,16 +2509,26 @@ fn knife_fill(
     if share > 0.0 {
         let patches = (6.0 * share * ((x1 - x0) * (y1 - y0)) / (cell * cell)).ceil() as i64;
         for k in 0..patches {
-            if let Some(other) = crate::mix::pick(color, hash01(k, seed, "pk-under-pick"), true) {
+            let cx = x0 + (x1 - x0) * hash01(k, seed, "pk-under-x");
+            let cy = y0 + (y1 - y0) * hash01(k, seed, "pk-under-y");
+            let rx = cell * (0.4 + 0.5 * hash01(k, seed, "pk-under-rx"));
+            let ry = cell * (0.25 + 0.3 * hash01(k, seed, "pk-under-ry"));
+            let area = (0..16).flat_map(|i| {
+                let u = -1.0 + (f64::from(i) + 0.5) / 8.0;
+                (0..16).filter_map(move |j| {
+                    let v = -1.0 + (f64::from(j) + 0.5) / 8.0;
+                    (u * u + v * v <= 1.0).then(|| Point::new(cx + rx * u, cy + ry * v))
+                })
+            });
+            if let Some(other) =
+                crate::mix::pick_area(color, hash01(k, seed, "pk-under-pick"), area)
+            {
                 face.push(
                     Element::new("ellipse")
-                        .attr("cx", n(x0 + (x1 - x0) * hash01(k, seed, "pk-under-x")))
-                        .attr("cy", n(y0 + (y1 - y0) * hash01(k, seed, "pk-under-y")))
-                        .attr("rx", n(cell * (0.4 + 0.5 * hash01(k, seed, "pk-under-rx"))))
-                        .attr(
-                            "ry",
-                            n(cell * (0.25 + 0.3 * hash01(k, seed, "pk-under-ry"))),
-                        )
+                        .attr("cx", n(cx))
+                        .attr("cy", n(cy))
+                        .attr("rx", n(rx))
+                        .attr("ry", n(ry))
                         .attr("fill", mix(&other, color, 0.25))
                         .attr("fill-opacity", "0.7"),
                 );

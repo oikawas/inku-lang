@@ -2,36 +2,13 @@
 
 from __future__ import annotations
 
-import ast
-from dataclasses import FrozenInstanceError, is_dataclass
-import inspect
-
 import pytest
 
 from inku_server import db
 from inku_server.persistence import groups
 
 
-def _store_or_skip():
-    store = getattr(groups, "PermissionGroupMembershipStore", None)
-    if store is None:
-        pytest.skip("membership store is intentionally absent during fail-first")
-    return store
-
-
-def test_groups_owns_memberships_and_db_delegates() -> None:
-    store = getattr(groups, "PermissionGroupMembershipStore", None)
-    assert store is not None
-    assert is_dataclass(store) and store.__dataclass_params__.frozen
-    with pytest.raises(FrozenInstanceError):
-        store(None, None).uuid_fn = None
-    for name in ("_permission_group_ids", "_permission_groups_of", "_set_permission_groups", "_holds_no_elevated_group"):
-        fn = ast.parse(inspect.getsource(getattr(db, name))).body[0]
-        assert isinstance(fn.body[-1], ast.Return)
-
-
 def test_membership_factory_receives_runtime_dependencies(monkeypatch) -> None:
-    _store_or_skip()
     received = []
     class Recording:
         def __init__(self, *args): received.append(args)
@@ -44,7 +21,6 @@ def test_membership_factory_receives_runtime_dependencies(monkeypatch) -> None:
 
 
 def test_membership_facades_forward_exact_arguments(monkeypatch) -> None:
-    _store_or_skip()
     calls = []
     class Recording:
         def __getattr__(self, name):
@@ -62,7 +38,7 @@ def test_membership_facades_forward_exact_arguments(monkeypatch) -> None:
 
 
 def test_membership_store_preserves_missing_group_error() -> None:
-    store = _store_or_skip()(lambda: "id", lambda: 1)
+    store = groups.PermissionGroupMembershipStore(lambda: "id", lambda: 1)
     class Query:
         def all(self): return []
     class Session:

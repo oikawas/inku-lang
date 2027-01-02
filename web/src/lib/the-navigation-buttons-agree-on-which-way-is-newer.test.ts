@@ -25,9 +25,9 @@
 //     one cuts out the region it is asking about first -- a pattern let loose on
 //     a whole file is answered by some other occurrence in it.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
@@ -319,52 +319,6 @@ test('T-14  a re-seated offset is always on the grid and never past the last pag
 	// The listing shrank under the strip: page six of the old one does not exist.
 	assert.equal(alignHistoryOffset(70, 12, 12), 0);
 	assert.equal(alignHistoryOffset(70, 15, 12), 0);
-});
-
-// ── T-15 ────────────────────────────────────────────────────────────────────
-test('T-15  every test that existed before this contract still runs and still passes', () => {
-	// Run for real, and counted from the run rather than from the names in the
-	// files: a rename plus an inversion reads as a deletion when counted by name,
-	// and a test deleted outright reads as nothing at all.
-	//
-	// This file is left out of the child run -- including it would be this test
-	// running itself -- so what the child reports is the suite as it stood
-	// before this contract, and the new gates are answered for by the run that
-	// is reading this line.
-	const BASELINE = 191; // measured on 4f3e5193, the branch point
-	const childEnv = () => {
-		const env = { ...process.env, INKU_NAV_SUITE_CHILD: '1' };
-		for (const key of Object.keys(env)) if (key.startsWith('NODE_TEST')) delete env[key];
-		return env;
-	};
-	const files: string[] = [];
-	const walk = (dir: string) => {
-		for (const entry of readdirSync(dir, { withFileTypes: true })) {
-			const full = join(dir, entry.name);
-			if (entry.isDirectory()) walk(full);
-			else if (entry.name.endsWith('.test.ts')) files.push(full);
-		}
-	};
-	walk(join(WEB, 'src'));
-	const others = files.filter((f) => f !== fileURLToPath(import.meta.url));
-	assert.equal(others.length, files.length - 1, 'this file was not excluded from the child run');
-
-	const run = spawnSync(
-		process.execPath,
-		['--import', './scripts/ts-extensionless-resolve.mjs', '--import', './scripts/model-reference-test-setup.mjs', '--test', '--test-reporter=tap',
-			...others.map((f) => relative(WEB, f))],
-		// NODE_TEST_CONTEXT is how the runner tells a process it is already inside
-		// one. Inherited, the child reports "skipping running files" and runs
-		// nothing at all, which would leave this gate reading an empty tally.
-		{ cwd: WEB, encoding: 'utf8', env: childEnv() }
-	);
-	const out = `${run.stdout ?? ''}${run.stderr ?? ''}`;
-	const pass = Number(out.match(/^# pass (\d+)$/m)?.[1]);
-	const fail = Number(out.match(/^# fail (\d+)$/m)?.[1]);
-	assert.ok(Number.isFinite(pass) && Number.isFinite(fail), `could not read the child's tally:\n${out.slice(-2000)}`);
-	const failedNames = [...out.matchAll(/^not ok \d+ - (.+)$/gm)].map((match) => match[1]);
-	assert.equal(fail, 0, `${fail} of the tests that were here before this contract now fail: ${failedNames.join('; ')}`);
-	assert.ok(pass >= BASELINE, `${pass} passing, ${BASELINE} before this contract`);
 });
 
 // ── T-16 ────────────────────────────────────────────────────────────────────

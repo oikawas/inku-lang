@@ -14,13 +14,6 @@ from inku_server import db
 from inku_server.persistence import settings
 
 
-def _store_or_skip():
-    store = getattr(settings, "UserBatchPromptHistoryStore", None)
-    if store is None:
-        pytest.skip("batch prompt history store is intentionally absent during fail-first")
-    return store
-
-
 def test_settings_owns_batch_prompt_history_and_db_delegates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -70,7 +63,6 @@ def test_settings_owns_batch_prompt_history_and_db_delegates(
 
 
 def test_batch_prompt_history_preserves_normalization_and_limits() -> None:
-    _store_or_skip()
     assert settings.normalize_batch_prompt_history(
         ["  one\r\n two  ", "one\n two", "", " three "]
     ) == ["one\n two", "three"]
@@ -101,7 +93,7 @@ class _Session:
 
 
 def _build(session: _Session):
-    return _store_or_skip()(lambda: session)
+    return settings.UserBatchPromptHistoryStore(lambda: session)
 
 
 def test_batch_prompt_history_preserves_read_fallbacks() -> None:

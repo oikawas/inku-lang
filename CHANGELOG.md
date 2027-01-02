@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- A face whose brushwork the description speaks of, such as "painted with a brush", is now less likely to lose its named color (a brick color washing out, for example) to an underpainting. The AI is told to leave the underpainting out of those brushmarks. Pictures in saved works do not change.
+
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.

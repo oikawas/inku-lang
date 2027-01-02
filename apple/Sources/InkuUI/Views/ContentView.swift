@@ -356,7 +356,8 @@ public struct ContentView: View {
 
     /// The iPhone: the library, with the settings over it. It has no workspace, and `showCreation` leads to the library.
     private var phoneShell: some View {
-        PhoneShellView(model: model, settingsOpen: Binding(get: { ui.settingsOpen }, set: { if $0 { openSettings(nil) } else { openLibrary() } }),
+        let onExhibit: ((SavedWork) -> Void)? = ExhibitInstallation.available ? { openExhibit($0) } : nil
+        return PhoneShellView(model: model, settingsOpen: Binding(get: { ui.settingsOpen }, set: { if $0 { openSettings(nil) } else { openLibrary() } }),
                        ready: phoneWorkspaceInitialized, runStatus: automation.running ? automation.status : model.status) {
             PhoneHomeView(model: model, preview: libraryPreview, ready: phoneWorkspaceInitialized,
                           covered: ui.settingsOpen || exhibiting,
@@ -364,8 +365,8 @@ public struct ContentView: View {
                           runStatus: automation.running ? automation.status : model.status,
                           savedWork: phoneViewingEvents.savedWork,
                           scrollToTopRevision: workPackRevision,
-                          onCamera: { cameraRequest += 1 }, onSettings: { openSettings($0) },
-                          onExhibit: ExhibitInstallation.available ? openExhibit : nil)
+                          onCamera: { cameraRequest += 1 },
+                          onExhibit: onExhibit, onSettings: { openSettings($0) })
                 .background(InkuColor.bg)
         } settings: {
             SettingsView(model: model, automation: automation, maintenance: maintenance, section: $ui.settingsSection,

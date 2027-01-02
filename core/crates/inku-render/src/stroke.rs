@@ -595,11 +595,37 @@ fn event_width(event: Option<StrokeEvent>, width: f64, short_side: Option<f64>) 
         Some(StrokeEvent::Catch) => 1.45,
         Some(StrokeEvent::Fade) => {
             let Some(side) = short_side else { return 0.04 };
-            let t = ((width * 1000.0 / side - 4.0) / 12.0).clamp(0.0, 1.0);
-            0.04 + 0.96 * t * t * (3.0 - 2.0 * t)
+            0.04 + 0.96 * broadness(width, side)
         }
         _ => 1.0,
     }
+}
+
+// 0 for a line up to 4 per mille of the short side, 1 from 16 on.
+fn broadness(width: f64, side: f64) -> f64 {
+    let t = ((width * 1000.0 / side - 4.0) / 12.0).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The share of a hand's catch and correction that a stroke of this width
+/// keeps (I-864): on a broad line they stand out as knots.
+fn hand_kick(width: f64, short_side: Option<f64>) -> f64 {
+    short_side.map_or(1.0, |side| 1.0 - broadness(width, side))
+}
+
+// A catch's swell and a catch or correction's sideways kick, at that share.
+fn held_event(
+    event: Option<StrokeEvent>,
+    kick: f64,
+    natural: f64,
+    short_side: Option<f64>,
+) -> (f64, f64) {
+    let keep = hand_kick(natural, short_side);
+    let mut swell = event_width(event, natural, short_side);
+    if event == Some(StrokeEvent::Catch) && keep < 1.0 {
+        swell = 1.0 + (swell - 1.0) * keep;
+    }
+    (kick * keep, swell)
 }
 
 pub(crate) fn synthesize_line(
@@ -672,16 +698,15 @@ pub(crate) fn synthesize_line(
         };
         let mut lateral = energy * grammar.energy_lateral * sway_width * (0.18 + 0.82 * envelope);
         let event = events.get(&index).copied();
-        match event {
+        let kick = match event {
             Some(StrokeEvent::Catch) => {
-                lateral += (unit(seed, "catch-side", index as i64) * 2.0 - 1.0) * sway_width * 0.35;
+                (unit(seed, "catch-side", index as i64) * 2.0 - 1.0) * sway_width * 0.35
             }
             Some(StrokeEvent::Correction) => {
-                lateral +=
-                    (unit(seed, "correction-kick", index as i64) * 2.0 - 1.0) * sway_width * 0.25;
+                (unit(seed, "correction-kick", index as i64) * 2.0 - 1.0) * sway_width * 0.25
             }
-            Some(StrokeEvent::Fade) | None => {}
-        }
+            Some(StrokeEvent::Fade) | None => 0.0,
+        };
         let mut profile = 1.0;
         if grammar.taper != 0.0 {
             profile *= (1.0 - grammar.taper) + grammar.taper * envelope;
@@ -690,7 +715,9 @@ pub(crate) fn synthesize_line(
             profile *= 1.0 + grammar.bulge * envelope;
         }
         let natural = base_width * profile * (1.0 + grammar.energy_width * energy * 0.45);
-        let mut width = (natural * event_width(event, natural, short_side)).max(0.015);
+        let (kick, swell) = held_event(event, kick, natural, short_side);
+        lateral += kick;
+        let mut width = (natural * swell).max(0.015);
         let mut gesture = Point::new(0.0, 0.0);
         if gesture_amplitude != 0.0 {
             let (window, lateral_gesture, longitudinal_gesture) = if grammar.periodic {
@@ -953,16 +980,15 @@ pub(crate) fn synthesize_contour_by(
         };
         let mut lateral = energy * grammar.energy_lateral * sway_width * (0.18 + 0.82 * envelope);
         let mut event = events.get(&index).copied();
-        match event {
+        let kick = match event {
             Some(StrokeEvent::Catch) => {
-                lateral += (unit(seed, "catch-side", index as i64) * 2.0 - 1.0) * sway_width * 0.35;
+                (unit(seed, "catch-side", index as i64) * 2.0 - 1.0) * sway_width * 0.35
             }
             Some(StrokeEvent::Correction) => {
-                lateral +=
-                    (unit(seed, "correction-kick", index as i64) * 2.0 - 1.0) * sway_width * 0.25;
+                (unit(seed, "correction-kick", index as i64) * 2.0 - 1.0) * sway_width * 0.25
             }
-            Some(StrokeEvent::Fade) | None => {}
-        }
+            Some(StrokeEvent::Fade) | None => 0.0,
+        };
         let mut profile = 1.0;
         if terminal == StrokeTerminal::Loaded && !grammar.periodic {
             profile = loaded_profile(t);
@@ -975,7 +1001,9 @@ pub(crate) fn synthesize_contour_by(
             }
         }
         let natural = base_width * profile * (1.0 + grammar.energy_width * energy * 0.45);
-        let mut width = (natural * event_width(event, natural, short_side)).max(0.015);
+        let (kick, swell) = held_event(event, kick, natural, short_side);
+        lateral += kick;
+        let mut width = (natural * swell).max(0.015);
         let mut gesture = 0.0;
         if gesture_amplitude != 0.0 {
             let mut window = if closed { 1.0 } else { edge_window(t) };
@@ -1193,11 +1221,106 @@ mod tests {
                     // The paper response multiplies both widths after the fade.
                     assert!((original[i].width / sample.width - 0.04).abs() < 1e-14);
                     assert!(sample.width > 0.7 * marks[i - 1].width.min(marks[i + 1].width));
-                } else {
+                } else if !matches!(
+                    sample.event,
+                    Some(StrokeEvent::Catch | StrokeEvent::Correction)
+                ) {
                     assert_eq!(*sample, original[i]);
                 }
             }
             assert!(fades > 0);
+        }
+    }
+
+    #[test]
+    fn a_broad_line_and_ring_have_no_catch_or_correction() {
+        let points: Vec<_> = (0..101).map(|i| Point::new(f64::from(i), 0.0)).collect();
+        let circle: Vec<_> = (0..101)
+            .map(|i| {
+                let (s, c) = (std::f64::consts::TAU * f64::from(i) / 101.0).dsin_cos();
+                Point::new(300. * c, 300. * s)
+            })
+            .collect();
+        let weight = Weight::Pen;
+        // Quantized widths would hide the 1.45 of a catch.
+        assert_eq!(grammar(weight).width_steps, 0);
+        let has = |seed, kind| {
+            event_map(seed, grammar(weight).event_rate, points.len())
+                .values()
+                .any(|event| *event == kind)
+        };
+        let seed = (0..10_000)
+            .find(|&seed| has(seed, StrokeEvent::Catch) && has(seed, StrokeEvent::Correction))
+            .unwrap();
+        let line = |width: f64, side| {
+            let request = StrokeRequest {
+                start: points[0],
+                end: points[100],
+                base_width: width,
+                weight,
+                seed,
+                sample_count: points.len(),
+                wild: false,
+                grid_step: 0.,
+                support: crate::support::DEFAULT_SUPPORT,
+            };
+            synthesize_line(request, BandHand::ROUND, side).samples
+        };
+        // An anchor keeps the seam's correction off the widths compared here.
+        let anchors = BTreeSet::from([0]);
+        let ring = |width: f64, side| {
+            let request = ContourStrokeRequest {
+                centerline: &circle,
+                base_width: width,
+                weight,
+                seed,
+                closed: true,
+                anchors: &anchors,
+                grid_step: 0.,
+                wild: false,
+                support: crate::support::DEFAULT_SUPPORT,
+                terminal: StrokeTerminal::Taper,
+            };
+            synthesize_contour_by(request, BandHand::ROUND, side).samples
+        };
+        // A short side of 1000: widths are per mille of it.
+        for marks in [
+            &line as &dyn Fn(f64, Option<f64>) -> Vec<StrokeSample>,
+            &ring,
+        ] {
+            // 40 per mille keeps neither kick nor swell; 2 per mille keeps both.
+            let (broad, as_before) = (marks(40., Some(1000.)), marks(40., None));
+            let (thin, thin_before) = (marks(2., Some(1000.)), marks(2., None));
+            let mut held = [0, 0];
+            for (i, sample) in broad.iter().enumerate().take(100).skip(1) {
+                assert_eq!(thin[i].lateral, thin_before[i].lateral);
+                let old = &as_before[i];
+                // What the sway alone gives, from the thin line's kickless samples.
+                let sway = sample.lateral / 40.;
+                match sample.event {
+                    Some(StrokeEvent::Catch) => {
+                        held[0] += 1;
+                        assert!((old.width / sample.width - 1.45).abs() < 1e-12);
+                        assert!((old.lateral / 40. - sway).abs() > 1e-6);
+                        assert!((thin[i].width - thin_before[i].width).abs() < 1e-12);
+                    }
+                    Some(StrokeEvent::Correction) => {
+                        held[1] += 1;
+                        assert_eq!(old.width, sample.width);
+                        assert!((old.lateral / 40. - sway).abs() > 1e-6);
+                    }
+                    Some(StrokeEvent::Fade) => {}
+                    None => assert_eq!(old.lateral, sample.lateral),
+                }
+                if matches!(
+                    sample.event,
+                    Some(StrokeEvent::Catch | StrokeEvent::Correction)
+                ) {
+                    assert!((thin[i].lateral / 2. - old.lateral / 40.).abs() < 1e-9);
+                    assert!(sway.abs() <= grammar(weight).energy_lateral * 1.5);
+                }
+            }
+            assert!(held[0] > 0 && held[1] > 0, "{held:?}");
         }
     }
 

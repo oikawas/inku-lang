@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { en } from '../../i18n/en.ts';
 import { ja } from '../../i18n/ja.ts';
-import { DIAGNOSTIC_INDEX_FIELDS, formatPipelineDiagnostic } from './diagnostics.ts';
+import { DIAGNOSTIC_INDEX_FIELDS, formatPipelineDiagnostic, groupLeftOutSentences, type PipelineDiagnostic } from './diagnostics.ts';
 
 test('resource omission names its owner, limit, omitted part, and continued drawing', () => {
 	const actual = formatPipelineDiagnostic({
@@ -307,4 +307,23 @@ test('measurement diagnostics explain signs, precision and overflow in both lang
 test('an imported definition that is missing or changed is said in words', () => {
 	assert.equal(ja.pipelineDiagnosticReason('imported_plugin_not_installed'), '取り込んだ定義はこの機器に導入されていません。');
 	assert.equal(en.pipelineDiagnosticReason('imported_plugin_differs_from_installed'), 'The imported definition differs from the installed definition.');
+});
+
+test('sentences left out for one limit are named together, and records without names stay', () => {
+	const omission = (line: number, name?: string): PipelineDiagnostic => ({
+		channel: 'resource',
+		value: {
+			cause: { reason: { kind: 'budget_exceeded', value: { dimension: 'object_templates', maximum: 64 } } },
+			...(name === undefined ? {} : { label: { line, name } }),
+		},
+	});
+	const grouped = groupLeftOutSentences([
+		omission(2, '中の横一列'), omission(2, '中の横一列'), omission(3, '左の継ぎ目'), omission(4, '上の帯'), omission(5),
+	]);
+	assert.equal(grouped.length, 2);
+	assert.equal(
+		formatPipelineDiagnostic(grouped[0], ja),
+		'「中の横一列」「左の継ぎ目」ほか 1 件は描かれませんでした。描く文の数が上限の 64 を超えたためです。ほかの部分は描きました。',
+	);
+	assert.deepEqual(groupLeftOutSentences([omission(5)]), [omission(5)]);
 });

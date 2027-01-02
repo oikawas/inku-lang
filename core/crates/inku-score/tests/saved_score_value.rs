@@ -15,7 +15,7 @@ fn a_version_string_is_a_known_edition_a_newer_one_or_neither() {
             ScoreVersionClass::Known(edition)
         );
     }
-    for newer in ["99.0.0", "0.31.1", "0.100.0", "1.0.0", "1.2.3"] {
+    for newer in ["99.0.0", "0.32.1", "0.100.0", "1.0.0", "1.2.3"] {
         assert_eq!(
             ScoreEdition::classify(newer),
             ScoreVersionClass::Newer,

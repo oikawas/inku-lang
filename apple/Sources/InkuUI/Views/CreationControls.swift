@@ -62,8 +62,9 @@ struct CreationCanvasControls: View {
     var browsingDisabled = false
     var canInsertSaijikiWord = false
     var generationInfoOpen = false
-    /// The 2D/3D switch, present only for a work with a bundled viewer (CanvasPanel `ddl3dViewer && result`).
-    var threeDimensional: Binding<Bool>? = nil
+    /// Opens the exhibition; present only where the Web offers it (CanvasPanel: a saved work that can be heard, with
+    /// a bundled viewer).
+    var onExhibit: (() -> Void)? = nil
     var placement: PlacementDraft? = nil
     /// Why the picture's things cannot be moved.
     var grabBlocked: String? = nil
@@ -142,11 +143,10 @@ struct CreationCanvasControls: View {
             if showsListen && !compactCanvas {
                 OnpuListenButton(model: model, ui: ui, work: work, saved: saved, disabled: disabled || browsingDisabled, inMenu: false)
             }
-            // The 3D view would take the place of the picture being moved.
-            if let threeDimensional { Ddl3DModeButton(display: model.display, threeDimensional: threeDimensional, waitsForGrab: moving) }
+            if onExhibit != nil && !compactCanvas { exhibitButton(inMenu: false) }
             if compactCanvas {
                 // While things are moved a simple UI has nothing left in it.
-                if !moving || model.display.visible("detail_status") || showsListen {
+                if !moving || model.display.visible("detail_status") || showsListen || onExhibit != nil {
                     moreMenu
                         .accessibilityLabel(model.display.label("作品のその他の操作", "More work actions"))
                 }
@@ -169,6 +169,7 @@ struct CreationCanvasControls: View {
             if showsListen {
                 OnpuListenButton(model: model, ui: ui, work: work, saved: saved, disabled: disabled || browsingDisabled, inMenu: true)
             }
+            if onExhibit != nil { exhibitButton(inMenu: true) }
             workActions(inMenu: true)
         }.buttonStyle(.automatic)
         #if os(macOS)
@@ -184,6 +185,19 @@ struct CreationCanvasControls: View {
     }
 
     private var showsListen: Bool { model.display.visible("work_tools") }
+
+    /// Web Museum.svelte `.museum-launch`: the mark alone, which waits while the sound is on its way in or out. It also
+    /// waits while things of the picture are moved: the exhibition would show the picture as saved.
+    @ViewBuilder private func exhibitButton(inMenu: Bool) -> some View {
+        let words = model.display.webCopy("museumLaunch", "展示を始める・音が鳴ります")
+        Button { onExhibit?() } label: {
+            if inMenu { Label { Text(words) } icon: { InkuMenuIcon.image(.btnExhibit) } }
+            else { InkuIcon(name: .btnExhibit) }
+        }
+        .accessibilityLabel(words)
+        .disabled(moving || ui.onpuPreparing || ui.onpuStopping)
+        .inkuTooltip(model.display.tooltipValue(moving ? model.display.webCopy("grabBlocksUse", "") : model.display.webCopy("museumLaunch", "")))
+    }
 
     @ViewBuilder private func workActions(inMenu: Bool) -> some View {
         if saved, model.display.visible("detail_status"), let id = work?.id, !id.isEmpty {

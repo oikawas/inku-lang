@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import type { PaintResult } from '../run/current-work';
 	import type { OnpuPlayer, OnpuSnapshot } from '../onpu/player';
 	import { prepareMuseum, suits, svgURL, chamber, type Scene } from './museum';
@@ -30,9 +30,12 @@
 	import type { InkuIconName } from '$lib/icons/inkuIconShapes';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
-	let { player, workId, result, viewerUrl, title, description:rawDescription }: {
+	// The last three are for a page that is only the exhibition (src/exhibit-page):
+	// it opens by itself, has no launcher to go back to and hears that it ended.
+	let { player, workId, result, viewerUrl, title, description:rawDescription, autoOpen=false, movie=true, onClose }: {
 		player: OnpuPlayer; workId:string; result:PaintResult; viewerUrl:string;
-		title:string; description:string;
+		title:string; description:string; autoOpen?:boolean; movie?:boolean;
+		onClose?:()=>void;
 	}=$props();
 	const description=$derived(historyListDescription(rawDescription));
 	let background=$state<Sky>('auto');
@@ -106,6 +109,7 @@
 		URL.revokeObjectURL(original);
 		original='';
 		dialog?.close();
+		onClose?.();
 	}
 	onDestroy(finish);
 	function hidden(){
@@ -301,6 +305,7 @@
 		dialog.showModal();
 		start();
 	}
+	onMount(()=>{if(autoOpen) open();});
 </script>
 
 {#snippet tool(name:InkuIconName, word:string, attributes:HTMLButtonAttributes)}
@@ -310,12 +315,14 @@
 {/snippet}
 
 <svelte:document onvisibilitychange={hidden} onclick={pressed}/>
+{#if !autoOpen}
 <Tooltip placement="top-left" text={t().museumLaunch}>
 	<button type="button" class="museum-launch" disabled={status==='loading'||status==='stopping'}
 		aria-label={t().museumLaunch} onclick={open}>
 		<InkuIcon name="btn-exhibit" />
 	</button>
 </Tooltip>
+{/if}
 <dialog bind:this={dialog} class="exhibit-dark" oncancel={escaped} aria-label={t().museumRoom}>
 	<div class="room">
 		<div class="art">
@@ -364,7 +371,7 @@
 			<button type="button" class="ghost-btn has-icon museum-tool" bind:this={optionsButton} aria-label={t().museumOptions}
 				aria-expanded={options.open} aria-controls="{optionsId}-options" onclick={toggleOptions}><InkuIcon name="rail-settings"/><span class="museum-word">{t().museumOptions}</span></button>
 		</Tooltip>
-		{#if stage==='show'}
+		{#if stage==='show' && movie}
 			<MoviePanel disabled={!ready || switching || !performing || player.snapshot.workId!==workId} pause={()=>player.pause()} source={()=>({
 				work:result,viewer:viewerUrl,music:player.scoreText,originalScore,quietLength,cycle:player.snapshot.cycleLength,
 				title,description,sky:background,style,view:exhibit.scene!.shown

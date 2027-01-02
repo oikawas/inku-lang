@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2027-01-02 — The exhibition on Mac and iPad
+
+Section 7.2, "View a work in the exhibition", of "Creating Images" now says that the Mac and iPad app opens it too, and how it differs from the Web.
+
 ## 2026-12-26 — The place of groups and alternating rows, dotted lines, and 黄色い
 
 Section 3.13 of the "DDL Grammar and Saijiki Reference" now says that a group, or shapes that alternate or repeat in order, can begin with one point or two points (DDL 42), and how a range, two points and one point are read. The continuity section explains how 点線を引く is read, and its example of a dotted circle, which is not drawn dotted, is now a dotted line. The color section adds 黄色い.

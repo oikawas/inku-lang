@@ -5,18 +5,6 @@ import InkuHost
 import InkuPersistence
 import SwiftUI
 
-/// Web CanvasArtworkWorkspace `artworkContent` and `zoomControls`: another view of the same work in the picture's
-/// place. The caption and the zoom capsule stay over it, and the capsule steps the replacement's own zoom.
-struct ArtworkReplacement {
-    /// The replacement's zoom, 1 where it matches the fitted picture; the capsule shows it times the fit.
-    var zoom: CGFloat
-    var available: Bool
-    var setZoom: (CGFloat) -> Void
-    var fit: () -> Void
-    /// The view, given where the picture stands: the area, the fitted box at 100%, and the picture's scale and offset.
-    var content: (_ area: CGSize, _ box: CGSize, _ scale: CGFloat, _ offset: CGSize) -> AnyView
-}
-
 @MainActor
 struct ArtworkCanvas: View {
     /// `.embedded` keeps the framed preview used by dialogs and the library. `.workspace` is the Web canvas area:
@@ -51,8 +39,6 @@ struct ArtworkCanvas: View {
     var compositionUnits: [ExactJSON] = []
     var activeCompositionThing: Binding<String?>? = nil
     var compositionQuotes: [String: String] = [:]
-    /// The work tab's 3D view in place of the picture (workspace style only). The picture stays drawn behind it.
-    var replacement: ArtworkReplacement? = nil
     /// Things of the picture are moved on it once the session is begun; without it the canvas is as it was.
     var grab: GrabCanvas? = nil
     /// Leaves the caption out, and its room to the picture, without touching the zoom as the caption's own setting does.
@@ -96,10 +82,10 @@ struct ArtworkCanvas: View {
         case .viewer: viewerBody
         } }
         .onChange(of: caption, initial: true) { _, value in verticalCaption = CanvasInteraction.supportsVerticalCaption(value) }
-        .onChange(of: captionWanted) { if replacement == nil { reset() } }
-        .onChange(of: display.preferences.captionVertical) { if captionWanted, replacement == nil { reset() } }
+        .onChange(of: captionWanted) { reset() }
+        .onChange(of: display.preferences.captionVertical) { if captionWanted { reset() } }
         .onChange(of: display.preferences.captionPosition) {
-            if captionWanted, replacement == nil, captionIsVertical || style == .embedded { reset() }
+            if captionWanted, captionIsVertical || style == .embedded { reset() }
         }
     }
 
@@ -132,20 +118,7 @@ struct ArtworkCanvas: View {
     private var workspaceBody: some View {
         GeometryReader { geometry in
             let fit = webFit(in: geometry.size)
-            Group {
-                if let replacement {
-                    // The replacement takes the pointer and the wheel; the caption stays over it, as on the Web.
-                    // A kept zoom of the previous picture, not yet reset for this one, counts as the fit.
-                    let current = viewport.map { $0.wrappedValue.svgKey == svgKey } ?? true
-                    ZStack {
-                        replacement.content(geometry.size, fit.box, current ? scale : 1, current ? offset : .zero)
-                        if captionShown { workspaceCaption(size: geometry.size) }
-                    }
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                } else {
-                    interactiveCanvas(size: geometry.size, box: fit.box)
-                }
-            }
+            interactiveCanvas(size: geometry.size, box: fit.box)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .task(id: covered ? nil : requestKey(box: fit.box)) { if !covered { await render(box: fit.box) } }
             .onChange(of: fit.zoom, initial: true) { _, zoom in fitZoom = zoom }
@@ -171,7 +144,7 @@ struct ArtworkCanvas: View {
 
     private func pictureArea(_ size: CGSize) -> CGRect {
         let area = CGRect(origin: .zero, size: size)
-        guard replacement == nil, captionShown, captionSize != .zero else { return area }
+        guard captionShown, captionSize != .zero else { return area }
         let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : workspaceCaptionInset(size, minimum: 12, vertical: true)
         let bottom = style == .embedded ? 24 : workspaceCaptionBottom
         return CaptionLayout.pictureArea(size, plate: captionSize, vertical: captionIsVertical,
@@ -180,9 +153,8 @@ struct ArtworkCanvas: View {
     }
 
     /// Web `.zoom-controls`: one capsule with −, the percentage, ＋ and a fit button, 14pt above the bottom.
-    /// Over a replacement it steps and fits the replacement instead (Web `ddl3dZoomControls`), in the same steps.
     private var zoomCapsule: some View {
-        let zoom = replacement?.zoom ?? scale
+        let zoom = scale
         return HStack(spacing: 0) {
             Button { stepZoom(1 / 1.25) } label: { Text("−").inkuFont(16).frame(width: 32, height: 28).contentShape(Rectangle()) }
                 .accessibilityLabel(display.localized("縮小"))
@@ -195,7 +167,7 @@ struct ArtworkCanvas: View {
                 .disabled(zoom >= CanvasInteraction.maximumScale)
                 .inkuTooltip(display.tooltip("拡大", serverKey: "tooltipCanvasZoomIn"))
             Rectangle().fill(InkuColor.border).frame(width: 1, height: 28)
-            Button { if let replacement { replacement.fit() } else if grabbing?.dragging != true { reset() } } label: {
+            Button { if grabbing?.dragging != true { reset() } } label: {
                 Text("⊙").inkuFont(11).foregroundStyle(.secondary).frame(width: 32, height: 28).contentShape(Rectangle())
             }
                 .accessibilityLabel(display.localized("用紙に合わせる"))
@@ -206,13 +178,13 @@ struct ArtworkCanvas: View {
         .overlay(Capsule().stroke(InkuColor.border2))
         .clipShape(Capsule())
         .shadow(color: .black.opacity(0.1), radius: 3, y: 1)
-        .disabled(replacement.map { !$0.available } ?? (picture.image == nil))
+        .disabled(picture.image == nil)
     }
 
     private func stepZoom(_ factor: CGFloat) {
         // The paper stays as it is under a pull.
         guard grabbing?.dragging != true else { return }
-        if let replacement { replacement.setZoom(CanvasInteraction.boundedScale(replacement.zoom * factor)) } else { setScale(scale * factor) }
+        setScale(scale * factor)
     }
 
     private var embeddedBody: some View {
@@ -500,7 +472,6 @@ struct ArtworkCanvas: View {
         .padding(.bottom, bottom)
     }
     private func verticalCaptionContentWidth(_ preferred: CGFloat, size: CGSize, edge: CGFloat, padding: CGFloat) -> CGFloat {
-        guard replacement == nil else { return preferred }
         return CaptionLayout.verticalPlateContentWidth(preferred, canvasWidth: size.width, edge: edge, padding: padding)
     }
 

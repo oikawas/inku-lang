@@ -64,7 +64,7 @@ apple/scripts/build-macos.sh Release
 
 通常の`build-macos.sh`は実行中のInkuを止めません。`--install`では完成したappを検証した後、入れ替えの直前に[停止helper](scripts/stop-existing-macos.py)を実行します。現在のユーザーの既知のInku bundle IDと実行fileを検証し、PIDを再確認してSIGKILLで停止します。10秒以内に停止を確認できなければ入れ替えを中止し、結果を`apple/build/macOS/stop-existing.json`へ記録します。未知のInku類似processにはsignalを送らず、検証errorにします。
 
-通常のbuildはcommit済みのreview済みreference／default／catalog snapshotを使い、`uv sync --project server --frozen`で固定したbuild用依存を用意します。[辞書準備script](scripts/prepare-meter-resources.py)がSudachi small（約113MiB）、読み設定とCMUdictをhash検証し、licenseと共にInkuHost resourceへコピーします。[3Dビューアのscript](scripts/sync-ddl3d-viewer.py)が、Webが登録した3DビューアをそのままInkuUI resourceへ写し、Webのものと比べます（下の3Dビューアの段落）。共通RustとSwift binding／XCFrameworkを生成し、`project.yml`からXcode projectを作ってmacOS appをbuildします。generic Mac destination、`ARCHS=arm64 x86_64`、`ONLY_ACTIVE_ARCH=NO`を指定し、最後に両sliceの存在を検査します。Apple account、Team、証明書を使わないunsigned local buildです。署名・公証した配布物は下の「配布物の作成」で作ります。
+通常のbuildはcommit済みのreview済みreference／default／catalog snapshotを使い、`uv sync --project server --frozen`で固定したbuild用依存を用意します。[辞書準備script](scripts/prepare-meter-resources.py)がSudachi small（約113MiB）、読み設定とCMUdictをhash検証し、licenseと共にInkuHost resourceへコピーします。[展示のscript](scripts/sync-exhibit.py)が展示の頁を束ね、3Dビューア・音のwasmと一緒にInkuUI resourceへ写します（下の展示の段落）。共通RustとSwift binding／XCFrameworkを生成し、`project.yml`からXcode projectを作ってmacOS appをbuildします。generic Mac destination、`ARCHS=arm64 x86_64`、`ONLY_ACTIVE_ARCH=NO`を指定し、最後に両sliceの存在を検査します。Apple account、Team、証明書を使わないunsigned local buildです。署名・公証した配布物は下の「配布物の作成」で作ります。
 
 defaultはRelease appとrelease Rustです。XcodeのDebug appを選んでも、Rustは明示指定しない限りreleaseのままです。両方をdebugにする場合は次を使います。
 
@@ -94,7 +94,7 @@ apple/scripts/package-macos-release.sh --identity "Developer ID Application: <na
 
 第三者通知は`apple/scripts/build-macos-notices.py`で作るreview済みsnapshotです。依存を変えたら再生成し、release scriptは古いsnapshotを`--check`で止めます。
 
-作品タブの3D表示（実験）のビューアは、Webが登録した配布物（`web/static/experimental/ddl-3d/<build>/`）で、`apple/`にはcommitしません。`build-macos.sh`がxcodebuildの前に`apple/scripts/sync-ddl3d-viewer.py`でそのまま`Sources/InkuUI/Resources/ddl3d/`（Gitの対象外）へ写し、buildの後に完成したappの中の写しをWebの配布物とファイルごとに比べます（`--check --app`。release scriptも同じく比べます）。Webが登録を変えてもSwiftのcommitは要らず、第三者通知のsnapshotも変わりません（「inkuについて」はappの写しから配布物の第三者通知を読みます）。写しの無い`swift build`もbuildでき、そのappは3Dの切替を出しません。`swift run --package-path apple InkuAppCheck --ddl3d-only`は写しをその場で読み、写しが無いと止まるので、先に`python3 apple/scripts/sync-ddl3d-viewer.py`を走らせます。
+Mac と iPad の展示は、Web の展示の部品を束ねた頁、Web が登録した 3D ビューアの配布物、音の wasm で、`apple/` には commit しません。`apple/scripts/sync-exhibit.py` が頁を束ね（要 Node.js と npm。`web/node_modules` が lock と違う時だけ `npm ci`）、3 つを `Sources/InkuUI/Resources/exhibit/`（Git の対象外）へ写します。ビューアと core の描画版、頁と core の Onpu の版、wasm と頁の出どころのどれかがずれていると止まります。`build-macos.sh`・`build-ios.sh` は毎回これを走らせ、できた app の中の写しもファイルごとに比べます（`--check --app`。release script も同じ）。写しの無い `swift build` も build でき、その app は展示の印を出しません。`swift run --package-path apple InkuAppCheck --exhibit-only` は写しをその場で読むので、先に `python3 apple/scripts/sync-exhibit.py` を走らせます。
 
 ### Dockから同じアプリを起動する
 
@@ -272,7 +272,7 @@ UI差分の限定確認は`--library-browsing-only`、`--lineage-presentation-on
 | `--automation-only`、`--comparison-only`、`--authoring-only`、`--plugin-only`、`--raster-only <SVG path>` | バッチ・比較・制作・プラグイン・ラスターの道 | なし |
 | `--lineage-presentation-only` | 系譜の経路、地図からの戻り、書き出しの範囲、切り離し | なし |
 | `--provider-progress-only`、`--model-guidance-only`、`--composition-progress-only` | 進みの表示とモデルの向き不向き | なし |
-| `--display-only <SVG path>`、`--canvas-detail-only`、`--thumbnails-only <SVG path>`、`--ddl3d-only` | 表示（Skia）、拡大した窓、サムネイル、3Dビューアの写し | なし |
+| `--display-only <SVG path>`、`--canvas-detail-only`、`--thumbnails-only <SVG path>`、`--exhibit-only` | 表示（Skia）、拡大した窓、サムネイル、展示（窓を出して無音で演奏） | なし |
 | `--tooltips-leftovers-only` | Webとの吹き出しの対応と、残りのUI項目 | なし。表はWebの229か所を覆う（一致212、除外17）。除外のうち1か所は、編集できない作品の作品名で、単一利用者アプリに無い状態である |
 | `--fanout-demo-parity-only` | デモの間隔の境界と、次の4案の配置 | なし。step 5dの前から失敗：「Layout fixture did not prepare four」 |
 | `--image-opus-only` | 本物の画像の1回の実行 | あり（本物のprovider、費用がかかりうる） |

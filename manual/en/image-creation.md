@@ -391,6 +391,8 @@ On the Web, choose “Onpu (looping WAV)” under “More” in a saved work's e
 
 For a saved work, the exhibition button (an easel) at the lower right shows the picture across the whole screen with music. It plays sound. `Exit` or Esc returns to the previous screen. The saved work does not change.
 
+The Mac and iPad app opens it with the same button at the lower right. The app has no `Save as video` and no `Exhibition` page in Settings. It keeps the values you choose in `Viewing settings`.
+
 The bar at the bottom of the screen has these controls.
 
 | Control | What it does |

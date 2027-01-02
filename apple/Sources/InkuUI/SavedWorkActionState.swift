@@ -174,9 +174,8 @@ struct SavedWorkRefinementActions: View {
     var writingLocked = false
     /// The lineage's menus offer to move the work's things; the strip's and the Library's do not, as on the Web.
     var offersGrab = false
-    @Environment(WorkspaceUIState.self) private var ui: WorkspaceUIState?
     private var grabBlocked: String? {
-        model.grabBlock(for: work, locked: writingLocked, threeDimensional: ui?.showsThreeDimensions == true)?.text(model.display)
+        model.grabBlock(for: work, locked: writingLocked)?.text(model.display)
     }
     private var state: SavedWorkActionState? { model.workActionState(for: work) }
     private var reason: String {

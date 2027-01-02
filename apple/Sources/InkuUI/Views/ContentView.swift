@@ -112,6 +112,8 @@ public struct ContentView: View {
     private var maintenance: LocalMaintenance { model.maintenance }
     @State private var dialog: WorkDialog?
     @State private var presentation = false
+    /// The exhibition (`ExhibitWindow`), a state of the window like the presentation.
+    @State private var exhibit: ExhibitSession?
     @State private var presentationWork: SavedWork?
     @State private var presentationHistory = HistoryModel()
     @State private var presentationNotice = LibraryChangeNotice()
@@ -143,6 +145,8 @@ public struct ContentView: View {
 
     public var body: some View {
         mainBody
+            .modifier(ExhibitWindow(session: exhibit, display: model.display, exhibitableWorkID: exhibitableWorkID,
+                                    onpuWorkID: ui.onpuWorkID))
             .sheet(item: $workPack) { session in
                 workPackSheet(session).environment(model.display)
                     .inkuPhoneFrontText(phoneLayout, textScale: model.display.preferences.textScale)
@@ -181,22 +185,6 @@ public struct ContentView: View {
             if running && automation.mode == "batch" { batchWorkspace.followLatest() }
         }
         .onChange(of: presentation) { _, _ in batchWorkspace.invalidateReads() }
-        // The canvas full screen belongs to the 3D view; leaving 3D leaves it.
-        .onChange(of: threeDimensionalShown) { _, shown in if !shown { ui.exitCanvasFullScreen() } }
-        .onReceive(InkuWindow.didExitFullScreen) { note in
-            // The window left full screen by itself (its button or the menu); the canvas area does too.
-            if ui.canvasFullScreen, ui.canvasFullScreenWindow?.matches(note) == true { ui.canvasFullScreen = false }
-        }
-        #if os(macOS)
-        .background {
-            // Esc leaves the canvas full screen wherever the keyboard is (the viewer takes it first otherwise).
-            if ui.canvasFullScreen && !ui.libraryOpen && !ui.settingsOpen {
-                Button("") { ui.exitCanvasFullScreen() }
-                    .keyboardShortcut(.escape, modifiers: [])
-                    .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
-            }
-        }
-        #endif
         .onChange(of: dialog?.id) { _, _ in
             batchWorkspace.invalidateReads()
         }
@@ -271,7 +259,9 @@ public struct ContentView: View {
                     phoneShell.disabled(!phoneWorkspaceInitialized)
                 } else {
                     mainShell
-                        .modifier(InkuCoveredView(covered: presentation || ui.libraryOpen || ui.settingsOpen || ui.examplesOpen || overlaidDialog != nil, hidden: presentation))
+                        .modifier(InkuCoveredView(covered: presentation || exhibiting || ui.libraryOpen || ui.settingsOpen || ui.examplesOpen || overlaidDialog != nil, hidden: presentation))
+                        // Under the exhibition no key of the window's buttons works either.
+                        .disabled(exhibiting)
                     if ui.libraryOpen && !presentation { libraryOverlay.modifier(InkuCoveredView(covered: ui.settingsOpen || overlaidDialog != nil)) }
                     if ui.examplesOpen && !presentation { examplesOverlay }
                     if ui.settingsOpen && !presentation { settingsOverlay }
@@ -296,7 +286,7 @@ public struct ContentView: View {
         }
         .environment(\.inkuWindowSize, windowSize)
         .ddlImportDropTarget(model: model,
-                             enabled: !phoneLayout && !model.isBusy && !automation.isOccupied && !model.grab.isOpen && dialog == nil && !presentation && !ui.settingsOpen && !ui.examplesOpen,
+                             enabled: !phoneLayout && !model.isBusy && !automation.isOccupied && !model.grab.isOpen && dialog == nil && !presentation && !exhibiting && !ui.settingsOpen && !ui.examplesOpen,
                              onImported: openImportedDDL)
         .environment(importer)
         .onDisappear { importer.cancel(); automation.flushDemoPreferences() }
@@ -350,14 +340,12 @@ public struct ContentView: View {
     /// Web `.root`: the rail, then the main shell (input panel, canvas panel and history strip).
     private var mainShell: some View {
         HStack(spacing: 0) {
-            if !ui.canvasFullScreen {
-                AppRailView(model: model, expanded: railFits ? $ui.railExpanded : .constant(false), settingsOpen: ui.settingsOpen,
-                            drawingLogsDisabled: dialog != nil || importing,
-                            onOpenSettings: { openSettings(nil) },
-                            onOpenDrawingLogs: { if dialog == nil, !importing { dialog = .drawingLogs } },
-                            onOpenAbout: openAbout, canExpand: railFits)
-                    .disabled(!canNavigateSections && !ui.settingsOpen)
-            }
+            AppRailView(model: model, expanded: railFits ? $ui.railExpanded : .constant(false), settingsOpen: ui.settingsOpen,
+                        drawingLogsDisabled: dialog != nil || importing,
+                        onOpenSettings: { openSettings(nil) },
+                        onOpenDrawingLogs: { if dialog == nil, !importing { dialog = .drawingLogs } },
+                        onOpenAbout: openAbout, canExpand: railFits)
+                .disabled(!canNavigateSections && !ui.settingsOpen)
             creationView
                 // HistoryManager hides the shell beneath it (`.main-shell.library-away`) and keeps its state.
                 .opacity(ui.libraryOpen ? 0 : 1)
@@ -399,6 +387,7 @@ public struct ContentView: View {
                      onReplayWork: openReplay,
                      onWorkAction: openWorkAction, onLineageExport: openLineageExport,
                      onPresentWork: { Task { await preparePresentation() } },
+                     onExhibit: openExhibit,
                      onWorkspaceWorkChange: { work in
                          workspaceWork = work
                          Task { await history.locate(app: model, workID: work?.id) }
@@ -528,9 +517,9 @@ public struct ContentView: View {
     }
 
     private var importing: Bool { importer.isReading }
-    private var canNavigateSections: Bool { !importing && dialog == nil && !presentation }
-    private var canReadWork: Bool { !model.isBrowsingLocked && !importing && dialog == nil && !presentation }
-    private var canUseWork: Bool { !model.isBusy && !model.newInstructionsOpen && !automation.isOccupied && !importing && dialog == nil && !presentation }
+    private var canNavigateSections: Bool { !importing && dialog == nil && !presentation && !exhibiting }
+    private var canReadWork: Bool { !model.isBrowsingLocked && !importing && dialog == nil && !presentation && !exhibiting }
+    private var canUseWork: Bool { !model.isBusy && !model.newInstructionsOpen && !automation.isOccupied && !importing && dialog == nil && !presentation && !exhibiting }
     /// The work on the canvas can be written out also while another is drawn.
     private var canWriteOutWork: Bool { canReadWork && model.canReadSavedWorks }
     private var workTarget: SavedWork? {
@@ -544,7 +533,7 @@ public struct ContentView: View {
     }
     private var hasSavedWork: Bool { (ui.libraryOpen || workTarget?.id != model.previewWork?.id) && workTarget?.trashed == false }
     private var onpuVisibleWorkID: String? {
-        guard !ui.settingsOpen, !presentation, dialog == nil else { return nil }
+        guard !ui.settingsOpen, !presentation, !exhibiting, dialog == nil else { return nil }
         if ui.libraryOpen {
             return libraryPreview.work.flatMap { $0.trashed ? nil : $0.id }
         }
@@ -607,7 +596,7 @@ public struct ContentView: View {
         case .drawingLogs: dialog = .drawingLogs
         case .export: Task { await openExport() }
         case .copyImage: if let work = workTarget { Task { await model.copyImage(work: work) } }
-        case .presentation: if threeDimensionalShown { ui.toggleCanvasFullScreen() } else { Task { await preparePresentation() } }
+        case .presentation: Task { await preparePresentation() }
         case .listen:
             if let work = workTarget, onpuVisibleWorkID == work.id {
                 ui.listen(to: work, model: model, canStart: canUseWork && canReadWork)
@@ -632,13 +621,6 @@ public struct ContentView: View {
         }
     }
 
-    /// The work tab shows the 3D view: full screen then means the canvas area (Web `canvasAreaEl.requestFullscreen()`),
-    /// not the 2D presentation.
-    private var threeDimensionalShown: Bool {
-        ui.canvasThreeDimensional && Ddl3DInstallation.available && workspaceWork != nil
-            && !ui.libraryOpen && !ui.settingsOpen && ui.workspaceTab != "lineage"
-    }
-
     private func showCreation(tab: String?) {
         if phoneLayout {
             if ui.settingsOpen || !ui.libraryOpen { openLibrary() }
@@ -654,7 +636,6 @@ public struct ContentView: View {
         if phoneLayout { return }
         batchWorkspace.showHistory()
         automation.selectInputTab("description", app: model)
-        ui.exitCanvasFullScreen()
         ui.leftPanelCollapsed = false
         showCreation(tab: "artwork")
     }
@@ -845,9 +826,7 @@ public struct ContentView: View {
             // CanvasGenerationInfo is a drawer over the canvas; elsewhere the same view opens as a sheet.
             if !ui.libraryOpen, work.id == workspaceWork?.id { ui.generationInfoOpen.toggle() }
             else { dialog = .information(RefinementSession(work: work)) }
-        case "presentation":
-            if threeDimensionalShown, work.id == workspaceWork?.id { ui.toggleCanvasFullScreen() }
-            else { Task { await preparePresentation(work: work) } }
+        case "presentation": Task { await preparePresentation(work: work) }
         case "copy-hash": model.library.copyHash(work.id)
         case "export-card": dialog = .export(ExportSession(works: [work], preserveOrder: false, directCard: true))
         case "placement-bind", "placement-refit", "placement-again", "placement-all":
@@ -940,7 +919,7 @@ public struct ContentView: View {
 
     /// Things of the work can be moved on the canvas from here on; a work from a lineage card comes to the canvas first.
     private func startGrab(_ work: SavedWork) {
-        guard model.grabBlock(for: work, locked: automation.isOccupied, threeDimensional: ui.showsThreeDimensions) == nil else { return }
+        guard model.grabBlock(for: work, locked: automation.isOccupied) == nil else { return }
         func begin() {
             ui.refinementMenuWorkID = nil
             showCreation(tab: "artwork")
@@ -1266,6 +1245,29 @@ public struct ContentView: View {
         guard canReadWork, !ui.settingsOpen, ui.libraryOpen == fromLibrary, presentationLoadID == token else { return }
         presentationWork = work; presentationHistory = viewer
         enterPresentation()
+    }
+    private var exhibiting: Bool { exhibit?.covers == true }
+    /// The work the exhibition can show now (Web CanvasPanel's condition for its button): saved, not in the trash, not
+    /// being drawn, on the work tab with nothing else over the window. When it changes, an exhibition of another goes.
+    private var exhibitableWorkID: String? {
+        ExhibitOffer.workID(of: workspaceWork, unsaved: workspaceWork?.id == model.previewWork?.id,
+            drawing: model.isBusy || automation.isOccupied || automation.imageFolderBatch.running || model.isBrowsingLocked,
+            elsewhere: phoneLayout || ui.libraryOpen || ui.settingsOpen || ui.workspaceTab == "lineage" || presentation
+                || dialog != nil || workPack != nil)
+    }
+    private func openExhibit(_ work: SavedWork) {
+        guard let registration = ExhibitInstallation.registered, exhibitableWorkID == work.id, canUseWork, !model.grab.isOpen,
+              !model.windowConfirmer.isAsking else { return }
+        exhibit?.drop()
+        let restoreFocus = ExhibitPlatform.keepFocus()
+        ui.cutOnpu()
+        ui.generationInfoOpen = false
+        ui.saijikiOpen = false
+        let session = ExhibitSession.of(work, model: model, registration: registration)
+        session.onLeave = restoreFocus
+        session.onGone = { [weak session] in if exhibit === session { exhibit = nil } }
+        exhibit = session
+        session.start()
     }
     private func presentationToggleStar() {
         guard var work = presentationWork, !model.library.mutating else { return }

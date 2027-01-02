@@ -265,22 +265,6 @@ final class InkuWindow {
         #endif
     }
 
-    func matches(_ notification: Notification) -> Bool {
-        #if os(macOS)
-        (notification.object as? NSWindow) === window
-        #else
-        false
-        #endif
-    }
-
-    static var didExitFullScreen: AnyPublisher<Notification, Never> {
-        #if os(macOS)
-        NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification).eraseToAnyPublisher()
-        #else
-        Empty().eraseToAnyPublisher()
-        #endif
-    }
-
     static func removeFocus() {
         #if os(macOS)
         NSApp.keyWindow?.makeFirstResponder(nil)

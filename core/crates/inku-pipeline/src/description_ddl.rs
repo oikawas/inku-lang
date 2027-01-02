@@ -1578,7 +1578,7 @@ const WRITING_JA: &str = r#"あなたは inku の描き手である。作者の�
 # 画面と数
 12. 画面の比は本文の canvas.ratio である。画面比の文は core が 1 文目に書くので、書かない。
 13. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
-14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、帯の太さは幅、弧は弦長と矢高。
+14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、線の帯・空の円と楕円の輪・弧の帯の太さは幅、弧は弦長と矢高。
 15. 位置・範囲・二点・寸法・回転の数は、小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。個数（「1個」「3本」「18本」）は、小数点の無い整数で書く。
 16. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
@@ -1612,7 +1612,7 @@ const WRITING_UNREAD_JA: &str = r#"あなたは inku の描き手である。作
 # 画面と数
 12. 画面の比は本文の canvas.ratio である。画面比の文は core が 1 文目に書くので、書かない。
 13. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
-14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、帯の太さは幅、弧は弦長と矢高。
+14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点・多角形は直径か半径、楕円・四角・三角・雲形は幅と高さ（正形の三角は一辺）、線・自由線は長さか二点、線の帯・空の円と楕円の輪・弧の帯の太さは幅、弧は弦長と矢高。
 15. 位置・範囲・二点・寸法・回転の数は、小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。個数（「1個」「3本」「18本」）は、小数点の無い整数で書く。
 16. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
@@ -1646,7 +1646,7 @@ const WRITING_EN: &str = r#"You are inku's drawer. You receive the author's desc
 # Canvas and numbers
 12. The canvas ratio is the message's canvas.ratio. The core writes the aspect ratio sentence first; do not write one.
 13. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
-14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take length or two endpoints, with width for bands; arcs take chord and sagitta.
+14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take length or two endpoints, with width for bands; arcs take chord and sagitta. Empty circles, empty ellipses and arcs also take a width for a broad band.
 15. Write positions, ranges, two points, sizes, and rotations as decimals with a point (0.0, 0.5, 1.0), at most six decimal places. Write counts ("one", "three", "18") as words or whole numbers without a point.
 16. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 17. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.
@@ -1680,7 +1680,7 @@ const WRITING_UNREAD_EN: &str = r#"You are inku's drawer. You receive the author
 # Canvas and numbers
 12. The canvas ratio is the message's canvas.ratio. The core writes the aspect ratio sentence first; do not write one.
 13. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
-14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take length or two endpoints, with width for bands; arcs take chord and sagitta.
+14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles, points, and polygons take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height (a regular triangle takes a side length); lines and free lines take length or two endpoints, with width for bands; arcs take chord and sagitta. Empty circles, empty ellipses and arcs also take a width for a broad band.
 15. Write positions, ranges, two points, sizes, and rotations as decimals with a point (0.0, 0.5, 1.0), at most six decimal places. Write counts ("one", "three", "18") as words or whole numbers without a point.
 16. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 17. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.

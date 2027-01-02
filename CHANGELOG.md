@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- `inku-cli lineage show` now also accepts the first characters of a work ID. When the server's render slots are full, animation export, refinements of tool, ground, color arrangement and canvas fit, and `replay` wait up to 60 seconds and try again. Line-by-line GIFs of one work are now much smaller, with the same look and timing.
-
-- With inku-cli you can export a work drawn line by line or a sequence of works as a GIF or APNG. You can also change the drawing tool for every sentence at once and find saved work IDs and caption details.
-
 - Installing the iOS app on a device with `apple/scripts/build-ios.sh --device` no longer reads or copies the app's data on the device. Add `--backup` to take a copy before installing, as before.
 
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
@@ -1248,6 +1244,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.757 (2027-01-02 / Build 1850)
+
+- `inku-cli lineage show` now also accepts the first characters of a work ID. When the server's render slots are full, animation export, refinements of tool, ground, color arrangement and canvas fit, and `replay` wait up to 60 seconds and try again. Line-by-line GIFs of one work are now much smaller, with the same look and timing.
+
+- With inku-cli you can export a work drawn line by line or a sequence of works as a GIF or APNG. You can also change the drawing tool for every sentence at once and find saved work IDs and caption details.
 
 ## v2.15.756 (2027-01-02 / Build 1849)
 

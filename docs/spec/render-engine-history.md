@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `129` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `130` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `18` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `96` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `47` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,15 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 130 — Straight sides, knots on broad lines, lines on an edge and the paper's edge
+
+- A side written with a point in its middle is now straight on lines and bands too, and turns at a corner (I-874).
+- The angular knots on broad lines and rings are gone (I-864).
+- A line laid on the edge of a painted face no longer lifts off it (I-865).
+- A face painted up to the paper's edge leaves no bare white along it (I-866).
+
+Saved pictures keep their appearance until redrawn.
 
 ## engine 129 — Brush marks, round corners, repeated rows and the end of a fade
 

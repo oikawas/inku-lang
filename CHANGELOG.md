@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Render engine 130: a side written with a point in its middle is now straight on lines and bands too, and turns at a corner. The angular knots on broad lines and rings are gone. A line laid on the edge of a painted face no longer lifts off it. A face painted up to the paper's edge leaves no bare white along it. Saved pictures keep their appearance until redrawn.
+
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.

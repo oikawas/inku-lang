@@ -149,3 +149,28 @@ fn a_narrow_band_of_water_gives_up_the_speckle() {
         .unwrap();
     assert!(slope > -0.2, "{slope}");
 }
+
+/// The brushing's angle on the page, turned with its mark.
+fn brushing(primitive: &str, side: f64, turn: f64) -> f64 {
+    let svg = draw(
+        json!({"primitive":primitive,"position":[(1.-side)/2.,(1.-side)/2.],
+        "size":[side,side],"rotation":turn,"filled":true,"weight":"gouache","color":"blue"}),
+    );
+    let rotate = svg.split("patternTransform=\"").nth(1).unwrap();
+    let rotate = rotate.split_once("rotate(").unwrap().1;
+    let angle: f64 = rotate.split(')').next().unwrap().parse().unwrap();
+    (angle + turn + 90.).rem_euclid(180.) - 90.
+}
+
+#[test]
+fn turned_faces_are_brushed_along_a_seen_side() {
+    // The hand strays up to six degrees either way.
+    let near = |angle: f64, expected: f64| assert!((angle - expected).abs() <= 6.01, "{angle}");
+    near(brushing("square", 0.65, 0.), 0.);
+    near(brushing("square", 0.65, 11.), 11.);
+    near(brushing("square", 0.65, 25.), 25.);
+    // Two sides as near the horizontal, or no side seen: level, as before.
+    near(brushing("triangle", 0.9, 90.), 0.);
+    near(brushing("square", 0.65, 45.), 0.);
+    near(brushing("square", 1.4, 20.), 0.);
+}

@@ -4,7 +4,7 @@ use inku_score::math::DetFloat;
 
 use crate::determinism::hash01;
 use crate::marks::MarkContext;
-use crate::types::{Instruction, Point};
+use crate::types::{Instruction, Point, Primitive};
 
 /// Area, and the direction and side ratio of the principal axes, of a polygon.
 pub(crate) fn moments(points: &[Point]) -> Option<(f64, f64, f64)> {
@@ -60,6 +60,69 @@ fn clip(points: &[Point], inside: impl Fn(Point) -> f64) -> Vec<Point> {
         }
     }
     out
+}
+
+/// How many of a shape's sides lie, for half their length or more, inside the
+/// paper. A side that only cuts a corner off the paper does not count.
+fn sides_on_paper(points: &[Point], [x0, y0, x1, y1]: [f64; 4]) -> usize {
+    let n = points.len();
+    if n < 3 {
+        return 0;
+    }
+    let (cx, cy) = points.iter().fold((0.0, 0.0), |(x, y), p| {
+        (x + p.x / n as f64, y + p.y / n as f64)
+    });
+    let far = |p: &Point| (p.x - cx).dhypot(p.y - cy);
+    // Start at a corner, so that no side is cut in two.
+    let first = (0..n)
+        .max_by(|a, b| far(&points[*a]).total_cmp(&far(&points[*b])))
+        .unwrap_or(0);
+    let mut ring = (0..n).map(|i| points[(first + i) % n]).collect::<Vec<_>>();
+    ring.push(ring[0]);
+    let size = far(&ring[0]);
+    let margin = (x1 - x0).min(y1 - y0) * 0.002;
+    crate::band::simplify(&ring, size * 0.04)
+        .windows(2)
+        .filter(|side| {
+            let (a, b) = (side[0], side[1]);
+            if (b.x - a.x).dhypot(b.y - a.y) < size * 0.3 {
+                return false;
+            }
+            let inside = (0..40)
+                .filter(|k| {
+                    let t = (f64::from(*k) + 0.5) / 40.0;
+                    let (x, y) = (a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+                    x > x0 + margin && x < x1 - margin && y > y0 + margin && y < y1 - margin
+                })
+                .count();
+            inside >= 20
+        })
+        .count()
+}
+
+/// For a turned square, triangle or polygon whose turned sides are seen: the
+/// angle (radians) of the side that lies nearest the page's horizontal. `None`
+/// where two sides lie as near it, one each way, so that neither is chosen.
+fn turned_side(instruction: &Instruction, outline: &[Point], paper: [f64; 4]) -> Option<f64> {
+    let turn = instruction.rotation.filter(|turn| *turn != 0.0)?;
+    let sides = instruction.sides.unwrap_or(5).max(3);
+    // The turn after which the sides lie as before.
+    let period = match instruction.primitive {
+        Primitive::Square => 90.0,
+        Primitive::Triangle => 60.0,
+        Primitive::Polygon if sides.is_multiple_of(2) => 360.0 / f64::from(sides),
+        Primitive::Polygon => 180.0 / f64::from(sides),
+        _ => return None,
+    };
+    let mut side = turn.rem_euclid(period);
+    if side > period / 2.0 {
+        side -= period;
+    }
+    // The two nearest sides differ by a degree or less.
+    if period - 2.0 * side.abs() <= 1.0 || sides_on_paper(outline, paper) < 2 {
+        return None;
+    }
+    Some(side.to_radians())
 }
 
 /// The streak angle (radians, in the contour's own frame), or `None` where
@@ -133,7 +196,13 @@ pub(crate) fn face_angle(
         if area <= 0.3 * (x1 - x0) * (y1 - y0) {
             return None;
         }
-        0.0
+        // A turned shape keeps its brushing along its sides.
+        turned_side(
+            instruction,
+            &whole,
+            context.clip_canvas.unwrap_or(context.canvas).paper(),
+        )
+        .unwrap_or(0.0)
     };
     let jitter = (hash01(0, seed, "fill-angle") - 0.5) * 2.0 * 6_f64.to_radians();
     Some(page_angle - offset + jitter)

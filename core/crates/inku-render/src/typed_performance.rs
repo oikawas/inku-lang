@@ -317,6 +317,9 @@ impl<'a> Builder<'a> {
                     .expect("finite stroke geometry"),
             );
         }
+        if let Some(width) = original.outline_width {
+            hash.update(serde_json::to_vec(&width).expect("finite ring width"));
+        }
         if let Some(seed) = self.request.performance_seed {
             hash.update(format!(":render:{seed}").as_bytes());
         }

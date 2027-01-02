@@ -321,7 +321,32 @@ pub(crate) fn group_instruction_bounds_on_canvas(
     )
 }
 
+/// A ring's bounds reach half its width past its centerline (I-875).
 fn performed_instruction_bounds_with_options(
+    instruction: &Instruction,
+    performance_seed: Option<Seed>,
+    instruction_index: usize,
+    canvas: Option<CanvasSize>,
+    exact_group_bounds: bool,
+    seed_override: Option<Seed>,
+) -> Option<Bounds> {
+    let mut bounds = centerline_bounds(
+        instruction,
+        performance_seed,
+        instruction_index,
+        canvas,
+        exact_group_bounds,
+        seed_override,
+    )?;
+    if let Some(width) = instruction.ring_width() {
+        let half = width / 2.0;
+        bounds.min = Point::new(bounds.min.x - half, bounds.min.y - half);
+        bounds.max = Point::new(bounds.max.x + half, bounds.max.y + half);
+    }
+    Some(bounds)
+}
+
+fn centerline_bounds(
     instruction: &Instruction,
     performance_seed: Option<Seed>,
     instruction_index: usize,

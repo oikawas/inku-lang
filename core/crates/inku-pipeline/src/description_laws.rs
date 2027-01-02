@@ -435,6 +435,18 @@ fn numbers_of(
 /// `None` when the sentence writes no size.
 fn mark_size(numbers: &Numbers) -> Option<(f64, f64)> {
     let get = |name: &str| numbers.sizes.get(name).map(|(value, _)| *value);
+    // A ring's width adds to the box its size names (I-875); a line writes a
+    // length or two points instead.
+    let ring = match numbers.stroke_width {
+        Some([width, _]) if get("length").is_none() => width,
+        _ => 0.,
+    };
+    let grown = |(width, height): (f64, f64)| (width + ring, height + ring);
+    centerline_size(numbers).map(grown)
+}
+
+fn centerline_size(numbers: &Numbers) -> Option<(f64, f64)> {
+    let get = |name: &str| numbers.sizes.get(name).map(|(value, _)| *value);
     if get("width").is_some() || get("height").is_some() {
         let width = get("width").or(get("height"))?;
         let height = get("height").or(get("width"))?;
@@ -2400,6 +2412,10 @@ fn crowded_small_card(score: &Score, value: &Value, format: &str) -> bool {
                 crate::laws::Units::of(format).and_then(|u| crate::laws::stroke_metrics(mark, u))
         {
             area += m.area() * f64::from(u32::try_from(count).unwrap_or(u32::MAX));
+            continue;
+        }
+        if let Some(ring) = crate::laws::ring_area(mark) {
+            area += ring * f64::from(u32::try_from(count).unwrap_or(u32::MAX));
             continue;
         }
         if crate::laws::is_line(mark.primitive) || mark.primitive == inku_score::Primitive::Arc {

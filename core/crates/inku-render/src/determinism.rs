@@ -402,6 +402,10 @@ pub fn instruction_seed(instruction: &Instruction, performance_seed: Option<Seed
                 .expect("finite stroke geometry"),
         );
     }
+    // Left out when absent, so a mark without a ring keeps its seed.
+    if let Some(width) = instruction.outline_width {
+        key.extend(serde_json::to_vec(&width).expect("finite ring width"));
+    }
     if let Some(seed) = performance_seed {
         key.extend_from_slice(format!(":render:{seed}").as_bytes());
     }

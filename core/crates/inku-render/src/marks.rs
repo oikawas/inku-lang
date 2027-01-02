@@ -349,6 +349,9 @@ const BAND_WIDTH_SCALE: f64 = 3.0;
 
 /// Stroke width in canvas units, including the full band of a sweep or wash.
 pub fn mark_width(instruction: &Instruction, canvas: CanvasSize) -> f64 {
+    if let Some(width) = instruction.ring_width() {
+        return width * canvas.unit();
+    }
     if let Some([a, b]) = instruction.stroke_width {
         return (a + b) * 0.5 * canvas.unit();
     }
@@ -894,6 +897,60 @@ pub(crate) fn performed_arc_centerline(
     } else {
         points
     }
+}
+
+/// The centerline of a ring (I-875) in pixels, where it is drawn: the round or
+/// arc the mark would draw thin, with its sway, its turn and the paper's ratio.
+/// A circle's or an ellipse's ends on its start. A ring stays inside the
+/// paper's edges, as a round does.
+pub(crate) fn ring_line(
+    instruction: &Instruction,
+    geometry: MarkGeometry,
+    context: MarkContext<'_>,
+) -> Option<Vec<Point>> {
+    let (center, radii) = match geometry {
+        MarkGeometry::Arc(arc) => {
+            return Some(performed_arc_centerline(instruction, arc, context));
+        }
+        MarkGeometry::Circle { center, radius } => {
+            (center, Radii::of_circle(radius, context.canvas))
+        }
+        MarkGeometry::Ellipse { center, size } => (center, Radii::of_ellipse(size, context.canvas)),
+        _ => return None,
+    };
+    let center = point_to_pixels(center, context.canvas);
+    let (rx, ry) = radii.xy();
+    let mut samples = stroke_sample_count(radii.perimeter(), context.canvas);
+    let transformed = !context.geometry_transform.is_identity();
+    if transformed {
+        let provisional = circle_points(center, rx, ry, samples);
+        samples = affine_curve_samples(instruction, context, &provisional, true, samples);
+    }
+    let mut points = circle_points(center, rx, ry, samples);
+    if let Some(variation) = instruction
+        .variation
+        .as_ref()
+        .filter(|variation| needs_contour_variation(variation))
+    {
+        points = varied_round(
+            &points,
+            center,
+            variation,
+            context.seed_for(instruction),
+            amplitude_for_length(instruction, context.canvas, radii.perimeter()),
+            (2. * rx, 2. * ry),
+        );
+    }
+    let mut points: Vec<_> = if transformed {
+        geometry_points(instruction, context, &points)
+    } else {
+        points
+            .into_iter()
+            .map(|point| rotated_instruction_point(instruction, context, point))
+            .collect()
+    };
+    points.push(*points.first()?);
+    Some(points)
 }
 
 pub(crate) fn render_closed_arc_pair_fill(
@@ -1686,6 +1743,22 @@ fn path_mark(
             false,
         );
     };
+    band_mark(i, context, line, width, || {
+        stated_centerline(i, from, to, context, obstacles)
+    })
+}
+
+/// The face of a line with width, and of a ring (I-875): the band `width` wide
+/// along `line`, painted and edged as one mark. `stated` is the line where the
+/// Score puts it.
+fn band_mark(
+    i: &Instruction,
+    context: MarkContext<'_>,
+    line: Vec<Point>,
+    width: [f64; 2],
+    stated: impl FnOnce() -> Vec<Point>,
+) -> Element {
+    let canvas = context.canvas;
     let outline_ratio = if i.weight == Weight::TechnicalPen {
         crate::band::TECHNICAL_OUTLINE
     } else {
@@ -1694,7 +1767,7 @@ fn path_mark(
     let rings = crate::band::rings(&line, width, canvas.unit(), canvas.unit() * outline_ratio);
     // The paint below a later mark is where the Score states it.
     let stated = (crate::mix::active() && crate::page_edge::bleeds(i, context))
-        .then(|| stated_centerline(i, from, to, context, obstacles))
+        .then(stated)
         .filter(|stated| *stated != line)
         .map(|stated| {
             crate::band::rings(&stated, width, canvas.unit(), canvas.unit() * outline_ratio)
@@ -1723,6 +1796,17 @@ fn path_mark(
     face.surface = None;
     face.from_ = None;
     face.to = None;
+    // A ring's face is the same kind of face as a wide line's: its width is its
+    // own, and it keeps none of the round it was bent from.
+    if i.ring_width().is_some() {
+        face.stroke_width = Some(width);
+        face.outline_width = None;
+        face.center = None;
+        face.radius = None;
+        face.size = None;
+        face.angle_start = None;
+        face.angle_end = None;
+    }
     // The rings are already turned; the fill must not turn them again.
     face.rotation = None;
     let mut style = mark_style(&face, context);
@@ -1879,6 +1963,12 @@ pub(crate) fn render_with_edge_mask(
         }
         let shape = Element::new("path").attr("d", crate::mark_paths::polygon_path(&points));
         return mechanical_closed_mark(instruction, &points, shape, &style, context);
+    }
+    if let Some(width) = instruction.ring_width()
+        && let Some(line) = ring_line(instruction, geometry, context)
+    {
+        // A ring does not run past the paper, so it is drawn where it is stated.
+        return band_mark(instruction, context, line.clone(), [width; 2], || line);
     }
     if (instruction.path.is_some() || instruction.stroke_width.is_some())
         && let MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } = geometry

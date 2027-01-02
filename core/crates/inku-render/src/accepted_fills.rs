@@ -1175,6 +1175,7 @@ fn make_brush_tile_definition(weight: Weight) -> Option<Element> {
 fn is_wide_line(instruction: &Instruction) -> bool {
     instruction.stroke_width.is_some()
         && matches!(instruction.primitive, Primitive::Line | Primitive::FreeLine)
+        || instruction.ring_width().is_some()
 }
 
 /// Whether a brush weight needs the shared tile in a non-compat document.

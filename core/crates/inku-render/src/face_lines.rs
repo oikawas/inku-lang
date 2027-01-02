@@ -141,6 +141,19 @@ pub(crate) fn remember(geometry: MarkGeometry, i: &Instruction, c: MarkContext<'
         }
         return;
     }
+    if let Some(width) = i.ring_width() {
+        if let Some(line) = crate::marks::ring_line(i, geometry, c) {
+            let ratio = if i.weight == Weight::TechnicalPen {
+                crate::band::TECHNICAL_OUTLINE
+            } else {
+                crate::band::STANDARD_OUTLINE
+            };
+            for ring in crate::band::rings(&line, [width; 2], unit, unit * ratio) {
+                add(&ring);
+            }
+        }
+        return;
+    }
     if !(i.filled || i.surface.is_some()) {
         return;
     }

@@ -1420,8 +1420,9 @@ fn english_line_and_row_boundaries() {
     }
 }
 
+/// An arc's one width, and an empty round's, is its ring's (I-875, `ring_width.rs`).
 #[test]
-fn only_a_line_head_without_height_owns_stroke_width() {
+fn only_a_line_or_ring_head_owns_stroke_width() {
     for text in [
         "画面の横0.1、縦0.2の位置に、幅0.1、高さ0.05の黒のペンの太い実線の自由線を1本引く。",
         "画面の横0.5、縦0.618の位置に、幅0.1146、高さ0.0955の赤い水彩の薄い揺れる塗りの自由線を1本置く。",
@@ -1436,7 +1437,6 @@ fn only_a_line_head_without_height_owns_stroke_width() {
         "Draw one black free line height 0.05, width 0.1 from horizontal 0.1, vertical 0.2 to horizontal 0.9, vertical 0.2.",
         "Line up 4 red squares width 0.1 from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.",
         "line up 5 red squares height 0.2, width 0.1 from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.",
-        "Line up 5 red arcs width 0.1 from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.",
         "高さ0.2、幅0.1の赤の線影の四角を1個置く。",
         "高さ0.2、幅0.1の赤の点線の四角を1個置く。",
         "高さ0.2、幅0.1の赤の破線の四角を1個置く。",

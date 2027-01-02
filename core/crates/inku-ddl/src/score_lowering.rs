@@ -5735,7 +5735,10 @@ fn lower_complete_instruction(
         geometric,
     );
     instruction.fade_within = resolved.fade_within;
-    instruction.stroke_width = input.stroke_width.map(|w| w.map(fraction_value));
+    set_width(
+        &mut instruction,
+        input.stroke_width.map(|w| w.map(fraction_value)),
+    );
     if let Some(seg) = input.numeric_segment.filter(|s| !s.via.is_empty()) {
         let mut points = vec![instruction.from_.unwrap()];
         points.extend(
@@ -5799,12 +5802,22 @@ pub(crate) fn lower_resolved_object_template(
         object.appearance.clone(),
         geometric,
     );
-    instruction.stroke_width = object.stroke_width;
+    set_width(&mut instruction, object.stroke_width);
     instruction.fade_within = object.fade_within;
     if let Some(points) = &object.stroke_path {
         attach_path(&mut instruction, points.clone(), object.domain)?;
     }
     Ok(instruction)
+}
+
+/// A written width is a line's own width, or the width of the ring a circle, an
+/// ellipse or an arc is painted as (I-875).
+fn set_width(instruction: &mut Instruction, width: Option<[f64; 2]>) {
+    if matches!(instruction.primitive, Primitive::Line | Primitive::FreeLine) {
+        instruction.stroke_width = width;
+    } else {
+        instruction.outline_width = width.map(|[width, _]| width);
+    }
 }
 
 fn fraction_value(v: crate::ExactFraction) -> f64 {
@@ -5848,6 +5861,7 @@ fn instruction_from_resolved_geometry(
         note: None,
         path: None,
         stroke_width: None,
+        outline_width: None,
         from_: geometric.from,
         to: geometric.to,
         center: geometric.center,
@@ -7541,7 +7555,16 @@ fn resolve_complete_object<'a>(
     } else if input.color_shift && (count as usize) < color_cycle.len() {
         gaps.push(ScoreFieldGap::ColorShiftLongerThanCount);
     }
-    if input.stroke_width.is_some() && !matches!(primitive, Primitive::Line | Primitive::FreeLine)
+    let ring = matches!(
+        primitive,
+        Primitive::Circle | Primitive::Ellipse | Primitive::Arc
+    ) && !filled
+        && surface.is_none()
+        && arc_form.is_none()
+        && input.stroke_width.is_none_or(|[a, b]| a == b);
+    if input.stroke_width.is_some()
+        && !matches!(primitive, Primitive::Line | Primitive::FreeLine)
+        && !ring
         || input.follow_path
             && (input.numeric_segment.is_none()
                 || action != PlacementAction::LineUp

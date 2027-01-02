@@ -12,8 +12,17 @@ use serde_json::{Value, json};
 use typed_score::{arrangement, unlimited};
 
 fn score(instructions: Vec<Value>, mirrors: Value) -> Score {
+    // A stated length is a field of Score 0.31.0.
+    let version = if instructions
+        .iter()
+        .any(|mark| mark["arrangement"]["fixed_length"] == json!(true))
+    {
+        "0.31.0"
+    } else {
+        "0.27.0"
+    };
     serde_json::from_value(json!({
-        "version": "0.27.0", "instructions": instructions, "mirror_relations": mirrors,
+        "version": version, "instructions": instructions, "mirror_relations": mirrors,
         "resource_policy": unlimited("test")
     }))
     .expect("a Score")

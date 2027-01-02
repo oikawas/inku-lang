@@ -1284,8 +1284,17 @@ fn stroke_path_and_rotation() {
             c.downstream_diagnostics()
         );
         let score = c.score().unwrap();
-        assert_eq!(score.version, "0.28.0", "{text}");
         let i = &score.instructions[0];
+        // Lines laid out with a stated length need Score 0.31.0.
+        let fixed = i
+            .arrangement
+            .as_ref()
+            .is_some_and(|a| a.fixed_length == Some(true));
+        assert_eq!(
+            score.version,
+            if fixed { "0.31.0" } else { "0.28.0" },
+            "{text}"
+        );
         assert_eq!(i.stroke_width, width);
         assert_eq!(i.path.is_some(), !follow);
         assert_eq!(
@@ -1365,9 +1374,15 @@ fn stroke_limits() {
 
 #[test]
 fn two_point_rotation_and_conflict() {
-    for text in [
-        "横0.1、縦0.1から横0.9、縦0.9まで、回転を道に合わせて、長さ0.03の黒い線を8本並べる。",
-        "Line up 5 black points rotated with the path from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9.",
+    for (text, version) in [
+        (
+            "横0.1、縦0.1から横0.9、縦0.9まで、回転を道に合わせて、長さ0.03の黒い線を8本並べる。",
+            "0.31.0",
+        ),
+        (
+            "Line up 5 black points rotated with the path from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9.",
+            "0.28.0",
+        ),
     ] {
         let c = compile(text);
         assert_eq!(
@@ -1377,7 +1392,7 @@ fn two_point_rotation_and_conflict() {
             c.upstream_diagnostics(),
             c.downstream_diagnostics()
         );
-        assert_eq!(c.score().unwrap().version, "0.28.0");
+        assert_eq!(c.score().unwrap().version, version, "{text}");
     }
     let c = compile(
         "横0.1、縦0.1から横0.9、縦0.9まで、回転を道に合わせて、回転30度の長さ0.03の黒い線を8本並べる。",

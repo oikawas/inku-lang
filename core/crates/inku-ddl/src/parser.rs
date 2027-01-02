@@ -1122,14 +1122,12 @@ fn list_items<'a>(source: &str, tokens: &'a [NeutralToken]) -> Vec<&'a [NeutralT
         // The head's own spelling tells the language of its item.
         let english = source.as_bytes()[tokens[pair[0]].span.start_byte].is_ascii();
         let boundary = if english {
-            boundaries
-                .filter(|&at| {
-                    !matches!(
-                        tokens[at + 1].kind,
-                        NeutralTokenKind::GeometryKeyword { .. }
-                    )
-                })
-                .last()
+            boundaries.rfind(|&at| {
+                !matches!(
+                    tokens[at + 1].kind,
+                    NeutralTokenKind::GeometryKeyword { .. }
+                )
+            })
         } else {
             boundaries.next()
         };

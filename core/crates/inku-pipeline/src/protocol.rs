@@ -116,16 +116,27 @@ pub enum ProtocolError {
     /// A saved document or definition was written with a retired Saijiki edition; its host
     /// migrates it once and saves the result before the pipeline reads it (SPEC §3.3).
     SaijikiMigrationRequired,
+    /// A render the core refused. The envelope says `semantic_violation` and
+    /// names this render reason beside it.
+    #[serde(skip)]
+    RenderRefused(&'static str),
 }
 
 /// Stable pipeline failures are values, including at the generated-binding boundary.
 pub fn error_bytes(error: ProtocolError) -> Vec<u8> {
-    serde_json::to_vec(&serde_json::json!({
+    let (code, reason) = match error {
+        ProtocolError::RenderRefused(reason) => (ProtocolError::SemanticViolation, Some(reason)),
+        other => (other, None),
+    };
+    let mut envelope = serde_json::json!({
         "protocol": PROTOCOL_NAME, "version": PROTOCOL_VERSION, "kind": "error",
         "execution_id": null, "message_id": null, "sequence": null,
-        "payload": { "tag": "error", "version": 1, "code": error },
-    }))
-    .expect("closed error enum and literal envelope serialize")
+        "payload": { "tag": "error", "version": 1, "code": code },
+    });
+    if let Some(reason) = reason {
+        envelope["payload"]["reason"] = reason.into();
+    }
+    serde_json::to_vec(&envelope).expect("closed error enum and literal envelope serialize")
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]

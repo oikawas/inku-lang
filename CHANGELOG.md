@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- When a picture cannot be made at the final drawing step, the Web and inku-cli now say why if the drawing engine names a reason (for example, a mark is too large), and otherwise say that you can draw it again. While drawing with progress shown, this no longer appears as "unexpected error". The server log now records the run and the reason, without your text.
+
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.

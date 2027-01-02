@@ -1685,6 +1685,8 @@ pipeline の JSON view は同じ内容を `progress` に含める。Web が最�
 
 描画・履歴の再描画とユーザー管理では、入力の誤りや重複は従来の 4xx で返す。予期しない内部の失敗は 500（またはモデル呼び出しなどの 502）を返し、例外の型・内容・traceback は応答に含めず、ログで確かめる。これは`INKU_ENV`の値に関わらない。
 
+共有 pipeline が実行を断るのは内部の失敗ではない。`/api/paint` と pipeline の操作の経路は 422 を返し、`/api/paint/stream` は stream の開始後なら `status` 422 の `error` の行を送る。`detail` は `{code, message}` で、描画の拒みに描画 core が理由を名指した時は `reason` が加わる。`code` は `semantic_violation` のままで、`reason` は保存作品の描画の拒みと同じ符号（`mark_too_large`・`non_finite_value` など）である。Server は断った段を `pipeline_step_refused` としてログに一行残す。書くのは識別子と符号だけで、記述・DDL の本文・利用者の名・モデルの答えは書かない。
+
 ### 12.11 中間フィルタ（旧Stage 1.5）
 
 中間フィルタは LLM を使わない決定的な typed transformation である。入力は lock 検証済みの `CanonicalReady` typed meaning とし、自由 prose は受け取らない。出力は共有lowererが読むeffective DDL / typed meaningである。2026-09-27に`place:center`の焦点への読み替えと変奏の軸を外し、2026-10-04に明示変奏を廃止した。中間フィルタは入力の検証とeffective meaningの同一性だけを担う。

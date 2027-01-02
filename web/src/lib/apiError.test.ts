@@ -160,3 +160,15 @@ test('an unknown HTTP code has a drawing-specific sentence only for drawing', ()
 		assert.equal(describeDrawingApiErrorDetail({code: 'model_not_offered'}, 403, strings), strings.errorModelNotOffered);
 	}
 });
+
+test('a refused drawing says why when the core named a reason, and that it can be drawn again otherwise', () => {
+	const refused = { code: 'semantic_violation', message: 'semantic violation' };
+	for (const strings of [ja, en]) {
+		assert.equal(describeApiErrorDetail({ ...refused, reason: 'mark_too_large' }, 422, strings),
+			strings.errorScoreNotRenderable(strings.renderRefusalReason('mark_too_large')));
+		assert.equal(describeApiErrorDetail(refused, 422, strings), strings.errorPictureNotMade);
+	}
+	assert.equal(describeApiErrorDetail(refused, 422, ja), '絵にできませんでした。もう一度描けます。');
+	assert.equal(describeDrawingApiErrorDetail({ ...refused, reason: 'mark_too_large' }, 422, ja),
+		'このScoreは描けません: 大きすぎる印があります');
+});

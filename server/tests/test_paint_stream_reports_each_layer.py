@@ -18,6 +18,8 @@ from fastapi.testclient import TestClient
 from inku_server import pipeline_compat
 from inku_server.api_core.deps import _current_user
 from inku_server.api_core.routers import render
+from inku_server.pipeline_api import register_pipeline_errors
+from inku_server.pipeline_candidate import CandidateHostError
 
 DDL = "黒い円を中心に置く。"
 
@@ -260,3 +262,23 @@ def test_a_patch_to_approve_after_the_first_layer_arrives_as_an_error_event(monk
     assert [event["event"] for event in events] == ["stage1", "error"]
     assert events[1]["status"] == 409
     assert events[1]["detail"]["code"] == "pipeline_patch_approval_required"
+
+
+@pytest.mark.parametrize("reason", ["mark_too_large", None])
+def test_a_refused_final_render_answers_422_in_the_stream_and_over_http(monkeypatch, reason) -> None:
+    class Refusing(_Service):
+        def __init__(self):
+            super().__init__([_view(busy=False, document=DDL, score={"instructions": [{}]}, phase="score_ready")])
+
+        def command(self, owner, execution_id, command, *, reader_left=None):
+            raise CandidateHostError("semantic_violation", reason)
+
+    detail = {"code": "semantic_violation", "message": "semantic violation",
+              **({"reason": reason} if reason else {})}
+    events = _events(_client(monkeypatch, Refusing()).post("/api/paint/stream", json={"description": "円"}))
+    assert events[-1] == {"event": "error", "status": 422, "detail": detail}
+
+    client = _client(monkeypatch, Refusing())
+    register_pipeline_errors(client.app)
+    response = client.post("/api/paint", json={"description": "円"})
+    assert (response.status_code, response.json()) == (422, {"detail": detail})

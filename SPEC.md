@@ -2738,6 +2738,8 @@ The library filters description language as All, Japanese or English. `GET /api/
 
 Rendering, history redraws, and account administration retain their 4xx responses for invalid input or conflicts. Unexpected internal failures return 500 (or 502 for model calls and similar operations). Exception types, contents and tracebacks are omitted from responses and checked in the logs, regardless of `INKU_ENV`.
 
+When the shared pipeline refuses a run, the refusal is not an internal failure: `/api/paint` and the pipeline command routes answer 422, and `/api/paint/stream` sends an `error` event with `status` 422 once the stream has started. Their `detail` is `{code, message}`, plus `reason` when the render core named one for a refused render: `code` stays `semantic_violation` and `reason` is one of the saved-render refusal codes (for example `mark_too_large` or `non_finite_value`). The Server logs each refused step as `pipeline_step_refused` with identifiers and codes only, never the description, DDL, user name or model answer.
+
 ### 12.11 The Intermediate Filter (Formerly Stage 1.5)
 
 The intermediate filter is a deterministic typed transformation that uses no LLM. Its input

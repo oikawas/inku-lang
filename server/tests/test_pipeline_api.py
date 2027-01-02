@@ -512,6 +512,41 @@ _DDL_EDIT = {
 }
 
 
+def test_a_refused_render_answers_its_reason_and_logs_only_identifiers(tmp_path, caplog) -> None:
+    pipeline = _managed_pipeline(tmp_path)
+    service = pipeline.service()
+    render_for = service.render_for
+
+    def unpaintable(snapshot):
+        result = render_for(snapshot)
+        # A canvas no host could produce, so the real core refuses the render.
+        result["options"]["canvas"] = {"width": 1e7, "height": 1e7}
+        return result
+
+    service.render_for = unpaintable
+    owner = {"X-Owner": "author-1"}
+    with TestClient(pipeline.app(service)) as client:
+        created = client.post("/api/pipeline/variations", headers=owner,
+                              json={"kind": "description", "text": "One quiet black circle"}).json()
+        _wait_for(client, f"/api/pipeline/variations/{created['variation_id']}", owner, phase="score_ready")
+        with caplog.at_level(logging.WARNING, logger="inku_server.pipeline_candidate"):
+            refused = client.post(f"/api/pipeline/executions/{created['execution_id']}/commands",
+                                  headers=owner, json={"tag": "perform"})
+
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == {
+        "code": "semantic_violation", "message": "semantic violation", "reason": "invalid_score"}
+    (line,) = [record.getMessage() for record in caplog.records
+               if record.getMessage().startswith("pipeline_step_refused ")]
+    assert json.loads(line.removeprefix("pipeline_step_refused ")) == {
+        "execution_id": created["execution_id"], "variation_id": created["variation_id"],
+        "code": "semantic_violation", "reason": "invalid_score", "input": "render",
+        "phase": "score_ready", "action": None, "attempt": None,
+    }
+    for text in ("One quiet black circle", "place one black circle", "author-1"):
+        assert text not in line
+
+
 def _pause_after_idle(monkeypatch, *, fail: bool = False) -> tuple[threading.Event, threading.Event]:
     """Hold the first job after its worker has read the run as idle, before the job is done.
 

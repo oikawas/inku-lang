@@ -3,7 +3,8 @@
 # Locally" (ad hoc, no team): the Simulator's Keychain and the Files app's view of the app's Documents need the signed
 # app and its application identifier (ios-app step 2, 2026-11-08).
 # With --device, build for a connected iPad or iPhone instead, signed automatically by the team in INKU_IOS_TEAM (the
-# author's, never committed), copy the installed app's data aside, then install and launch it (ios-app steps 6 and 7d).
+# author's, never committed), then install and launch it (ios-app steps 6 and 7d). The installed app's data is neither
+# read nor copied unless --backup is also given (the author's rule, 2027-01-02: only for a migration the author names).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -16,7 +17,9 @@ DEVICE_NAME='iPad Pro 11-inch (M5)'
 # --device: a connected physical device (its UDID or name; default: the only connected physical device).
 PHYSICAL=false
 PHYSICAL_DEVICE=''
-# --device: where the installed app's data is copied before installing, one folder per device UDID. Never inside the
+# --backup (with --device only): copy the installed app's data aside before installing.
+TAKE_BACKUP=false
+# --backup: where the installed app's data is copied before installing, one folder per device UDID. Never inside the
 # checkout, whose ignored files are removed with the worktree (2026-11-13). INKU_IOS_DEVICE_BACKUPS (an absolute path)
 # chooses another place.
 BACKUP_ROOT="${INKU_IOS_DEVICE_BACKUPS:-$HOME/Library/Application Support/Inku Development/ios-device-backups}"
@@ -24,13 +27,15 @@ BACKUP_ROOT="${INKU_IOS_DEVICE_BACKUPS:-$HOME/Library/Application Support/Inku D
 LAUNCH_SETTLE_SECONDS=10
 
 usage() {
-    printf 'usage: apple/scripts/build-ios.sh [Debug|Release] [--run [DEVICE_NAME] | --device [UDID_OR_NAME]]\n' >&2
+    printf 'usage: apple/scripts/build-ios.sh [Debug|Release] [--run [DEVICE_NAME] | --device [UDID_OR_NAME] [--backup]]\n' >&2
     printf 'With --device, build for a connected physical iPad or iPhone (name it when several are connected), signed by\n' >&2
     printf 'the team in INKU_IOS_TEAM (Xcode must be\n' >&2
-    printf 'signed in to that team), copy the installed app'"'"'s Library/Application Support to\n' >&2
+    printf 'signed in to that team), then install and launch it with devicectl. The installed app'"'"'s data is not read\n' >&2
+    printf 'or copied.\n' >&2
+    printf 'With --device --backup, first copy the installed app'"'"'s Library/Application Support to\n' >&2
     printf '$INKU_IOS_DEVICE_BACKUPS/<UDID>/<time> (an absolute path outside the checkout; default\n' >&2
     printf '~/Library/Application Support/Inku Development/ios-device-backups; once a day for each device, the newest two\n' >&2
-    printf 'kept), then install and launch it with devicectl.\n' >&2
+    printf 'kept); when the data cannot be read, nothing is installed.\n' >&2
     printf 'Default: Release application and release Rust archives, for the iOS Simulator, signed to run locally.\n' >&2
     printf 'Set INKU_APPLE_PROFILE=debug to explicitly select debug Rust archives.\n' >&2
     printf 'With --run, boot the simulator device (default: %s) without opening Simulator.app,\n' "$DEVICE_NAME" >&2
@@ -67,16 +72,21 @@ while (( index < ${#arguments[@]} )); do
                 index=$((index + 1))
             fi
             ;;
+        --backup)
+            [[ "$TAKE_BACKUP" == false ]] || { usage; exit 2; }
+            TAKE_BACKUP=true
+            ;;
         *) usage; exit 2 ;;
     esac
     index=$((index + 1))
 done
 [[ "$PHYSICAL" == false || "$RUN_APP" == false ]] || { usage; exit 2; }
+[[ "$TAKE_BACKUP" == false || "$PHYSICAL" == true ]] || { usage; exit 2; }
 if [[ "$PHYSICAL" == true && -z "${INKU_IOS_TEAM:-}" ]]; then
     printf 'Set INKU_IOS_TEAM to the signing team ID (10 characters) for --device; it is not stored in the checkout.\n' >&2
     exit 2
 fi
-if [[ "$PHYSICAL" == true ]]; then
+if [[ "$TAKE_BACKUP" == true ]]; then
     case "$BACKUP_ROOT" in
         /*) ;;
         *) printf 'INKU_IOS_DEVICE_BACKUPS must be an absolute path: %s\n' "$BACKUP_ROOT" >&2; exit 2 ;;
@@ -180,27 +190,29 @@ done
 python3 "$APPLE/scripts/sync-ddl3d-viewer.py" --check --app "$APP"
 
 if [[ "$PHYSICAL" == true ]]; then
-    # The installed app's works and settings are copied aside first: installing can migrate its database at the
-    # next start, and the app starts right after the install (ios-app plan step 6).
-    # An app that has not stored anything yet (it never got past its first screen) has no Application Support.
-    # A device whose data cannot be read is not installed to: the copy would be missing (2026-12-27).
-    app_data="$(python3 "$APPLE/scripts/device_backups.py" app-data "$PHYSICAL_UDID" "$BUNDLE_ID")" \
-        || { printf 'Nothing was installed on %s.\n' "$PHYSICAL_UDID" >&2; exit 1; }
-    # The author's rule (2026-11-15): one copy a day for each device, and at most two kept (device_backups.py).
-    DEVICE_BACKUPS="$BACKUP_ROOT/$PHYSICAL_UDID"
-    if [[ "$app_data" != stored ]]; then
-        printf 'Not copied: %s has nothing to copy (%s).\n' "$PHYSICAL_UDID" "$app_data"
-    elif today_copy="$(python3 "$APPLE/scripts/device_backups.py" taken-today "$DEVICE_BACKUPS")"; then
-        printf 'Not copied: %s already has a copy taken today (%s).\n' "$PHYSICAL_UDID" "$today_copy"
-    else
-        # Outside the checkout (2026-11-13): copies under apple/build/ went with removed worktrees, taken for a cache.
-        BACKUP="$DEVICE_BACKUPS/$(date +%Y%m%d-%H%M%S)"
-        mkdir -p "$BACKUP"
-        xcrun devicectl device copy from --device "$PHYSICAL_UDID" --domain-type appDataContainer \
-            --domain-identifier "$BUNDLE_ID" --source "Library/Application Support" --destination "$BACKUP" \
-            || { printf 'Could not copy the installed app data from %s; nothing was installed.\n' "$PHYSICAL_UDID" >&2; exit 1; }
-        printf 'Copied the installed app data to %s\n' "$BACKUP"
-        python3 "$APPLE/scripts/device_backups.py" prune "$DEVICE_BACKUPS"
+    if [[ "$TAKE_BACKUP" == true ]]; then
+        # The installed app's works and settings are copied aside first: installing can migrate its database at the
+        # next start, and the app starts right after the install (ios-app plan step 6).
+        # An app that has not stored anything yet (it never got past its first screen) has no Application Support.
+        # A device whose data cannot be read is not installed to: the copy would be missing (2026-12-27).
+        app_data="$(python3 "$APPLE/scripts/device_backups.py" app-data "$PHYSICAL_UDID" "$BUNDLE_ID")" \
+            || { printf 'Nothing was installed on %s.\n' "$PHYSICAL_UDID" >&2; exit 1; }
+        # The author's rule (2026-11-15): one copy a day for each device, and at most two kept (device_backups.py).
+        DEVICE_BACKUPS="$BACKUP_ROOT/$PHYSICAL_UDID"
+        if [[ "$app_data" != stored ]]; then
+            printf 'Not copied: %s has nothing to copy (%s).\n' "$PHYSICAL_UDID" "$app_data"
+        elif today_copy="$(python3 "$APPLE/scripts/device_backups.py" taken-today "$DEVICE_BACKUPS")"; then
+            printf 'Not copied: %s already has a copy taken today (%s).\n' "$PHYSICAL_UDID" "$today_copy"
+        else
+            # Outside the checkout (2026-11-13): copies under apple/build/ went with removed worktrees, taken for a cache.
+            BACKUP="$DEVICE_BACKUPS/$(date +%Y%m%d-%H%M%S)"
+            mkdir -p "$BACKUP"
+            xcrun devicectl device copy from --device "$PHYSICAL_UDID" --domain-type appDataContainer \
+                --domain-identifier "$BUNDLE_ID" --source "Library/Application Support" --destination "$BACKUP" \
+                || { printf 'Could not copy the installed app data from %s; nothing was installed.\n' "$PHYSICAL_UDID" >&2; exit 1; }
+            printf 'Copied the installed app data to %s\n' "$BACKUP"
+            python3 "$APPLE/scripts/device_backups.py" prune "$DEVICE_BACKUPS"
+        fi
     fi
     xcrun devicectl device install app --device "$PHYSICAL_UDID" "$APP"
     xcrun devicectl device process launch --device "$PHYSICAL_UDID" --terminate-existing "$BUNDLE_ID"

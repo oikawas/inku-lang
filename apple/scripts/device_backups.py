@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keep a device's app data copies to the author's rule: one copy a day, at most two kept (2026-11-15).
 
-build-ios.sh --device copies the installed app's data into <backup root>/<UDID>/<YYYYMMDD-HHMMSS>[-<note>] before
+build-ios.sh --device --backup copies the installed app's data into <backup root>/<UDID>/<YYYYMMDD-HHMMSS>[-<note>] before
 installing. Every folder there whose name starts with a date and time is one copy, a note such as
 "-before-check" included.
 

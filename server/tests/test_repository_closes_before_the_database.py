@@ -93,8 +93,10 @@ def test_the_gate_has_something_to_watch() -> None:
     ]
     # Twelve when this gate was written. Retiring the Kotlin decision layers
     # (03bbd686) removed two of them with the old comparison and passthrough
-    # tests, and one has been added since.
-    assert len(watched) >= 11, (
+    # tests, and one has been added since. Removing the legacy Compose screens
+    # and their tests (226d2a476) and retiring the studio state and operations
+    # (0c250bc96) on 2027-01-02 left seven.
+    assert len(watched) >= 7, (
         f"only {len(watched)} instrumented classes build a repository;"
-        " 11 did after the decision layers were retired"
+        " 7 did after the legacy Compose screens and studio state were retired"
     )

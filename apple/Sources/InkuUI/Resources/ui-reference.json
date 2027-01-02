@@ -1,12 +1,12 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.750",
-  "build": "1843",
-  "buildDate": "2027-01-02T03:27:03.908Z",
+  "version": "v2.15.752",
+  "build": "1845",
+  "buildDate": "2027-01-02T04:36:04.129Z",
   "versions": {
     "ddlSpec": "47",
     "ddlEngine": "96",
-    "renderEngine": "130"
+    "renderEngine": "131"
   },
   "canvasMetadata": {
     "square": {
@@ -5202,7 +5202,7 @@
     }
   },
   "source": {
-    "commit": "11126ea3d99dddfcf16217347f446346c34c469b",
+    "commit": "4ee75399a7d4926cfa5e48cd87e0d30b9561c250",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "17d5a25a50158444d165faf846695320684038e88762759182fa7943e108d474",
@@ -5210,10 +5210,10 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "69a242d64f10f7a83f68111da2e2ab1cba78989a37ada711f46258c99e51e5a2",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "f67c6a961d88dcbe568ba7f4b34aeb96583b77d32c983e72cb85d653f15ef1b9",
-      "web/BUILD_NUMBER": "b993a681f80f3674b58c19679c4705c769d1a5b4a006571ee8508b0d29d930d7",
+      "web/APP_VERSION": "a6ead98552eae8ccaec58b529e1a276ab6253e78eef3877979f2f8e0571a2443",
+      "web/BUILD_NUMBER": "e193f241c81b8099b7cd653acf0df2f3c3ce7726ec98ce46f347273aa6408e06",
       "server/src/inku_server/layer_versions.py": "a653e4e74a590f1f7909881322e12b188af9fa084a3a995d2d6993290ccbb9cc",
-      "core/crates/inku-render/src/lib.rs": "d883f73a0ee5b039c4f4977c2b3d15262737ac11a937896df7e60d5a441313cc",
+      "core/crates/inku-render/src/lib.rs": "0a576aaddfa409f6e3737530076eb862125d0181a27320a57c6b1d575288d5f9",
       "web/src/lib/i18n/ja.ts": "cf18497a64df4f70e6c4de7910178cd7aa31baaff420bf6364d41a6ae473624a",
       "web/src/lib/i18n/types.ts": "db081933790278f1212eecc6cafb1d03c5a207a5a6a3a0e5828613ba37c7861c",
       "web/src/lib/i18n/en.ts": "ad3759e3e0cdd4850340435c91f35d795f3da8d26defb89697fc23bdd7fd7ca7"

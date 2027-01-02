@@ -103,33 +103,20 @@ class WorkConditionStripTest {
         assertNull(catalogFallbackNote(JSONObject("""{"catalog":{"id":"default","mode":"auto"}}"""), false, InkuStringsJa))
         assertNull(catalogFallbackNote(JSONObject("""{"catalog":{"id":"default","mode":"fixed","fallback":true}}"""), false, InkuStringsJa))
         assertNull(catalogFallbackNote(null, false, InkuStringsJa))
-        // The author's sample: the name, then why; no id in brackets and no "(auto failed, default)".
-        fun catalogRow(note: String?) = generationInfoSections(item(), null, note).flatMap { it.rows }
-            .first { it.field == GenerationInfoField.ColorCatalog }.value
-        assertEquals("inku Default — 記述からの自動選択に失敗し、既定にした", catalogRow("記述からの自動選択に失敗し、既定にした"))
-        assertEquals("inku Default — automatic selection from the image failed, so the default was used",
-            catalogRow("automatic selection from the image failed, so the default was used"))
-        assertEquals(generationInfoColorCatalogValue("{}", "default"), catalogRow(null))
     }
 
     @Test fun onlyTheRecordedNotationAppearsInConditionsAndWorkInformation() {
         val work = item().copy(drawRoute = "read_and_draw")
         fun context(value: String) = JSONObject("""{"config":{"description_ddl":{"placement":"$value"}}}""")
-        fun fields(item: HistoryItemEntity, saved: JSONObject?) = generationInfoSections(item, saved)
-            .flatMap { it.rows }.filter { it.field == GenerationInfoField.PositionNotation }
         for ((wire, ja, en) in listOf(Triple("words", "言葉と数", "Words and coordinates"),
             Triple("numbers", "数だけ", "Coordinates only"))) {
             val saved = context(wire)
             for ((strings, label) in listOf(InkuStringsJa to ja, InkuStringsEn to en)) {
                 val options = workConditionOptions(work, saved)
                 assertEquals(label, workConditionRows(options, false, strings).single { it.key == "placement" }.text)
-                assertEquals(label, generationInfoDisplayValue(fields(work, saved).single(), strings))
             }
-            assertTrue(fields(work.copy(drawRoute = "stages"), saved).isEmpty())
-            assertTrue(fields(work, saved.put("image_ddl", JSONObject())).isEmpty())
         }
         for (saved in listOf(null, JSONObject(), context("unknown"))) {
-            assertTrue(fields(work, saved).isEmpty())
             assertFalse(workConditionRows(workConditionOptions(work, saved), false, InkuStringsJa).any { it.key == "placement" })
         }
     }

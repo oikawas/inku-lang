@@ -28,7 +28,7 @@ class PhoneWiringTest {
     @Test
     fun theAppOpensThePhoneAndTheStartMovesNoScreen() {
         assertTrue(source("MainActivity.kt").readText().contains("{ InkuApp() }"))
-        assertTrue(source("ui/InkuApp.kt").readText().contains("legacy: Boolean = false"))
+        assertTrue(source("ui/InkuApp.kt").readText().contains("PhoneRoot(state, viewModel)"))
         val start = source("ui/InkuViewModel.kt").readText().substringAfter("repository.restoreActivePipeline() }").substringBefore(".onFailure")
         assertTrue(start.contains("phone.review.present(view)"))
         assertEquals(emptyList<String>(), names(start))

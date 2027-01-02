@@ -1,9 +1,6 @@
 package app.inku.mobile.ui.settings
 
 import app.inku.mobile.ui.SettingsPane
-import app.inku.mobile.ui.i18n.InkuStringsEn
-import app.inku.mobile.ui.i18n.InkuStringsJa
-import app.inku.mobile.ui.pluginStatusText
 import app.inku.mobile.ui.settingsPaneIcon
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -24,18 +21,6 @@ class PluginSettingsPageTest {
         assertEquals("some_new_code", PluginPackageProblems.text(problem("some_new_code"), english = true))
         assertEquals("package.json が UTF-8 ではありません。", PluginPackageProblems.failure("not_utf8", english = false))
         assertEquals("plugin_package_busy", PluginPackageProblems.failure("plugin_package_busy", english = false))
-    }
-
-    @Test
-    fun statusLinesInBothLanguages() {
-        assertEquals("Sky.nihonga を追加しました。新しい作品で使え、歳時記にも出ます。",
-            pluginStatusText(PluginSettingsStatus.Installed("Sky.nihonga"), InkuStringsJa))
-        assertEquals("Deleted Sky.nihonga.", pluginStatusText(PluginSettingsStatus.Deleted("Sky.nihonga"), InkuStringsEn))
-        assertEquals("次に作る作品で無効にしました。", pluginStatusText(PluginSettingsStatus.Switched("Nature.leaves", false), InkuStringsJa))
-        assertEquals("Enabled for new works.", pluginStatusText(PluginSettingsStatus.Switched("Nature.leaves", true), InkuStringsEn))
-        assertEquals("収録プラグインはありません。", InkuStringsJa.settingsPluginsEmpty)
-        assertEquals("No bundled plugins.", InkuStringsEn.settingsPluginsEmpty)
-        assertEquals("語の一覧（4）", InkuStringsJa.settingsPluginWords(4))
     }
 
     @Test

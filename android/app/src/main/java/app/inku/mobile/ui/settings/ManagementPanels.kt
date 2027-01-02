@@ -1,7 +1,5 @@
 package app.inku.mobile.ui.settings
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -19,20 +17,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import app.inku.mobile.DatabaseRestoreRestartRequired
@@ -41,7 +35,6 @@ import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.pipeline.SaijikiGenerated
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
-import app.inku.mobile.ui.SaijikiCategoryHeading
 import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.i18n.LocalUiLanguage
 import app.inku.mobile.ui.theme.Dimens
@@ -100,157 +93,6 @@ internal fun extractUnreadWords(
         .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
         .take(limit)
         .map { it.key to it.value }
-}
-
-@Composable
-internal fun SaijikiAndUnreadPanel(
-    viewModel: InkuViewModel,
-    header: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isEn = LocalUiLanguage.current.isEnglish
-    val context = LocalContext.current
-    val history by viewModel.historyItems.collectAsState()
-    var activeTab by remember { mutableStateOf(0) } // 0 = Saijiki, 1 = Unread words
-    var saijikiQuery by remember { mutableStateOf("") }
-    var copyMessage by remember { mutableStateOf<String?>(null) }
-
-    val unreadWords = remember(history) { extractUnreadWords(history) }
-
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Dimens.spaceXs),
-        verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-    ) {
-        header()
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-        ) {
-            listOf(
-                0 to (if (isEn) "Saijiki v5" else "歳時記 v5"),
-                1 to (if (isEn) "Unread (${unreadWords.size})" else "未読語 (${unreadWords.size})"),
-            ).forEach { (idx, label) ->
-                Surface(
-                    onClick = { activeTab = idx },
-                    shape = RoundedCornerShape(Dimens.radiusCard),
-                    color = if (activeTab == idx) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
-                    )
-                }
-            }
-        }
-
-        when (activeTab) {
-            0 -> {
-                OutlinedTextField(
-                    value = saijikiQuery,
-                    onValueChange = { saijikiQuery = it },
-                    label = { Text(if (isEn) "Filter vocabulary" else "語彙を検索") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                val q = saijikiQuery.trim().lowercase(Locale.US)
-                SaijikiGenerated.CATEGORIES.forEach { cat ->
-                    val words = if (isEn) cat.wordsEn else cat.wordsJa
-                    val descs = if (isEn) cat.descriptionsEn else cat.descriptionsJa
-                    val matched = words.indices.filter { idx ->
-                        q.isEmpty() || words[idx].lowercase(Locale.US).contains(q) ||
-                            (descs.getOrNull(idx)?.lowercase(Locale.US)?.contains(q) == true)
-                    }
-                    if (matched.isNotEmpty()) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(Dimens.radiusCard),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.spaceM),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-                            ) {
-                                SaijikiCategoryHeading(
-                                    cat.key,
-                                    if (isEn) "${cat.nameEn} (${matched.size})" else "${cat.nameJa}（${matched.size}）",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = Color.Unspecified,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                matched.take(12).forEach { idx ->
-                                    val desc = descs.getOrNull(idx).orEmpty()
-                                    Text(
-                                        text = if (desc.isNotBlank()) "${words[idx]} — $desc" else words[idx],
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            else -> {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(Dimens.radiusCard),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(Dimens.spaceM),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-                    ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                if (isEn) "Unread words ledger" else "未読語台帳",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (unreadWords.isNotEmpty()) {
-                                TextButton(onClick = {
-                                    val text = unreadWords.joinToString("\n") { (w, c) -> "$w ($c)" }
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    cm?.setPrimaryClip(ClipData.newPlainText("unread_words", text))
-                                    copyMessage = if (isEn) "Copied ledger to clipboard." else "未読語台帳をコピーしました。"
-                                }) {
-                                    Text(if (isEn) "Copy" else "コピー")
-                                }
-                            }
-                        }
-                        Text(
-                            if (isEn) "Terms appearing in your saved works that the Saijiki does not list." else "保存済み作品の記述に現れ、歳時記に無い語を一覧します。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        copyMessage?.let { msg ->
-                            Text(msg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                        if (unreadWords.isEmpty()) {
-                            Text(
-                                if (isEn) "No unread words detected." else "未読語は見つかりませんでした。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            unreadWords.forEach { (word, count) ->
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(word, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                                    Text("×$count", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 /**

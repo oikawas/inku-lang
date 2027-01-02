@@ -15,6 +15,9 @@ const MARGIN: f64 = 0.025;
 /// How far the end of a straight band goes on along its line, so that both
 /// corners of its cut leave the paper.
 const END: f64 = 0.08;
+/// How far at most a corner slides along its edge while it goes out along the
+/// side that reaches it.
+const SLIDE: f64 = 0.05;
 /// Whether the mark is laid on the page as stated, where its edges may bleed.
 pub(crate) fn bleeds(i: &Instruction, c: MarkContext<'_>) -> bool {
     // `clip_canvas` marks the body of a word.
@@ -46,25 +49,71 @@ fn edges(p: Point, c: MarkContext<'_>) -> [f64; 2] {
     ]
 }
 
-/// The corners of a face or a path in pixels, those on an edge moved out.
-pub(crate) fn out(i: &Instruction, c: MarkContext<'_>, points: Vec<Point>) -> Vec<Point> {
+/// A written path in pixels, its corners on an edge moved out. A path that
+/// comes back to its start is a ring; the two ends of an open one go straight
+/// out.
+pub(crate) fn out(i: &Instruction, c: MarkContext<'_>, mut points: Vec<Point>) -> Vec<Point> {
     if !bleeds(i, c) {
         return points;
     }
+    let ring = points.len() > 2 && points.first() == points.last();
+    if ring {
+        points.pop();
+    }
+    let mut drawn = corners_out(c, &points, ring);
+    if ring {
+        drawn.push(drawn[0]);
+    }
+    drawn
+}
+
+/// Each corner on an edge moved out past it. Where one side runs along the edge
+/// and the other comes in at a slant, the corner goes out along the slanted
+/// side, which keeps its direction. A corner of the paper goes out both ways. A
+/// tip that only touches the edge stays: no side of it can leave a gap there,
+/// and moving it would turn both of its sides.
+fn corners_out(c: MarkContext<'_>, points: &[Point], ring: bool) -> Vec<Point> {
+    let n = points.len();
+    let lengths = [c.canvas.width, c.canvas.height];
     let margin = c.canvas.unit() * MARGIN;
-    let moved = |value: f64, length: f64, side: f64| match side {
-        s if s < 0. => -margin,
-        s if s > 0. => length + margin,
-        _ => value,
-    };
-    points
-        .into_iter()
-        .map(|p| {
-            let [x, y] = edges(p, c);
-            Point::new(
-                moved(p.x, c.canvas.width, x),
-                moved(p.y, c.canvas.height, y),
-            )
+    let slide = c.canvas.unit() * SLIDE;
+    (0..n)
+        .map(|k| {
+            let p = [points[k].x, points[k].y];
+            let sides = edges(points[k], c);
+            let mut drawn = p;
+            for axis in 0..2 {
+                if sides[axis] != 0. {
+                    drawn[axis] = if sides[axis] < 0. {
+                        -margin
+                    } else {
+                        lengths[axis] + margin
+                    };
+                }
+            }
+            let end = !ring && (k == 0 || k + 1 == n);
+            let axis = usize::from(sides[0] == 0.);
+            if end || sides[axis] == 0. || sides[1 - axis] != 0. {
+                return Point::new(drawn[0], drawn[1]);
+            }
+            let neighbors = [points[(k + n - 1) % n], points[(k + 1) % n]];
+            let along = neighbors.map(|q| edges(q, c)[axis] == sides[axis]);
+            match along {
+                [false, false] => return points[k],
+                [true, true] => {}
+                _ => {
+                    let q = neighbors[usize::from(along[0])];
+                    let q = [q.x, q.y];
+                    let (out, reach) = (drawn[axis] - p[axis], p[axis] - q[axis]);
+                    // The side comes from inside the paper.
+                    if reach * out > 0. {
+                        let other = 1 - axis;
+                        let shift = (p[other] - q[other]) * out / reach;
+                        drawn[other] += shift.clamp(-slide, slide);
+                    }
+                }
+            }
+            Point::new(drawn[0], drawn[1])
         })
         .collect()
 }
@@ -72,8 +121,8 @@ pub(crate) fn out(i: &Instruction, c: MarkContext<'_>, points: Vec<Point>) -> Ve
 /// [`out`] for a Square, Triangle or Polygon, which bleeds only when painted or
 /// textured.
 pub(crate) fn face(i: &Instruction, c: MarkContext<'_>, corners: Vec<Point>) -> Vec<Point> {
-    if i.filled || i.surface.is_some() {
-        out(i, c, corners)
+    if (i.filled || i.surface.is_some()) && bleeds(i, c) {
+        corners_out(c, &corners, true)
     } else {
         corners
     }
@@ -268,16 +317,57 @@ mod tests {
                     [0.25,0.967],[0.224,0.983],[0.198,1.],[0.125,1.],[0.,1.],[0.,0.6]]}),
             );
             let outline = crate::marks::outline_contour(&i, c, false);
-            // Every point of the notch above the edge is on one of its two sides.
+            // Every point of the notch above the edge is on one of its stated
+            // sides, carried past the edge.
             for p in outline
                 .iter()
                 .filter(|p| p.x > 198. && p.x < 302. && p.y < 999. && p.y > 900.)
             {
                 let end = if p.x < 250. { 198. } else { 302. };
-                let (dx, dy) = (end - 250., 1025. - 967.);
+                let (dx, dy) = (end - 250., 1000. - 967.);
                 let off = ((p.x - 250.) * dy - (p.y - 967.) * dx).abs() / f64::hypot(dx, dy);
                 assert!(off < 1., "{p:?} {off}");
             }
+        });
+    }
+
+    #[test]
+    fn a_slanted_side_keeps_its_direction_past_the_edge() {
+        with(|c| {
+            let drawn = |points: &[[f64; 2]]| {
+                let pixels = points
+                    .iter()
+                    .map(|p| Point::new(p[0] * 1000., p[1] * 1000.))
+                    .collect();
+                out(&face(), c, pixels)
+                    .iter()
+                    .map(|p| [p.x.round(), p.y.round()])
+                    .collect::<Vec<_>>()
+            };
+            // A zigzag from the left edge to the right, closed along the bottom.
+            let shape = drawn(&[
+                [0., 0.42],
+                [0.062, 0.46],
+                [0.938, 0.46],
+                [1., 0.42],
+                [1., 1.],
+                [0., 1.],
+                [0., 0.42],
+            ]);
+            assert_eq!(shape[0], [-25., 404.]);
+            assert_eq!(shape[3], [1025., 404.]);
+            // The corners of the paper go out both ways.
+            assert_eq!(shape[4..6], [[1025., 1025.], [-25., 1025.]]);
+            assert_eq!(shape[6], shape[0]);
+            // A side all but along the edge slides no further than its limit.
+            let shallow = drawn(&[[0., 0.3], [0.005, 0.7], [0.5, 0.5], [0., 0.9], [0., 0.3]]);
+            assert_eq!(shallow[0], [-25., 250.]);
+            // A tip that only touches the edge keeps both of its sides.
+            let diamond = [[0.5, 0.], [0.7, 0.3], [0.5, 0.6], [0.3, 0.3], [0.5, 0.]];
+            assert_eq!(
+                drawn(&diamond),
+                diamond.map(|p| [p[0] * 1000., p[1] * 1000.])
+            );
         });
     }
 

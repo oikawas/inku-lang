@@ -564,14 +564,18 @@ fn outline_map(f: &Field, outline: &Outline, value: impl Fn(f64) -> f64) -> (Ele
         }
         let sigma = ((1.0 - s) * 1.2).max(0.02) / OUTLINE_TURN;
         let reach = (sigma * 3.0).ceil() as isize;
+        let kernel = (-reach..=reach)
+            .map(|d| {
+                let x = d as f64 / sigma;
+                (d, (1.0 - x * x / 9.0).max(0.0).dpowf(4.0))
+            })
+            .collect::<Vec<_>>();
         let round = |v: f64| (v * 10.0).round() / 10.0;
         let mut points = (0..OUTLINE_ANGLES)
             .map(|k| {
                 let (mut sum, mut weight) = (0.0, 0.0);
-                for d in -reach..=reach {
+                for &(d, g) in &kernel {
                     let at = (k as isize + d).rem_euclid(OUTLINE_ANGLES as isize) as usize;
-                    let x = d as f64 / sigma;
-                    let g = (1.0 - x * x / 9.0).max(0.0).dpowf(4.0);
                     sum += radius[at] * g;
                     weight += g;
                 }

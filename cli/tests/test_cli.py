@@ -3789,6 +3789,31 @@ def test_a_ddl_export_file_gives_its_ddl_and_plugins_and_plain_text_stays_ddl():
     assert (parsed.work_id, parsed.output) == ("work-1", "out.json")
 
 
+def test_lineage_show_takes_the_first_characters_of_a_work_id(monkeypatch, capsys):
+    work_id = "2e9ccaa4-1111-4222-8333-444444444444"
+    asked = []
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def request(self, method, path, **kwargs):
+            asked.append(path)
+            if path == "/api/history":
+                return {"items": [{"id": work_id}], "total": 1}, None
+            if path == f"/api/history/{work_id}/lineage":
+                return {"focus_node_id": "n", "nodes": [{"id": "n"}], "edges": []}, None
+            raise cli.CliError("HTTP 404: lineage not found")
+
+    monkeypatch.setattr(cli, "ApiClient", FakeClient)
+    assert cli.main(["lineage", "show", "2e9ccaa4"]) == 0
+    assert "Work lineage:" in capsys.readouterr().out
+    assert asked[-1] == f"/api/history/{work_id}/lineage"
+    asked.clear()
+    assert cli.main(["lineage", "show", work_id]) == 0
+    assert asked == [f"/api/history/{work_id}/lineage"]
+
+
 REPLAY_WORK = {
     "id": "work-1",
     "lineage_node_id": "node-1",

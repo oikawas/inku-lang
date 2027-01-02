@@ -336,6 +336,10 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 
 `--all-tools WORD` は画材のキーか日本語・英語の名で指定します。`--tool`・`--index`・`--mode per_sentence`・`--list` とは併用できません。
 
+### 描画の枠が空くのを待つ
+
+`export-animation`、`refine perform` の `--kind tool`・`ground`・`arrangement`・`fit`、`replay` は、Server の描画の枠が埋まっている（503 `render capacity is full`）と、`Retry-After` に従って待ってから送り直します。待つのは最初の 503 から 60 秒までで、待つ事は標準エラーに 1 行出ます。60 秒で空かなければ 503 を表示して終わります。`paint`、`batch`、作品の保存は送り直しません。
+
 ## プラグインと参照
 
 | コマンド | 内容 |
@@ -447,7 +451,7 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 
 ### 描画待ちの503から続ける
 
-描画の順番や枠を待ち切れずに503になり、メッセージに `execution_id` があれば、表示されたIDで `inku-cli execution perform EXECUTION_ID` を実行します。同じ依頼を送り直すと、新しい実行でAIをもう一度使います。CLIは自動で再送しません。`execution perform` は結果をJSONで出力します。元の依頼に `--save-history` を付けなかった場合は、`result.svg` から絵を取り出します。
+描画の順番や枠を待ち切れずに503になり、メッセージに `execution_id` があれば、表示されたIDで `inku-cli execution perform EXECUTION_ID` を実行します。同じ依頼を送り直すと、新しい実行でAIをもう一度使います。この場合、CLIは自動で再送しません。`execution perform` は結果をJSONで出力します。元の依頼に `--save-history` を付けなかった場合は、`result.svg` から絵を取り出します。
 
 ### 409の承認・作者編集待ちから続ける
 
@@ -490,7 +494,7 @@ AIエージェントによる自動生成、評価、および系譜ツリーを
   ```sh
   uv run inku-cli lineage show WORK_ID --depth 3
   ```
-  指定した作品IDを中心に、親・子ノードの関係をコンソール上にツリーテキスト表示します。`--json` を指定すると生JSONで出力します。
+  指定した作品IDを中心に、親・子ノードの関係をコンソール上にツリーテキスト表示します。指定できるのは作品の UUID（全文か、一意に決まる先頭の文字）と、系譜の節の ID（全文）です。`--json` を指定すると生JSONで出力します。
 
 ### 2. 推敲と派生生成 (refine)
 既存作品を親ノードとして紐付け、局所的な別案を生成・保存します。

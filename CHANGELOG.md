@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- `inku-cli lineage show` now also accepts the first characters of a work ID. When the server's render slots are full, animation export, refinements of tool, ground, color arrangement and canvas fit, and `replay` wait up to 60 seconds and try again. Line-by-line GIFs of one work are now much smaller, with the same look and timing.
+
 - With inku-cli you can export a work drawn line by line or a sequence of works as a GIF or APNG. You can also change the drawing tool for every sentence at once and find saved work IDs and caption details.
 
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.

@@ -161,6 +161,39 @@ T = TypeVar("T")
 class CliError(RuntimeError):
     """Expected command-line failure."""
 
+class RenderCapacityFull(CliError):
+    """The server had no free render slot and said when to ask again."""
+
+    def __init__(self, message: str, retry_after: float) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+_RENDER_WAIT_LIMIT_SECONDS = 60.0
+
+def _send_when_render_free(send: Callable[[], T]) -> T:
+    """Send again while the server's render slots are full, for up to a minute.
+
+    Only for a request that calls no model and saves nothing, so that sending it
+    twice costs and keeps nothing more. Never for paint, batch, compose or
+    POST /api/history. The minute counts from the first refusal.
+    """
+    deadline: float | None = None
+    while True:
+        try:
+            return send()
+        except RenderCapacityFull as exc:
+            wait = max(1.0, exc.retry_after)
+            now = time.monotonic()
+            first = deadline is None
+            if deadline is None:
+                deadline = now + _RENDER_WAIT_LIMIT_SECONDS
+            if now + wait > deadline:
+                raise
+            if first:
+                print(f"render capacity is full; waiting and sending again "
+                      f"(up to {_RENDER_WAIT_LIMIT_SECONDS:g} seconds)", file=sys.stderr)
+            time.sleep(wait)
+
 @dataclass(frozen=True)
 class CliConfig:
     base_url: str = DEFAULT_BASE_URL
@@ -410,9 +443,14 @@ class ApiClient:
                 # existed -- it is just given after asking, not instead.
                 raise CliError("not logged in; run `inku-cli login` first") from exc
             message = exc.reason
+            capacity_full = False
             try:
                 parsed_error = json.loads(exc.read().decode("utf-8"))
                 message = parsed_error.get("detail") or parsed_error.get("message") or str(parsed_error)
+                capacity_full = exc.code == 503 and (
+                    message.get("code") == "render_capacity_full" if isinstance(message, dict)
+                    else message == "render capacity is full"
+                )
                 # A refusal with a machine code answers {"code", "message"}.
                 if isinstance(message, dict):
                     hint = _pipeline_continue_hint(message)
@@ -424,7 +462,10 @@ class ApiClient:
                 pass
             retry_after = exc.headers.get("Retry-After") if exc.code in (429, 503) else None
             suffix = f" (Retry-After: {retry_after})" if retry_after else ""
-            raise CliError(f"HTTP {exc.code}: {message}{suffix}") from exc
+            text = f"HTTP {exc.code}: {message}{suffix}"
+            if capacity_full and retry_after and retry_after.isdigit():
+                raise RenderCapacityFull(text, float(retry_after)) from exc
+            raise CliError(text) from exc
         except urllib.error.URLError as exc:
             raise CliError(f"failed to connect to {self.base_url}: {exc.reason}") from exc
 
@@ -4166,7 +4207,7 @@ def command_replay(args: argparse.Namespace) -> int:
     if not isinstance(work.get("score"), dict):
         raise CliError("the saved work has no Score to replay")
     try:
-        rendered, _ = client.request(
+        rendered, _ = _send_when_render_free(lambda: client.request(
             "POST",
             "/api/render-score",
             data={
@@ -4176,7 +4217,7 @@ def command_replay(args: argparse.Namespace) -> int:
                 "work_id": work["id"],
                 "replay_saved_work": True,
             },
-        )
+        ))
     except CliError as exc:
         raise CliError(f"the server must answer POST /api/render-score: {exc}") from exc
     if not isinstance(rendered, dict):
@@ -4395,9 +4436,9 @@ def command_export_animation(args: argparse.Namespace) -> int:
             payload[key] = value
     if args.no_ddl:
         payload["show_ddl"] = False
-    raw, response = client.request_raw(
+    raw, response = _send_when_render_free(lambda: client.request_raw(
         "POST", "/api/history/export-animation", data=payload, headers={"Accept": f"image/{fmt}"}
-    )
+    ))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(raw)
     result = {"ids": ids, "path": str(out), "bytes": len(raw), "format": fmt}
@@ -4745,22 +4786,28 @@ def command_watermark_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _fetch_lineage(client: ApiClient, ref: str, depth: int, limit: int) -> dict[str, Any]:
+    """The lineage of a work ID, or of a lineage node ID."""
+    query = {"descendant_depth": depth, "node_limit": limit}
+    try:
+        data, _ = client.request("GET", f"/api/history/{ref}/lineage", query=query)
+    except CliError:
+        data, _ = client.request("GET", f"/api/lineage/{ref}", query=query)
+    return data
+
+
 def command_lineage(args: argparse.Namespace) -> int:
     config = load_config()
     client = _configured_client(args, config)
     if args.lineage_cmd == "show":
         try:
-            data, _ = client.request(
-                "GET",
-                f"/api/history/{args.item_id}/lineage",
-                query={"descendant_depth": args.depth, "node_limit": args.limit}
-            )
+            data = _fetch_lineage(client, args.item_id, args.depth, args.limit)
         except CliError:
-            data, _ = client.request(
-                "GET",
-                f"/api/lineage/{args.item_id}",
-                query={"descendant_depth": args.depth, "node_limit": args.limit}
-            )
+            if _WORK_ID_RE.fullmatch(args.item_id.strip().lower()):
+                raise
+            # The first characters of a work's UUID: name the work in full.
+            work_id = _fetch_history_item_by_id(client, args.item_id, include_svg=False)["id"]
+            data = _fetch_lineage(client, work_id, args.depth, args.limit)
         if args.json:
             _print_json(data)
         else:
@@ -4895,6 +4942,11 @@ def _variant_plan(client: ApiClient, work_id: str, args: argparse.Namespace) -> 
     return plan
 
 
+def _render_variant(client: ApiClient, path: str, body: dict[str, Any]) -> dict[str, Any]:
+    data, _ = _send_when_render_free(lambda: client.request("POST", path, data=body))
+    return data
+
+
 def _refine_variant(client: ApiClient, target: dict[str, Any], args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, Any]]:
     """Draw a saved work with one thing changed, as the Web's refinement does.
 
@@ -4904,9 +4956,9 @@ def _refine_variant(client: ApiClient, target: dict[str, Any], args: argparse.Na
     work_id = str(target["id"])
     wild = {"wild": True} if args.wild else {}
     if args.kind == "fit":
-        data, _ = client.request("POST", "/api/render-canvas-fit", data={"work_id": work_id, "canvas_aspect": args.canvas_aspect})
+        data = _render_variant(client, "/api/render-canvas-fit", {"work_id": work_id, "canvas_aspect": args.canvas_aspect})
     elif args.kind == "ground":
-        data, _ = client.request("POST", "/api/render-ground-variant", data={"work_id": work_id, "material": args.material, **wild})
+        data = _render_variant(client, "/api/render-ground-variant", {"work_id": work_id, "material": args.material, **wild})
     elif args.kind == "arrangement":
         index = args.index
         if index is None:
@@ -4914,7 +4966,7 @@ def _refine_variant(client: ApiClient, target: dict[str, Any], args: argparse.Na
             if not entries:
                 raise CliError("the Server lists no color arrangement for this work")
             index = entries[0]["index"]
-        data, _ = client.request("POST", "/api/render-color-arrangement", data={"work_id": work_id, "index": index, **wild})
+        data = _render_variant(client, "/api/render-color-arrangement", {"work_id": work_id, "index": index, **wild})
     else:
         mode = args.mode or "uniform"
         if args.tool:
@@ -4932,7 +4984,7 @@ def _refine_variant(client: ApiClient, target: dict[str, Any], args: argparse.Na
             if index >= len(entries):
                 raise CliError(f"the Server lists {len(entries)} tool change(s) for this work; --index {index} is not one of them")
             tools = entries[index]["tools"]
-        data, _ = client.request("POST", "/api/render-tool-variant", data={"work_id": work_id, "mode": mode, "tools": tools, **wild})
+        data = _render_variant(client, "/api/render-tool-variant", {"work_id": work_id, "mode": mode, "tools": tools, **wild})
     data.setdefault("ddl", target.get("ddl"))
     metadata = data.get("derivation_metadata")
     return data, metadata if isinstance(metadata, dict) else {}
@@ -6514,7 +6566,7 @@ def build_parser() -> argparse.ArgumentParser:
     lineage_sub = lineage.add_subparsers(dest="lineage_cmd", required=True)
     
     lineage_show = lineage_sub.add_parser("show", help="show lineage nodes and the first eight characters of visible work IDs")
-    lineage_show.add_argument("item_id", help="history item ID or lineage node ID")
+    lineage_show.add_argument("item_id", help="work ID (or its first characters) or lineage node ID")
     lineage_show.add_argument("--depth", type=int, default=2, help="descendant search depth")
     lineage_show.add_argument("--limit", type=int, default=200, help="max lineage edges to load, counted outward from the work's node (default 200)")
     lineage_show.add_argument("--json", action="store_true", help="output raw JSON")

@@ -1,4 +1,6 @@
+import io
 import json
+import urllib.error
 from types import SimpleNamespace
 
 import pytest
@@ -65,3 +67,68 @@ def test_duplicate_after_expansion_is_not_exported(exports, tmp_path, capsys):
     assert cli.main(["export-animation", WORK_A, WORK_A[:12], "-o", str(tmp_path / "a.gif")]) == 2
     assert "duplicate" in capsys.readouterr().err
     assert not exports
+
+
+class _Answer:
+    headers: dict = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self):
+        return b"frames"
+
+
+def _full_server(monkeypatch, refusals):
+    """urlopen that refuses `refusals` times as a full server does, on a clock that only sleeping moves."""
+    seen = SimpleNamespace(sent=0, slept=[])
+
+    def urlopen(request, **kwargs):
+        seen.sent += 1
+        if seen.sent <= refusals:
+            body = {"detail": {"code": "render_capacity_full", "message": "render capacity is full"}}
+            raise urllib.error.HTTPError(request.full_url, 503, "Service Unavailable", {"Retry-After": "20"},
+                                         io.BytesIO(json.dumps(body).encode()))
+        return _Answer()
+
+    monkeypatch.setattr(cli.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(cli.time, "monotonic", lambda: float(sum(seen.slept)))
+    monkeypatch.setattr(cli.time, "sleep", seen.slept.append)
+    return seen
+
+
+def _send(client):
+    return cli._send_when_render_free(lambda: client.request_raw("POST", "/api/history/export-animation", data={}))
+
+
+def test_full_render_capacity_is_waited_out(monkeypatch, capsys):
+    seen = _full_server(monkeypatch, 2)
+    raw, _ = _send(cli.ApiClient("http://server"))
+    assert (raw, seen.sent, seen.slept) == (b"frames", 3, [20.0, 20.0])
+    assert len(capsys.readouterr().err.splitlines()) == 1
+
+
+def test_full_render_capacity_is_given_up_after_a_minute(monkeypatch):
+    seen = _full_server(monkeypatch, 99)
+    with pytest.raises(cli.CliError, match="HTTP 503: render capacity is full"):
+        _send(cli.ApiClient("http://server"))
+    assert (seen.sent, sum(seen.slept)) == (4, 60.0)
+
+
+def test_saving_a_refinement_is_not_sent_again(monkeypatch, capsys):
+    saves = []
+
+    def request(self, method, path, **kwargs):
+        if path == "/api/history":
+            saves.append(path)
+            raise cli.RenderCapacityFull("HTTP 503: render capacity is full", 1)
+        return {"svg": "<svg/>"}, None
+
+    monkeypatch.setattr(cli.ApiClient, "request", request)
+    monkeypatch.setattr(cli, "_fetch_history_item_by_id", lambda *a, **kw: {"id": WORK_A, "lineage_node_id": "node"})
+    monkeypatch.setattr(cli.time, "sleep", lambda seconds: pytest.fail("a save was waited for"))
+    assert cli.main(["refine", "perform", WORK_A, "--kind", "ground", "--material", "paper", "--save-history"]) == 2
+    assert len(saves) == 1

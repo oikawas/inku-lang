@@ -562,3 +562,43 @@ def test_sequence_root_estimate_is_never_wider_than_the_rasterized_frame():
             assert least_width is not None, name
             width = Image.open(BytesIO(svg_to_png(svg, height=height))).width
             assert least_width <= width, (name, height, least_width, width)
+
+
+def test_line_animation_gif_keeps_every_frame_and_its_time(monkeypatch):
+    """Only the changes are written, and each frame still reads as the picture it was made from."""
+    import json
+    import inku_render
+    from PIL import ImageChops, ImageDraw
+
+    names = [str(count) for count in range(1, 11)]
+    monkeypatch.setattr(inku_render, "pipeline_line_animation", lambda _payload: json.dumps({
+        "frames": [{"svg": name} for name in names], "matches_saved_svg": True, "outcome": "complete",
+    }).encode())
+    colors = ["red", "green", "blue", "black", (184, 137, 26), (66, 66, 69)]
+
+    def picture(svg):
+        image = Image.new("RGBA", (96, 64), (254, 254, 254, 255))
+        for index in range(int(svg)):
+            ImageDraw.Draw(image).rectangle((index * 9, 8, index * 9 + 6, 50), fill=colors[index % len(colors)])
+        return image
+
+    def raster(svg, height, font_files):
+        output = BytesIO()
+        picture(svg).save(output, format="PNG")
+        return output.getvalue()
+
+    monkeypatch.setattr(animation_export, "svg_to_png", raster)
+    payload, _, _ = animation_export.build_layer_animation(
+        {}, output_format="gif", hold_seconds=0.5, replay="reverse", resolution="1k", height_px=64,
+    )
+    forward = [names[-1], *names]
+    expected = [*forward, *forward[-2:0:-1]]
+    gif = Image.open(BytesIO(payload))
+    assert (gif.n_frames, gif.size, gif.info["loop"]) == (len(expected), (96, 64), 0)
+    for index, name in enumerate(expected):
+        gif.seek(index)
+        assert gif.info["duration"] == 500
+        assert ImageChops.difference(gif.convert("RGB"), picture(name).convert("RGB")).getbbox() is None, index
+    gif.seek(2)
+    assert gif.disposal_method == 1
+    assert gif.tile[0][1] != (0, 0, 96, 64)

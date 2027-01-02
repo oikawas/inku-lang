@@ -335,6 +335,10 @@ This example pairs a work with a child drawn with a different tool. `refine perf
 
 `--all-tools WORD` accepts a tool key or its Japanese or English name. It cannot be combined with `--tool`, `--index`, `--mode per_sentence` or `--list`.
 
+### Waiting for a render slot
+
+When the Server's render slots are full (503 `render capacity is full`), `export-animation`, `refine perform` with `--kind tool`, `ground`, `arrangement` or `fit`, and `replay` wait as `Retry-After` says and send the request again. They wait up to 60 seconds from the first 503 and print one line on standard error. If no slot frees in that time, they report the 503 and exit. `paint`, `batch` and saving a work are never sent again.
+
 ## Plugins and reference
 
 | Command | Contents |
@@ -444,7 +448,7 @@ When retrying a write API, passing the same Idempotency-Key prevents a work and 
 
 ### Continuing after a render capacity 503
 
-If a 503 reports that the render wait expired and includes an `execution_id`, run `inku-cli execution perform EXECUTION_ID` with that ID. Do not resubmit the original request. That starts a new run and calls the AI again. The CLI never resubmits it automatically. `execution perform` prints JSON. If the original request omitted `--save-history`, read the drawing from `result.svg` in that JSON.
+If a 503 reports that the render wait expired and includes an `execution_id`, run `inku-cli execution perform EXECUTION_ID` with that ID. Do not resubmit the original request. That starts a new run and calls the AI again. The CLI does not resubmit such a request automatically. `execution perform` prints JSON. If the original request omitted `--save-history`, read the drawing from `result.svg` in that JSON.
 
 ### Continuing after a 409 approval / author-edit response
 
@@ -488,7 +492,7 @@ Show a work's derivation tree.
   ```sh
   uv run inku-cli lineage show WORK_ID --depth 3
   ```
-  Prints the parent and child relations around the given work id as a text tree. `--json` prints the raw JSON instead.
+  Prints the parent and child relations around the given work id as a text tree. `--json` prints the raw JSON instead. Name the work by its UUID, in full or by a unique prefix, or by a full lineage node ID.
 
 ### 2. Refinement and derived works
 

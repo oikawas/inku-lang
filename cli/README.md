@@ -1865,7 +1865,7 @@ usage: inku-cli lineage show [-h] [--depth DEPTH] [--limit LIMIT] [--json]
                              item_id
 
 positional arguments:
-  item_id        history item ID or lineage node ID
+  item_id        work ID (or its first characters) or lineage node ID
 
 options:
   -h, --help     show this help message and exit

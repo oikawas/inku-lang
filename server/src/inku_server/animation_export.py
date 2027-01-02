@@ -26,6 +26,9 @@ TRANSITION_STEPS = {"1k": 6, "4k": 4, "8k": 2}
 MAX_ENCODED_PIXELS = 150_000_000
 _TOO_MANY_LAYER_FRAMES = "this resolution and replay setting produce too many frames"
 _TOO_MANY_SEQUENCE_FRAMES = "this resolution and transition pattern produce too many frames"
+# The frames a shared GIF palette is read from, and the size each is reduced to.
+_PALETTE_SAMPLES = 8
+_PALETTE_SAMPLE_PIXELS = 1_000_000
 
 # The root start tag of a saved SVG, read without an XML parser (see
 # _sequence_least_width). Only the forms below are read; anything else -- a
@@ -94,6 +97,39 @@ def _transition_frames(
             white.close()
 
 
+def _shared_palette(frames: list[Image.Image]) -> Image.Image:
+    """One palette for every frame, read from a few frames spread over the animation.
+
+    It leaves one of the 256 entries free for the writer's unchanged pixels.
+    NEAREST keeps the sampled colors as they are, and MAXCOVERAGE keeps the
+    white of the paper white.
+    """
+    last = len(frames) - 1
+    picked = sorted({round(i * last / (_PALETTE_SAMPLES - 1)) for i in range(_PALETTE_SAMPLES)})
+    width, height = frames[0].size
+    scale = min(1.0, math.sqrt(_PALETTE_SAMPLE_PIXELS / (width * height)))
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    sheet = Image.new("RGB", (size[0], size[1] * len(picked)))
+    for row, index in enumerate(picked):
+        with frames[index].convert("RGB") as opaque:
+            sheet.paste(opaque.resize(size, Image.Resampling.NEAREST), (0, row * size[1]))
+    try:
+        return sheet.quantize(colors=255, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
+    finally:
+        sheet.close()
+
+
+def _gif_frames(frames: list[Image.Image], palette: Image.Image | None) -> list[Image.Image]:
+    if palette is None:
+        return [frame.convert("P", palette=Image.Palette.ADAPTIVE, colors=256) for frame in frames]
+    converted = []
+    for frame in frames:
+        with frame.convert("RGB") as opaque:
+            # No dithering: its noise would move between frames and be written again.
+            converted.append(opaque.quantize(palette=palette, dither=Image.Dither.NONE))
+    return converted
+
+
 def _encode_frames(
     frames: list[Image.Image],
     durations: list[int],
@@ -101,7 +137,14 @@ def _encode_frames(
     *,
     play_once: bool = False,
     apng_disposal: Literal[0, 2] = 2,
+    gif_changes_only: bool = False,
 ) -> bytes:
+    """Encode the frames.
+
+    With ``gif_changes_only`` a GIF keeps each frame on screen and writes only
+    what the next one changes, in one shared palette; for frames that build on
+    each other. Otherwise every GIF frame is whole and has its own palette.
+    """
     output = BytesIO()
     if output_format == "apng":
         frames[0].save(
@@ -116,18 +159,17 @@ def _encode_frames(
             compress_level=6,
         )
     else:
-        gif_frames = [
-            frame.convert("P", palette=Image.Palette.ADAPTIVE, colors=256)
-            for frame in frames
-        ]
+        palette = _shared_palette(frames) if gif_changes_only else None
+        gif_frames = _gif_frames(frames, palette)
         try:
             options = {
                 "format": "GIF",
                 "save_all": True,
                 "append_images": gif_frames[1:],
                 "duration": durations,
-                "disposal": 2,
-                "optimize": False,
+                "disposal": 1 if gif_changes_only else 2,
+                # With disposal 1 Pillow writes unchanged pixels as transparent.
+                "optimize": gif_changes_only,
             }
             if not play_once:
                 options["loop"] = 0
@@ -135,6 +177,8 @@ def _encode_frames(
         finally:
             for frame in gif_frames:
                 frame.close()
+            if palette is not None:
+                palette.close()
     return output.getvalue()
 
 
@@ -379,6 +423,7 @@ def build_layer_animation(
             play_once=replay == "once",
             # Keep the canvas behind cropped APNG updates, including the final hold.
             apng_disposal=0,
+            gif_changes_only=True,
         )
         return payload, bool(result.get("matches_saved_svg")), str(result.get("outcome", "unknown"))
     finally:

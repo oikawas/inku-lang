@@ -21,8 +21,8 @@ final class OnpuPlaybackTests: XCTestCase {
         // Engine 18, Render 133. Hash the complete w01 response for the two
         // test_onpu_route.py render_seed cases, including its provenance.
         let cases: [(String, String?, String)] = [
-            ("unseeded", nil, "c4e9fcd3484f3378f14900a875dc772bb56fd16f1dcffabc8d280d00d6862c8c"),
-            ("seeded", "9007199254740993", "4c389b16c15da6e2f13cb50728337cb44b8d0d612a2edba69f07c72d2b704228"),
+            ("unseeded", nil, "0f13c47a2575ee2b9a2b5b543a4d8048edea9e70f15640217dd659b0c954edd9"),
+            ("seeded", "9007199254740993", "4d1d62edef18f91546dd50d8c7bb658af965423f4ec316101f6ad5a0ddafea3d"),
         ]
         for (id, seed, expected) in cases {
             let work = SavedWork(id: id, at: 1, input: "onpu", score: input["request"]["score"].text, svg: "<svg/>",

@@ -1628,6 +1628,12 @@ fn centerline(
     };
     if let Some(points) = &i.path {
         let pixels: Vec<_> = points.iter().copied().map(pixel).collect();
+        // An open band keeps its road and gains a stretch past each end.
+        let closed = pixels.len() > 2 && pixels.first() == pixels.last();
+        if !stated && i.stroke_width.is_some() && !closed {
+            let road = inku_score::polyline::smooth_as(&pixels, &pixels);
+            return crate::page_edge::extended(i, context, road);
+        }
         let drawn = if !stated && (i.is_outline_face() || i.stroke_width.is_some()) {
             crate::page_edge::out(i, context, pixels.clone())
         } else {

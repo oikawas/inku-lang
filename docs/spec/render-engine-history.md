@@ -462,7 +462,7 @@ before sign-in.
 - A narrow watercolor line is a line of water with changes of tone instead of a grey tube full of speckle (I-867).
 - The brush marks of a tilted large square or polygon tilt with it.
 - An outward fade on squares, triangles, polygons and cloud shapes follows the outline and ends at the edge (I-871; oil pastel and the painting knife stay as they were).
-- A band that reaches the paper's edge at a slant goes on past it in the same direction (I-866).
+- A winding band follows its written points right up to the paper's edge and goes on past it the way it was heading (I-866).
 
 Saved pictures keep their appearance until redrawn.
 

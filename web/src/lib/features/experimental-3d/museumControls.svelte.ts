@@ -19,10 +19,13 @@ export function museumNotice(now:{
 export class Exhibit<S extends {shown:string;dispose():void}> {
 	scene=$state.raw<S>();
 	unavailable=$state(false);
+	/** It has painted its first picture. Until then its canvas is black. */
+	painted=$state(false);
 	shows(kind:string|undefined) {return !!this.scene && this.scene.shown===kind;}
-	show(next:S) {
+	show(next:S, painted=false) {
 		this.scene?.dispose();
 		this.scene=next;
+		this.painted=painted;
 		this.unavailable=false;
 	}
 	/** It cannot be drawn any more, or could not be made. */
@@ -33,6 +36,7 @@ export class Exhibit<S extends {shown:string;dispose():void}> {
 	clear() {
 		this.scene?.dispose();
 		this.scene=undefined;
+		this.painted=false;
 		this.unavailable=false;
 	}
 }

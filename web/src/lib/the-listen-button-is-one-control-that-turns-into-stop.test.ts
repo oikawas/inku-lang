@@ -57,6 +57,8 @@ test('L-2: first on the right corner row, before Exhibit', () => {
 	assert.match(MUSEUM, /\.museum-launch :global\(\.inku-icon\)\{width:18px;height:18px\}/);
 	assert.match(PANEL, /\{listenControl\}/);
 	assert.match(PANEL, /<ListenButton workId=\{listenWorkId\} blockedReason=\{listenBlockedReason\} \{developerMode\} \/>/);
+	// Exhibit can be made anew while the music plays, and hears only of changes.
+	assert.match(MUSEUM, /status=current\.snapshot\.status;\s*return current\.subscribe\(/);
 	// An unsaved candidate over its parent plays nothing.
 	assert.match(PANEL, /const listenWorkId = \$derived\(unsavedRefinementPreview \|\| !result \? null : currentHistoryId\);/);
 });

@@ -222,6 +222,12 @@ export function open3d(canvas:HTMLCanvasElement) {
 	return gl;
 }
 
+/** Let go of a canvas. Browsers keep few contexts, and one left to the collector
+ * still counts. */
+export function releaseBoard(canvas:HTMLCanvasElement) {
+	canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+}
+
 /** Linking, asking for errors and reading paint all wait for whatever is still to
  * be painted. This lets the graphics finish first and leaves the page free. */
 export async function painted(gl:WebGL2RenderingContext, pause:Pause) {

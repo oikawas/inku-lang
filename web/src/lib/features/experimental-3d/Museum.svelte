@@ -3,6 +3,7 @@
 	import type { PaintResult } from '../run/current-work';
 	import type { OnpuPlayer, OnpuSnapshot } from '../onpu/player';
 	import { prepareMuseum, suits, svgURL, chamber, type Scene } from './museum';
+	import { releaseBoard } from './relief';
 	import { readBackdrop, setBackdrop, skyPhase, type Sky } from './museumSky';
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
@@ -51,7 +52,7 @@
 	let caption=$state(false);
 	let status=$state<OnpuSnapshot['status']>('idle');
 	let preparing=$state(false);
-	let owned=false, frame=0, abort:AbortController|undefined;
+	let owned=false, frame=0, limit=0, abort:AbortController|undefined;
 	type Scenes=Awaited<ReturnType<typeof prepareMuseum>>;
 	const exhibit=new Exhibit<Scenes>(), ready=$derived(!!exhibit.scene);
 	// The shapes stay when the scene goes, and what suits the work once known.
@@ -59,6 +60,8 @@
 	const words=$derived(!!title.trim() || !!description.trim());
 	$effect(()=>{
 		const current=player;
+		// It may play already, and tells only of changes.
+		status=current.snapshot.status;
 		return current.subscribe(s=>{status=s.status;});
 	});
 	const performing=$derived(status==='playing'||status==='paused');
@@ -99,6 +102,7 @@
 		options.open=false;
 		abort?.abort();
 		cancelAnimationFrame(frame);
+		clearTimeout(limit);
 		exhibit.clear();
 		shapes=suited=undefined;
 		for(const id of [...boards]) removeBoard(id);
@@ -125,8 +129,6 @@
 	}
 	function removeBoard(id:number){
 		if(id===front) guard?.abort();
-		// Browsers keep few contexts, and one left to the collector still counts.
-		canvases.get(id)?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
 		boards=boards.filter(other=>other!==id);
 	}
 	function showBoard(id:number){
@@ -148,6 +150,7 @@
 		if(pos!==null) {
 			try {
 				drawNow(exhibit.scene,pos);
+				exhibit.painted=true;
 			} catch {
 				exhibit.lose();
 				return;
@@ -155,10 +158,15 @@
 		}
 		frame=requestAnimationFrame(draw);
 	}
+	/** Ends an exhibition still not ready after half a minute, also when an answer never comes. */
+	function limitWait(){
+		clearTimeout(limit);
+		limit=window.setTimeout(()=>{if(notice==='preparing') finish();},30000);
+	}
 	async function prepare(text:string, prepared?:Scene){
 		const signal=abort!.signal;
 		shapes=prepared;
-		const timer=setTimeout(()=>{if(!signal.aborted && preparing) finish();},30000);
+		limitWait();
 		try {
 			const id=await addBoard();
 			if(signal.aborted) return;
@@ -173,22 +181,23 @@
 		} catch {
 			if(!signal.aborted) exhibit.lose();
 		} finally {
-			clearTimeout(timer);
 			if(!signal.aborted) preparing=false;
 		}
 	}
 	async function applyStyle(next:MuseumStyle, attempt:AbortSignal){
-		const signal=abort!.signal;
-		const text=exhibitionMix(originalScore,next);
-		const [apply,colour]=await Promise.all([exhibit.scene?.prepareMix(text,next),exhibitionAudio(text,next)]);
-		signal.throwIfAborted();
-		attempt.throwIfAborted();
-		if(player.snapshot.workId!==workId || !await player.switchMix(text,attempt,colour)) throw Error('mix unavailable');
-		signal.throwIfAborted();
-		apply?.();
-		style=next;
-		setStyle(next);
-		owned=true;
+		const exhibition=abort!.signal, {signal,wait,done}=withinTime(30000,exhibition,attempt);
+		try {
+			const text=exhibitionMix(originalScore,next);
+			const [apply,colour]=await wait(Promise.all([exhibit.scene?.prepareMix(text,next),exhibitionAudio(text,next)]));
+			signal.throwIfAborted();
+			if(player.snapshot.workId!==workId || !await player.switchMix(text,signal,colour)) throw Error('mix unavailable');
+			// What plays by now is the new one, also when another was chosen meanwhile.
+			exhibition.throwIfAborted();
+			apply?.();
+			style=next;
+			setStyle(next);
+			owned=true;
+		} finally {done();}
 	}
 	// Made ready out of sight while the present scene plays on, and put in its
 	// place with the picture of the same moment.
@@ -207,7 +216,7 @@
 					if(position===null) throw Error('performance ended');
 					drawNow(made,position);
 					const last=front;
-					exhibit.show(made);
+					exhibit.show(made,true);
 					shapes=made.scene;
 					if(next==='auto') suited=made.shown;
 					showBoard(id);
@@ -242,6 +251,7 @@
 		caption=intro && words;
 		stage='show';
 		preparing=true;
+		limitWait();
 		const music=readMusic();
 		style=readStyle();
 		view=readView(workId);
@@ -327,11 +337,11 @@
 	<div class="room">
 		<div class="art">
 			{#if original}
-				<img src={original} alt={title} class:conceal={ready} />
+				<img src={original} alt={title} class:conceal={ready && exhibit.painted} />
 			{/if}
 			{#each boards as id (id)}
-				<canvas class:conceal={!ready || id!==front} ondblclick={()=>{if(options.doublePressEnds) finish();}}
-					{@attach canvas=>{canvases.set(id,canvas);return ()=>{canvases.delete(id);};}}></canvas>
+				<canvas class:conceal={!ready || !exhibit.painted || id!==front} ondblclick={()=>{if(options.doublePressEnds) finish();}}
+					{@attach canvas=>{canvases.set(id,canvas);return ()=>{releaseBoard(canvas);canvases.delete(id);};}}></canvas>
 			{/each}
 			{#snippet titles()}
 				<div class="titles">

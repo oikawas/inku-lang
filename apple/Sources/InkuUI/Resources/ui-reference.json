@@ -1,12 +1,12 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.747",
-  "build": "1840",
-  "buildDate": "2027-01-02T01:56:08.765Z",
+  "version": "v2.15.749",
+  "build": "1842",
+  "buildDate": "2027-01-02T03:08:49.647Z",
   "versions": {
     "ddlSpec": "47",
     "ddlEngine": "96",
-    "renderEngine": "128"
+    "renderEngine": "129"
   },
   "canvasMetadata": {
     "square": {
@@ -384,6 +384,7 @@
         "errorModelNotOffered": "このモデルはこのサーバーで公開されていません。設定で、公開されているモデルを選んでください。",
         "errorDbWriteLocked": "管理者がサーバーへの書き込みをロックしています。ロックが外れてから、もう一度試してください。",
         "errorSaijikiMigrationRequired": "この作品は旧い歳時記（v1）の語で保存されていて、移行が済むまで開けません。管理者に連絡してください。",
+        "errorPictureNotMade": "絵にできませんでした。もう一度描けます。",
         "errorSvgLimitBindingUnavailable": "サーバーの描画エンジンがSVG上限設定に対応していないため、この作品は保存されませんでした。",
         "stopBtn": "停止",
         "runStageCatalog": "色カタログ",
@@ -2646,6 +2647,7 @@
         "errorModelNotOffered": "This model is not offered on this server. Choose one of the offered models in Settings.",
         "errorDbWriteLocked": "An administrator has locked writes to the server. Try again once the lock is off.",
         "errorSaijikiMigrationRequired": "This work was saved in the words of the retired Saijiki (v1) and cannot be opened until it is migrated. Ask the administrator.",
+        "errorPictureNotMade": "The picture could not be made. You can draw it again.",
         "errorSvgLimitBindingUnavailable": "The server’s drawing engine does not support the SVG limit setting, so this work was not saved.",
         "stopBtn": "Stop",
         "runStageCatalog": "Color catalog",
@@ -5200,7 +5202,7 @@
     }
   },
   "source": {
-    "commit": "6d9be6e6bc9c2f761a9e064d351d90d3ae8b63cc",
+    "commit": "69a62e4dd9f0c6d06537bb7b1ae8347ecce71c92",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "17d5a25a50158444d165faf846695320684038e88762759182fa7943e108d474",
@@ -5208,13 +5210,13 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "69a242d64f10f7a83f68111da2e2ab1cba78989a37ada711f46258c99e51e5a2",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "cbe37f0ec118b4f1361aba8a2ba912269f5b71f52f20f3c91e89a4c402d4d4ae",
-      "web/BUILD_NUMBER": "d5871d4d5d8733f77c7be92b9407867a637ce6df9cf84cc6989b269e4ffaf09f",
+      "web/APP_VERSION": "f07210e9dbeba03fa1ef11e3b1d42ec8f239a56a0585ec144414d8fe7f57d00f",
+      "web/BUILD_NUMBER": "fdb72a33dd9dbb91540956ac4b9e1f4c5f129741cdc865e899a7c27d59666f31",
       "server/src/inku_server/layer_versions.py": "a653e4e74a590f1f7909881322e12b188af9fa084a3a995d2d6993290ccbb9cc",
-      "core/crates/inku-render/src/lib.rs": "a5cf5c3cf502d8b6519f2b566eb4a7d4e4a09a87c98434bff74adb50e0366a94",
-      "web/src/lib/i18n/ja.ts": "10b1d7afc38f119e67a15ffa51f62b7352c4f2445638335b55e77847775bc91f",
-      "web/src/lib/i18n/types.ts": "751469c63d38e328615b6d6465afe2ffc9e17ea9d423e229c296d4888e2ad408",
-      "web/src/lib/i18n/en.ts": "8f53d8d0745d5423d2a08a5d0a199cc8fe10d9258e18f17dc585b87d570cbdc7"
+      "core/crates/inku-render/src/lib.rs": "7db59dddf94fc29782f9120fcfabfdd6c021a7839d625e822e9c171a0a419962",
+      "web/src/lib/i18n/ja.ts": "cf18497a64df4f70e6c4de7910178cd7aa31baaff420bf6364d41a6ae473624a",
+      "web/src/lib/i18n/types.ts": "db081933790278f1212eecc6cafb1d03c5a207a5a6a3a0e5828613ba37c7861c",
+      "web/src/lib/i18n/en.ts": "ad3759e3e0cdd4850340435c91f35d795f3da8d26defb89697fc23bdd7fd7ca7"
     },
     "tooltipKeys": [
       "tooltipAppRailHelp",

@@ -44,9 +44,9 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         let onpu = try ExactJSON(data: data)
         XCTAssertEqual(onpu["seed"].string, "14315741823210067899")
         XCTAssertEqual(onpu["engine_version"], .integer(18))
-        XCTAssertEqual(onpu["provenance"]["render_engine_version"].string, "128")
+        XCTAssertEqual(onpu["provenance"]["render_engine_version"].string, "129")
         XCTAssertEqual(onpu["provenance"]["mapping_asset_sha256"].string, "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4")
-        XCTAssertEqual(onpu["provenance"]["material_digest"].string, "64442f4ec099b1dedfed1a4a8ca2e95c89f3ea4ab388d792d3dfb82259ae05ba")
+        XCTAssertEqual(onpu["provenance"]["material_digest"].string, "7dd9265ce9e0db34eb7273b601e6547b3ae18986ccddec44d80eeb57fb9cac07")
         let json = try JSONSerialization.data(withJSONObject: JSONSerialization.jsonObject(with: data),
                                               options: [.sortedKeys, .withoutEscapingSlashes])
         var hash = SHA256()
@@ -54,7 +54,7 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         withUnsafeBytes(of: UInt64(json.count).bigEndian) { hash.update(bufferPointer: $0) }
         hash.update(data: json)
         XCTAssertEqual(hash.finalize().map { String(format: "%02x", $0) }.joined(),
-                       "aca1d004f18fe62a7e2fecbc6ceddd5072ff28015f71c40676878ef24077786d")
+                       "64036e11a06ea280f3e407fe314ac9eb9c900b0554ba8e8b75a9034380a03252")
     }
 
     func testSharedSavedWorkFixtures() throws {

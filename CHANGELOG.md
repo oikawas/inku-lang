@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The color stage now keeps the colors of layers that mix a color by overlapping: see-through washes, watercolor and broad fading areas of any color, lines in the ground color, and the lower of two overlaid lines of different colors. This stops, for example, a sandy ground turning gray or a dark blue ground turning pale blue. As a result, more works keep all their colors at this stage. Saved works look the same as before.
-
-- Descriptions of how something is painted, such as "painted with a brush", are now less likely to add thin streak lines or clusters of ellipses. The AI is asked to show the brushwork through the face's brushmarks and tool, and to draw overlapping short strokes as very thick short lines. Saved works look the same.
-
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.
@@ -1246,6 +1242,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.749 (2027-01-02 / Build 1842)
+
+- The color stage now keeps the colors of layers that mix a color by overlapping: see-through washes, watercolor and broad fading areas of any color, lines in the ground color, and the lower of two overlaid lines of different colors. This stops, for example, a sandy ground turning gray or a dark blue ground turning pale blue. As a result, more works keep all their colors at this stage. Saved works look the same as before.
+
+- Descriptions of how something is painted, such as "painted with a brush", are now less likely to add thin streak lines or clusters of ellipses. The AI is asked to show the brushwork through the face's brushmarks and tool, and to draw overlapping short strokes as very thick short lines. Saved works look the same.
 
 ## v2.15.748 (2027-01-02 / Build 1841)
 

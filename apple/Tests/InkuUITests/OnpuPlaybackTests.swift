@@ -18,11 +18,11 @@ final class OnpuPlaybackTests: XCTestCase {
         let database = try InkuDatabase(url: directory.appendingPathComponent("onpu.sqlite"))
         let host = PipelineHost(database: database)
 
-        // Engine 18, Render 130. Hash the complete w01 response for the two
+        // Engine 18, Render 131. Hash the complete w01 response for the two
         // test_onpu_route.py render_seed cases, including its provenance.
         let cases: [(String, String?, String)] = [
-            ("unseeded", nil, "952c8774f3229be84c6f36febea642150febc01259df281a3981bd059096a220"),
-            ("seeded", "9007199254740993", "98b312660218a741b17ab8f4c0d52cbaa0c370676063b18ecebea24ec55df504"),
+            ("unseeded", nil, "ab9c84ee23c527b062171c0ec8e873985586963fc1f5c3bd6784fec0d4c0c929"),
+            ("seeded", "9007199254740993", "82ebf5a374700be25a604e03d49f7be81fbc00392d15ce2be06d932ed54ceb56"),
         ]
         for (id, seed, expected) in cases {
             let work = SavedWork(id: id, at: 1, input: "onpu", score: input["request"]["score"].text, svg: "<svg/>",
@@ -32,7 +32,7 @@ final class OnpuPlaybackTests: XCTestCase {
             let bytes = try await host.onpu(workID: id, drawingLimits: nil)
             let json = try ExactJSON(data: bytes)
             XCTAssertEqual(json["engine_version"], .integer(18), id)
-            XCTAssertEqual(json["provenance"]["render_engine_version"], .string("130"), id)
+            XCTAssertEqual(json["provenance"]["render_engine_version"], .string("131"), id)
             let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
             XCTAssertEqual(hash, expected, id)
         }

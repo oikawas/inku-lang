@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `130` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `131` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `18` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `96` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `47` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,16 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 131 — Brush marks along the road, narrow watercolor, tilted faces, contour fades and band ends
+
+- Brush marks on a wide winding band bend along its road (I-869).
+- A narrow watercolor line is a line of water with changes of tone instead of a grey tube full of speckle (I-867).
+- The brush marks of a tilted large square or polygon tilt with it.
+- An outward fade on squares, triangles, polygons and cloud shapes follows the outline and ends at the edge (I-871; oil pastel and the painting knife stay as they were).
+- A band that reaches the paper's edge at a slant goes on past it in the same direction (I-866).
+
+Saved pictures keep their appearance until redrawn.
 
 ## engine 130 — Straight sides, knots on broad lines, lines on an edge and the paper's edge
 

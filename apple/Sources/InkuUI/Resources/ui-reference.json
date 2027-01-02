@@ -1,12 +1,12 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.752",
-  "build": "1845",
-  "buildDate": "2027-01-02T04:36:04.129Z",
+  "version": "v2.15.753",
+  "build": "1846",
+  "buildDate": "2027-01-02T05:09:36.318Z",
   "versions": {
-    "ddlSpec": "47",
-    "ddlEngine": "96",
-    "renderEngine": "131"
+    "ddlSpec": "48",
+    "ddlEngine": "97",
+    "renderEngine": "132"
   },
   "canvasMetadata": {
     "square": {
@@ -5202,7 +5202,7 @@
     }
   },
   "source": {
-    "commit": "4ee75399a7d4926cfa5e48cd87e0d30b9561c250",
+    "commit": "9d1bfbfb9c44cb6c65158063165ba817ce85f5aa",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "17d5a25a50158444d165faf846695320684038e88762759182fa7943e108d474",
@@ -5210,10 +5210,10 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "69a242d64f10f7a83f68111da2e2ab1cba78989a37ada711f46258c99e51e5a2",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "a6ead98552eae8ccaec58b529e1a276ab6253e78eef3877979f2f8e0571a2443",
-      "web/BUILD_NUMBER": "e193f241c81b8099b7cd653acf0df2f3c3ce7726ec98ce46f347273aa6408e06",
-      "server/src/inku_server/layer_versions.py": "a653e4e74a590f1f7909881322e12b188af9fa084a3a995d2d6993290ccbb9cc",
-      "core/crates/inku-render/src/lib.rs": "0a576aaddfa409f6e3737530076eb862125d0181a27320a57c6b1d575288d5f9",
+      "web/APP_VERSION": "81a534e1b57d711107da82d2b0ccac201ffeece3fdf5f2f4eec1b2445f34bbc9",
+      "web/BUILD_NUMBER": "bfe06772924132eb6745be50d5d1560b959a9f9e32bd9d4453fd9eb0db5bdb64",
+      "server/src/inku_server/layer_versions.py": "7be1f3042c33af8c24f82ff2079cb06dd7b16e97824b2a30b179506d5d07e37c",
+      "core/crates/inku-render/src/lib.rs": "96b0c0dd146041740007e7b1674116782d1b32ef4ebaee09d51cae47d5fdb4f7",
       "web/src/lib/i18n/ja.ts": "cf18497a64df4f70e6c4de7910178cd7aa31baaff420bf6364d41a6ae473624a",
       "web/src/lib/i18n/types.ts": "db081933790278f1212eecc6cafb1d03c5a207a5a6a3a0e5828613ba37c7861c",
       "web/src/lib/i18n/en.ts": "ad3759e3e0cdd4850340435c91f35d795f3da8d26defb89697fc23bdd7fd7ca7"

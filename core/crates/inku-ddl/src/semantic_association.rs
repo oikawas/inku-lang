@@ -2381,6 +2381,20 @@ fn collect_pre_head_phrase_ownership(
         .iter()
         .map(|(span, _)| span.start_byte)
         .collect::<BTreeSet<_>>();
+    // The heads whose width is the width of their ring (I-875).
+    let ring_head_starts = clause_stream
+        .clauses
+        .iter()
+        .flat_map(|clause| &clause.atoms)
+        .filter_map(|atom| match atom {
+            ClauseAtom::CoreRole(term)
+                if matches!(term.canonical_surface_ja.as_str(), "円" | "楕円" | "弧") =>
+            {
+                Some(term.span.start_byte)
+            }
+            _ => None,
+        })
+        .collect::<BTreeSet<_>>();
     let genitive_marker_starts = attachment_evidence
         .evidence
         .iter()
@@ -2459,7 +2473,15 @@ fn collect_pre_head_phrase_ownership(
                 ClauseAtom::FunctionWord {
                     geometry_keyword: Some(keyword),
                     ..
-                } if crate::parser::is_numeric_size_keyword(*keyword) => {}
+                } if crate::parser::is_numeric_size_keyword(*keyword) => {
+                    // A ring's width goes with its own shape where a sentence
+                    // names two; without this nothing claims it.
+                    if *keyword == crate::GeometryKeyword::StrokeWidth
+                        && ring_head_starts.contains(&head_span.start_byte)
+                    {
+                        ownership.insert(head_span, span);
+                    }
+                }
                 ClauseAtom::FunctionWord {
                     exact_decimal: Some(_),
                     ..

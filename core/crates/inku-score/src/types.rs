@@ -1309,6 +1309,12 @@ pub struct Instruction {
     pub path: Option<Vec<Point>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke_width: Option<[f64; 2]>,
+    /// The width of the ring a Circle, an Ellipse or an Arc is painted as, in
+    /// short-edge units (I-875). A reader without this field draws the thin
+    /// outline, which is why it is not `stroke_width`: that reader refuses a
+    /// `stroke_width` on anything but a line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline_width: Option<f64>,
     pub primitive: Primitive,
     #[serde(default)]
     pub note: Option<String>,
@@ -1408,6 +1414,20 @@ impl Instruction {
         self.path
             .as_ref()
             .is_some_and(|p| p.len() >= 3 && p.first() == p.last())
+    }
+
+    /// The width of the ring this mark is painted as: a Circle, an Ellipse or
+    /// an Arc other than a crescent, without a fill or a texture.
+    #[must_use]
+    pub fn ring_width(&self) -> Option<f64> {
+        self.outline_width.filter(|_| {
+            matches!(
+                self.primitive,
+                Primitive::Circle | Primitive::Ellipse | Primitive::Arc
+            ) && self.arc_form != Some(ArcForm::Crescent)
+                && !self.filled
+                && self.surface.is_none()
+        })
     }
 
     pub fn uses_path_geometry(&self) -> bool {
@@ -2855,6 +2875,15 @@ impl Score {
                 {
                     return Err("fade_within requires a single non-point mark");
                 }
+            }
+            if let Some(width) = mark.outline_width
+                && (!matches!(
+                    mark.primitive,
+                    Primitive::Circle | Primitive::Ellipse | Primitive::Arc
+                ) || mark.arc_form == Some(ArcForm::Crescent)
+                    || !(width > 0. && width <= 1.))
+            {
+                return Err("invalid outline width");
             }
             if !mark.uses_path_geometry() {
                 continue;

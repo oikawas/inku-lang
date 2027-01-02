@@ -3,7 +3,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 const EXPECTED_SCHEMA_DIGEST: &str =
-    "79d6ba0d08f9ff9f357cdb8590ef29a6591a9ef4b85ffc38f7f336bac9b07616";
+    "17594fe487394ad750e86301e889e885e22d3d8475b7dd4f2b5fe25bac14a068";
 
 #[test]
 fn canonical_score_schema_identity_is_stable() {

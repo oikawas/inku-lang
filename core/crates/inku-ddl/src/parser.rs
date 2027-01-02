@@ -1081,44 +1081,121 @@ fn stroke_width_offsets(source: &str, tokens: &[NeutralToken]) -> Vec<usize> {
         }
         let group = &tokens[start..=i];
         start = i + 1;
+        let is_width = |token: &NeutralToken| {
+            matches!(
+                token.kind,
+                NeutralTokenKind::GeometryKeyword {
+                    keyword: GeometryKeyword::Width
+                }
+            )
+        };
         // A height makes this a conventional size pair in either order.
-        // Leave both dimensions and their diagnostics to the geometry reader.
-        if group.iter().any(|token| {
+        // Leave both dimensions and their diagnostics to the geometry reader,
+        // except for an ellipse, whose other width is the width of its ring.
+        let has_height = group.iter().any(|token| {
             matches!(
                 token.kind,
                 NeutralTokenKind::GeometryKeyword {
                     keyword: GeometryKeyword::Height
                 }
             )
-        }) {
-            continue;
-        }
+        });
         let mut heads = group.iter().filter_map(|token| match &token.kind {
             NeutralTokenKind::SaijikiWord {
                 category_key,
                 canonical_surface_ja,
                 ..
-            } if category_key == "katachi" => Some(canonical_surface_ja.as_str()),
+            } if category_key == "katachi" && canonical_surface_ja != "半円" => {
+                Some(canonical_surface_ja.as_str())
+            }
             NeutralTokenKind::ConstrainedShape { .. } => Some(""),
             _ => None,
         });
-        if matches!(heads.next(), Some("線" | "自由線")) && heads.next().is_none() {
-            offsets.extend(
+        match (heads.next(), heads.next()) {
+            (Some("線" | "自由線"), None) if !has_height => offsets.extend(
                 group
                     .iter()
-                    .filter(|t| {
-                        matches!(
-                            t.kind,
-                            NeutralTokenKind::GeometryKeyword {
-                                keyword: GeometryKeyword::Width
-                            }
-                        )
-                    })
+                    .filter(|t| is_width(t))
                     .map(|t| t.span.start_byte),
-            );
+            ),
+            (Some(head @ ("円" | "楕円" | "弧")), None) => {
+                offsets.extend(ring_width_offset(source, head, group, has_height));
+            }
+            _ => {}
         }
     }
     offsets
+}
+
+/// The one width of a sentence's circle, ellipse or arc that is the width of
+/// its ring (I-875), or `None` where the sentence keeps the reading it had: a
+/// painted or textured shape, a width range, or an ellipse without its
+/// width-and-height pair.
+fn ring_width_offset(
+    source: &str,
+    head: &str,
+    group: &[NeutralToken],
+    has_height: bool,
+) -> Option<usize> {
+    let mut empty = false;
+    for token in group {
+        if let NeutralTokenKind::SaijikiWord {
+            category_key,
+            canonical_surface_ja,
+            ..
+        } = &token.kind
+            && category_key == "omote"
+        {
+            if canonical_surface_ja != "空" {
+                return None;
+            }
+            empty = true;
+        }
+    }
+    // A circle or an ellipse is filled unless it is said to be empty; an arc
+    // is a stroke without a word.
+    if head != "弧" && !empty || head != "楕円" && has_height {
+        return None;
+    }
+    let keywords: Vec<(usize, GeometryKeyword)> = group
+        .iter()
+        .enumerate()
+        .filter_map(|(at, token)| match token.kind {
+            NeutralTokenKind::GeometryKeyword { keyword } => Some((at, keyword)),
+            _ => None,
+        })
+        .collect();
+    let mut paired = false;
+    let mut alone = Vec::new();
+    for (k, &(at, keyword)) in keywords.iter().enumerate() {
+        if keyword != GeometryKeyword::Width {
+            continue;
+        }
+        if keywords
+            .get(k + 1)
+            .is_some_and(|next| next.1 == GeometryKeyword::Height)
+        {
+            paired = true;
+        } else {
+            alone.push(group[at].span);
+        }
+    }
+    let [span] = alone.as_slice() else {
+        return None;
+    };
+    if head == "楕円" && !paired {
+        return None;
+    }
+    let (_, width) = crate::numeric_range::stroke_at(
+        source,
+        span.end_byte,
+        if source[span.start_byte..].starts_with('幅') {
+            ResolvedInstructionLanguage::Ja
+        } else {
+            ResolvedInstructionLanguage::En
+        },
+    )?;
+    width.filter(|[a, b]| a == b).map(|_| span.start_byte)
 }
 
 /// A full stop between digits is a decimal point.

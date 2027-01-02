@@ -856,6 +856,14 @@ class Instruction(BaseModel):
         exclude_if=lambda value: value is None,
     )
 
+    outline_width: Annotated[
+        Optional[float],
+        _output_description("Width of the ring a circle, ellipse or arc is painted as, as a fraction of the shorter canvas side."),
+    ] = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+    )
+
     @model_validator(mode="after")
     def _path_geometry(self) -> "Instruction":
         if (self.path is not None or self.stroke_width is not None) and self.primitive not in {"line", "free_line"}:
@@ -864,6 +872,12 @@ class Instruction(BaseModel):
             raise ValueError("invalid stroke path")
         if self.stroke_width and not all(0 < w <= 1 for w in self.stroke_width):
             raise ValueError("invalid stroke width")
+        if self.outline_width is not None and (
+            self.primitive not in {"circle", "ellipse", "arc"}
+            or self.arc_form == "crescent"
+            or not 0 < self.outline_width <= 1
+        ):
+            raise ValueError("invalid outline width")
         if self.arrangement and self.arrangement.follow_path and (self.rotation is not None or self.path or self.arrangement.count < 2):
             raise ValueError("invalid path rotation")
         return self

@@ -123,8 +123,128 @@ fn continued(end: Point, second: Point, third: Point, straight: Point) -> Point 
     Point::new(end.x - a * (twice * ux - vx), end.y - a * (twice * uy - vy))
 }
 
+/// The curve of an open line or a band. I-874: a side written with its midpoint
+/// is straight and turns at its ends.
 pub fn smooth(points: &[Point]) -> Vec<Point> {
+    curve(points, written_sides(points))
+}
+
+/// The road of things placed along a path, which I-874 does not change.
+pub fn smooth_row(points: &[Point]) -> Vec<Point> {
     curve(points, None)
+}
+
+/// The midpoint of a straight side turns at most this much (degrees)...
+const MIDDLE_TURN: f64 = 2.0;
+/// ...and the shorter of its two halves is at least this share of the longer.
+const MIDDLE_RATIO: f64 = 0.85;
+/// A side is honored when an end of it turns at least this much.
+const SIDE_TURN: f64 = 28.0;
+
+/// The turn at `b`, in degrees, positive one way and negative the other.
+fn signed_turn(a: Point, b: Point, c: Point) -> f64 {
+    let d = (c.y - b.y).datan2(c.x - b.x) - (b.y - a.y).datan2(b.x - a.x);
+    let d = d.to_degrees();
+    if d > 180.0 {
+        d - 360.0
+    } else if d < -180.0 {
+        d + 360.0
+    } else {
+        d
+    }
+}
+
+/// Straight sides written as end, middle, end. `None` keeps the plain curve.
+fn written_sides(points: &[Point]) -> Option<Outline> {
+    let n = points.len();
+    if n < 3 {
+        return None;
+    }
+    let closed = points[0] == points[n - 1];
+    let m = n - 1;
+    // The turn at vertex k; an open path has none at its ends.
+    let bend: Vec<Option<f64>> = (0..m)
+        .map(|k| {
+            (closed || k > 0)
+                .then(|| signed_turn(points[(k + m - 1) % m], points[k], points[(k + 1) % n]))
+        })
+        .collect();
+    let bend_at = |k: usize| {
+        if closed {
+            bend[k % m]
+        } else {
+            bend.get(k).copied().flatten()
+        }
+    };
+    // Vertex k is the middle of segments k - 1 and k.
+    let middle: Vec<bool> = (0..m)
+        .map(|k| {
+            bend[k].is_some_and(|b| {
+                let a = dist(points[(k + m - 1) % m], points[k]);
+                let c = dist(points[k], points[(k + 1) % n]);
+                b.abs() <= MIDDLE_TURN && a.min(c) >= MIDDLE_RATIO * a.max(c) && a > 0.0
+            })
+        })
+        .collect();
+    let mut in_side = vec![false; m];
+    for k in (0..m).filter(|&k| middle[k]) {
+        in_side[(k + m - 1) % m] = true;
+        in_side[k] = true;
+    }
+    // Whether the side ending at vertex e may stop there (`None`: it may not),
+    // and whether e is then a corner. `after` says which way from e it lies.
+    let closing = |e: usize, after: bool| -> Option<bool> {
+        let Some(turned) = bend_at(e) else {
+            return Some(false);
+        };
+        if turned.abs() < SIDE_TURN {
+            return None;
+        }
+        let other = if after { e % m } else { (e + m - 1) % m };
+        let beyond = if after {
+            bend_at(e + 1)
+        } else {
+            bend_at(e + m - 1)
+        };
+        // A turn that goes on the same way is a round shape, not a corner.
+        (turned.abs() >= CORNER
+            || in_side[other]
+            || beyond.is_none_or(|b| b * turned < 0.0 || b.abs() < FLAT))
+        .then_some(true)
+    };
+    let mut straight = vec![false; m];
+    let mut corner = vec![false; m];
+    for k in (0..m).filter(|&k| middle[k]) {
+        let first = (k + m - 1) % m;
+        let last = if closed { (k + 1) % m } else { k + 1 };
+        let (Some(a), Some(b)) = (closing(first, false), closing(last, true)) else {
+            continue;
+        };
+        // A reversal is a corner already; only a turn the curve would round counts.
+        let rounded = |e: usize| bend_at(e).is_some_and(|b| b.abs() < 120.0);
+        if !(a && rounded(first) || b && rounded(last)) {
+            continue;
+        }
+        straight[first] = true;
+        straight[k] = true;
+        if a {
+            corner[first] = true;
+        }
+        if b {
+            corner[last] = true;
+        }
+    }
+    if !straight.contains(&true) {
+        return None;
+    }
+    let sharp = (0..m)
+        .map(|k| corner[k] || bend[k].is_some_and(|b| b.abs() >= 120.0))
+        .collect();
+    Some(Outline {
+        straight,
+        sharp,
+        keeps_bend: corner,
+    })
 }
 
 /// I-852: a turn of this many degrees or more stays a corner of an outline.
@@ -154,6 +274,8 @@ struct Outline {
     straight: Vec<bool>,
     /// Point k is a corner.
     sharp: Vec<bool>,
+    /// A curve ending in this corner keeps its bend.
+    keeps_bend: Vec<bool>,
 }
 
 fn curve(points: &[Point], outline: Option<Outline>) -> Vec<Point> {
@@ -187,25 +309,26 @@ fn curve(points: &[Point], outline: Option<Outline>) -> Vec<Point> {
         }
         let before = Point::new(2.0 * p1.x - p2.x, 2.0 * p1.y - p2.y);
         let after = Point::new(2.0 * p2.x - p1.x, 2.0 * p2.y - p1.y);
-        let before = if !closed && i == 0 {
+        let turns = |v: usize| outline.as_ref().is_some_and(|o| o.keeps_bend[v % m]);
+        // An open end does not take its bend from beyond a written corner.
+        // (A painted face is closed and has no open end.)
+        let before = if !closed && i == 0 && !turns(1) {
             continued(p1, p2, points[2], before)
         } else {
             before
         };
-        let after = if !closed && i == n - 2 {
+        let after = if !closed && i == n - 2 && !turns(n - 2) {
             continued(p2, p1, points[n - 3], after)
         } else {
             after
         };
         // An outline curve that ends in a corner keeps its bend.
         let before = match neighbor(i + 1) {
-            Some((_, next)) if outline.is_some() && neighbor(i).is_none() => {
-                continued(p1, p2, next, before)
-            }
+            Some((_, next)) if turns(i) && neighbor(i).is_none() => continued(p1, p2, next, before),
             _ => before,
         };
         let after = match neighbor(i) {
-            Some((prev, _)) if outline.is_some() && neighbor(i + 1).is_none() => {
+            Some((prev, _)) if turns(i + 1) && neighbor(i + 1).is_none() => {
                 continued(p2, p1, prev, after)
             }
             _ => after,
@@ -324,7 +447,12 @@ fn classify(v: &[Point]) -> Outline {
             !touches(other) && bend[k].abs() > bend[other].abs()
         })
         .collect();
-    Outline { straight, sharp }
+    let keeps_bend = vec![true; m];
+    Outline {
+        straight,
+        sharp,
+        keeps_bend,
+    }
 }
 
 /// One curved segment p1..p2 with the direction of a straight neighbor at one or both ends.
@@ -406,7 +534,7 @@ pub fn aligned(points: &[Point], count: usize) -> Vec<(Point, f64)> {
     if reverse {
         path.reverse();
     }
-    let path = smooth(&path);
+    let path = smooth_row(&path);
     let mut lengths = vec![0.];
     for w in path.windows(2) {
         lengths.push(lengths.last().unwrap() + dist(w[0], w[1]));
@@ -447,6 +575,63 @@ pub fn aligned(points: &[Point], count: usize) -> Vec<(Point, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn points(at: &[(f64, f64)]) -> Vec<Point> {
+        at.iter().map(|&(x, y)| Point::new(x, y)).collect()
+    }
+
+    #[test]
+    fn a_side_written_with_its_midpoint_is_straight_and_turns_at_its_ends() {
+        // Two sides of a right angle, each with its midpoint.
+        let angle = points(&[(0.2, 0.2), (0.5, 0.2), (0.8, 0.2), (0.8, 0.5), (0.8, 0.8)]);
+        let drawn = smooth(&angle);
+        assert_eq!(drawn, angle);
+        // The same as a closed square: every side straight.
+        let square = points(&[
+            (0.2, 0.2),
+            (0.5, 0.2),
+            (0.8, 0.2),
+            (0.8, 0.5),
+            (0.8, 0.8),
+            (0.5, 0.8),
+            (0.2, 0.8),
+            (0.2, 0.5),
+            (0.2, 0.2),
+        ]);
+        assert_eq!(smooth(&square), square);
+    }
+
+    #[test]
+    fn a_round_path_and_a_wave_keep_their_curve() {
+        // Near an octagon, and a ring that goes on turning the same way.
+        let mut round: Vec<_> = (0..8)
+            .map(|k| {
+                let (s, c) = (std::f64::consts::TAU * f64::from(k) / 8.0).dsin_cos();
+                Point::new(0.5 + 0.3 * c, 0.5 + 0.3 * s)
+            })
+            .collect();
+        round.push(round[0]);
+        // A gentle wave through its crossings, and one written by its crests only.
+        let gentle = points(&[(0.1, 0.5), (0.3, 0.47), (0.5, 0.5), (0.7, 0.53), (0.9, 0.5)]);
+        let crests = points(&[(0.1, 0.4), (0.3, 0.6), (0.5, 0.4), (0.7, 0.6), (0.9, 0.4)]);
+        for path in [round, gentle, crests] {
+            let drawn = smooth(&path);
+            assert!(drawn.len() > path.len());
+            assert_eq!(drawn, smooth_row(&path));
+        }
+    }
+
+    #[test]
+    fn things_placed_along_a_written_side_keep_their_places() {
+        let angle = points(&[(0.2, 0.2), (0.5, 0.2), (0.8, 0.2), (0.8, 0.5), (0.8, 0.8)]);
+        // The road of a row is the curve as before, which passes outside the corner.
+        let row = smooth_row(&angle);
+        assert!(row.len() > angle.len());
+        assert_eq!(aligned(&angle, 9).len(), 9);
+        for (at, want) in aligned(&angle, 9).iter().zip(centers(&row, 9)) {
+            assert_eq!(at.0, want);
+        }
+    }
     #[test]
     fn pond() {
         let p = Point::new;

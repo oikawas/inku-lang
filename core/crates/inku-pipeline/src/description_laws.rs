@@ -498,7 +498,7 @@ pub(crate) fn sentence_box(numbers: &Numbers, units: [f64; 2]) -> [f64; 4] {
                     .collect();
                 let mut bounds = [1.0_f64, 1.0_f64, 0.0_f64, 0.0_f64];
                 let path = if numbers.follow_path {
-                    inku_score::polyline::smooth(&path)
+                    inku_score::polyline::smooth_row(&path)
                 } else {
                     path
                 };

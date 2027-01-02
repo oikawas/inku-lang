@@ -1079,50 +1079,103 @@ fn stroke_width_offsets(source: &str, tokens: &[NeutralToken]) -> Vec<usize> {
         {
             continue;
         }
-        let group = &tokens[start..=i];
+        let sentence = &tokens[start..=i];
         start = i + 1;
-        let is_width = |token: &NeutralToken| {
-            matches!(
-                token.kind,
-                NeutralTokenKind::GeometryKeyword {
-                    keyword: GeometryKeyword::Width
-                }
-            )
-        };
-        // A height makes this a conventional size pair in either order.
-        // Leave both dimensions and their diagnostics to the geometry reader,
-        // except for an ellipse, whose other width is the width of its ring.
-        let has_height = group.iter().any(|token| {
-            matches!(
-                token.kind,
-                NeutralTokenKind::GeometryKeyword {
-                    keyword: GeometryKeyword::Height
-                }
-            )
-        });
-        let mut heads = group.iter().filter_map(|token| match &token.kind {
-            NeutralTokenKind::SaijikiWord {
-                category_key,
-                canonical_surface_ja,
-                ..
-            } if category_key == "katachi" && canonical_surface_ja != "半円" => {
-                Some(canonical_surface_ja.as_str())
-            }
-            NeutralTokenKind::ConstrainedShape { .. } => Some(""),
-            _ => None,
-        });
-        match (heads.next(), heads.next()) {
-            (Some("線" | "自由線"), None) if !has_height => offsets.extend(
-                group
-                    .iter()
-                    .filter(|t| is_width(t))
-                    .map(|t| t.span.start_byte),
-            ),
-            (Some(head @ ("円" | "楕円" | "弧")), None) => {
-                offsets.extend(ring_width_offset(source, head, group, has_height));
-            }
-            _ => {}
+        for group in list_items(source, sentence) {
+            offsets.extend(width_offsets(source, group));
         }
+    }
+    offsets
+}
+
+/// The head a token names, if it names a shape that can be drawn.
+fn shape_head(token: &NeutralToken) -> Option<&str> {
+    match &token.kind {
+        NeutralTokenKind::SaijikiWord {
+            category_key,
+            canonical_surface_ja,
+            ..
+        } if category_key == "katachi" && canonical_surface_ja != "半円" => {
+            Some(canonical_surface_ja.as_str())
+        }
+        NeutralTokenKind::ConstrainedShape { .. } => Some(""),
+        _ => None,
+    }
+}
+
+/// A list of shapes written with commas or middle dots (「A、B、Cの順に」), cut
+/// into one run of tokens for each shape so each width finds its own head. A
+/// Japanese item ends with its head, so the first separator after a head ends
+/// it. An English item may state its size after the head, so the boundary is the
+/// last separator before the next head that does not carry on with a size.
+fn list_items<'a>(source: &str, tokens: &'a [NeutralToken]) -> Vec<&'a [NeutralToken]> {
+    let heads: Vec<usize> = (0..tokens.len())
+        .filter(|&at| shape_head(&tokens[at]).is_some())
+        .collect();
+    let mut items = Vec::new();
+    let mut start = 0;
+    for pair in heads.windows(2) {
+        let mut boundaries = (pair[0]..pair[1]).filter(|&at| {
+            source[tokens[at].span.start_byte..tokens[at + 1].span.start_byte]
+                .contains(['、', '，', ',', '・'])
+        });
+        // The head's own spelling tells the language of its item.
+        let english = source.as_bytes()[tokens[pair[0]].span.start_byte].is_ascii();
+        let boundary = if english {
+            boundaries
+                .filter(|&at| {
+                    !matches!(
+                        tokens[at + 1].kind,
+                        NeutralTokenKind::GeometryKeyword { .. }
+                    )
+                })
+                .last()
+        } else {
+            boundaries.next()
+        };
+        if let Some(at) = boundary {
+            items.push(&tokens[start..=at]);
+            start = at + 1;
+        }
+    }
+    items.push(&tokens[start..]);
+    items
+}
+
+/// Where in one shape's run of tokens a 幅 is that shape's own width.
+fn width_offsets(source: &str, group: &[NeutralToken]) -> Vec<usize> {
+    let mut offsets = Vec::new();
+    let is_width = |token: &NeutralToken| {
+        matches!(
+            token.kind,
+            NeutralTokenKind::GeometryKeyword {
+                keyword: GeometryKeyword::Width
+            }
+        )
+    };
+    // A height makes this a conventional size pair in either order.
+    // Leave both dimensions and their diagnostics to the geometry reader,
+    // except for an ellipse, whose other width is the width of its ring.
+    let has_height = group.iter().any(|token| {
+        matches!(
+            token.kind,
+            NeutralTokenKind::GeometryKeyword {
+                keyword: GeometryKeyword::Height
+            }
+        )
+    });
+    let mut heads = group.iter().filter_map(shape_head);
+    match (heads.next(), heads.next()) {
+        (Some("線" | "自由線"), None) if !has_height => offsets.extend(
+            group
+                .iter()
+                .filter(|t| is_width(t))
+                .map(|t| t.span.start_byte),
+        ),
+        (Some(head @ ("円" | "楕円" | "弧")), None) => {
+            offsets.extend(ring_width_offset(source, head, group, has_height));
+        }
+        _ => {}
     }
     offsets
 }

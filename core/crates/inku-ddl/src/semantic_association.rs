@@ -2381,14 +2381,17 @@ fn collect_pre_head_phrase_ownership(
         .iter()
         .map(|(span, _)| span.start_byte)
         .collect::<BTreeSet<_>>();
-    // The heads whose width is the width of their ring (I-875).
-    let ring_head_starts = clause_stream
+    // The heads that take a width of their own: a line's, or a ring's (I-875).
+    let width_head_starts = clause_stream
         .clauses
         .iter()
         .flat_map(|clause| &clause.atoms)
         .filter_map(|atom| match atom {
             ClauseAtom::CoreRole(term)
-                if matches!(term.canonical_surface_ja.as_str(), "円" | "楕円" | "弧") =>
+                if matches!(
+                    term.canonical_surface_ja.as_str(),
+                    "線" | "自由線" | "円" | "楕円" | "弧"
+                ) =>
             {
                 Some(term.span.start_byte)
             }
@@ -2474,10 +2477,10 @@ fn collect_pre_head_phrase_ownership(
                     geometry_keyword: Some(keyword),
                     ..
                 } if crate::parser::is_numeric_size_keyword(*keyword) => {
-                    // A ring's width goes with its own shape where a sentence
-                    // names two; without this nothing claims it.
+                    // A line's or a ring's width goes with its own shape where
+                    // a sentence names two; without this nothing claims it.
                     if *keyword == crate::GeometryKeyword::StrokeWidth
-                        && ring_head_starts.contains(&head_span.start_byte)
+                        && width_head_starts.contains(&head_span.start_byte)
                     {
                         ownership.insert(head_span, span);
                     }

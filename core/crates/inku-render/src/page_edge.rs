@@ -156,6 +156,7 @@ mod tests {
     use crate::mark_geometry::MarkGeometry;
     use crate::surface_geometry::{stated_contour, surface_contour};
     use crate::types::{CanvasSize, SvgProfile, Weight};
+    use inku_score::math::DetFloat;
     use serde_json::{Value, json};
     use std::collections::BTreeMap;
 
@@ -325,7 +326,7 @@ mod tests {
             {
                 let end = if p.x < 250. { 198. } else { 302. };
                 let (dx, dy) = (end - 250., 1000. - 967.);
-                let off = ((p.x - 250.) * dy - (p.y - 967.) * dx).abs() / f64::hypot(dx, dy);
+                let off = ((p.x - 250.) * dy - (p.y - 967.) * dx).abs() / dx.dhypot(dy);
                 assert!(off < 1., "{p:?} {off}");
             }
         });

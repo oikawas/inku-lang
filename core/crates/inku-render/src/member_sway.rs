@@ -15,8 +15,9 @@
 //!   and decorations. Join unlike shapes touching across the row, such as a
 //!   roof and wall, unless this would join repeated tiers or mirrored copies.
 //! - Where the same shape stands again at one place, apart from the first, it
-//!   sways by its own size and tilt, so that two rows do not repeat each other.
-//!   Things that touch still sway by one, and so does a group with a mirror.
+//!   sways by its own size and tilt, so that two rows do not repeat each other,
+//!   even where the rows touch. Different shapes that touch sway by one, and so
+//!   do copies laid over each other's center and a group with a mirror.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -591,7 +592,9 @@ fn sway_things(
 }
 
 /// The things of one place, split into those that sway by one hand. A thing
-/// goes with one it touches, else with the first that has no shape like its own.
+/// goes with a shape like its own only where one holds the other's center, else
+/// with another shape it touches, else with the first that has no shape like
+/// its own.
 fn families(
     instructions: &[Instruction],
     things: Vec<Vec<(usize, Placed)>>,
@@ -628,16 +631,39 @@ fn families(
         );
         gap.x <= UNDERLAY_OFFSET && gap.y <= UNDERLAY_OFFSET
     };
+    // Copies side by side or barely overlapping are rows; one laid this deep on
+    // the other, an underlay or a slice of a pile, is the same drawn thing.
+    let deep = |a: &[(usize, Placed)], b: &[(usize, Placed)]| {
+        let (Some(a), Some(b)) = (common_box(a), common_box(b)) else {
+            return false;
+        };
+        let inside = |at: Point, area: Bounds| {
+            at.x >= area.min.x - ROUNDING
+                && at.x <= area.max.x + ROUNDING
+                && at.y >= area.min.y - ROUNDING
+                && at.y <= area.max.y + ROUNDING
+        };
+        inside(a.center(), b) || inside(b.center(), a)
+    };
     let mut families: Vec<Vec<Vec<(usize, Placed)>>> = Vec::new();
     for thing in things {
+        let open =
+            |family: &Vec<Vec<(usize, Placed)>>| !family.iter().any(|other| alike(&thing, other));
         let home = families
             .iter()
-            .position(|family| family.iter().any(|other| touching(&thing, other)))
-            .or_else(|| {
-                families
+            .position(|family| {
+                family
                     .iter()
-                    .position(|family| !family.iter().any(|other| alike(&thing, other)))
-            });
+                    .any(|other| alike(&thing, other) && deep(&thing, other))
+            })
+            // Touching another shape must not lead into a family that already
+            // has this one: two rows of roofs and walls stay two.
+            .or_else(|| {
+                families.iter().position(|family| {
+                    open(family) && family.iter().any(|other| touching(&thing, other))
+                })
+            })
+            .or_else(|| families.iter().position(open));
         match home {
             Some(family) => families[family].push(thing),
             None => families.push(vec![thing]),

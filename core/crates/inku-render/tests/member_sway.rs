@@ -1194,7 +1194,7 @@ fn rows_of_the_same_shape_apart_sway_by_their_own_hands() {
 }
 
 #[test]
-fn heads_above_their_bodies_and_touching_tiers_keep_one_hand() {
+fn heads_keep_their_bodies_hand_and_touching_tiers_take_their_own() {
     let head = json!({
         "primitive": "circle", "radius": 0.03, "weight": "gouache", "color": "red", "filled": true
     });
@@ -1206,13 +1206,41 @@ fn heads_above_their_bodies_and_touching_tiers_keep_one_hand() {
     for (head, body) in found[0].iter().zip(&found[1]) {
         assert!((head.radius.unwrap() / 0.03 - width(body) / 0.08).abs() < 1.0e-9);
     }
+    // Alike shapes that only meet at their edges are rows of their own.
     let tier = |index, y| row(index, 5, 0.5, y, 0.18, mark("square", 0.06, 0.06, "black"));
     let tower = members(vec![tier(0, 0.4), tier(1, 0.46), tier(2, 0.52)]);
-    assert!(sways(&tower[0]));
-    for upper in &tower[1..] {
-        for (first, other) in tower[0].iter().zip(upper) {
-            assert!((width(first) - width(other)).abs() < 1.0e-12);
-            assert!((turn(first) - turn(other)).abs() < 1.0e-9);
+    for (lower, upper) in [(0, 1), (0, 2), (1, 2)] {
+        assert!(
+            tower[lower]
+                .iter()
+                .zip(&tower[upper])
+                .any(|(a, b)| (width(a) - width(b)).abs() > 1.0e-6)
+        );
+    }
+    // Two rows of houses that meet: each roof keeps its wall, not the other's.
+    let house = |owner, y: f64| {
+        [
+            row(owner, 5, 0.5, y, 0.18, mark("square", 0.1, 0.06, "black")),
+            row(
+                owner + 1,
+                5,
+                0.5,
+                y - 0.06,
+                0.18,
+                mark("triangle", 0.1, 0.06, "black"),
+            ),
+        ]
+    };
+    let found = members([house(0, 0.4), house(2, 0.52)].concat());
+    for (wall, roof) in [(0, 1), (2, 3)] {
+        for (wall, roof) in found[wall].iter().zip(&found[roof]) {
+            assert!((width(wall) - width(roof)).abs() < 1.0e-12);
         }
     }
+    assert!(
+        found[0]
+            .iter()
+            .zip(&found[2])
+            .any(|(a, b)| (width(a) - width(b)).abs() > 1.0e-6)
+    );
 }

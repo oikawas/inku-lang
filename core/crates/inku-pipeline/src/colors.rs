@@ -6847,7 +6847,10 @@ impl<'a> Painting<'a> {
             max_instructions,
             max_marks,
         } = self.context.limits;
-        let instructions = self.out.score.instructions.len();
+        let instructions = self
+            .out
+            .score
+            .counted_instructions_from(&self.context.score);
         if instructions > max_instructions {
             return Err(refusal(
                 "too_many_instructions",

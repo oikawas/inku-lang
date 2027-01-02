@@ -2326,6 +2326,7 @@ pub(crate) mod tests {
         let problems = [ImageDdlProblem {
             line: "女を描く。".into(),
             kind: "unknown_word".into(),
+            hint: None,
         }];
         let things = [crate::description_laws::ThingProblem {
             thing: 1,
@@ -2782,10 +2783,12 @@ pub(crate) mod tests {
             ImageDdlProblem {
                 line: unread_line.into(),
                 kind: "unresolved_clause".into(),
+                hint: None,
             },
             ImageDdlProblem {
                 line: "女を描く。".into(),
                 kind: "GeometryDimensionMismatch".into(),
+                hint: None,
             },
         ];
         let unread = [vec!["中くらいの".to_owned()], Vec::new()];
@@ -2884,10 +2887,12 @@ pub(crate) mod tests {
             ImageDdlProblem {
                 line: "女を描く。".into(),
                 kind: "GeometryDimensionMismatch".into(),
+                hint: None,
             },
             ImageDdlProblem {
                 line: String::new(),
                 kind: "resource_limit".into(),
+                hint: None,
             },
         ];
         // The check named only the second of the two lines of the same words.
@@ -3031,6 +3036,7 @@ pub(crate) mod tests {
                 let elsewhere = [ImageDdlProblem {
                     line: "円を描く。".into(),
                     kind: "unknown_word".into(),
+                    hint: None,
                 }];
                 for (prompt, problems) in [
                     (moved, &problems[..]),

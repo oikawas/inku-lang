@@ -1121,6 +1121,63 @@ fn a_scene_with_a_bound_count_moves_as_one_body() {
 }
 
 #[test]
+fn a_row_of_one_sentence_counts_as_one_at_the_instruction_limit() {
+    let row = |count| {
+        format!(
+            "画面の横0.1〜0.9、縦0.4〜0.6の範囲に、赤い円と黒い点と青い四角を順に繰り返して{count}個散らす。"
+        )
+    };
+    let single = "画面の横0.5、縦0.2の位置に、黒い円を1個置く。";
+    let limited = |source: &str, limit: u64| {
+        let mut hard = policy(240);
+        hard.budget.maximum.object_templates = limit;
+        compile_ddl_to_score_with_resources(
+            NormalizedDdlDocument::new(
+                source,
+                resolve_instruction_language(source, Some("auto"), "ja").unwrap(),
+                vec![],
+            )
+            .unwrap(),
+            &[],
+            Some(19),
+            MacroExpansionLimits {
+                max_invocations: 8,
+                max_depth: 8,
+                max_evaluation_steps: 128,
+                max_nodes_per_invocation: 32,
+                max_total_nodes: 64,
+            },
+            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+            ScoreErrorPolicy::OmitAndContinue,
+            hard.clone(),
+            OperationalResourceBudget(hard.budget),
+        )
+    };
+    // Two of three kinds perform; the row and the single mark are two
+    // drawing instructions beside the one kind that never performs.
+    let source = format!("{}\n{single}", row(2));
+    let open = limited(&source, 64).score().unwrap().clone();
+    let tight = limited(&source, 3);
+    assert!(tight.resource_omissions().is_empty());
+    let tight = tight.score().unwrap().clone();
+    assert_eq!(tight.version, "0.32.0");
+    assert_ne!(open.version, "0.32.0");
+    assert_eq!(
+        serde_json::to_value(&tight.instructions).unwrap(),
+        serde_json::to_value(&open.instructions).unwrap()
+    );
+    // The same row cannot pass a smaller limit by holding more kinds, and
+    // what is left out is named by its line and sentence.
+    let full = limited(&format!("{}\n{single}", row(2)), 2);
+    let omitted = serde_json::to_value(full.resource_omissions()).unwrap();
+    assert_eq!(omitted[0]["label"]["line"], 2);
+    assert_eq!(
+        omitted[0]["label"]["name"],
+        "画面の横0.5、縦0.2の位置に、黒い円を1個置…"
+    );
+}
+
+#[test]
 fn counted_groups_share_the_ordered_score() {
     for (jp, en) in [
         ("", ""),

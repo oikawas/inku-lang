@@ -13,6 +13,7 @@ pub mod polyline;
 pub mod resource;
 pub mod schema;
 pub mod score_resources;
+pub mod sentence_count;
 pub mod types;
 
 pub use canonical::{CANONICAL_SCORE_DIGEST_DOMAIN, canonical_json_bytes, canonical_score_digest};
@@ -45,4 +46,5 @@ pub use score_resources::{
     finalize_saved_score_with_omitted_instructions, legacy_resource_demand,
     object_body_resource_demand,
 };
+pub use sentence_count::{RowMember, fold_row};
 pub use types::*;

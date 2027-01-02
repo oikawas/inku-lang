@@ -793,6 +793,39 @@ def _rasterize_png(svg: str, **kwargs: Any) -> bytes:
     return svg_to_png(svg, **kwargs)
 
 
+def _report_left_out_sentences(result: dict[str, Any]) -> None:
+    """Name on standard error the sentences a limit left out, one line a limit.
+
+    The core names them (`label`); an older Server's records do not, and are
+    left to the JSON as before.
+    """
+    found = (result.get("pipeline_diagnostics") or {}).get("resource_omissions") or []
+    left_out: dict[tuple[str, int], dict[tuple[int, str], str]] = {}
+    for omission in found:
+        if not isinstance(omission, dict) or omission.get("partial_execution"):
+            continue
+        label = omission.get("label")
+        reason = (omission.get("cause") or {}).get("reason") or {}
+        if not isinstance(label, dict) or reason.get("kind") != "budget_exceeded":
+            continue
+        exceeded = reason["value"]
+        names = left_out.setdefault((exceeded["dimension"], exceeded["maximum"]), {})
+        names[(label["line"], label["name"])] = label["name"]
+    for (dimension, maximum), names_by_line in left_out.items():
+        names = [f'"{name}"' for name in names_by_line.values()]
+        if len(names) == 1:
+            named = f"{names[0]} was not drawn."
+        elif len(names) == 2:
+            named = f"{names[0]} and {names[1]} were not drawn."
+        else:
+            named = f"{names[0]}, {names[1]} and {len(names) - 2} more were not drawn."
+        because = {
+            "object_templates": f"The drawing sentences exceed the limit of {maximum}.",
+            "primitive_marks": f"The marks exceed the limit of {maximum}.",
+        }.get(dimension, f"{dimension.replace('_', ' ')} exceeded the limit of {maximum}.")
+        print(f"warning: {named} {because} The rest was drawn.", file=sys.stderr)
+
+
 def _write_paint_outputs(
     result: dict[str, Any],
     *,
@@ -3245,6 +3278,7 @@ def _command_paint_image(args: argparse.Namespace) -> int:
         raise
     result = _image_run_result(view)
     _print_drawn_color_catalog(color_catalog, catalog_data, result)
+    _report_left_out_sentences(result)
     _note_saved_work(client, args, result)
     if not args.save_history:
         _discard_unsaved_run(client, view)
@@ -3369,6 +3403,7 @@ def command_paint(args: argparse.Namespace) -> int:
                 enabled=not args.no_progress,
             )
     _print_drawn_color_catalog(color_catalog, catalog_data, result)
+    _report_left_out_sentences(result)
     _note_saved_work(client, args, result)
     prefix = args.prefix or f"inku-{started}"
     output_result = _result_with_svg_profile(client, result, svg_profile=args.svg_profile, color_catalog=color_catalog)
@@ -3580,6 +3615,7 @@ def _command_batch(args: argparse.Namespace) -> int:
                 ), headers=paint_headers),
                 enabled=not args.no_progress,
             )
+        _report_left_out_sentences(result)
         _note_saved_work(client, args, result)
         current_composition_seed = getattr(args, "composition_seed", None)
         if composition_count > 1:

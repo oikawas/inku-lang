@@ -385,8 +385,9 @@ pub struct WrittenCounts {
 /// went on with the DDL it had (I-797, 2026-12-26): its stage, whether it gave
 /// the compiler's findings back, and why. The reason is the provider's
 /// failure, a more specific detail, `undrawable` for an answer that drew
-/// nothing, `more_problems` for a worse retry, or `undrawn` or `prompt`
-/// for a review that could not be requested.
+/// nothing, `more_problems` for a worse retry, `over_limit` for a review
+/// that loses more sentences to the limits, or `undrawn` or `prompt` for a
+/// review that could not be requested.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WrittenDdlStop {

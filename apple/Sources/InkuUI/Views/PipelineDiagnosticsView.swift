@@ -31,11 +31,11 @@ enum RenderNoticeLocation { case canvas, diagnostics }
             VStack(alignment: .leading, spacing: 8) {
                 RenderNotices(codes: RenderNoticeLayout.codes(raw: raw, phone: phone, location: .diagnostics), display: display)
                 DisclosureGroup(display.webCopy("pipelineDiagnostics", "診断")) {
-                    ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                    ForEach(Array(PipelineDiagnosticText.notices(entries, display: display, pluginWords: pluginWords).enumerated()), id: \.offset) { _, notice in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("• " + PipelineDiagnosticText.format(entry.value, channel: entry.channel, display: display, pluginWords: pluginWords))
+                            Text("• " + notice.text)
                             DisclosureGroup(display.webCopy("pipelineDiagnosticDetails", "詳細")) {
-                                let pretty = entry.value.prettyText
+                                let pretty = notice.values.map(\.prettyText).joined(separator: "\n")
                                 Text(pretty).inkuFont(12, design: .monospaced).textSelection(.enabled)
                             }.padding(.leading, 12)
                         }

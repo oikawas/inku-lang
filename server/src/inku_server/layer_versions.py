@@ -474,7 +474,9 @@
 # 97 keeps the length of lines whose sentence states it (Score 0.31.0), reads
 # the width of a ring, and keeps the widths of lines and rings in sets,
 # alternations and listed sequences.
-DDL_ENGINE_VERSION = "97"
+# 98 counts a row made by one sentence as one drawing instruction when the
+# instruction limit is reached (Score 0.32.0).
+DDL_ENGINE_VERSION = "98"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write

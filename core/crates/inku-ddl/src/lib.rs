@@ -44,8 +44,8 @@ pub mod parser;
 mod plan_reference_extent;
 pub mod plan_resources;
 pub use plan_resources::{
-    CompositionPlanSelection, PlanResourceError, PlanResourceFailure, PlanResourceOmission,
-    PlanResourceOwner, PlanResourcePartialExecution, SelectedCompositionPlan,
+    CompositionPlanSelection, PlanResourceError, PlanResourceFailure, PlanResourceLabel,
+    PlanResourceOmission, PlanResourceOwner, PlanResourcePartialExecution, SelectedCompositionPlan,
     select_composition_plan_resources,
 };
 pub mod relation_reference;

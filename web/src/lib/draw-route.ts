@@ -304,6 +304,11 @@ export function stopNote(stop: WrittenDdlStop, isJapanese: boolean): string {
 			? '聞き直しの答えの方が直す所が多いので、前の答えを使った'
 			: 'Used the first answer because the second had more problems to fix';
 	}
+	if (stop.reason === 'over_limit') {
+		return isJapanese
+			? '直した指示書は上限で落ちる文が多いので、前の指示書を使った'
+			: 'Used the earlier instructions because the limit would leave out more of the corrected ones';
+	}
 	const reason = fallbackReason(stop.reason, isJapanese);
 	const again = stop.asked_again ? (isJapanese ? '（聞き直し）' : ' (asked again)') : '';
 	return isJapanese ? `${again} · 使える答えなし（${reason}）` : `${again} · no answer to use (${reason})`;
@@ -315,9 +320,11 @@ export function reviewStateNote(record: { rounds?: { stage?: string }[]; stops?:
 	const reviews = (item: { stage?: string }) => item.stage === 'review_description_ddl' || item.stage === 'review_image_ddl';
 	const answers = record?.rounds?.filter(reviews).length ?? 0;
 	const stops = record?.stops?.filter(reviews) ?? [];
-	if (answers > stops.filter((stop) => stop.reason === 'undrawable').length) return isJapanese ? '描いた画を見て一度直した' : 'Corrected once beside its drawing';
+	const unused = stops.filter((stop) => stop.reason === 'undrawable' || stop.reason === 'over_limit').length;
+	if (answers > unused) return isJapanese ? '描いた画を見て一度直した' : 'Corrected once beside its drawing';
 	const stop = stops.at(-1);
 	if (!stop) return isJapanese ? '見比べなし' : 'Not reviewed';
+	if (stop.reason === 'over_limit') return isJapanese ? '直した指示書は上限で落ちる文が多いので、使わなかった' : 'Not used: the limit would leave out more of the corrected instructions';
 	const reason = stop.reason === 'provider_rejected'
 		? (isJapanese ? '提供元が要求を断った。画像を読めないモデルの場合もある' : 'the provider refused the request; the model may not read images')
 		: fallbackReason(stop.reason, isJapanese);

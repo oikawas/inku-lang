@@ -89,6 +89,59 @@ function budgetReason(value: JsonObject, strings: LangPack): string | null {
 	);
 }
 
+/** A sentence left out whole for a limit, with the name the core gave it. */
+function leftOutSentence(diagnostic: PipelineDiagnostic): { line: number; name: string; dimension: string; maximum: number } | null {
+	const value = object(diagnostic.value);
+	const label = object(value?.label);
+	const reason = object(object(value?.cause)?.reason);
+	const detail = object(reason?.value);
+	if (
+		diagnostic.channel !== 'resource' || value?.partial_execution !== undefined
+		|| typeof label?.line !== 'number' || typeof label.name !== 'string'
+		|| kind(reason) !== 'budget_exceeded'
+		|| typeof detail?.dimension !== 'string' || typeof detail.maximum !== 'number'
+	) return null;
+	return { line: label.line, name: label.name, dimension: detail.dimension, maximum: detail.maximum };
+}
+
+/** One notice per limit for the sentences it left out, named, in place of one
+ * per omission. A record without names keeps its omissions as they are. */
+export function groupLeftOutSentences(diagnostics: PipelineDiagnostic[]): PipelineDiagnostic[] {
+	const groups = new Map<string, Record<string, unknown>[]>();
+	return diagnostics.flatMap((diagnostic) => {
+		const sentence = leftOutSentence(diagnostic);
+		if (!sentence) return [diagnostic];
+		const key = `${sentence.dimension}:${sentence.maximum}`;
+		const omissions = groups.get(key);
+		if (omissions) {
+			omissions.push(object(diagnostic.value)!);
+			return [];
+		}
+		const first = [object(diagnostic.value)!];
+		groups.set(key, first);
+		return [{ channel: 'resource' as const, value: { kind: 'left_out_sentences', omissions: first } }];
+	});
+}
+
+function leftOutNotice(value: JsonObject, strings: LangPack): string | null {
+	if (value.kind !== 'left_out_sentences' || !Array.isArray(value.omissions)) return null;
+	const sentences = value.omissions.flatMap((omission) => leftOutSentence({ channel: 'resource', value: omission }) ?? []);
+	const names = [...new Map(sentences.map((sentence) => [`${sentence.line}:${sentence.name}`, sentence.name])).values()];
+	if (names.length === 0) return null;
+	const { dimension, maximum } = sentences[0];
+	const named = names.length === 1
+		? strings.pipelineDiagnosticLeftOutOne(names[0])
+		: names.length === 2
+			? strings.pipelineDiagnosticLeftOutTwo(names[0], names[1])
+			: strings.pipelineDiagnosticLeftOutMore(names[0], names[1], names.length - 2);
+	const because = dimension === 'object_templates'
+		? strings.pipelineDiagnosticSentenceLimit(maximum)
+		: dimension === 'primitive_marks'
+			? strings.pipelineDiagnosticMarkLimit(maximum)
+			: strings.pipelineDiagnosticPartLimit(strings.pipelineDiagnosticPart(dimension), maximum);
+	return [named, because, strings.pipelineDiagnosticRestDrawn].join(strings.code === 'ja' ? '' : ' ');
+}
+
 /** The index fields a diagnostic can carry, in the order they are read (`fixtures/pipeline-diagnostic-reasons.json`). */
 export const DIAGNOSTIC_INDEX_FIELDS = [
 	['source_instruction_index', 'source_instruction'],
@@ -172,6 +225,8 @@ export function formatPipelineDiagnostic(
 		const name = entry ? `${pluginDisplayName(entry, strings.code === 'ja' ? 'ja' : 'en')}: ` : '';
 		return name + strings.pipelineDiagnosticReason(reasonOf(value));
 	}
+	const leftOut = leftOutNotice(value, strings);
+	if (leftOut) return leftOut;
 	const parts: string[] = [];
 	const span = sourceSpan(value);
 	const owner = firstIndex(value.owner ?? value);

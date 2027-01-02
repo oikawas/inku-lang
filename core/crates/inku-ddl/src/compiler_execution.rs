@@ -6,9 +6,9 @@ use serde::Serialize;
 use crate::{
     CompilerExecutionDiagnostic, CompilerLockState, CompositionPlanOutcome, MacroDefinition,
     MacroExpansionLimits, MaterializedRelationOmission, NormalizedDdlDocument, PlanResourceError,
-    PlanResourceOmission, ScoreAnchorOrigin, ScoreErrorPolicy, ScoreInstructionOrigin,
-    ScoreLoweringContext, ScoreLoweringDiagnostic, ScoreLoweringOutcome, ScoreMaterializationError,
-    Stage15TransformationInput, TypedDdlCompilation, compile_typed_ddl,
+    PlanResourceLabel, PlanResourceOmission, ScoreAnchorOrigin, ScoreErrorPolicy,
+    ScoreInstructionOrigin, ScoreLoweringContext, ScoreLoweringDiagnostic, ScoreLoweringOutcome,
+    ScoreMaterializationError, Stage15TransformationInput, TypedDdlCompilation, compile_typed_ddl,
     execution_projection::{
         ExecutionProjectionResult, project_compilation_for_execution, stopped_diagnostics,
     },
@@ -266,6 +266,7 @@ fn execute_compilation_with_resources(
     let materialized = match materialize_selected_composition(&selected) {
         Ok(materialized) => materialized,
         Err(failure) => {
+            let resource_omissions = named(&compilation, selected.omissions().to_vec());
             return CompilerResourceExecutionResult {
                 compilation,
                 error_policy,
@@ -276,7 +277,7 @@ fn execute_compilation_with_resources(
                 instruction_origins: Vec::new(),
                 upstream_diagnostics: prepared.upstream_diagnostics,
                 downstream_diagnostics,
-                resource_omissions: selected.omissions().to_vec(),
+                resource_omissions,
                 relation_omissions: Vec::new(),
                 failure: Some(CompilerResourceExecutionFailure::Materialization(failure)),
                 execution_pre_expansion_digest,
@@ -298,6 +299,7 @@ fn execute_compilation_with_resources(
     } else {
         ScoreLoweringOutcome::Complete
     };
+    let resource_omissions = named(&compilation, materialized.resource_omissions);
     CompilerResourceExecutionResult {
         compilation,
         error_policy,
@@ -317,12 +319,73 @@ fn execute_compilation_with_resources(
         },
         upstream_diagnostics: prepared.upstream_diagnostics,
         downstream_diagnostics,
-        resource_omissions: materialized.resource_omissions,
+        resource_omissions,
         relation_omissions: materialized.relation_omissions,
         failure: None,
         execution_pre_expansion_digest,
         effective_stage15_digest,
     }
+}
+
+/// The characters of a sentence's start that name one with no quoted name.
+const LABEL_CHARACTERS: usize = 24;
+
+/// Give each left-out sentence the line it is on and a name to call it by.
+fn named(
+    compilation: &TypedDdlCompilation,
+    mut omissions: Vec<PlanResourceOmission>,
+) -> Vec<PlanResourceOmission> {
+    let source = compilation.document.source();
+    for omission in &mut omissions {
+        omission.label = compilation
+            .semantic_document
+            .as_ref()
+            .and_then(|semantic| {
+                semantic
+                    .ast
+                    .instructions
+                    .get(omission.source_instruction_index)
+            })
+            .and_then(|instruction| {
+                resource_label(source, instruction.entity.head.source().span.start_byte)
+            });
+    }
+    omissions
+}
+
+fn resource_label(source: &str, at: usize) -> Option<PlanResourceLabel> {
+    let before = source.get(..at)?;
+    let begin = before.rfind('\n').map_or(0, |index| index + 1);
+    let end = source[at..]
+        .find('\n')
+        .map_or(source.len(), |index| at + index);
+    let line = u32::try_from(before.matches('\n').count() + 1).ok()?;
+    let text = source[begin..end].trim();
+    let quoted = text
+        .char_indices()
+        .find_map(|(open, mark)| {
+            let close = match mark {
+                '「' => '」',
+                '"' => '"',
+                '“' => '”',
+                _ => return None,
+            };
+            let rest = &text[open + mark.len_utf8()..];
+            rest.find(close).map(|length| &rest[..length])
+        })
+        .filter(|name| !name.trim().is_empty());
+    let name = quoted.map_or_else(
+        || {
+            let plain = text.trim_end_matches(['。', '.']);
+            let mut start: String = plain.chars().take(LABEL_CHARACTERS).collect();
+            if start.len() < plain.len() {
+                start.push('…');
+            }
+            start
+        },
+        str::to_owned,
+    );
+    (!name.is_empty()).then_some(PlanResourceLabel { line, name })
 }
 
 fn stopped_resource(

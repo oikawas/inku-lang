@@ -61,6 +61,9 @@ pub(super) const DRAW_IMAGE_REVIEW: &str = "draw_image_review";
 
 /// Why a review's answer was not used: it drew nothing.
 const UNDRAWABLE: &str = "undrawable";
+/// Why a review's answer was not used: the limits left out more of its
+/// sentences than of the DDL the review was shown.
+const OVER_LIMIT: &str = "over_limit";
 
 /// Which run writes its DDL directly.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -670,10 +673,12 @@ impl PipelineSnapshot {
                     check.problems.push(crate::image_ddl::ImageDdlProblem {
                         line: line.to_owned(),
                         kind: "placement_unplaced".into(),
+                        hint: None,
                     });
                 }
             }
         }
+        self.mark_focal_lines(&mut check);
         let things = self.thing_problems_of(stage, &candidate)?;
         let action = self.action.as_ref().ok_or(ProtocolError::InvalidState)?;
         let asked_again = message_names(&action.payload, "compiler_feedback");
@@ -721,6 +726,18 @@ impl PipelineSnapshot {
                 }
             }
         } else {
+            if let Some(reviewed) = &usable
+                && let Some(shown) = self.shown_before_review_if_it_loses_less(reviewed)?
+            {
+                self.record_stop(stage, asked_again, OVER_LIMIT)?;
+                self.event(
+                    events,
+                    &format!("{prefix}_review_fallback"),
+                    json!({"stage": stage, "reason": OVER_LIMIT}),
+                )?;
+                self.image_fallback = None;
+                return self.commit_written(written, shown, false, events);
+            }
             let reviewer_arranged = usable.is_some() && self.review_owns_pattern();
             let document = match usable {
                 Some(document) => self.composed_description_document(document, stage)?,
@@ -738,6 +755,49 @@ impl PipelineSnapshot {
             };
             self.commit_written(written, document, reviewer_arranged, events)
         }
+    }
+
+    /// Say which of the lines left out for a limit draws the focal thing, as
+    /// the composition reading named it. Only a composed run has one.
+    fn mark_focal_lines(&self, check: &mut ImageDdlCheck) {
+        let Some(composition) = self.composed() else {
+            return;
+        };
+        let Some(answer) = composition.answer.as_ref() else {
+            return;
+        };
+        for problem in &mut check.problems {
+            if let Some(hint) = &mut problem.hint {
+                let thing = composition.thing_of(&problem.line);
+                if answer
+                    .things
+                    .iter()
+                    .any(|item| item.thing == thing && item.role == "focal")
+                {
+                    hint.push_str(match self.config.language {
+                        inku_ddl::ResolvedInstructionLanguage::Ja => "（主役）",
+                        inku_ddl::ResolvedInstructionLanguage::En => " (focal)",
+                    });
+                }
+            }
+        }
+    }
+
+    /// The DDL the review was shown, when the limits leave out fewer of its
+    /// sentences than of the reviewed DDL.
+    fn shown_before_review_if_it_loses_less(
+        &mut self,
+        reviewed: &VisibleDocument,
+    ) -> Result<Option<VisibleDocument>, ProtocolError> {
+        let lost = self.check_written(reviewed)?.over_limit;
+        if lost == 0 {
+            return Ok(None);
+        }
+        let Some(source) = self.written_record()?.before_review().clone() else {
+            return Ok(None);
+        };
+        let shown = self.new_document(source)?;
+        Ok((self.check_written(&shown)?.over_limit < lost).then_some(shown))
     }
 
     // Keep both rounds for diagnostics, but only repair the selected answer.

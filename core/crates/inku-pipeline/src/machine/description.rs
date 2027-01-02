@@ -1745,6 +1745,38 @@ mod tests {
         );
     }
 
+    /// A review that the limits would leave more of undrawn than the DDL it was
+    /// shown is not used.
+    #[test]
+    fn a_review_that_loses_more_to_the_limit_keeps_the_ddl_before_it() {
+        let mut config = read_config(true);
+        config
+            .compiler
+            .operational_resource_budget
+            .0
+            .maximum
+            .object_templates = 1;
+        let state = start_with(config, authoring(SketchRequest::Off, false)).snapshot;
+        let state = write(&state, GOOD).snapshot;
+        let state = reply(&state, drawn(&state)).snapshot;
+        let mut state = write(&state, &format!("{GOOD}\n{ADDED}")).snapshot;
+        if tag(&state) == "review_description_ddl" {
+            state = write(&state, &format!("{GOOD}\n{ADDED}")).snapshot;
+        }
+        assert_eq!(committed_source(&state), declared(GOOD));
+        assert_eq!(
+            state
+                .description_ddl
+                .as_ref()
+                .unwrap()
+                .stops
+                .last()
+                .unwrap()
+                .reason,
+            "over_limit"
+        );
+    }
+
     /// A review whose answers draw nothing keeps the DDL before it, and says so.
     #[test]
     fn a_review_that_draws_nothing_is_kept_as_a_stop() {

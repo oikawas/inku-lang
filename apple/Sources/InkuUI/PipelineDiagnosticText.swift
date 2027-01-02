@@ -31,6 +31,53 @@ import InkuHost
     private static func copiedTemplate(_ key: String, _ fallback: String, _ args: [String], _ display: DisplaySettings) -> String {
         String(format: display.webCopy(key, fallback), arguments: args)
     }
+    /// Web diagnostics.ts leftOutSentence: a sentence left out whole for a limit, with the core's name.
+    private static func leftOut(_ value: ExactJSON, _ channel: String) -> (line: String, name: String, dimension: String, maximum: String)? {
+        let reason = value["cause"]["reason"], detail = reason["value"]
+        guard channel == "resource", value["partial_execution"] == .null, kind(reason) == "budget_exceeded",
+              let line = value["label"]["line"].number, let name = value["label"]["name"].string,
+              let dimension = detail["dimension"].string, let maximum = detail["maximum"].number else { return nil }
+        return (line, name, dimension, maximum)
+    }
+    /// One notice per limit for the sentences it left out, named, in place of one per omission.
+    /// A record without names keeps its omissions as they are.
+    static func notices(_ entries: [(channel: String, value: ExactJSON)], display: DisplaySettings, pluginWords: [PluginWord] = []) -> [(text: String, values: [ExactJSON])] {
+        var out: [(text: String, values: [ExactJSON])] = []
+        var groups: [(key: String, at: Int, names: [(line: String, name: String)], dimension: String, maximum: String)] = []
+        for entry in entries {
+            guard let sentence = leftOut(entry.value, entry.channel) else {
+                out.append((format(entry.value, channel: entry.channel, display: display, pluginWords: pluginWords), [entry.value]))
+                continue
+            }
+            let key = sentence.dimension + ":" + sentence.maximum
+            let index = groups.firstIndex { $0.key == key } ?? groups.count
+            if index == groups.count {
+                groups.append((key, out.count, [], sentence.dimension, sentence.maximum))
+                out.append(("", []))
+            }
+            out[groups[index].at].values.append(entry.value)
+            if !groups[index].names.contains(where: { $0.line == sentence.line && $0.name == sentence.name }) {
+                groups[index].names.append((sentence.line, sentence.name))
+            }
+        }
+        let japanese = display.preferences.language != "en"
+        for group in groups {
+            let names = group.names.map(\.name)
+            let named = names.count == 1
+                ? template("pipelineDiagnosticLeftOutOne", "「%@」は描かれませんでした。", [names[0]], display)
+                : names.count == 2
+                    ? template("pipelineDiagnosticLeftOutTwo", "「%@」「%@」は描かれませんでした。", [names[0], names[1]], display)
+                    : template("pipelineDiagnosticLeftOutMore", "「%@」「%@」ほか %@ 件は描かれませんでした。", [names[0], names[1], String(names.count - 2)], display)
+            let because = group.dimension == "object_templates"
+                ? template("pipelineDiagnosticSentenceLimit", "描く文の数が上限の %@ を超えたためです。", [group.maximum], display)
+                : group.dimension == "primitive_marks"
+                    ? template("pipelineDiagnosticMarkLimit", "痕の数が上限の %@ を超えたためです。", [group.maximum], display)
+                    : template("pipelineDiagnosticPartLimit", "%@が上限の %@ を超えたためです。", [part(group.dimension, display), group.maximum], display)
+            let rest = display.webCopy("pipelineDiagnosticRestDrawn", "ほかの部分は描きました。")
+            out[group.at].text = [named, because, rest].joined(separator: japanese ? "" : " ")
+        }
+        return out
+    }
     static func format(_ value: ExactJSON, channel: String, display: DisplaySettings, pluginWords: [PluginWord] = []) -> String {
         guard value.object != nil else { return display.webCopy("pipelineDiagnosticUnknown", "詳しい診断情報があります。") }
         if channel == "plugin" {
@@ -87,7 +134,7 @@ import InkuHost
         return parts.joined(separator: " ")
     }
     static func formatDocument(_ raw: String, display: DisplaySettings, pluginWords: [PluginWord] = []) -> String {
-        let lines = entries(raw).map { format($0.value, channel: $0.channel, display: display, pluginWords: pluginWords) }
+        let lines = notices(entries(raw), display: display, pluginWords: pluginWords).map(\.text)
         return lines.isEmpty ? display.webCopy("pipelineDiagnosticUnknown", "詳しい診断情報があります。") : lines.joined(separator: "\n")
     }
     static func renderNotices(_ entries: [(channel: String, value: ExactJSON)]) -> [String] {

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- A row made by one sentence, such as an alternation, a sequence repeated in order or sets, now counts as one under the "instructions per work" limit, so works with many fine rows lose fewer sentences. When a sentence is not drawn because of a limit, you are told its name. This is DDL 48, DDL engine 98, Score 0.32.0 and render engine 133. The scores and pictures of works that fitted the limit are unchanged.
+
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.

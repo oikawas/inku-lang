@@ -4507,6 +4507,14 @@ Use 3–48 points for a single line or 3–16 for a standalone row of at least t
 
 Score 0.28.0 uses optional instruction fields `path` (points), `stroke_width` (start and end widths) and `arrangement.follow_path` for rows. Curves use centripetal Catmull–Rom interpolation. Overlaps are painted once and holes stay open. Older readers warn and draw path strokes using `from_` and `to`. On loops `to` is halfway around the path.
 
+**Counting a row made by one sentence (DDL engine 98 / Render 133 / Score 0.32.0)**
+
+Under the limit on drawing instructions (the "instructions per work" setting, 64 by default), the drawing instructions of a row made by one sentence (an alternation, a sequence repeated in order, or sets) count as one. This applies only when everything in the row is an ordinary shape, with no object definition or named word. A kind that never performs because the count is too small is still counted on its own, so adding kinds cannot get past the limit. The limits on marks, marks per instruction and SVG size are unchanged.
+
+Only a Score that would exceed the limit without this way of counting names 0.32.0. The version and content of every other Score are unchanged, and a Score of 0.31.0 or earlier is still checked the old way when it is drawn. The limit checks of the laws and color stages use the same count.
+
+The record of a sentence left out for a limit (`resource_omissions`) carries `label` (`line` is the 1-based line of the DDL, `name` is the quoted place name on that line, or else the first 24 characters of the line), and Web, the CLI and the Apple apps name it. A request to review the DDL returns, for each line that would be left out, how far over which limit the drawing is, and marks with "(focal)" the lines that draw the focal thing of the composition reading. A review answer that loses more to the limits than the DDL it was shown is not used (stop reason `over_limit`).
+
 **Ring widths and stated line lengths (DDL 48 / DDL engine 97 / Render 132 / Score 0.31.0)**
 
 A Score with an instruction (including one in an object template) that carries `outline_width` or `arrangement.fixed_length` is 0.31.0. The edition and the bytes of a Score with neither are unchanged, and a Score that names 0.30.0 or lower and carries either field is refused. When an instruction in an older spelling is rewritten and the two Scores are compared, a difference in `fixed_length` alone does not make them different. In sets, alternations and sequences repeated in order, the width of a line or ring belongs to the shape of its own phrase.

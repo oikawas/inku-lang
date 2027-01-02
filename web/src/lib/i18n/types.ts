@@ -173,6 +173,13 @@ export interface LangPack {
 	pipelineDiagnosticPartialExecution: (requested: number, executed: number) => string;
 	pipelineDiagnosticOmitted: (kind: string, index: number | null) => string;
 	pipelineDiagnosticContinued: string;
+	pipelineDiagnosticLeftOutOne: (name: string) => string;
+	pipelineDiagnosticLeftOutTwo: (first: string, second: string) => string;
+	pipelineDiagnosticLeftOutMore: (first: string, second: string, more: number) => string;
+	pipelineDiagnosticSentenceLimit: (maximum: number) => string;
+	pipelineDiagnosticMarkLimit: (maximum: number) => string;
+	pipelineDiagnosticPartLimit: (dimension: string, maximum: number) => string;
+	pipelineDiagnosticRestDrawn: string;
 	pipelineDiagnosticDetails: string;
 	pipelineDiagnosticUnknown: string;
 	pipelinePluginDiagnostic: (reason: string, name: string, suggestion: string | null) => string;

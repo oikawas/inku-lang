@@ -912,6 +912,12 @@ impl Analysis {
             .iter()
             .map(|template| (template.instruction_index, template))
             .collect::<BTreeMap<_, _>>();
+        // An older Score keeps the count it was made with.
+        let folded = if score.edition_at_least(crate::ScoreEdition::V0_32) {
+            score.folded_instructions()
+        } else {
+            BTreeSet::new()
+        };
         for (instruction_index, instruction) in score.instructions.iter().enumerate() {
             let source = self.instruction_sources[instruction_index];
             let arrangement = instruction.arrangement.as_ref().unwrap();
@@ -1031,11 +1037,15 @@ impl Analysis {
                 demand: ResourceDemand {
                     logical_objects: unclaimed_logical,
                     primitive_marks,
-                    object_templates: 1,
+                    object_templates: u64::from(!folded.contains(&instruction_index)),
                     maximum_per_template_primitive_marks: per_template,
                     maximum_resolved_count: intrinsic
                         .max(body.map_or(0, |body| body.maximum_resolved_count)),
-                    template_nodes,
+                    template_nodes: if folded.contains(&instruction_index) {
+                        0
+                    } else {
+                        template_nodes
+                    },
                     anchor_instances,
                     transform_instances,
                     placement_instances,

@@ -4614,7 +4614,7 @@ impl Compiler<'_> {
             max_instructions,
             max_marks,
         } = self.context.limits;
-        let instructions = self.score.instructions.len();
+        let instructions = self.score.counted_instructions_from(&self.context.score);
         if instructions > max_instructions {
             return Err(refusal(
                 "too_many_instructions",
@@ -5061,7 +5061,7 @@ impl Compiler<'_> {
                 .context
                 .limits
                 .max_instructions
-                .saturating_sub(self.score.instructions.len());
+                .saturating_sub(self.score.counted_instructions_from(&self.context.score));
             let instructions_fit = rings * parts.len() as u64 <= remaining as u64;
             let next = unit * 1.15;
             if unit > 0.5 || (marks_fit && (instructions_fit || next > first_unit * 1.25)) {

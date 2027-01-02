@@ -435,6 +435,7 @@ const WORDS_DRAWN_JA: &str = r#"# 語の描かれ方
 - 自由線は直線・弧・曲線をつなぐ。川・道・手すり・湯気・房・何巻きもする渦は、継ぎ目を避け、巻きごとに分けず一文で「川」（横0.7、縦0から横0.4、縦0.5から横0.6、縦1まで）に、幅0.1から0.3の青の水彩の線を1本引く。道は滑らかで一巻き約8点、48点まで。幅は一定でもよい。帯に面の質感を付けない。
 - 帯の太さを持つ輪・楕円の輪・弧は、空の円・空の楕円・弧に幅を添えて、一つずつ一文で書く。「朱の輪」（横0.5、縦0.5）に、直径0.4の、幅0.05の赤のガッシュの空の円を1個置く。楕円は、大きさの幅と高さの後に輪の幅を書く（幅0.3、高さ0.2の、幅0.05の空の楕円）。弧は、弦長0.5、矢高0.1の、幅0.05の弧。幅を書かない輪は細い線になる。
 - 長さを数で書いて並べる線・散らす線は、どれもその長さにそろう。長さのまちまちな群れは、長さの違う文を三つから六つに分けて重ねる（長さ0.3の線を40本、長さ0.42の線を30本、長さ0.21の線を25本、のように）。
+- 空の輪の中に点が一つずつ入る物のように、形どうしの中心を一つずつ揃える散らしは、二つの文に分けず、組の一文で書く（例：「左下」（横0.13〜0.53、縦0.45〜0.85）に、直径0.022の空の灰色の製図ペンの円と直径0.006の白の製図ペンの点の組を84個散らす。）。別々に散らばる二つの群れは、今までどおり二文で書く。
 - 半月・扇の紙・木の葉・角の丸い四角・手袋・急須・鳥や魚の体のように、円・楕円・四角・三角・多角形・雲形の一つでは言えない面は、形を継ぎ足さず、輪郭を一周して始めの点に戻る線を1本引き、塗りか質感の語を付けると、中が塗られる。「半月」（横0.3、縦0.5から横0.327、縦0.4から横0.4、縦0.327から横0.5、縦0.3から横0.6、縦0.327から横0.673、縦0.4から横0.7、縦0.5から横0.5、縦0.5から横0.3、縦0.5まで）に、黄のガッシュの塗りの線を1本引く。大きく折れる点は角になり、ほかは滑らかにつながる。まっすぐな辺は、隣の面と接する辺も、角の浅い辺も、どれも両端とまんなかの3点、丸い所は30度ごとに1点ほどで、全部で48点まで。幅は書かない（書くと帯になる）。塗りの語が無ければ輪郭だけになる。一つの形で言える物には使わない。
 - 泡・数珠・編み目・波打ち際の粒は円の列。目盛り・輪飾り・二つの輪をつなぐ柱のように、向きが少しずつ変わる列は、角度を計算して一つずつ置かず、一文で「縁」（横0.5、縦0.1から横0.7、縦0.154から横0.846、縦0.3から横0.9、縦0.5から横0.846、縦0.7から横0.7、縦0.846から横0.5、縦0.9から横0.3、縦0.846から横0.154、縦0.7から横0.1、縦0.5から横0.154、縦0.3から横0.3、縦0.154から横0.5、縦0.1まで）に、回転を道に合わせて、長さ0.03の黒のペンの線を60本並べる。線は道を直角に横切り、等しい間で並ぶ。円の道は12点で書き、16点を超えない。
 - 太さの語の幅は画材で違う（短辺を 1.0 とする。太い／ごく太い）。銀筆 0.0009／0.0015、ペン・製図ペン・デジタル 0.0035／0.006、エッチング 0.0039／0.006、鉛筆 0.0035／0.008、ガッシュ 0.008／0.022、チョーク 0.009／0.025、オイルパステル 0.014／0.03、水彩 0.015／0.045、油彩・ペインティングナイフ 0.027／0.06。
@@ -446,6 +447,7 @@ const WORDS_DRAWN_EN: &str = r#"# How words are drawn
 - A free line joins straight runs, arcs and curves. For a river, road, rail, steam, tassel or spiral of several turns, use one sentence, not one per quarter turn, to avoid seams. Draw one width 0.1 to 0.3 blue watercolor line on "river" (from horizontal 0.7, vertical 0 to horizontal 0.4, vertical 0.5 to horizontal 0.6, vertical 1). Use ~8 points per smooth turn, 48 max. Width may be constant. Omit band textures.
 - Write a ring, an oval ring or an arc drawn as a broad band in one sentence each, by adding the band's width to an empty circle, an empty ellipse or an arc. Place one red gouache empty circle diameter 0.4, width 0.05 at "red ring" (horizontal 0.5, vertical 0.5). For an oval, write the band's width after its size (empty ellipse width 0.3, height 0.2, width 0.05), and for an arc after its sagitta (arc chord 0.5, sagitta 0.1, width 0.05). A ring without a width is a thin line.
 - Lines lined up or scattered with a stated length all keep that length. For a group whose lengths vary, write three to six sentences with different lengths over the same place (40 lines length 0.3, 30 lines length 0.42, 25 lines length 0.21, and so on).
+- When shapes share a center one by one, such as a dot inside each empty ring, write them as groups in one sentence, not as two scatters (for example: In "lower left" (horizontal 0.13 to 0.53, vertical 0.45 to 0.85), scatter 84 groups of a diameter 0.022 empty gray technical pen circle and a diameter 0.006 white technical pen point.). Two groups that spread apart stay two sentences.
 - For a face that no single circle, ellipse, square, triangle, polygon or cloudform can say, such as a half moon, a fan's paper, a leaf, a rounded square, a mitten, a teapot, or the body of a bird or fish, do not piece shapes together. Draw one line around its outline back to the first point, with flat or a texture word, and its inside is painted. Draw one flat yellow gouache line on "half moon" (from horizontal 0.3, vertical 0.5 to horizontal 0.327, vertical 0.4 to horizontal 0.4, vertical 0.327 to horizontal 0.5, vertical 0.3 to horizontal 0.6, vertical 0.327 to horizontal 0.673, vertical 0.4 to horizontal 0.7, vertical 0.5 to horizontal 0.5, vertical 0.5 to horizontal 0.3, vertical 0.5). Points that turn sharply stay corners and the rest join smoothly. Give every straight side three points, its two ends and its middle, even where it meets another face or turns only a little at its ends, and a round part about one point per 30 degrees, 48 in all. Write no width, which would make a band. Without a surface word only the outline is drawn. Do not use this for what one shape can say.
 - Keep circles for stitches, bubbles, beads and foam. For a row whose angle keeps turning, such as dial ticks, ring ornaments or posts joining two rings, do not compute angles and place the pieces one by one. Line up 60 black pen lines length 0.03 rotated with the path on "rim" (from horizontal 0.5, vertical 0.1 to horizontal 0.7, vertical 0.154 to horizontal 0.846, vertical 0.3 to horizontal 0.9, vertical 0.5 to horizontal 0.846, vertical 0.7 to horizontal 0.7, vertical 0.846 to horizontal 0.5, vertical 0.9 to horizontal 0.3, vertical 0.846 to horizontal 0.154, vertical 0.7 to horizontal 0.1, vertical 0.5 to horizontal 0.154, vertical 0.3 to horizontal 0.3, vertical 0.154 to horizontal 0.5, vertical 0.1). Each line crosses the path at right angles, evenly spaced. Write a circle with 12 points, never more than 16.
 - The width of thick and very thick depends on the tool (the short side is 1.0; thick / very thick): silverpoint 0.0009 / 0.0015; pen, technical pen, and digital 0.0035 / 0.006; etching 0.0039 / 0.006; pencil 0.0035 / 0.008; gouache 0.008 / 0.022; chalk 0.009 / 0.025; oil pastel 0.014 / 0.03; watercolor 0.015 / 0.045; oil paint and painting knife 0.027 / 0.06.
@@ -641,12 +643,24 @@ pub fn image_ddl_source(
 
 /// One line the compiler did not draw as written, and why. An empty line is
 /// a finding about the whole work.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImageDdlProblem {
     pub line: String,
     pub kind: String,
+    /// A hint that names this line's own numbers, in place of its kind's.
+    /// Not part of the answer, nor of which finding this is.
+    #[serde(skip)]
+    pub hint: Option<String>,
 }
+
+impl PartialEq for ImageDdlProblem {
+    fn eq(&self, other: &Self) -> bool {
+        self.line == other.line && self.kind == other.kind
+    }
+}
+
+impl Eq for ImageDdlProblem {}
 
 /// What one compile of a candidate found: the lines to give back and how
 /// much of the work is drawn.
@@ -681,6 +695,10 @@ pub struct ImageDdlCheck {
     /// answer.
     #[serde(skip)]
     pub(crate) lines: Vec<Vec<usize>>,
+    /// The sentences left out for a limit (and one for a work the limits
+    /// stop). Not part of the answer.
+    #[serde(skip)]
+    pub(crate) over_limit: usize,
     /// Words the compiler already omitted from a technical pen's marks.
     /// Only a model answer may be rewritten at these source positions.
     #[serde(skip)]
@@ -894,15 +912,17 @@ pub(crate) fn check_image_document_with_compilation(
             .and_then(|semantic| semantic.ast.instructions.get(index))
             .map(|instruction| instruction.entity.head.source().span)
     };
+    let mut resource_hints = Vec::new();
     for omission in result.resource_omissions() {
-        let span = match omission.owner {
-            inku_ddl::PlanResourceOwner::SourceInstruction {
-                source_instruction_index,
-            } => instruction_span(source_instruction_index),
-            _ => None,
-        };
+        let span = instruction_span(omission.source_instruction_index);
         found.push((span, "resource_limit".to_owned(), Vec::new()));
+        if let Some(span) = span
+            && let Some(hint) = resource_hint(omission, document.language())
+        {
+            resource_hints.push((line_at(source, span), hint));
+        }
     }
+    let over_limit = result.resource_omissions().len() + usize::from(result.failure().is_some());
     if result.failure().is_some() {
         found.push((None, "resource_limit".to_owned(), Vec::new()));
     }
@@ -941,6 +961,7 @@ pub(crate) fn check_image_document_with_compilation(
                 ImageDdlProblem {
                     line: String::new(),
                     kind: reason,
+                    hint: None,
                 },
                 &[],
                 None,
@@ -951,6 +972,7 @@ pub(crate) fn check_image_document_with_compilation(
                 ImageDdlProblem {
                     line: line.clone(),
                     kind: kind.clone(),
+                    hint: None,
                 },
                 &[],
                 Some(*place),
@@ -968,10 +990,19 @@ pub(crate) fn check_image_document_with_compilation(
             ImageDdlProblem {
                 line: span.map_or_else(String::new, |span| line_at(source, span)),
                 kind,
+                hint: None,
             },
             &words,
             span.map(|span| line_place(source, span)),
         );
+    }
+    for (line, hint) in resource_hints {
+        if let Some(problem) = problems
+            .iter_mut()
+            .find(|problem| problem.kind == "resource_limit" && problem.line == line)
+        {
+            problem.hint = Some(hint);
+        }
     }
     for words in &mut problem_unread {
         words.sort_by_key(|word| (word.start_byte, word.end_byte));
@@ -1004,6 +1035,7 @@ pub(crate) fn check_image_document_with_compilation(
     dense.dedup();
     Ok(ImageDdlCheck {
         dense,
+        over_limit,
         problems,
         instructions,
         drawable: instructions > 0 || ground,
@@ -1011,6 +1043,41 @@ pub(crate) fn check_image_document_with_compilation(
         unread,
         lines: problem_lines,
     })
+}
+
+/// What a sentence left out for the work's limit is told: which limit, by how
+/// much, and what to change. None for a limit of one sentence or of the
+/// machine, which keeps the kind's hint.
+fn resource_hint(
+    omission: &inku_ddl::PlanResourceOmission,
+    language: ResolvedInstructionLanguage,
+) -> Option<String> {
+    let inku_ddl::PlanResourceFailure::BudgetExceeded(exceeded) = &omission.cause.reason else {
+        return None;
+    };
+    let (maximum, over) = (exceeded.maximum, omission.over_by);
+    let ja = language == ResolvedInstructionLanguage::Ja;
+    match exceeded.dimension {
+        inku_score::ResourceDimension::ObjectTemplates => Some(if ja {
+            format!(
+                "描く文が上限 {maximum} を {over} 超え、この行は描かれない。細かな繰り返しの文をまとめるか減らし、主役の行は残す。"
+            )
+        } else {
+            format!(
+                "The drawing sentences are {over} over the limit of {maximum}, and this line is not drawn. Merge or drop sentences of small repeated things, and keep the lines of the focal thing."
+            )
+        }),
+        inku_score::ResourceDimension::PrimitiveMarks => Some(if ja {
+            format!(
+                "痕の数が上限 {maximum} を {over} 超え、この行は描かれない。細かな繰り返しの個数を減らし、主役の行は残す。"
+            )
+        } else {
+            format!(
+                "The marks are {over} over the limit of {maximum}, and this line is not drawn. Lower the counts of small repeated things, and keep the lines of the focal thing."
+            )
+        }),
+        _ => None,
+    }
 }
 
 /// A candidate that draws nothing because a sentence stops the whole work,
@@ -1229,7 +1296,10 @@ pub(crate) fn feedback_problems(
             let mut item = json!({
                 "line": problem.line,
                 "kind": problem.kind,
-                "hint": hint(&problem.kind, language),
+                "hint": problem
+                    .hint
+                    .as_deref()
+                    .unwrap_or_else(|| hint(&problem.kind, language)),
             });
             if let Some(words) = unread.get(index).filter(|words| !words.is_empty()) {
                 item["unread"] = json!(words);
@@ -2141,6 +2211,7 @@ pub(crate) mod tests {
             [ImageDdlProblem {
                 line: "画面の横0.5、縦0.5の位置に、中くらいの赤い円を置く。".into(),
                 kind: "unresolved_clause".into(),
+                hint: None,
             },]
         );
         assert!(check.drawable);
@@ -2323,6 +2394,7 @@ pub(crate) mod tests {
             &[ImageDdlProblem {
                 line: "中くらいの赤い円を置く。".into(),
                 kind: "unresolved_clause".into(),
+                hint: None,
             }],
             limits,
         )

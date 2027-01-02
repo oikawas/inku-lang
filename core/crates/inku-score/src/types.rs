@@ -761,13 +761,14 @@ pub enum ScoreEdition {
     V0_29,
     V0_30,
     V0_31,
+    V0_32,
 }
 
 impl ScoreEdition {
     /// The newest Score edition this core can read and write.
-    pub const LATEST: Self = Self::V0_31;
+    pub const LATEST: Self = Self::V0_32;
 
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::V0_1,
         Self::V0_2,
         Self::V0_3,
@@ -799,6 +800,7 @@ impl ScoreEdition {
         Self::V0_29,
         Self::V0_30,
         Self::V0_31,
+        Self::V0_32,
     ];
 
     /// The edition a version string names.
@@ -857,6 +859,7 @@ impl ScoreEdition {
             Self::V0_29 => "0.29.0",
             Self::V0_30 => "0.30.0",
             Self::V0_31 => "0.31.0",
+            Self::V0_32 => "0.32.0",
             Self::V0_25 => "0.25.0",
         }
     }

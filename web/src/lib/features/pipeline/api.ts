@@ -1,7 +1,7 @@
 import type { CanvasAspectId } from '$lib/plugins/system/canvas-aspect';
 import type { PaintResult, Seed } from '$lib/features/run/current-work';
 import type { ApiFetch } from '$lib/transport/api-fetch';
-import type { PipelineDiagnostic, PipelineHistoryDiagnostics, PluginDiagnostic } from './diagnostics';
+import { groupLeftOutSentences, type PipelineDiagnostic, type PipelineHistoryDiagnostics, type PluginDiagnostic } from './diagnostics';
 import type { ImportedPlugin } from '../ddl-editor/ddl-import';
 import type { CompositionMode, DescriptionDdlRecord, DrawRoute } from '$lib/draw-route';
 
@@ -314,7 +314,7 @@ export function pipelineDiagnostics(
 		const span = (value as { span?: { start_byte?: unknown; end_byte?: unknown } } | null)?.span;
 		return typeof span?.start_byte === 'number' && typeof span.end_byte === 'number' && plugins.some((plugin) => plugin.start_byte < (span.end_byte as number) && plugin.end_byte > (span.start_byte as number));
 	};
-	return [
+	return groupLeftOutSentences([
 		...plugins.map((value) => ({ channel: 'plugin' as const, value })),
 		...catalog,
 		...(delivery?.upstream_diagnostics ?? []).filter((value) => !explained(value)).map((value) => ({ channel: 'upstream' as const, value })),
@@ -325,7 +325,7 @@ export function pipelineDiagnostics(
 		...recordArray(resourceExecution, 'omissions').map((value) => ({ channel: 'resource' as const, value })),
 		...recordArray(resourceExecution, 'relation_omissions').map((value) => ({ channel: 'relation' as const, value })),
 		...warnings.map((value) => ({ channel: 'warning' as const, value })),
-	];
+	]);
 }
 
 export function pipelinePatch(view: PipelineView | null): PipelinePhase | null {

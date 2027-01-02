@@ -631,6 +631,22 @@ pub fn materialize_selected_composition(
             operational_budget: admitted.operational_budget(),
         }),
     };
+    let mut score = score;
+    // A Score that the count of one for each instruction would have refused is
+    // one only a reader of the sentence count draws whole (Score 0.32.0).
+    let folded = score.folded_instructions().len() as u64;
+    let demand = admitted.demand();
+    let hard = admitted.hard_policy().budget.maximum;
+    let operational = admitted.operational_budget().0.maximum;
+    if folded > 0
+        && (demand.object_templates + folded
+            > hard.object_templates.min(operational.object_templates)
+            || demand.template_nodes + folded > hard.template_nodes.min(operational.template_nodes))
+    {
+        inku_score::ScoreEdition::V0_32
+            .as_str()
+            .clone_into(&mut score.version);
+    }
     score
         .validate_schema_edition()
         .map_err(ScoreMaterializationError::InvalidContract)?;

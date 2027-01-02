@@ -3,7 +3,7 @@
 //! No geometry, count or appearance is changed. Admission covers structural
 //! resources only; it neither materializes Score nor certifies renderer capacity.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::Serialize;
 
@@ -335,6 +335,48 @@ fn register_group(
     Ok(())
 }
 
+/// The objects the instruction limit does not count (`inku_score::fold_row`).
+pub(crate) fn folded_objects(plan: &CompositionPlanResult<'_>) -> BTreeSet<usize> {
+    let mut folded = BTreeSet::new();
+    let rows = plan
+        .placement_groups()
+        .iter()
+        .map(|group| (group.members(), group.cycle_occurrence_count()))
+        .chain(
+            plan.fill_groups()
+                .iter()
+                .map(|group| (group.members.as_slice(), group.cycle_occurrence_count)),
+        );
+    for (members, occurrences) in rows {
+        let row = members
+            .iter()
+            .enumerate()
+            .map(|(ordinal, member)| {
+                let span = member.member();
+                inku_score::RowMember {
+                    instructions: span.start..span.end,
+                    plain: member.kind() != PlacementMemberKind::Macro
+                        && plan
+                            .objects
+                            .get(span.start..span.end)
+                            .is_some_and(|objects| {
+                                objects.iter().all(|object| {
+                                    object.plugin_template.is_none()
+                                        && matches!(
+                                            object.origin(),
+                                            ScoreInstructionOrigin::SourceInstruction { .. }
+                                        )
+                                })
+                            }),
+                    performed: occurrences.is_none_or(|count| (ordinal as u64) < count),
+                }
+            })
+            .collect::<Vec<_>>();
+        inku_score::fold_row(&row, &mut folded);
+    }
+    folded
+}
+
 /// Validate source ownership and charge exact symbolic demand against both
 /// independently supplied authorities. Work and allocation depend on source
 /// templates and their stored index lists, never on a resolved repetition count.
@@ -368,9 +410,10 @@ fn account_composition_plan(
         operational: operational_budget,
         contributions: collect.then(Vec::new),
     };
+    let folded = folded_objects(plan);
     // Check source node capacity before allocating ownership vectors.
     let mut body_demands = Vec::with_capacity(plan.objects.len());
-    for object in &plan.objects {
+    for (object_index, object) in plan.objects.iter().enumerate() {
         let owner = PlanResourceOwner::Object(object.origin().clone());
         let body = object
             .plugin_template
@@ -392,10 +435,11 @@ fn account_composition_plan(
                 owner: Box::new(owner.clone()),
                 reason: PlanResourceFailure::ArithmeticOverflow(ResourceDimension::TemplateNodes),
             })?;
+        let counted = !folded.contains(&object_index);
         accounting.add(
             ResourceDemand {
-                object_templates: 1,
-                template_nodes: nodes,
+                object_templates: u64::from(counted),
+                template_nodes: if counted { nodes } else { 0 },
                 ..ResourceDemand::default()
             },
             &owner,
@@ -721,6 +765,27 @@ pub struct PlanResourceOmission {
     /// Present only when a safe standalone primitive prefix was executed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub partial_execution: Option<PlanResourcePartialExecution>,
+    /// What to call the sentence that was left out. The compiler names it,
+    /// having the source; the selection alone does not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<PlanResourceLabel>,
+    /// The sentence that was left out, as the semantic document counts them.
+    #[serde(skip)]
+    pub source_instruction_index: usize,
+    /// How far the whole work's demand is past the exceeded maximum, when the
+    /// failure is a budget one.
+    #[serde(skip)]
+    pub over_by: u64,
+}
+
+/// A left-out sentence as a person finds it in the DDL.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct PlanResourceLabel {
+    /// The line of the DDL, counted from 1.
+    pub line: u32,
+    /// The first quoted name on the line (「…」 or "…"), or the start of the
+    /// line when it quotes none.
+    pub name: String,
 }
 
 /// Admission applies only to `selection`, not to every object in `plan`.
@@ -1080,6 +1145,21 @@ pub fn select_composition_plan_resources<'plan, 'source>(
             }
         }
     }
+    // The whole work's demand, what is left out included.
+    let total = demands
+        .iter()
+        .enumerate()
+        .filter(|(unit, _)| present[*unit])
+        .try_fold(ResourceDemand::default(), |total, (_, demand)| {
+            total.checked_add(*demand)
+        })
+        .unwrap_or_default();
+    let over_by = |cause: &PlanResourceError| match &cause.reason {
+        PlanResourceFailure::BudgetExceeded(exceeded) => total
+            .get(exceeded.dimension)
+            .saturating_sub(exceeded.maximum),
+        _ => 0,
+    };
     let mut demand = ResourceDemand::default();
     let mut admitted = vec![false; count];
     let mut omissions = Vec::new();
@@ -1137,6 +1217,9 @@ pub fn select_composition_plan_resources<'plan, 'source>(
             if let Some((object_index, executed_count, adjusted_demand)) = partial {
                 omissions.push(PlanResourceOmission {
                     owner,
+                    source_instruction_index: unit,
+                    over_by: over_by(&cause),
+                    label: None,
                     cause,
                     partial_execution: Some(PlanResourcePartialExecution {
                         requested_count: plan.objects[object_index].count(),
@@ -1149,6 +1232,9 @@ pub fn select_composition_plan_resources<'plan, 'source>(
             } else {
                 omissions.push(PlanResourceOmission {
                     owner,
+                    source_instruction_index: unit,
+                    over_by: over_by(&cause),
+                    label: None,
                     cause,
                     partial_execution: None,
                 });

@@ -8,7 +8,11 @@ import { defineConfig, type Plugin } from 'vite';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error Node built-in types are unavailable in the browser package.
 import { fileURLToPath } from 'node:url';
+import { ONPU_WEB_BUILD } from './src/lib/features/onpu/build.generated.ts';
+import installation from './src/lib/features/experimental-3d/installation.json' with { type: 'json' };
 import { pageStyles } from './src/exhibit-page/pageStyles.ts';
+// @ts-expect-error A plain Node script without declarations.
+import { sourceHash, viewerEngineVersion } from './scripts/exhibit-source.mjs';
 
 const path = (relative: string): string => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -30,11 +34,44 @@ function exhibitParts(): Plugin {
 	};
 }
 
+/** Writes what the page was made from, into the page and beside it. */
+function exhibitSources(): Plugin {
+	const web = path('./');
+	let hash = '', sources: string[] = [];
+	return {
+		name: 'inku-exhibit-sources',
+		buildEnd() {
+			const bundled = [...this.getModuleIds()].map(id => id.split('?')[0])
+				.filter(id => id.startsWith(web) && !id.includes('/node_modules/'))
+				.map(id => id.slice(web.length));
+			sources = [...new Set([...bundled, 'src/exhibit-page/index.html', 'src/exhibit-page/pageStyles.ts',
+				'src/routes/+page.svelte', 'vite.exhibit.config.ts', 'svelte.config.js', 'package-lock.json'])].sort();
+			hash = sourceHash(sources);
+		},
+		transformIndexHtml: {
+			order: 'post',
+			handler: () => [{ tag: 'meta', attrs: { name: 'inku-exhibit-source', content: hash }, injectTo: 'head' }]
+		},
+		async generateBundle() {
+			this.emitFile({
+				type: 'asset',
+				fileName: 'exhibit.json',
+				source: JSON.stringify({
+					sourceHash: hash,
+					viewer: { url: installation.viewerUrl, engineVersion: await viewerEngineVersion(installation.viewerUrl) },
+					onpu: ONPU_WEB_BUILD,
+					sources
+				}, null, 2) + '\n'
+			});
+		}
+	};
+}
+
 export default defineConfig({
 	root: path('./src/exhibit-page'),
 	base: './',
 	publicDir: false,
-	plugins: [exhibitParts(), svelte({ configFile: path('./svelte.config.js') })],
+	plugins: [exhibitParts(), exhibitSources(), svelte({ configFile: path('./svelte.config.js') })],
 	resolve: {
 		alias: { $lib: path('./src/lib'), '$app/paths': path('./src/exhibit-page/paths.ts') }
 	},

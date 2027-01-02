@@ -30,12 +30,12 @@
 	import type { InkuIconName } from '$lib/icons/inkuIconShapes';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
-	// The last four are for a page that is only the exhibition (src/exhibit-page):
-	// it opens by itself, has no launcher to go back to and hears how it ends.
-	let { player, workId, result, viewerUrl, title, description:rawDescription, autoOpen=false, movie=true, onClose, onFail }: {
+	// The last three are for a page that is only the exhibition (src/exhibit-page):
+	// it opens by itself, has no launcher to go back to and hears that it ended.
+	let { player, workId, result, viewerUrl, title, description:rawDescription, autoOpen=false, movie=true, onClose }: {
 		player: OnpuPlayer; workId:string; result:PaintResult; viewerUrl:string;
 		title:string; description:string; autoOpen?:boolean; movie?:boolean;
-		onClose?:()=>void; onFail?:(reason:'original'|'timeout')=>void;
+		onClose?:()=>void;
 	}=$props();
 	const description=$derived(historyListDescription(rawDescription));
 	let background=$state<Sky>('auto');
@@ -158,7 +158,7 @@
 	async function prepare(text:string, prepared?:Scene){
 		const signal=abort!.signal;
 		shapes=prepared;
-		const timer=setTimeout(()=>{if(!signal.aborted && preparing) {onFail?.('timeout');finish();}},30000);
+		const timer=setTimeout(()=>{if(!signal.aborted && preparing) finish();},30000);
 		try {
 			const id=await addBoard();
 			if(signal.aborted) return;
@@ -306,7 +306,6 @@
 		start();
 	}
 	onMount(()=>{if(autoOpen) open();});
-	$effect(()=>{if(exhibit.unavailable) onFail?.('original');});
 </script>
 
 {#snippet tool(name:InkuIconName, word:string, attributes:HTMLButtonAttributes)}

@@ -16,7 +16,8 @@ export const PAGE_RULES = [
 	':global(html), :global(body)',
 	':global(::-webkit-scrollbar)',
 	':global(::-webkit-scrollbar-track)',
-	':global(::-webkit-scrollbar-thumb)'
+	':global(::-webkit-scrollbar-thumb)',
+	":global(html[data-tooltips='off'] .tooltip-bubble)"
 ];
 
 /** `:global(x)` is Svelte's; a plain stylesheet says `x`. */

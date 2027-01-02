@@ -25,7 +25,7 @@ pub(crate) struct Field {
     to_ink: AffineTransform,
     margin: f64,
     streak: Option<f64>,
-    /// The contour an outward fade follows (I-871), in the unturned axes.
+    /// The contour a masked outward fade follows (I-871), in the unturned axes.
     outline: Option<Rc<Outline>>,
 }
 /// A face that is not round, each part of it seen once from its centre.
@@ -45,9 +45,6 @@ impl Field {
         (1.0 - u).dpowf(1.25)
     }
     pub(crate) fn t(&self, p: Point) -> f64 {
-        if let Some(outline) = &self.outline {
-            return outline.t(p).clamp(0.0, 1.0);
-        }
         let w = (self.x1 - self.x0).max(f64::EPSILON);
         let h = (self.y1 - self.y0).max(f64::EPSILON);
         match self.dir {
@@ -168,7 +165,10 @@ impl Field {
             f.y0 = y - radius;
             f.y1 = y + radius;
         }
+        // Oil pastel and the painting knife lay their own marks by the fade
+        // and keep to the box.
         if f.outward()
+            && !native(i, true)
             && !is_run(i)
             && !matches!(i.primitive, Primitive::Circle | Primitive::Ellipse)
         {

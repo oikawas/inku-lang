@@ -220,6 +220,12 @@ fn a_fade_to_the_outside_reaches_nothing_along_every_side() {
         let near = [0, 1].map(|k| centre[k] + (side[k] - centre[k]) * 0.95);
         assert!(grey(mask, near) < 16, "{side:?}: {}", grey(mask, near));
     }
+    // Oil pastel lays its own marks by the fade and takes no contour.
+    let pastel = draw(
+        json!({"primitive":"triangle","position":[0.2,0.2],"size":[0.6,0.6],"filled":true,
+        "weight":"oil_pastel","color":"blue","fade_within":"outward"}),
+    );
+    assert!(pastel.contains("<radialGradient") && !pastel.contains("-soft\""));
     // A round face keeps its own gradient.
     let round = faded("circle");
     assert!(fade_mask(&round).contains("<radialGradient") && !fade_mask(&round).contains("<path"));

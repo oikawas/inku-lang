@@ -1254,3 +1254,72 @@ fn heads_keep_their_bodies_hand_and_touching_tiers_take_their_own() {
             .any(|(a, b)| (width(a) - width(b)).abs() > 1.0e-6)
     );
 }
+
+fn line(color: &str, stated: bool, mut placed: Value) -> Value {
+    placed["primitive"] = json!("line");
+    placed["from"] = json!([0.4, 0.5]);
+    placed["to"] = json!([0.63, 0.5]);
+    placed["weight"] = json!("gouache");
+    placed["color"] = json!(color);
+    if stated {
+        placed["arrangement"]["fixed_length"] = json!(true);
+    }
+    placed
+}
+
+fn lengths(lines: &[Instruction]) -> Vec<f64> {
+    lines
+        .iter()
+        .map(|line| {
+            let (from, to) = (line.from_.unwrap(), line.to.unwrap());
+            (to.x - from.x).dhypot(to.y - from.y)
+        })
+        .collect()
+}
+
+fn as_stated(lines: &[Instruction]) -> bool {
+    lengths(lines)
+        .iter()
+        .all(|length| (length - 0.23).abs() < 1e-9)
+}
+
+#[test]
+fn lines_of_a_stated_length_keep_it() {
+    let row_of = |stated| {
+        line(
+            "black",
+            stated,
+            placed(
+                0,
+                7,
+                0.5,
+                0.5,
+                json!({"kind":"vertical_line","cell_height":0.09}),
+                json!({}),
+            ),
+        )
+    };
+    assert!(as_stated(&members(vec![row_of(true)])[0]));
+    assert!(!as_stated(&members(vec![row_of(false)])[0]));
+}
+
+#[test]
+fn a_thing_keeps_its_size_when_its_lines_have_a_stated_length_and_still_tilts() {
+    // A square and a line at each of five places.
+    let thing = |stated| {
+        let at = |index, mark: Value| {
+            let recipe = json!({"kind":"horizontal_line","cell_width":0.17});
+            placed(index, 5, 0.5, 0.5, recipe, mark)
+        };
+        members(vec![
+            at(0, mark("square", 0.12, 0.1, "black")),
+            line("white", stated, at(1, json!({}))),
+        ])
+    };
+    let kept = thing(true);
+    assert!(as_stated(&kept[1]));
+    assert!(kept[0].iter().all(|m| (width(m) - 0.12).abs() < 1e-9));
+    assert!(kept[0].iter().any(|m| turn(m).abs() > 1.0));
+    let free = thing(false);
+    assert!(sways(&free[0]) && !as_stated(&free[1]));
+}

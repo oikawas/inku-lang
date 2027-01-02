@@ -1205,6 +1205,10 @@ pub struct ResolvedArrangement {
 pub struct Arrangement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follow_path: Option<bool>,
+    /// The sentence stated the length of these lines in numbers, so the hand
+    /// does not sway it. Read for lines and free lines only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed_length: Option<bool>,
     #[serde(default = "default_count")]
     pub count: u32,
     #[serde(default = "default_group_size")]

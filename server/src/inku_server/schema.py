@@ -679,6 +679,13 @@ class Arrangement(BaseModel):
         default=None,
         exclude_if=lambda value: value is None,
     )
+    fixed_length: Annotated[
+        Optional[bool],
+        _output_description("Keep the stated length of each line; the hand does not sway it."),
+    ] = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+    )
     model_config = ConfigDict(extra="forbid")
 
     """複数の同一図形を並べる指定。Renderer が展開し N 個 of SVG 要素を生成する。"""

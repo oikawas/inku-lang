@@ -254,6 +254,9 @@ pub fn materialize_selected_composition(
         if object.follow_path && count > 1 {
             instruction.arrangement.as_mut().unwrap().follow_path = Some(true);
         }
+        if object.fixed_length && count > 1 {
+            instruction.arrangement.as_mut().unwrap().fixed_length = Some(true);
+        }
         if let Some(relation) = object.relation() {
             let object_target = relation
                 .target_object_index()
@@ -1091,6 +1094,7 @@ fn arrangement(
         count,
         group_size: 1,
         follow_path: None,
+        fixed_length: None,
         layout: Layout::Horizontal,
         rows: None,
         cols: None,

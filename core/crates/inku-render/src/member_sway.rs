@@ -588,10 +588,45 @@ fn sway_things(
                 0.0
             };
             for thing in members {
+                let scale = if stated_lengths(instructions, thing, layers, things) {
+                    1.0
+                } else {
+                    scale
+                };
                 sway_whole(instructions, thing, scale, tilt, canvas, moved);
             }
         }
     }
+}
+
+/// Whether the thing has lines and every one of them has a stated length. The
+/// thing then keeps its size, so that it stays whole.
+fn stated_lengths(
+    instructions: &[Instruction],
+    thing: &[(usize, Placed)],
+    layers: &[Layer<'_>],
+    things: &Things,
+) -> bool {
+    let mut lines = thing
+        .iter()
+        .map(|&(member, _)| member)
+        .filter(|&member| {
+            matches!(
+                instructions[member].primitive,
+                Primitive::Line | Primitive::FreeLine
+            )
+        })
+        .peekable();
+    lines.peek().is_some()
+        && lines.all(|member| {
+            things.layers.iter().any(|&(layer, _)| {
+                let layer = &layers[layer];
+                layer.members.contains(&member)
+                    && layer.stated.arrangement.as_ref().is_some_and(|stated| {
+                        crate::group::keeps_length(stated, instructions[member].primitive)
+                    })
+            })
+        })
 }
 
 /// A shuffle of the places for one family, which leaves no place with the

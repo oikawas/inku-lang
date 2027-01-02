@@ -140,6 +140,7 @@ mod tests {
             count: 12,
             group_size: 1,
             follow_path: None,
+            fixed_length: None,
             layout: Layout::Horizontal,
             rows: None,
             cols: None,

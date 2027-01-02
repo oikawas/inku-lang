@@ -126,7 +126,41 @@ fn continued(end: Point, second: Point, third: Point, straight: Point) -> Point 
 /// The curve of an open line or a band. I-874: a side written with its midpoint
 /// is straight and turns at its ends.
 pub fn smooth(points: &[Point]) -> Vec<Point> {
-    curve(points, written_sides(points))
+    smooth_as(points, points)
+}
+
+/// [`smooth`] through `drawn`, points moved a little from `stated` (I-866):
+/// which sides are straight is read from the stated ones.
+pub fn smooth_as(drawn: &[Point], stated: &[Point]) -> Vec<Point> {
+    curve_as(drawn, stated, written_sides(stated))
+}
+
+/// [`curve`] through `drawn`, with the points written in line with their
+/// neighbors in `stated` kept in line where those have moved: a side whose end
+/// alone went out would otherwise bow at its midpoint.
+fn curve_as(drawn: &[Point], stated: &[Point], outline: Option<Outline>) -> Vec<Point> {
+    let Some(o) = &outline else {
+        return curve(drawn, outline);
+    };
+    let m = o.straight.len();
+    let closed = stated[0] == stated[m];
+    let mut on_side = drawn.to_vec();
+    for k in usize::from(!closed)..m {
+        let (before, after) = ((k + m - 1) % m, if closed { (k + 1) % m } else { k + 1 });
+        let (a, p, b) = (stated[before], stated[k], stated[after]);
+        if o.sharp[k] || turn(a, p, b) > FLAT {
+            continue;
+        }
+        if drawn[before] == a && drawn[after] == b {
+            continue;
+        }
+        let share = dist(a, p) / (dist(a, p) + dist(p, b)).max(1e-12);
+        on_side[k] = lerp(drawn[before], drawn[after], 0.0, 1.0, share);
+        if closed && k == 0 {
+            on_side[m] = on_side[0];
+        }
+    }
+    curve(&on_side, outline)
 }
 
 /// The road of things placed along a path, which I-874 does not change.
@@ -262,11 +296,17 @@ const JOINT: f64 = 30.0;
 
 /// The curve of a closed line without width, and of the face painted inside it.
 pub fn smooth_outline(points: &[Point]) -> Vec<Point> {
-    let n = points.len();
-    if n <= 3 || points[0] != points[n - 1] {
-        return smooth(points);
+    smooth_outline_as(points, points)
+}
+
+/// [`smooth_outline`] through `drawn`, points moved a little from `stated`
+/// (I-866): straight sides and corners are read from the stated ones.
+pub fn smooth_outline_as(drawn: &[Point], stated: &[Point]) -> Vec<Point> {
+    let n = stated.len();
+    if n <= 3 || stated[0] != stated[n - 1] {
+        return smooth_as(drawn, stated);
     }
-    curve(points, Some(classify(&points[..n - 1])))
+    curve_as(drawn, stated, Some(classify(&stated[..n - 1])))
 }
 
 struct Outline {

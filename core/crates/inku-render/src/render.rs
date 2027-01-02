@@ -2011,7 +2011,7 @@ fn render_attempt(
                 let (face, context) = crate::marks::outline_transform(single, context);
                 let single: &Instruction = &face;
                 if let Some(mut contour) =
-                    crate::surface_geometry::surface_contour(geometry, single, context)
+                    crate::surface_geometry::stated_contour(geometry, single, context)
                 {
                     if context.geometry_transform.is_identity() {
                         for point in &mut contour {

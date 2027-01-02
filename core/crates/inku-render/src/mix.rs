@@ -116,11 +116,12 @@ pub(crate) fn active() -> bool {
     HISTORY.with_borrow(|h| h.is_some())
 }
 
-pub(crate) fn followed(i: &Instruction) -> Option<Vec<Point>> {
+/// The underpainting a watercolour follows, as drawn or as stated.
+pub(crate) fn followed(i: &Instruction, stated: bool) -> Option<Vec<Point>> {
     if i.weight != Weight::Watercolor {
         return None;
     }
-    HISTORY.with_borrow(|h| h.as_ref()?.washes.as_ref()?.contour())
+    HISTORY.with_borrow(|h| h.as_ref()?.washes.as_ref()?.contour(stated))
 }
 
 pub(crate) fn undercoat_width(points: &[Point]) -> Option<f64> {
@@ -191,7 +192,7 @@ pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: M
         }
         _ => {
             let Some(mut points) =
-                crate::surface_geometry::surface_contour(geometry, instruction, context)
+                crate::surface_geometry::stated_contour(geometry, instruction, context)
             else {
                 return record(instruction, context, Vec::new(), false);
             };
@@ -204,7 +205,20 @@ pub(crate) fn mark(geometry: MarkGeometry, instruction: &Instruction, context: M
                     if h.replay.is_none()
                         && let Some(washes) = &mut h.washes
                     {
-                        washes.remember(h.shapes.len(), geometry, instruction, context, &points);
+                        // A later wash follows the face as drawn.
+                        let drawn = crate::surface_geometry::surface_contour(
+                            geometry,
+                            instruction,
+                            context,
+                        )
+                        .unwrap_or_else(|| points.clone());
+                        washes.remember(
+                            h.shapes.len(),
+                            geometry,
+                            instruction,
+                            context,
+                            [&drawn, &points],
+                        );
                     }
                 });
             }

@@ -173,6 +173,12 @@ impl Field {
         if i.fade_within.is_none() || !native(i, true) || c.profile == SvgProfile::Compat {
             return None;
         }
+        // The face as drawn may go past the paper; the fade keeps to the
+        // stated face (I-866).
+        let stated = crate::page_edge::bleeds(i, c)
+            .then(|| stated_face(i, c))
+            .flatten();
+        let points = stated.as_deref().unwrap_or(points);
         let baked = i.is_outline_face()
             || !c.geometry_transform.is_identity()
             || i.stroke_width.is_some()
@@ -203,7 +209,7 @@ impl Field {
                     return Self::measure(
                         i,
                         c,
-                        &crate::surface_geometry::surface_contour(g, i, c)?,
+                        &crate::surface_geometry::stated_contour(g, i, c)?,
                         true,
                         0.,
                     );
@@ -217,17 +223,9 @@ impl Field {
                 {
                     return Self::measure(i, c, line, true, half);
                 }
-                let line = crate::marks::path_centerline(i, from, to, c, obstacles);
+                let line = crate::marks::stated_centerline(i, from, to, c, obstacles);
                 if let Some(width) = i.stroke_width {
-                    let ratio = if i.weight == Weight::TechnicalPen {
-                        crate::band::TECHNICAL_OUTLINE
-                    } else {
-                        crate::band::STANDARD_OUTLINE
-                    };
-                    let unit = c.canvas.unit();
-                    let rings = crate::band::rings(&line, width, unit, unit * ratio);
-                    let points = rings.into_iter().flatten().collect::<Vec<_>>();
-                    Self::measure(i, c, &points, true, 0.)
+                    Self::measure(i, c, &band_points(i, c, &line, width), true, 0.)
                 } else {
                     Self::measure(i, c, &line, true, half)
                 }
@@ -244,7 +242,7 @@ impl Field {
                 if native(i, crate::accepted_fills::solid_fill(i)) {
                     return None;
                 }
-                let points = crate::surface_geometry::surface_contour(g, i, c)?;
+                let points = crate::surface_geometry::stated_contour(g, i, c)?;
                 Self::measure(i, c, &points, !c.geometry_transform.is_identity(), 0.)
             }
         }
@@ -254,6 +252,34 @@ impl Field {
             return None;
         }
         Self::measure(i, c, points, true, 0.)
+    }
+}
+
+/// The points of both banks of a line with width.
+fn band_points(i: &Instruction, c: MarkContext<'_>, line: &[Point], width: [f64; 2]) -> Vec<Point> {
+    let ratio = if i.weight == Weight::TechnicalPen {
+        crate::band::TECHNICAL_OUTLINE
+    } else {
+        crate::band::STANDARD_OUTLINE
+    };
+    let unit = c.canvas.unit();
+    crate::band::rings(line, width, unit, unit * ratio)
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// The face or band a fill paints, as stated.
+fn stated_face(i: &Instruction, c: MarkContext<'_>) -> Option<Vec<Point>> {
+    let geometry = MarkGeometry::of(i).ok()?;
+    match (i.stroke_width, geometry) {
+        (Some(width), MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to })
+            if !i.is_outline_face() =>
+        {
+            let line = crate::marks::stated_centerline(i, from, to, c, &[]);
+            Some(band_points(i, c, &line, width))
+        }
+        _ => crate::surface_geometry::stated_contour(geometry, i, c),
     }
 }
 

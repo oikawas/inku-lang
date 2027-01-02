@@ -786,7 +786,7 @@ fn render_affine_closed(
     style: &MarkStyle,
     context: MarkContext<'_>,
 ) -> Element {
-    let followed = crate::mix::followed(instruction);
+    let followed = crate::mix::followed(instruction, false);
     let empty = BTreeSet::new();
     let anchors = if followed.is_some() { &empty } else { anchors };
     let contour = followed.unwrap_or_else(|| geometry_points(instruction, context, contour));
@@ -1362,7 +1362,7 @@ fn render_round(
             (2. * rx, 2. * ry),
         );
     }
-    if let Some(below) = crate::mix::followed(instruction) {
+    if let Some(below) = crate::mix::followed(instruction, false) {
         contour = below;
     }
     let geometry = match radii {
@@ -1469,7 +1469,7 @@ fn render_cloudform(
         weight: instruction.weight,
         point_count: 49,
     });
-    let sampled = crate::mix::followed(instruction)
+    let sampled = crate::mix::followed(instruction, false)
         .unwrap_or_else(|| sample_closed_catmull_rom(&controls, 5));
     let geometry = apply_style(
         Element::new("path")
@@ -1553,9 +1553,11 @@ pub(crate) fn outline_transform<'a, 'b>(
     (std::borrow::Cow::Borrowed(i), c)
 }
 
-pub(crate) fn outline_contour(i: &Instruction, c: MarkContext<'_>) -> Vec<Point> {
+/// An outline face's contour, drawn past the paper's edges it reaches unless
+/// `stated` (I-866).
+pub(crate) fn outline_contour(i: &Instruction, c: MarkContext<'_>, stated: bool) -> Vec<Point> {
     let p = Point::new(0., 0.);
-    let line = path_centerline(i, p, p, c, &[]);
+    let line = centerline(i, p, p, c, &[], stated);
     let contour = crate::band::simplify(&line, c.canvas.unit() * 0.00015);
     let mut samples = Vec::new();
     let step = c.canvas.unit() * 0.004;
@@ -1582,13 +1584,36 @@ pub(crate) fn outline_contour(i: &Instruction, c: MarkContext<'_>) -> Vec<Point>
     samples
 }
 
-/// The centerline in pixels, where it is drawn.
+/// The centerline in pixels, where it is drawn: a band or an outline face goes
+/// on past the paper's edges it reaches (I-866).
 pub(crate) fn path_centerline(
     i: &Instruction,
     from: Point,
     to: Point,
     context: MarkContext<'_>,
     obstacles: &[Obstacle],
+) -> Vec<Point> {
+    centerline(i, from, to, context, obstacles, false)
+}
+
+/// [`path_centerline`] as the Score states it, which is where a mark is.
+pub(crate) fn stated_centerline(
+    i: &Instruction,
+    from: Point,
+    to: Point,
+    context: MarkContext<'_>,
+    obstacles: &[Obstacle],
+) -> Vec<Point> {
+    centerline(i, from, to, context, obstacles, true)
+}
+
+fn centerline(
+    i: &Instruction,
+    from: Point,
+    to: Point,
+    context: MarkContext<'_>,
+    obstacles: &[Obstacle],
+    stated: bool,
 ) -> Vec<Point> {
     let canvas = context.canvas;
     // These marks carry no transform of their own, so every point is placed
@@ -1603,15 +1628,25 @@ pub(crate) fn path_centerline(
     };
     if let Some(points) = &i.path {
         let pixels: Vec<_> = points.iter().copied().map(pixel).collect();
-        if i.stroke_width.is_none() && i.has_closed_path() {
-            inku_score::polyline::smooth_outline(&pixels)
+        let drawn = if !stated && (i.is_outline_face() || i.stroke_width.is_some()) {
+            crate::page_edge::out(i, context, pixels.clone())
         } else {
-            inku_score::polyline::smooth(&pixels)
+            pixels.clone()
+        };
+        if i.stroke_width.is_none() && i.has_closed_path() {
+            inku_score::polyline::smooth_outline_as(&drawn, &pixels)
+        } else {
+            inku_score::polyline::smooth_as(&drawn, &pixels)
         }
     } else if i.primitive == Primitive::FreeLine {
         free_line_centerline(i, from, to, context, obstacles).0
     } else {
-        vec![pixel(from), pixel(to)]
+        let (a, b) = (pixel(from), pixel(to));
+        if !stated && i.stroke_width.is_some() {
+            crate::page_edge::ends(i, context, a, b).to_vec()
+        } else {
+            vec![a, b]
+        }
     }
 }
 
@@ -1651,7 +1686,19 @@ fn path_mark(
         crate::band::STANDARD_OUTLINE
     };
     let rings = crate::band::rings(&line, width, canvas.unit(), canvas.unit() * outline_ratio);
-    crate::mix::path(i, context, rings.iter().map(Vec::as_slice), true);
+    // The paint below a later mark is where the Score states it.
+    let stated = (crate::mix::active() && crate::page_edge::bleeds(i, context))
+        .then(|| stated_centerline(i, from, to, context, obstacles))
+        .filter(|stated| *stated != line)
+        .map(|stated| {
+            crate::band::rings(&stated, width, canvas.unit(), canvas.unit() * outline_ratio)
+        });
+    crate::mix::path(
+        i,
+        context,
+        stated.as_ref().unwrap_or(&rings).iter().map(Vec::as_slice),
+        true,
+    );
     let Some(outer) = rings.iter().max_by(|a, b| {
         let area = |r: &[Point]| {
             r.iter()
@@ -2118,8 +2165,9 @@ fn render_corner_shape(
     } else {
         None
     };
+    let drawn = crate::page_edge::face(instruction, context, corners.to_vec());
     let contour = edge_contour_with_anchors(
-        corners,
+        &drawn,
         variation,
         context.seed_for(instruction),
         amplitude_for_length(
@@ -2131,12 +2179,12 @@ fn render_corner_shape(
     );
     let mut contour = contour;
     let mut varied = varied;
-    if let Some(below) = crate::mix::followed(instruction) {
+    if let Some(below) = crate::mix::followed(instruction, false) {
         contour.points = below;
         contour.anchors.clear();
         varied = true;
     }
-    let points = if varied { &contour.points } else { corners };
+    let points = if varied { &contour.points } else { &drawn };
     let geometry = apply_style(
         Element::new("polygon").attr("points", points_attribute(points)),
         style,

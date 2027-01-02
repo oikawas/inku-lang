@@ -14,6 +14,8 @@ struct Face {
     turn: f64,
     transform: AffineTransform,
     contour: Vec<Point>,
+    /// `contour` without the bleed past the paper's edges.
+    stated: Vec<Point>,
     half_width: f64,
 }
 
@@ -73,7 +75,7 @@ impl Faces {
         geometry: MarkGeometry,
         i: &Instruction,
         c: MarkContext<'_>,
-        points: &[Point],
+        [drawn, stated]: [&[Point]; 2],
     ) {
         let outline = outline(i, c);
         if let Some((kind, center, size)) = shape(geometry, c.canvas).or_else(|| {
@@ -89,14 +91,16 @@ impl Faces {
                 size,
                 turn: i.rotation.unwrap_or(0.),
                 transform: c.geometry_transform,
-                contour: points.to_vec(),
+                contour: drawn.to_vec(),
+                stated: stated.to_vec(),
                 half_width: crate::marks::mark_style(i, c).width / 2.,
             });
         }
     }
 
-    pub fn contour(&self) -> Option<Vec<Point>> {
-        Some(self.painted[self.selected?].contour.clone())
+    pub fn contour(&self, stated: bool) -> Option<Vec<Point>> {
+        let face = &self.painted[self.selected?];
+        Some(if stated { &face.stated } else { &face.contour }.clone())
     }
     pub fn width(&self, points: &[Point]) -> Option<f64> {
         let face = &self.painted[self.selected?];

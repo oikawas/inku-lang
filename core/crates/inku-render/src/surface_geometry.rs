@@ -22,7 +22,7 @@ pub(crate) fn shape_bbox(
     context: MarkContext<'_>,
 ) -> Option<(f64, f64, f64, f64)> {
     if instruction.is_outline_face() || !context.geometry_transform.is_identity() {
-        let contour = surface_contour(geometry, instruction, context)?;
+        let contour = stated_contour(geometry, instruction, context)?;
         let min_x = contour
             .iter()
             .map(|point| point.x)
@@ -189,6 +189,7 @@ fn swayed_mark_contour(
     geometry: MarkGeometry,
     instruction: &Instruction,
     context: MarkContext<'_>,
+    stated: bool,
 ) -> Option<Vec<Point>> {
     let canvas = context.canvas;
     if instruction.weight.is_geometric_pen()
@@ -223,6 +224,11 @@ fn swayed_mark_contour(
     };
     let corners = |corners: Vec<Point>| {
         let length = crate::mark_paths::measured_path_length(&corners, true);
+        let corners = if stated {
+            corners
+        } else {
+            crate::page_edge::face(instruction, context, corners)
+        };
         crate::geometry::edge_contour_with_anchors(
             &corners,
             Some(variation),
@@ -285,7 +291,8 @@ fn swayed_mark_contour(
     })
 }
 
-/// The closed outline a surface fills, in pixels after the group transform.
+/// The closed outline a surface fills, in pixels after the group transform, as
+/// it is drawn: a face that reaches the paper's edge goes on past it (I-866).
 ///
 /// Lines and open Arcs have none.
 pub(crate) fn surface_contour(
@@ -293,14 +300,32 @@ pub(crate) fn surface_contour(
     instruction: &Instruction,
     context: MarkContext<'_>,
 ) -> Option<Vec<Point>> {
+    contour(geometry, instruction, context, false)
+}
+
+/// [`surface_contour`] as the Score states it, which is where the mark is.
+pub(crate) fn stated_contour(
+    geometry: MarkGeometry,
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+) -> Option<Vec<Point>> {
+    contour(geometry, instruction, context, true)
+}
+
+fn contour(
+    geometry: MarkGeometry,
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+    stated: bool,
+) -> Option<Vec<Point>> {
     let canvas = context.canvas;
-    if let Some(points) = crate::mix::followed(instruction) {
+    if let Some(points) = crate::mix::followed(instruction, stated) {
         return Some(points);
     }
     if instruction.is_outline_face() {
-        return Some(crate::marks::outline_contour(instruction, context));
+        return Some(crate::marks::outline_contour(instruction, context, stated));
     }
-    if let Some(points) = swayed_mark_contour(geometry, instruction, context) {
+    if let Some(points) = swayed_mark_contour(geometry, instruction, context, stated) {
         return Some(if context.geometry_transform.is_identity() {
             points
         } else {
@@ -380,6 +405,16 @@ pub(crate) fn surface_contour(
         )),
         MarkGeometry::Line { .. } | MarkGeometry::FreeLine { .. } | MarkGeometry::Arc(_) => None,
     };
+    let contour = contour.map(|points| match geometry {
+        MarkGeometry::Square { .. }
+        | MarkGeometry::Triangle { .. }
+        | MarkGeometry::Polygon { .. }
+            if !stated =>
+        {
+            crate::page_edge::face(instruction, context, points)
+        }
+        _ => points,
+    });
     contour.map(|points| {
         if !context.geometry_transform.is_identity() {
             geometry_points(instruction, context, &points)

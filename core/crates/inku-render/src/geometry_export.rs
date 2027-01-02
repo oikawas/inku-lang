@@ -1358,12 +1358,8 @@ fn export_scene(
                     transform = AffineTransform::identity();
                     GeometryShape::Contour {
                         points: points(
-                            crate::surface_geometry::surface_contour(
-                                geometry,
-                                instruction,
-                                context,
-                            )
-                            .unwrap_or_default(),
+                            crate::surface_geometry::stated_contour(geometry, instruction, context)
+                                .unwrap_or_default(),
                         ),
                     }
                 }
@@ -1446,7 +1442,7 @@ fn export_scene(
                     transform = AffineTransform::identity();
                     GeometryShape::Path {
                         points: points(crate::band::simplify(
-                            &crate::marks::path_centerline(
+                            &crate::marks::stated_centerline(
                                 instruction,
                                 from,
                                 to,
@@ -3029,6 +3025,31 @@ mod tests {
                 );
             }
         }
+    }
+
+    // Failure: a face on the paper's edges shows past the paper in 3D, or its
+    // shape grows with its paint.
+    #[test]
+    fn a_face_that_fills_the_paper_stays_on_it_in_3d() {
+        let instructions = serde_json::json!([{
+            "primitive": "square", "position": [0.0, 0.0], "size": [1.0, 1.0],
+            "color": "red", "filled": true, "weight": "pen",
+        }]);
+        let (request, hard, budget) = scene_request(instructions, "0.24.0");
+        let scene = export_geometry_beyond_paper(&request, &hard, budget, 16, 0.75).unwrap();
+        let mark = &scene.marks[0];
+        let GeometryShape::Contour { points } = &mark.shape else {
+            panic!("a square has a contour");
+        };
+        assert!(points.iter().flatten().all(|v| (0.0..=1.0).contains(v)));
+        let appearance = mark.appearance.as_ref().unwrap();
+        // Its paint is cut to the paper.
+        let crop = definition(&appearance.svg, "appearance-canvas");
+        assert!(crop.contains(r#"width="1000" height="1000""#), "{crop}");
+        assert!(appearance.svg.contains("-25"));
+        // The view past the paper has the face as stated.
+        let beyond = appearance.beyond_svg.as_ref().expect("it reaches the edge");
+        assert!(!beyond.contains("-25 ") && !beyond.contains("1025"));
     }
 
     // Failure: asking for the paint past the paper changes the picture inside

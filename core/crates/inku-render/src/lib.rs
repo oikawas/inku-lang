@@ -45,6 +45,7 @@ mod media;
 mod member_sway;
 mod mix;
 mod object_template;
+mod page_edge;
 pub mod palette;
 pub mod performance;
 pub mod placement;

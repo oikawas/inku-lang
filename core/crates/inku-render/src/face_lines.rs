@@ -125,11 +125,11 @@ pub(crate) fn remember(geometry: MarkGeometry, i: &Instruction, c: MarkContext<'
     };
     if i.is_outline_face() {
         let zero = Point::new(0., 0.);
-        return add(&crate::marks::path_centerline(i, zero, zero, c, &[]));
+        return add(&crate::marks::stated_centerline(i, zero, zero, c, &[]));
     }
     if let Some(width) = i.stroke_width {
         if let MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } = geometry {
-            let line = crate::marks::path_centerline(i, from, to, c, &[]);
+            let line = crate::marks::stated_centerline(i, from, to, c, &[]);
             let ratio = if i.weight == Weight::TechnicalPen {
                 crate::band::TECHNICAL_OUTLINE
             } else {

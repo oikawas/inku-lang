@@ -63,13 +63,13 @@ class AndroidSharedPipelineTest {
         val work = repo.paint(
             description = "紫の妹を我は見る [大海人皇子]", catalogId = "default", canvasAspect = "square",
             stage1ModelId = MODEL, stage2ModelId = MODEL, instructionLang = "ja", uiLang = "ja",
-            sketch = SketchInput(requested = true), readAndDraw = true, descriptionReview = true,
+            sketch = SketchInput(requested = true), readAndDraw = true,
         )
         val saved = requireNotNull(db.historyDao().getById(work.id))
         assertEquals("supplemented", saved.sketchState)
         assertTrue(saved.sketchText.orEmpty().isNotBlank())
-        val metadata = JSONObject(saved.renderMetadataJson)
-        assertEquals("read_and_draw", metadata.getString("route"))
+        val metadata = JSONObject(requireNotNull(repo.readManagedHistory(AndroidWorkPipeline.OWNER_ID, saved.id)?.forkContextJson))
+        assertEquals("read_and_draw", saved.drawRoute)
         assertEquals("大海人皇子", metadata.getJSONObject("description_ddl").getJSONArray("source_labels").getString(0))
         assertTrue(saved.displaySvg.startsWith("<svg"))
     }

@@ -1,6 +1,10 @@
 package app.inku.mobile.data
 
 import androidx.room.Room
+import app.inku.mobile.pipeline.AndroidWorkPipeline
+import app.inku.mobile.pipeline.PaintRequest
+import app.inku.mobile.pipeline.SketchInput
+import app.inku.mobile.ui.phone.RepositoryPhoneRunner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.inku.mobile.data.db.HistoryItemEntity
@@ -38,8 +42,6 @@ class RefinementSaveTest {
     private lateinit var database: InkuDatabase
     private lateinit var repository: InkuRepository
 
-    private val PARENT_DDL = "中心に、鉛筆の細い線をひとつ置く。"
-
     private val score = """
         {"version":"0.1.0","canvas":"square","background":"white","instructions":[
           {"primitive":"line","from":[0.2,0.5],"to":[0.8,0.5],"color":"red","weight":"brush_thick"}
@@ -70,6 +72,66 @@ class RefinementSaveTest {
         database.close()
     }
 
+    private fun phoneRequest() = PaintRequest(
+        description = "夕方の赤い線", stage1Model = "test-stage1", stage2Model = "test-stage1",
+        colorCatalogId = "ink_season", canvasAspect = "square", autoRepair = true,
+        sketch = SketchInput(requested = true),
+    )
+
+    @Test fun phonePaintingStartsItsOwnSeries() = runBlocking {
+        val request = phoneRequest()
+        val id = RepositoryPhoneRunner(repository).paint(request)
+        val work = requireNotNull(database.historyDao().getById(id))
+        assertEquals(request.colorCatalogId, work.colorCatalogId)
+        assertEquals(request.canvasAspect, work.canvasAspect)
+        assertEquals(request.stage1Model, work.stage1Model)
+        assertEquals(request.stage2Model, work.stage2Model)
+        assertEquals(true, work.sketchRequested)
+        assertTrue(!work.sketchText.isNullOrBlank())
+        val node = requireNotNull(work.lineageNodeId)
+        assertNull(database.lineageDao().getEdgeByChildId(node))
+        assertEquals(node, database.lineageDao().getNodeById(node)?.rootNodeId)
+    }
+
+    @Test fun revisedWordsKeepTheSeriesRoot() = runBlocking {
+        val parent = requireNotNull(repository.getHistoryById(RepositoryPhoneRunner(repository).paint(phoneRequest())))
+        val child = repository.paintSeriesWords(parent.id, "朝の青い線", phoneRequest())
+        val node = requireNotNull(child.lineageNodeId)
+        val edge = requireNotNull(database.lineageDao().getEdgeByChildId(node))
+        assertEquals("description_edit", edge.derivationKind)
+        assertEquals(parent.lineageNodeId, edge.parentNodeId)
+        assertEquals(parent.id, JSONObject(edge.metadataJson).getString("edited_from_history_id"))
+        assertEquals(parent.lineageNodeId, database.lineageDao().getNodeById(node)?.rootNodeId)
+    }
+
+    @Test fun seriesToolChangeKeepsSeedsAndDdlAuthority() = runBlocking {
+        val parent = composeParent("赤い円")
+        val options = repository.seriesToolOptions(parent.id, requireNotNull(parent.lineageNodeId), 4)
+        val (plan, result) = options.options.firstNotNullOf { repository.renderSeriesTool(parent, it) }
+        val child = repository.saveSeriesCandidate(parent.id, plan, result, 1L, null, null)
+        val edge = requireNotNull(database.lineageDao().getEdgeByChildId(requireNotNull(child.lineageNodeId)))
+        assertEquals(parent.lineageNodeId, edge.parentNodeId)
+        assertEquals("tool_change", edge.derivationKind)
+        val metadata = JSONObject(edge.metadataJson)
+        assertEquals("uniform", metadata.getString("tool_mode"))
+        assertTrue(metadata.getJSONArray("changes").length() > 0)
+        assertTrue(metadata.getJSONObject("tools").length() > 0)
+        assertEquals("4242", child.renderSeed)
+        assertEquals("77", child.compositionSeed)
+        assertEquals("ddl_authoritative", repository.readManagedHistory(AndroidWorkPipeline.OWNER_ID, child.id)?.authority)
+    }
+
+    @Test fun seriesColorNeedsNoDescription() = runBlocking {
+        val parent = paintParent("")
+        val options = repository.seriesColorOptions(parent.id, requireNotNull(parent.lineageNodeId), 4)
+        val (plan, result) = repository.renderSeriesColor(parent, options.options.first())
+        val child = repository.saveSeriesCandidate(parent.id, plan, result, 1L, null, null)
+        assertTrue(child.sourceText.isNullOrEmpty())
+        val edge = requireNotNull(database.lineageDao().getEdgeByChildId(requireNotNull(child.lineageNodeId)))
+        assertEquals(parent.lineageNodeId, edge.parentNodeId)
+        assertTrue(edge.derivationKind in setOf("catalog_change", "color_arrangement_change"))
+    }
+
     private fun countRows(table: String): Int {
         database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use { cursor ->
             cursor.moveToFirst()
@@ -90,7 +152,7 @@ class RefinementSaveTest {
         )
 
     /**
-     * A work drawn from a DDL, for the elements that recompose from it.
+     * A work with canonical instructions (explicit diameter), for the elements that recompose from it.
      *
      * The layout and variation candidates go back through the DDL, and a work
      * painted from a Score alone carries none: through the shared pipeline
@@ -99,8 +161,9 @@ class RefinementSaveTest {
      */
     private suspend fun composeParent(description: String): HistoryItemEntity =
         repository.composeFromDdl(
+            ddl = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の直径0.36の円を1個置く。",
+            instructionLang = "ja", uiLang = "ja",
             description = description,
-            ddl = PARENT_DDL,
             catalogId = "ink_season",
             canvasAspect = "square",
             stage1ModelId = "test-stage1",
@@ -253,7 +316,12 @@ class RefinementSaveTest {
     @Test
     fun t8_aCandidateOfATwoModelWorkDrawsWithItsStage1Model() = runBlocking {
         val parentItem = composeParent("赤い線を引く")
-        val parent = parentOf(parentItem).copy(stage1Model = "test-stage1", stage2Model = "test-stage2")
+        // Direct DDL records no models. The pipeline reads the saved row as well as the parent.
+        database.openHelper.writableDatabase.execSQL(
+            "UPDATE history_items SET stage1_model = ?, stage2_model = ? WHERE id = ?",
+            arrayOf("test-stage1", "test-stage2", parentItem.id),
+        )
+        val parent = parentOf(requireNotNull(repository.getHistoryById(parentItem.id)))
         val plan = RefinementPlanner.plan(
             element = RefinementElement.Layout,
             parent = parent,

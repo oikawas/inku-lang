@@ -55,6 +55,7 @@ mod process;
 pub mod reference;
 pub mod render;
 mod render_fill_scopes;
+mod soft_scatter;
 pub mod stroke;
 pub mod support;
 mod surface_geometry;

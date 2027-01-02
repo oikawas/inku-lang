@@ -1,5 +1,6 @@
 //! Bounded Score 0.10 template performance.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet};
 
 use inku_score::{
@@ -11,6 +12,7 @@ use sha2::{Digest, Sha256};
 
 use crate::fill_geometry::{PreparedRegion, RegionError};
 use crate::performance::{PerformancePlan, PerformanceRequest, PerformedFillScope};
+use crate::soft_scatter;
 use crate::types::{ArcForm, Point, Primitive, Score, Seed};
 
 #[derive(Clone, Debug)]
@@ -158,6 +160,8 @@ struct Builder<'a> {
     /// Source instruction range of each fill scope.
     scope_sources: Vec<(usize, usize)>,
     diagnostics: Vec<ScoreExecutionDiagnostic>,
+    /// The square faces of the Score, listed when a scatter first asks.
+    faces: OnceCell<Vec<soft_scatter::Face>>,
     /// Top-level transform groups already cloned into `output`.
     cloned_top_transforms: HashSet<usize>,
     instance_prefixes: BTreeMap<(usize, usize), Sha256>,
@@ -201,6 +205,7 @@ impl<'a> Builder<'a> {
                 .push(GroupId::Repetition(index));
         }
         Self {
+            faces: OnceCell::new(),
             request,
             output,
             dense: Vec::new(),
@@ -224,6 +229,13 @@ impl<'a> Builder<'a> {
 
     fn seed(&self) -> Seed {
         self.request.performance_seed.unwrap_or_default()
+    }
+
+    fn on_face(&self, center: Point, domain: Point) -> bool {
+        let faces = self
+            .faces
+            .get_or_init(|| soft_scatter::square_faces(&self.request));
+        soft_scatter::fills_a_face(faces, center, domain, self.request.canvas)
     }
 
     fn new_context(&mut self, parent: usize, ordinal: u64) -> usize {
@@ -388,6 +400,7 @@ impl<'a> Builder<'a> {
             placement_seed,
             0,
             self.request.canvas,
+            &|center, domain| self.on_face(center, domain),
         );
         let centers = crate::arrangement_performance::shape_centers(
             arrangement,
@@ -633,6 +646,7 @@ impl<'a> Builder<'a> {
                     placement_seed,
                     0,
                     self.request.canvas,
+                    &|center, domain| self.on_face(center, domain),
                 );
                 let cells_seed = matches!(resolved.recipe, ResolvedPlacementRecipe::Cells)
                     .then_some(placement_seed);
@@ -1396,7 +1410,7 @@ fn resolved_anchor(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn recipe_centers(
+pub(crate) fn recipe_centers(
     recipe: &ResolvedPlacementRecipe,
     anchor: &ResolvedPlacementAnchor,
     domain: Point,
@@ -1405,6 +1419,7 @@ fn recipe_centers(
     seed: Seed,
     owner: usize,
     canvas: Option<crate::types::CanvasSize>,
+    on_face: &dyn Fn(Point, Point) -> bool,
 ) -> Vec<Point> {
     if count == 0 {
         return Vec::new();
@@ -1442,13 +1457,21 @@ fn recipe_centers(
                 )
             })
             .collect(),
-        ResolvedPlacementRecipe::ScatterUniformWithCentroidTranslation => (0..count)
-            .map(|index| {
-                let ordinal = usize::try_from(first_ordinal + index as u64).unwrap_or(usize::MAX);
-                let sampled = crate::placement::scatter_position(ordinal, seed, 0.0);
-                Point::new(sampled.x * domain.x, sampled.y * domain.y)
-            })
-            .collect(),
+        ResolvedPlacementRecipe::ScatterUniformWithCentroidTranslation => {
+            let round = target
+                .is_some_and(|center| soft_scatter::rounds(center, domain, count, canvas, on_face));
+            (0..count)
+                .map(|index| {
+                    let ordinal =
+                        usize::try_from(first_ordinal + index as u64).unwrap_or(usize::MAX);
+                    let mut sampled = crate::placement::scatter_position(ordinal, seed, 0.0);
+                    if round {
+                        sampled = soft_scatter::inside_ellipse(sampled, ordinal, seed);
+                    }
+                    Point::new(sampled.x * domain.x, sampled.y * domain.y)
+                })
+                .collect()
+        }
         // The cells fit the performed copies, so execution places each copy;
         // until then every copy waits at the domain center.
         ResolvedPlacementRecipe::Cells => vec![Point::new(domain.x / 2.0, domain.y / 2.0); count],
@@ -1557,7 +1580,12 @@ fn instance_seed(
     ))
 }
 
-fn scoped_seed<T: serde::Serialize>(seed: Seed, purpose: &str, owner: &T, context: &[u64]) -> Seed {
+pub(crate) fn scoped_seed<T: serde::Serialize>(
+    seed: Seed,
+    purpose: &str,
+    owner: &T,
+    context: &[u64],
+) -> Seed {
     let payload = serde_json::to_vec(&(purpose, owner, context, seed))
         .expect("typed scoped seed payload is serializable");
     let digest = Sha256::digest(payload);

@@ -6,6 +6,8 @@
 //! as notes is octave-spaced partials under a bell (the endless glide is the
 //! procedural Shepard layer, `synth.rs`).
 
+use std::sync::OnceLock;
+
 use serde_json::Value;
 
 use crate::dsp::{ColorFilter, NoiseColor, SAMPLE_RATE_HZ, Svf, SvfCoefficients, flush};
@@ -2244,16 +2246,21 @@ pub fn colored_band_typical(
 }
 
 /// The largest output of pink noise (white in [-1, 1] through the colour
-/// filter alone), and its usual peak (four times its RMS).
+/// filter alone), and its usual peak (four times its RMS). Both are
+/// constants that every note of a bowed voice asks for: reckoned once.
 #[must_use]
 pub fn pink_l1() -> f64 {
-    let mut colour = ColorFilter::default();
-    impulse_l1(65_536, |x| colour.tick(NoiseColor::Pink, x))
+    static ONCE: OnceLock<f64> = OnceLock::new();
+    *ONCE.get_or_init(|| {
+        let mut colour = ColorFilter::default();
+        impulse_l1(65_536, |x| colour.tick(NoiseColor::Pink, x))
+    })
 }
 
 #[must_use]
 pub fn pink_typical() -> f64 {
-    colored_band_typical(NoiseColor::Pink, |_, x| x)
+    static ONCE: OnceLock<f64> = OnceLock::new();
+    *ONCE.get_or_init(|| colored_band_typical(NoiseColor::Pink, |_, x| x))
 }
 
 /// The largest output of coloured noise through a band, for white noise in [-1, 1].

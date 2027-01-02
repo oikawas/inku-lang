@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Each plane of a palette knife fill now picks up the paint beneath it and drags it a short way along the pull. A colour at one end of a long band no longer tints the far end.
+- Each plane of a painting knife fill now picks up the paint beneath it and drags it a short way along the pull. A colour at one end of a long band no longer tints the far end.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.
 

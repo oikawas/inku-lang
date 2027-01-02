@@ -458,7 +458,7 @@ before sign-in.
 
 ## engine 128 — Mixing colour on individual knife planes
 
-Red paint under the top of a long face could tint distant planes at the bottom. On a palette knife face, each plane now samples half its length beyond each end along the pull. Each underlying patch samples only its ellipse. A colour qualifies if it covers at least 15% of the samples inside the face on paper. Knife lines, watercolour and oil paint are unchanged. Saved pictures keep their appearance until redrawn.
+Red paint under the top of a long face could tint distant planes at the bottom. On a painting knife face, each plane now samples half its length beyond each end along the pull. Each underlying patch samples only its ellipse. A colour qualifies if it covers at least 15% of the samples inside the face on paper. Knife lines, watercolour and oil paint are unchanged. Saved pictures keep their appearance until redrawn.
 
 ## engine 127 — Outlines at sharp tips
 

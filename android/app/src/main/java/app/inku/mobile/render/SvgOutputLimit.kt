@@ -7,8 +7,6 @@ import org.json.JSONObject
 object SvgOutputLimit {
     const val SETTING_KEY = "max_svg_bytes"
     val DEFAULT_MIB: Int get() = app.inku.mobile.pipeline.ShippingDefaults.values.getJSONObject("svg").getInt("default_mib")
-    val MIN_MIB: Int get() = app.inku.mobile.pipeline.ShippingDefaults.values.getJSONObject("svg").getInt("min_mib")
-    val MAX_MIB: Int get() = app.inku.mobile.pipeline.ShippingDefaults.values.getJSONObject("svg").getInt("max_mib")
     const val BYTES_PER_MIB = 1024L * 1024L
     val DEFAULT_BYTES: Long get() = DEFAULT_MIB * BYTES_PER_MIB
     const val CONSUMER_BYTES = 64L * BYTES_PER_MIB

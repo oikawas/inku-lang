@@ -51,12 +51,18 @@ def live_server(tmp_path_factory):
         "INKU_BOOTSTRAP_ADMIN_USERNAME": "admin",
         "INKU_SINGLE_USER": "0",
     }
+    # uv creates a separate environment for the child Server. Carry the
+    # candidate native binding across without adding the CLI dependencies.
+    import inku_render
+
+    native_root = str(Path(inku_render.__file__).resolve().parents[1])
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (native_root, env.get("PYTHONPATH"))))
     proc = subprocess.Popen(
         ["uv", "run", "uvicorn", "inku_server.api:app", "--host", "127.0.0.1", "--port", str(port)],
         cwd=_SERVER,
         env=env,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stderr=None,
     )
     base = f"http://127.0.0.1:{port}"
     try:

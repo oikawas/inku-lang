@@ -1,5 +1,5 @@
 {
-  "source_sha256": "6bbf161bed6b0cad7e0a184106b05d57fa9289569c4b8489e632c23b77dc517f",
+  "source_sha256": "7f99e6592ecbd3733d9bfdea32f4cb9172e3adbdff78ef421eb7614615717a8e",
   "source_files": 118,
   "source_paths": [
     "core/crates/inku-score",

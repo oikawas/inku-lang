@@ -156,6 +156,7 @@ test('a fade and colors that shift are said in words, in each language', () => {
 	for (const [kind, japanese, english] of [
 		['conflicting_fades', /薄れ（〜へ薄れさせて）が二つ書かれています。/, /Two fades \(fading …\) are written in one sentence\./],
 		['shift_needs_colors', /段々に移せるのは色の列だけです。/, /Only colors shift through in order\./],
+		['invalid_sequence_unit_syntax', /並びの区切り方が読めません。/, /entries of this sequence cannot be told apart/],
 	] as const) {
 		const upstream = { channel: 'upstream' as const, value: { issue_kind: kind } };
 		assert.match(formatPipelineDiagnostic(upstream, ja), japanese);

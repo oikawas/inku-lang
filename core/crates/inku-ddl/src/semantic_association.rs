@@ -1295,6 +1295,20 @@ fn collect_semantic_member_sequences(
             Some(SemanticSequenceIssueKind::InvalidAlternatingCardinality)
         } else if quantity_indices.len() > 1 {
             Some(SemanticSequenceIssueKind::MissingQuantityOwner)
+        } else if flat_item_count > 1
+            && operator.identity.id == "in_order"
+            && quantity_indices.first().is_some_and(|&number| {
+                ordered_count_belongs_to_an_item(
+                    document,
+                    clause,
+                    operator_index,
+                    &head_indices,
+                    number,
+                )
+            })
+        {
+            // A count on one entry must not become the count of the whole sequence.
+            Some(SemanticSequenceIssueKind::InvalidUnitSyntax)
         } else {
             None
         };
@@ -1560,6 +1574,16 @@ fn sequence_unit_head_indices(
     let Some(group_index) = group_index else {
         return selected.into_iter().map(|index| vec![index]).collect();
     };
+    if operator_id == "in_order" {
+        return match document.language() {
+            ResolvedInstructionLanguage::Ja => {
+                japanese_ordered_units(document, clause, operator_index, &selected)
+            }
+            ResolvedInstructionLanguage::En => {
+                english_ordered_units(document, clause, operator_index, group_index, &selected)
+            }
+        };
+    }
     match document.language() {
         ResolvedInstructionLanguage::Ja => {
             let grouped = selected
@@ -1578,46 +1602,272 @@ fn sequence_unit_head_indices(
             units
         }
         ResolvedInstructionLanguage::En => {
-            let with_index = clause.atoms.iter().enumerate().find_map(|(index, atom)| {
-                (index > group_index
-                    && matches!(
-                        atom,
-                        ClauseAtom::GrammarMarker {
-                            marker_id: MarkerId::EnWith,
-                            ..
-                        }
-                    ))
-                .then_some(index)
-            });
-            let Some(with_index) = with_index else {
-                // `repeating a group of A and B in order`: the group is the one entry.
-                if operator_id == "in_order"
-                    && !clause.atoms[group_index + 1..]
-                        .iter()
-                        .any(|atom| matches!(atom, ClauseAtom::UnattachedExactNumber(_)))
-                {
-                    let grouped = selected
-                        .iter()
-                        .copied()
-                        .filter(|index| group_index < *index)
-                        .collect::<Vec<_>>();
-                    if grouped.len() >= 2 {
-                        return vec![grouped];
-                    }
-                }
+            let Some(with_index) = english_with_after(clause, group_index) else {
                 return Vec::new();
             };
-            let grouped = selected
-                .iter()
-                .copied()
-                .filter(|index| group_index < *index && *index < with_index)
-                .collect::<Vec<_>>();
-            let rest = selected
-                .iter()
-                .copied()
-                .filter(|index| *index > with_index)
-                .collect::<Vec<_>>();
-            vec![grouped, rest]
+            english_with_units(group_index, with_index, &selected)
+        }
+    }
+}
+
+/// Reads the entries of a Japanese ordered sequence that names a group.
+/// Entries are separated by `・` right after a shape name, and by `と`, `、`
+/// or `・` right after `組`. Returns no units when the split is not certain.
+fn japanese_ordered_units(
+    document: &NormalizedDdlDocument,
+    clause: &crate::ClauseSegment,
+    operator_index: usize,
+    heads: &[usize],
+) -> Vec<Vec<usize>> {
+    let followed_by = |atom: &ClauseAtom, marks: &[char]| {
+        document.source()[atom.span().end_byte..]
+            .trim_start_matches(|c: char| c.is_whitespace() || c == '｝' || c == '}')
+            .starts_with(marks)
+    };
+    // Each section holds its shapes and the number of shapes before its `組`.
+    let mut sections: Vec<(Vec<usize>, Option<usize>)> = vec![(Vec::new(), None)];
+    for (index, atom) in clause.atoms[..operator_index].iter().enumerate() {
+        let (shapes, group) = sections.last_mut().expect("one section");
+        let ends_section = if heads.contains(&index) {
+            shapes.push(index);
+            followed_by(atom, &['・'])
+        } else if matches!(
+            atom,
+            ClauseAtom::GrammarMarker {
+                marker_id: MarkerId::JaGroup,
+                ..
+            }
+        ) {
+            if group.replace(shapes.len()).is_some() {
+                return Vec::new();
+            }
+            followed_by(atom, &['と', '、', '・'])
+        } else {
+            false
+        };
+        if ends_section {
+            sections.push((Vec::new(), None));
+        }
+    }
+    let group_count = sections.iter().filter(|(_, group)| group.is_some()).count();
+    let mut units: Vec<Vec<usize>> = Vec::new();
+    // Whether every earlier section is one shape, so only `・` joins them.
+    let mut dot_list = true;
+    for (shapes, group) in sections {
+        let single_shape = shapes.len() == 1;
+        match group {
+            None => units.extend(shapes.into_iter().map(|index| vec![index])),
+            // A shape follows `組` with no separator.
+            Some(before) if before != shapes.len() => return Vec::new(),
+            Some(2..) => units.push(shapes),
+            // `A・B・Cの組`: the only group takes the whole `・` list before it.
+            Some(1) if group_count == 1 && dot_list => {
+                let mut joined = std::mem::take(&mut units)
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>();
+                joined.extend(shapes);
+                units.push(joined);
+            }
+            Some(_) => return Vec::new(),
+        }
+        dot_list &= single_shape;
+    }
+    units
+}
+
+/// Reads the entries of an English ordered sequence that names a group.
+fn english_ordered_units(
+    document: &NormalizedDdlDocument,
+    clause: &crate::ClauseSegment,
+    operator_index: usize,
+    group_index: usize,
+    heads: &[usize],
+) -> Vec<Vec<usize>> {
+    let lead = clause.atoms[..operator_index]
+        .iter()
+        .rposition(is_english_in_order_lead);
+    let heads = heads
+        .iter()
+        .copied()
+        .filter(|&index| lead.is_none_or(|lead| lead < index))
+        .collect::<Vec<_>>();
+    let is_group = |index: usize| {
+        matches!(
+            clause.atoms[index],
+            ClauseAtom::GrammarMarker {
+                marker_id: MarkerId::EnGroupOf | MarkerId::EnGroupsOf,
+                ..
+            }
+        )
+    };
+    let group_starts = (group_index..operator_index)
+        .filter(|&index| is_group(index))
+        .collect::<Vec<_>>();
+    if let Some(with_index) = english_with_after(clause, group_index)
+        && heads.iter().any(|&index| index > with_index)
+    {
+        if group_starts.iter().filter(|&&g| g < with_index).count() > 1 {
+            return Vec::new();
+        }
+        let mut units = heads
+            .iter()
+            .filter(|&&index| index < group_index)
+            .map(|&index| vec![index])
+            .collect::<Vec<_>>();
+        units.extend(english_with_units(group_index, with_index, &heads));
+        return units;
+    }
+    if clause.atoms[group_index + 1..]
+        .iter()
+        .any(|atom| matches!(atom, ClauseAtom::UnattachedExactNumber(_)))
+    {
+        return Vec::new();
+    }
+    // The atoms of `and` between two shapes, and whether a comma there starts an entry.
+    let joined_by_and = |left: usize, right: usize| {
+        clause.atoms[left + 1..right].iter().any(|atom| {
+            matches!(
+                atom,
+                ClauseAtom::GrammarMarker {
+                    marker_id: MarkerId::EnAnd,
+                    ..
+                }
+            )
+        })
+    };
+    let separated_by_comma = |left: usize, right: usize| {
+        let gap = &document.source()
+            [clause.atoms[left].span().end_byte..clause.atoms[right].span().start_byte];
+        gap.split(',').skip(1).any(|after| {
+            let mut words = after
+                .split_whitespace()
+                .map(str::to_ascii_lowercase)
+                .skip_while(|word| word == "and");
+            words.next().is_some_and(|word| {
+                matches!(
+                    word.as_str(),
+                    "a" | "an" | "one" | "the" | "group" | "groups"
+                ) || word.starts_with(|c: char| c.is_ascii_digit())
+            })
+        })
+    };
+    let mut units = Vec::new();
+    let mut next = 0;
+    for (position, &start) in group_starts.iter().enumerate() {
+        while next < heads.len() && heads[next] < start {
+            units.push(vec![heads[next]]);
+            next += 1;
+        }
+        let limit = group_starts
+            .get(position + 1)
+            .copied()
+            .unwrap_or(operator_index);
+        let count = heads[next..].iter().take_while(|&&i| i < limit).count();
+        let members = &heads[next..next + count];
+        let first_and = (1..count).find(|&i| joined_by_and(members[i - 1], members[i]));
+        let end = match first_and {
+            Some(mut last) => {
+                while last + 1 < count
+                    && joined_by_and(members[last], members[last + 1])
+                    && !separated_by_comma(members[last], members[last + 1])
+                {
+                    last += 1;
+                }
+                last + 1
+            }
+            // A single group with no `and` takes every shape after it.
+            None if group_starts.len() == 1 && next == 0 => count,
+            None => return Vec::new(),
+        };
+        if end < 2 {
+            return Vec::new();
+        }
+        units.push(members[..end].to_vec());
+        next += end;
+    }
+    units.extend(heads[next..].iter().map(|&index| vec![index]));
+    units
+}
+
+fn english_with_after(clause: &crate::ClauseSegment, group_index: usize) -> Option<usize> {
+    clause.atoms.iter().enumerate().find_map(|(index, atom)| {
+        (index > group_index
+            && matches!(
+                atom,
+                ClauseAtom::GrammarMarker {
+                    marker_id: MarkerId::EnWith,
+                    ..
+                }
+            ))
+        .then_some(index)
+    })
+}
+
+/// `a group of A and B with C`: the group, then everything after `with`.
+fn english_with_units(group_index: usize, with_index: usize, heads: &[usize]) -> Vec<Vec<usize>> {
+    let grouped = heads
+        .iter()
+        .copied()
+        .filter(|index| group_index < *index && *index < with_index)
+        .collect();
+    let rest = heads
+        .iter()
+        .copied()
+        .filter(|index| *index > with_index)
+        .collect();
+    vec![grouped, rest]
+}
+
+/// Whether the one count of an ordered sequence is written on one of its
+/// entries (`赤い円を3個・青い円の順に`, `repeating 3 red circles and …`).
+fn ordered_count_belongs_to_an_item(
+    document: &NormalizedDdlDocument,
+    clause: &crate::ClauseSegment,
+    operator_index: usize,
+    head_indices: &[usize],
+    number: usize,
+) -> bool {
+    if number >= operator_index {
+        return false;
+    }
+    let heads = head_indices
+        .iter()
+        .copied()
+        .filter(|&index| index < operator_index);
+    match document.language() {
+        ResolvedInstructionLanguage::Ja => {
+            let counted = matches!(
+                clause.atoms.get(number + 1),
+                Some(ClauseAtom::FunctionWord { surface, .. })
+                    if crate::parser::is_japanese_counter_surface(surface)
+            );
+            let (Some(first), Some(last)) = (heads.clone().next(), heads.clone().next_back())
+            else {
+                return false;
+            };
+            let list_closes_before_operator = matches!(
+                clause.atoms[operator_index - 1],
+                ClauseAtom::GrammarMarker {
+                    marker_id: MarkerId::JaNo,
+                    ..
+                }
+            );
+            counted && first < number && (number < last || list_closes_before_operator)
+        }
+        ResolvedInstructionLanguage::En => {
+            let measure = matches!(
+                number.checked_sub(1).map(|index| &clause.atoms[index]),
+                Some(ClauseAtom::FunctionWord {
+                    geometry_keyword: Some(_),
+                    ..
+                })
+            );
+            !measure
+                && clause.atoms[..operator_index]
+                    .iter()
+                    .rposition(is_english_in_order_lead)
+                    .is_some_and(|lead| lead < number)
         }
     }
 }

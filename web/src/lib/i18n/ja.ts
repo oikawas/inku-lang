@@ -304,6 +304,7 @@ export const ja: LangPack = {
 		unsupported_color_shift: '色を段々に移す（〜の順に段々に移して）のは、並べる列と敷き詰めだけです。',
 		color_shift_longer_than_count: '段々に移す色が、痕の数より多くなっています。痕を色の数以上にしてください。',
 		shift_needs_colors: '段々に移せるのは色の列だけです。形や組の列は「〜の順に繰り返して」で書いてください。',
+		invalid_sequence_unit_syntax: '並びの区切り方が読めません。形や組は「・」で区切り、組は「AとBの組」のように二つ以上の形で書いてください。並びの中の一つの形や組に個数を付けず、全体の個数だけを書いてください。',
 		conflicting_surface_finenesses: '一つの痕に、大きさの語（細かい・粗い）が二つ書かれています。一つにしてください。',
 		conflicting_surface_densities: '一つの痕に、詰まり方の語（密な・疎な）が二つ書かれています。一つにしてください。',
 		conflicting_surface_underlayers: '一つの痕に、きめの下塗りが二つ書かれています。一つにしてください。',

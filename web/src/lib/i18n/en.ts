@@ -310,6 +310,7 @@ export const en: LangPack = {
 		unsupported_color_shift: 'Colors shifting through in order are only for marks that line up or a tile.',
 		color_shift_longer_than_count: 'More colors shift through the marks than there are marks. Use at least as many marks as colors.',
 		shift_needs_colors: 'Only colors shift through in order. Write a sequence of shapes or groups with repeating … in order.',
+		invalid_sequence_unit_syntax: 'The entries of this sequence cannot be told apart. Write a group as "a group of A and B" with two or more shapes, separate entries with commas, and give one count for the whole sequence, not for a single entry.',
 		conflicting_surface_finenesses: 'Two size words (fine-grained, coarse-grained) are written on one mark. Write one.',
 		conflicting_surface_densities: 'Two packing words (packed, sparse) are written on one mark. Write one.',
 		conflicting_surface_underlayers: 'The texture word underpainted is written twice on one mark. Write it once.',

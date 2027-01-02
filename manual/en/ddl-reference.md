@@ -482,6 +482,14 @@ Do not define it with parenthesized commands. Internal primitive count and outer
 
 To repeat a group, count it once before `group of` or `groups of` (DDL 44). `Scatter 8 groups of a diameter 0.1 white circle and a diameter 0.02 black point.` places eight white circles with a black point at the center of each. This is equivalent to writing `Scatter 8, repeating a group of a diameter 0.1 white circle and a diameter 0.02 black point in order.` The same rule applies to line up, place and tile.
 
+A sequence repeated in order can hold two or more groups. Separate the entries with commas. The sentence below repeats three entries: a red circle, a group of a blue square and a black point, and a group of a yellow circle and a gray square.
+
+```ddl-en
+In the range horizontal 0 to 1, vertical 0 to 1, tile 12, repeating a red circle, a group of a blue square and a black point, and a group of a yellow circle and a gray square in order.
+```
+
+A group ends at the shape after its first `and`; a further `and` with no comma before it joins one more shape. Give one count for the whole sequence, not a count on a single shape or group. A sentence whose entries cannot be told apart is not drawn.
+
 **Alternation takes exactly two entries.**
 
 ```ddl-ja

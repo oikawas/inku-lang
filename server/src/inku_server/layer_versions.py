@@ -470,7 +470,8 @@
 # 93: Resolve tapered paths and rows aligned to the local tangent.
 # 94 keeps a single mark and the background when a fade is inapplicable.
 # 95 keeps surface words on a closed path without a specified width.
-DDL_ENGINE_VERSION = "95"
+# 96 splits an ordered sequence at every group and refuses a count on one entry.
+DDL_ENGINE_VERSION = "96"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write

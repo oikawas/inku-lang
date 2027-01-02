@@ -63,6 +63,7 @@
     "unsupported_color_shift",
     "color_shift_longer_than_count",
     "shift_needs_colors",
+    "invalid_sequence_unit_syntax",
     "conflicting_surface_finenesses",
     "conflicting_surface_densities",
     "conflicting_surface_underlayers",

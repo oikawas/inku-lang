@@ -1,11 +1,11 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.746",
-  "build": "1839",
-  "buildDate": "2027-01-02T00:49:48.052Z",
+  "version": "v2.15.747",
+  "build": "1840",
+  "buildDate": "2027-01-02T01:56:08.765Z",
   "versions": {
     "ddlSpec": "47",
-    "ddlEngine": "95",
+    "ddlEngine": "96",
     "renderEngine": "128"
   },
   "canvasMetadata": {
@@ -1746,6 +1746,7 @@
         "diagnosticReason.unsupported_color_shift": "色を段々に移す（〜の順に段々に移して）のは、並べる列と敷き詰めだけです。",
         "diagnosticReason.color_shift_longer_than_count": "段々に移す色が、痕の数より多くなっています。痕を色の数以上にしてください。",
         "diagnosticReason.shift_needs_colors": "段々に移せるのは色の列だけです。形や組の列は「〜の順に繰り返して」で書いてください。",
+        "diagnosticReason.invalid_sequence_unit_syntax": "並びの区切り方が読めません。形や組は「・」で区切り、組は「AとBの組」のように二つ以上の形で書いてください。並びの中の一つの形や組に個数を付けず、全体の個数だけを書いてください。",
         "diagnosticReason.conflicting_surface_finenesses": "一つの痕に、大きさの語（細かい・粗い）が二つ書かれています。一つにしてください。",
         "diagnosticReason.conflicting_surface_densities": "一つの痕に、詰まり方の語（密な・疎な）が二つ書かれています。一つにしてください。",
         "diagnosticReason.conflicting_surface_underlayers": "一つの痕に、きめの下塗りが二つ書かれています。一つにしてください。",
@@ -4007,6 +4008,7 @@
         "diagnosticReason.unsupported_color_shift": "Colors shifting through in order are only for marks that line up or a tile.",
         "diagnosticReason.color_shift_longer_than_count": "More colors shift through the marks than there are marks. Use at least as many marks as colors.",
         "diagnosticReason.shift_needs_colors": "Only colors shift through in order. Write a sequence of shapes or groups with repeating … in order.",
+        "diagnosticReason.invalid_sequence_unit_syntax": "The entries of this sequence cannot be told apart. Write a group as \"a group of A and B\" with two or more shapes, separate entries with commas, and give one count for the whole sequence, not for a single entry.",
         "diagnosticReason.conflicting_surface_finenesses": "Two size words (fine-grained, coarse-grained) are written on one mark. Write one.",
         "diagnosticReason.conflicting_surface_densities": "Two packing words (packed, sparse) are written on one mark. Write one.",
         "diagnosticReason.conflicting_surface_underlayers": "The texture word underpainted is written twice on one mark. Write it once.",
@@ -5198,7 +5200,7 @@
     }
   },
   "source": {
-    "commit": "ba4fa7e30cfa73ba6d24a680aa51287394ee9cfc",
+    "commit": "6d9be6e6bc9c2f761a9e064d351d90d3ae8b63cc",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "17d5a25a50158444d165faf846695320684038e88762759182fa7943e108d474",
@@ -5206,13 +5208,13 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "69a242d64f10f7a83f68111da2e2ab1cba78989a37ada711f46258c99e51e5a2",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "cd4c846fcf9fe893658f1584a53314f4f89980fab79c0a2d24d71299df75c610",
-      "web/BUILD_NUMBER": "f6f0004be7508cc003176057698c45129e9c46ccd66c582f936a34994b2b57c0",
-      "server/src/inku_server/layer_versions.py": "26e9ef30d792537ccae5bdfb5143063e8f679e888f9c631b448c05611749f57e",
+      "web/APP_VERSION": "cbe37f0ec118b4f1361aba8a2ba912269f5b71f52f20f3c91e89a4c402d4d4ae",
+      "web/BUILD_NUMBER": "d5871d4d5d8733f77c7be92b9407867a637ce6df9cf84cc6989b269e4ffaf09f",
+      "server/src/inku_server/layer_versions.py": "a653e4e74a590f1f7909881322e12b188af9fa084a3a995d2d6993290ccbb9cc",
       "core/crates/inku-render/src/lib.rs": "a5cf5c3cf502d8b6519f2b566eb4a7d4e4a09a87c98434bff74adb50e0366a94",
-      "web/src/lib/i18n/ja.ts": "bace3c9304a32cf45d0ef7ca15d7b87139310125566ec5c70879f89557df1258",
+      "web/src/lib/i18n/ja.ts": "10b1d7afc38f119e67a15ffa51f62b7352c4f2445638335b55e77847775bc91f",
       "web/src/lib/i18n/types.ts": "751469c63d38e328615b6d6465afe2ffc9e17ea9d423e229c296d4888e2ad408",
-      "web/src/lib/i18n/en.ts": "273a7606ad3c5906547765e2c0c0715f21d6a5438fea4d8cd0c23751dc04f063"
+      "web/src/lib/i18n/en.ts": "8f53d8d0745d5423d2a08a5d0a199cc8fe10d9258e18f17dc585b87d570cbdc7"
     },
     "tooltipKeys": [
       "tooltipAppRailHelp",

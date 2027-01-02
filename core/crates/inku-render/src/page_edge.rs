@@ -50,8 +50,8 @@ fn edges(p: Point, c: MarkContext<'_>) -> [f64; 2] {
 }
 
 /// A written path in pixels, its corners on an edge moved out. A path that
-/// comes back to its start is a ring; the two ends of an open one go straight
-/// out.
+/// comes back to its start is a ring; the two ends of an open one go on the
+/// way their last stretch reaches the edge.
 pub(crate) fn out(i: &Instruction, c: MarkContext<'_>, mut points: Vec<Point>) -> Vec<Point> {
     if !bleeds(i, c) {
         return points;
@@ -91,27 +91,27 @@ fn corners_out(c: MarkContext<'_>, points: &[Point], ring: bool) -> Vec<Point> {
                     };
                 }
             }
-            let end = !ring && (k == 0 || k + 1 == n);
             let axis = usize::from(sides[0] == 0.);
-            if end || sides[axis] == 0. || sides[1 - axis] != 0. {
+            if n < 2 || sides[axis] == 0. || sides[1 - axis] != 0. {
                 return Point::new(drawn[0], drawn[1]);
             }
-            let neighbors = [points[(k + n - 1) % n], points[(k + 1) % n]];
-            let along = neighbors.map(|q| edges(q, c)[axis] == sides[axis]);
-            match along {
-                [false, false] => return points[k],
-                [true, true] => {}
-                _ => {
-                    let q = neighbors[usize::from(along[0])];
-                    let q = [q.x, q.y];
-                    let (out, reach) = (drawn[axis] - p[axis], p[axis] - q[axis]);
-                    // The side comes from inside the paper.
-                    if reach * out > 0. {
-                        let other = 1 - axis;
-                        let shift = (p[other] - q[other]) * out / reach;
-                        drawn[other] += shift.clamp(-slide, slide);
-                    }
+            let reaching = if !ring && (k == 0 || k + 1 == n) {
+                points[if k == 0 { 1 } else { n - 2 }]
+            } else {
+                let neighbors = [points[(k + n - 1) % n], points[(k + 1) % n]];
+                match neighbors.map(|q| edges(q, c)[axis] == sides[axis]) {
+                    [false, false] => return points[k],
+                    [true, true] => return Point::new(drawn[0], drawn[1]),
+                    [before, _] => neighbors[usize::from(before)],
                 }
+            };
+            let q = [reaching.x, reaching.y];
+            let (out, reach) = (drawn[axis] - p[axis], p[axis] - q[axis]);
+            // The side comes from inside the paper.
+            if reach * out > 0. {
+                let other = 1 - axis;
+                let shift = (p[other] - q[other]) * out / reach;
+                drawn[other] += shift.clamp(-slide, slide);
             }
             Point::new(drawn[0], drawn[1])
         })
@@ -369,6 +369,30 @@ mod tests {
                 drawn(&diamond),
                 diamond.map(|p| [p[0] * 1000., p[1] * 1000.])
             );
+        });
+    }
+
+    #[test]
+    fn the_ends_of_a_slanted_band_go_on_the_way_they_come() {
+        with(|c| {
+            let drawn = |points: &[[f64; 2]]| {
+                let pixels = points
+                    .iter()
+                    .map(|p| Point::new(p[0] * 1000., p[1] * 1000.))
+                    .collect();
+                out(&face(), c, pixels)
+                    .iter()
+                    .map(|p| [p.x.round(), p.y.round()])
+                    .collect::<Vec<_>>()
+            };
+            // Both ends reach their edge at two down for five across.
+            let slanted = drawn(&[[0., 0.4], [0.25, 0.5], [0.75, 0.5], [1., 0.4]]);
+            assert_eq!([slanted[0], slanted[3]], [[-25., 390.], [1025., 390.]]);
+            let upright = drawn(&[[0., 0.4], [0.25, 0.4], [0.5, 0.7], [0.5, 1.]]);
+            assert_eq!([upright[0], upright[3]], [[-25., 400.], [500., 1025.]]);
+            // One all but along the edge slides no further than its limit.
+            let shallow = drawn(&[[0., 0.3], [0.005, 0.7]]);
+            assert_eq!(shallow[0], [-25., 250.]);
         });
     }
 

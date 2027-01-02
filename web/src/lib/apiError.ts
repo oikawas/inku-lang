@@ -128,6 +128,12 @@ export function describeApiErrorDetail(detail: unknown, status: number, strings:
 	if (typeof structured?.code === 'string' && RENDER_REFUSALS.has(structured.code)) {
 		return strings.errorScoreNotRenderable(strings.renderRefusalReason(structured.code));
 	}
+	// The Server's refusal of a run; `reason` is the render core's, when it named one.
+	if (structured?.code === 'semantic_violation') {
+		return typeof structured.reason === 'string' && RENDER_REFUSALS.has(structured.reason)
+			? strings.errorScoreNotRenderable(strings.renderRefusalReason(structured.reason))
+			: strings.errorPictureNotMade;
+	}
 	if (structured) {
 		const pipelineMessage = pipelineActionMessage(structured, strings);
 		if (pipelineMessage) return pipelineMessage;

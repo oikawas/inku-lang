@@ -569,6 +569,7 @@ export const ja: LangPack = {
 	errorSaijikiMigrationRequired: 'この作品は旧い歳時記（v1）の語で保存されていて、移行が済むまで開けません。管理者に連絡してください。',
 	errorScoreInvalid: (reason) => `Scoreが不正です: ${reason}`,
 	errorScoreNotRenderable: (reason) => `このScoreは描けません: ${reason}`,
+	errorPictureNotMade: '絵にできませんでした。もう一度描けます。',
 	errorGeneratedSvgTooLarge: (limitMib) => `SVGが設定上限（${limitMib} MiB）を超えたため、この作品は保存されませんでした。`,
 	errorSvgLimitBindingUnavailable: 'サーバーの描画エンジンがSVG上限設定に対応していないため、この作品は保存されませんでした。',
 	renderRefusalReason: (code) => ({

@@ -730,22 +730,7 @@ pub const SAVED_RENDER_REFUSAL_CODES: [&str; 10] = [
 /// `invalid_saved_performance` stays the code for input the core cannot read
 /// or authorize, so hosts that knew only that code keep working.
 fn saved_render_error_code(error: &inku_pipeline::core_boundary::BoundaryError) -> &'static str {
-    use inku_pipeline::core_boundary::BoundaryError;
-    use inku_render::render::RenderError;
-    let BoundaryError::Render(error) = error else {
-        return "invalid_saved_performance";
-    };
-    match error {
-        RenderError::ResourceAuthority(_) => "resource_authority",
-        RenderError::CheckedPerformance(_) => "performance_stopped",
-        RenderError::Mark(_) | RenderError::InvalidCanvas | RenderError::InvalidScore(_) => {
-            "invalid_score"
-        }
-        RenderError::MarkTooLarge { .. } => "mark_too_large",
-        RenderError::OutputTooLarge { .. } => "output_too_large",
-        RenderError::SvgOutputTooLarge { .. } => "svg_output_too_large",
-        RenderError::NonFiniteSvg { .. } => "non_finite_value",
-    }
+    inku_pipeline::core_boundary::render_refusal_code(error).unwrap_or("invalid_saved_performance")
 }
 
 /// Replay a saved Score using independently authorized host resource limits.
@@ -1038,13 +1023,16 @@ mod tests {
         assert_eq!(fixture, SAVED_RENDER_REFUSAL_CODES);
 
         // Every code the source can produce is in the list: the match arms of
-        // `saved_render_error_code` and each direct `refusal(..)` call.
-        let source = include_str!("lib.rs");
+        // `render_refusal_code` and each direct `refusal(..)` call.
+        let source = concat!(
+            include_str!("../../inku-pipeline/src/core_boundary.rs"),
+            include_str!("lib.rs")
+        );
         let body = source
-            .split("fn saved_render_error_code")
+            .split("fn render_refusal_code")
             .nth(1)
             .and_then(|rest| rest.split("\n}\n").next())
-            .expect("the code mapping is in this file");
+            .expect("the code mapping is in the pipeline boundary");
         let mut produced: Vec<&str> = body.split('"').skip(1).step_by(2).collect();
         for marker in ["refusal(\"", "saved_render_refusal(\""] {
             for piece in source.split(marker).skip(1) {

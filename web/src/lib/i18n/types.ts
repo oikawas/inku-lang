@@ -382,6 +382,7 @@ export interface LangPack {
 	errorSaijikiMigrationRequired: string;
 	errorScoreInvalid: (reason: string) => string;
 	errorScoreNotRenderable: (reason: string) => string;
+	errorPictureNotMade: string;
 	errorGeneratedSvgTooLarge: (limitMib: number) => string;
 	errorSvgLimitBindingUnavailable: string;
 	/** Why the render core would not draw a Score again, by its stable code. */

@@ -869,7 +869,9 @@ mod tests {
         };
         assert!(matches!(
             crate::machine::accept_render_result(Err(too_large()), None),
-            Err(crate::protocol::ProtocolError::SemanticViolation)
+            Err(crate::protocol::ProtocolError::RenderRefused(
+                "output_too_large"
+            ))
         ));
         let mut measured = None;
         assert!(

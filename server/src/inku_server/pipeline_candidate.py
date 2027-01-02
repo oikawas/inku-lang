@@ -58,6 +58,18 @@ _HOLE_COMPLETION_STATUSES = {"validated", "rejected", "unresolved"}
 class CandidateHostError(ValueError):
     """A stable host error; provider exception text is not part of the protocol."""
 
+    def __init__(self, code: str, reason: str | None = None) -> None:
+        super().__init__(code)
+        self.reason = reason
+
+    def detail(self) -> dict:
+        """The public answer: `reason` is present only when the core named one."""
+        code = str(self)
+        detail = {"code": code, "message": code.replace("_", " ")}
+        if self.reason:
+            detail["reason"] = self.reason
+        return detail
+
 
 def _bytes(value: dict) -> bytes:
     return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
@@ -661,6 +673,36 @@ class CandidateExecution:
             self._render_in_flight = False
 
     def _advance(self, payload: dict) -> dict:
+        state = self._snapshot
+        try:
+            return self._advance_step(payload)
+        except CandidateHostError as error:
+            self._log_refused_step(state, payload, str(error), error.reason)
+            raise
+        except Exception as error:
+            # The SVG allowance refusal leaves as its own 422.
+            detail = getattr(error, "detail", None)
+            if isinstance(detail, dict) and detail.get("reason") == "svg_output_too_large":
+                self._log_refused_step(state, payload, None, detail["reason"])
+            raise
+
+    def _log_refused_step(self, state: dict | None, payload: dict,
+                          code: str | None, reason: str | None) -> None:
+        """Identifiers and codes only: never a description, source or model answer."""
+        state = state or {}
+        action = state.get("action") or {}
+        _logger.warning("pipeline_step_refused %s", json.dumps({
+            "execution_id": state.get("execution_id"),
+            "variation_id": state.get("variation_id", payload.get("variation_id")),
+            "code": code,
+            "reason": reason,
+            "input": payload.get("tag"),
+            "phase": (state.get("phase") or {}).get("tag"),
+            "action": action.get("tag"),
+            "attempt": (action.get("identity") or {}).get("attempt"),
+        }, sort_keys=True, separators=(",", ":")))
+
+    def _advance_step(self, payload: dict) -> dict:
         limits = self.config["envelope_limits"]
         state = self._snapshot
         envelope = {
@@ -706,7 +748,7 @@ class CandidateExecution:
         if len(output_bytes) > limits["max_output_bytes"]:
             raise CandidateHostError("transport_size_limit")
         if output["kind"] == "error":
-            raise CandidateHostError(output["payload"]["code"])
+            raise CandidateHostError(output["payload"]["code"], output["payload"].get("reason"))
         result = output["payload"]["result"]
         next_snapshot = result["snapshot"]
         rendered = result["rendered"]

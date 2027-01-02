@@ -4768,7 +4768,10 @@ fn accept_render_result(
             *svg_refusal.expect("checked") = Some(allowed_bytes);
             Ok(None)
         }
-        Err(_) => Err(ProtocolError::SemanticViolation),
+        Err(error) => Err(crate::core_boundary::render_refusal_code(&error).map_or(
+            ProtocolError::SemanticViolation,
+            ProtocolError::RenderRefused,
+        )),
     }
 }
 
@@ -5562,4 +5565,32 @@ pub struct MigrationPlacement {
     pub legacy_redraw: bool,
     pub words: Vec<String>,
     pub consumed: bool,
+}
+
+#[cfg(test)]
+mod render_refusal_tests {
+    use super::*;
+    use crate::core_boundary::BoundaryError;
+
+    fn refused_payload(error: BoundaryError) -> serde_json::Value {
+        let refused = accept_render_result(Err(error), None).unwrap_err();
+        let bytes = crate::protocol::error_bytes(refused);
+        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()["payload"].clone()
+    }
+
+    #[test]
+    fn a_refused_render_names_its_reason_and_other_failures_keep_the_old_shape() {
+        let too_large = BoundaryError::Render(inku_render::render::RenderError::MarkTooLarge {
+            instruction_index: 0,
+        });
+        assert_eq!(
+            refused_payload(too_large),
+            serde_json::json!({"tag": "error", "version": 1, "code": "semantic_violation",
+                "reason": "mark_too_large"})
+        );
+        assert_eq!(
+            refused_payload(BoundaryError::CompilationHasNoScore),
+            serde_json::json!({"tag": "error", "version": 1, "code": "semantic_violation"})
+        );
+    }
 }

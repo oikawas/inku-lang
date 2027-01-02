@@ -1206,6 +1206,25 @@ pub enum BoundaryError {
     Render(RenderError),
 }
 
+/// The stable code of a render the core refused, shared by the saved-work and
+/// pipeline answers. Other boundary failures have no render code.
+pub fn render_refusal_code(error: &BoundaryError) -> Option<&'static str> {
+    let BoundaryError::Render(error) = error else {
+        return None;
+    };
+    Some(match error {
+        RenderError::ResourceAuthority(_) => "resource_authority",
+        RenderError::CheckedPerformance(_) => "performance_stopped",
+        RenderError::Mark(_) | RenderError::InvalidCanvas | RenderError::InvalidScore(_) => {
+            "invalid_score"
+        }
+        RenderError::MarkTooLarge { .. } => "mark_too_large",
+        RenderError::OutputTooLarge { .. } => "output_too_large",
+        RenderError::SvgOutputTooLarge { .. } => "svg_output_too_large",
+        RenderError::NonFiniteSvg { .. } => "non_finite_value",
+    })
+}
+
 impl fmt::Display for BoundaryError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

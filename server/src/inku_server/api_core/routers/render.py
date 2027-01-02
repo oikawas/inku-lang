@@ -17,6 +17,8 @@ from pydantic import BaseModel, Field, computed_field, field_validator
 from ... import db as _db
 from ...description_whitespace import trim_description_whitespace
 from ... import pipeline_compat as _pipeline_compat
+from ...pipeline_api import _host_error_status
+from ...pipeline_candidate import CandidateHostError
 from ...limits import limits_as_dict
 import secrets
 
@@ -987,6 +989,11 @@ def api_paint_stream(
         except HTTPException as e:
             yield json.dumps(
                 {"event": "error", "status": e.status_code, "detail": e.detail},
+                ensure_ascii=False,
+            ) + "\n"
+        except CandidateHostError as e:
+            yield json.dumps(
+                {"event": "error", "status": _host_error_status(str(e)), "detail": e.detail()},
                 ensure_ascii=False,
             ) + "\n"
         except Exception as e:  # noqa: BLE001

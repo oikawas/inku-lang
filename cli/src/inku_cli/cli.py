@@ -260,6 +260,31 @@ def _extract_session_token(set_cookie: str | None) -> str | None:
     morsel = cookie.get(SESSION_COOKIE_NAME)
     return morsel.value if morsel else None
 
+# The render core's refusal codes (`fixtures/render-refusal-codes.json`), in the
+# words the Web uses.
+RENDER_REFUSAL_REASONS = {
+    "resource_authority": "the work's resource policy could not be confirmed",
+    "performance_stopped": "drawing stopped at a limit",
+    "invalid_score": "the Score is not in a drawable form",
+    "mark_too_large": "a mark is too large",
+    "output_too_large": "the drawn SVG is too large",
+    "svg_output_too_large": "the drawn SVG exceeded the configured limit, so this work was not saved",
+    "non_finite_value": "a value is not a finite number",
+    "invalid_saved_performance": "the saved content cannot be read",
+    "internal_invariant": "something went wrong inside the drawing core",
+    "invalid_svg_limit": "the SVG size limit setting is not valid",
+}
+
+
+def _refused_drawing_message(detail: dict[str, Any]) -> str | None:
+    if detail.get("code") != "semantic_violation":
+        return None
+    reason = RENDER_REFUSAL_REASONS.get(str(detail.get("reason")))
+    if reason:
+        return f"This Score cannot be drawn: {reason}"
+    return "The picture could not be made. You can draw it again."
+
+
 def _pipeline_continue_hint(detail: dict[str, Any]) -> str:
     """Where a run that stopped for the author's action can be taken up again.
 
@@ -391,7 +416,8 @@ class ApiClient:
                 # A refusal with a machine code answers {"code", "message"}.
                 if isinstance(message, dict):
                     hint = _pipeline_continue_hint(message)
-                    message = message.get("message") or message.get("code") or str(message)
+                    message = (_refused_drawing_message(message) or message.get("message")
+                               or message.get("code") or str(message))
                     if hint:
                         message = f"{message} {hint}"
             except Exception:

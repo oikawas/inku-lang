@@ -1927,7 +1927,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
             return current_service().command(actor["id"], execution_id, body)
         except CandidateHostError as error:
             code = str(error)
-            detail = {"code": code, "message": code.replace("_", " ")}
+            detail = error.detail()
             if code in {"authority_conflict", "description_locked", "stale_result"}:
                 detail["current_view"] = current_service().execution(actor["id"], execution_id).view()
                 detail["current_revision"] = detail["current_view"]["authority"]["revision"]
@@ -1940,7 +1940,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
             return current_service().author_ddl(actor["id"], execution_id, body)
         except CandidateHostError as error:
             code = str(error)
-            detail = {"code": code, "message": code.replace("_", " ")}
+            detail = error.detail()
             if code in {"authority_conflict", "description_locked", "stale_result"}:
                 detail["current_view"] = current_service().execution(actor["id"], execution_id).view()
                 detail["current_revision"] = detail["current_view"]["authority"]["revision"]
@@ -1995,8 +1995,7 @@ def _host_error_status(code: str) -> int:
 def register_pipeline_errors(app: FastAPI) -> None:
     @app.exception_handler(CandidateHostError)
     async def candidate_error(request, error):
-        code = str(error)
-        return JSONResponse(status_code=_host_error_status(code), content={"detail": {"code": code, "message": code.replace("_", " ")}})
+        return JSONResponse(status_code=_host_error_status(str(error)), content={"detail": error.detail()})
 
     @app.exception_handler(ExecutionSnapshotConflict)
     async def snapshot_conflict(request, error):

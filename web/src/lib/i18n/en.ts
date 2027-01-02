@@ -575,6 +575,7 @@ export const en: LangPack = {
 	errorSaijikiMigrationRequired: 'This work was saved in the words of the retired Saijiki (v1) and cannot be opened until it is migrated. Ask the administrator.',
 	errorScoreInvalid: (reason) => `The Score is invalid: ${reason}`,
 	errorScoreNotRenderable: (reason) => `This Score cannot be drawn: ${reason}`,
+	errorPictureNotMade: 'The picture could not be made. You can draw it again.',
 	errorGeneratedSvgTooLarge: (limitMib) => `The SVG exceeded the configured limit (${limitMib} MiB), so this work was not saved.`,
 	errorSvgLimitBindingUnavailable: 'The server’s drawing engine does not support the SVG limit setting, so this work was not saved.',
 	renderRefusalReason: (code) => ({

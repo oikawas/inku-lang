@@ -3922,3 +3922,27 @@ def test_builds_are_reported_with_the_device_that_ran_them():
     ]
     assert cli._render_response_summary({"render_platform": "server", "render_build_number": "1490"})[
         "render_platform"] == "server"
+
+
+@pytest.mark.parametrize("reason, message", [
+    ("mark_too_large", "This Score cannot be drawn: a mark is too large"),
+    (None, "The picture could not be made. You can draw it again."),
+])
+def test_a_refused_drawing_is_reported_in_words(monkeypatch, reason, message):
+    detail = {"code": "semantic_violation", "message": "semantic violation"}
+    if reason:
+        detail["reason"] = reason
+
+    def refuse(req, *args, **kwargs):
+        body = json.dumps({"detail": detail}).encode()
+        raise urllib.error.HTTPError(req.full_url, 422, "refused", {}, io.BytesIO(body))
+
+    monkeypatch.setattr(cli.urllib.request, "urlopen", refuse)
+    with pytest.raises(cli.CliError) as error:
+        cli.ApiClient("http://inku.test").request_raw("POST", "/api/paint", data={})
+    assert str(error.value) == f"HTTP 422: {message}"
+
+
+def test_every_render_refusal_code_has_words():
+    fixture = Path(__file__).resolve().parents[2] / "fixtures/render-refusal-codes.json"
+    assert set(cli.RENDER_REFUSAL_REASONS) == set(json.loads(fixture.read_text()))

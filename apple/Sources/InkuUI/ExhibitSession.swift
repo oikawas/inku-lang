@@ -8,6 +8,8 @@ protocol ExhibitPage: AnyObject {
     func load()
     /// `window.inkuExhibit.open`, once the page has said it is ready.
     func open(_ input: String)
+    /// `window.inkuExhibit.pause()`.
+    func pause()
     /// `window.inkuExhibit.close()`: the exhibition is taken down at once, and the page says `closed`.
     func close()
     /// Whether the exhibition still stands on the page.
@@ -43,6 +45,8 @@ public final class ExhibitSession {
 
     public let workID: String
     public private(set) var phase = Phase.loading
+    /// The page's performance sounds or is on its way: the screen stays on.
+    public private(set) var sounding = false
     /// Counts the pages, one for each try.
     public private(set) var attempt = 0
     public var covers: Bool { phase != .leaving && phase != .gone }
@@ -96,6 +100,11 @@ public final class ExhibitSession {
         }
     }
 
+    /// Headphones were taken out.
+    func pause() {
+        if phase == .shown { page?.pause() }
+    }
+
     /// Let go at once, without waiting for the sound: something else is about to sound.
     func drop() { finish() }
 
@@ -113,6 +122,8 @@ public final class ExhibitSession {
             } catch {
                 fail("input")
             }
+        case "playing":
+            if phase == .shown, let on = message["on"] as? Bool { sounding = on }
         case "settings":
             if let values = message["values"] as? [String: String] { settings.keep(values) }
         case "closing":
@@ -151,10 +162,12 @@ public final class ExhibitSession {
     private func fail(_ reason: String) {
         timer?.cancel(); timer = nil
         page?.tearDown(); page = nil
+        sounding = false
         phase = .failed(String(reason.prefix(500)))
     }
 
     private func leave() {
+        sounding = false
         phase = .leaving
         tellLeft()
         wait(closeLimit) { $0.finish() }
@@ -163,6 +176,7 @@ public final class ExhibitSession {
     private func finish() {
         guard phase != .gone else { return }
         timer?.cancel(); timer = nil
+        sounding = false
         phase = .gone
         tellLeft()
         page?.tearDown(); page = nil

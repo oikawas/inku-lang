@@ -29,7 +29,12 @@ struct ExhibitView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-        .modifier(ExhibitChrome(active: session.covers))
+        // VoiceOver's two-finger Z (the iPhone and the iPad).
+        .accessibilityAction(.escape) { session.close() }
+        // The iPhone turns here as on the work's own page.
+        .inkuAllowsLandscape()
+        .inkuKeepsScreenOn(while: session.sounding)
+        .modifier(ExhibitChrome(active: session.covers, onUnplug: { session.pause() }))
     }
 
     private func failure(_ reason: String) -> some View {

@@ -7,7 +7,7 @@ import Museum from '../lib/features/experimental-3d/Museum.svelte';
 import { configuredViewer } from '../lib/features/experimental-3d/input';
 import { setLang } from '../lib/i18n/index.svelte';
 import { askShellForOnpu, readInput, send, settingsStorage } from './host';
-import { exhibitPlayer, whenSilent } from './player';
+import { exhibitPlayer, pauseNowOrOnceStarted, tellPlaying, whenSilent } from './player';
 
 let opened = false, leaving = false, gone = false;
 let sound: ReturnType<typeof exhibitPlayer> | undefined;
@@ -55,6 +55,7 @@ function open(value: unknown) {
 		sound.player.subscribe(({ status, problem }) => {
 			if (status === 'error') send({ type: 'failed', reason: `sound:${problem}` });
 		});
+		tellPlaying(sound.player, on => send({ type: 'playing', on }));
 		room = mount(Museum, {
 			target: document.body,
 			props: {
@@ -83,7 +84,7 @@ window.addEventListener('error', () => send({ type: 'failed', reason: 'page' }))
 window.addEventListener('unhandledrejection', () => send({ type: 'failed', reason: 'page' }));
 window.inkuExhibit = {
 	open,
-	pause: () => sound?.player.pause(),
+	pause: () => { if (sound) pauseNowOrOnceStarted(sound.player); },
 	close,
 	sound: () => ({
 		status: sound?.player.snapshot.status ?? 'idle',

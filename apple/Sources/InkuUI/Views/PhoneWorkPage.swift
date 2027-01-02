@@ -2,8 +2,8 @@ import InkuHost
 import InkuPersistence
 import SwiftUI
 
-/// One saved work on the iPhone: the picture, the words it came from, and the ways on from it. ▶ and the exhibit fill
-/// this page rather than a cover, so the work on view, its rotation and its sound stay the page's own.
+/// One saved work on the iPhone: the picture, the words it came from, and the ways on from it. ▶ fills this page rather
+/// than a cover, so the work on view and its rotation stay the page's own; the exhibition is the window's.
 @MainActor
 struct PhoneWorkPage: View {
     let model: AppModel
@@ -20,11 +20,12 @@ struct PhoneWorkPage: View {
     let onBand: (PhoneRunBand) -> Void
     /// A new work of the series, made here by moving things of the picture.
     let onSaved: @MainActor (SavedWork) async -> Void
+    /// Opens the window's exhibition of the work; nil in an app without it, which shows no mark.
+    var onExhibit: ((SavedWork) -> Void)? = nil
     /// Where the moved picture comes from; nil asks the model.
     var grabSource: PhoneGrabSource? = nil
 
-    private enum Cover { case replay, exhibit }
-    @State private var cover: Cover?
+    @State private var replaying = false
     @State private var pictureOnly = false
     @State private var paperAspect: CGFloat = 1
     @State private var star: (workID: String, starred: Bool)?
@@ -46,12 +47,8 @@ struct PhoneWorkPage: View {
             Color.black.ignoresSafeArea()
             // A container of its own for VoiceOver: a picture alone on the page would take the page's frame and keep it.
             page.accessibilityElement(children: .contain)
-                .opacity(cover == nil ? 1 : 0).allowsHitTesting(cover == nil).accessibilityHiddenWhile(cover != nil)
-            switch cover {
-            case .replay: PhoneDrawingReplayView(model: model, work: work, onFinish: { cover = nil })
-            case .exhibit: PhoneExhibitView(model: model, work: work, onClose: { cover = nil })
-            case nil: EmptyView()
-            }
+                .opacity(replaying ? 0 : 1).allowsHitTesting(!replaying).accessibilityHiddenWhile(replaying)
+            if replaying { PhoneDrawingReplayView(model: model, work: work, onFinish: { replaying = false }) }
         }
         .phoneBackEdge(goBack)
         .foregroundStyle(.white)
@@ -60,7 +57,7 @@ struct PhoneWorkPage: View {
         .inkuPhoneTabBarHidden()
         .inkuAllowsLandscape()
         .accessibilityAction(.escape, goBack)
-        .onChange(of: work.id) { _, _ in cover = nil }
+        .onChange(of: work.id) { _, _ in replaying = false }
         .onAppear { grab.connect(grabSource ?? PhoneGrabSource(model: model), renderer: model.displayRenderer) }
         .onDisappear { grab.close() }
         .task(id: work.id) { await model.loadWorkActionState(work) }
@@ -71,9 +68,9 @@ struct PhoneWorkPage: View {
         }
     }
 
-    /// ▶ and the exhibit close first, as a picture being moved goes back; the page stays under them.
+    /// ▶ closes first, as a picture being moved goes back; the page stays under it.
     private func goBack() {
-        if cover != nil { cover = nil }
+        if replaying { replaying = false }
         else if grab.isOpen, grab.phase == .idle || grab.phase == .placed { grab.close() }
         else { onBack() }
     }
@@ -106,11 +103,13 @@ struct PhoneWorkPage: View {
             barButton(display.localized("戻る"), action: goBack) { Image(systemName: "chevron.left") }
             Spacer(minLength: 0)
             Group {
-                barButton(display.label("描かれる様子を見る", "See how it was drawn"), action: { cover = .replay }) { Image(systemName: "play") }
-                barButton(display.label("展示", "Exhibit"), action: { cover = .exhibit }) { InkuIcon(name: .btnExhibit).scaled(1.3) }
-                    // As for "listen": a running drawing keeps the music from being made.
-                    .disabled(!permissions.canWrite || work.svg.isEmpty)
-                    .accessibilityHint(permissions.canWrite ? "" : display.localized("描いている間は聴けません。"))
+                barButton(display.label("描かれる様子を見る", "See how it was drawn"), action: { replaying = true }) { Image(systemName: "play") }
+                if let onExhibit {
+                    barButton(display.label("展示", "Exhibit"), action: { onExhibit(work) }) { InkuIcon(name: .btnExhibit).scaled(1.3) }
+                        // As for "listen": a running drawing keeps the music from being made.
+                        .disabled(!permissions.canWrite || work.svg.isEmpty)
+                        .accessibilityHint(permissions.canWrite ? "" : display.localized("描いている間は聴けません。"))
+                }
                 barButton(display.label("スター", "Star"), action: toggleStar) {
                     Image(systemName: starred ? "star.fill" : "star").foregroundStyle(starred ? Color.yellow : .white)
                 }

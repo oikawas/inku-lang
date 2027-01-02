@@ -16,6 +16,35 @@ export function onpuAnswer(ask: (workId: string) => Promise<unknown>): OnpuPlaye
 	};
 }
 
+/** `playback` keeps an iPhone or iPad sounding when it is set to silent, as the
+ * app's Listen does. WebKit has `navigator.audioSession`; elsewhere nothing. */
+export function soundOverSilentSwitch(navigator: object) {
+	const { audioSession } = navigator as { audioSession?: { type: string } };
+	if (audioSession) audioSession.type = 'playback';
+}
+
+/** Tells `on` when the performance starts to sound or to be made ready, and
+ * again when it no longer does: a shell keeps the screen lit between the two. */
+export function tellPlaying(player: Pick<OnpuPlayer, 'subscribe'>, told: (on: boolean) => void) {
+	let last = false;
+	player.subscribe(({ status }) => {
+		const on = status === 'loading' || status === 'playing';
+		if (on === last) return;
+		last = on;
+		told(on);
+	});
+}
+
+/** Pauses, and a performance still being made ready pauses as soon as it sounds. */
+export function pauseNowOrOnceStarted(player: Pick<OnpuPlayer, 'snapshot' | 'subscribe' | 'pause'>) {
+	if (player.snapshot.status !== 'loading') return player.pause();
+	const off = player.subscribe(({ status }) => {
+		if (status === 'loading') return;
+		off();
+		if (status === 'playing') player.pause();
+	});
+}
+
 /** The context as the player sees it: it hears only that the sound runs. An
  * interruption, or a suspension nobody here asked for, goes to `taken`. */
 export function holdContext(real: AudioContextLike, taken: () => void): AudioContextLike {
@@ -57,8 +86,11 @@ export function exhibitPlayer(ask: (workId: string) => Promise<unknown>, lost: (
 	const assets = '/' + ONPU_WEB_BUILD.directory;
 	let context: AudioContextLike | undefined;
 	const player: OnpuPlayer = new OnpuPlayer({
-		createContext: options => context = holdContext(
-			new AudioContext(options) as unknown as AudioContextLike, () => takeSound(player, lost)),
+		createContext: options => {
+			soundOverSilentSwitch(navigator);
+			return context = holdContext(
+				new AudioContext(options) as unknown as AudioContextLike, () => takeSound(player, lost));
+		},
 		createWorker: () => new Worker(`${assets}/onpu-worker.js`) as unknown as WorkerLike,
 		fetchOnpu: onpuAnswer(ask),
 		wasmUrl: `${assets}/inku_onpu.wasm`,

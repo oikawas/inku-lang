@@ -8,6 +8,7 @@ import XCTest
     var stands = true
     func load() { calls.append("load") }
     func open(_ input: String) { calls.append("open"); opened.append(input) }
+    func pause() { calls.append("pause") }
     func close() { calls.append("close") }
     func verify(_ answer: @escaping @MainActor (Bool) -> Void) { answer(stands) }
     func tearDown() { calls.append("tearDown") }
@@ -128,6 +129,40 @@ import XCTest
         first.drop()
         _ = shown()
         XCTAssertEqual(pages[0].opened, ["input with [(key: \"inku.ddl3d.museum.style\", value: \"beat\")]"])
+    }
+
+    /// Failure: the screen stays lit over a paused, closed or lost performance.
+    func testTheScreenIsHeldOnlyWhileAShownPageSounds() {
+        func sounding() -> ExhibitSession {
+            let session = shown()
+            session.receive(["type": "playing", "on": true])
+            XCTAssertTrue(session.sounding)
+            return session
+        }
+        let paused = sounding()
+        paused.receive(["type": "playing", "on": false])
+        XCTAssertFalse(paused.sounding)
+        let closed = sounding()
+        closed.close()
+        XCTAssertFalse(closed.sounding)
+        // A late word from a page that is leaving is not heard.
+        closed.receive(["type": "playing", "on": true])
+        XCTAssertFalse(closed.sounding)
+        let lost = sounding()
+        lost.pageFailed("page_terminated")
+        XCTAssertFalse(lost.sounding)
+    }
+
+    func testAnUnplugReachesOnlyAShownPage() {
+        let session = session()
+        session.pause()
+        XCTAssertEqual(pages[0].calls, ["load"])
+        session.receive(["type": "ready"])
+        session.pause()
+        XCTAssertEqual(pages[0].calls, ["load", "open", "pause"])
+        session.close()
+        session.pause()
+        XCTAssertEqual(pages[0].calls, ["load", "open", "pause", "close"])
     }
 
     /// Failure: a seed loses digits or the picture is left out, and the page refuses the work or draws another.

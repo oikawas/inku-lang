@@ -7,6 +7,10 @@ import WebKit
 enum ExhibitPlatform {
     static func configure(_ configuration: WKWebViewConfiguration) {}
 
+    static func webView(_ configuration: WKWebViewConfiguration, onEscape: @escaping @MainActor () -> Void) -> WKWebView {
+        WKWebView(frame: .zero, configuration: configuration)
+    }
+
     static func prepare(_ webView: WKWebView) { webView.setValue(false, forKey: "drawsBackground") }
 
     static func focus(_ webView: WKWebView) { webView.window?.makeFirstResponder(webView) }
@@ -36,6 +40,7 @@ struct ExhibitSurface: NSViewRepresentable {
 
 struct ExhibitChrome: ViewModifier {
     let active: Bool
+    let onUnplug: @MainActor () -> Void
     func body(content: Content) -> some View { content }
 }
 #endif

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SETTINGS_KEYS, readInput, settingsStorage } from './host';
 import { pageStyles } from './pageStyles';
-import { holdContext, onpuAnswer, takeSound } from './player';
+import { holdContext, onpuAnswer, pauseNowOrOnceStarted, soundOverSilentSwitch, takeSound, tellPlaying } from './player';
 
 const result = { score: { instructions: [] }, svg: '<svg/>', render_seed: '18446744073709551615' };
 const given = { work: { id: 'w', title: 't', description: 'd', result }, language: 'en', textScale: 1.2, tooltips: false,
@@ -67,6 +67,40 @@ test('the player hears only a running context; a taken sound goes aside', async 
 	for (const status of ['playing', 'loading', 'paused'] as const)
 		takeSound({ snapshot: { status } as never, pause: () => calls.push('pause') }, () => calls.push('end'));
 	assert.deepEqual(calls, ['pause', 'end']);
+});
+
+// Failure: the shell keeps the screen lit over a paused performance or is told twice,
+// headphones taken out while it is made ready leave it to sound, or a browser without
+// `audioSession` fails.
+test('the shell hears when the performance sounds; a pause asked early is kept', () => {
+	const listeners = new Set<(snapshot: never) => void>();
+	let status = 'idle';
+	const become = (next: string) => {
+		status = next;
+		for (const listener of listeners) listener({ status } as never);
+	};
+	const player = {
+		get snapshot() { return { status } as never; },
+		subscribe: (listener: (snapshot: never) => void) => {
+			listeners.add(listener);
+			return () => void listeners.delete(listener);
+		},
+		pause: () => { if (status === 'playing') become('paused'); }
+	};
+	const told: boolean[] = [];
+	tellPlaying(player, on => told.push(on));
+	become('loading');
+	pauseNowOrOnceStarted(player);
+	assert.equal(status, 'loading');
+	become('playing');
+	assert.deepEqual([status, told], ['paused', [true, false]]);
+	become('playing');
+	become('paused');
+	assert.deepEqual(told, [true, false, true, false]);
+	const navigator = { audioSession: { type: 'auto' } };
+	soundOverSilentSwitch(navigator);
+	assert.equal(navigator.audioSession.type, 'playback');
+	soundOverSilentSwitch({});
 });
 
 // Failure: a rule is renamed in the app's page and the exhibition's page loses it silently.

@@ -25,15 +25,7 @@ from inku_server.api_core.routers import settings as settings_router
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
-@pytest.fixture(autouse=True)
-def _isolate_logging(tmp_path, monkeypatch):
-    """Every test gets its own log directory and a clean root logger."""
-    monkeypatch.setenv("INKU_LOG_DIR", str(tmp_path / "logs"))
-    root = logging.getLogger()
-    kept = list(root.handlers)
-    yield
-    logging_setup.configure_logging({"enabled": False})
-    root.handlers[:] = kept
+pytestmark = pytest.mark.usefixtures("isolated_log_dir")
 
 
 def _policy(**over) -> dict:

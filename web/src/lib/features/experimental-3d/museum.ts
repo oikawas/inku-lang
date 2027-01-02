@@ -68,6 +68,14 @@ function request(work:PaintResult) {
 	return JSON.stringify({...JSON.parse(snapshot(work)),beyond_paper:beyondPaper(work,canvasAspectOptions())});
 }
 
+/** The shapes of a work, made while the exhibition still waits for its music.
+ * Whoever needs them hears of a failure; nobody has to. */
+export function shapesOf(work:PaintResult, viewer:string, signal:AbortSignal):Promise<Scene> {
+	const shapes=(async()=>geometry(request(work),viewer,signal))();
+	shapes.catch(()=>{});
+	return shapes;
+}
+
 export function svgURL(svg: string) {
 	return URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
 }
@@ -140,8 +148,8 @@ async function engine(signal:AbortSignal){
 
 // Resolve the same painted bounds once for orchestration and drawing.
 // The score, including its seed and sample positions, stays lossless in Rust.
-export async function chamber(work:PaintResult,viewer:string,text:string,signal:AbortSignal,painting:boolean) {
-	const [scene,{api,write}]=await Promise.all([geometry(request(work),viewer,signal),engine(signal)]);
+export async function chamber(shapes:Promise<Scene>,text:string,signal:AbortSignal,painting:boolean) {
+	const [scene,{api,write}]=await Promise.all([shapes,engine(signal)]);
 	if(!samePerformanceEngine(scene.engineVersion,JSON.parse(text).provenance.render_engine_version))
 		throw Error('different render version');
 	const marks=scoreMarks(scene,painting);
@@ -149,7 +157,7 @@ export async function chamber(work:PaintResult,viewer:string,text:string,signal:
 	const cap=2*1024*1024,out=api.onpu_alloc(cap);
 	try {
 		const size=api.museum_arrange(...music,...bounds,out,cap);
-		return {scene,text:size?new TextDecoder().decode(new Uint8Array(api.memory.buffer,out,size)):text};
+		return size?new TextDecoder().decode(new Uint8Array(api.memory.buffer,out,size)):text;
 	} finally {
 		api.onpu_dealloc(...music);
 		api.onpu_dealloc(...bounds);
@@ -334,13 +342,13 @@ function quickly(image:HTMLImageElement) {
 }
 
 /** `running`: the exhibition goes on meanwhile and must not halt. */
-export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, originalScore:string, signal: AbortSignal, prepared?: Scene, style: MuseumStyle='quiet', view: View='auto', running=false) {
+export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, originalScore:string, signal: AbortSignal, prepared?: Scene|Promise<Scene>, style: MuseumStyle='quiet', view: View='auto', running=false) {
 	const version = JSON.parse(music).provenance.render_engine_version;
 	const score=JSON.stringify(work.score), pause=pacer(signal);
 	// Opening it later would wait for all the paint queued by then.
 	const gl=open3d(canvas);
 	const [scene, original, pose] = await Promise.all([
-		prepared ?? geometry(request(work), viewer, signal), image(work.svg),
+		prepared ?? shapesOf(work, viewer, signal), image(work.svg),
 		choreography(music, score, signal, style, originalScore)
 	]);
 	if (!samePerformanceEngine(scene.engineVersion,version))

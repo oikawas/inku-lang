@@ -2,8 +2,8 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import type { PaintResult } from '../run/current-work';
 	import type { OnpuPlayer, OnpuSnapshot } from '../onpu/player';
-	import { prepareMuseum, suits, svgURL, chamber, type Scene } from './museum';
-	import { releaseBoard } from './relief';
+	import { prepareMuseum, suits, svgURL, chamber, shapesOf, type Scene } from './museum';
+	import { open3d, releaseBoard } from './relief';
 	import { readBackdrop, setBackdrop, skyPhase, type Sky } from './museumSky';
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
@@ -57,6 +57,8 @@
 	const exhibit=new Exhibit<Scenes>(), ready=$derived(!!exhibit.scene);
 	// The shapes stay when the scene goes, and what suits the work once known.
 	let shapes:Scene|undefined, suited:Scenes['shown']|undefined;
+	/** The canvas this opening begins with. */
+	let board:Promise<number>;
 	const words=$derived(!!title.trim() || !!description.trim());
 	$effect(()=>{
 		const current=player;
@@ -131,6 +133,15 @@
 		if(id===front) guard?.abort();
 		boards=boards.filter(other=>other!==id);
 	}
+	// A context waits for all the paint queued before it is made. So the canvas
+	// gets its own before the original, which can take seconds, is on screen.
+	async function firstBoard(){
+		const signal=abort!.signal, id=await addBoard();
+		if(signal.aborted) return id;
+		try {open3d(canvases.get(id)!);} catch { /* Preparing the scene meets the same. */ }
+		original=svgURL(result.svg);
+		return id;
+	}
 	function showBoard(id:number){
 		guard?.abort();
 		guard=new AbortController();
@@ -163,15 +174,14 @@
 		clearTimeout(limit);
 		limit=window.setTimeout(()=>{if(notice==='preparing') finish();},30000);
 	}
-	async function prepare(text:string, prepared?:Scene){
+	async function prepare(text:string, making:Promise<Scene>){
 		const signal=abort!.signal;
-		shapes=prepared;
 		limitWait();
 		try {
-			const id=await addBoard();
+			const id=await board;
 			if(signal.aborted) return;
 			showBoard(id);
-			const next=await prepareMuseum(canvases.get(id)!,result,viewerUrl,text,originalScore,signal,prepared,style,view);
+			const next=await prepareMuseum(canvases.get(id)!,result,viewerUrl,text,originalScore,signal,making,style,view);
 			if(signal.aborted) {next.dispose();return;}
 			exhibit.show(next);
 			shapes=next.scene;
@@ -252,6 +262,9 @@
 		stage='show';
 		preparing=true;
 		limitWait();
+		const signal=abort!.signal;
+		const making=shapesOf(result,viewerUrl,signal);
+		making.then(scene=>{if(!signal.aborted) shapes=scene;},()=>{});
 		const music=readMusic();
 		style=readStyle();
 		view=readView(workId);
@@ -263,7 +276,6 @@
 			if(player.snapshot.status==='paused') player.resume();
 			setOriginalScore(player.scoreText);
 			const text=exhibitionMix(originalScore,mode);
-			const signal=abort!.signal;
 			owned=true;
 			void exhibitionAudio(text,mode).then(colour=>{
 				if(signal.aborted || player.snapshot.workId!==workId) return false;
@@ -271,30 +283,27 @@
 			}).then(ok=>{
 				if(signal.aborted) return;
 				if(!ok) switchFailed=true;
-				void prepare(ok?text:originalScore);
+				void prepare(ok?text:originalScore,making);
 			});
 		} else {
 			owned=true;
-			const signal=abort!.signal;
-			let prepared:Scene|undefined;
 			let colour:Awaited<ReturnType<typeof exhibitionAudio>>;
 			player.play(workId,async text=>{
 				// The arranger keeps the unmodified copy for later style changes.
 				colour=await exhibitionAudio(text,mode);
 				if(signal.aborted) return;
-				void prepare(text,prepared);
+				void prepare(text,making);
 			},async text=>{
 				if(music==='off' || (music==='painting' && keepPerformance(text))){
 					setOriginalScore(text);
 					return exhibitionMix(text,mode);
 				}
 				try {
-					const song=await chamber(result,viewerUrl,text,signal,music==='painting');
+					const song=await chamber(making,text,signal,music==='painting');
 					signal.throwIfAborted();
-					prepared=song.scene;
-					standard=song.text===text;
-					setOriginalScore(song.text);
-					return exhibitionMix(song.text,mode);
+					standard=song===text;
+					setOriginalScore(song);
+					return exhibitionMix(song,mode);
 				} catch {
 					signal.throwIfAborted();
 					standard=true;
@@ -311,9 +320,9 @@
 		abort=new AbortController();
 		lookChoice=new LastChoice(()=>({style,view}),applyLook,(a,b)=>a.style===b.style && a.view===b.view);
 		compare=reading=preparing=false;
-		original=svgURL(result.svg);
 		dialog.showModal();
 		start();
+		board=firstBoard();
 	}
 	onMount(()=>{if(autoOpen) open();});
 </script>

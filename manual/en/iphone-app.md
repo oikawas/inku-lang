@@ -96,7 +96,7 @@ Composition, words, and model take longer because a model draws the work again. 
 
 Tap **Exhibit** at the top of a work, to the left of the star, to fill the screen with the work in three dimensions and play its music. It plays even when the iPhone is set to silent. It is the same exhibition as on the Web, Mac and iPad.
 
-- The controls at the bottom are, from the left, pause and resume, the original, the title and description (for a work that has them), viewing settings, and exit. On an iPhone they show icons only.
+- The controls at the bottom are, from the left, pause and resume, the original, the title and description (for a work that has them), viewing settings, and exit. On a narrow screen they show icons only.
 - Turn the iPhone sideways and the exhibition turns too. The screen stays on while the music sounds.
 - It pauses when you take out your headphones or move to another app; tap resume when you are back. If you move to another app while it is still being prepared, the exhibition closes.
 - With VoiceOver, the two-finger Z gesture closes it too.

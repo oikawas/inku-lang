@@ -351,17 +351,50 @@ test('a tempo change seeks by bar position and preserves phase while the old buf
 	h.player.dispose();
 });
 
-test('an unchanged score can enter the exhibition with its own room processor',async()=>{
+test('an unchanged score enters the exhibition in a room of its own on the worker it has, without a gap or a jump',async()=>{
+	for(const [options,rate] of [[{},48000],[{refuse48k:true,deviceRate:44100},44100]] as const) for(const paused of [false,true]){
+		const h=harness(options);
+		const {worker,context}=await started(h,'art');
+		for(let i=0;i<5;i++) worker.reply(worker.chunk(worker.gen,1,(CYCLE-CHUNK_FRAMES+i*CHUNK_FRAMES)%CYCLE));
+		context.currentTime=.35;
+		if(paused){
+			h.player.pause();
+			h.timers.at(-1)!();
+		}
+		const old=[...context.sources], asked=worker.sent.length, before=h.player.position()!, calls:number[]=[];
+		const end=old[4].startedAt!+old[4].buffer!.length/rate;
+		assert.equal(await h.player.switchMix(h.player.scoreText,new AbortController().signal,(pcm,at)=>{
+			calls.push(at);
+			pcm.fill(.5);
+		}),true);
+		assert.equal(h.workers.length,1);
+		assert.deepEqual([worker.terminated,worker.sent.length],[false,asked],'the worker hears nothing of it');
+		assert.deepEqual(calls,[CYCLE-8160,0,CHUNK_FRAMES,2*CHUNK_FRAMES,3*CHUNK_FRAMES]);
+		assert.deepEqual(old.map(source=>source.stopped),[false,true,true,true,true],'only what sounds during the change goes on');
+		const laid=context.sources.slice(5);
+		assert.ok(laid.every(source=>source.buffer!.channels[0].every(v=>v===.5)) && old[0].buffer!.channels[0][0]===1);
+		// What the worker makes next follows on, in the same room.
+		worker.reply(worker.chunk(worker.gen,1,4*CHUNK_FRAMES));
+		laid.push(context.sources.at(-1)!);
+		assert.equal(laid.at(-1)!.buffer!.channels[0][0],.5);
+		assert.ok(Math.abs(laid[0].startedAt!-.43)<1e-9);
+		for(let i=1;i<laid.length;i++) assert.ok(Math.abs(laid[i].startedAt!-laid[i-1].startedAt!-laid[i-1].buffer!.length/rate)<1e-9);
+		assert.ok(Math.abs(laid.at(-1)!.startedAt!-end)<2/rate,'nothing is dropped or laid twice');
+		assert.equal(h.player.position(),before);
+		if(paused) h.player.resume();
+		for(const [at,frames] of [[.42,CYCLE-8640],[.5,CYCLE-4800],[.7,4800]]){
+			context.currentTime=at;
+			assert.ok(Math.abs(h.player.position()!*CYCLE-frames)<2,`${at}`);
+		}
+		h.player.dispose();
+	}
+	// Too little is left to pass over in: another worker makes more of it.
 	const h=harness();
 	const {worker,context}=await started(h,'art');
-	for(let i=0;i<4;i++) worker.reply(worker.chunk(worker.gen,1,i*CHUNK_FRAMES));
-	context.currentTime=.15;
-	const calls:number[]=[];
-	const change=h.player.switchMix(h.player.scoreText,new AbortController().signal,(_,at)=>calls.push(at));
-	const next=h.workers[1];
-	next.reply(next.chunk(next.gen,2));
-	assert.equal(await change,true);
-	assert.deepEqual(calls,[6240]);
+	worker.reply(worker.chunk(worker.gen,1));
+	context.currentTime=.4;
+	void h.player.switchMix(h.player.scoreText,new AbortController().signal,()=>{});
+	assert.equal(h.workers.length,2);
 	h.player.dispose();
 });
 

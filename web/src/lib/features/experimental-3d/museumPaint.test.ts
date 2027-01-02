@@ -52,11 +52,13 @@ test('a mark is seen where it fills the paper, away from what lies on it',()=>{
 	};
 	lay(0,0,40);
 	lay(1,20,23);
-	const seen=(i:number)=>Array.from({length:10},(_,c)=>at.shows(i,4*c,8)?1:0).join('');
+	const runs=(i:number)=>at.seen(i,[0,8,40,12]), seen=(i:number)=>Array.from({length:10},(_,c)=>runs(i).some(({x,end})=>x<=4*c && 4*c<end)?1:0).join('');
 	assert.equal(seen(0),'0111000110');
 	assert.equal(seen(1),'0000000000','a line does not fill a cell');
 	lay(2,22,40);
 	assert.equal(seen(2),'0000001110');
+	assert.deepEqual(runs(0),[{y:8,x:4,end:16}],'cells side by side are one run');
+	assert.deepEqual(at.seen(2,[25,5,31,13]),[4,8,12].map(y=>({y,x:24,end:32})),'within a box, row after row');
 });
 
 test('a line half a pixel aside keeps its paint',()=>{
@@ -66,7 +68,7 @@ test('a line half a pixel aside keeps its paint',()=>{
 	const mark=line(x=>x>=4 && x<14?255:0), goal=laid(line(x=>x===4 || x===14?128:x>4 && x<14?255:0),under), now=laid(mark,under);
 	const at=coverage(width,12), sum=tally();
 	for(let i=0;i<all;i++) if(mark[4*i+3]) at.add(0,i%width,Math.floor(i/width));
-	for(let i=0;i<all;i++) if(at.shows(0,i%width,Math.floor(i/width))) count(sum,4*i,mark,under,now,goal);
+	for(const {x,y,end} of at.seen(0,[0,0,width,12])) for(let row=y;row<y+4;row++) for(let i=row*width+x;i<row*width+end;i++) count(sum,4*i,mark,under,now,goal);
 	assert.equal(sum.count,16);
 	assert.equal(shiftOf(sum,100),undefined);
 });

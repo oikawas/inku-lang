@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The color stage now keeps the colors of layers that mix a color by overlapping: see-through washes, watercolor and broad fading areas of any color, lines in the ground color, and the lower of two overlaid lines of different colors. This stops, for example, a sandy ground turning gray or a dark blue ground turning pale blue. As a result, more works keep all their colors at this stage. Saved works look the same as before.
+
 - Removed the old Android screen code. All current features remain available. The only visible change is the removal of the experimental 3D card from version information.
 
 - When you draw directly from DDL with inku-cli, the output JSON now includes the compiler outcome and diagnostics such as unreadable sentences. This also works for batch drawings.

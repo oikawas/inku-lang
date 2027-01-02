@@ -216,6 +216,12 @@ fn held_boundaries_and_part_note() {
         format!("画面の横0.5、縦0.5の位置に、幅{width}、高さ{height}の{ink}の四角を1個置く。")
     };
     let base = rect("0.5", "0.5", "青の塗り");
+    let faded = |height: &str| {
+        format!(
+            "画面の横0.5、縦0.5の位置に、右から左へ薄れさせて、幅1、高さ{height}の赤の塗りの四角を1個置く。"
+        )
+    };
+    let short_white = "画面の横0.49、縦0.5から横0.51、縦0.5まで、白の線を1本引く。";
     for (prefix, mark, expected) in [
         ("", rect("0.2", "0.5", "白の塗り"), Some(Held::Ground)),
         ("", rect("0.199", "0.5", "白の塗り"), None),
@@ -237,6 +243,19 @@ fn held_boundaries_and_part_note() {
             "画面の横0.49、縦0.5から横0.51、縦0.5まで、黒の線を1本引く。".into(),
             None,
         ),
+        // A veil of any color: faint, watercolor or textured.
+        (&base, rect("0.4", "0.5", "赤の薄い塗り"), Some(Held::Veil)),
+        (&base, rect("0.399", "0.5", "赤の薄い塗り"), None),
+        (&base, rect("0.4", "0.5", "赤の薄い刷き"), Some(Held::Veil)),
+        ("", rect("1", "0.5", "赤の水彩の塗り"), Some(Held::Veil)),
+        ("", rect("1", "0.499", "赤の水彩の塗り"), None),
+        ("", rect("1", "0.5", "赤のガッシュの塗り"), None),
+        // A fade within a face needs half the canvas, whatever lies under.
+        ("", faded("0.5"), Some(Held::Veil)),
+        (&base, faded("0.499"), None),
+        // A line in the ground's color, of any size, on the ground only.
+        ("", short_white.into(), Some(Held::Ground)),
+        (&base, short_white.into(), None),
     ] {
         let source = format!("画面比1:1。\n背景を白で埋める。\n{prefix}\n{mark}\n{ROW}");
         let ctx = written(&source);
@@ -287,6 +306,56 @@ fn held_points_stop_at_four_and_exclude_fixed_and_object_colors() {
 }
 
 #[test]
+fn the_lower_of_two_lines_of_two_colors_on_one_path_is_held() {
+    let line = |y: &str, ink: &str| {
+        format!("画面の横0.2、縦{y}から横0.8、縦{y}まで、{ink}の線を1本引く。")
+    };
+    // From 0.2 to 0.8 in thirty steps, up and down across the path.
+    let zigzag = |sway: f64| {
+        let points = (0..=30)
+            .map(|k| {
+                let x = 0.2 + 0.02 * f64::from(k);
+                let y = 0.5 + if k % 2 == 0 { -sway } else { sway };
+                format!("横{x:.3}、縦{y:.3}")
+            })
+            .collect::<Vec<_>>()
+            .join("から");
+        format!("{points}まで、赤の線を1本引く。")
+    };
+    let row = |y: &str, count: u32, ink: &str| {
+        format!("画面の横0.2、縦{y}から横0.8、縦{y}まで、長さ0.1の{ink}の線を{count}本並べる。")
+    };
+    let black = line("0.5", "黒");
+    for (lower, upper, held) in [
+        (black.clone(), line("0.509", "赤"), true),
+        (black.clone(), line("0.511", "赤"), false),
+        (black.clone(), line("0.5", "黒"), false),
+        (
+            black.clone(),
+            "画面の横0.8、縦0.5から横0.2、縦0.5まで、赤の線を1本引く。".into(),
+            true,
+        ),
+        // The length ratio: 0.86 and 0.78.
+        (black.clone(), zigzag(0.006), true),
+        (black.clone(), zigzag(0.008), false),
+        // Rows are compared where they are laid, with as many marks.
+        (row("0.5", 5, "黒"), row("0.509", 5, "赤"), true),
+        (row("0.5", 5, "黒"), row("0.8", 5, "赤"), false),
+        (row("0.5", 5, "黒"), row("0.5", 6, "赤"), false),
+    ] {
+        let ctx = written(&format!(
+            "画面比1:1。\n背景を白で埋める。\n{lower}\n{upper}\n{ROW}"
+        ));
+        assert_eq!(
+            ctx.held.get(&0).copied(),
+            held.then_some(Held::Beneath),
+            "{lower} / {upper}"
+        );
+        assert!(!ctx.held.contains_key(&1), "{lower} / {upper}");
+    }
+}
+
+#[test]
 fn held_parts_survive_laws_that_change_the_rest() {
     let support = "画面の横0.4、縦0.5の位置に、直径0.6の青の塗りの円を1個置く。";
     for (role, mark) in [
@@ -302,16 +371,25 @@ fn held_parts_survive_laws_that_change_the_rest() {
             Held::Point,
             "画面の横0.4、縦0.5の位置に、直径0.03の白の塗りの円を1個置く。",
         ),
+        (
+            Held::Veil,
+            "画面の横0.4、縦0.5の位置に、直径0.56の赤の水彩の塗りの円を1個置く。",
+        ),
+        (
+            Held::Beneath,
+            "画面の横0.1、縦0.2から横0.7、縦0.2まで、黒の線を1本引く。\n画面の横0.1、縦0.2から横0.7、縦0.2まで、緑の線を1本引く。",
+        ),
     ] {
+        let row = if role == Held::Beneath { 3 } else { 2 };
         let source = format!("画面比1:1。\n背景を白で埋める。\n{support}\n{mark}\n{ROW}");
         let ctx = written(&source);
         assert_eq!(ctx.held.get(&1), Some(&role));
         assert!(!ctx.colorable.contains(&1));
         assert_eq!(ctx.regrounded(Color::Red).unwrap().held, ctx.held);
         for answer in [
-            json!({"main_law":"B14","laws":{"B14":{"layers":[2]},"D2":{"vivid":"yellow","layer":0}},"reason":""}),
+            json!({"main_law":"B14","laws":{"B14":{"layers":[row]},"D2":{"vivid":"yellow","layer":0}},"reason":""}),
             json!({"main_law":"C9","laws":{"C9":{"color":"yellow","area":"15-30","layer":0,"others":"neutral"}},"reason":""}),
-            json!({"main_law":"B18","laws":{"B18":{"use":true}},"colors":{"layers":[{"layer":0,"color":"blue"},{"layer":2,"color":"yellow"}]},"reason":""}),
+            json!({"main_law":"B18","laws":{"B18":{"use":true}},"colors":{"layers":[{"layer":0,"color":"blue"},{"layer":row,"color":"yellow"}]},"reason":""}),
             super::verification_tests::kasane(0, None),
             json!({"main_law":"D5","laws":{"D5":{"hue":"red","layer":0}},"reason":""}),
         ] {
@@ -328,7 +406,7 @@ fn held_parts_survive_laws_that_change_the_rest() {
             &source,
             Ja,
             &crate::laws::board_test_palette(false),
-            "白と黒",
+            "白と黒と赤",
         )
         .0;
         assert!(stated.stated.contains_key(&1));

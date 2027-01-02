@@ -211,8 +211,9 @@ and C8 retain the ground-only search. Outside B19, one distinguishable ink
 can keep an unnamed multicolor row from being recolored wholesale.
 
 The fixed table explains `part` only when present. These layers continue
-the ground, veil an area with a faint neutral fill or mark an object with
-small neutral points. Every law preserves them even on a new ground.
+the ground (an area or lines), veil the color under them (faint, watercolor
+or fading inside a broad face, in any color), run beneath a line of another
+color on the same path, or mark an object with small neutral points. Every law preserves them even on a new ground.
 Reprinting carries polygon side counts and unchanged cycles and shifts.
 Sentences that fail the print-and-read comparison allow only in-place
 color edits and stay out of choices requiring a rewrite. The core keeps

@@ -29,7 +29,7 @@ use inku_ddl::work_plan::{
 };
 use inku_ddl::{FadeDirection, ResolvedInstructionLanguage};
 use inku_score::math::DetFloat;
-use inku_score::{Color, Fade, Instruction, Primitive, Score, SurfaceIntensity};
+use inku_score::{Color, Fade, Instruction, Primitive, Score, SurfaceIntensity, Weight};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -132,6 +132,12 @@ const HELD_PAGE: f64 = 0.50;
 const HELD_COVER: f64 = 0.80;
 const HELD_POINT: f64 = 0.045;
 const HELD_POINTS: u32 = 4;
+/// Two lines run the same path when, taken at this many points, they are
+/// nowhere farther apart than this share of the short side, and their lengths
+/// are within this ratio of each other.
+const PATH_SAMPLES: usize = 17;
+const PATH_APART: f64 = 0.01;
+const PATH_LENGTHS: (f64, f64) = (0.8, 1.25);
 /// B18: the light values of Goethe, by name.
 const LIGHT_VALUE: [(Color, f64); 6] = [
     (Color::Yellow, 9.0),
@@ -1983,17 +1989,20 @@ fn marks_area(score: &Score, positions: &[usize], units: laws::Units) -> f64 {
 }
 
 /// What a layer the stage keeps does in the picture: it goes on with the
-/// ground, mixes the color of what it lies over, or marks it with a point.
+/// ground, mixes the color of what it lies over, gives a line of another color
+/// its edge from under it, or marks a layer with a point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Held {
     Ground,
     Veil,
+    Beneath,
     Point,
 }
 
 /// The layers kept for what they do in the picture, whose colors no law
-/// changes: a broad area in the ground's color laid on the ground, a thin
-/// neutral veil over another color, and a few small neutral points (an eye, a
+/// changes, all of one color: a broad area or a line in the ground's color
+/// laid on the ground, a see-through veil over another color, the lower of two
+/// lines of two colors on one path, and a few small neutral points (an eye, a
 /// glint) on another layer.
 fn held_layers(
     score: &Score,
@@ -2010,6 +2019,14 @@ fn held_layers(
         let color = color_named(colors.next()?)?;
         colors.next().is_none().then_some(color)
     };
+    let lines = |layer: usize| {
+        layers.get(&layer).is_some_and(|positions| {
+            positions.iter().all(|&p| {
+                let mark = &score.instructions[p];
+                laws::is_line(mark.primitive) && !mark.is_outline_face()
+            })
+        })
+    };
     let mut held = BTreeMap::new();
     for &layer in colorable {
         if objects.contains(&layer) || fixed.contains_key(&layer) {
@@ -2019,35 +2036,35 @@ fn held_layers(
             continue;
         };
         let marks = || positions.iter().map(|&p| &score.instructions[p]);
+        let under = now.resting.get(&layer).copied();
         if !marks().all(|mark| {
             mark.is_outline_face()
                 || (mark.filled || mark.surface.is_some()) && !laws::is_line(mark.primitive)
         }) {
+            if lines(layer) && color == score.background && under.is_none() {
+                held.insert(layer, Held::Ground);
+            }
             continue;
         }
         let area = marks_area(score, positions, units);
-        let under = now.resting.get(&layer).copied();
         if color == score.background && under.is_none() && area >= HELD_GROUND {
             held.insert(layer, Held::Ground);
             continue;
         }
-        if !NEUTRAL.contains(&color) || !marks().all(|mark| mark.filled) {
-            continue;
-        }
-        let thin = marks().all(|mark| mark.surface_intensity == SurfaceIntensity::Faint);
-        if thin && area >= HELD_PAGE {
+        let under = under.filter(|under| one_color(*under) != Some(color));
+        let page = area >= HELD_PAGE;
+        let covers = under
+            .and_then(|under| layers.get(&under))
+            .is_some_and(|below| area >= HELD_COVER * marks_area(score, below, units));
+        // The color under shows through a thin mark and through watercolor;
+        // a fade inside one broad face lets it through too.
+        let sheer = marks().all(|mark| mark.surface_intensity == SurfaceIntensity::Faint)
+            || marks().all(|mark| mark.weight == Weight::Watercolor);
+        if sheer && (page || covers) || page && marks().all(|mark| mark.fade_within.is_some()) {
             held.insert(layer, Held::Veil);
             continue;
         }
-        let Some(under) = under.filter(|under| one_color(*under) != Some(color)) else {
-            continue;
-        };
-        if thin
-            && layers
-                .get(&under)
-                .is_some_and(|below| area >= HELD_COVER * marks_area(score, below, units))
-        {
-            held.insert(layer, Held::Veil);
+        if under.is_none() || !NEUTRAL.contains(&color) || !marks().all(|mark| mark.filled) {
             continue;
         }
         let largest = marks()
@@ -2061,7 +2078,134 @@ fn held_layers(
             held.insert(layer, Held::Point);
         }
     }
+    // Of two lines of two colors on one path, the one drawn first only shows
+    // at the edge of the other; the upper one is seen and may change.
+    for &layer in colorable {
+        if objects.contains(&layer) || fixed.contains_key(&layer) || !lines(layer) {
+            continue;
+        }
+        let Some(color) = one_color(layer) else {
+            continue;
+        };
+        let covered = layers.keys().any(|&upper| {
+            upper > layer
+                && lines(upper)
+                && one_color(upper).is_some_and(|other| other != color)
+                && same_path(score, &layers[&layer], &layers[&upper], units)
+        });
+        if covered {
+            held.entry(layer).or_insert(Held::Beneath);
+        }
+    }
     held
+}
+
+/// Whether two layers of lines run the same paths, mark by mark, with as many
+/// marks laid out the same way: each mark's stroke, and where its copies are
+/// laid, are within `PATH_APART`. Either may be written from the other end.
+fn same_path(score: &Score, lower: &[usize], upper: &[usize], units: laws::Units) -> bool {
+    let shape = |mark: &Instruction| {
+        mark.arrangement
+            .clone()
+            .filter(|_| count_of(mark) > 1)
+            .map(|mut arrangement| {
+                arrangement.color_cycle = Vec::new();
+                arrangement.resolved = None;
+                arrangement
+            })
+    };
+    let near = |p: &[f64; 2], q: &[f64; 2]| (p[0] - q[0]).dhypot(p[1] - q[1]) <= PATH_APART;
+    let alike = |a: &[[f64; 2]], b: &[[f64; 2]]| {
+        a.iter().zip(b).all(|(p, q)| near(p, q))
+            || a.iter().zip(b.iter().rev()).all(|(p, q)| near(p, q))
+    };
+    lower.len() == upper.len()
+        && lower.iter().zip(upper).all(|(&a, &b)| {
+            let (a, b) = (&score.instructions[a], &score.instructions[b]);
+            if count_of(a) != count_of(b) || shape(a) != shape(b) {
+                return false;
+            }
+            let (Some((a, a_at)), Some((b, b_at))) = (line_path(a, units), line_path(b, units))
+            else {
+                return false;
+            };
+            let ratio = (length(&a) + 1e-9) / (length(&b) + 1e-9);
+            (PATH_LENGTHS.0..=PATH_LENGTHS.1).contains(&ratio)
+                && alike(&resample(&a), &resample(&b))
+                && alike(&a_at, &b_at)
+        })
+}
+
+type Points = Vec<[f64; 2]>;
+
+/// A line mark's stroke as it is turned, and where its copies are laid, in
+/// short-side units: a single mark's stroke lies where it is written, and the
+/// stroke of several is taken about its middle. A scatter throws each layer's
+/// copies its own way, so it has no path to share.
+fn line_path(mark: &Instruction, units: laws::Units) -> Option<(Points, Points)> {
+    let (from, to) = (mark.from_?, mark.to?);
+    if laws::is_scatter(mark) {
+        return None;
+    }
+    let middle = [
+        (from.x + to.x) / 2.0 * units.x,
+        (from.y + to.y) / 2.0 * units.y,
+    ];
+    let (origin, places) = if count_of(mark) > 1 {
+        let centers = laws::mark_centers(mark, units)?;
+        let places = centers
+            .into_iter()
+            .map(|c| [c[0] * units.x, c[1] * units.y])
+            .collect();
+        (middle, places)
+    } else {
+        ([0.0, 0.0], vec![[0.0, 0.0]])
+    };
+    let (sin, cos) = mark.rotation.unwrap_or(0.0).to_radians().dsin_cos();
+    let ends = [from, to];
+    let stroke = mark
+        .path
+        .as_deref()
+        .unwrap_or(&ends)
+        .iter()
+        .map(|p| {
+            let (x, y) = (p.x * units.x - middle[0], p.y * units.y - middle[1]);
+            [
+                middle[0] + x * cos - y * sin - origin[0],
+                middle[1] + x * sin + y * cos - origin[1],
+            ]
+        })
+        .collect();
+    Some((stroke, places))
+}
+
+fn length(path: &[[f64; 2]]) -> f64 {
+    path.windows(2)
+        .map(|w| (w[1][0] - w[0][0]).dhypot(w[1][1] - w[0][1]))
+        .sum()
+}
+
+/// A path taken again at points evenly spaced along it.
+fn resample(path: &[[f64; 2]]) -> Points {
+    let total = length(path);
+    let (mut segment, mut passed) = (0, 0.0);
+    (0..PATH_SAMPLES)
+        .map(|k| {
+            let target = total * k as f64 / (PATH_SAMPLES - 1) as f64;
+            let step = |i: usize| (path[i + 1][0] - path[i][0]).dhypot(path[i + 1][1] - path[i][1]);
+            while segment + 2 < path.len() && passed + step(segment) < target {
+                passed += step(segment);
+                segment += 1;
+            }
+            let (a, b) = (path[segment], path[(segment + 1).min(path.len() - 1)]);
+            let along = if path.len() < 2 || step(segment) == 0.0 {
+                0.0
+            } else {
+                (target - passed) / step(segment)
+            };
+            [a[0] + (b[0] - a[0]) * along, a[1] + (b[1] - a[1]) * along]
+        })
+        .collect()
 }
 
 /// An instruction drawn in one color: its colors in turn are dropped.
@@ -2477,8 +2621,8 @@ const BOARD_NOTE: [&str; 2] = [
 ];
 
 const PART_NOTE: [&str; 2] = [
-    "reason が part の層は、地の続きの広い面、下の色に重ねた薄い幕、物の上の小さな点のどれか。",
-    "A layer whose reason is part is a broad area continuing the ground, a thin veil over another color, or a small point on an object.",
+    "reason が part の層は、地の続きの広い面か線、下の色が透ける幕、別の色の線の下に引いた線、物の上の小さな点のどれか。",
+    "A layer whose reason is part is a broad area or a line continuing the ground, a see-through veil over another color, a line under a line of another color, or a small point on an object.",
 ];
 
 const FIXED_LAYER_COLUMNS: &str = "layer | shape | color | area | contrast | chroma | reason";
@@ -4248,12 +4392,16 @@ fn kept_because(context: &ColorsContext, layer: usize) -> Option<(String, String
     if let Some(held) = context.held.get(&layer) {
         let (ja, en) = match held {
             Held::Ground => (
-                "地の続きの広い面",
-                "a broad area that goes on with the ground",
+                "地の続きの面や線",
+                "an area or a line that goes on with the ground",
             ),
             Held::Veil => (
-                "下の色に重ねた薄い幕",
-                "a thin veil over the color under it",
+                "下の色が透ける幕",
+                "a see-through veil over the color under it",
+            ),
+            Held::Beneath => (
+                "別の色の線の下に引いた線",
+                "a line under a line of another color",
             ),
             Held::Point => ("物の上の小さな点", "a small point on another layer"),
         };

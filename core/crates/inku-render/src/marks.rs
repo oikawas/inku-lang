@@ -791,7 +791,7 @@ fn render_affine_closed(
     let anchors = if followed.is_some() { &empty } else { anchors };
     let contour = followed.unwrap_or_else(|| geometry_points(instruction, context, contour));
     let geometry = apply_style(
-        Element::new("path").attr("d", polygon_path(&contour)),
+        Element::new("path").attr("d", crate::edges::face_path(instruction, context, &contour)),
         style,
         true,
     );
@@ -2206,7 +2206,11 @@ mod tests {
             };
             let moved = face(&i, affine);
             let edge = render_instruction_with_line_centerline(&i, g, affine, None, &[]);
-            assert_eq!(edge.attribute("d"), Some(polygon_path(&moved).as_str()));
+            // A transform draws the round as a polygon, so its edge and the
+            // face of its texture curve between the same points.
+            let drawn = edge.attribute("d").expect("an edge");
+            assert_eq!(drawn, crate::edges::face_path(&i, affine, &moved));
+            assert!(drawn.contains(" C ") && !drawn.contains(" L "));
             i.variation = None;
             assert_eq!(face(&i, context), stated);
             assert_ne!(face(&i, affine), moved);

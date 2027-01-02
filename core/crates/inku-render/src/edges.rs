@@ -1,4 +1,5 @@
 //! Closed hand marks share a contour between their paint, clips and edge.
+use crate::geometry::STROKE_SAMPLE_MIN;
 use crate::mark_geometry::MarkGeometry;
 use crate::mark_paths::{cloudform_path, polygon_path, uses_hand_stroke};
 use crate::marks::{MarkContext, mark_style, rotated_instruction_point};
@@ -40,12 +41,16 @@ pub(crate) fn sides(points: &[Point]) -> (f64, f64) {
 }
 
 /// Keep the samples, changing only the segments between them when the
-/// sagitta of one segment exceeds half a pixel on a 1000-pixel page.
+/// sagitta of one segment exceeds half a pixel on a 1000-pixel page. The
+/// segment is measured at the fewest samples of a hand line, so that the more
+/// samples a large round has does not keep it straight. A drafting pen curves
+/// only where a transform has already made a polygon of its round.
 pub(crate) fn curved(i: &Instruction, c: MarkContext<'_>, points: &[Point]) -> bool {
-    uses_hand_stroke(i.weight)
+    let samples = points.len().min(STROKE_SAMPLE_MIN) as f64;
+    (uses_hand_stroke(i.weight) || !c.geometry_transform.is_identity())
         && matches!(i.primitive, Primitive::Circle | Primitive::Ellipse)
         && points.len() >= 3
-        && sides(points).1 * 0.5 * (1. - (std::f64::consts::PI / points.len() as f64).dcos())
+        && sides(points).1 * 0.5 * (1. - (std::f64::consts::PI / samples).dcos())
             > c.canvas.unit() * 0.0005
 }
 

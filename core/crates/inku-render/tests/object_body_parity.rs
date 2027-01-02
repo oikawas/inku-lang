@@ -579,3 +579,27 @@ fn an_object_shares_paint_with_its_surroundings_in_both_directions() {
         assert_eq!(blooms(&svg(&score, SvgProfile::Display)), ["#a2342a"; 3]);
     }
 }
+
+/// A drafting pen's round is curved only where a transform draws it as a polygon.
+#[test]
+fn a_drafting_pens_circle_in_a_box_curves_its_face_and_edge() {
+    let circle = json!({"primitive":"circle","center":[0.5,0.5],"radius":0.3,
+        "weight":"technical_pen","color":"blue","filled":true,"surface":{"texture":"sweep"}});
+    let mut boxed = inside(&[], std::slice::from_ref(&circle));
+    boxed["version"] = json!("0.27.0");
+    boxed["object_templates"][0]["body"]["version"] = json!("0.27.0");
+    boxed["instructions"][0]["size"] = json!([0.8, 0.8]);
+    // The surface's face, then the edge.
+    let paths = parse(&svg(&boxed, SvgProfile::Display)).path_data();
+    assert_eq!(paths.len(), 2);
+    for d in &paths {
+        assert!(d.contains(" C ") && !d.contains(" L "), "{d}");
+    }
+    // Without a transform the edge stays a circle and the face its polygon.
+    let plain = svg(
+        &json!({"version":"0.27.0","instructions":[circle]}),
+        SvgProfile::Display,
+    );
+    assert!(plain.contains("<circle "));
+    assert!(!plain.contains(" C "));
+}

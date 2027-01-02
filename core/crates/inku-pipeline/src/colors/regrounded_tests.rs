@@ -63,7 +63,9 @@ fn d5_choices_and_visibility_by_ground() {
         (White, Some([Blue, Purple, Gray, Gray]), &[White]),
         (
             Black,
-            Some([Green, Red, Yellow, White]),
+            // The last two nearly tie: the curved rounds of this picture
+            // cover a little more than their polygons did and decide it.
+            Some([Green, Red, White, Yellow]),
             &[Black, Blue, Purple],
         ),
         (Blue, None, &[Black, Blue, Red, Green, Gray, Purple]),
